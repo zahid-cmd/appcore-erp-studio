@@ -305,24 +305,23 @@ export class SalesReturnList
     readonly columns: ListTableColumn[] =
     [
         // balanced widths, one scheme for every list
-        { header:'#', field:'serial', type:'serial', width:'56px', align:'center' },
-        { header:'Return No', field:'ReturnNo', width:'170px', align:'left', sortable:true },
-        { header:'Date', field:'DateText', width:'120px', align:'center', sortable:true },
-        { header:'Invoice', field:'InvoiceText', width:'170px', align:'left', sortable:true },
-        { header:'Customer', field:'CustomerName', width:'240px', align:'left', sortable:true },
-        { header:this.page.pageType === 'MB' ? 'Bikes' : 'Items', field:'ItemsText', width:'240px', align:'left', sortable:true, priority:2 },
-        { header:'Qty', field:'QtyText', width:'90px', align:'center', sortable:true, priority:3 },
-        { header:'Credit (Tk)', field:'TotalText', width:'130px', align:'right', sortable:true },
-        { header:'Status', field:'Status', type:'status', width:'120px', align:'center', sortable:true },
-        { header:'Actions', field:'actions', type:'actions', width:'130px', align:'center' }
+        { header:'#', field:'serial', type:'serial', width:'50px', align:'center' },
+        { header:'Return No', field:'ReturnNo', width:'215px', align:'left', sortable:true },
+        { header:'Date', field:'DateText', width:'110px', align:'center', sortable:true },
+        { header:'Invoice', field:'InvoiceText', width:'215px', align:'left', sortable:true },
+        { header:'Customer', field:'CustomerName', width:'230px', align:'left', sortable:true },
+        { header:this.page.pageType === 'MB' ? 'Bikes' : 'Items', field:'ItemsText', width:'220px', align:'left', sortable:true, priority:2 },
+        { header:'Qty', field:'QtyText', width:'60px', align:'center', sortable:true, priority:3 },
+        { header:'Credit (Tk)', field:'TotalText', width:'125px', align:'right', sortable:true },
+        { header:'Status', field:'Status', type:'status', width:'110px', align:'center', sortable:true },
+        { header:'Actions', field:'actions', type:'actions', width:'220px', align:'center' }
     ];
 
     readonly rowActions: ListTableRowAction[] =
     [
+        // Approve / Return to Draft / Post are on the command center of
+        // the view page, not on the row (owner 2026-11-26)
         { key:'edit', icon:'fas fa-pen', title:'Edit the return', tone:'primary', visible:(r: ReturnRow) => r.Status === 'Draft' },
-        { key:'approve', icon:'fas fa-circle-check', title:'Approve', tone:'success', visible:(r: ReturnRow) => r.Status === 'Draft' },
-        { key:'draft', icon:'fas fa-rotate-left', title:'Return to draft', tone:'default', visible:(r: ReturnRow) => r.Status === 'Approved' },
-        { key:'post', icon:'fas fa-paper-plane', title:'Post (credit the customer, stock back)', tone:'success', visible:(r: ReturnRow) => r.Status === 'Approved' },
         { key:'print', icon:'fas fa-print', title:'Print the credit note', tone:'default' },
         { key:'cancel', icon:'fas fa-ban', title:'Cancel the return', tone:'danger', visible:(r: ReturnRow) => r.Status === 'Draft' || r.Status === 'Approved' },
         { key:'delete', icon:'fa-regular fa-trash-can', title:'Delete the draft', tone:'danger', visible:(r: ReturnRow) => r.Status === 'Draft' },
@@ -413,8 +412,9 @@ export class SalesReturnList
                                 ({
                                     ...x,
                                     DateText:this.dateText(x.ReturnDate),
-                                    InvoiceText:`${x.SalesInvoiceNo} (${this.dateText(x.SalesInvoiceDate)})`,
-                                    TotalText:formatMoney(x.ReturnTotal),
+                                    InvoiceText:x.SalesInvoiceNo,
+                                    // (what the customer gets : after the deduction)
+                                    TotalText:formatMoney(x.ReturnTotal - x.DeductionAmount),
                                     QtyText:String(Math.round(x.TotalQuantity * 100) / 100)
                                 })
                             );
@@ -454,7 +454,7 @@ export class SalesReturnList
     {
         return this.rows
             .filter(x => x.Status === 'Posted')
-            .reduce((sum, x) => sum + x.ReturnTotal, 0);
+            .reduce((sum, x) => sum + x.ReturnTotal - x.DeductionAmount, 0);
     }
 
     private applyFilters(): void
@@ -619,7 +619,7 @@ export class SalesReturnList
     // Approve / Return to Draft / Post / Delete (confirmed)
     private step(row: ReturnRow, action: 'approve' | 'draft' | 'post' | 'delete'): void
     {
-        const credit = `Tk ${formatMoney(row.ReturnTotal)}`;
+        const credit = `Tk ${formatMoney(row.ReturnTotal - row.DeductionAmount)}`;
 
         const steps =
         {

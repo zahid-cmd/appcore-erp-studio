@@ -1,8 +1,9 @@
 //===============================================================
 // Registration Profiles (Registration Management > Registration
-// Processing). One per chassis the dealer registers : made by a
-// posted Sales Invoice - MB with a registration. Read only for
-// now (the collection / stage pages come later).
+// Control). One per chassis the dealer registers : made by a
+// posted Sales Invoice - MB with a registration. Stages : the
+// payments (Registration Payments), Registration Completed (the
+// pop-up of this page), Delivered (the Deliver pop-up of this page).
 //===============================================================
 
 export interface RegistrationProfileRow
@@ -35,6 +36,9 @@ export interface RegistrationProfileRow
     SalesmanName:
         string;
     ModelName:
+        string;
+    // CKD documents of the chassis : Yes / No
+    CkdStatus:
         string;
     ChassisNo:
         string;
@@ -80,6 +84,28 @@ export interface RegistrationProfileRow
         boolean;
     CancelReason:
         string;
+    // Registration Completed : the number and date BRTA gave
+    RegistrationNo:
+        string;
+    RegistrationDate:
+        string;
+
+    // In-House EMI, registration in the name of the company : the
+    // transfer to the customer is due once the EMI is fully paid
+    // (CustomerTransferDate '' = not transferred yet)
+    InCompanyName:
+        boolean;
+
+    TransferDue:
+        boolean;
+
+    CustomerTransferDate:
+        string;
+
+    // the phone, and the company-name mark (the list's second line)
+    CustomerSub:
+        string;
+
     CreatedDate:
         string;
 }
@@ -102,6 +128,78 @@ export interface RegistrationProfilesList
         RegistrationProfileRow[];
     Stages:
         RegistrationProfileStage[];
+}
+
+// One profile, from the sale to the delivery (the full page view
+// and its print)
+export interface RegistrationProfilePayment
+{
+    PublicId:
+        string;
+    Code:
+        string;
+    // Fees / Tips / Commission
+    PaymentType:
+        string;
+    PaymentTypeText:
+        string;
+    PaymentDate:
+        string;
+    // Of this profile
+    Amount:
+        number;
+    PaymentModes:
+        string;
+    PaymentVoucherNo:
+        string;
+}
+
+export interface RegistrationProfileCompletion
+{
+    RegistrationNo:
+        string;
+    RegistrationDate:
+        string;
+    Remarks:
+        string;
+    // '' : nothing was posted
+    JournalVoucherNo:
+        string;
+    CommissionAmount:
+        number;
+    SurplusAmount:
+        number;
+}
+
+export interface RegistrationProfileDelivery
+{
+    PublicId:
+        string;
+    Code:
+        string;
+    DeliveryDate:
+        string;
+    // Customer / Nominee
+    ReceivedBy:
+        string;
+    ReceivedByName:
+        string;
+    ReceivedByPhone:
+        string;
+    Remarks:
+        string;
+}
+
+export interface RegistrationProfileDetail
+{
+    Profile:
+        RegistrationProfileRow;
+    Payments:
+        RegistrationProfilePayment[];
+    Completion:
+        RegistrationProfileCompletion | null;
+    Delivery:
+        RegistrationProfileDelivery | null;
 }
 
 // Display names of the stage keys (fallback when Stage Timings

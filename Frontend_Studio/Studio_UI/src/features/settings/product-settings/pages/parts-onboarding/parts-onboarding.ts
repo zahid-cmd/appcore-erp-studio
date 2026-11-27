@@ -19,6 +19,7 @@ from '@angular/common';
 
 import
 {
+    ActivatedRoute,
     RouterLink
 }
 from '@angular/router';
@@ -269,6 +270,9 @@ implements OnInit
     private readonly cdr =
         inject(ChangeDetectorRef);
 
+    private readonly route =
+        inject(ActivatedRoute);
+
 
     //===========================================================
     // Lookups
@@ -305,6 +309,21 @@ implements OnInit
     productType:
         PartsOnboardingType =
         'SpareParts';
+
+    // Split 2026-11-21 : the page opens as Parts Onboarding (Service
+    // Operations > Product Setup) or as Accessories Onboarding
+    // (Accessories Operations > Product Setup). The address fixes
+    // the type (route data "onboardingType"); there is no switch.
+    typeFixed =
+        false;
+
+    get pageTitle():
+        string
+    {
+        return !this.typeFixed
+            ? 'Parts & Accessories Onboarding'
+            : this.isSpare ? 'Parts Onboarding' : 'Accessories Onboarding';
+    }
 
     categoryId:
         number | null =
@@ -373,6 +392,16 @@ implements OnInit
     ngOnInit():
         void
     {
+        const fixed =
+            this.route.snapshot.data['onboardingType'];
+
+        if (fixed === 'SpareParts' || fixed === 'Accessories')
+        {
+            this.productType = fixed;
+
+            this.typeFixed = true;
+        }
+
         this.loadDefaults(true);
     }
 
@@ -1757,8 +1786,8 @@ implements OnInit
         string
     {
         return this.lastResult?.ProductType === 'Accessories'
-            ? '/inventory-management/product-setup/accessories/list'
-            : '/inventory-management/product-setup/spare-parts/list';
+            ? '/accessories-operations/product-setup/accessories/list'
+            : '/service-operations/product-setup/spare-parts/list';
     }
 }
 

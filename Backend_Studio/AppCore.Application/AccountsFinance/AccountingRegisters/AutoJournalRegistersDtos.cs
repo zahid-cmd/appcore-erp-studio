@@ -129,6 +129,10 @@ public class AutoJournalDto
 
     public string ReferenceNo { get; set; } = string.Empty;
 
+    // Receipt Voucher a Sales Invoice made by itself : the
+    // invoice's number (the journal shows right under it)
+    public string AutoFrom { get; set; } = string.Empty;
+
     public decimal TotalDebit { get; set; }
 
     public decimal TotalCredit { get; set; }

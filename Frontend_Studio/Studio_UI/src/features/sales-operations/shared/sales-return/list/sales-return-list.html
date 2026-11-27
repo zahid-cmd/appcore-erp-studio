@@ -172,7 +172,7 @@
 
                         <strong>Cancel {{ cancelRow.ReturnNo }}</strong>
 
-                        <span>{{ cancelRow.CustomerName }} · {{ money(cancelRow.ReturnTotal) }}</span>
+                        <span>{{ cancelRow.CustomerName }} · {{ money(cancelRow.ReturnTotal - cancelRow.DeductionAmount) }}</span>
 
                     </div>
 

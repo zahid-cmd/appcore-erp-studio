@@ -265,6 +265,34 @@ export class ReceiptVoucherService
             TotalCharged:
                 this.num(item, 'TotalCharged'),
 
+            // EMI settled at the sale (2026-11-22)
+            CustomerChargeAmount:
+                this.num(item, 'CustomerChargeAmount'),
+
+            CustomerInterestAmount:
+                this.num(item, 'CustomerInterestAmount'),
+
+            EmiSchemeCode:
+                this.text(item, 'EmiSchemeCode'),
+
+            EmiClaimChargeAmount:
+                this.num(item, 'EmiClaimChargeAmount'),
+
+            EmiClaimInterestAmount:
+                this.num(item, 'EmiClaimInterestAmount'),
+
+            EmiClaimLedgerCode:
+                this.text(item, 'EmiClaimLedgerCode'),
+
+            EmiDeductionAmount:
+                this.num(item, 'EmiDeductionAmount'),
+
+            EmiSchemeTenureMonths:
+                this.num(item, 'EmiSchemeTenureMonths'),
+
+            EmiSchemeInterestAmount:
+                this.num(item, 'EmiSchemeInterestAmount'),
+
             CheckNo:
                 this.text(item, 'CheckNo'),
 

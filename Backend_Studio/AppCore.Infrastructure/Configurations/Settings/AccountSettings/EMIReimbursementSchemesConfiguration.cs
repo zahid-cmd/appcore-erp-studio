@@ -117,6 +117,10 @@ public class EmiReimbursementSchemesConfiguration
         builder.Property(x => x.TotalCap)
                .HasPrecision(18, 2);
 
+        builder.Property(x => x.BankInterestPercent)
+               .IsRequired()
+               .HasPrecision(7, 2);
+
 
         //=======================================================
         // Status & Description

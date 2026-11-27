@@ -86,15 +86,21 @@ from '../../../../../../shared/components/layout/page-canvas/page-canvas';
 
 import
 {
-    FormGridComponent
+    WorkspaceArtComponent
 }
-from '../../../../../../shared/components/layout/form-grid/form-grid';
+from '../../../../../../shared/components/layout/workspace-art/workspace-art';
 
 import
 {
-    FormSectionComponent
+    ToggleSwitchComponent
 }
-from '../../../../../../shared/components/layout/form-section/form-section';
+from '../../../../../../shared/components/controls/toggle-switch/toggle-switch';
+
+import
+{
+    NotePadComponent
+}
+from '../../../../../../shared/components/controls/note-pad/note-pad';
 
 //===============================================================
 // Form Controls
@@ -318,8 +324,9 @@ interface ModuleOption
         CommandCenterComponent,
         ControlTabsComponent,
         PageCanvasComponent,
-        FormGridComponent,
-        FormSectionComponent,
+        WorkspaceArtComponent,
+        ToggleSwitchComponent,
+        NotePadComponent,
 
         //=======================================================
         // Form Controls
@@ -457,6 +464,19 @@ implements OnInit, OnDestroy
 
     private tabsKey =
         '';
+
+    // the value type as the panel shows it (workspace layout 2026-11-21)
+    get typeLabel():
+        string
+    {
+        switch (this.entity?.ValueType)
+        {
+            case 'Number': return 'Whole number';
+            case 'Text': return 'Short text';
+            case 'Date': return 'Date';
+            default: return 'On / Off';
+        }
+    }
 
     get tabs():
         ControlTab[]

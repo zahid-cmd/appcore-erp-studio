@@ -142,6 +142,9 @@ public interface IMotorBikeSaleHeader
 
     decimal RegistrationAmount { get; set; }
 
+    // Partial payment per chassis (0 = the fees in full)
+    decimal RegistrationPartialAmount { get; set; }
+
     int RegistrationCount { get; set; }
 
     decimal RegistrationTotal { get; set; }

@@ -45,6 +45,12 @@ from '@angular/core';
 
 import
 {
+    ActivatedRoute
+}
+from '@angular/router';
+
+import
+{
     MotorPowerService
 }
 from '../../../../../../core/motor-power/motor-power.service';
@@ -268,6 +274,11 @@ import
 from '../../../services/customer-files.service';
 
 
+import
+{
+    CkdStatusDialogComponent
+}
+from '../../../../shared/ckd-status-dialog/ckd-status-dialog';
 //===============================================================
 // Rows with their display texts
 //===============================================================
@@ -282,6 +293,9 @@ type FileRow =
         StatusDot:string;
         CustomerText:string;
         TransfersText:string;
+        // CKD documents : Yes / No and its dot
+        CkdText:string;
+        CkdDot:string;
     };
 
 type TransferRow =
@@ -358,6 +372,7 @@ type LookupOption =
         ListTableComponent,
         PaginationComponent,
         HistoryDrawerComponent,
+        CkdStatusDialogComponent,
         ConfirmDialogComponent,
         ProgressDialogComponent,
         ToastComponent,
@@ -643,15 +658,14 @@ implements OnInit
         ListTableColumn[] =
     [
         { header:'#', field:'serial', type:'serial', width:'56px', align:'center' },
-        { header:'File No', field:'CustomerFileNo', width:'150px', align:'left' },
-        { header:'File Date', field:'DateText', width:'110px', align:'center' },
+        { header:'File No / Date', field:'CustomerFileNo', width:'190px', align:'left', subField:'DateText' },
         { header:'Motor Bike', field:'BikeName', align:'left' },
-        { header:'Chassis No', field:'ChassisNo', width:'170px', align:'left' },
-        { header:'Engine No', field:'EngineNo', width:'150px', align:'left' },
-        { header:'Customer', field:'CustomerText', align:'left' },
+        { header:'Chassis / Engine No', field:'ChassisNo', width:'230px', align:'left', subField:'EngineNo' },
+        { header:'Customer', field:'CustomerText', align:'left', subField:'CurrentCustomerPhone' },
+        { header:'CKD', field:'CkdText', width:'80px', align:'left', link:true, linkTitle:'Click to change the CKD documents status : Yes / No' },
         { header:'Transfers', field:'TransfersText', width:'90px', align:'center' },
-        { header:'Status', field:'StatusText', width:'160px', align:'left', dotField:'StatusDot' },
-        { header:'Actions', field:'actions', type:'actions', width:'190px', align:'center' }
+        { header:'Status', field:'StatusText', width:'230px', align:'left', dotField:'StatusDot' },
+        { header:'Actions', field:'actions', type:'actions', width:'220px', align:'center' }
     ];
 
     private readonly transferColumns:
@@ -684,6 +698,51 @@ implements OnInit
         { header:'Actions', field:'actions', type:'actions', width:'120px', align:'center' }
     ];
 
+    // CKD documents of a file's chassis (the pop-up; null = closed)
+    ckdRow:
+        FileRow | null =
+        null;
+
+    // A click on the CKD cell opens the same pop-up as the button
+    onCellClick
+    (
+        event:
+            { field:string; row:any }
+    ):
+        void
+    {
+        if (event?.field !== 'CkdText' || event.row?.Status === 'Cancelled')
+        {
+            return;
+        }
+
+        this.ckdRow = event.row;
+        this.cdr.detectChanges();
+    }
+
+    closeCkd():
+        void
+    {
+        this.ckdRow = null;
+        this.cdr.detectChanges();
+    }
+
+    onCkdSaved
+    (
+        status:
+            string
+    ):
+        void
+    {
+        const row =
+            this.ckdRow;
+
+        this.ckdRow = null;
+
+        this.toast.success('CKD Documents', `Chassis ${row?.ChassisNo ?? ''} : CKD documents ${status}.`);
+
+        this.loadItems();
+    }
     get columns():
         ListTableColumn[]
     {
@@ -706,14 +765,21 @@ implements OnInit
             icon:'fas fa-people-arrows',
             title:'Transfer the name',
             tone:'primary',
-            visible:(r: FileRow) => r.Status === 'Open' && !r.PendingTransferNo
+            visible:(r: FileRow) => r.Status === 'Open' && !r.PendingTransferNo && !CustomerFilesList.registrationHeld(r)
+        },
+        {
+            key:'ckd',
+            icon:'fas fa-file-shield',
+            title:'CKD documents : Yes / No',
+            tone:'default',
+            visible:(r: FileRow) => r.Status !== 'Cancelled'
         },
         {
             key:'ready',
             icon:'fas fa-box-open',
             title:'Ready for delivery',
             tone:'primary',
-            visible:(r: FileRow) => r.Status === 'Open'
+            visible:(r: FileRow) => r.Status === 'Open' && !CustomerFilesList.registrationHeld(r)
         },
         {
             key:'deliver',
@@ -790,9 +856,32 @@ implements OnInit
     // Load
     //===========================================================
 
+    // (2026-11-26) opened from the Customer File Dashboard :
+    // ?tab=FileRegister|NameTransfer|FeesCollection&status=...
+    private readonly route =
+        inject(ActivatedRoute);
+
     ngOnInit():
         void
     {
+        const query = this.route.snapshot.queryParamMap;
+        const tab = query.get('tab') ?? '';
+        const status = query.get('status') ?? '';
+
+        if (tab === 'FileRegister' || tab === 'NameTransfer' || tab === 'FeesCollection')
+        {
+            this.selectedTab = tab as CustomerFilesTab;
+        }
+
+        if (status && this.selectedTab === 'FeesCollection')
+        {
+            this.feeStatusFilter = status;
+        }
+        else if (status && this.selectedTab === 'FileRegister')
+        {
+            this.statusFilter = status;
+        }
+
         this.loadItems();
     }
 
@@ -824,10 +913,15 @@ implements OnInit
                                 ...x,
                                 Kind:'file' as const,
                                 DateText:dateLabel(x.FileDate),
-                                StatusText:CUSTOMER_FILE_STATUS_LABELS[x.Status] ?? x.Status,
-                                StatusDot:CUSTOMER_FILE_STATUS_DOTS[x.Status] ?? '',
+                                StatusText:CustomerFilesList.fileStatusText(x),
+                                StatusDot:
+                                    x.Status === 'Open' && x.RegistrationCollection === 'Locked' ? '#b4232c'
+                                    : x.Status === 'Open' && x.RegistrationCollection === 'PartiallyCollected' ? '#d97706'
+                                    : CUSTOMER_FILE_STATUS_DOTS[x.Status] ?? '',
                                 CustomerText:x.CurrentCustomerName,
                                 TransfersText:x.TransferCount ? String(x.TransferCount) : '—'
+                                ,CkdText:x.CkdStatus === 'Yes' ? 'Yes' : 'No',
+                                CkdDot:x.CkdStatus === 'Yes' ? '#059669' : '#be123c'
                             }));
 
                     // The number column : Motor (all electric) / Engine /
@@ -840,7 +934,7 @@ implements OnInit
                             electric === 0 ? 'Engine' : electric === this.fileRows.length ? 'Motor' : 'Engine / Motor';
 
                         this.fileColumns =
-                            this.fileColumns.map(c => c.field === 'EngineNo' ? { ...c, header:`${word} No` } : c);
+                            this.fileColumns.map(c => c.field === 'ChassisNo' ? { ...c, header:`Chassis / ${word} No` } : c);
                     }
 
                     this.transferRows =
@@ -962,6 +1056,32 @@ implements OnInit
     //===========================================================
     // Formatting
     //===========================================================
+
+    // (owner 2026-11-23) The registration fees of the sale are
+    // partly received, or the sale is a credit sale whose customer
+    // still owes : no name transfer
+    static registrationHeld(file: CustomerFile): boolean
+    {
+        return file.RegistrationCollection === 'PartiallyCollected'
+            || file.RegistrationCollection === 'Locked';
+    }
+
+    // Open : with where the registration fees stand
+    static fileStatusText(file: CustomerFile): string
+    {
+        const text =
+            CUSTOMER_FILE_STATUS_LABELS[file.Status] ?? file.Status;
+
+        if (file.Status !== 'Open')
+        {
+            return text;
+        }
+
+        return file.RegistrationCollection === 'Locked' ? 'Locked (sale due)'
+            : file.RegistrationCollection === 'PartiallyCollected' ? `Partially Collected (due ${CustomerFilesList.money(file.RegistrationDue)})`
+            : file.RegistrationCollection === 'NotCollected' ? 'Not Collected'
+            : text;
+    }
 
     static money(value: number): string
     {
@@ -1512,7 +1632,7 @@ implements OnInit
         any[]
     {
         return this.fileRows
-            .filter(x => x.Status === 'Open')
+            .filter(x => x.Status === 'Open' && !CustomerFilesList.registrationHeld(x))
             .map(x => ({ label:`${x.CustomerFileNo} · ${x.ChassisNo}`, value:x.CustomerFileId, badge:x.CurrentCustomerName }));
     }
 
@@ -1857,6 +1977,10 @@ implements OnInit
                 this.openTransfer(row);
                 break;
 
+            case 'ckd':
+                this.ckdRow = row;
+                this.cdr.detectChanges();
+                break;
             case 'ready':
                 this.openStatus(row, 'ReadyForDelivery');
                 break;

@@ -11,6 +11,8 @@ from '@angular/router';
 
 //===============================================================
 // Submenu Routes
+//
+// List of EMI receipts + the EMI Settlement Center (full page).
 //===============================================================
 
 export const EmiReconciliationsRoutes:
@@ -40,7 +42,7 @@ Routes =
 
         data:
         {
-            breadcrumb:'EMI Reconciliations'
+            breadcrumb:'EMI Reconciliation'
         },
 
         loadComponent:() =>
@@ -55,70 +57,24 @@ Routes =
 
 
     //===========================================================
-    // Add
+    // EMI Settlement Center (settle / reject)
     //===========================================================
 
     {
-        path:'add',
+        path:'center',
 
         data:
         {
-            breadcrumb:'Add EMI Reconciliations'
+            breadcrumb:'EMI Settlement Center'
         },
 
         loadComponent:() =>
             import(
-                '../pages/emi-reconciliations/form/emi-reconciliations-form'
+                '../pages/emi-reconciliations/center/emi-settlement-center'
             )
             .then(
                 m =>
-                    m.EmiReconciliationsForm
-            )
-    },
-
-
-    //===========================================================
-    // Edit
-    //===========================================================
-
-    {
-        path:'edit/:id',
-
-        data:
-        {
-            breadcrumb:'Edit EMI Reconciliations'
-        },
-
-        loadComponent:() =>
-            import(
-                '../pages/emi-reconciliations/form/emi-reconciliations-form'
-            )
-            .then(
-                m =>
-                    m.EmiReconciliationsForm
-            )
-    },
-
-
-    //===========================================================
-    // View
-    //===========================================================
-
-    {
-        path:'view/:id',
-
-        data:
-        {
-            breadcrumb:'View EMI Reconciliations'
-        },
-
-        loadComponent:() =>
-            import(
-                '../pages/emi-reconciliations/form/emi-reconciliations-form'
-            )
-            .then(
-                m =>
-                    m.EmiReconciliationsForm
+                    m.EmiSettlementCenter
             )
     }
 

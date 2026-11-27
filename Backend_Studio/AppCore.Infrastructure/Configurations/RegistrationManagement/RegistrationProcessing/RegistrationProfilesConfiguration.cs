@@ -49,6 +49,8 @@ public class RegistrationProfilesConfiguration
 
         builder.Property(x => x.CustomerFileNo).IsRequired().HasMaxLength(60);
 
+        builder.Property(x => x.CustomerTransferDate).HasColumnType("date");
+
         builder.Property(x => x.CustomerCode).IsRequired().HasMaxLength(20);
 
         builder.Property(x => x.CustomerName).IsRequired().HasMaxLength(200);
@@ -76,6 +78,14 @@ public class RegistrationProfilesConfiguration
         builder.Property(x => x.Amount).HasPrecision(18, 2);
 
         builder.Property(x => x.CollectedAmount).HasPrecision(18, 2);
+
+        builder.Property(x => x.InvoiceAmount).HasPrecision(18, 2);
+
+        builder.Property(x => x.FeesCollected).HasPrecision(18, 2);
+
+        builder.Property(x => x.FeesRefunded).HasPrecision(18, 2);
+
+        builder.Property(x => x.FeesForfeited).HasPrecision(18, 2);
 
         builder.Property(x => x.BrtaFees).HasPrecision(18, 2);
 

@@ -21,6 +21,9 @@ public interface ICkdDocumentsRepository
     // A bike (MotorBikeUnits)
     Task SetUnitStatusAsync(long motorBikeUnitId, SetCkdStatusDto dto, long userId, string userName);
 
+    // By chassis (Customer Files, Registration Profiles) : the
+    // bike record when there is one, else the opening file
+    Task SetChassisStatusAsync(string chassisNo, SetCkdStatusDto dto, long userId, string userName);
     // An opening customer file without a bike record
     Task SetFileStatusAsync(Guid customerFilePublicId, SetCkdStatusDto dto, long userId, string userName);
 }

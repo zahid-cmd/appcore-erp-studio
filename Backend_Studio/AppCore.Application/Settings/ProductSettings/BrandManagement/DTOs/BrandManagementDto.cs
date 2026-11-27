@@ -25,8 +25,14 @@ public class BrandManagementDto
 
     public string Remarks { get; set; } = string.Empty;
 
+    // Mushak 6.3 HS code for models without one ("" = none)
+    public string HsCode { get; set; } = string.Empty;
+
     // Manufacturer (BRTA Form-17 "Maker's name")
     public string MakerName { get; set; } = string.Empty;
+
+    // MotorBike / PartsAccessories
+    public string BrandKind { get; set; } = string.Empty;
 
     public bool Status { get; set; }
 

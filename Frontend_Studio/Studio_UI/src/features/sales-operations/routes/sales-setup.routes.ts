@@ -35,9 +35,10 @@ Routes =
         pathMatch:'full'
     },
 
-    // Bike Accessory Schemes : moved 2026-11-20 to Inventory
-    // Management > Product Setup (the old address opens it)
-    moved('bike-accessory-schemes', '/inventory-management/product-setup/bike-accessory-schemes'),
+    // Bike Accessory Schemes : left Sales Setup 2026-11-20; it is
+    // Settings > Product Settings since 2026-11-21 (the old address
+    // opens it)
+    moved('bike-accessory-schemes', '/settings/product-settings/bike-accessory-schemes'),
 
     {
         path:'pdi-templates',

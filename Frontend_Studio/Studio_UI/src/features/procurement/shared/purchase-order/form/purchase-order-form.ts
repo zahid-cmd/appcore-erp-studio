@@ -9,7 +9,8 @@ import
     OnDestroy,
     inject,
     ChangeDetectorRef,
-    DestroyRef
+    DestroyRef,
+    ViewChild
 }
 from '@angular/core';
 
@@ -86,6 +87,12 @@ import
     TextboxComponent
 }
 from '../../../../../shared/components/controls/textbox/textbox';
+
+import
+{
+    DocumentTermsComponent
+}
+from '../../../../../shared/components/utilities/document-terms/document-terms';
 
 import
 {
@@ -350,7 +357,7 @@ const NO_COMMAND:
 //            status in the center, commands on the right
 //   Left   : Pricing Terms (supplier terms, one line), PO
 //            Information, Add <item>
-//   Right  : Terms & Narration, Order Summary with totals
+//   Right  : Detail Narration, Order Summary with totals
 //
 // The PO number is only previewed; the real one is taken when
 // the draft is first saved. VAT is an estimate from the Purchase
@@ -366,6 +373,8 @@ const NO_COMMAND:
     imports:
     [
         CommonModule,
+
+        DocumentTermsComponent,
 
         //=======================================================
         // Layout
@@ -954,6 +963,55 @@ implements OnInit, OnDestroy
     hasChanges:
         boolean =
         false;
+
+    // Terms & Conditions button (2026-11-21) : the lines this
+    // order prints. Its choice is saved right after the order.
+    @ViewChild('documentTerms')
+    documentTerms?:
+        DocumentTermsComponent;
+
+    // The choice was changed in the pop-up and is not saved yet
+    termsChanged =
+        false;
+
+    get termsOperation():
+        string
+    {
+        return `PO${this.pageType}`;
+    }
+
+    onTermsChanged():
+        void
+    {
+        this.termsChanged = true;
+
+        this.hasChanges = true;
+
+        this.cdr.detectChanges();
+    }
+
+    // After the order is saved : its terms choice. The order is
+    // saved even when this fails (it then prints the full set).
+    private async saveTerms
+    (
+        publicId:
+            string
+    ):
+        Promise<void>
+    {
+        const saved =
+            await (this.documentTerms?.saveFor(publicId) ?? Promise.resolve(true));
+
+        this.termsChanged = false;
+
+        if (!saved)
+        {
+            this.toast.warning(
+                'Terms & Conditions',
+                'The order is saved, but its terms choice could not be saved : it prints the full set. Open the order and choose again.'
+            );
+        }
+    }
 
     //===========================================================
     // Reason Overlay (Close Short / Cancel)
@@ -6198,6 +6256,9 @@ implements OnInit, OnDestroy
         this.originalState =
             this.snapshot();
 
+        this.termsChanged =
+            false;
+
         this.hasChanges =
             false;
     }
@@ -6208,6 +6269,8 @@ implements OnInit, OnDestroy
         this.reprice();
 
         this.hasChanges =
+            this.termsChanged
+            ||
             this.snapshot() !== this.originalState;
     }
 
@@ -6297,7 +6360,7 @@ implements OnInit, OnDestroy
             !this.narration.trim()
         )
         {
-            return 'Terms & Narration is required.';
+            return 'Detail Narration is required.';
         }
 
         if
@@ -6486,6 +6549,12 @@ implements OnInit, OnDestroy
                         PurchaseOrderId:this.entityId
                     }
                 )
+                .pipe(
+                    switchMap(
+                        () =>
+                            this.saveTerms(this.order?.PublicId || this.routePublicId)
+                    )
+                )
             )
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe
@@ -6536,6 +6605,12 @@ implements OnInit, OnDestroy
         this.withMinimumDuration(
             this.purchaseOrdersService.create(
                 payload
+            )
+            .pipe(
+                switchMap(
+                    saved =>
+                        this.saveTerms(saved.PublicId ?? '').then(() => saved)
+                )
             )
         )
         .pipe(takeUntilDestroyed(this.destroyRef))

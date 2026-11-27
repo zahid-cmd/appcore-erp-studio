@@ -3,6 +3,9 @@
 // Brand Management
 //===============================================================
 
+export type BrandKind =
+    'MotorBike' | 'PartsAccessories';
+
 export interface BrandManagement
 {
     BrandManagementId: number;
@@ -15,8 +18,16 @@ export interface BrandManagement
 
     Remarks: string;
 
+    // Mushak 6.3 HS code for models without one
+    HsCode?: string;
+
     // Manufacturer (BRTA Form-17 "Maker's name"; '' = not given)
     MakerName?: string;
+
+    // MotorBike : bikes, parts and accessories use it; it has the
+    // ledgers. PartsAccessories : parts and accessories only, no
+    // ledgers (2026-11-21). Fixed once saved.
+    BrandKind?: BrandKind;
 
     Status: boolean;
 
@@ -47,11 +58,16 @@ export interface BrandManagement
 
 export interface CreateBrandManagement
 {
+    BrandKind?: BrandKind;
+
     BrandCode: string;
 
     BrandName: string;
 
     Remarks: string;
+
+    // Mushak 6.3 HS code for models without one
+    HsCode?: string;
 
     MakerName: string;
 
@@ -67,6 +83,9 @@ export interface CreateBrandManagement
 
 export interface UpdateBrandManagement
 {
+    // sent along, ignored by the server : the kind never changes
+    BrandKind?: BrandKind;
+
     BrandManagementId: number;
 
     BrandCode: string;
@@ -74,6 +93,9 @@ export interface UpdateBrandManagement
     BrandName: string;
 
     Remarks: string;
+
+    // Mushak 6.3 HS code for models without one
+    HsCode?: string;
 
     MakerName: string;
 
@@ -139,4 +161,7 @@ export interface BrandManagementPageQuery
 
     // true / false (null = all)
     status:boolean | null;
+
+    // the tab ('' = all brands)
+    brandKind?:string;
 }

@@ -113,6 +113,12 @@ public class BikeModelsConfiguration
                .IsRequired()
                .HasMaxLength(1000);
 
+        // Mushak 6.3 HS code (OurMushak63_Engine.sql)
+        builder.Property(x => x.HsCode)
+               .IsRequired()
+               .HasMaxLength(20)
+               .HasDefaultValue(string.Empty);
+
         builder.Property(x => x.Status)
                .IsRequired();
 

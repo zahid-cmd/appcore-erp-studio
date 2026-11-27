@@ -150,12 +150,6 @@ from '../../../../../../shared/components/controls/textarea/textarea';
 
 import
 {
-    DropdownComponent
-}
-from '../../../../../../shared/components/controls/dropdown/dropdown';
-
-import
-{
     SearchDropdownComponent
 }
 from '../../../../../../shared/components/controls/search-dropdown/search-dropdown';
@@ -271,7 +265,6 @@ from '../../../services/service-policy.service';
         //=======================================================
 
         TextboxComponent,
-        DropdownComponent,
         SearchDropdownComponent,
 
         //=======================================================

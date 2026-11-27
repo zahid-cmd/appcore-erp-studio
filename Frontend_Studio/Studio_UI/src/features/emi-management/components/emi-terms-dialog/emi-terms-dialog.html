@@ -1,0 +1,280 @@
+<app-form-modal
+    [opened]="opened"
+    title="EMI Terms"
+    subtitle="In-House EMI : the plan, the months and the down payment, settled with the customer"
+    icon="fas fa-calculator"
+    width="1080px"
+    saveText="Apply"
+    [saveDisabled]="!!problem"
+    (save)="onApply()"
+    (closed)="onClosed()">
+
+    <div class="etd">
+
+        <!-- =================================================
+             TOP : what is chosen (one row)
+        ================================================== -->
+        <section class="etd-panel etd-top">
+
+            <header class="etd-head">
+                <i class="fas fa-sliders"></i>
+                <span>Terms</span>
+            </header>
+
+            <div class="etd-fields">
+
+                <app-dropdown
+                    label="EMI Plan"
+                    placeholder="EMI plan"
+                    [items]="planItems"
+                    [value]="code"
+                    (valueChange)="onPlan($event)"
+                    [required]="true">
+                </app-dropdown>
+
+                <div class="etd-two">
+
+                    <app-dropdown
+                        label="Months"
+                        placeholder="Months"
+                        [items]="monthItems"
+                        [value]="monthCount"
+                        (valueChange)="onMonths($event)"
+                        [required]="true">
+                    </app-dropdown>
+
+                    <app-textbox
+                        label="Down Payment (Tk)"
+                        placeholder="0"
+                        [value]="downBox"
+                        inputMode="decimal"
+                        [maxLength]="15"
+                        (valueChange)="onDown($event)"
+                        [disabled]="noTotal"
+                        [required]="true">
+
+                    </app-textbox>
+
+                </div>
+
+                @if (showRegistration)
+                {
+                    <app-dropdown
+
+                        label="Registration in the name of"
+
+                        [items]="regInItems"
+
+                        [value]="regIn"
+
+                        (valueChange)="onRegIn($event)"
+
+                        [required]="true">
+
+                    </app-dropdown>
+
+                }
+
+            </div>
+
+        </section>
+
+
+        <!-- =================================================
+             LEFT : what is chosen, and what it comes to
+        ================================================== -->
+
+        <section class="etd-panel">
+
+            <header class="etd-head">
+                <i class="fas fa-calculator"></i>
+                <span>Summary</span>
+            </header>
+
+            <div class="etd-left">
+
+
+                @if (problem)
+                {
+                    <div class="etd-problem">
+                        <i class="fas fa-circle-exclamation"></i>
+                        {{ problem }}
+                    </div>
+                }
+                @else if (noTotal)
+                {
+                    <div class="etd-problem etd-info">
+                        <i class="fas fa-circle-info"></i>
+                        Add the product to the invoice to see the installment and the schedule.
+                    </div>
+                }
+                @else
+                {
+                    <div class="etd-hero">
+                        <span>
+                            Monthly Installment
+                            <small>{{ monthCount }} months</small>
+                        </span>
+                        <b>Tk {{ money(instalment) }}</b>
+                    </div>
+                }
+
+                <div class="etd-lines">
+
+                    <div class="etd-line">
+                        <span>Invoice total</span>
+                        <b>{{ money(total) }}</b>
+                    </div>
+
+                    <div class="etd-line">
+                        <span>
+                            Down payment
+                            <small>least {{ money(leastDown) }}</small>
+                        </span>
+                        <b>- {{ money(down) }}</b>
+                    </div>
+
+                    <div class="etd-line etd-line-sum">
+                        <span>Financed amount</span>
+                        <b>{{ money(financed) }}</b>
+                    </div>
+
+                    <div class="etd-line">
+                        <span>
+                            Interest
+                            <small>{{ interestNote }}</small>
+                        </span>
+                        <b>+ {{ money(interest) }}</b>
+                    </div>
+
+                    @if (lastDiffers)
+                    {
+                        <div class="etd-line">
+                            <span>
+                                Last installment
+                                <small>what is left, a little lower</small>
+                            </span>
+                            <b>{{ money(last) }}</b>
+                        </div>
+                    }
+
+                    <div class="etd-line etd-line-total">
+                        <span>Customer pays in all</span>
+                        <b>{{ money(paysInAll) }}</b>
+                    </div>
+
+                </div>
+
+                <div class="etd-note">
+                    <i class="fas fa-clock"></i>
+                    {{ penaltyNote }}
+                </div>
+
+                @if (showRegistration)
+                {
+                    <div class="etd-note etd-reg-note" [class.etd-reg-warn]="regIn === 'Company' && !hasRegistration">
+
+                        <i [class]="regIn === 'Company' ? 'fas fa-building' : 'fas fa-user'"></i>
+
+                        {{ regInNote }}
+
+                    </div>
+                }
+
+            </div>
+
+        </section>
+
+        <!-- =================================================
+             RIGHT : the schedule, month by month
+        ================================================== -->
+
+        <section class="etd-panel">
+
+            <header class="etd-head">
+                <i class="fas fa-table-list"></i>
+                <span>Amortization Schedule</span>
+                <small>the due dates come on the EMI Agreement</small>
+            </header>
+
+            <div class="etd-scroll">
+
+                <table class="etd-table">
+
+                    <thead>
+                        <tr>
+                            <th class="etd-no">#</th>
+                            <th>Opening</th>
+                            <th>Principal</th>
+                            <th>Interest</th>
+                            <th>Installment</th>
+                            <th>Closing</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        @for (row of rows; track row.No)
+                        {
+                            <tr>
+                                <td class="etd-no">{{ row.No }}</td>
+                                <td>{{ money(row.Opening) }}</td>
+                                <td>{{ money(row.Principal) }}</td>
+                                <td>{{ money(row.Interest) }}</td>
+                                <td><b>{{ money(row.Amount) }}</b></td>
+                                <td>{{ money(row.Closing) }}</td>
+                            </tr>
+                        }
+                        @empty
+                        {
+                            <tr>
+                                <td
+                                    class="etd-empty"
+                                    colspan="6">
+                                    The schedule shows here when the terms are complete.
+                                </td>
+                            </tr>
+                        }
+
+                    </tbody>
+
+                    @if (rows.length > 0)
+                    {
+                        <tfoot>
+                            <tr>
+                                <td
+                                    class="etd-total-label"
+                                    colspan="2">
+                                    Total
+                                </td>
+                                <td>{{ money(financed) }}</td>
+                                <td>{{ money(interest) }}</td>
+                                <td>{{ money(financed + interest) }}</td>
+                                <td></td>
+                            </tr>
+                        </tfoot>
+                    }
+
+                </table>
+
+            </div>
+
+        </section>
+
+    </div>
+
+    <div modalFooterLeft>
+
+        <button
+            type="button"
+            class="etd-print"
+            title="Print the schedule for the customer"
+            [disabled]="!!problem || noTotal"
+            (click)="print()">
+            <i class="fas fa-print"></i>
+            Print for Customer
+        </button>
+
+    </div>
+
+</app-form-modal>

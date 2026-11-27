@@ -722,6 +722,12 @@
     color: #2563eb;
 }
 
+/* Terms & Conditions button, right in the card header */
+.pof-doc-terms
+{
+    margin-left: auto;
+}
+
 .pof-count
 {
     margin-left: auto;

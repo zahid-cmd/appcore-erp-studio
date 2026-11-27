@@ -37,6 +37,29 @@ public abstract class SalesInvoicePayment
     public decimal InterestPercent { get; set; }
     public decimal InterestAmount { get; set; }
     public decimal TotalCharged { get; set; }
+
+    // EMI settled at the sale (2026-11-22;
+    // SalesInvoices_EmiAtSale.sql) : the customer's part of the
+    // card charge / interest (on top), the EMI Reimbursement
+    // Scheme and its claim, the bank's deduction posted at the sale
+    public decimal CustomerChargeAmount { get; set; }
+
+    public decimal CustomerInterestAmount { get; set; }
+
+    public string EmiSchemeCode { get; set; } = string.Empty;
+
+    public decimal EmiClaimChargeAmount { get; set; }
+
+    public decimal EmiClaimInterestAmount { get; set; }
+
+    public string EmiClaimLedgerCode { get; set; } = string.Empty;
+
+    public decimal EmiDeductionAmount { get; set; }
+
+    // The picked scheme's tenure and the interest of that tenure
+    public int EmiSchemeTenureMonths { get; set; }
+
+    public decimal EmiSchemeInterestAmount { get; set; }
     public string CheckNo { get; set; } = string.Empty;
     public DateOnly? CheckDate { get; set; }
     public string CheckBank { get; set; } = string.Empty;

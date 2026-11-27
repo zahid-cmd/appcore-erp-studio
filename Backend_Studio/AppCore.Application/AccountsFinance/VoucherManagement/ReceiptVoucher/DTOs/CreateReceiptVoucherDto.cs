@@ -28,4 +28,16 @@ public class CreateReceiptVoucherDto
 
     // Account Details rows
     public List<ReceiptVoucherCreditDto> Credits { get; set; } = new();
+
+    // EMI rows (2026-11-22) : taken only on the Sales Invoice's own
+    // receipt. Set by the server (Sales Invoice); never read from a
+    // page's request.
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool FromSalesInvoice { get; set; }
+
+    // The receipt of a module that owns an auto-generated ledger
+    // (EMI Claim Collections : Cr the brand's EMI Claim Receivable).
+    // Set by the server; never read from a page's request.
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool AllowAutoLedgers { get; set; }
 }

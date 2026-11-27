@@ -1,0 +1,508 @@
+<div class="app-form-page">
+
+    <!-- =====================================================
+         PAGE HEADER
+    ====================================================== -->
+
+    <app-page-header
+        icon="fas fa-file-contract"
+        title="EMI Amortization Schedule"
+        subtitle="In-House EMI : the agreement of a sale and its installments">
+
+        <app-command-center
+            pageHeaderRight
+            command1Text="Collect"
+            command1Icon="fas fa-hand-holding-dollar"
+            command1Title="Collect installments of this agreement (EMI Collections)"
+            [command1Visible]="canCollect"
+            (command1Click)="collect()"
+            command2Text="Close Early"
+            command2Icon="fas fa-flag-checkered"
+            command2Title="The customer pays everything that is left now (EMI Collections)"
+            [command2Visible]="canCollect"
+            (command2Click)="closeEarly()"
+            command3Text="Reschedule"
+            command3Icon="fas fa-calendar-plus"
+            command3Title="Put what is unpaid on new installments"
+            command3Permission="update"
+            [command3Visible]="canCollect"
+            (command3Click)="openReschedule()"
+
+            command4Text="Print"
+            command4Icon="fas fa-print"
+            command4Title="Print the agreement and its installments"
+            [command4Visible]="!!agreement"
+            (command4Click)="print()"
+            rightCommandIcon="fas fa-arrow-left"
+            (rightCommandClick)="onBackToList()">
+        </app-command-center>
+
+    </app-page-header>
+
+    <!-- =====================================================
+         PAGE CANVAS
+    ====================================================== -->
+
+    <app-page-canvas
+        [config]="canvasConfig">
+
+        <div
+            canvasBody
+            class="hrf-body sst-body eag-body appcore-scrollbar">
+
+            @if (agreement; as a)
+            {
+                <!-- =============================================
+                     LEFT : who, how far, how much
+                ============================================== -->
+
+                <div class="eag-left">
+
+                    <!-- the agreement at a glance -->
+                    <section
+                        class="eag-hero"
+                        [class.eag-hero-bad]="a.Status === 'Overdue'"
+                        [class.eag-hero-off]="a.Status === 'Cancelled'"
+                        [class.eag-hero-done]="a.Status === 'Closed'">
+
+                        <span class="eag-hero-glow eag-hero-glow-a"></span>
+                        <span class="eag-hero-glow eag-hero-glow-b"></span>
+
+                        <div class="eag-hero-top">
+
+                            <span class="eag-no">
+                                <i class="fas fa-file-contract"></i>
+                                {{ a.AgreementNo }}
+                            </span>
+
+                            <span class="eag-pill">
+                                <i class="eag-pill-dot"></i>
+                                {{ a.Status }}
+                            </span>
+
+                        </div>
+
+                        <div class="eag-who">
+                            <b>{{ a.CustomerName }}</b>
+                            <small>
+                                <i class="fas fa-phone"></i>
+                                {{ a.CustomerPhone || '-' }}
+                            </small>
+                        </div>
+
+                        <div class="eag-hero-main">
+
+                            <div
+                                class="eag-ring"
+                                [title]="'Collected Tk ' + money(a.Paid) + ' of Tk ' + money(a.TotalPayable)">
+
+                                <svg viewBox="0 0 80 80">
+                                    <circle
+                                        class="eag-ring-track"
+                                        cx="40"
+                                        cy="40"
+                                        r="34">
+                                    </circle>
+                                    <circle
+                                        class="eag-ring-bar"
+                                        cx="40"
+                                        cy="40"
+                                        r="34"
+                                        [attr.stroke-dasharray]="ringDash">
+                                    </circle>
+                                </svg>
+
+                                <span class="eag-ring-text">
+                                    <b>{{ paidPercent }}%</b>
+                                    <small>{{ a.PaidCount }} of {{ a.Months }}</small>
+                                </span>
+
+                            </div>
+
+                            <div class="eag-balance">
+                                <small>Balance to collect</small>
+                                <b>Tk {{ money(a.Balance) }}</b>
+                                <span>
+                                    {{ a.Months }} x Tk {{ money(a.InstalmentAmount) }}
+                                    @if (canCollect && a.NextDueDate)
+                                    {
+                                        <i>next due {{ date(a.NextDueDate) }}</i>
+                                    }
+                                </span>
+                            </div>
+
+                        </div>
+
+                    </section>
+
+                    <!-- the agreement's facts -->
+                    <section class="eag-card eag-facts">
+
+                        <div class="eag-fact">
+                            <i class="fas fa-receipt"></i>
+                            <span>
+                                <small>Invoice No</small>
+                                <b>{{ a.InvoiceNo }}</b>
+                            </span>
+                        </div>
+
+                        <div class="eag-fact">
+                            <i class="fas fa-calendar-day"></i>
+                            <span>
+                                <small>Date</small>
+                                <b>{{ date(a.AgreementDate) }}</b>
+                            </span>
+                        </div>
+
+                        <div class="eag-fact">
+                            <i class="fas fa-store"></i>
+                            <span>
+                                <small>Branch</small>
+                                <b>{{ a.BranchName || '-' }}</b>
+                            </span>
+                        </div>
+
+                        <div class="eag-fact">
+                            <i class="fas fa-layer-group"></i>
+                            <span>
+                                <small>EMI Plan</small>
+                                <b>{{ a.PlanCode }} {{ a.PlanName }}</b>
+                            </span>
+                        </div>
+
+                        <div class="eag-fact eag-fact-wide">
+                            <i class="fas fa-percent"></i>
+                            <span>
+                                <small>Interest</small>
+                                <b>{{ interestText }}</b>
+                            </span>
+                        </div>
+
+                        <div class="eag-fact eag-fact-wide">
+                            <i class="fas fa-clock"></i>
+                            <span>
+                                <small>Late Penalty</small>
+                                <b>{{ penaltyText }}</b>
+                            </span>
+                        </div>
+
+                        @if (a.Status === 'Cancelled' && a.CancelReason)
+                        {
+                            <div class="eag-note eag-fact-wide">Cancelled : {{ a.CancelReason }}</div>
+                        }
+
+                    </section>
+
+                    <!-- the money -->
+                    <section class="eag-card eag-money">
+
+                        <!-- where the customer's money stands -->
+                        <div
+                            class="eag-flow"
+                            title="Down payment, collected, overdue and what is still to come">
+                            <span class="eag-flow-down" [style.flex-grow]="a.DownPayment"></span>
+                            <span class="eag-flow-paid" [style.flex-grow]="a.Paid"></span>
+                            <span class="eag-flow-late" [style.flex-grow]="a.OverdueAmount"></span>
+                            <span class="eag-flow-rest" [style.flex-grow]="restAmount"></span>
+                        </div>
+
+                        <div class="eag-legend">
+                            <span><i class="eag-flow-down"></i>Down payment</span>
+                            <span><i class="eag-flow-paid"></i>Collected {{ money(a.Paid) }}</span>
+                            @if (a.OverdueAmount > 0)
+                            {
+                                <span><i class="eag-flow-late"></i>Overdue</span>
+                            }
+                            <span><i class="eag-flow-rest"></i>To come</span>
+                        </div>
+
+                        <div class="eag-tiles">
+
+                            <div class="eag-tile">
+                                <small>Invoice total</small>
+                                <b>{{ money(a.InvoiceTotal) }}</b>
+                            </div>
+
+                            <div class="eag-tile">
+                                <small>Down payment</small>
+                                <b>{{ money(a.DownPayment) }}</b>
+                            </div>
+
+                            <div class="eag-tile eag-tile-key">
+                                <small>Financed</small>
+                                <b>{{ money(a.FinancedAmount) }}</b>
+                            </div>
+
+                            <div class="eag-tile">
+                                <small>Interest · {{ a.Months }} mo</small>
+                                <b>{{ money(a.InterestTotal) }}</b>
+                            </div>
+
+                        </div>
+
+                        @if (a.OverdueCount > 0 || a.PenaltyDue > 0 || a.PenaltyPaid > 0 || a.InterestRebated > 0)
+                        {
+                            <div class="eag-alerts">
+
+                                @if (a.OverdueCount > 0)
+                                {
+                                    <div class="eag-alert">
+                                        <i class="fas fa-triangle-exclamation"></i>
+                                        <span>
+                                            <small>Overdue · {{ a.OverdueCount }} installment{{ a.OverdueCount === 1 ? '' : 's' }}</small>
+                                            <b>{{ money(a.OverdueAmount) }}</b>
+                                        </span>
+                                    </div>
+                                }
+
+                                @if (a.PenaltyDue > 0)
+                                {
+                                    <div class="eag-alert">
+                                        <i class="fas fa-clock"></i>
+                                        <span>
+                                            <small>Late penalty · as of today</small>
+                                            <b>{{ money(a.PenaltyDue) }}</b>
+                                        </span>
+                                    </div>
+                                }
+
+                                @if (a.PenaltyPaid > 0)
+                                {
+                                    <div class="eag-alert eag-alert-calm">
+                                        <i class="fas fa-circle-check"></i>
+                                        <span>
+                                            <small>Penalty collected</small>
+                                            <b>{{ money(a.PenaltyPaid) }}</b>
+                                        </span>
+                                    </div>
+                                }
+
+                                @if (a.InterestRebated > 0)
+                                {
+                                    <div class="eag-alert eag-alert-calm">
+                                        <i class="fas fa-gift"></i>
+                                        <span>
+                                            <small>Interest rebate · closed early</small>
+                                            <b>{{ money(a.InterestRebated) }}</b>
+                                        </span>
+                                    </div>
+                                }
+
+                            </div>
+                        }
+
+                    </section>
+
+                </div>
+
+                <!-- =============================================
+                     RIGHT : the installments, month by month
+                ============================================== -->
+
+                <section class="eag-card eag-schedule">
+
+                    <header class="eag-head">
+
+                        <i class="fas fa-calendar-days"></i>
+
+                        <span>Installments</span>
+
+                        <!-- one dot a month : paid, part, late, to come -->
+                        @if (a.Instalments.length <= 36)
+                        {
+                            <span class="eag-dots">
+                                @for (row of a.Instalments; track row.InstalmentNo)
+                                {
+                                    <i
+                                        [class]="'eag-dot eag-s-' + tone(row)"
+                                        [title]="row.InstalmentNo + ' : ' + date(row.DueDate) + ' : ' + row.Status">
+                                    </i>
+                                }
+                            </span>
+                        }
+
+                        <span class="eag-chip">{{ a.Months }} x Tk {{ money(a.InstalmentAmount) }}</span>
+
+                    </header>
+
+                    <div class="eag-scroll">
+
+                        <table class="eag-table">
+
+                            <thead>
+                                <tr>
+                                    <th class="eag-c-no">#</th>
+                                    <th class="eag-c-date">Due Date</th>
+                                    <th>Principal</th>
+                                    <th>Interest</th>
+                                    <th>Installment</th>
+                                    <th>Paid</th>
+                                    <th>Balance</th>
+                                    <th>Penalty</th>
+                                    <th class="eag-c-status">Status</th>
+                                </tr>
+                            </thead>
+
+                            <tbody>
+
+                                @for (row of a.Instalments; track row.InstalmentNo)
+                                {
+                                    <tr [class]="'eag-s-' + tone(row)">
+
+                                        <td class="eag-c-no">
+                                            <span class="eag-badge">{{ row.InstalmentNo }}</span>
+                                        </td>
+
+                                        <td class="eag-c-date">{{ date(row.DueDate) }}</td>
+
+                                        <td>{{ money(row.Principal) }}</td>
+
+                                        <td>{{ money(row.Interest) }}</td>
+
+                                        <td><b>{{ money(row.Amount) }}</b></td>
+
+                                        <td>{{ row.Paid > 0 ? money(row.Paid) : '-' }}</td>
+
+                                        <td>{{ money(row.Balance) }}</td>
+
+                                        <td
+                                            class="eag-c-penalty"
+                                            [title]="row.PenaltyPaid > 0 ? 'Penalty collected : Tk ' + money(row.PenaltyPaid) : ''">{{ row.PenaltyDue > 0 ? money(row.PenaltyDue) : row.PenaltyPaid > 0 ? 'paid' : '-' }}</td>
+
+                                        <td class="eag-c-status">
+                                            <span class="eag-tag">
+                                                {{ row.Status }}
+                                                @if (row.DaysLate > 0)
+                                                {
+                                                    <small>{{ row.DaysLate }} day{{ row.DaysLate === 1 ? '' : 's' }}</small>
+                                                }
+                                            </span>
+                                        </td>
+
+                                    </tr>
+                                }
+
+                            </tbody>
+
+                            <tfoot>
+                                <tr>
+                                    <td
+                                        class="eag-total-label"
+                                        colspan="2">
+                                        Total
+                                    </td>
+                                    <td>{{ money(totals.Principal) }}</td>
+                                    <td>{{ money(totals.Interest) }}</td>
+                                    <td>{{ money(totals.Amount) }}</td>
+                                    <td>{{ money(totals.Paid) }}</td>
+                                    <td>{{ money(totals.Balance) }}</td>
+                                    <td class="eag-c-penalty">{{ totals.Penalty > 0 ? money(totals.Penalty) : '-' }}</td>
+                                    <td></td>
+                                </tr>
+                            </tfoot>
+
+                        </table>
+
+                    </div>
+
+                </section>
+            }
+            @else if (!loading)
+            {
+                <section class="eag-card">
+                    <div class="eag-note">The EMI agreement was not found.</div>
+                </section>
+            }
+
+        </div>
+
+    </app-page-canvas>
+
+    <!-- =====================================================
+         RESCHEDULE (pop-up)
+    ====================================================== -->
+
+    @if (rescheduleOpen && agreement; as a)
+    {
+        <div class="ecc-backdrop">
+
+            <div
+                class="ecc-modal"
+                role="dialog"
+                aria-modal="true">
+
+                <header class="ecc-modal-head">
+                    <span class="ecc-modal-icon"><i class="fas fa-calendar-plus"></i></span>
+                    <span class="ecc-modal-title">
+                        <b>Reschedule {{ a.AgreementNo }}</b>
+                        <small>{{ a.CustomerName }} : Tk {{ money(a.PrincipalBalance) }} unpaid principal goes on new installments. The unpaid installments of now are replaced.</small>
+                    </span>
+                    <button
+                        type="button"
+                        class="ecc-x"
+                        title="Close"
+                        aria-label="Close"
+                        (click)="closeReschedule()">
+                        <i class="fas fa-xmark"></i>
+                    </button>
+                </header>
+
+                <div class="ecc-modal-body eag-reschedule">
+
+                    <app-textbox
+                        label="New Installments (months)"
+                        placeholder="1 to 120"
+                        inputMode="numeric"
+                        [maxLength]="3"
+                        [value]="newMonthsText"
+                        (valueChange)="onNewMonths($event)"
+                        [required]="true">
+                    </app-textbox>
+
+                    <app-datepicker
+                        label="First Due Date"
+                        [required]="true"
+                        [value]="$any(asDate(newFirstDue))"
+                        (valueChange)="onNewFirstDue($event)">
+                    </app-datepicker>
+
+                    <app-textbox
+                        label="New Installment (about)"
+                        [value]="newInstalmentText"
+                        [disabled]="true">
+                    </app-textbox>
+
+                    <app-textbox
+                        class="eag-wide"
+                        label="Reason"
+                        placeholder="Why the agreement is rescheduled"
+                        textCase="none"
+                        [value]="rescheduleReason"
+                        [maxLength]="300"
+                        (valueChange)="onRescheduleReason($event)"
+                        [required]="true">
+                    </app-textbox>
+
+                </div>
+
+                <footer class="ecc-modal-foot">
+                    <span class="ecc-note">Interest already due is added to the first new installment. The late penalty of the old installments is dropped. A reschedule is not undone.</span>
+                    <button
+                        type="button"
+                        class="ecc-btn"
+                        (click)="closeReschedule()">Back</button>
+                    <button
+                        type="button"
+                        class="ecc-btn ecc-danger-fill"
+                        [disabled]="isSaving"
+                        (click)="saveReschedule()">Reschedule</button>
+                </footer>
+
+            </div>
+
+        </div>
+    }
+
+    <app-toast></app-toast>
+
+</div>

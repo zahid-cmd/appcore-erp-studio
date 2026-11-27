@@ -699,3 +699,47 @@
 
     min-width:0;
 }
+
+
+/* =====================================================
+   SYSTEM CONFIGURATION tab (2026-11-23) : the module's
+   switches (the System Configurations page) under the tabs
+   ===================================================== */
+
+.rc-body.rc-hidden
+{
+    display:none;
+}
+
+.rc-system
+{
+    display:flex;
+
+    flex-direction:column;
+
+    flex:1 1 auto;
+
+    gap:12px;
+
+    width:100%;
+
+    min-width:0;
+
+    min-height:0;
+}
+
+.rc-system > app-page-toolbar
+{
+    flex:0 0 auto;
+}
+
+.rc-system > .rc-system-page
+{
+    display:block;
+
+    flex:1 1 auto;
+
+    min-width:0;
+
+    min-height:0;
+}

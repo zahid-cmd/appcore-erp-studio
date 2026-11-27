@@ -117,6 +117,21 @@ public class CustomerFileDto
 
     public string RegistrationFileNo { get; set; } = string.Empty;
 
+    // The registration money of the file (owner 2026-11-23) :
+    //   NotCollected        no registration taken on the sale
+    //   PartiallyCollected  partial payment : a due is left
+    //   Locked              credit sale : the customer still owes
+    //   ''                  an opening file registered by the company
+    // (a fully collected registration is not on Customer Files : it
+    // is on Registration Profiles)
+    public string RegistrationCollection { get; set; } = string.Empty;
+
+    public decimal RegistrationAmount { get; set; }
+
+    public decimal RegistrationCollected { get; set; }
+
+    public decimal RegistrationDue { get; set; }
+
     public int TransferCount { get; set; }
 
     public string FileReadyDate { get; set; } = string.Empty;

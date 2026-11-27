@@ -288,6 +288,7 @@ function toJournal
         PartyName:text(pick(x, 'PartyName')),
         Narration:text(pick(x, 'Narration')),
         ReferenceNo:text(pick(x, 'ReferenceNo')),
+        AutoFrom:text(pick(x, 'AutoFrom')),
         TotalDebit:num(pick(x, 'TotalDebit')),
         TotalCredit:num(pick(x, 'TotalCredit')),
         Lines:list(pick(x, 'Lines')).map(toLine),

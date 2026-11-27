@@ -1,0 +1,224 @@
+<div class="app-list-page">
+
+    <!-- =====================================================
+         EMI DASHBOARD (read only)
+    ====================================================== -->
+
+    <app-page-header
+        title="EMI Dashboard"
+        subtitle="In-House EMI and the EMI claims, as of today"
+        icon="fas fa-chart-pie">
+
+        <div pageHeaderRight>
+
+            <app-command-center
+                command1Text="Refresh"
+                command1Icon="fas fa-rotate-right"
+                (command1Click)="load()"
+                [command2Visible]="false"
+                [command3Visible]="false">
+            </app-command-center>
+
+        </div>
+
+    </app-page-header>
+
+    <div class="emd-body appcore-scrollbar">
+
+        @if (data; as d)
+        {
+            <!-- ================= In-House EMI ================= -->
+
+            <h3 class="emd-title">
+                <i class="fas fa-file-contract"></i>
+                In-House EMI
+                <small>{{ day(d.Today) }}</small>
+            </h3>
+
+            <div class="emd-tiles">
+
+                @for (tile of inHouse; track tile.label)
+                {
+                    <button
+                        type="button"
+                        class="emd-tile"
+                        [class.emd-ok]="tile.tone === 'ok'"
+                        [class.emd-bad]="tile.tone === 'bad'"
+                        [class.emd-warn]="tile.tone === 'warn'"
+                        [class.emd-link]="!!tile.link"
+                        [disabled]="!tile.link"
+                        (click)="open(tile)">
+                        <span class="emd-icon"><i [class]="tile.icon"></i></span>
+                        <span class="emd-label">{{ tile.label }}</span>
+                        <b class="emd-value">{{ tile.value }}</b>
+                        <small class="emd-note">{{ tile.note }}</small>
+                    </button>
+                }
+
+            </div>
+
+            <!-- ================= The two lists ================= -->
+
+            <div class="emd-lists">
+
+                <section class="emd-card">
+
+                    <header class="emd-card-head">
+                        <i class="fas fa-triangle-exclamation"></i>
+                        <span>Overdue Agreements</span>
+                        <small>the oldest first</small>
+                    </header>
+
+                    <div class="emd-scroll appcore-scrollbar">
+
+                        <table class="emd-table">
+
+                            <thead>
+                                <tr>
+                                    <th class="emd-no">#</th>
+                                    <th>Agreement</th>
+                                    <th>Customer</th>
+                                    <th class="emd-num">Overdue</th>
+                                    <th class="emd-num">Days Late</th>
+                                    <th class="emd-num">Penalty</th>
+                                </tr>
+                            </thead>
+
+                            <tbody>
+
+                                @for (row of d.Overdue; track row.PublicId; let i = $index)
+                                {
+                                    <tr
+                                        class="emd-row"
+                                        title="Open the agreement"
+                                        (click)="openAgreement(row.PublicId)">
+                                        <td class="emd-no">{{ i + 1 }}</td>
+                                        <td>
+                                            <b>{{ row.AgreementNo }}</b>
+                                            <small>{{ row.InvoiceNo }}</small>
+                                        </td>
+                                        <td>
+                                            {{ row.CustomerName }}
+                                            <small>{{ row.CustomerPhone }}</small>
+                                        </td>
+                                        <td class="emd-num">
+                                            <b class="emd-red">{{ money(row.Amount) }}</b>
+                                            <small>{{ row.Instalments }} installment{{ row.Instalments === 1 ? '' : 's' }}</small>
+                                        </td>
+                                        <td class="emd-num">{{ row.DaysLate }}</td>
+                                        <td class="emd-num">{{ row.Penalty > 0 ? money(row.Penalty) : '-' }}</td>
+                                    </tr>
+                                }
+
+                                @if (d.Overdue.length === 0)
+                                {
+                                    <tr>
+                                        <td class="emd-empty" colspan="6">No agreement is overdue.</td>
+                                    </tr>
+                                }
+
+                            </tbody>
+
+                        </table>
+
+                    </div>
+
+                </section>
+
+                <section class="emd-card">
+
+                    <header class="emd-card-head">
+                        <i class="fas fa-calendar-days"></i>
+                        <span>Due in the Next 7 Days</span>
+                        <small>unpaid installments</small>
+                    </header>
+
+                    <div class="emd-scroll appcore-scrollbar">
+
+                        <table class="emd-table">
+
+                            <thead>
+                                <tr>
+                                    <th class="emd-no">#</th>
+                                    <th>Due Date</th>
+                                    <th>Agreement</th>
+                                    <th>Customer</th>
+                                    <th class="emd-num">Amount</th>
+                                </tr>
+                            </thead>
+
+                            <tbody>
+
+                                @for (row of d.DueSoon; track row.PublicId + row.InstalmentNo; let i = $index)
+                                {
+                                    <tr
+                                        class="emd-row"
+                                        title="Open the agreement"
+                                        (click)="openAgreement(row.PublicId)">
+                                        <td class="emd-no">{{ i + 1 }}</td>
+                                        <td><b>{{ day(row.DueDate) }}</b></td>
+                                        <td>
+                                            {{ row.AgreementNo }}
+                                            <small>installment {{ row.InstalmentNo }}</small>
+                                        </td>
+                                        <td>
+                                            {{ row.CustomerName }}
+                                            <small>{{ row.CustomerPhone }}</small>
+                                        </td>
+                                        <td class="emd-num"><b>{{ money(row.Amount) }}</b></td>
+                                    </tr>
+                                }
+
+                                @if (d.DueSoon.length === 0)
+                                {
+                                    <tr>
+                                        <td class="emd-empty" colspan="5">No installment falls due in the next 7 days.</td>
+                                    </tr>
+                                }
+
+                            </tbody>
+
+                        </table>
+
+                    </div>
+
+                </section>
+
+            </div>
+
+            <!-- ================= Credit Card EMI : the claims ================= -->
+
+            <h3 class="emd-title">
+                <i class="fas fa-credit-card"></i>
+                Credit Card EMI Claims
+                <small>what the suppliers owe</small>
+            </h3>
+
+            <div class="emd-tiles">
+
+                @for (tile of claims; track tile.label)
+                {
+                    <button
+                        type="button"
+                        class="emd-tile emd-link"
+                        [class.emd-warn]="tile.tone === 'warn'"
+                        (click)="open(tile)">
+                        <span class="emd-icon"><i [class]="tile.icon"></i></span>
+                        <span class="emd-label">{{ tile.label }}</span>
+                        <b class="emd-value">{{ tile.value }}</b>
+                        <small class="emd-note">{{ tile.note }}</small>
+                    </button>
+                }
+
+            </div>
+        }
+        @else
+        {
+            <div class="emd-empty">{{ loading ? 'Loading the EMI dashboard...' : 'The EMI dashboard could not be loaded. Press Refresh.' }}</div>
+        }
+
+    </div>
+
+    <app-toast></app-toast>
+
+</div>

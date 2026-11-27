@@ -69,6 +69,9 @@ public class EmiReimbursementSchemesDto
 
     public decimal? TotalCap { get; set; }
 
+    // The bank's interest % for the scheme's tenure (0 = not set)
+    public decimal BankInterestPercent { get; set; }
+
 
     //===========================================================
     // Status & Description

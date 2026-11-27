@@ -116,4 +116,22 @@ public class ModelOnboardingColorDto
     public long ColorManagementId { get; set; }
 
     public string ColorName { get; set; } = string.Empty;
+
+    // Two-color (2026-11-21) : its two single colours, for the chip
+    // ('' = a single colour)
+    public long? FirstColorId { get; set; }
+
+    public long? SecondColorId { get; set; }
+
+    public string FirstColorName { get; set; } = string.Empty;
+
+    public string SecondColorName { get; set; } = string.Empty;
+
+    // Shade (2026-11-22) : #RRGGBB of the colour, and of the two
+    // single colours of a two-color ('' = none saved)
+    public string ColorHex { get; set; } = string.Empty;
+
+    public string FirstColorHex { get; set; } = string.Empty;
+
+    public string SecondColorHex { get; set; } = string.Empty;
 }

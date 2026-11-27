@@ -1,0 +1,178 @@
+<!-- =====================================================
+     DOCUMENT TERMS : the button
+====================================================== -->
+
+<button
+    type="button"
+    class="dtc-btn"
+    [class.dtc-btn-changed]="dirty"
+    [class.dtc-btn-off]="total === 0 || !printOn"
+    [disabled]="loading || total === 0"
+    [title]="buttonTitle"
+    (click)="open()">
+
+    <i class="fas fa-file-contract"></i>
+
+    <span>Terms &amp; Conditions</span>
+
+    @if (total > 0)
+    {
+        <b>{{ printed }} / {{ total }}</b>
+    }
+    @else if (!loading)
+    {
+        <b>None</b>
+    }
+
+</button>
+
+<!-- =====================================================
+     DOCUMENT TERMS : the pop-up (fixed size)
+     Left : the lines printed on this document
+     Right : the removed lines
+====================================================== -->
+
+<app-form-modal
+    [opened]="opened"
+    title="Terms & Conditions"
+    [subtitle]="setTitle ? setTitle + ' : the lines this document prints' : 'The lines this document prints'"
+    icon="fas fa-file-contract"
+    width="1040px"
+    saveText="Apply"
+    cancelText="Close"
+    [showSave]="!readonly"
+    (save)="apply()"
+    (closed)="close()">
+
+    <div class="dtc-body">
+
+        <div class="dtc-cols">
+
+            <!-- LEFT : printed -->
+
+            <section class="dtc-pane dtc-pane-on">
+
+                <header class="dtc-pane-head">
+                    <i class="fas fa-print"></i>
+                    <span>Printed on this document</span>
+                    <b>{{ draftPrinted.length }}</b>
+                </header>
+
+                <div class="dtc-list appcore-scrollbar">
+
+                    @for (line of draftPrinted; track line; let i = $index)
+                    {
+                        <div class="dtc-row">
+
+                            <span class="dtc-no">{{ i + 1 }}</span>
+
+                            <div class="dtc-text">
+                                <div>{{ text(line) }}</div>
+                                @if (otherText(line))
+                                {
+                                    <small>{{ otherText(line) }}</small>
+                                }
+                            </div>
+
+                            @if (!readonly)
+                            {
+                                <span class="dtc-tools">
+                                    <button type="button" title="Move up" [disabled]="i === 0" (click)="move(line, -1)"><i class="fas fa-chevron-up"></i></button>
+                                    <button type="button" title="Move down" [disabled]="i === draftPrinted.length - 1" (click)="move(line, 1)"><i class="fas fa-chevron-down"></i></button>
+                                    <button type="button" class="dtc-danger" title="Remove from this document" (click)="remove(line)"><i class="fas fa-arrow-right"></i></button>
+                                </span>
+                            }
+
+                        </div>
+                    }
+                    @empty
+                    {
+                        <div class="dtc-empty">
+                            <i class="fas fa-file-circle-xmark"></i>
+                            <span>No line is printed on this document.</span>
+                        </div>
+                    }
+
+                </div>
+
+            </section>
+
+            <!-- RIGHT : removed -->
+
+            <section class="dtc-pane dtc-pane-off">
+
+                <header class="dtc-pane-head">
+                    <i class="fas fa-ban"></i>
+                    <span>Removed (not printed)</span>
+                    <b>{{ draftRemoved.length }}</b>
+
+                    @if (!readonly && draftRemoved.length > 0)
+                    {
+                        <button
+                            type="button"
+                            class="dtc-link"
+                            (click)="bringAllBack()">
+                            <i class="fas fa-rotate-left"></i>
+                            Bring all back
+                        </button>
+                    }
+                </header>
+
+                <div class="dtc-list appcore-scrollbar">
+
+                    @for (line of draftRemoved; track line)
+                    {
+                        <div class="dtc-row dtc-row-removed">
+
+                            @if (!readonly)
+                            {
+                                <span class="dtc-tools">
+                                    <button type="button" class="dtc-add" title="Bring back" (click)="bringBack(line)"><i class="fas fa-arrow-left"></i></button>
+                                </span>
+                            }
+
+                            <div class="dtc-text">
+                                <div>{{ text(line) }}</div>
+                                @if (otherText(line))
+                                {
+                                    <small>{{ otherText(line) }}</small>
+                                }
+                            </div>
+
+                        </div>
+                    }
+                    @empty
+                    {
+                        <div class="dtc-empty">
+                            <i class="fas fa-circle-check"></i>
+                            <span>Nothing is removed : the full set prints.</span>
+                        </div>
+                    }
+
+                </div>
+
+            </section>
+
+        </div>
+
+        <p
+            class="dtc-note"
+            [class.dtc-note-warn]="!printOn">
+            <i class="fas fa-circle-info"></i>
+            @if (!printOn)
+            {
+                <span>The page switch "Print Terms &amp; Conditions" is OFF : the terms are kept with the document but not printed.</span>
+            }
+            @else if (readonly)
+            {
+                <span>These are the lines this document prints.</span>
+            }
+            @else
+            {
+                <span>The choice is saved with this document when the form is saved. The wording is changed in Settings &gt; General Settings &gt; Terms &amp; Conditions.</span>
+            }
+        </p>
+
+    </div>
+
+</app-form-modal>

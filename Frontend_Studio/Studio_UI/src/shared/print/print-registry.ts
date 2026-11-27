@@ -49,6 +49,12 @@ export const PRINT_SOURCES:
             import('../../features/accounts-finance/accounts-reconciliation/print/bank-deposit-slip.print')
                 .then(module => module.BANK_DEPOSIT_SLIP_PRINT),
 
+    // The example of an EMI plan, to show a customer before the sale
+    'emi-plan-schedule':
+        () =>
+            import('../../features/emi-management/print/emi-plan-schedule.print')
+                .then(module => module.EMI_PLAN_SCHEDULE_PRINT),
+
     // Every document of one check (Check Reconciliation list)
     'check-received':
         () =>
@@ -83,6 +89,18 @@ export const PRINT_SOURCES:
         () =>
             import('../../features/accounts-finance/accounts-reconciliation/print/pos-documents.print')
                 .then(module => module.POS_RECEIVED_PRINT),
+
+    // EMI Reconciliation : settlement / reject voucher (RRV)
+    'emi-reconciliation-voucher':
+        () =>
+            import('../../features/accounts-finance/accounts-reconciliation/print/emi-reconciliation-voucher.print')
+                .then(module => module.EMI_RECONCILIATION_VOUCHER_PRINT),
+
+    // Every document of one EMI receipt (EMI Reconciliation list)
+    'emi-received':
+        () =>
+            import('../../features/accounts-finance/accounts-reconciliation/print/emi-documents.print')
+                .then(module => module.EMI_RECEIVED_PRINT),
 
     // Procurement : Purchase Orders - MB
     'purchase-orders-mb':
@@ -171,6 +189,22 @@ export const PRINT_SOURCES:
         () =>
             import('../../features/sales-operations/shared/sales-invoice/print/sales-quotation.print')
                 .then(module => module.SALES_QUOTATIONS_AC_PRINT),
+
+    // Bookings - MB / SP / AC : the Booking Slip (A4)
+    'bookings-mb':
+        () =>
+            import('../../features/sales-operations/booking-management/print/booking-slip.print')
+                .then(module => module.BOOKINGS_MB_PRINT),
+
+    'bookings-sp':
+        () =>
+            import('../../features/sales-operations/booking-management/print/booking-slip.print')
+                .then(module => module.BOOKINGS_SP_PRINT),
+
+    'bookings-ac':
+        () =>
+            import('../../features/sales-operations/booking-management/print/booking-slip.print')
+                .then(module => module.BOOKINGS_AC_PRINT),
 
     // Sales Returns - MB / SP / AC (the credit note)
     'sales-returns-mb':
@@ -460,5 +494,69 @@ export const PRINT_SOURCES:
     'service-invoice':
         () =>
             import('../../features/service-operations/print/service-invoice.print')
-                .then(module => module.SERVICE_INVOICE_PRINT)
+                .then(module => module.SERVICE_INVOICE_PRINT),
+
+    // Documents Portal / VAT Payment : an uploaded document as it is
+    // (no header, no footer), id = <kind>_<public id>
+    'portal-document':
+        () =>
+            import('../../features/registration-management/registration-processing/print/portal-document.print')
+                .then(module => module.PORTAL_DOCUMENT_PRINT),
+
+    // Registration Processing : a Delivery Acknowledgement (the
+    // Registration Acknowledgement Slip handed over), by its public id
+    'registration-delivery':
+        () =>
+            import('../../features/registration-management/registration-processing/print/delivery-acknowledgement.print')
+                .then(module => module.REGISTRATION_DELIVERY_PRINT),
+
+    // Document Printing : the whole document set of one chassis
+    // (id = <invoice>_<line>~<set>~<refs>, see document-set.print.ts)
+    'document-set':
+        () =>
+            import('../../features/registration-management/registration-processing/print/document-set.print')
+                .then(module => module.DOCUMENT_SET_PRINT),
+
+    // Registration Processing : the full Registration Profile (from
+    // the sale to the delivery), by its public id
+    'registration-profile':
+        () =>
+            import('../../features/registration-management/registration-processing/print/registration-profile.print')
+                .then(module => module.REGISTRATION_PROFILE_PRINT),
+
+    // EMI Management : an EMI Claim Sheet (the statement for the
+    // supplier of a brand), by its public id
+    'emi-claim-sheet':
+        () =>
+            import('../../features/emi-management/print/emi-claim-sheet.print')
+                .then(module => module.EMI_CLAIM_SHEET_PRINT),
+
+    // EMI Management : an EMI Claim Collection (the slip of what
+    // the supplier gave), by its public id
+    'emi-claim-collection':
+        () =>
+            import('../../features/emi-management/print/emi-claim-collection.print')
+                .then(module => module.EMI_CLAIM_COLLECTION_PRINT),
+
+    // EMI Management : an EMI Agreement (In-House EMI) with its
+    // instalments, by its public id
+    'emi-agreement':
+        () =>
+            import('../../features/emi-management/print/emi-agreement.print')
+                .then(module => module.EMI_AGREEMENT_PRINT),
+
+    // EMI Management : the agreement paper of an In-House EMI sale
+    // (Bangla, on stamp paper) and its instalment schedule, by the
+    // agreement's public id
+    'emi-agreement-paper':
+        () =>
+            import('../../features/emi-management/print/emi-agreement-paper.print')
+                .then(module => module.EMI_AGREEMENT_PAPER_PRINT),
+
+    // EMI Management : an EMI Collection (the money receipt of the
+    // instalments a customer paid), by its public id
+    'emi-collection':
+        () =>
+            import('../../features/emi-management/print/emi-collection.print')
+                .then(module => module.EMI_COLLECTION_PRINT)
 };

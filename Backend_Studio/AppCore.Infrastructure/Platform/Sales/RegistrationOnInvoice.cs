@@ -31,9 +31,11 @@ namespace AppCore.Infrastructure.Platform.Sales;
 //   sale : the chassis ticked in the modal.
 //
 //   Invoice total += amount x chassis. Posting credits :
-//     Registration Commission Account (commission of the cost row
-//     x chassis) and Registration Fees Collection Account (the
-//     rest); no VAT, no discount.
+//     Registration Fees Collection Account, all of it; no VAT, no
+//     discount. (2026-11-23 : the commission is no longer posted
+//     with the sale; it is to be posted when the registration is
+//     completed. Invoices posted earlier credited the commission
+//     share to the Registration Commission Account.)
 //   Posting also makes one Registration Profile per chassis
 //   (Processing when the invoice is fully paid, else Pending) and
 //   marks its Customer File : Registration By Dealer.
@@ -44,10 +46,36 @@ namespace AppCore.Infrastructure.Platform.Sales;
 
 public static class RegistrationOnInvoice
 {
-    // Ledgers read by code (owner, 2026-11-08)
-    public const string LedgerCollection = "GLR-003-003-001-00001";
+    // The two registration ledgers : Posting Setup (purposes
+    // REG-COLLECTION and REG-COMMISSION; owner 2026-11-23). The
+    // codes below are what the code used until then : still used
+    // while the purpose has no row / no ledger
+    // (RegistrationDelivery_Engine.sql not run yet), and to find
+    // what was posted before a ledger was changed.
+    private const string OldLedgerCollection = "GLR-003-003-001-00001";
 
-    public const string LedgerCommission = "GLR-003-003-001-00004";
+    private const string OldLedgerCommission = "GLR-003-003-001-00004";
+
+    private static string LedgerOf(AppDbContext context, string purpose, string old)
+    {
+        string code =
+            AppCore.Infrastructure.Platform.Accounting.PostingLedgerCodes.TryGet(context, purpose);
+
+        return code.Length > 0 ? code : old;
+    }
+
+    // Registration Fees Collection Account
+    public static string CollectionLedger(AppDbContext context) =>
+        LedgerOf(context, AppCore.Application.Platform.Accounting.PostingPurposes.RegistrationCollection, OldLedgerCollection);
+
+    // Registration Commission Account
+    public static string CommissionLedger(AppDbContext context) =>
+        LedgerOf(context, AppCore.Application.Platform.Accounting.PostingPurposes.RegistrationCommission, OldLedgerCommission);
+
+    // The Commission Account now, and the one of before (to tell
+    // whether a sale credited the commission itself)
+    public static List<string> CommissionLedgers(AppDbContext context) =>
+        new[] { CommissionLedger(context), OldLedgerCommission }.Distinct().ToList();
 
     // Invoice registration status
     public const string StatusActive = "Active";
@@ -117,8 +145,16 @@ public static class RegistrationOnInvoice
     {
         public Option Type { get; set; } = new();
 
-        // Per chassis
+        // Per chassis : the registration fees
         public decimal Amount { get; set; }
+
+        // Per chassis : the partial payment (0 = the fees in full;
+        // owner 2026-11-23)
+        public decimal Partial { get; set; }
+
+        // Per chassis : what the invoice charges
+        public decimal Charged =>
+            Partial > 0m ? Partial : Amount;
 
         // The chassis registered (MotorBikeUnitId)
         public List<long> UnitIds { get; set; } = new();
@@ -126,8 +162,9 @@ public static class RegistrationOnInvoice
         public int Count =>
             UnitIds.Count;
 
+        // In the invoice total
         public decimal Total =>
-            Money(Amount * Count);
+            Money(Charged * Count);
 
         public decimal Commission =>
             Money(Type.Commission * Count);
@@ -303,6 +340,7 @@ public static class RegistrationOnInvoice
             AppDbContext context,
             long? typeId,
             decimal amount,
+            decimal partial,
             IReadOnlyCollection<long>? requestedUnits,
             IReadOnlyList<(long UnitId, long ProductId)> bikes,
             bool corporate,
@@ -387,6 +425,25 @@ public static class RegistrationOnInvoice
             return null;
         }
 
+        // Partial payment : less than the type's minimum (owner
+        // 2026-11-23)
+        if (partial != 0m)
+        {
+            if (partial < 0m || decimal.Round(partial, 2) != partial)
+            {
+                errors.Add("Registration : the partial payment must be more than 0 with at most 2 decimals.");
+
+                return null;
+            }
+
+            if (partial >= option.Minimum)
+            {
+                errors.Add($"Registration : a partial payment must be less than the minimum of {option.Name} ({option.Minimum:N2}); {partial:N2} typed. Take the registration fees in full instead.");
+
+                return null;
+            }
+        }
+
         if (option.VehiclePower.Length > 0)
         {
             Dictionary<long, string> powers =
@@ -410,6 +467,7 @@ public static class RegistrationOnInvoice
         {
             Type = option,
             Amount = amount,
+            Partial = partial,
             UnitIds = units
         };
     }
@@ -468,6 +526,13 @@ public static class RegistrationOnInvoice
 
         decimal amount =
             bikeHeader.RegistrationAmount;
+
+        // What the invoice charged per chassis (the partial
+        // payment, else the fees)
+        decimal charged =
+            bikeHeader.RegistrationPartialAmount > 0m
+                ? bikeHeader.RegistrationPartialAmount
+                : amount;
 
         decimal surplus =
             amount - option.TotalCost;
@@ -530,13 +595,22 @@ public static class RegistrationOnInvoice
                     RegistrationMode = option.Mode,
                     ValidityYears = option.ValidityYears,
                     Amount = amount,
-                    CollectedAmount = paid ? amount : 0m,
+                    CollectedAmount = paid ? charged : 0m,
+                    InvoiceAmount = charged,
                     BrtaFees = option.BrtaFees,
                     SubmissionCharges = option.SubmissionCharges,
                     BrtaTips = option.BrtaTips,
                     RegistrationCommission = option.Commission,
                     Surplus = surplus,
-                    Status = paid ? RegistrationStages.Processing : RegistrationStages.Pending,
+                    // In-House EMI, registration in the name of the
+                    // company : not held while the customer owes
+                    InCompanyName =
+                        string.Equals(header.EmiType, "InHouse", StringComparison.OrdinalIgnoreCase)
+                        && string.Equals(header.EmiRegistrationIn, "Company", StringComparison.OrdinalIgnoreCase),
+                    // Always Pending (owner 2026-11-23) : Registration
+                    // Fees paid -> Processing, BRTA Tips paid ->
+                    // Submitted To BRTA (Registration Payments)
+                    Status = RegistrationStages.Pending,
                     StatusDate = today,
                     Remarks = string.Empty,
                     CancelReason = string.Empty,
@@ -558,7 +632,7 @@ public static class RegistrationOnInvoice
                 file.ModifiedDate = now;
 
                 AddHistory(context, FileHistoryEntity, file.CustomerFileId, "Update", "Registration By Dealer",
-                    $"{file.CustomerFileNo} : registration taken on Sales Invoice - MB {header.InvoiceNo} ({option.Name}, {amount:N2}); Registration Profile {profileNo}.",
+                    $"{file.CustomerFileNo} : registration taken on Sales Invoice - MB {header.InvoiceNo} ({option.Name}, {amount:N2}{(charged < amount ? $", partial payment {charged:N2}" : string.Empty)}); Registration Profile {profileNo}.",
                     userId, now);
             }
         }
@@ -573,7 +647,7 @@ public static class RegistrationOnInvoice
         foreach (RegistrationProfiles profile in created)
         {
             AddHistory(context, HistoryEntity, profile.RegistrationProfileId, "Create", "Registration Profile Created",
-                $"{profile.ProfileNo} : Sales Invoice - MB {profile.SalesInvoiceNo}, chassis {profile.ChassisNo}, {profile.RegistrationTypeName}, {profile.Amount:N2} ({(profile.Status == RegistrationStages.Processing ? "paid : Processing" : "not fully paid : Pending")}).",
+                $"{profile.ProfileNo} : Sales Invoice - MB {profile.SalesInvoiceNo}, chassis {profile.ChassisNo}, {profile.RegistrationTypeName}, {profile.Amount:N2} ({(profile.InvoiceAmount < profile.Amount ? $"partial payment {profile.InvoiceAmount:N2}" : paid ? "collected" : "credit sale")} : Pending).",
                 userId, now);
         }
     }
@@ -595,7 +669,8 @@ public static class RegistrationOnInvoice
             string reason,
             long userId,
             DateTime now,
-            long? motorBikeUnitId = null
+            long? motorBikeUnitId = null,
+            bool keepCompanyRegistered = false
         )
     {
         List<RegistrationProfiles> profiles =
@@ -606,9 +681,25 @@ public static class RegistrationOnInvoice
                             && (motorBikeUnitId == null || x.MotorBikeUnitId == motorBikeUnitId))
                 .ToListAsync();
 
+        // Sales return of a bike registered in the name of the
+        // company (owner 2026-11-26) : once its fees are paid the
+        // registration is the company's own - it stays with the
+        // bike, nothing is refunded and nothing is cancelled
+        if (keepCompanyRegistered)
+        {
+            foreach (RegistrationProfiles kept in profiles.Where(x => x.InCompanyName && x.Status != RegistrationStages.Pending).ToList())
+            {
+                AddHistory(context, HistoryEntity, kept.RegistrationProfileId, "Update", "Bike Returned",
+                    $"{kept.ProfileNo} : {reason}. The registration is in the name of the company : it stays with the bike, its fee is not refunded.",
+                    userId, now);
+
+                profiles.Remove(kept);
+            }
+        }
+
         RegistrationProfiles? moved =
             profiles.FirstOrDefault(
-                x => x.Status != RegistrationStages.Pending && x.Status != RegistrationStages.Processing);
+                x => x.Status != RegistrationStages.Pending);
 
         // (with Registration Management off for this company the
         // profile is cancelled whatever its stage : nobody can open
@@ -617,7 +708,32 @@ public static class RegistrationOnInvoice
             && AppCore.Application.Platform.Tenancy.ModuleSwitch.IsOn(AppCore.Application.Platform.Tenancy.ModuleKeys.Registration))
         {
             throw new InvalidOperationException(
-                $"Registration Profile {moved.ProfileNo} is {moved.Status} (sent to BRTA) : the registration cannot be cancelled.");
+                $"Registration Profile {moved.ProfileNo} is {moved.Status} (its registration fees are paid) : the registration cannot be cancelled. Cancel its Registration Payments first.");
+        }
+
+        // Cancelled before on Registration Fees : the part charged
+        // on the invoice goes back through the invoice now, unless
+        // it was refunded or forfeited there already
+        List<RegistrationProfiles> cancelledOnFees =
+            await context.Set<RegistrationProfiles>()
+                .Where(x => !x.IsDeleted
+                            && x.SalesInvoiceId == salesInvoiceId
+                            && x.Status == RegistrationStages.Cancelled
+                            && x.InvoiceAmount > 0m
+                            && (motorBikeUnitId == null || x.MotorBikeUnitId == motorBikeUnitId))
+                .ToListAsync();
+
+        foreach (RegistrationProfiles profile in cancelledOnFees)
+        {
+            if (profile.FeesRefunded + profile.FeesForfeited > profile.FeesCollected)
+            {
+                throw new InvalidOperationException(
+                    $"Registration {profile.ProfileNo} was cancelled on Registration Fees and its money was refunded or forfeited there : the registration of this invoice cannot be given back again.");
+            }
+
+            profile.InvoiceAmount = 0m;
+            profile.ModifiedBy = userId;
+            profile.ModifiedDate = now;
         }
 
         DateOnly today =
@@ -625,6 +741,8 @@ public static class RegistrationOnInvoice
 
         foreach (RegistrationProfiles profile in profiles)
         {
+            // (the invoice gives its part back : reversal / return)
+            profile.InvoiceAmount = 0m;
             profile.Status = RegistrationStages.Cancelled;
             profile.StatusDate = today;
             profile.CancelReason = (reason ?? string.Empty).Length > 500 ? reason!.Substring(0, 500) : (reason ?? string.Empty);

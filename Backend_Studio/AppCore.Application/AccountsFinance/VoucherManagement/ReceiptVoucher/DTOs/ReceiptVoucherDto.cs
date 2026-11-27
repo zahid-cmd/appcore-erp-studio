@@ -122,6 +122,32 @@ public class ReceiptVoucherDebitDto
 
     public decimal TotalCharged { get; set; }
 
+    // EMI settled at the sale (2026-11-22) : the customer's part
+    // of the card charge / interest (on top of the amount)
+    public decimal CustomerChargeAmount { get; set; }
+
+    public decimal CustomerInterestAmount { get; set; }
+
+    // Set by the server (the Sales Invoice) : the EMI
+    // Reimbursement Scheme, its claim, the brand's EMI Claim
+    // Receivable and the bank's deduction posted at the sale
+    public string EmiSchemeCode { get; set; } = string.Empty;
+
+    public decimal EmiClaimChargeAmount { get; set; }
+
+    public decimal EmiClaimInterestAmount { get; set; }
+
+    public string EmiClaimLedgerCode { get; set; } = string.Empty;
+
+    public decimal EmiDeductionAmount { get; set; }
+
+    // The scheme is PICKED on the EMI row (EmiSchemeCode); the
+    // interest of the scheme's tenure may be typed (0 = worked out
+    // from the scheme's Bank interest %)
+    public int EmiSchemeTenureMonths { get; set; }
+
+    public decimal EmiSchemeInterestAmount { get; set; }
+
     // Check
     public string CheckNo { get; set; } = string.Empty;
 

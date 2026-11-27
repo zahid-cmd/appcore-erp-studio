@@ -253,6 +253,28 @@ public class CustomerFilesController
     }
 
 
+    // CKD documents of the file's chassis : Yes / No (as on
+    // Inventory Status > CKD Documents Status)
+    //   PUT ckd { ChassisNo, CkdStatus, Remarks }
+    [HttpPut("ckd")]
+    public Task<IActionResult> SetCkd([FromBody] AppCore.Application.InventoryManagement.CkdDocuments.SetChassisCkdStatusDto? dto)
+    {
+        long userId = UserId;
+        string userName = this.CurrentUserName();
+
+        AppCore.Application.InventoryManagement.CkdDocuments.ICkdDocumentsRepository ckd =
+            HttpContext.RequestServices.GetRequiredService<AppCore.Application.InventoryManagement.CkdDocuments.ICkdDocumentsRepository>();
+
+        return Guarded(
+            "Update",
+            async () =>
+            {
+                await ckd.SetChassisStatusAsync(dto?.ChassisNo ?? string.Empty, dto ?? new(), userId, userName);
+
+                return NoContent();
+            },
+            "The CKD status could not be changed.");
+    }
     [HttpPut("{publicId:guid}/status")]
     public Task<IActionResult> SetStatus(Guid publicId, [FromBody] SetCustomerFileStatusDto? dto)
     {

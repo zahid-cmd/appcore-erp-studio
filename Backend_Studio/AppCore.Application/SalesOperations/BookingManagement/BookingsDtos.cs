@@ -239,6 +239,9 @@ public class CreateBookingDto
     public List<BookingLineDto> Lines { get; set; } = new();
 
     public List<ReceiptVoucherDebitDto> Debits { get; set; } = new();
+
+    // MB : the customer's other open bookings take this model too
+    public bool SyncModel { get; set; }
 }
 
 

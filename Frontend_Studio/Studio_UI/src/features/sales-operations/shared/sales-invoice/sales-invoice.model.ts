@@ -12,6 +12,13 @@ import
 }
 from '../../../../shared/components/accounting/accounting.models';
 
+import
+{
+    EmiSchemeOption
+}
+from '../../../../shared/components/accounting/accounting.models';
+
+
 export type SalesInvoicePageType =
     'SP'
     |
@@ -354,6 +361,13 @@ export interface SalesInvoiceSwitches
     // 0022
     AllowCreditSale:
         boolean;
+    // Edit Credit Limit on Sales Invoice (0107 / 0108 / 0109) and
+    // its Max Limit (Tk; null = not set)
+    AllowEditCreditLimit?:
+        boolean;
+
+    MaxCreditLimit?:
+        number | null;
     // 0023 (only with 0022)
     EnforceCreditLimit:
         boolean;
@@ -559,6 +573,9 @@ export interface SalesInvoiceDefaults
         boolean;
     CanPrint:
         boolean;
+    // Page action "Edit Credit Limit" (the Credit Sale pop-up)
+    CanEditCreditLimit?:
+        boolean;
     // Payment term tabs : "Credit Sale" / "EMI Sale" activities;
     // EmiAvailable = the page takes EMI (MB)
     CanCreditSale?:
@@ -588,8 +605,39 @@ export interface SalesInvoiceDefaults
 // Quote (server pricing of the page's lines)
 //===============================================================
 
+// EMI row of the invoice (2026-11-22) : the bank's deduction, who
+// pays it and the EMI Reimbursement Scheme found for it
+export interface SalesInvoiceEmiScheme
+{
+    DeductionAmount: number;
+    CustomerAmount: number;
+    CompanyAmount: number;
+    SchemeCode: string;
+    BrandName: string;
+    ClaimChargeAmount: number;
+    ClaimInterestAmount: number;
+    ClaimAmount: number;
+    BankAmount: number;
+    Note: string;
+
+    // The picked scheme : its tenure (0 = all), the interest of
+    // that tenure, the extra interest of the longer tenure
+    SchemeTenureMonths: number;
+    SchemeInterestAmount: number;
+    ExtraInterestAmount: number;
+
+    // The picker of the EMI row : the schemes of the bike's brand,
+    // valid on the invoice date
+    Schemes: EmiSchemeOption[];
+}
+
+
 export interface SalesInvoiceQuote
 {
+    // The EMI row (null = no EMI row)
+    Emi?:
+        SalesInvoiceEmiScheme | null;
+
     // In the order sent (LineNo 1..n)
     Lines:
         SalesInvoiceLine[];
@@ -643,6 +691,10 @@ export interface SalesInvoiceQuote
     RegistrationTypeName?:
         string;
     RegistrationAmount?:
+        number;
+
+    // MB : partial payment per chassis (0 = the fees in full)
+    RegistrationPartialAmount?:
         number;
     RegistrationCount?:
         number;
@@ -701,6 +753,14 @@ export interface SalesInvoiceListItem
     DueAmount:
         number;
     Status:
+        string;
+    // MB : '' / Collected / Partial / Locked / Cancelled
+    RegistrationCollection:
+        string;
+    RegistrationDue:
+        number;
+    // several chassis that differ : "2 collected, 1 partial"
+    RegistrationNote:
         string;
     CreatedDate:
         string;
@@ -767,6 +827,24 @@ export interface SalesInvoice
     EmiAccountCode?:
         string;
     EmiAccountName?:
+        string;
+    // Credit : the amount left on credit (0 = the whole balance)
+    CreditAmount?:
+        number;
+    // In-House EMI (EmiType InHouse) : the EMI Plan and the months
+    EmiPlanCode?:
+        string;
+
+    EmiMonths?:
+        number;
+
+    // In-House EMI : registration in the name of - 'Customer' /
+    // 'Company' (the registration is then mandatory on the invoice)
+    EmiRegistrationIn?:
+        string;
+
+    // CreditCard / InHouse ('' = not an EMI sale)
+    EmiType?:
         string;
     ReceivableLedgerCode:
         string;
@@ -864,6 +942,10 @@ export interface SalesInvoice
         string;
     RegistrationAmount?:
         number;
+
+    // MB : partial payment per chassis (0 = the fees in full)
+    RegistrationPartialAmount?:
+        number;
     RegistrationCount?:
         number;
     RegistrationTotal?:
@@ -881,6 +963,10 @@ export interface SalesInvoice
     // MB : booking converted by the invoice (advance paid already)
     BookingId?:
         number | null;
+    // every booking taken (BookingNo = the numbers, BookingAdvance
+    // = the total)
+    BookingIds?:
+        number[];
     BookingNo?:
         string;
     BookingAdvance?:
@@ -960,6 +1046,16 @@ export interface SalesInvoicePaymentRow
         number;
     TotalCharged:
         number;
+    // EMI : the customer's part of the card charge / interest
+    CustomerChargeAmount?:
+        number;
+    CustomerInterestAmount?:
+        number;
+    // EMI : the picked scheme, the interest of its tenure
+    EmiSchemeCode?:
+        string;
+    EmiSchemeInterestAmount?:
+        number;
     CheckNo:
         string;
     // yyyy-MM-dd
@@ -1014,17 +1110,44 @@ export interface CreateSalesInvoice
         string;
     EmiAccountCode?:
         string;
+    // Credit : the amount left on credit (the Credit Sale pop-up)
+    CreditAmount?:
+        number;
+    // In-House EMI (EmiType InHouse) : the EMI Plan and the months;
+    // the balance left on the invoice is financed
+    EmiPlanCode?:
+        string;
+
+    EmiMonths?:
+        number;
+
+    // In-House EMI : registration in the name of - 'Customer' /
+    // 'Company' (the registration is then mandatory on the invoice)
+    EmiRegistrationIn?:
+        string;
+
+    // EMI : CreditCard (the account is the EMI row's, on Checkout)
+    // or InHouse
+    EmiType?:
+        string;
     // MB : registration (null = none); amount per chassis; the
     // chassis registered (MotorBikeUnitId)
     RegistrationTypeId?:
         number | null;
     RegistrationAmount?:
         number;
+
+    // MB : partial payment per chassis (0 = the fees in full)
+    RegistrationPartialAmount?:
+        number;
     RegistrationUnitIds?:
         number[];
     // MB : the customer's open booking taken (null = none)
     BookingId?:
         number | null;
+    // several bookings of the customer (advances add up)
+    BookingIds?:
+        number[];
     // The Sales Quotation it is made from (Convert to Invoice)
     QuotationId?:
         number | null;

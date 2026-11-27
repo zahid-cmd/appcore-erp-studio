@@ -2366,7 +2366,7 @@ implements OnInit, OnDestroy
             (): void =>
             {
                 void this.router.navigate(
-                    ['/inventory-management', 'product-setup', 'motor-bike-specifications', 'list']
+                    ['/sales-operations', 'product-setup', 'motor-bike-specifications', 'list']
                 );
             };
 

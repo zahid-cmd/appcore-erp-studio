@@ -57,6 +57,8 @@ export interface BikeDeliveryDefaults
     CanDeliver: boolean;
     CanUndo: boolean;
     Today: string;
+    // PDI technician : the active employees (HR Management)
+    Technicians?: { Code: string; Name: string }[];
 }
 
 export interface BikeDeliveryAccessory

@@ -12,7 +12,7 @@ namespace AppCore.Domain.Entities.RegistrationManagement.RegistrationProcessing;
 // Invoice - MB with a registration is posted. The costs are the
 // Registration Configuration rates in force on the invoice date.
 //
-// Status : Pending (not fully paid) -> Processing (paid) ->
+// Status : Pending (sold) -> Processing (fees paid) ->
 // SubmittedToBrta -> RegistrationCompleted -> Delivered;
 // Cancelled (invoice cancelled / registration reversed).
 //===============================================================
@@ -86,6 +86,18 @@ public class RegistrationProfiles
 
     public decimal CollectedAmount { get; set; }
 
+    // (owner 2026-11-23; RegistrationFees_Engine.sql) Charged on
+    // the Sales Invoice per chassis : the fees, or the partial
+    // amount (0 once the invoice gave it back : reversal / return)
+    public decimal InvoiceAmount { get; set; }
+
+    // Registration Fees page : collected / refunded / forfeited
+    public decimal FeesCollected { get; set; }
+
+    public decimal FeesRefunded { get; set; }
+
+    public decimal FeesForfeited { get; set; }
+
     // Costs in force on the invoice date
     public decimal BrtaFees { get; set; }
 
@@ -103,6 +115,16 @@ public class RegistrationProfiles
     public DateOnly? StatusDate { get; set; }
 
     public string Remarks { get; set; } = string.Empty;
+
+    // In-House EMI, registration in the name of the company (owner
+    // 2026-11-26; EmiRegistrationIn_Engine.sql) : the profile is not
+    // held while the customer owes; after the last instalment the
+    // transfer to the customer is due, and marked done here.
+    public bool InCompanyName { get; set; }
+
+    public DateOnly? CustomerTransferDate { get; set; }
+
+    public long? CustomerTransferBy { get; set; }
 
     public string CancelReason { get; set; } = string.Empty;
 

@@ -109,6 +109,18 @@
                                 [required]="true">
                             </app-textbox>
 
+                            <!-- 2026-11-23 : printed on our Mushak 6.3; empty =
+                                 the brand's HS code -->
+                            <app-textbox
+                                label="HS Code (Mushak 6.3)"
+                                placeholder="e.g. 8711.20.00 (empty = brand's)"
+                                textCase="none"
+                                [value]="entity.HsCode ?? ''"
+                                (valueChange)="entity.HsCode = '' + $event; onValueChange()"
+                                [maxLength]="20"
+                                [disabled]="isViewMode">
+                            </app-textbox>
+
                         </div>
 
                     </section>

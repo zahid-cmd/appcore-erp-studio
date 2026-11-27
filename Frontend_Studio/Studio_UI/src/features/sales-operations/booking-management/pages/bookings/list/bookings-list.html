@@ -6,13 +6,12 @@
 
     <app-page-header
 
-        [title]="pageTitle"
-
-        [subtitle]="pageSubtitle"
+        [title]="headerTitle"
+        [subtitle]="headerSubtitle"
 
         icon="fas fa-calendar-check">
 
-        <div pageHeaderCenter>
+        <div pageHeaderCenter [class.bk-hidden]="!!formMode">
 
             <app-search-box
 
@@ -27,7 +26,7 @@
         </div>
 
 
-        <div pageHeaderRight>
+        <div pageHeaderRight [class.bk-hidden]="!!formMode">
 
             <app-command-center
 
@@ -63,6 +62,101 @@
 
         </div>
 
+    <!-- New Booking / Edit page : back to the list -->
+        @if (formMode)
+        {
+            <!-- centre : the showroom and the collection, as on the
+                 voucher pages -->
+            <div
+                pageHeaderCenter
+                class="bkr-center">
+
+                <div class="bkr-ribbon">
+
+                    <div class="bkr-chip" [title]="'Booked in ' + deskBranchName">
+                        <span class="bkr-chip-icon bkr-chip-icon-branch">
+                            <i class="fas fa-store"></i>
+                        </span>
+                        <span class="bkr-chip-text">
+                            <span class="bkr-chip-label">{{ branchKindLabel }}</span>
+                            <strong>{{ (formMode === 'edit' ? editRow?.BranchName : deskBranchName) || '-' }}</strong>
+                        </span>
+                    </div>
+
+                    @if (formMode === 'add')
+                    {
+                        <span class="bkr-ribbon-sep"></span>
+
+                        <div class="bkr-stat">
+                            <span class="bkr-chip-label">To collect</span>
+                            <strong>{{ money(targetAmount) }}</strong>
+                        </div>
+
+                        <div class="bkr-stat">
+                            <span class="bkr-chip-label">Received</span>
+                            <strong class="bkm-emerald">{{ money(deskTotal) }}</strong>
+                        </div>
+
+                        <div class="bkr-stat">
+                            <span class="bkr-chip-label">Balance</span>
+                            <strong [class.bkm-rose]="deskRemaining > 0">{{ money(deskRemaining) }}</strong>
+                        </div>
+
+                        @if (deskRowCount > 0)
+                        {
+                            <span class="bkr-ribbon-sep"></span>
+
+                            <span
+                                class="bkr-state"
+                                [class.bkr-state-done]="deskAllVerified">
+                                <i [class]="deskAllVerified ? 'fa-regular fa-circle-check' : 'fas fa-list-check'"></i>
+                                {{ deskVerifiedCount }} / {{ deskRowCount }} verified
+                            </span>
+                        }
+                    }
+                    @else if (editRow)
+                    {
+                        <span class="bkr-ribbon-sep"></span>
+
+                        <div class="bkr-stat">
+                            <span class="bkr-chip-label">Customer</span>
+                            <strong>{{ editRow.CustomerName }}</strong>
+                        </div>
+
+                        <div class="bkr-stat">
+                            <span class="bkr-chip-label">Advance</span>
+                            <strong class="bkm-emerald">{{ money(editRow.AdvanceAmount) }}</strong>
+                        </div>
+                    }
+
+                </div>
+
+            </div>
+        }
+
+        <!-- right : Save / Update, Clear, back to the list -->
+        @if (formMode)
+        {
+            <app-command-center
+                pageHeaderRight
+                [command1Text]="formMode === 'edit' ? 'Update' : 'Save'"
+                command1Icon="fas fa-floppy-disk"
+                [command1Permission]="formMode === 'edit' ? 'update' : 'add'"
+                [command1Visible]="formMode === 'edit' ? !!editRow : deskOpen"
+                [command1Disabled]="formMode === 'edit' ? progress.busy : !canSubmit"
+                [command1Title]="formMode === 'edit' ? 'Update the booking' : (canSubmit ? 'Save the booking' : (deskError || deskFooterNote))"
+                (command1Click)="formMode === 'edit' ? saveEdit() : submitDesk()"
+                command2Text="Clear"
+                command2Icon="fas fa-broom"
+                [command2Visible]="formMode === 'edit' ? !!editRow : deskOpen"
+                (command2Click)="clearForm()"
+                [command3Visible]="false"
+                rightCommandIcon="fas fa-arrow-left"
+                rightCommandTitle="Back to the list"
+                (rightCommandClick)="formMode === 'edit' ? closeEdit() : onDeskClose()">
+            </app-command-center>
+        }
+
     </app-page-header>
 
 
@@ -72,9 +166,8 @@
     ====================================================== -->
 
     <div
-
         class="bk-body"
-
+        [class.bk-hidden]="!!formMode"
         [class.bk-open]="!!viewRow">
 
 
@@ -299,8 +392,7 @@
                             <dt>Advance</dt>
                             <dd><b>{{ money(viewRow.AdvanceAmount) }}</b> <small>({{ viewRow.CollectionCount }} collection{{ viewRow.CollectionCount === 1 ? '' : 's' }})</small></dd>
 
-                            <dt>Valid Until</dt>
-                            <dd [class.bk-bad]="viewRow.IsExpired">{{ viewRow.ValidText }}</dd>
+                            
 
                             <dt>Expected</dt>
                             <dd>{{ dateText(viewRow.ExpectedDate) }}</dd>
@@ -398,11 +490,11 @@
 
                                     class="bkm-btn bkm-btn-primary bkm-btn-sm"
 
-                                    (click)="onRowAction({ key:'collect', row:viewRow })">
+                                    (click)="onRowAction({ key:'more', row:viewRow })">
 
-                                    <i class="fas fa-cash-register"></i>
+                                    <i class="fas fa-plus"></i>
 
-                                    Collect
+                                    Book more
 
                                 </button>
                             }
@@ -454,9 +546,19 @@
          NEW BOOKING / COLLECT : PAYMENT DESK MODAL
     ====================================================== -->
 
+    @if (formMode && loading && !deskOpen && !editRow)
+    {
+        <div class="bk-form-loading">
+            <app-orbit-loader
+                [title]="formMode === 'edit' ? 'Loading Booking' : 'Loading New Booking'"
+                message="Getting the customers, models and receipt modes...">
+            </app-orbit-loader>
+        </div>
+    }
+
     @if (deskOpen)
     {
-        <div class="bkm-backdrop">
+        <div class="bkm-backdrop" [class.bkm-as-page]="!!formMode">
 
             <div
 
@@ -594,6 +696,18 @@
                 <!-- Body -->
 
                 <div class="bkm-body">
+
+                    <!-- left : what is booked, then the receipt entry -->
+                    <div class="bkv-col bkv-left appcore-scrollbar">
+
+                    <section class="bkv-card">
+
+                    <header class="bkv-head">
+                        <span class="bkv-mark"><i class="fas fa-file-signature"></i></span>
+                        <span class="bkv-title">{{ deskKind === 'new' ? 'Booking Information' : 'Advance' }}</span>
+                    </header>
+
+                    <div class="bkv-card-body">
 
                     <!-- Booking details -->
 
@@ -762,21 +876,7 @@
 
                         </app-textbox>
 
-                        <app-textbox
-
-                            label="Remarks"
-
-                            placeholder="Optional"
-
-                            textCase="none"
-
-                            [value]="newRemarks"
-
-                            (valueChange)="onNewRemarks($event)">
-
-                        </app-textbox>
-
-                    </div>
+                        </div>
 
 
                     <!-- Customer card : the full profile after a pick -->
@@ -901,12 +1001,73 @@
 
                         </div>
                     }
+                    @else if (deskKind === 'new')
+                    {
+                        <div class="bkm-cust-card bkm-cust-card-blank">
 
+                            <div class="bkm-cust-head">
+
+                                <span class="bkm-cust-mark">
+
+                                    <i class="fa-regular fa-user"></i>
+
+                                </span>
+
+                                <div class="bkm-cust-title">
+
+                                    <strong>No customer selected</strong>
+
+                                    <span>Search by name or phone above</span>
+
+                                </div>
+
+                            </div>
+
+                            <div class="bkm-cust-facts">
+
+                                <div class="bkm-cust-fact bkm-cust-fact-wide">
+                                    <span>Address</span>
+                                    <b>-</b>
+                                </div>
+
+                                <div class="bkm-cust-fact">
+                                    <span>Receivable</span>
+                                    <b>-</b>
+                                </div>
+
+                                <div class="bkm-cust-fact">
+                                    <span>Credit Limit</span>
+                                    <b>-</b>
+                                </div>
+
+                                <div class="bkm-cust-fact" [style.display]="membershipOn ? null : 'none'">
+                                    <span>Membership</span>
+                                    <b>-</b>
+                                </div>
+
+                            </div>
+
+                        </div>
+                    }
 
                     @if (deskKind === 'new' && !isBikes)
                     {
                         <ng-container [ngTemplateOutlet]="itemTable"></ng-container>
                     }
+
+                    </div>
+
+                    </section>
+
+                    <section class="bkv-card">
+
+                    <header class="bkv-head">
+                        <span class="bkv-mark bkv-mark-green"><i class="fas fa-wallet"></i></span>
+                        <span class="bkv-title">Receipt Mode</span>
+                        <span class="bkv-tag bkv-tag-green">RECEIVED</span>
+                    </header>
+
+                    <div class="bkv-card-body">
 
                     <!-- Payment entry -->
 
@@ -979,6 +1140,64 @@
                     </div>
 
 
+                    </div>
+
+                    </section>
+
+                    </div>
+
+                    <!-- right : what is received -->
+                    <div class="bkv-col bkv-right">
+
+                    <!-- Narration : right top, as on the other pages
+                         (saved as the booking's remarks; goes into the
+                         Receipt Voucher's narration) -->
+                    <section class="bkv-card bkv-narration">
+
+                    <header class="bkv-head">
+                        <span class="bkv-mark"><i class="fas fa-pen-to-square"></i></span>
+                        <span class="bkv-title">Narration</span>
+                    </header>
+
+                    <div class="bkv-card-body">
+
+                        <app-textbox
+
+                            placeholder="Narration (optional)"
+
+                            textCase="none"
+
+                            [value]="newRemarks"
+
+                            (valueChange)="onNewRemarks($event)">
+
+                        </app-textbox>
+
+                    </div>
+
+                    </section>
+
+                    <section class="bkv-card bkv-card-fill">
+
+                    <header class="bkv-head">
+                        <span class="bkv-mark bkv-mark-violet"><i class="fas fa-receipt"></i></span>
+                        <span class="bkv-title">Payment Summary</span>
+
+                        @if (deskNeedsDetails)
+                        {
+                            <button type="button" class="bkv-details-btn" [class.bkv-details-btn-done]="deskAllVerified" (click)="openDeskDetails()">
+                                <i [class]="deskAllVerified ? 'fa-regular fa-circle-check' : 'fas fa-pen'"></i>
+                                Payment Details {{ deskVerifiedCount }} / {{ deskRowCount }}
+                            </button>
+                        }
+                        <span class="bkv-sum">
+                            <span>Received <b class="bkm-emerald">{{ money(deskTotal) }}</b></span>
+                            <span>Balance <b [class.bkm-rose]="deskRemaining > 0">{{ money(deskRemaining) }}</b></span>
+                        </span>
+                    </header>
+
+                    <div class="bkv-card-body">
+
                     <!-- Receipt rows -->
 
                     <div class="bkm-scroll appcore-scrollbar">
@@ -1045,9 +1264,10 @@
                                         <td>
 
                                             <span
-
+                                                [class.bkm-state-link]="!!formMode && deskRowNeeds(row)"
+                                                [title]="formMode && deskRowNeeds(row) ? 'Open the payment details' : ''"
+                                                (click)="openDeskDetails(row)"
                                                 [class.bkm-emerald]="deskRowReady(row)"
-
                                                 [class.bkm-amber]="!deskRowReady(row)">
 
                                                 <i [class]="deskRowReady(row) ? 'fa-regular fa-circle-check' : 'fas fa-pen'"></i>
@@ -1108,6 +1328,27 @@
 
                     @if (deskNeedsDetails)
                     {
+                        <div
+                            class="bkm-details-pop"
+                            [class.bkm-details-open]="deskDetailsOpen">
+
+                        <div class="bkm-details-box">
+
+                        <div class="bkm-details-head">
+
+                            <span class="bkm-icon"><i class="fas fa-cash-register"></i></span>
+
+                            <div class="bkm-title">
+                                <strong>Payment Details</strong>
+                                <span>Fill each row and verify it : {{ deskVerifiedCount }} / {{ deskRowCount }} verified</span>
+                            </div>
+
+                            <button type="button" class="bkm-x bkm-details-x" title="Close" aria-label="Close" (click)="closeDeskDetails()">
+                                <i class="fas fa-xmark"></i>
+                            </button>
+
+                        </div>
+
                         <div class="bkm-details appcore-scrollbar">
 
                             <app-payment-desk
@@ -1125,7 +1366,31 @@
                             </app-payment-desk>
 
                         </div>
+
+                        <div class="bkm-details-foot">
+
+                            <span class="bkm-note" [class.bkm-emerald]="deskAllVerified" [class.bkm-amber]="!deskAllVerified">
+                                <i [class]="deskAllVerified ? 'fa-regular fa-circle-check' : 'fas fa-circle-info'"></i>
+                                {{ deskAllVerified ? 'All rows are verified.' : 'Rows not verified stay as Details needed : the booking cannot be saved until they are.' }}
+                            </span>
+
+                            <button type="button" class="bkm-btn bkm-btn-primary" (click)="closeDeskDetails()">
+                                <i class="fas fa-check"></i>
+                                Done
+                            </button>
+
+                        </div>
+
+                        </div>
+
+                        </div>
                     }
+
+                    </div>
+
+                    </section>
+
+                    </div>
 
                 </div>
 
@@ -1137,6 +1402,18 @@
                     class="bkm-foot"
 
                     [class.bkm-foot-confirm]="deskConfirmClose">
+
+                    <!-- New Booking : the Terms & Conditions the slip prints
+                         (kept while the discard question is shown) -->
+                    @if (deskKind === 'new')
+                    {
+                        <app-document-terms
+                            #newTerms
+                            [hidden]="deskConfirmClose"
+                            [operation]="termsOperation"
+                            publicId="">
+                        </app-document-terms>
+                    }
 
                     @if (deskConfirmClose)
                     {
@@ -1193,13 +1470,9 @@
                         </span>
 
                         <button
-
                             type="button"
-
-                            class="bkm-btn bkm-btn-light"
-
+                            class="bkm-btn bkm-btn-light bkm-page-hide"
                             [disabled]="progress.busy"
-
                             (click)="onDeskClose()">
 
                             <i class="fas fa-xmark"></i>
@@ -1209,13 +1482,9 @@
                         </button>
 
                         <button
-
                             type="button"
-
-                            class="bkm-btn bkm-btn-primary"
-
+                            class="bkm-btn bkm-btn-primary bkm-page-hide"
                             [disabled]="!canSubmit"
-
                             (click)="submitDesk()">
 
                             <i [class]="deskKind === 'new' ? 'fas fa-floppy-disk' : 'fas fa-cash-register'"></i>
@@ -1240,7 +1509,7 @@
 
     @if (editRow)
     {
-        <div class="bkm-backdrop">
+        <div class="bkm-backdrop" [class.bkm-as-page]="!!formMode">
 
             <div
 
@@ -1271,7 +1540,10 @@
                 </div>
 
                 <div class="bkm-body bkm-body-form">
-
+                    <header class="bkv-head">
+                        <span class="bkv-mark"><i class="fas fa-file-signature"></i></span>
+                        <span class="bkv-title">Booking Information</span>
+                    </header>
                     <div class="bkm-form-grid">
 
                         @if (isBikes)
@@ -1347,16 +1619,19 @@
                 </div>
 
                 <div class="bkm-foot">
-
+                    <!-- the Terms & Conditions the slip prints -->
+                    <app-document-terms
+                        #editTerms
+                        [operation]="termsOperation"
+                        [publicId]="editRow.PublicId">
+                    </app-document-terms>
                     <span class="bkm-note" [class.bkm-rose]="!!editError">
-
                         <i [class]="editError ? 'fas fa-circle-exclamation' : 'fas fa-circle-info'"></i>
-
-                        {{ editError || 'The advance does not change here : use Collect.' }}
+                        {{ editError || 'The advance does not change here : more advance is a new booking (Book more).' }}
 
                     </span>
 
-                    <button type="button" class="bkm-btn bkm-btn-light" [disabled]="progress.busy" (click)="closeEdit()">
+                    <button type="button" class="bkm-btn bkm-btn-light bkm-page-hide" [disabled]="progress.busy" (click)="closeEdit()">
 
                         <i class="fas fa-xmark"></i>
 
@@ -1364,7 +1639,7 @@
 
                     </button>
 
-                    <button type="button" class="bkm-btn bkm-btn-primary" [disabled]="progress.busy" (click)="saveEdit()">
+                    <button type="button" class="bkm-btn bkm-btn-primary bkm-page-hide" [disabled]="progress.busy" (click)="saveEdit()">
 
                         <i class="fas fa-floppy-disk"></i>
 
@@ -1418,7 +1693,10 @@
                 </div>
 
                 <div class="bkm-body bkm-body-form">
-
+                    <header class="bkv-head">
+                        <span class="bkv-mark"><i class="fas fa-file-signature"></i></span>
+                        <span class="bkv-title">Booking Information</span>
+                    </header>
                     <div class="bkm-form-grid">
 
                         <app-textbox

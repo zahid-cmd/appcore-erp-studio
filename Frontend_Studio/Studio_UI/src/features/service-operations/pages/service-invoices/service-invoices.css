@@ -154,3 +154,9 @@
     width: 16px;
     height: 16px;
 }
+
+/* Terms & Conditions button, right in the card header */
+.si-doc-terms
+{
+    margin-left: auto;
+}

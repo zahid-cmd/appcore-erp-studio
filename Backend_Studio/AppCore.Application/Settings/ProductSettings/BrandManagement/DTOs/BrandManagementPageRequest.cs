@@ -28,4 +28,7 @@ public class BrandManagementPageRequest
 {
     // true = Active, false = Inactive, empty = all
     public bool? Status { get; set; }
+
+    // The tab : MotorBike / PartsAccessories ('' = all brands)
+    public string? BrandKind { get; set; }
 }

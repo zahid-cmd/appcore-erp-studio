@@ -516,7 +516,9 @@ implements OnInit
 
         UserPhotoPath:'',
 
-        IsActive:true
+        IsActive:true,
+
+        IsDocumentSigningAuthority:false
     };
 
 
@@ -792,7 +794,9 @@ implements OnInit
 
             UserPhotoPath:'',
 
-            IsActive:true
+            IsActive:true,
+
+            IsDocumentSigningAuthority:false
         };
 
 
@@ -1061,6 +1065,15 @@ implements OnInit
 
                         UserPhotoPath:
                             userPhotoPath,
+
+                        IsDocumentSigningAuthority:
+                            Boolean(
+                                response?.IsDocumentSigningAuthority
+                                ??
+                                response?.isDocumentSigningAuthority
+                                ??
+                                false
+                            ),
 
                         IsActive:
                             Boolean(
@@ -1753,7 +1766,10 @@ implements OnInit
                 '',
 
             IsActive:
-                this.entity.IsActive
+                this.entity.IsActive,
+
+            IsDocumentSigningAuthority:
+                !!this.entity.IsDocumentSigningAuthority
         };
 
 
@@ -1873,7 +1889,10 @@ implements OnInit
                 '',
 
             IsActive:
-                this.entity.IsActive
+                this.entity.IsActive,
+
+            IsDocumentSigningAuthority:
+                !!this.entity.IsDocumentSigningAuthority
         };
 
 

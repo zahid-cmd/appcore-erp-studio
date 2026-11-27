@@ -173,6 +173,12 @@ from '../sales-invoice.service';
 
 import
 {
+    BikeDeliveriesService
+}
+from '../../../motor-bike-sales/services/bike-deliveries.service';
+
+import
+{
     SALES_INVOICE_PAGE,
     SalesInvoicePageConfig
 }
@@ -216,6 +222,13 @@ type SalesInvoiceRow =
             string;
 
         DueText:
+            string;
+
+        // MB : the registration fees of the sale
+        RegistrationText:
+            string;
+
+        RegistrationDot:
             string;
     };
 
@@ -277,6 +290,10 @@ implements OnInit
 
     private readonly salesInvoiceService =
         inject(SalesInvoiceService);
+
+    // Motor Bikes : the PDI Sheet of the notice's invoice
+    private readonly bikeDeliveries =
+        inject(BikeDeliveriesService);
 
     private readonly confirmDialog =
         inject(ConfirmDialogService);
@@ -520,6 +537,18 @@ implements OnInit
             width:'130px',
             align:'right'
         },
+        // MB : where the registration fees stand (owner 2026-11-23)
+        ...(this.page.pageType === 'MB'
+            ? [
+                {
+                    header:'Registration',
+                    field:'RegistrationText',
+                    width:'190px',
+                    align:'left',
+                    dotField:'RegistrationDot'
+                } as ListTableColumn
+            ]
+            : []),
         {
             header:'Status',
             field:'Status',
@@ -631,6 +660,18 @@ implements OnInit
             return;
         }
 
+        // A warning is shown in full as a toast too (the toolbar
+        // line cuts a long one)
+        if
+        (
+            tone === 'warn'
+        )
+        {
+            this.toast.warning(
+                this.page.title,
+                text);
+        }
+
         if
         (
             text !== this.notice
@@ -664,6 +705,68 @@ implements OnInit
         this.cdr.detectChanges();
     }
 
+    // Motor Bikes : the notice offers the PDI Sheet (the invoice
+    // itself prints after the PDI); the other pages the invoice
+    get isBikePage():
+        boolean
+    {
+        return this.page.printKey === 'sales-invoices-mb';
+    }
+
+    // PDI Sheet of the saved invoice's bike. PDI done : the filled
+    // sheet prints. Not done yet : the blank PDI copy prints.
+    onNoticePdi():
+        void
+    {
+        const id =
+            this.noticePrintId;
+
+        if (!id)
+        {
+            return;
+        }
+
+        this.bikeDeliveries
+            .getList('All', '')
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe
+            ({
+                next:
+                    list =>
+                    {
+                        const rows =
+                            list.Rows.filter(row => row.InvoicePublicId === id);
+
+                        if (rows.length === 1 && rows[0].DeliveryPublicId)
+                        {
+                            const url =
+                                this.router.serializeUrl(
+                                    this.router.createUrlTree(
+                                        ['/print-viewer', 'bike-deliveries', rows[0].DeliveryPublicId],
+                                        { queryParams:{ doc:'pdi-sheet' } }));
+
+                            if (!window.open(url, '_blank'))
+                            {
+                                this.setNotice(
+                                    'The print tab was blocked by the browser. Allow pop-ups for this site and try again.',
+                                    'error');
+                            }
+
+                            return;
+                        }
+
+                        // PDI not done yet : the blank PDI copy of the
+                        // invoice (to fill by hand)
+                        this.openPrint(id, 'pdi-copy');
+                    },
+                error:
+                    () =>
+                    {
+                        this.openPrint(id, 'pdi-copy');
+                    }
+            });
+    }
+
     get noticeIcon():
         string
     {
@@ -676,7 +779,7 @@ implements OnInit
                 return 'fas fa-circle-exclamation';
 
             case 'warn':
-                return 'fas fa-triangle-exclamation';
+                return 'fas fa-circle-info';
 
             default:
                 return 'fa-regular fa-circle-check';
@@ -931,7 +1034,22 @@ implements OnInit
                 DueText:
                     item.DueAmount > 0
                         ? formatMoney(item.DueAmount)
-                        : '-'
+                        : '-',
+
+                RegistrationText:
+                    (
+                        item.RegistrationCollection === 'Partial'
+                            ? `Partial \u00b7 due ${formatMoney(item.RegistrationDue)}`
+                            : item.RegistrationCollection || '\u2014'
+                    )
+                    + (item.RegistrationNote ? ` (${item.RegistrationNote})` : ''),
+
+                RegistrationDot:
+                    item.RegistrationCollection === 'Collected' ? '#047857'
+                    : item.RegistrationCollection === 'Partial' ? '#d97706'
+                    : item.RegistrationCollection === 'Locked' ? '#b4232c'
+                    : item.RegistrationCollection === 'Cancelled' ? '#94a3b8'
+                    : ''
             });
     }
 

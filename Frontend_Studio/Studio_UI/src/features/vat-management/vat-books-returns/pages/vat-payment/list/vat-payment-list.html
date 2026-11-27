@@ -1,0 +1,1133 @@
+<div class="app-list-page vp-list">
+
+    <app-page-header
+
+        title="VAT Payment"
+
+        subtitle="Pay the VAT payable of sold motor bikes by A-Challan : adjust from VAT Reimbursement, pay the rest by Cash or Bank"
+
+        icon="fas fa-building-columns"
+
+        art="cash">
+
+        <div pageHeaderCenter>
+
+            <app-search-box
+
+                [value]="searchText"
+
+                placeholder="Search invoice, customer, chassis, challan, voucher..."
+
+                (valueChange)="onSearch($event)">
+
+            </app-search-box>
+
+        </div>
+
+        <div pageHeaderRight>
+
+            <app-command-center
+
+                command1Text="Pay VAT"
+
+                command1Icon="fas fa-building-columns"
+
+                command1Title="Pay the ticked chassis by one A-Challan"
+
+                command1Activity="Add"
+
+                [command1Disabled]="selectedCount === 0"
+
+                (command1Click)="openPay()"
+
+                command2Text="Refresh"
+
+                command2Icon="fas fa-rotate-right"
+
+                (command2Click)="refresh()"
+
+                [command3Visible]="false">
+
+            </app-command-center>
+
+        </div>
+
+    </app-page-header>
+
+
+    <app-page-toolbar>
+
+        <app-control-tabs
+
+            pageToolbarLeft
+
+            [tabs]="tabs"
+
+            [selectedTab]="selectedTab"
+
+            (selectedTabChange)="onTabChange($event)">
+
+        </app-control-tabs>
+
+        <div
+
+            pageToolbarRight
+
+            class="vp-tools">
+
+            <div class="vp-period">
+
+                <app-dropdown
+
+                    placeholder="Period"
+
+                    [items]="periodItems"
+
+                    [value]="period"
+
+                    width="140px"
+
+                    (valueChange)="onPeriodChange($event)">
+
+                </app-dropdown>
+
+            </div>
+
+            @if (period !== 'all')
+            {
+                <label class="vp-date">
+
+                    <span>From</span>
+
+                    <input
+
+                        type="date"
+
+                        [value]="fromDate"
+
+                        [disabled]="period !== 'custom'"
+
+                        (change)="onFromDate($any($event.target).value)">
+
+                </label>
+
+                <label class="vp-date">
+
+                    <span>To</span>
+
+                    <input
+
+                        type="date"
+
+                        [value]="toDate"
+
+                        [disabled]="period !== 'custom'"
+
+                        (change)="onToDate($any($event.target).value)">
+
+                </label>
+            }
+
+            @if (selectedTab === 'Pending')
+            {
+                <button
+
+                    type="button"
+
+                    class="vp-pick"
+
+                    title="Tick every pending chassis shown (all pages)"
+
+                    [disabled]="totalRecords === 0"
+
+                    (click)="tickAllShown()">
+
+                    <i class="fa-regular fa-square-check"></i>
+
+                    Tick shown
+
+                </button>
+
+                <button
+
+                    type="button"
+
+                    class="vp-pick"
+
+                    title="Clear the ticks"
+
+                    [disabled]="selectedCount === 0"
+
+                    (click)="clearTicks()">
+
+                    <i class="fa-regular fa-square"></i>
+
+                    Clear
+
+                </button>
+            }
+
+            <span
+
+                class="vp-selection"
+
+                [class.vp-selection-on]="selectedCount > 0">
+
+                <i class="fas fa-list-check"></i>
+
+                {{ selectedCount }} ticked · Tk {{ money(selectedTotal) }}
+
+            </span>
+
+        </div>
+
+    </app-page-toolbar>
+
+
+    @if (page?.SetupNote)
+    {
+        <div class="vp-setup-note">
+
+            <i class="fas fa-triangle-exclamation"></i>
+
+            {{ page?.SetupNote }}
+
+        </div>
+    }
+
+
+    <app-page-canvas
+
+        [config]="canvasConfig">
+
+        <div canvasBody>
+
+            <app-list-table
+
+                [columns]="columns"
+
+                emptyArt="cash"
+
+                [emptyTitle]="selectedTab === 'Challans' ? 'No VAT payments yet' : selectedTab === 'Pending' ? 'No VAT payable pending' : 'No chassis with VAT payable'"
+
+                [emptySubtitle]="selectedTab === 'Challans' ? 'Challans paid from the Pending tab appear here' : 'Posted motor bike sales with VAT payable appear here'"
+
+                [rows]="pagedRows"
+
+                [serialOffset]="(currentPage - 1) * pageSize"
+
+                [loading]="loading"
+
+                [error]="loadFailed"
+
+                [actions]="tableActions"
+
+                [rowActions]="rowActions"
+
+                detailKey="PublicId"
+
+                [detailValue]="selectedTab === 'Challans' ? openChallanId : null"
+
+                [detailContext]="detailData"
+
+                (rowAction)="onRowAction($event)"
+
+                (rowClick)="onRowClick($event)"
+
+                (cellClick)="onCellClick($event)"
+
+                (sortChange)="onSort($event)">
+
+                <ng-template #cellTemplate let-row>
+
+                    <input
+
+                        type="checkbox"
+
+                        class="vp-tick"
+
+                        [checked]="row.Selected"
+
+                        [attr.aria-label]="'Tick ' + row.ChassisNo"
+
+                        (change)="toggle(row)">
+
+                </ng-template>
+
+                <ng-template #rowDetail let-row let-data="data">
+
+                    <div class="vp-detail">
+
+                        <div class="vp-detail-head">
+
+                            <i class="fas fa-motorcycle"></i>
+
+                            {{ row.PaymentNo }} · A-Challan {{ row.ChallanNo }} · {{ row.ChassisCount }} chassis
+
+                            @if (row.BankReference)
+                            {
+                                · Ref {{ row.BankReference }}
+                            }
+
+                            @if (row.Status === 'Cancelled')
+                            {
+                                <span class="vp-bad">· Cancelled : {{ row.CancelReason }}</span>
+                            }
+
+                        </div>
+
+                        @if (row.Status === 'Cancelled')
+                        {
+                            <div class="vp-detail-empty">The chassis of a cancelled payment are pending again.</div>
+                        }
+                        @else
+                        {
+                            <table class="vp-mini">
+
+                                <thead>
+
+                                    <tr>
+
+                                        <th>Invoice</th>
+
+                                        <th>Date</th>
+
+                                        <th>Customer</th>
+
+                                        <th>Model</th>
+
+                                        <th>Chassis</th>
+
+                                        <th class="vp-r">VAT Payable</th>
+
+                                    </tr>
+
+                                </thead>
+
+                                <tbody>
+
+                                    @for (c of data?.chassis ?? []; track c.SalesInvoiceLineId)
+                                    {
+                                        <tr>
+
+                                            <td>{{ c.InvoiceNo }}</td>
+
+                                            <td>{{ c.InvoiceDateText }}</td>
+
+                                            <td>{{ c.CustomerText }}</td>
+
+                                            <td>{{ c.ModelName }}</td>
+
+                                            <td>{{ c.ChassisNo }}</td>
+
+                                            <td class="vp-r">{{ c.AmountText }}</td>
+
+                                        </tr>
+                                    }
+
+                                </tbody>
+
+                            </table>
+                        }
+
+                        @if (row.Narration)
+                        {
+                            <div class="vp-detail-note">{{ row.Narration }}</div>
+                        }
+
+                    </div>
+
+                </ng-template>
+
+            </app-list-table>
+
+        </div>
+
+        <app-pagination
+
+            canvasFooter
+
+            [totalRecords]="totalRecords"
+
+            [currentPage]="currentPage"
+
+            [pageSize]="pageSize"
+
+            (pageChange)="onPageChange($event)"
+
+            (pageSizeChange)="onPageSizeChange($event)">
+
+        </app-pagination>
+
+    </app-page-canvas>
+
+
+    <app-summary-line
+
+        [items]="summaryItems"
+
+        noun="chassis"
+
+        art="cash"
+
+        note="VAT Payable - MB is cleared per chassis; adjustments come from VAT Reimbursement - MB">
+
+    </app-summary-line>
+
+
+    <input
+
+        #copyInput
+
+        type="file"
+
+        class="vp-hidden"
+
+        accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+
+        (change)="onCopyPicked($event)">
+
+
+    <!-- Cancel (reason) -->
+
+    @if (cancelRow)
+    {
+        <div class="vp-backdrop">
+
+            <div
+
+                class="vp-small"
+
+                role="dialog"
+
+                aria-modal="true">
+
+                <div class="vp-small-head">
+
+                    <i class="fas fa-ban"></i>
+
+                    <div>
+
+                        <strong>Cancel {{ cancelRow.PaymentNo }}</strong>
+
+                        <span>A-Challan {{ cancelRow.ChallanNo }} · {{ cancelRow.ChassisCount }} chassis · Tk {{ money(cancelRow.VatPayable) }}</span>
+
+                    </div>
+
+                    <button type="button" class="vp-x" title="Close" aria-label="Close" (click)="closeCancel()">
+
+                        <i class="fas fa-xmark"></i>
+
+                    </button>
+
+                </div>
+
+                <div class="vp-small-body">
+
+                    <p class="vp-explain">
+
+                        {{ cancelRow.VoucherText }} {{ cancelRow.PaymentVoucherNo && cancelRow.JournalVoucherNo ? 'are' : 'is' }} cancelled (reversing entries) and the {{ cancelRow.ChassisCount }} chassis go back to Pending. The challan copy stays on the record.
+
+                    </p>
+
+                    <app-textbox
+
+                        label="Reason"
+
+                        placeholder="Why? (5+ characters)"
+
+                        textCase="none"
+
+                        [required]="true"
+
+                        [value]="cancelText"
+
+                        (valueChange)="onCancelText($event)">
+
+                    </app-textbox>
+
+                </div>
+
+                <div class="vp-small-foot">
+
+                    <span class="vp-note" [class.vp-bad]="!!cancelError">
+
+                        <i [class]="cancelError ? 'fas fa-circle-exclamation' : 'fas fa-circle-info'"></i>
+
+                        {{ cancelError || 'Only for a challan entered by mistake.' }}
+
+                    </span>
+
+                    <button type="button" class="vp-btn vp-btn-light" [disabled]="progress.busy" (click)="closeCancel()">Close</button>
+
+                    <button type="button" class="vp-btn vp-btn-danger" [disabled]="progress.busy" (click)="confirmCancel()">
+
+                        <i class="fas fa-ban"></i>
+
+                        Cancel Payment
+
+                    </button>
+
+                </div>
+
+            </div>
+
+        </div>
+    }
+
+
+    <!-- Pay VAT : adjustment + Payment Desk (Cash / Bank) -->
+
+    @if (payOpen)
+    {
+        <div class="vpm-backdrop">
+
+            <div
+
+                class="vpm-modal"
+
+                role="dialog"
+
+                aria-modal="true"
+
+                aria-labelledby="vpm-title">
+
+                <div class="vpm-head">
+
+                    <span class="vpm-icon">
+
+                        <i class="fas fa-building-columns"></i>
+
+                    </span>
+
+                    <div class="vpm-title">
+
+                        <strong id="vpm-title">Pay VAT · {{ payRows.length }} chassis</strong>
+
+                        <span>
+
+                            VAT payable <b>{{ money(payTotal) }}</b>
+
+                            · Adjustment <b class="vpm-emerald">{{ money(adjustmentIssue ? 0 : adjustment) }}</b>
+
+                            · To pay <b class="vpm-navy">{{ money(toPay) }}</b>
+
+                            · On the desk <b [class.vpm-rose]="deskRemaining > 0 || deskOver">{{ money(deskTotal) }}</b>
+
+                        </span>
+
+                    </div>
+
+                    <button
+
+                        type="button"
+
+                        class="vpm-x"
+
+                        title="Close"
+
+                        aria-label="Close"
+
+                        (click)="onPayClose()">
+
+                        <i class="fas fa-xmark"></i>
+
+                    </button>
+
+                </div>
+
+
+                <div class="vpm-body">
+
+                    <!-- Left : chassis + challan -->
+
+                    <div class="vpm-col">
+
+                        <section class="vpm-card vpm-grow">
+
+                            <div class="vpm-card-head">
+
+                                <i class="fas fa-motorcycle"></i>
+
+                                Ticked chassis
+
+                                <span class="vpm-card-side">{{ payRows.length }} · Tk {{ money(payTotal) }}</span>
+
+                            </div>
+
+                            <div class="vpm-scroll appcore-scrollbar">
+
+                                <table class="vpm-table">
+
+                                    <thead>
+
+                                        <tr>
+
+                                            <th class="vpm-c vpm-col-sl">SL</th>
+
+                                            <th>Invoice</th>
+
+                                            <th>Customer · Model</th>
+
+                                            <th>Chassis</th>
+
+                                            <th class="vpm-r vpm-col-money">VAT Payable</th>
+
+                                        </tr>
+
+                                    </thead>
+
+                                    <tbody>
+
+                                        @for (row of payRows; track row.SalesInvoiceLineId; let i = $index)
+                                        {
+                                            <tr>
+
+                                                <td class="vpm-c vpm-sl">{{ i + 1 }}</td>
+
+                                                <td>
+
+                                                    <div class="vpm-part">{{ row.InvoiceNo }}</div>
+
+                                                    <div class="vpm-sub">{{ row.InvoiceDateText }}</div>
+
+                                                </td>
+
+                                                <td>
+
+                                                    <div class="vpm-part">{{ row.CustomerName }}</div>
+
+                                                    <div class="vpm-sub">{{ row.ModelName }}</div>
+
+                                                </td>
+
+                                                <td>
+
+                                                    <div class="vpm-part">{{ row.ChassisNo }}</div>
+
+                                                    <div class="vpm-sub">{{ row.EngineNo }}</div>
+
+                                                </td>
+
+                                                <td class="vpm-r">{{ row.AmountText }}</td>
+
+                                            </tr>
+                                        }
+
+                                    </tbody>
+
+                                    <tfoot>
+
+                                        <tr>
+
+                                            <td colspan="4" class="vpm-r">VAT Payable</td>
+
+                                            <td class="vpm-r">{{ money(payTotal) }}</td>
+
+                                        </tr>
+
+                                    </tfoot>
+
+                                </table>
+
+                            </div>
+
+                        </section>
+
+                        <section class="vpm-card">
+
+                            <div class="vpm-card-head">
+
+                                <i class="fas fa-receipt"></i>
+
+                                A-Challan
+
+                            </div>
+
+                            <div class="vpm-grid">
+
+                                <app-textbox
+
+                                    label="Challan No"
+
+                                    placeholder="Treasury / online challan no."
+
+                                    textCase="upper"
+
+                                    [required]="true"
+
+                                    [value]="challanNo"
+
+                                    (valueChange)="onChallanNo($event)">
+
+                                </app-textbox>
+
+                                <app-datepicker
+
+                                    label="Challan Date"
+
+                                    [required]="true"
+
+                                    [value]="challanDate"
+
+                                    (valueChange)="onChallanDate($event)">
+
+                                </app-datepicker>
+
+                                <div class="vpm-copy">
+
+                                    <span class="vpm-copy-label">Challan Copy <small>(optional · PDF, JPG, PNG · 10 MB)</small></span>
+
+                                    @if (copyFile)
+                                    {
+                                        <span class="vpm-file">
+
+                                            <i class="fa-regular fa-file"></i>
+
+                                            {{ copyFile.name }}
+
+                                            <button type="button" class="vpm-remove" title="Remove" aria-label="Remove the copy" (click)="removePayCopy()">
+
+                                                <i class="fas fa-xmark"></i>
+
+                                            </button>
+
+                                        </span>
+                                    }
+                                    @else
+                                    {
+                                        <label class="vpm-upload">
+
+                                            <i class="fas fa-file-arrow-up"></i>
+
+                                            Choose file
+
+                                            <input
+
+                                                type="file"
+
+                                                class="vp-hidden"
+
+                                                accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+
+                                                (change)="onPayCopyPicked($event)">
+
+                                        </label>
+                                    }
+
+                                </div>
+
+                            </div>
+
+                        </section>
+
+                    </div>
+
+
+                    <!-- Right : adjustment, Payment Desk, voucher preview -->
+
+                    <div class="vpm-col">
+
+                        <section class="vpm-card vpm-card-green">
+
+                            <div class="vpm-card-head">
+
+                                <i class="fas fa-right-left"></i>
+
+                                Adjust from VAT Reimbursement - MB
+
+                                <span class="vpm-card-side vpm-emerald">Open balance Tk {{ money(reimbursementBalance) }}</span>
+
+                            </div>
+
+                            <div class="vpm-adjust">
+
+                                <app-textbox
+
+                                    label="Adjustment"
+
+                                    placeholder="0.00"
+
+                                    inputMode="decimal"
+
+                                    textCase="none"
+
+                                    [value]="adjustmentText"
+
+                                    (valueChange)="onAdjustmentChange($event)">
+
+                                </app-textbox>
+
+                                <button
+
+                                    type="button"
+
+                                    class="vpm-chip"
+
+                                    [disabled]="adjustmentMax <= 0"
+
+                                    (click)="useMaxAdjustment()">
+
+                                    Use max ({{ money(adjustmentMax) }})
+
+                                </button>
+
+                                <button
+
+                                    type="button"
+
+                                    class="vpm-chip"
+
+                                    (click)="noAdjustment()">
+
+                                    No adjustment
+
+                                </button>
+
+                            </div>
+
+                            <div
+
+                                class="vpm-hint"
+
+                                [class.vpm-rose]="!!adjustmentIssue">
+
+                                {{ adjustmentIssue || 'At most the open balance and the VAT payable; 0 is allowed. All ticked chassis are cleared in full.' }}
+
+                            </div>
+
+                        </section>
+
+                        <section class="vpm-card">
+
+                            <div class="vpm-card-head">
+
+                                <i class="fas fa-cash-register"></i>
+
+                                Payment Desk
+
+                                <span class="vpm-card-side">Cash or Bank only</span>
+
+                            </div>
+
+                            @if (toPay > 0)
+                            {
+                                <div class="vpm-entry">
+
+                                    <app-dropdown
+
+                                        label="Mode"
+
+                                        placeholder="Select mode"
+
+                                        [items]="deskModeItems"
+
+                                        [value]="deskMode"
+
+                                        [disabled]="deskModeLocked"
+
+                                        (valueChange)="onDeskModeChange($event)">
+
+                                    </app-dropdown>
+
+                                    <app-search-dropdown
+
+                                        label="Account"
+
+                                        [placeholder]="deskLedgerPlaceholder"
+
+                                        [items]="deskLedgerItems"
+
+                                        [value]="deskLedgerCode || null"
+
+                                        [disabled]="!deskMode || deskLedgerItems.length === 0"
+
+                                        (valueChange)="onDeskLedgerChange($event)">
+
+                                    </app-search-dropdown>
+
+                                    <app-textbox
+
+                                        label="Amount"
+
+                                        placeholder="0.00"
+
+                                        inputMode="decimal"
+
+                                        textCase="none"
+
+                                        [value]="deskAmountText"
+
+                                        (valueChange)="onDeskAmountChange($event)"
+
+                                        (enterPressed)="addDeskRow()">
+
+                                    </app-textbox>
+
+                                    @if (deskMode === 'Bank')
+                                    {
+                                        <app-textbox
+
+                                            label="Bank Reference"
+
+                                            placeholder="Online challan / transfer ref. (optional)"
+
+                                            textCase="none"
+
+                                            [value]="deskReference"
+
+                                            (valueChange)="onDeskReferenceChange($event)">
+
+                                        </app-textbox>
+                                    }
+
+                                    <button
+
+                                        type="button"
+
+                                        class="vpm-add"
+
+                                        [disabled]="deskRemaining <= 0 || progress.busy"
+
+                                        (click)="addDeskRow()">
+
+                                        <i class="fas fa-plus"></i>
+
+                                        Add
+
+                                    </button>
+
+                                </div>
+
+                                <div class="vpm-desk-rows">
+
+                                    @for (row of deskRows; track $index; let i = $index)
+                                    {
+                                        <div class="vpm-desk-row">
+
+                                            <span class="vpm-mode">{{ row.Mode }}</span>
+
+                                            <span class="vpm-desk-name">
+
+                                                {{ row.LedgerName }}
+
+                                                @if (row.TransactionRef)
+                                                {
+                                                    <small>Ref {{ row.TransactionRef }}</small>
+                                                }
+
+                                            </span>
+
+                                            <b>{{ money(row.Amount) }}</b>
+
+                                            <button
+
+                                                type="button"
+
+                                                class="vpm-remove"
+
+                                                title="Remove"
+
+                                                aria-label="Remove payment"
+
+                                                [disabled]="progress.busy"
+
+                                                (click)="removeDeskRow(i)">
+
+                                                <i class="fa-regular fa-trash-can"></i>
+
+                                            </button>
+
+                                        </div>
+                                    }
+
+                                    @if (deskRows.length === 0)
+                                    {
+                                        <div class="vpm-desk-empty">No payment yet : Tk {{ money(toPay) }} to pay.</div>
+                                    }
+
+                                </div>
+                            }
+                            @else
+                            {
+                                <div class="vpm-adjusted">
+
+                                    <i class="fa-regular fa-circle-check"></i>
+
+                                    The whole VAT payable is adjusted : no Cash or Bank payment is needed.
+
+                                </div>
+                            }
+
+                        </section>
+
+                        <section class="vpm-card vpm-grow">
+
+                            <div class="vpm-card-head">
+
+                                <i class="fas fa-book"></i>
+
+                                Vouchers
+
+                                <span class="vpm-card-side">Reference : the VAT Payment no.</span>
+
+                            </div>
+
+                            <div class="vpm-scroll vpm-scroll-sm appcore-scrollbar">
+
+                                <table class="vpm-table">
+
+                                    <thead>
+
+                                        <tr>
+
+                                            <th>Ledger</th>
+
+                                            <th class="vpm-r vpm-col-money">Debit</th>
+
+                                            <th class="vpm-r vpm-col-money">Credit</th>
+
+                                        </tr>
+
+                                    </thead>
+
+                                    <tbody>
+
+                                        @for (line of previewLines; track $index)
+                                        {
+                                            <tr>
+
+                                                <td>
+
+                                                    <div class="vpm-part">{{ line.ledger }}</div>
+
+                                                    <div class="vpm-sub">{{ line.note }}</div>
+
+                                                </td>
+
+                                                <td class="vpm-r">{{ line.debit > 0 ? money(line.debit) : '' }}</td>
+
+                                                <td class="vpm-r">{{ line.credit > 0 ? money(line.credit) : '' }}</td>
+
+                                            </tr>
+                                        }
+
+                                    </tbody>
+
+                                    <tfoot>
+
+                                        <tr>
+
+                                            <td class="vpm-r">Total</td>
+
+                                            <td class="vpm-r">{{ money(payTotal) }}</td>
+
+                                            <td class="vpm-r" [class.vpm-rose]="previewCredit !== payTotal">{{ money(previewCredit) }}</td>
+
+                                        </tr>
+
+                                    </tfoot>
+
+                                </table>
+
+                            </div>
+
+                        </section>
+
+                    </div>
+
+                </div>
+
+
+                <div
+
+                    class="vpm-foot"
+
+                    [class.vpm-foot-confirm]="payConfirmClose">
+
+                    @if (payConfirmClose)
+                    {
+                        <span class="vpm-note vpm-amber">
+
+                            <i class="fas fa-triangle-exclamation"></i>
+
+                            Discard what you entered?
+
+                        </span>
+
+                        <button type="button" class="vp-btn vp-btn-light" (click)="onPayKeepEditing()">
+
+                            <i class="fas fa-pen"></i>
+
+                            Keep Editing
+
+                        </button>
+
+                        <button type="button" class="vp-btn vp-btn-danger" (click)="closePay()">
+
+                            <i class="fa-regular fa-trash-can"></i>
+
+                            Discard
+
+                        </button>
+                    }
+                    @else
+                    {
+                        <span
+
+                            class="vpm-note"
+
+                            [class.vpm-rose]="!!payError"
+
+                            [class.vpm-emerald]="!payError && canPay">
+
+                            <i [class]="payError ? 'fas fa-circle-exclamation' : canPay ? 'fa-regular fa-circle-check' : 'fas fa-circle-info'"></i>
+
+                            {{ payError || payFooterNote }}
+
+                        </span>
+
+                        <button type="button" class="vp-btn vp-btn-light" [disabled]="progress.busy" (click)="onPayClose()">
+
+                            <i class="fas fa-xmark"></i>
+
+                            Close
+
+                        </button>
+
+                        <button type="button" class="vp-btn vp-btn-primary" [disabled]="!canPay" (click)="pay()">
+
+                            <i class="fas fa-building-columns"></i>
+
+                            Pay VAT
+
+                        </button>
+                    }
+
+                </div>
+
+            </div>
+
+        </div>
+    }
+
+
+    <app-history-drawer
+
+        [opened]="historyOpened"
+
+        [title]="historyTitle"
+
+        [items]="historyItems"
+
+        (closed)="closeHistory()">
+
+    </app-history-drawer>
+
+    <app-toast></app-toast>
+
+    <app-confirm-dialog></app-confirm-dialog>
+
+    <app-progress-dialog></app-progress-dialog>
+
+</div>

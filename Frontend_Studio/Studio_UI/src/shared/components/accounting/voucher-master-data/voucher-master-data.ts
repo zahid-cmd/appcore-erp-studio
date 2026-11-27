@@ -79,6 +79,7 @@ import
     CHARGE_EXPENSE_LEDGERS,
     VOUCHER_MODES,
     emptyDebitLine,
+    customerOnTop,
     emptyVoucherEntry,
     needsDetails,
     roundMoney,
@@ -238,8 +239,10 @@ implements OnInit
                 ? 'payment'
                 : 'receipt';
 
+        // emi-only-from-invoice (2026-11-22) : EMI is taken only on
+        // the Sales Invoice; a saved EMI row still shows and prints
         this.modeList =
-            VOUCHER_MODES[this._mode];
+            VOUCHER_MODES[this._mode].filter(item => item !== 'EMI');
 
         this.modeItems =
             this.modeList.map
@@ -463,11 +466,11 @@ implements OnInit
 
     private modeList:
         PaymentMode[] =
-        VOUCHER_MODES.receipt;
+        VOUCHER_MODES.receipt.filter(item => item !== 'EMI');
 
     modeItems:
         SelectItem[] =
-        VOUCHER_MODES.receipt.map
+        VOUCHER_MODES.receipt.filter(item => item !== 'EMI').map
         (
             mode =>
             ({
@@ -2622,6 +2625,17 @@ implements OnInit
                 ? 'Company'
                 : 'Customer';
 
+        // Receipt : what the customer pays on top (EMI : the
+        // customer's part of the card charge and of the interest)
+        if (!this.isPayment)
+        {
+            return this.data.Debits.filter
+            (
+                line =>
+                    customerOnTop(line) > 0
+            );
+        }
+
         return this.data.Debits.filter
         (
             line =>
@@ -2630,6 +2644,22 @@ implements OnInit
                 line.ChargeAmount > 0
         );
     }
+
+    // The charge of one posted row
+    private chargeOf
+    (
+        line:
+            VoucherDebitLine
+    ):
+        number
+    {
+        return this.isPayment
+            ? roundMoney(Number(line.ChargeAmount) || 0)
+            : customerOnTop(line);
+    }
+
+    // (EMI : the bank's deduction and the scheme's claim are
+    // posted by the Sales Invoice's journal, not by the receipt)
 
     // Kept for older bindings
     get customerCharges():
@@ -2658,7 +2688,7 @@ implements OnInit
                         : `${line.Mode} charge · paid by customer`,
 
                 Amount:
-                    roundMoney(line.ChargeAmount)
+                    this.chargeOf(line)
             })
         );
     }
@@ -2679,7 +2709,7 @@ implements OnInit
             byMode.set(
                 line.Mode,
                 roundMoney(
-                    (byMode.get(line.Mode) ?? 0) + line.ChargeAmount
+                    (byMode.get(line.Mode) ?? 0) + this.chargeOf(line)
                 )
             );
         }
@@ -2745,7 +2775,7 @@ implements OnInit
             this.postedCharges.reduce
             (
                 (sum, line) =>
-                    sum + (Number(line.ChargeAmount) || 0),
+                    sum + this.chargeOf(line),
                 0
             )
         );

@@ -40,6 +40,25 @@ public class ColorManagement
     public string ColorName { get; set; } = string.Empty;
 
     //===============================================================
+    // Two-color (2026-11-21) : a color made of two single colors,
+    // e.g. Black + Blue = "Black Blue". Both empty = a single color.
+    // The name is built from the two, in the order they are picked.
+    // The same pair exists only once (Black Blue = Blue Black).
+    //===============================================================
+
+    public long? FirstColorId { get; set; }
+
+    public long? SecondColorId { get; set; }
+
+    //===============================================================
+    // Shade (2026-11-22) : the exact colour of a single colour, as
+    // #RRGGBB. '' = none saved (the pages guess it from the name).
+    // A two-color has none : it shows the shades of its two colours.
+    //===============================================================
+
+    public string ColorHex { get; set; } = string.Empty;
+
+    //===============================================================
     // Remarks
     //===============================================================
 

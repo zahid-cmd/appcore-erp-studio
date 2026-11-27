@@ -1,0 +1,156 @@
+/* Registration Payments : the look of the payment pages (list,
+   two-step form with the Payment Desk, view) */
+
+@import '../../../../human-resource-manangement/payroll-management/pages/hr-payments/hr-payments.css';
+
+/* the tick of a profile */
+
+.rgp-tick
+{
+    width: 40px;
+    text-align: center;
+}
+
+.rgp-tick input
+{
+    width: 16px;
+    height: 16px;
+    cursor: pointer;
+}
+
+.rgp-off td
+{
+    color: #94a3b8;
+}
+
+/* two lines in a cell : the profile and what it is */
+
+.rgp-two
+{
+    display: flex;
+    flex-direction: column;
+    line-height: 1.3;
+}
+
+.rgp-two small
+{
+    color: #64748b;
+    font-size: 12px;
+}
+
+.hp-table .rgp-in
+{
+    width: 130px;
+}
+
+/* the customer / invoice to add : the dropdown, then Add */
+
+.rgp-pick
+{
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 10px;
+    align-items: end;
+}
+
+/* =====================================================
+   SECTION HEADERS (2026-11-23) : one look for every card of
+   the page, as the card headers of the Sales Invoice : a soft
+   band across the card, the icon in a chip, a line under it.
+   ===================================================== */
+
+.app-list-page .pf-card > .pf-card-head,
+.app-list-page .hp-split > .pf-card > .pf-card-head
+{
+    gap: 10px;
+    min-height: 38px;
+    margin: -14px -16px 2px;
+    padding: 3px 16px;
+    border-bottom: 1px solid #e3e9f3;
+    border-radius: 14px 14px 0 0;
+    background: linear-gradient(120deg, #eef4ff 0%, #f5f8fd 55%, #fafbfd 100%);
+    color: #0f2a44;
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.app-list-page .pf-card > .pf-card-head > i
+{
+    display: inline-grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 9px;
+    background: #1e3a8a;
+    color: #ffffff;
+    font-size: 13px;
+}
+
+.app-list-page .hp-cancel > .pf-card-head
+{
+    background: linear-gradient(120deg, #fff1f2 0%, #fdf6f7 55%, #fafbfd 100%);
+}
+
+.app-list-page .hp-cancel > .pf-card-head > i
+{
+    background: #b4232c;
+}
+
+/* =====================================================
+   LEFT SECTION : the facts as a small panel of rows, the
+   amount to pay on a tinted row; the note as an info box
+   ===================================================== */
+
+.app-list-page .pf-facts
+{
+    gap: 0;
+    border: 1px solid #e3e9f3;
+    border-radius: 12px;
+    background: #f9fbfe;
+    font-size: 14px;
+    overflow: hidden;
+}
+
+.app-list-page .pf-facts dt,
+.app-list-page .pf-facts dd
+{
+    padding: 9px 14px;
+    border-bottom: 1px solid #e9eef6;
+}
+
+.app-list-page .pf-facts dt
+{
+    color: #64748b;
+    font-size: 13px;
+}
+
+.app-list-page .pf-facts dt:last-of-type,
+.app-list-page .pf-facts dd:last-of-type
+{
+    border-bottom: 0;
+}
+
+.app-list-page .pf-facts dt:has(+ dd.hp-strong),
+.app-list-page .pf-facts dd.hp-strong
+{
+    background: #eef2ff;
+    color: #1e3a8a;
+    font-weight: 700;
+}
+
+.app-list-page .pf-facts dd.hp-strong
+{
+    font-size: 15.5px;
+}
+
+.app-list-page .pf-card > .hp-note
+{
+    display: block;
+    padding: 9px 12px;
+    border-left: 3px solid #93c5fd;
+    border-radius: 8px;
+    background: #f0f6ff;
+    color: #475569;
+    font-size: 12.5px;
+    line-height: 1.45;
+}

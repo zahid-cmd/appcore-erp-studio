@@ -286,6 +286,9 @@ public class UserProfileRepository : IUserProfileRepository
                         IsActive =
                             x.IsActive,
 
+                        IsDocumentSigningAuthority =
+                            x.IsDocumentSigningAuthority,
+
                         IsDeleted =
                             x.IsDeleted,
 
@@ -463,6 +466,9 @@ public class UserProfileRepository : IUserProfileRepository
                 IsActive =
                     dto.IsActive,
 
+                IsDocumentSigningAuthority =
+                    dto.IsDocumentSigningAuthority,
+
                 IsDeleted =
                     false,
 
@@ -615,6 +621,9 @@ public class UserProfileRepository : IUserProfileRepository
 
         entity.IsActive =
             dto.IsActive;
+
+        entity.IsDocumentSigningAuthority =
+            dto.IsDocumentSigningAuthority;
 
         entity.ModifiedBy =
             userId;

@@ -1,0 +1,404 @@
+//===============================================================
+// Namespaces
+//===============================================================
+
+using System.Globalization;
+using Microsoft.EntityFrameworkCore;
+using AppCore.Application.Platform.Accounting;
+using AppCore.Application.ResaleExchangeShop.UsedBikes;
+using AppCore.Domain.Common;
+using AppCore.Domain.Entities.ResaleExchangeShop;
+using AppCore.Domain.Entities.Settings.GeneralSettings;
+using AppCore.Infrastructure.Persistence;
+using AppCore.Infrastructure.Platform.Accounting;
+
+using UsedBikesEntity =
+    AppCore.Domain.Entities.ResaleExchangeShop.UsedBikes;
+
+
+//===============================================================
+// Namespace
+//===============================================================
+
+namespace AppCore.Infrastructure.Repositories.ResaleExchangeShop.UsedBikes;
+
+
+//===============================================================
+// Used Bikes Repository (hand-written page; owner 2026-11-26)
+//
+// The module's own stock (table UsedBikes) : one row per bike
+// taken back on a Sales Return - MB. Whole taka.
+//
+// Make-ready cost : entry by entry (UsedBikeCosts). An entry is
+// posted at once, number UBC :
+//   Dr Used Bikes Stock / Cr the cash / bank account it was paid
+//   from
+// and a wrong entry is removed (the journal is reversed). The
+// bike's MakeReadyCost is the sum of its entries. The resale price
+// is kept on the bike. Every change goes to the history.
+//===============================================================
+
+public class UsedBikesRepository
+    : IUsedBikesRepository
+{
+    public const string CostPrefix = "UBC";
+
+    private const string SourceManual = "Manual";
+
+    private readonly AppDbContext _context;
+
+    private readonly IVoucherNumberService _numbers;
+
+    private readonly IVoucherLedgerRepository _ledgers;
+
+    private readonly IVoucherPostingService _posting;
+
+    public UsedBikesRepository(
+        AppDbContext context,
+        IVoucherNumberService numbers,
+        IVoucherLedgerRepository ledgers,
+        IVoucherPostingService posting)
+    {
+        _context = context;
+        _numbers = numbers;
+        _ledgers = ledgers;
+        _posting = posting;
+    }
+
+    private static string Taka(decimal value) =>
+        value.ToString("#,0", CultureInfo.InvariantCulture);
+
+    private static string Day(DateOnly date) =>
+        date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    // Business date : Bangladesh time
+    private static DateOnly Today() =>
+        DateOnly.FromDateTime(DateTime.UtcNow.AddHours(6));
+
+    private static string OneLine(string? text, int length)
+    {
+        string clean = string.Join(" ", (text ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+
+        return clean.Length > length ? clean.Substring(0, length) : clean;
+    }
+
+    private void AddHistory
+    (
+        UsedBikesEntity bike,
+        string title,
+        string description,
+        long userId,
+        string userName
+    )
+    {
+        _context.ActivityHistories.Add(
+            new ActivityHistory
+            {
+                Module = UsedBikeHistory.Module,
+                EntityName = UsedBikeHistory.Entity,
+                EntityId = bike.UsedBikeId,
+                ActivityType = "Update",
+                ActivityTitle = title,
+                ActivityDescription = description,
+                PerformedBy = userId,
+                PerformedByName = string.IsNullOrWhiteSpace(userName) ? "System" : userName,
+                PerformedDate = DateTime.UtcNow
+            });
+    }
+
+    private async Task<UsedBikesEntity> BikeInStockAsync(long usedBikeId)
+    {
+        UsedBikesEntity bike =
+            await _context.Set<UsedBikesEntity>()
+                .FirstOrDefaultAsync(x => x.UsedBikeId == usedBikeId && !x.IsDeleted)
+            ?? throw new KeyNotFoundException("The used bike was not found.");
+
+        if (bike.Status != UsedBikeStatuses.InStock)
+        {
+            throw new InvalidOperationException(
+                $"Chassis {bike.ChassisNo} is not in the Used Bikes stock any more ({bike.Status}).");
+        }
+
+        return bike;
+    }
+
+    // The cash / bank accounts (money ledgers)
+    public static async Task<List<UsedBikeAccountDto>> AccountsAsync(IVoucherLedgerRepository ledgers)
+    {
+        return (await ledgers.GetAllAsync(true))
+            .Where(x => x.IsMoneyLedger)
+            .OrderBy(x => x.LedgerName)
+            .Select(x => new UsedBikeAccountDto { LedgerCode = x.LedgerCode, LedgerName = x.LedgerName })
+            .ToList();
+    }
+
+    public async Task<UsedBikesPageDto> GetPageAsync()
+    {
+        List<UsedBikesEntity> bikes =
+            await _context.Set<UsedBikesEntity>()
+                .AsNoTracking()
+                .Where(x => !x.IsDeleted && x.Status == UsedBikeStatuses.InStock)
+                .OrderByDescending(x => x.SourceDate)
+                .ThenBy(x => x.ChassisNo)
+                .ToListAsync();
+
+        Dictionary<long, string> branches =
+            await _context.Set<Branches>()
+                .AsNoTracking()
+                .ToDictionaryAsync(x => x.BranchId, x => x.BranchName);
+
+        return new UsedBikesPageDto
+        {
+            Accounts = await AccountsAsync(_ledgers),
+            Bikes =
+                bikes
+                    .Select(
+                        x =>
+                            new UsedBikeRowDto
+                            {
+                                UsedBikeId = x.UsedBikeId,
+                                PublicId = x.PublicId,
+                                ChassisNo = x.ChassisNo,
+                                EngineNo = x.EngineNo,
+                                ProductCode = x.ProductCode,
+                                ProductName = x.ProductName,
+                                ManufactureYear = x.ManufactureYear,
+                                BranchId = x.BranchId,
+                                BranchName = branches.GetValueOrDefault(x.BranchId, string.Empty),
+                                Source = x.Source,
+                                TakeBackDate = Day(x.SourceDate),
+                                TakeBackReturnNo = x.SourceNo,
+                                CustomerName = x.CustomerName,
+                                TakeBackValue = x.AcquiredValue,
+                                MakeReadyCost = x.MakeReadyCost,
+                                TotalCost = x.AcquiredValue + x.MakeReadyCost,
+                                ResalePrice = x.ResalePrice,
+                                Status = x.Status
+                            })
+                    .ToList()
+        };
+    }
+
+    public async Task SaveAsync
+    (
+        long usedBikeId,
+        SaveUsedBikeDto dto,
+        long userId,
+        string userName
+    )
+    {
+        dto ??= new SaveUsedBikeDto();
+
+        UsedBikesEntity bike = await BikeInStockAsync(usedBikeId);
+
+        // Whole taka (owner : no paisa)
+        decimal price = Math.Round(dto.ResalePrice, 0, MidpointRounding.AwayFromZero);
+
+        if (price < 0m)
+        {
+            throw new InvalidOperationException("The resale price cannot be negative.");
+        }
+
+        if (price == bike.ResalePrice)
+        {
+            return;
+        }
+
+        decimal before = bike.ResalePrice;
+
+        bike.ResalePrice = price;
+        bike.ModifiedBy = userId;
+        bike.ModifiedDate = DateTime.UtcNow;
+
+        AddHistory(
+            bike,
+            "Resale Price Set",
+            $"Chassis {bike.ChassisNo} : resale price Tk {Taka(price)} (before Tk {Taka(before)}); total cost Tk {Taka(bike.AcquiredValue + bike.MakeReadyCost)}.",
+            userId,
+            userName);
+
+        await _context.SaveChangesAsync();
+    }
+
+    public async Task<List<UsedBikeCostDto>> GetCostsAsync(long usedBikeId)
+    {
+        return (await _context.Set<UsedBikeCosts>()
+                .AsNoTracking()
+                .Where(x => x.UsedBikeId == usedBikeId && !x.IsCancelled)
+                .OrderBy(x => x.UsedBikeCostId)
+                .ToListAsync())
+            .Select(
+                x =>
+                    new UsedBikeCostDto
+                    {
+                        UsedBikeCostId = x.UsedBikeCostId,
+                        CostNo = x.CostNo,
+                        CostDate = Day(x.CostDate),
+                        Source = x.Source,
+                        Amount = x.Amount,
+                        Note = x.Note,
+                        PaidFromLedgerName = x.PaidFromLedgerName,
+                        CreatedByName = x.CreatedByName
+                    })
+            .ToList();
+    }
+
+    private async Task<decimal> CostTotalAsync(long usedBikeId) =>
+        await _context.Set<UsedBikeCosts>()
+            .Where(x => x.UsedBikeId == usedBikeId && !x.IsCancelled)
+            .SumAsync(x => (decimal?)x.Amount) ?? 0m;
+
+    public async Task AddCostAsync
+    (
+        long usedBikeId,
+        AddUsedBikeCostDto dto,
+        long userId,
+        string userName
+    )
+    {
+        dto ??= new AddUsedBikeCostDto();
+
+        decimal amount = Math.Round(dto.Amount, 0, MidpointRounding.AwayFromZero);
+
+        string note = OneLine(dto.Note, 300);
+
+        string paidFrom = (dto.PaidFromLedgerCode ?? string.Empty).Trim();
+
+        if (amount <= 0m)
+        {
+            throw new InvalidOperationException("Type the amount of the make-ready cost.");
+        }
+
+        if (note.Length < 3)
+        {
+            throw new InvalidOperationException("Write what the make-ready cost was spent on.");
+        }
+
+        if (paidFrom.Length == 0)
+        {
+            throw new InvalidOperationException("Choose the cash / bank account the cost was paid from.");
+        }
+
+        VoucherLedgerDto account =
+            (await _ledgers.GetByCodesAsync(new[] { paidFrom })).Values
+                .FirstOrDefault(x => string.Equals(x.LedgerCode, paidFrom, StringComparison.OrdinalIgnoreCase) && x.IsMoneyLedger && x.IsActive)
+            ?? throw new InvalidOperationException("The account the cost was paid from is not an active cash / bank account.");
+
+        string stockLedger = PostingLedgerCodes.Get(_context, PostingPurposes.UsedBikesStock);
+
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+
+        UsedBikesEntity bike = await BikeInStockAsync(usedBikeId);
+
+        DateOnly today = Today();
+
+        DateTime now = DateTime.UtcNow;
+
+        VoucherNumberDto number = await _numbers.NextAsync(CostPrefix, bike.BranchId, today);
+
+        UsedBikeCosts cost =
+            new()
+            {
+                UsedBikeId = bike.UsedBikeId,
+                CostNo = number.VoucherNo,
+                CostDate = today,
+                Source = SourceManual,
+                SourceNo = string.Empty,
+                Amount = amount,
+                Note = note,
+                PaidFromLedgerCode = account.LedgerCode,
+                PaidFromLedgerName = OneLine(account.LedgerName, 200),
+                CreatedBy = userId,
+                CreatedByName = OneLine(string.IsNullOrWhiteSpace(userName) ? "System" : userName, 150),
+                CreatedDate = now
+            };
+
+        _context.Set<UsedBikeCosts>().Add(cost);
+
+        await _context.SaveChangesAsync();
+
+        string narration = OneLine($"Make-ready cost of used bike {bike.ChassisNo} ({bike.ProductName}) : {note}", 500);
+
+        await _posting.PostAsync(
+            new VoucherPostingRequest
+            {
+                VoucherType = CostPrefix,
+                VoucherId = cost.UsedBikeCostId,
+                VoucherNo = cost.CostNo,
+                VoucherDate = today,
+                BranchId = bike.BranchId,
+                ReferenceNo = OneLine(bike.ChassisNo, 50),
+                Narration = narration,
+                Lines =
+                    new List<VoucherPostingLine>
+                    {
+                        new() { GroupNo = 1, LedgerCode = stockLedger, Debit = amount, Credit = 0m, Narration = narration },
+                        new() { GroupNo = 1, LedgerCode = account.LedgerCode, Debit = 0m, Credit = amount, Narration = narration }
+                    }
+            },
+            userId);
+
+        bike.MakeReadyCost = await CostTotalAsync(bike.UsedBikeId);
+        bike.MakeReadyNote = note;
+        bike.ModifiedBy = userId;
+        bike.ModifiedDate = now;
+
+        AddHistory(
+            bike,
+            "Make-ready Cost Added",
+            $"Chassis {bike.ChassisNo} : {cost.CostNo}, Tk {Taka(amount)} for {note}, paid from {account.LedgerName}. Make-ready cost now Tk {Taka(bike.MakeReadyCost)}, total cost Tk {Taka(bike.AcquiredValue + bike.MakeReadyCost)}.",
+            userId,
+            userName);
+
+        await _context.SaveChangesAsync();
+
+        await transaction.CommitAsync();
+    }
+
+    public async Task RemoveCostAsync
+    (
+        long usedBikeCostId,
+        long userId,
+        string userName
+    )
+    {
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+
+        UsedBikeCosts cost =
+            await _context.Set<UsedBikeCosts>()
+                .FirstOrDefaultAsync(x => x.UsedBikeCostId == usedBikeCostId && !x.IsCancelled)
+            ?? throw new KeyNotFoundException("The make-ready cost was not found.");
+
+        if (cost.Source != SourceManual)
+        {
+            throw new InvalidOperationException($"{cost.CostNo} came from {cost.Source} {cost.SourceNo} : it is corrected there.");
+        }
+
+        UsedBikesEntity bike = await BikeInStockAsync(cost.UsedBikeId);
+
+        DateTime now = DateTime.UtcNow;
+
+        await _posting.ReverseAsync(cost.CostNo, Today(), "Make-ready cost removed (wrong entry)", userId);
+
+        cost.IsCancelled = true;
+        cost.CancelledBy = userId;
+        cost.CancelledDate = now;
+
+        await _context.SaveChangesAsync();
+
+        bike.MakeReadyCost = await CostTotalAsync(bike.UsedBikeId);
+        bike.ModifiedBy = userId;
+        bike.ModifiedDate = now;
+
+        AddHistory(
+            bike,
+            "Make-ready Cost Removed",
+            $"Chassis {bike.ChassisNo} : {cost.CostNo}, Tk {Taka(cost.Amount)} ({cost.Note}) removed; its journal is reversed. Make-ready cost now Tk {Taka(bike.MakeReadyCost)}.",
+            userId,
+            userName);
+
+        await _context.SaveChangesAsync();
+
+        await transaction.CommitAsync();
+    }
+}

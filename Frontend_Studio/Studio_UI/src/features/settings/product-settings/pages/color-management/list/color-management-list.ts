@@ -58,6 +58,12 @@ from '../../../models/color-management.model';
 
 import
 {
+    colorShade
+}
+from '../../../models/color-shade';
+
+import
+{
     ColorManagementPageQuery
 }
 from '../../../models/color-management.model';
@@ -98,6 +104,12 @@ import
     ControlTab
 }
 from '../../../../../../shared/components/controls/control-tabs/control-tabs';
+
+import
+{
+    SearchDropdownComponent
+}
+from '../../../../../../shared/components/controls/search-dropdown/search-dropdown';
 
 import
 {
@@ -198,6 +210,8 @@ from '../../../services/color-management.service';
     [
         CommonModule,
 
+        SearchDropdownComponent,
+
         PageHeaderComponent,
 
         PageToolbarComponent,
@@ -282,7 +296,7 @@ implements OnInit, OnDestroy
         {
             id:'all',
 
-            label:'All Companies'
+            label:'All Colours'
         }
     ];
 
@@ -508,6 +522,21 @@ implements OnInit, OnDestroy
             align:'left'
         },
 
+        // the colour itself; a two-colour shows its two halves
+        {
+            header:'Palette',
+
+            field:'Palette',
+
+            type:'template',
+
+            sortable:false,
+
+            width:'120px',
+
+            align:'center'
+        },
+
         {
             header:'Status',
 
@@ -539,10 +568,150 @@ implements OnInit, OnDestroy
     // Initialize
     //===========================================================
 
+    //===========================================================
+    // Palette filter (page toolbar, 2026-11-21) : all colours,
+    // single colours only or two-colours only
+    //===========================================================
+
+    readonly paletteFilterItems =
+    [
+        { label:'Single Palette', value:'single' },
+        { label:'Double Palette', value:'two' }
+    ];
+
+    // '' = All Palette
+    paletteFilter:
+        string =
+        '';
+
+    onPaletteFilterChange
+    (
+        value:
+            any
+    ):
+        void
+    {
+        const picked =
+            value !== null && typeof value === 'object' && 'value' in value
+                ? value.value
+                : value;
+
+        const next =
+            picked === 'single' || picked === 'two'
+                ? picked
+                : '';
+
+        if
+        (
+            next === this.paletteFilter
+        )
+        {
+            return;
+        }
+
+        this.paletteFilter =
+            next;
+
+        this.currentPage =
+            1;
+
+        this.loadItems();
+    }
+
     ngOnInit():
         void
     {
+        this.loadColorNames();
+
         this.loadItems();
+    }
+
+    //===========================================================
+    // Palette (2026-11-21)
+    //
+    // The chip of a row : the colour name as a CSS colour ("Grey" ->
+    // grey). A two-colour shows its first colour left and its second
+    // right; their names come from the whole colour list, because
+    // they may be on another page. Unknown names show an empty chip.
+    //===========================================================
+
+    private readonly colorNames =
+        new Map<number, string>();
+
+    private loadColorNames():
+        void
+    {
+        this.colorManagementservice
+            .getAll()
+            .subscribe
+            ({
+                next:
+                (
+                    response:
+                        any[]
+                ):
+                    void =>
+                {
+                    this.colorNames.clear();
+
+                    for
+                    (
+                        const item
+                        of response ?? []
+                    )
+                    {
+                        this.colorNames.set(
+                            Number((item as any)?.ColorManagementId ?? (item as any)?.colorManagementId ?? 0),
+                            colorShade(item));
+                    }
+
+                    this.applyPalettes();
+                },
+
+                error:
+                ():
+                    void =>
+                {
+                    // the single colours still show their chip
+                }
+            });
+    }
+
+    private applyPalettes():
+        void
+    {
+        const css =
+            (name:string | undefined):string =>
+            {
+                const value =
+                    String(name ?? '')
+                        .toLowerCase()
+                        .replace(/[^a-z]/g, '');
+
+                return value && CSS.supports('color', value)
+                    ? value
+                    : '';
+            };
+
+        for
+        (
+            const row
+            of this.companies as any[]
+        )
+        {
+            const first =
+                Number(row.FirstColorId ?? 0);
+
+            const second =
+                Number(row.SecondColorId ?? 0);
+
+            row.Palette =
+                first > 0 && second > 0
+                    ? `linear-gradient(90deg, ${this.colorNames.get(first) || 'transparent'} 50%, ${this.colorNames.get(second) || 'transparent'} 50%)`
+                    : (colorShade(row) || css(row.ColorName));
+        }
+
+        this.cdr.detectChanges();
     }
 
 
@@ -814,6 +983,12 @@ implements OnInit, OnDestroy
             ColorName:
                 item?.ColorName ?? item?.colorName ?? '',
 
+            FirstColorId:
+                item?.FirstColorId ?? item?.firstColorId ?? null,
+
+            SecondColorId:
+                item?.SecondColorId ?? item?.secondColorId ?? null,
+
             Remarks:
                 item?.Remarks ?? item?.remarks ?? '',
 
@@ -894,7 +1069,10 @@ implements OnInit, OnDestroy
                 this.sortDirection,
 
             status:
-                null
+                null,
+
+            palette:
+                this.paletteFilter
         };
 
         this.loadSubscription =
@@ -913,6 +1091,8 @@ implements OnInit, OnDestroy
                     {
                         this.companies =
                             this.normalizeCompanies(response.items);
+
+                        this.applyPalettes();
 
                         this.totalRecords =
                             response.totalCount;
@@ -1093,6 +1273,8 @@ implements OnInit, OnDestroy
     refresh():
         void
     {
+        this.loadColorNames();
+
         this.clearSearchTimer();
 
         this.searchText =

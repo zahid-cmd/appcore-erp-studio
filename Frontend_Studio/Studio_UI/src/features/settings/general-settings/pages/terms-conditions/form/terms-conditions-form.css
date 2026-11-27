@@ -1,8 +1,9 @@
 /* =====================================================
    Terms & Conditions Form
-   Left column (the set) and right column (the lines) are
-   the same height; the print preview sits in the canvas
-   footer.
+   Left column (the set) and right column (the lines) fill
+   the canvas and are the same height; the page itself never
+   scrolls, only the lines scroll inside their card. The print
+   preview is a pop-up (the Preview button).
 ===================================================== */
 
 :host
@@ -26,21 +27,31 @@
 {
     display: grid;
     grid-template-columns: minmax(330px, 0.85fr) minmax(0, 1.6fr);
-    /* One row as tall as its taller column (no inner scroll) :
-       both columns end on the same line */
+    /* One row as tall as the canvas : both columns end on the
+       same line and the page has no scroll of its own */
+    grid-template-rows: minmax(0, 1fr);
     align-items: stretch;
     gap: 14px;
     min-height: 0;
-    overflow-y: auto;
+    overflow: hidden;
     padding: 4px 6px 12px;
     box-sizing: border-box;
 }
 
 @media (max-width: 1100px)
 {
+    /* narrow screen : one column, the page scrolls as before */
     .tc-body
     {
         grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: none;
+        overflow-y: auto;
+    }
+
+    .tc-table-wrap.tc-table-wrap
+    {
+        flex: 0 0 auto;
+        height: 362px;
     }
 }
 
@@ -70,6 +81,9 @@
 .tc-side > .tc-card
 {
     flex: 1 1 auto;
+    /* a very short screen : the card scrolls, not the page */
+    min-height: 0;
+    overflow-y: auto;
 }
 
 /* The card fills the column; its fields keep their own height
@@ -79,56 +93,41 @@
     flex: 0 0 auto;
 }
 
-/* Canvas split (the selectors outweigh the canvas' own rules) :
-   the body is as tall as its content (the Terms card shows
-   five lines, the left card matches it; no scroll); the footer
-   (print preview) takes the rest of the canvas, never under
-   132px. On a short screen the body gives up room first. */
-
-:host ::ng-deep .page-canvas > .page-canvas-body.page-canvas-body
-{
-    flex: 0 1 auto;
-}
+/* No canvas footer on this page (the selector outweighs the
+   canvas' own rule) : the body takes the whole canvas */
 
 :host ::ng-deep .page-canvas > .page-canvas-footer.page-canvas-footer
 {
-    flex: 1 0 132px;
-    height: auto;
-    min-height: 132px;
-    padding: 0;
+    display: none;
 }
 
-.tc-foot
-{
-    display: flex;
-    flex: 1 1 auto;
-    width: 100%;
-    min-width: 0;
-    height: 100%;
-    align-items: stretch;
-    gap: 16px;
-    padding: 10px 16px;
-    box-sizing: border-box;
-}
+/* Print preview pop-up */
 
-.tc-foot-side
+.tc-pv
 {
     display: flex;
-    flex: 0 0 230px;
     flex-direction: column;
-    align-items: flex-start;
-    gap: 8px;
+    gap: 10px;
     min-width: 0;
 }
 
-.tc-foot-side .tc-card-head
+.tc-pv-bar
 {
-    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
 }
 
-.tc-foot-side .tc-seg
+.tc-pv-bar .tc-seg
 {
     margin-left: 0;
+}
+
+.tc-pv .tc-paper
+{
+    max-height: 52vh;
+    min-height: 120px;
 }
 
 .tc-lines
@@ -347,9 +346,7 @@ app-dropdown
 {
     margin: 0;
     padding-left: 20px;
-    column-count: 2;
-    column-gap: 32px;
-}
+    }
 
 .tc-paper li
 {
@@ -397,11 +394,25 @@ app-dropdown
     cursor: pointer;
 }
 
+.tc-btn-ghost
+{
+    border-color: #d9e5f2;
+    background: #ffffff;
+    color: #1e3a8a;
+}
+
+.tc-btn-ghost:hover
+{
+    border-color: #1d4ed8;
+    background: #f7faff;
+}
+
 .tc-table-wrap
 {
-    /* Header + exactly five lines; a sixth line scrolls here */
-    flex: 0 0 auto;
-    height: 362px;
+    /* Fills the card (five lines or more on a normal screen);
+       the lines below scroll here, the header stays */
+    flex: 1 1 auto;
+    min-height: 0;
     overflow-y: auto;
 }
 

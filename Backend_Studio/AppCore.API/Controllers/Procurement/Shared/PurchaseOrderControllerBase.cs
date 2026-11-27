@@ -316,7 +316,15 @@ public abstract class PurchaseOrderControllerBase : ControllerBase
         }
 
         return await Run(
-            async () => Ok(await _repository.CreateAsync(dto, userId)),
+            async () =>
+            {
+                var saved = await _repository.CreateAsync(dto, userId);
+
+                // the order keeps today's Default terms
+                await this.KeepTermsAsync("PO", PageType, saved.PublicId);
+
+                return Ok(saved);
+            },
             "Failed to create the purchase order.");
     }
 
@@ -353,6 +361,9 @@ public abstract class PurchaseOrderControllerBase : ControllerBase
             async () =>
             {
                 await _repository.UpdateAsync(dto, userId);
+
+                // an order without its own terms yet takes today's Default
+                await this.KeepTermsAsync("PO", PageType, publicId);
 
                 return NoContent();
             },

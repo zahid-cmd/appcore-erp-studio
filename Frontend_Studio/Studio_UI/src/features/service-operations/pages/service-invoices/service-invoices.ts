@@ -8,6 +8,7 @@ import
     OnInit,
     ChangeDetectorRef,
     DestroyRef,
+    ViewChild,
     inject
 }
 from '@angular/core';
@@ -36,9 +37,16 @@ import
     Observable,
     catchError,
     forkJoin,
-    of
+    of,
+    switchMap
 }
 from 'rxjs';
+
+import
+{
+    DocumentTermsComponent
+}
+from '../../../../shared/components/utilities/document-terms/document-terms';
 
 import { PageHeaderComponent } from '../../../../shared/components/layout/page-header/page-header';
 import { PageToolbarComponent } from '../../../../shared/components/layout/page-toolbar/page-toolbar';
@@ -142,6 +150,7 @@ const MODES: Option[] =
     imports:
     [
         CommonModule,
+        DocumentTermsComponent,
         PageHeaderComponent,
         PageToolbarComponent,
         PageCanvasComponent,
@@ -168,6 +177,27 @@ export class ServiceInvoicesPage
 implements OnInit
 {
     private readonly ws = inject(WsService);
+
+    // Terms & Conditions button (2026-11-21) : the lines the invoice
+    // prints. Its choice is saved right after the invoice.
+    @ViewChild('documentTerms')
+    documentTerms?:
+        DocumentTermsComponent;
+
+    // Saved even when the terms choice is not (it then prints the
+    // full set)
+    private async saveTerms(publicId: string): Promise<void>
+    {
+        const saved =
+            await (this.documentTerms?.saveFor(publicId) ?? Promise.resolve(true));
+
+        if (!saved)
+        {
+            this.toast.warning(
+                'Terms & Conditions',
+                'The invoice is saved, but its terms choice could not be saved : it prints the full set.');
+        }
+    }
     private readonly router = inject(Router);
     private readonly route = inject(ActivatedRoute);
     private readonly toast = inject(ToastService);
@@ -1025,7 +1055,13 @@ implements OnInit
 
                 this.progress.show('Posting', 'Posting the service invoice...');
 
-                this.ws.postInvoice(body).subscribe(
+                this.ws.postInvoice(body)
+                    .pipe(
+                        // then the terms choice of the invoice
+                        switchMap(
+                            saved =>
+                                this.saveTerms(saved?.PublicId ?? '').then(() => saved)))
+                    .subscribe(
                 {
                     next:saved =>
                         this.progress.finish(() =>

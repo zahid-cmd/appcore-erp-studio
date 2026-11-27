@@ -46,6 +46,7 @@ import
 {
     BikeDelivery,
     BikeDeliveryAccessory,
+    BikeDeliverySheet,
     bikeNoWord
 }
 from '../models/bike-deliveries.model';
@@ -83,8 +84,21 @@ function bn(primaryBn: string, english: string, kit: PrintKit): string
         : `<span class="bdp-en-main">${kit.escape(english)}</span>`;
 }
 
-function mark(answer: string, unit: string, type: string, kit: PrintKit): string
+// Sheet title without the leading "QC - " (owner, 2026-11-22 :
+// it was cut in the header)
+function pdiTitle(title: string): string
 {
+    return String(title || 'Pre Delivery Inspection (PDI)').replace(/^\s*QC\s*[-:]\s*/i, '');
+}
+
+function mark(answer: string, unit: string, type: string, kit: PrintKit, blank = false): string
+{
+    // blank sheet : an empty box / an empty line with the unit
+    if (blank && type !== 'Check')
+    {
+        return `<span class="bdp-reading">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;${unit ? ' ' + kit.escape(unit) : ''}</span>`;
+    }
+
     if (type === 'Check')
     {
         const cls =
@@ -124,10 +138,32 @@ function head(d: BikeDelivery, kit: PrintKit, title: string, copy: string): stri
 // PDI sheet
 //===============================================================
 
-function pdiSheetHtml(data: BikeDeliveryPrintData, kit: PrintKit): string
+// blank (2026-11-22) : the sheet of a bike not delivered yet, to
+// fill by hand (Sales Invoice print, while the PDI is pending)
+function pdiSheetHtml(data: BikeDeliveryPrintData, kit: PrintKit, blank = false): string
 {
     const d =
         data.delivery;
+
+    const sheetHead =
+        blank
+            ? kit.voucherHead(
+            {
+                copy:'',
+                title:pdiTitle(d.SheetTitle),
+                numberLabel:'Invoice',
+                number:d.Bike.SalesInvoiceNo,
+                meta:
+                [
+                    { label:'Sale Date', value:kit.date(d.Bike.InvoiceDate) },
+                    { label:'PDI', value:'Pending' },
+                    { label:'Branch', value:d.Bike.BranchName || '-' },
+                    { label:'Model', value:[d.Bike.ModelName || d.Bike.ProductName, d.Bike.ColorName].filter(x => !!x).join(' · ') }
+                ],
+                status:'',
+                qr:[kit.company?.CompanyName || 'AppCore ERP', 'PDI', d.Bike.SalesInvoiceNo, d.Bike.ChassisNo, d.Bike.CustomerName].filter(x => !!x).join(' | ')
+            })
+            : head(d, kit, pdiTitle(d.SheetTitle), '');
 
     const e =
         (v: any) => kit.escape(v);
@@ -156,7 +192,7 @@ function pdiSheetHtml(data: BikeDeliveryPrintData, kit: PrintKit): string
                         items.map((a, i) => `<tr>
   <td class="bdp-c">${i + 1}</td>
   <td>${bn(a.ItemTextBn, a.ItemText, kit)}${a.Remark ? `<div class="bdp-remark">${e(a.Remark)}</div>` : ''}</td>
-  <td class="bdp-c">${mark(a.Answer, a.Unit, a.ItemType, kit)}</td>
+  <td class="bdp-c">${mark(a.Answer, a.Unit, a.ItemType, kit, blank)}</td>
   <td>${e(a.TechnicianComment)}</td>
   <td>${e(a.QcComment)}</td>
 </tr>`).join('');
@@ -175,7 +211,7 @@ function pdiSheetHtml(data: BikeDeliveryPrintData, kit: PrintKit): string
                 const cell =
                     (a: typeof first | undefined, n: number) =>
                         a
-                            ? `<td class="bdp-c">${n}</td><td>${bn(a.ItemTextBn, a.ItemText, kit)}${a.Remark ? `<div class="bdp-remark">${e(a.Remark)}</div>` : ''}</td><td class="bdp-c">${mark(a.Answer, a.Unit, a.ItemType, kit)}</td>`
+                            ? `<td class="bdp-c">${n}</td><td>${bn(a.ItemTextBn, a.ItemText, kit)}${a.Remark ? `<div class="bdp-remark">${e(a.Remark)}</div>` : ''}</td><td class="bdp-c">${mark(a.Answer, a.Unit, a.ItemType, kit, blank)}</td>`
                             : '<td></td><td></td><td></td>';
 
                 const rows =
@@ -195,8 +231,9 @@ function pdiSheetHtml(data: BikeDeliveryPrintData, kit: PrintKit): string
 
     return `<section class="pv-flow" data-watermark="${d.Status === 'Undone' ? 'UNDONE' : ''}">
 <div class="pv-run-head">
-<div class="bdp-head bdp-pdi-head${d.Status === 'Undone' ? ' bdp-head-stamp' : ''}">${head(d, kit, d.SheetTitle || 'QC - Pre Delivery Inspection (PDI)', '')}</div>
+<div class="bdp-head bdp-pdi-head${d.Status === 'Undone' ? ' bdp-head-stamp' : ''}">${sheetHead}</div>
 ${titleBn}
+${blank ? `<div style="margin:0 0 2mm; padding:1.2mm 3mm; border:1px dashed #94a3b8; border-radius:1.5mm; font-size:7.6pt; color:#334155; text-align:center;">PDI pending : fill this sheet, then save it on Bike Deliveries. Sales Invoice <b>${e(d.Bike.SalesInvoiceNo)}</b> prints after that.</div>` : ''}
 </div>
 <div class="pv-body">
 <div class="bdp-top">
@@ -205,15 +242,15 @@ ${titleBn}
     <div><span>Address</span><b>${e(d.Bike.CustomerAddress || '-')}</b></div>
     <div><span>Chassis No</span><b class="bdp-no">${bigTail(d.Bike.ChassisNo, kit)}</b></div>
     <div><span>${e(word)}</span><b class="bdp-no">${bigTail(d.Bike.EngineNo, kit)}</b></div>
-    <div><span>Technician</span><b>${e(d.TechnicianName || '-')}</b><i>PDI ${e(kit.date(d.PdiDate))}</i></div>
+    <div><span>Technician</span><b>${blank ? '&nbsp;' : e(d.TechnicianName || '-')}</b><i>${blank ? 'PDI date :' : 'PDI ' + e(kit.date(d.PdiDate))}</i></div>
     <div><span>PDI Template</span><b>${e(d.PdiTemplateCode)}</b><i>${e(d.PdiTemplateName)}</i></div>
   </div>
   ${d.Bike.ImageUrl ? `<div class="bdp-pic"><img src="${e(d.Bike.ImageUrl)}" alt=""></div>` : ''}
 </div>
 ${blocks}
 <div class="bdp-boxes">
-  <div class="bdp-box"><span>Problems found at delivery <i class="bdp-bn">(বাইক ডেলিভারি করার সময় কোন সমস্যা)</i></span><p>${e(d.ProblemsFound || '-')}</p></div>
-  <div class="bdp-box"><span>Remarks <i class="bdp-bn">(মন্তব্য)</i></span><p>${e(d.PdiRemarks || '-')}</p></div>
+  <div class="bdp-box"><span>Problems found at delivery <i class="bdp-bn">(বাইক ডেলিভারি করার সময় কোন সমস্যা)</i></span><p>${blank ? '&nbsp;' : e(d.ProblemsFound || '-')}</p></div>
+  <div class="bdp-box"><span>Remarks <i class="bdp-bn">(মন্তব্য)</i></span><p>${blank ? '&nbsp;' : e(d.PdiRemarks || '-')}</p></div>
 </div>
 <div class="vd-after">
 ${kit.signatures(['Technician', 'QC In-charge / Sales Officer', 'Warehouse In-charge / Sales Manager'])}
@@ -224,6 +261,62 @@ ${kit.signatures(['Technician', 'QC In-charge / Sales Officer', 'Warehouse In-ch
 <div class="pv-printed">${e(d.Bike.BranchName ? d.Bike.BranchName + ' · ' : '')}Printed ${e(kit.now())}</div>
 </div>
 </section>`;
+}
+
+
+// The blank sheet of a bike waiting for its delivery : the model's
+// PDI template with nothing answered ('' when the model has no
+// template)
+export function blankPdiSheetHtml(sheet: BikeDeliverySheet, kit: PrintKit): string
+{
+    const template =
+        sheet?.Template;
+
+    if (!template || !(template.Sections ?? []).length)
+    {
+        return '';
+    }
+
+    const delivery: any =
+    {
+        Status:'',
+        DeliveryNo:'',
+        DeliveryDate:'',
+        PdiTemplateCode:template.Code,
+        PdiTemplateName:template.Name,
+        SheetTitle:template.SheetTitle,
+        SheetTitleBn:template.SheetTitleBn,
+        FooterNote:template.FooterNote,
+        FooterNoteBn:template.FooterNoteBn,
+        PdiDate:'',
+        TechnicianName:'',
+        ProblemsFound:'',
+        PdiRemarks:'',
+        Bike:sheet.Bike,
+        Answers:
+            template.Sections.flatMap(
+                (section, s) =>
+                    (section.Items ?? []).map(
+                        (item, i) =>
+                        ({
+                            SectionOrder:s + 1,
+                            SectionTitle:section.Title,
+                            SectionTitleBn:section.TitleBn,
+                            HasComments:section.HasComments,
+                            ItemOrder:i + 1,
+                            ItemText:item.Text,
+                            ItemTextBn:item.TextBn,
+                            ItemType:item.ItemType,
+                            Unit:item.Unit,
+                            IsRequired:item.IsRequired,
+                            Answer:'',
+                            Remark:'',
+                            TechnicianComment:'',
+                            QcComment:''
+                        })))
+    };
+
+    return pdiSheetHtml({ delivery:delivery as BikeDelivery }, kit, true);
 }
 
 

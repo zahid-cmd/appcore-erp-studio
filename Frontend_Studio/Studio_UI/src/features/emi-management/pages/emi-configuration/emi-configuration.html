@@ -1,0 +1,276 @@
+<div class="app-list-page ecf-page">
+
+    <!-- =====================================================
+         PAGE HEADER
+    ====================================================== -->
+
+    <app-page-header
+        title="EMI Configuration"
+        subtitle="This module's switches, and who signs the agreement paper"
+        icon="fas fa-sliders">
+
+        <div pageHeaderCenter>
+
+            @if (tab === 'system')
+            {
+                <app-search-box
+                    [value]="searchText"
+                    placeholder="Search name, code or description..."
+                    (valueChange)="onSearch($event)">
+                </app-search-box>
+            }
+
+        </div>
+
+        <div pageHeaderRight>
+
+            <app-command-center
+                command1Text="Save"
+                command1Icon="fas fa-floppy-disk"
+                command1Title="Save who signs the agreement paper"
+                [command1Visible]="tab === 'paper'"
+                [command1Disabled]="saving || !dirty"
+                (command1Click)="save()"
+                command2Text="Refresh"
+                command2Icon="fas fa-rotate-right"
+                (command2Click)="refresh()"
+                rightCommandIcon="fas fa-clock-rotate-left"
+                rightCommandTitle="History"
+                [rightCommandVisible]="tab === 'system'"
+                (rightCommandClick)="openHistory()">
+            </app-command-center>
+
+        </div>
+
+    </app-page-header>
+
+    <!-- =====================================================
+         TABS
+    ====================================================== -->
+
+    <app-page-toolbar>
+
+        <app-control-tabs
+            pageToolbarLeft
+            [tabs]="tabs"
+            [selectedTab]="tab"
+            (selectedTabChange)="onTab($event)">
+        </app-control-tabs>
+
+    </app-page-toolbar>
+
+    <!-- =====================================================
+         SYSTEM CONFIGURATION : this module's switches
+    ====================================================== -->
+
+    @if (tab === 'system')
+    {
+        <system-configurations-list
+            class="ecf-system"
+            [embedModule]="systemModule">
+        </system-configurations-list>
+    }
+    @else
+    {
+        <!-- =================================================
+             AGREEMENT PAPER : who signs for the company, for
+             each sales showroom
+        ================================================== -->
+
+        <div class="ecf-paper">
+
+            <!-- ============ left : what this is ============ -->
+
+            <aside class="ecf-art">
+
+                <!-- the stamp paper, signed -->
+                <svg
+                    class="ecf-art-svg"
+                    viewBox="0 0 220 240"
+                    aria-hidden="true">
+
+                    <rect x="34" y="14" width="150" height="206" rx="10" fill="#e0e9fb" transform="rotate(5 110 118)"></rect>
+                    <rect x="32" y="14" width="150" height="206" rx="10" fill="#ffffff" stroke="#c7d6f3" stroke-width="1.5"></rect>
+
+                    <!-- the stamp at the top -->
+                    <rect x="46" y="28" width="122" height="46" rx="6" fill="#eef4ff" stroke="#c7d6f3" stroke-dasharray="4 3"></rect>
+                    <circle cx="70" cy="51" r="13" fill="none" stroke="#93b4f5" stroke-width="2"></circle>
+                    <circle cx="70" cy="51" r="6" fill="#bfd3fb"></circle>
+                    <rect x="92" y="41" width="62" height="6" rx="3" fill="#bfd3fb"></rect>
+                    <rect x="92" y="54" width="42" height="6" rx="3" fill="#d6e2fb"></rect>
+
+                    <!-- the clauses -->
+                    <rect x="46" y="90" width="122" height="6" rx="3" fill="#dbe5f6"></rect>
+                    <rect x="46" y="104" width="108" height="6" rx="3" fill="#e6edf9"></rect>
+                    <rect x="46" y="118" width="118" height="6" rx="3" fill="#e6edf9"></rect>
+                    <rect x="46" y="132" width="86" height="6" rx="3" fill="#e6edf9"></rect>
+
+                    <!-- the signature -->
+                    <path d="M50 178 C 60 158, 68 196, 78 174 S 94 160, 100 178 S 114 186, 124 168" fill="none" stroke="#2563eb" stroke-width="2.6" stroke-linecap="round"></path>
+                    <rect x="46" y="190" width="86" height="2" rx="1" fill="#94a3b8"></rect>
+                    <rect x="46" y="198" width="52" height="5" rx="2.5" fill="#cbd5e1"></rect>
+
+                    <!-- the seal -->
+                    <circle cx="158" cy="184" r="20" fill="#ecfdf5" stroke="#34d399" stroke-width="2"></circle>
+                    <path d="M149 184 l6 6 l12 -13" fill="none" stroke="#059669" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"></path>
+
+                </svg>
+
+                <b class="ecf-art-title">Who signs for the company</b>
+
+                <p class="ecf-art-text">
+                    The owner or the manager who signs the In-House EMI agreement as the First Party.
+                    One for each sales showroom.
+                </p>
+
+                <ul class="ecf-art-list">
+                    <li><i class="fas fa-store"></i> Only the showrooms that sell motor bikes are listed</li>
+                    <li><i class="fas fa-print"></i> The name and the title are printed on the agreement paper</li>
+                    <li><i class="fas fa-language"></i> The paper is printed in the language picked : Bengali or English</li>
+                    <li><i class="fas fa-pen-nib"></i> Change it any time : the next print uses the new name</li>
+                </ul>
+
+                @if (signatories.length > 0)
+                {
+                    <div class="ecf-art-count">
+                        <b>{{ setCount }}</b> of <b>{{ signatories.length }}</b> showroom{{ signatories.length === 1 ? '' : 's' }} set
+                    </div>
+                }
+
+            </aside>
+
+            <!-- ============ right : the showrooms ============ -->
+
+            <section class="ecf-rooms appcore-scrollbar">
+
+                @if (loading)
+                {
+                    <div class="ecf-loading">
+                        <app-orbit-loader
+                            title="Loading"
+                            message="Loading the showrooms..."
+                            size="small"
+                            [overlay]="false">
+                        </app-orbit-loader>
+                    </div>
+                }
+                @else if (signatories.length === 0)
+                {
+                    <div class="ecf-empty">
+                        <i class="fas fa-store-slash"></i>
+                        <b>No sales showroom found</b>
+                        <span>A showroom is a branch of a wing whose business lines have Motor Bikes (Settings > General Settings > Wings).</span>
+                    </div>
+                }
+                @else
+                {
+                    @for (row of signatories; track row.BranchId)
+                    {
+                        <article
+                            class="ecf-room"
+                            [class.ecf-room-set]="!!row.SignatoryName.trim()"
+                            [class.ecf-room-edit]="isEditing(row)">
+
+                            <header class="ecf-room-head">
+
+                                <span class="ecf-room-icon"><i class="fas fa-motorcycle"></i></span>
+
+                                <span class="ecf-room-name">
+                                    <b>{{ row.BranchName }}</b>
+                                    <small>{{ row.WingName || 'Sales showroom' }}{{ row.BranchAddress ? ' · ' + row.BranchAddress : '' }}</small>
+                                </span>
+
+                            </header>
+
+                            @if (isEditing(row))
+                            {
+                                <app-textbox
+                                    label="Signed By"
+                                    placeholder="Owner or manager"
+                                    textCase="upper"
+                                    [maxLength]="250"
+                                    [value]="row.SignatoryName"
+                                    (valueChange)="setName(row, $event)">
+                                </app-textbox>
+
+                                <app-textbox
+                                    label="Title"
+                                    placeholder="Proprietor / Manager"
+                                    textCase="none"
+                                    [maxLength]="100"
+                                    [value]="row.SignatoryTitle"
+                                    (valueChange)="setTitle(row, $event)">
+                                </app-textbox>
+
+                                <app-search-dropdown
+                                    label="Language"
+                                    [items]="languages"
+                                    labelField="label"
+                                    valueField="value"
+                                    [panelMinWidth]="150"
+                                    [value]="row.PaperLanguage"
+                                    (valueChange)="setLanguage(row, $event)">
+                                </app-search-dropdown>
+                            }
+                            @else
+                            {
+                                <!-- read only : the name as a signature on its line -->
+                                <div class="ecf-sign">
+                                    <small>Signed By</small>
+                                    <span
+                                        class="ecf-sign-ink"
+                                        [class.ecf-sign-none]="!row.SignatoryName.trim()">
+                                        {{ row.SignatoryName.trim() || 'Not set yet' }}
+                                    </span>
+                                    <i class="ecf-sign-rule"></i>
+                                </div>
+
+                                <div class="ecf-title">
+                                    <small>Title</small>
+                                    <span
+                                        class="ecf-title-chip"
+                                        [class.ecf-title-none]="!row.SignatoryTitle.trim()">
+                                        <i class="fas fa-id-badge"></i>
+                                        {{ row.SignatoryTitle.trim() || 'No title' }}
+                                    </span>
+                                </div>
+
+                                <!-- the language its paper is printed in -->
+                                <div class="ecf-title">
+                                    <small>Language</small>
+                                    <span class="ecf-title-chip ecf-lang-chip">
+                                        <i class="fas fa-language"></i>
+                                        {{ row.PaperLanguage }}
+                                    </span>
+                                </div>
+                            }
+
+                            <span class="ecf-room-flag">
+                                <i [class]="row.SignatoryName.trim() ? 'fas fa-circle-check' : 'fas fa-circle-exclamation'"></i>
+                                {{ row.SignatoryName.trim() ? 'Set' : 'Not set' }}
+                            </span>
+
+                            <!-- the card is read only until the pencil is pressed -->
+                            <button
+                                type="button"
+                                class="ecf-room-pencil"
+                                [title]="isEditing(row) ? 'Editing : press Save when done' : 'Edit'"
+                                [disabled]="saving"
+                                (click)="edit(row)">
+                                <i class="fas fa-pen"></i>
+                            </button>
+
+                        </article>
+                    }
+                }
+
+            </section>
+
+        </div>
+    }
+
+    <app-toast></app-toast>
+
+    <app-progress-dialog></app-progress-dialog>
+
+</div>

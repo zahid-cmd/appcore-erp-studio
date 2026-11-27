@@ -128,6 +128,9 @@ export interface ListTableColumn
   // the table is narrow. 1 (or none) = always shown, 2 = hidden
   // under 900px of table width, 3 = hidden under 1200px.
   priority?: 1 | 2 | 3;
+  // Text cells : the hover tooltip is row[titleField] instead of the
+  // value (e.g. the registration type on the amount)
+  titleField?: string;
 }
 
 
@@ -1221,6 +1224,23 @@ private readonly navigationContextSubscription =
     )
     {
       return null;
+    }
+
+    if
+    (
+      column.titleField
+    )
+    {
+      const title =
+        String(row?.[column.titleField] ?? '').trim();
+
+      if
+      (
+        title
+      )
+      {
+        return title;
+      }
     }
 
     const value =

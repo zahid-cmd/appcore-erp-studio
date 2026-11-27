@@ -1,0 +1,807 @@
+<div class="app-list-page">
+
+    <!-- =====================================================
+         The money rows (Collect / Pay BRTA / Refund) : mode,
+         account, amount, Add; the rows with the Payment Desk
+    ====================================================== -->
+
+    <ng-template #deskBlock>
+
+        <div class="hp-mode">
+
+            <app-dropdown
+                label="Mode"
+                [items]="modeItems"
+                [value]="deskMode"
+                (valueChange)="onDeskMode($event)">
+            </app-dropdown>
+
+            <app-search-dropdown
+                [label]="moneyKind === 'collect' ? 'Received In' : 'Paid From'"
+                placeholder="Select account"
+                [items]="ledgerItems"
+                labelField="label"
+                valueField="value"
+                [value]="deskLedgerCode"
+                (valueChange)="onDeskLedger($event)">
+            </app-search-dropdown>
+
+            <app-textbox
+                label="Amount (Tk)"
+                placeholder="0.00"
+                [value]="deskAmountText"
+                inputMode="decimal"
+                [maxLength]="15"
+                (valueChange)="onDeskAmount($event)">
+            </app-textbox>
+
+            <button
+                type="button"
+                class="hp-add"
+                [disabled]="deskRemaining <= 0"
+                (click)="addDeskRow()">
+                <i class="fas fa-plus"></i>
+                Add
+            </button>
+
+        </div>
+
+        @if (deskRows.length === 0)
+        {
+            <div class="pfx-empty">Add how the money moves : cash, bank or MFS (Tk {{ money(moneyAmount) }}). Several modes can share one entry.</div>
+        }
+        @else
+        {
+            <table class="pfx-table">
+
+                <thead>
+                    <tr>
+                        <th class="pfx-no">#</th>
+                        <th>Mode</th>
+                        <th>Account</th>
+                        <th class="pfx-num">Amount</th>
+                        <th>Details</th>
+                        <th class="pfx-no"></th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    @for (row of deskRows; track $index; let i = $index)
+                    {
+                        <tr>
+                            <td class="pfx-no">{{ i + 1 }}</td>
+                            <td>{{ row.Mode }}</td>
+                            <td>{{ row.LedgerName }}</td>
+                            <td class="pfx-num">{{ money(row.Amount) }}</td>
+                            <td>
+                                <span
+                                    class="hp-state"
+                                    [class.hp-ok]="rowState(row) === 'Ready' || rowState(row) === 'Verified'">{{ rowState(row) }}</span>
+
+                                @if (needsDesk(row))
+                                {
+                                    <button
+                                        type="button"
+                                        class="hp-link hp-gap"
+                                        (click)="openDesk()">Open the Payment Desk</button>
+                                }
+                            </td>
+                            <td class="pfx-no">
+                                <button
+                                    type="button"
+                                    class="hp-x"
+                                    title="Remove this mode"
+                                    (click)="removeDeskRow(i)">
+                                    <i class="fas fa-xmark"></i>
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+
+                <tfoot>
+                    <tr>
+                        <td colspan="3">Total</td>
+                        <td class="pfx-num">{{ money(deskTotal) }}</td>
+                        <td colspan="2">{{ deskRemaining > 0 ? 'Left : Tk ' + money(deskRemaining) : '' }}</td>
+                    </tr>
+                </tfoot>
+
+            </table>
+        }
+
+    </ng-template>
+
+    @if (mode === 'list')
+    {
+        <!-- =====================================================
+             THE LIST
+        ====================================================== -->
+
+        <app-page-header
+            [title]="title"
+            [subtitle]="subtitle"
+            [icon]="icon">
+
+            <div pageHeaderCenter>
+                <app-search-box
+                    [value]="searchText"
+                    placeholder="Search customer, phone, reg no, chassis..."
+                    (valueChange)="onSearch($event)">
+                </app-search-box>
+            </div>
+
+            <div pageHeaderRight>
+                <app-command-center
+                    command1Text="Add Outside Bike"
+                    command1Icon="fas fa-plus"
+                    command1Permission="add"
+                    (command1Click)="openOutside()"
+                    command2Text="Refresh"
+                    command2Icon="fas fa-rotate-right"
+                    (command2Click)="loadPage()">
+                </app-command-center>
+            </div>
+
+        </app-page-header>
+
+        <app-page-toolbar>
+
+            <app-control-tabs
+                pageToolbarLeft
+                [tabs]="tabs"
+                [selectedTab]="selectedTab"
+                (selectedTabChange)="onTab($event)">
+            </app-control-tabs>
+
+            <div
+                pageToolbarRight
+                class="hp-tools ttr-tools">
+
+                <app-search-dropdown
+                    placeholder="All Showrooms"
+                    [items]="branchItems"
+                    labelField="label"
+                    valueField="value"
+                    [value]="branchFilter"
+                    (valueChange)="onBranchFilter($event)">
+                </app-search-dropdown>
+
+                @if (!isRenewalTab)
+                {
+                    <app-search-dropdown
+                        placeholder="Ours + Outside"
+                        [items]="sourceItems"
+                        labelField="label"
+                        valueField="value"
+                        [value]="sourceFilter"
+                        (valueChange)="onSourceFilter($event)">
+                    </app-search-dropdown>
+                }
+
+            </div>
+
+        </app-page-toolbar>
+
+        <app-page-canvas
+            [config]="listConfig">
+
+            <div canvasBody>
+                <app-list-table
+                    [columns]="columns"
+                    [rows]="listRows"
+                    [serialOffset]="(currentPage - 1) * pageSize"
+                    [loading]="loading"
+                    [error]="loadFailed"
+                    [actions]="actions"
+                    [rowActions]="rowActions"
+                    (rowAction)="onRowAction($event)"
+                    (sortChange)="onSort($event)">
+                </app-list-table>
+            </div>
+
+            <app-pagination
+                canvasFooter
+                [totalRecords]="totalRecords"
+                [currentPage]="currentPage"
+                [pageSize]="pageSize"
+                (pageChange)="onPageChange($event)"
+                (pageSizeChange)="onPageSizeChange($event)">
+            </app-pagination>
+
+        </app-page-canvas>
+
+        <div class="pay-summary">
+            @for (item of summaryItems; track item.label)
+            {
+                <span class="pay-summary-item">
+                    <span class="pay-summary-label">{{ item.label }}</span>
+                    <b class="pay-summary-value">{{ item.value }}</b>
+                </span>
+            }
+            <span class="pay-summary-note">{{ typeNote }}</span>
+        </div>
+    }
+    @else if (mode === 'renew')
+    {
+        <!-- =====================================================
+             RENEW : collect the money (Receipt Voucher)
+        ====================================================== -->
+
+        <app-page-header
+            title="Tax Token Renewals : Renew"
+            subtitle="Collect the renewal money now; BRTA is paid next, then the new expiry is entered"
+            [icon]="icon">
+
+            <div pageHeaderRight>
+                <app-command-center
+                    [command1Text]="'Collect Tk ' + money(renewTotal)"
+                    command1Icon="fas fa-floppy-disk"
+                    command1Permission="add"
+                    (command1Click)="onCollect()"
+                    command2Text="Back"
+                    command2Icon="fas fa-arrow-left"
+                    command2Title="Back to the list"
+                    (command2Click)="goToList()">
+                </app-command-center>
+            </div>
+
+        </app-page-header>
+
+        <app-page-canvas
+            [config]="formConfig">
+
+            <div
+                canvasBody
+                class="hp-split rgf-wide appcore-scrollbar">
+
+                <section class="pf-card rgf-card">
+
+                    <header class="pf-card-head">
+                        <i class="fas fa-motorcycle"></i>
+                        <span>Bike &amp; renewal</span>
+                    </header>
+
+                    @if (bike; as b)
+                    {
+                        <div class="ttr-facts">
+                            <div><span>Customer</span><b>{{ b.CustomerName }}</b><small>{{ b.CustomerPhone }}</small></div>
+                            <div><span>Reg No</span><b>{{ b.RegistrationNo }}</b><small>{{ b.RegistrationTypeName }}</small></div>
+                            <div><span>Chassis / Model</span><b class="ttr-mono">{{ b.ChassisNo }}</b><small>{{ b.ModelName }}</small></div>
+                            <div><span>Token expires</span><b [class.ttr-late]="b.DaysLeft < 0">{{ day(b.TokenExpiry) }}</b><small>{{ daysText }}</small></div>
+                            <div><span>Source</span><b>{{ b.Source }}</b><small>{{ b.ProfileNo }}</small></div>
+                            <div><span>Branch</span><b>{{ b.BranchName }}</b></div>
+                        </div>
+                    }
+                    @else
+                    {
+                        <div class="pfx-empty">Loading the bike...</div>
+                    }
+
+                    <div class="rgf-row">
+                        <app-datepicker
+                            label="Date"
+                            [required]="true"
+                            [value]="$any(asDate(renewDate))"
+                            (valueChange)="onRenewDate($event)">
+                        </app-datepicker>
+
+                        <app-dropdown
+                            label="Renew for"
+                            [items]="yearItems"
+                            [value]="renewYears"
+                            (valueChange)="onYears($event)">
+                        </app-dropdown>
+                    </div>
+
+                    <div class="rgf-row">
+                        <app-textbox
+                            label="BRTA fee (Tk)"
+                            placeholder="From BRTA's assessment"
+                            [value]="brtaText"
+                            inputMode="decimal"
+                            [maxLength]="15"
+                            (valueChange)="onBrta($event)"
+                            [required]="true">
+                        </app-textbox>
+
+                        <app-textbox
+                            label="Late fine (Tk)"
+                            placeholder="0.00 (when the token has run out)"
+                            [value]="fineText"
+                            inputMode="decimal"
+                            [maxLength]="15"
+                            (valueChange)="onFine($event)">
+                        </app-textbox>
+                    </div>
+
+                    <div class="rgf-row">
+                        <app-textbox
+                            label="Service charge (Tk)"
+                            placeholder="0.00"
+                            [value]="serviceText"
+                            inputMode="decimal"
+                            [maxLength]="15"
+                            (valueChange)="onService($event)">
+                        </app-textbox>
+
+                        <app-textbox
+                            label="Remarks"
+                            placeholder="Optional"
+                            [value]="renewRemarks"
+                            [maxLength]="500"
+                            (valueChange)="onRenewRemarks($event)">
+                        </app-textbox>
+                    </div>
+
+                    <div class="rgf-sum">
+                        <div class="rgf-sum-box">
+                            <span><i class="fas fa-hand-holding-dollar"></i> To collect</span>
+                            <b>Tk {{ money(renewTotal) }}</b>
+                        </div>
+                        <div class="rgf-sum-box rgf-sum-due">
+                            <span><i class="fas fa-calendar-check"></i> New expiry (when renewed)</span>
+                            <b>{{ newExpiryPreview || '-' }}</b>
+                        </div>
+                    </div>
+
+                </section>
+
+                <section class="pf-card rgf-card">
+
+                    <header class="pf-card-head">
+                        <i class="fas fa-money-bill-wave"></i>
+                        <span>Received By</span>
+                    </header>
+
+                    <ng-container [ngTemplateOutlet]="deskBlock"></ng-container>
+
+                    <div class="rgf-rules">
+                        <div class="rgf-rules-head">
+                            <i class="fas fa-scale-balanced"></i>
+                            Renewal rules
+                        </div>
+                        <ul>
+                            @for (rule of rules; track rule)
+                            {
+                                <li>{{ rule }}</li>
+                            }
+                        </ul>
+                    </div>
+
+                </section>
+
+            </div>
+
+        </app-page-canvas>
+    }
+    @else
+    {
+        <!-- =====================================================
+             ONE BIKE : the steps of its renewal, renewals, calls
+        ====================================================== -->
+
+        <app-page-header
+            [title]="bike ? bike.RegistrationNo + ' : ' + bike.CustomerName : 'Tax Token Renewals'"
+            [subtitle]="bike ? bike.ChassisNo + ' · ' + (bike.ModelName || 'bike') + ' · token expires ' + day(bike.TokenExpiry) : ''"
+            [icon]="icon">
+
+            <div
+                pageHeaderRight
+                class="ttr-head-btns">
+
+                <button type="button" class="hp-btn" (click)="openCallHere()"><i class="fas fa-phone"></i> Log a call</button>
+
+                @if (bike && !open)
+                {
+                    <button type="button" class="hp-add" (click)="renewThis()"><i class="fas fa-rotate"></i> Renew</button>
+                }
+
+                @if (canRemove)
+                {
+                    <button type="button" class="hp-btn ttr-danger" (click)="removeOutside()"><i class="fas fa-trash"></i> Remove</button>
+                }
+
+                <button type="button" class="hp-btn" (click)="goToList()"><i class="fas fa-arrow-left"></i> Back</button>
+
+            </div>
+
+        </app-page-header>
+
+        <div class="ttr-view appcore-scrollbar">
+
+            @if (!detail)
+            {
+                <div class="pfx-empty">Loading the bike...</div>
+            }
+            @else
+            {
+                @if (current; as r)
+                {
+                    <div class="ttr-steps-head">
+                        <b>{{ r.Code }}</b>
+                        <span>{{ day(r.RenewalDate) }} · {{ r.Years }} year(s) · Tk {{ money(r.Amount) }} (BRTA {{ money(r.BrtaFee) }}, fine {{ money(r.LateFine) }}, service {{ money(r.ServiceCharge) }})</span>
+                        <span class="ttr-pill" [class.ttr-pill-red]="r.Status === 'Cancelled'">{{ statusText(r.Status) }}</span>
+                        <span class="ttr-grow"></span>
+                        @if (r.Status === 'Collected')
+                        {
+                            <button type="button" class="hp-btn ttr-danger" (click)="openMoney('refund')"><i class="fas fa-ban"></i> Cancel &amp; Refund</button>
+                        }
+                        @if (canUndo)
+                        {
+                            <button type="button" class="hp-btn" (click)="openStep('undo')"><i class="fas fa-rotate-left"></i> Undo last step</button>
+                        }
+                    </div>
+
+                    @if (r.Status === 'Cancelled')
+                    {
+                        <div class="ttr-cancelled">
+                            Cancelled : Tk {{ money(r.Amount) }} refunded (Payment Voucher {{ r.RefundVoucherNo }}). Reason : {{ r.CancelReason }}
+                        </div>
+                    }
+                    @else
+                    {
+                        <div class="ttr-steps">
+
+                            <div [class]="'ttr-step ttr-' + stepState(1)">
+                                <span class="ttr-step-n">1 · Collected</span>
+                                <b>Tk {{ money(r.Amount) }}</b>
+                                <small>{{ day(r.RenewalDate) }} · {{ r.PaymentModes }}</small>
+                                <button type="button" class="hp-link" (click)="printVoucher('Receipt', r.ReceiptVoucherPublicId)">{{ r.ReceiptVoucherNo }}</button>
+                            </div>
+
+                            <div [class]="'ttr-step ttr-' + stepState(2)">
+                                <span class="ttr-step-n">2 · Pay BRTA</span>
+                                <b>Tk {{ money(r.BrtaFee + r.LateFine) }}</b>
+                                @if (r.BrtaVoucherNo)
+                                {
+                                    <small>{{ day(r.BrtaDate) }} · {{ r.BrtaModes }}</small>
+                                    <button type="button" class="hp-link" (click)="printVoucher('Payment', r.BrtaVoucherPublicId)">{{ r.BrtaVoucherNo }}</button>
+                                }
+                                @else
+                                {
+                                    <small>BRTA fee + late fine, from cash / bank</small>
+                                    <button type="button" class="hp-add" [disabled]="r.Status !== 'Collected'" (click)="openMoney('brta')">Pay BRTA</button>
+                                }
+                            </div>
+
+                            <div [class]="'ttr-step ttr-' + stepState(3)">
+                                <span class="ttr-step-n">3 · Renewed</span>
+                                @if (r.NewExpiry)
+                                {
+                                    <b>Expires {{ day(r.NewExpiry) }}</b>
+                                    <small>{{ day(r.RenewedDate) }}{{ r.TokenNo ? ' · token ' + r.TokenNo : '' }}</small>
+                                    @if (r.JournalVoucherNo)
+                                    {
+                                        <button type="button" class="hp-link" (click)="printVoucher('Journal', r.JournalVoucherPublicId)">{{ r.JournalVoucherNo }}</button>
+                                    }
+                                }
+                                @else
+                                {
+                                    <b>New expiry + token no</b>
+                                    <small>service charge Tk {{ money(r.ServiceCharge) }} to income</small>
+                                    <button type="button" class="hp-add" [disabled]="r.Status !== 'PaidToBrta'" (click)="openStep('renewed')">Renewed</button>
+                                }
+                            </div>
+
+                            <div [class]="'ttr-step ttr-' + stepState(4)">
+                                <span class="ttr-step-n">4 · Handed over</span>
+                                @if (r.HandedOverDate)
+                                {
+                                    <b>{{ r.HandedToName }}</b>
+                                    <small>{{ day(r.HandedOverDate) }} · {{ r.HandedTo }}{{ r.HandedToPhone ? ' · ' + r.HandedToPhone : '' }}</small>
+                                }
+                                @else
+                                {
+                                    <b>Token to the customer</b>
+                                    <small>or a nominee · no accounting</small>
+                                    <button type="button" class="hp-add" [disabled]="r.Status !== 'Renewed'" (click)="openStep('handed')">Handed over</button>
+                                }
+                            </div>
+
+                        </div>
+                    }
+                }
+                @else
+                {
+                    <div class="ttr-cancelled ttr-calm">No renewal yet. Press Renew when the customer comes.</div>
+                }
+
+                <div class="ttr-two">
+
+                    <section class="pf-card">
+                        <header class="pf-card-head">
+                            <i class="fas fa-clock-rotate-left"></i>
+                            <span>Token history</span>
+                        </header>
+
+                        <table class="pfx-table">
+                            <thead>
+                                <tr>
+                                    <th>Renewal</th>
+                                    <th>Date</th>
+                                    <th>From</th>
+                                    <th>Expires</th>
+                                    <th class="pfx-num">Amount</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @if (detail.RegisteredDate)
+                                {
+                                    <tr>
+                                        <td>Registration</td>
+                                        <td>{{ day(detail.RegisteredDate) }}</td>
+                                        <td>{{ day(detail.RegisteredDate) }}</td>
+                                        <td>{{ detail.Bike.ValidityYears }} year(s)</td>
+                                        <td class="pfx-num"></td>
+                                        <td>{{ detail.Bike.ProfileNo }}</td>
+                                    </tr>
+                                }
+                                @for (x of detail.Renewals; track x.PublicId)
+                                {
+                                    <tr>
+                                        <td>{{ x.Code }}</td>
+                                        <td>{{ day(x.RenewalDate) }}</td>
+                                        <td>{{ day(x.OldExpiry) }}</td>
+                                        <td>{{ x.NewExpiry ? day(x.NewExpiry) : '-' }}</td>
+                                        <td class="pfx-num">{{ money(x.Amount) }}</td>
+                                        <td>{{ statusText(x.Status) }}</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </section>
+
+                    <section class="pf-card">
+                        <header class="pf-card-head">
+                            <i class="fas fa-phone"></i>
+                            <span>Calls</span>
+                        </header>
+
+                        @if (detail.Calls.length === 0)
+                        {
+                            <div class="pfx-empty">No call yet.</div>
+                        }
+                        @for (c of detail.Calls; track $index)
+                        {
+                            <div class="ttr-call">
+                                <b>{{ c.CallDate.replace('T', ' ') }}</b> · {{ c.CalledByName }} · <span class="ttr-call-result">{{ c.Result }}</span>
+                                @if (c.NextDate)
+                                {
+                                    <span> · {{ c.Result === 'Renewed elsewhere' ? 'expires' : 'on' }} {{ day(c.NextDate) }}</span>
+                                }
+                                @if (c.Notes)
+                                {
+                                    <div class="ttr-call-notes">{{ c.Notes }}</div>
+                                }
+                            </div>
+                        }
+                    </section>
+
+                </div>
+            }
+
+        </div>
+    }
+
+    <!-- =====================================================
+         PAY BRTA / CANCEL & REFUND (pop-up)
+    ====================================================== -->
+
+    @if (moneyOpen && open)
+    {
+        <div class="hp-modal-backdrop">
+            <div class="hp-modal ttr-modal" role="dialog" aria-modal="true">
+
+                <header class="hp-modal-head">
+                    <span class="hp-modal-icon"><i [class]="moneyKind === 'refund' ? 'fas fa-ban' : 'fas fa-building-columns'"></i></span>
+                    <span class="hp-modal-title">
+                        <b>{{ moneyKind === 'refund' ? 'Cancel ' + open.Code + ' : refund' : 'Pay BRTA : ' + open.Code }}</b>
+                        <small>{{ moneyKind === 'refund' ? 'The whole amount goes back to the customer (Payment Voucher).' : 'BRTA fee + late fine, paid out of the Tax Token Collection Account (Payment Voucher).' }} Tk {{ money(moneyAmount) }}</small>
+                    </span>
+                    <button type="button" class="hp-x" title="Close" (click)="closeMoney()"><i class="fas fa-xmark"></i></button>
+                </header>
+
+                <div class="hp-modal-body appcore-scrollbar ttr-modal-body">
+
+                    <div class="rgf-row">
+                        <app-datepicker
+                            label="Date"
+                            [required]="true"
+                            [value]="$any(asDate(moneyDate))"
+                            (valueChange)="onMoneyDate($event)">
+                        </app-datepicker>
+
+                        @if (moneyKind === 'refund')
+                        {
+                            <app-textbox
+                                label="Reason"
+                                placeholder="At least 5 characters"
+                                [value]="moneyReason"
+                                [maxLength]="300"
+                                (valueChange)="onMoneyReason($event)"
+                                [required]="true">
+                            </app-textbox>
+                        }
+                    </div>
+
+                    <ng-container [ngTemplateOutlet]="deskBlock"></ng-container>
+
+                </div>
+
+                <footer class="hp-modal-foot">
+                    <span class="hp-note">{{ deskRemaining > 0 ? 'Left : Tk ' + money(deskRemaining) : 'The amount is complete.' }}</span>
+                    <button type="button" class="hp-btn" (click)="closeMoney()">Back</button>
+                    <button
+                        type="button"
+                        class="hp-add"
+                        [class.hp-danger]="moneyKind === 'refund'"
+                        [disabled]="isSaving"
+                        (click)="saveMoney()">{{ moneyKind === 'refund' ? 'Cancel & Refund' : 'Pay BRTA' }}</button>
+                </footer>
+
+            </div>
+        </div>
+    }
+
+    <!-- =====================================================
+         RENEWED / HANDED OVER / UNDO / CALL / OUTSIDE BIKE
+    ====================================================== -->
+
+    @if (stepKind)
+    {
+        <div class="hp-modal-backdrop">
+            <div class="hp-modal rgf-small ttr-small" role="dialog" aria-modal="true">
+
+                <header class="hp-modal-head">
+                    <span class="hp-modal-icon">
+                        <i [class]="stepKind === 'call' ? 'fas fa-phone' : stepKind === 'outside' ? 'fas fa-motorcycle' : stepKind === 'undo' ? 'fas fa-rotate-left' : stepKind === 'handed' ? 'fas fa-handshake' : 'fas fa-calendar-check'"></i>
+                    </span>
+                    <span class="hp-modal-title">
+                        <b>{{ stepKind === 'call' ? 'Log a call' : stepKind === 'outside' ? 'Add an outside bike' : stepKind === 'undo' ? 'Undo the last step' : stepKind === 'handed' ? 'Token handed over' : 'Token renewed' }}</b>
+                        <small>
+                            {{ stepKind === 'call' ? (callBike?.Name + ' · ' + callBike?.RegNo)
+                               : stepKind === 'outside' ? 'Registered by the customer, or sold before AppCore'
+                               : stepKind === 'undo' ? undoText
+                               : current?.Code }}
+                        </small>
+                    </span>
+                    <button type="button" class="hp-x" title="Close" (click)="closeStep()"><i class="fas fa-xmark"></i></button>
+                </header>
+
+                <div class="hp-modal-body ttr-step-body">
+
+                    @switch (stepKind)
+                    {
+                        @case ('renewed')
+                        {
+                            <div class="rgf-row">
+                                <app-datepicker label="Date" [required]="true" [value]="$any(asDate(stepDate))" (valueChange)="onStepDate($event)"></app-datepicker>
+                                <app-datepicker label="New expiry (from the token)" [required]="true" [value]="$any(asDate(newExpiry))" (valueChange)="onNewExpiry($event)"></app-datepicker>
+                            </div>
+                            <app-textbox label="Token No" placeholder="Optional" [value]="tokenNo" [maxLength]="60" (valueChange)="onTokenNo($event)"></app-textbox>
+                        }
+                        @case ('handed')
+                        {
+                            <div class="rgf-row">
+                                <app-datepicker label="Date" [required]="true" [value]="$any(asDate(stepDate))" (valueChange)="onStepDate($event)"></app-datepicker>
+                                <app-dropdown label="Handed to" [items]="handedItems" [value]="handedTo" (valueChange)="onHandedTo($event)"></app-dropdown>
+                            </div>
+                            <div class="rgf-row">
+                                <app-textbox label="Name" [value]="handedName" [maxLength]="150" [required]="handedTo === 'Nominee'" (valueChange)="onHandedName($event)"></app-textbox>
+                                <app-textbox label="Phone" [value]="handedPhone" [maxLength]="30" (valueChange)="onHandedPhone($event)"></app-textbox>
+                            </div>
+                        }
+                        @case ('undo')
+                        {
+                            <app-textbox label="Reason" placeholder="Why the step is taken back" [value]="undoReason" [maxLength]="300" [required]="true" (valueChange)="onUndoReason($event)"></app-textbox>
+                        }
+                        @case ('call')
+                        {
+                            <div class="rgf-row">
+                                <app-dropdown label="Result" placeholder="Pick the result" [items]="callItems" [value]="callResult" (valueChange)="onCallResult($event)"></app-dropdown>
+                                @if (callNeedsDate)
+                                {
+                                    <app-datepicker
+                                        [label]="callResult === 'Renewed elsewhere' ? 'New expiry of the token' : 'Will come on'"
+                                        [required]="callResult === 'Renewed elsewhere'"
+                                        [value]="$any(asDate(callDate))"
+                                        (valueChange)="onCallDate($event)">
+                                    </app-datepicker>
+                                }
+                            </div>
+                            <app-textbox label="Notes" placeholder="Optional" [value]="callNotes" [maxLength]="300" (valueChange)="onCallNotes($event)"></app-textbox>
+                            @if (callResult === 'Renewed elsewhere')
+                            {
+                                <div class="ttr-hint">The bike's expiry moves to this date : it leaves the due list until then.</div>
+                            }
+                        }
+                        @case ('outside')
+                        {
+                            <app-search-dropdown label="Customer" placeholder="Search customer" [items]="customerItems" labelField="label" valueField="value" [value]="outsideCustomerId" [required]="true" (valueChange)="onOutsideCustomer($event)"></app-search-dropdown>
+                            <div class="rgf-row">
+                                <app-textbox label="Registration No" placeholder="DHAKA METRO HA 12-3456" [value]="outsideRegNo" [maxLength]="60" [required]="true" (valueChange)="onOutsideRegNo($event)"></app-textbox>
+                                <app-textbox label="Model" placeholder="Optional" [value]="outsideModel" [maxLength]="200" (valueChange)="onOutsideModel($event)"></app-textbox>
+                            </div>
+                            <div class="rgf-row">
+                                <app-textbox label="Chassis No" [value]="outsideChassis" [maxLength]="60" [required]="true" (valueChange)="onOutsideChassis($event)"></app-textbox>
+                                <app-textbox label="Engine / Motor No" placeholder="Optional" [value]="outsideEngine" [maxLength]="60" (valueChange)="onOutsideEngine($event)"></app-textbox>
+                            </div>
+                            <div class="rgf-row">
+                                <app-search-dropdown label="Registration type" [items]="typeItems" labelField="label" valueField="value" [value]="outsideTypeId" [required]="true" (valueChange)="onOutsideType($event)"></app-search-dropdown>
+                                <app-datepicker label="Token expires" [required]="true" [value]="$any(asDate(outsideExpiry))" (valueChange)="onOutsideExpiry($event)"></app-datepicker>
+                            </div>
+                            <div class="rgf-row">
+                                <app-search-dropdown label="Showroom" [items]="branchPickItems" labelField="label" valueField="value" [value]="outsideBranchId" [required]="true" (valueChange)="onOutsideBranch($event)"></app-search-dropdown>
+                                <app-textbox label="Remarks" placeholder="Optional" [value]="outsideRemarks" [maxLength]="500" (valueChange)="onOutsideRemarks($event)"></app-textbox>
+                            </div>
+                            <div class="ttr-hint">A chassis we sold is refused here : it comes in by itself once its registration is completed.</div>
+                        }
+                    }
+
+                </div>
+
+                <footer class="hp-modal-foot">
+                    <span class="hp-note"></span>
+                    <button type="button" class="hp-btn" (click)="closeStep()">Back</button>
+                    <button
+                        type="button"
+                        class="hp-add"
+                        [class.hp-danger]="stepKind === 'undo'"
+                        [disabled]="isSaving"
+                        (click)="stepKind === 'call' ? saveCall() : stepKind === 'outside' ? saveOutside() : saveStep()">
+                        {{ stepKind === 'call' ? 'Save Call' : stepKind === 'outside' ? 'Save Bike' : stepKind === 'undo' ? 'Undo' : 'Save' }}
+                    </button>
+                </footer>
+
+            </div>
+        </div>
+    }
+
+    <!-- =====================================================
+         PAYMENT DESK (pop-up) : the details of the MFS rows
+    ====================================================== -->
+
+    @if (deskOpen)
+    {
+        <div class="hp-modal-backdrop ttr-top">
+            <div class="hp-modal" role="dialog" aria-modal="true">
+
+                <header class="hp-modal-head">
+                    <span class="hp-modal-icon"><i class="fas fa-clipboard-check"></i></span>
+                    <span class="hp-modal-title">
+                        <b>Payment Desk</b>
+                        <small>The details of the payment rows : verify each one</small>
+                    </span>
+                    <span class="hp-state" [class.hp-ok]="deskAllReady">{{ deskVerified }} of {{ deskDetailCount }} verified</span>
+                    <button type="button" class="hp-x" title="Close" (click)="closeDesk()"><i class="fas fa-xmark"></i></button>
+                </header>
+
+                <div class="hp-modal-body appcore-scrollbar">
+                    <app-payment-desk
+                        [kind]="moneyKind === 'collect' ? 'receipt' : 'payment'"
+                        [readonly]="isSaving"
+                        [lines]="deskInput"
+                        (linesChange)="onDeskChange($event)"
+                        (validChange)="onDeskValidChange($event)">
+                    </app-payment-desk>
+                </div>
+
+                <footer class="hp-modal-foot">
+                    <span class="hp-note">{{ deskAllReady ? 'Every row is verified.' : 'Fill the details of each row and tick Verify Row.' }}</span>
+                    <button type="button" class="hp-btn" (click)="closeDesk()">Close</button>
+                    <button type="button" class="hp-add" (click)="okDesk()">Okay</button>
+                </footer>
+
+            </div>
+        </div>
+    }
+
+    <app-toast></app-toast>
+
+    <app-confirm-dialog></app-confirm-dialog>
+
+    <app-progress-dialog></app-progress-dialog>
+
+</div>

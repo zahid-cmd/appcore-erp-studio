@@ -97,6 +97,11 @@ export interface TermsConditionSet
     IsDefault:
         boolean;
 
+    // 'Bn' = the documents print Bangla (English where a line has
+    // no Bangla), 'En' = English
+    PrintLanguage:
+        'Bn' | 'En';
+
     Note:
         string;
 

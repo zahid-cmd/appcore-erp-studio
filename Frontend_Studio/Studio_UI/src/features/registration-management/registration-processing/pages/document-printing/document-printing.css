@@ -1,0 +1,666 @@
+/*===============================================================
+  Document Printing (2026-11-24) : light, soft, the ERP list look
+===============================================================*/
+
+@import '../../../../../shared/styles/app-list-page.css';
+
+:host
+{
+    display: block;
+}
+
+.dprn-tools
+{
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.dprn-brand
+{
+    width: 210px;
+}
+
+.dprn-count
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: #334155;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.dprn-split
+{
+    display: flex;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    gap: 12px;
+    min-height: 0;
+}
+
+.dprn-pane
+{
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    max-height: 100%;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    background: #ffffff;
+    overflow: hidden;
+}
+
+.dprn-list
+{
+    flex: 999 1 640px;
+}
+
+.dprn-panel
+{
+    flex: 1 1 380px;
+    max-width: 520px;
+    background: linear-gradient(180deg, #fbfcff 0%, #ffffff 40%);
+}
+
+.dprn-empty
+{
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 30px;
+    color: #64748b;
+    font-size: 13.5px;
+    text-align: center;
+}
+
+.dprn-link
+{
+    border: 0;
+    background: none;
+    color: #1e3a8a;
+    font: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.dprn-table-box
+{
+    flex: 1 1 auto;
+    overflow: auto;
+}
+
+.dprn-table
+{
+    width: 100%;
+    min-width: 820px;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+.dprn-table th
+{
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: 11px 10px;
+    border-bottom: 2px solid #1e3a8a;
+    background: #ffffff;
+    color: #334155;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-align: left;
+    text-transform: uppercase;
+}
+
+.dprn-table td
+{
+    padding: 10px;
+    border-bottom: 1px solid #eef2f7;
+    color: #0f172a;
+    vertical-align: middle;
+}
+
+.dprn-table .c
+{
+    text-align: center;
+}
+
+.dprn-table tbody tr
+{
+    cursor: pointer;
+    transition: background .15s;
+}
+
+.dprn-table tbody tr:hover
+{
+    background: #f8faff;
+}
+
+.dprn-table tbody tr.on
+{
+    background: #f2f6ff;
+    box-shadow: inset 3px 0 0 #2563eb;
+}
+
+.dprn-mono
+{
+    font-family: ui-monospace, Consolas, monospace;
+    font-weight: 700;
+}
+
+.dprn-sub
+{
+    margin-top: 2px;
+    color: #64748b;
+    font-size: 12px;
+}
+
+.dprn-table b.ok
+{
+    color: #1f6b45;
+}
+
+.dprn-table b.warn
+{
+    color: #9a5a12;
+}
+
+.dprn-pill
+{
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.dprn-pill.ok   { background: #dcfce7; color: #1f6b45; }
+.dprn-pill.warn { background: #fff3dc; color: #9a5a12; }
+.dprn-pill.bad  { background: #fdeaec; color: #b4232c; }
+.dprn-pill.info { background: #e0e7ff; color: #1e3a8a; }
+
+.dprn-btn
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 34px;
+    padding: 0 14px;
+    border: 1px solid #c9d6ea;
+    border-radius: 10px;
+    background: #ffffff;
+    color: #1e3a8a;
+    font: 600 12.5px inherit;
+    font-family: inherit;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.dprn-btn.primary
+{
+    border-color: transparent;
+    background: linear-gradient(135deg, #0f2a44 0%, #1e3a8a 45%, #2563eb 100%);
+    color: #ffffff;
+}
+
+.dprn-btn:disabled
+{
+    border-color: #e2e8f0;
+    background: #f4f7fb;
+    color: #94a3b8;
+    cursor: not-allowed;
+}
+
+/* right panel */
+
+.dprn-head
+{
+    padding: 14px 16px;
+    border-bottom: 1px solid #eef2f7;
+    background: linear-gradient(180deg, #fbfcff 0%, #f3f6fb 100%);
+}
+
+.dprn-head-row
+{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.dprn-head-row strong
+{
+    font-size: 16px;
+}
+
+.dprn-tag
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 24px;
+    padding: 0 10px;
+    border: 1px solid #dbe3ef;
+    border-radius: 999px;
+    background: #f8fafc;
+    color: #334155;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.dprn-tag.ok   { border-color: #bfe6cf; background: #e7f7ee; color: #1f6b45; }
+.dprn-tag.warn { border-color: #f3dcae; background: #fff3dc; color: #9a5a12; }
+.dprn-tag.bad  { border-color: #f5c8cc; background: #fdeaec; color: #b4232c; }
+.dprn-tag.info { border-color: #c7d2fe; background: #eef2ff; color: #1e3a8a; }
+
+.dprn-cap
+{
+    padding: 12px 16px 6px;
+    color: #64748b;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .08em;
+}
+
+.dprn-set
+{
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 0 16px 12px;
+    list-style: none;
+    overflow: auto;
+}
+
+.dprn-set li
+{
+    display: flex;
+    align-items: center;
+    flex: 0 0 auto;
+    gap: 10px;
+    padding: 6px 10px;
+    border: 1px solid #e6edf6;
+    border-radius: 10px;
+    font-size: 13px;
+}
+
+.dprn-set li.off
+{
+    border-style: dashed;
+    color: #94a3b8;
+}
+
+.dprn-set li.lack
+{
+    border-color: #f3dcae;
+    background: #fffaf0;
+}
+
+.dprn-dot
+{
+    display: grid;
+    place-items: center;
+    flex: 0 0 auto;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #22a061;
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.dprn-set li.off .dprn-dot  { background: #e2e8f0; color: #64748b; }
+.dprn-set li.lack .dprn-dot { background: #e8a33d; }
+
+.dprn-set-t
+{
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.dprn-set-t small
+{
+    color: #9a5a12;
+    font-size: 11.5px;
+}
+
+.dprn-set li.off .dprn-set-t small
+{
+    color: #94a3b8;
+}
+
+.dprn-fill,
+.dprn-copies
+{
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #eef2ff;
+    color: #1e3a8a;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.dprn-copies
+{
+    background: #f1f5f9;
+    color: #334155;
+}
+
+.dprn-note
+{
+    margin: 0 16px 10px;
+    padding: 9px 12px;
+    border-radius: 10px;
+    font-size: 12.5px;
+}
+
+.dprn-note.warn
+{
+    background: #fff8ec;
+    color: #9a5a12;
+}
+
+.dprn-foot
+{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-top: auto;
+    padding: 12px 16px;
+    border-top: 1px solid #eef2f7;
+}
+
+.dprn-foot > span,
+.dprn-dialog-foot > span
+{
+    flex: 1 1 160px;
+    color: #475569;
+    font-size: 12px;
+}
+
+/* dialogs */
+
+.dprn-back
+{
+    position: fixed;
+    inset: var(--topbar-height, 64px) 0 var(--footer-height, 44px) 0;
+    z-index: 1000;
+    background: rgba(15, 23, 42, .28);
+}
+
+.dprn-dialog
+{
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    z-index: 1001;
+    display: flex;
+    flex-direction: column;
+    width: min(680px, calc(100vw - 32px));
+    max-height: calc(100vh - 160px);
+    border: 1px solid #dbe4f3;
+    border-radius: 18px;
+    background: #ffffff;
+    box-shadow: 0 30px 70px -24px rgba(15, 23, 42, .45);
+    overflow: hidden;
+    transform: translate(-50%, -50%);
+}
+
+.dprn-reason
+{
+    width: min(520px, calc(100vw - 32px));
+}
+
+.dprn-dialog-head
+{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px 20px;
+    background: linear-gradient(135deg, #e7eeff 0%, #f6f9ff 100%);
+}
+
+.dprn-dialog-head.warm
+{
+    background: linear-gradient(135deg, #fff6ea 0%, #fffaf3 100%);
+}
+
+.dprn-dialog-head strong
+{
+    display: block;
+    font-size: 16px;
+}
+
+.dprn-dialog-head span
+{
+    color: #475569;
+    font-size: 12.5px;
+}
+
+.dprn-x
+{
+    width: 36px;
+    height: 36px;
+    border: 1px solid #d5dfee;
+    border-radius: 10px;
+    background: #ffffff;
+    font-size: 18px;
+    cursor: pointer;
+}
+
+.dprn-dialog-body
+{
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 14px 20px;
+    overflow: auto;
+}
+
+.dprn-cfg
+{
+    display: grid;
+    grid-template-columns: 28px 1fr 80px 84px;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 8px;
+    border: 1px solid #e6edf6;
+    border-radius: 10px;
+    font-size: 13px;
+}
+
+.dprn-cfg.off
+{
+    border-style: dashed;
+    color: #64748b;
+}
+
+.dprn-cfg-head
+{
+    padding: 0 8px 4px;
+    border: 0;
+    color: #64748b;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+}
+
+.dprn-cfg .c
+{
+    text-align: center;
+}
+
+.dprn-cfg select
+{
+    height: 30px;
+    border: 1px solid #d5dfee;
+    border-radius: 8px;
+    background: #ffffff;
+}
+
+.dprn-order
+{
+    display: flex;
+    justify-content: center;
+    gap: 4px;
+}
+
+.dprn-order button
+{
+    width: 30px;
+    height: 30px;
+    border: 1px solid #d5dfee;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #1e3a8a;
+    cursor: pointer;
+}
+
+.dprn-order button:disabled
+{
+    color: #cbd5e1;
+    cursor: default;
+}
+
+.dprn-remember
+{
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 6px;
+    color: #334155;
+    font-size: 12.5px;
+}
+
+.dprn-field
+{
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    color: #475569;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.dprn-field select,
+.dprn-field textarea
+{
+    padding: 8px 10px;
+    border: 1px solid #d5dfee;
+    border-radius: 9px;
+    font: 13px inherit;
+    font-family: inherit;
+}
+
+.dprn-field textarea
+{
+    resize: vertical;
+}
+
+.dprn-dialog-foot
+{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 20px;
+    border-top: 1px solid #e2e8f0;
+}
+
+.dprn-dialog .dprn-note
+{
+    margin: 4px 0 0;
+}
+
+
+/*===============================================================
+  (2026-11-26) One screen : the two panes take the height that is
+  left and scroll inside, so the summary cards at the bottom are
+  never pushed down and clipped.
+===============================================================*/
+
+.dprn-page
+{
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.dprn-page > app-page-header,
+.dprn-page > app-page-toolbar,
+.dprn-page > app-summary-line
+{
+    flex: 0 0 auto;
+}
+
+.dprn-split
+{
+    flex-wrap: nowrap;
+    overflow: hidden;
+}
+
+.dprn-panel .dprn-head,
+.dprn-panel .dprn-cap,
+.dprn-panel .dprn-note,
+.dprn-panel .dprn-foot
+{
+    flex: 0 0 auto;
+}
+
+.dprn-panel .dprn-head
+{
+    padding: 12px 16px;
+}
+
+.dprn-panel .dprn-cap
+{
+    padding: 10px 16px 6px;
+}
+
+.dprn-panel .dprn-foot
+{
+    padding: 10px 16px;
+}
+
+/* narrow screens : the panes stack, the page scrolls instead */
+
+@media (max-width: 1100px)
+{
+    .dprn-page
+    {
+        overflow: auto;
+    }
+
+    .dprn-split
+    {
+        flex-wrap: wrap;
+        overflow: visible;
+    }
+
+    .dprn-pane
+    {
+        min-height: 420px;
+        max-height: none;
+    }
+}

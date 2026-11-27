@@ -4,24 +4,122 @@ import
 }
 from '@angular/router';
 
-import
-{
-    moduleConfigurationRoutes
-}
-from '../../settings/general-settings/routes/module-configuration.routes';
-
 
 export const registrationManagementRoutes:
     Routes =
 [
 
     //===========================================================
-    // Module Configuration (2026-11-20) : this module's switches.
-    // Kept first : the setup menu's own route follows.
+    // Registration Setup > Registration Configuration (owner
+    // 2026-11-23 : ONE Registration Configuration). Hand-written :
+    // the page with the tabs (types, fees, costs, stage timings);
+    // its last tab, System Configuration, shows this module's
+    // switches (they were a page of their own here :
+    // .../registration-setup/configuration, which now comes here).
+    // Menu rows : RegistrationConfiguration_MoveToSetup.sql.
+    // NEVER run Menu / Submenu / Code Sync for it.
     //===========================================================
 
-    ...moduleConfigurationRoutes(
-        'registration-setup', 'Registration Setup', 'MOD-011', 'Registration Configuration'),
+    {
+        path:'registration-setup',
+
+        data:
+        {
+            breadcrumb:'Registration Setup'
+        },
+
+        children:
+        [
+            {
+                path:'configuration',
+
+                redirectTo:'registration-configuration',
+
+                pathMatch:'full'
+            },
+
+            {
+                path:'registration-configuration',
+
+                data:
+                {
+                    breadcrumb:'Registration Configuration'
+                },
+
+                loadChildren:() =>
+                    import(
+                        '../registration-control/routes/registration-configuration.routes'
+                    )
+                    .then(
+                        m =>
+                            m.RegistrationConfigurationRoutes
+                    )
+            },
+
+            // Documents Portal : moved here from Registration
+            // Processing (owner 2026-11-23). Menu row :
+            // RegistrationProcessing_MoveToControl.sql.
+            {
+                path:'documents-portal',
+
+                data:
+                {
+                    breadcrumb:'Documents Portal'
+                },
+
+                children:
+                [
+                    {
+                        path:'',
+
+                        redirectTo:'list',
+
+                        pathMatch:'full'
+                    },
+
+                    {
+                        path:'list',
+
+                        data:
+                        {
+                            breadcrumb:'Documents Portal'
+                        },
+
+                        loadComponent:() =>
+                            import(
+                                '../registration-processing/pages/documents-portal/list/documents-portal-list'
+                            )
+                            .then(
+                                m =>
+                                    m.DocumentsPortalList
+                            )
+                    }
+                ]
+            },
+
+            // Customer File Configuration : moved here from
+            // Customer File (owner 2026-11-23). The files stay in
+            // the customer-file folder. Menu row :
+            // RegistrationProcessing_MoveToControl.sql.
+            {
+                path:'customer-file-configuration',
+
+                data:
+                {
+                    breadcrumb:'Customer File Configuration'
+                },
+
+                loadChildren:() =>
+                    import(
+                        '../customer-file/routes/customer-file-configuration.routes'
+                    )
+                    .then(
+                        m =>
+                            m.CustomerFileConfigurationRoutes
+                    )
+            }
+        ]
+    },
 
     //===========================================================
     // Module Routes

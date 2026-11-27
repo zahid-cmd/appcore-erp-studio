@@ -24,6 +24,12 @@
 
 import
 {
+    OrbitLoaderComponent
+}
+from '../../../../../shared/components/utilities/orbit-loader/orbit-loader';
+
+import
+{
     ChangeDetectorRef,
     Component,
     OnDestroy,
@@ -181,6 +187,7 @@ const MONTHS =
     imports:
     [
         CommonModule,
+        OrbitLoaderComponent,
         PageHeaderComponent,
         CommandCenterComponent,
         SearchBoxComponent,
@@ -250,6 +257,58 @@ export class SalesReturnForm
 
     narration = '';
 
+    // Kept back from the customer's credit (use, damage)
+    deduction = 0;
+
+    deductionText = '';
+
+    deductionReason = '';
+
+    // Take-back (owner 2026-11-26) : a bike registered in the name
+    // of the company is not put back in the regular stock. Its
+    // take-back value is typed here (it starts at what the customer
+    // still owes, and is never more); the bike goes to Used Bikes.
+    takeBackTyped: string | null = null;
+
+    get isTakeBack(): boolean
+    {
+        return this.isView && this.saved
+            ? this.saved.IsTakeBack
+            : !!this.invoice?.TakeBack;
+    }
+
+    get takeBackDue(): number
+    {
+        return this.invoice?.TakeBackDue ?? 0;
+    }
+
+    get takeBackText(): string
+    {
+        return this.takeBackTyped
+            ?? (this.takeBackDue > 0 ? String(Math.round(this.takeBackDue)) : '');
+    }
+
+    get takeBack(): number
+    {
+        const amount =
+            Number(this.takeBackText.replace(/,/g, '').trim());
+
+        return Number.isFinite(amount) && amount > 0 ? Math.round(amount) : 0;
+    }
+
+    // What the customer still owes after the bike is taken back
+    get takeBackLeft(): number
+    {
+        return Math.max(this.takeBackDue - this.takeBack, 0);
+    }
+
+    onTakeBack(value: string | number): void
+    {
+        this.takeBackTyped = String(value ?? '');
+        this.formError = '';
+        this.cdr.detectChanges();
+    }
+
     formError = '';
 
     // Edit / View : the return
@@ -284,7 +343,22 @@ export class SalesReturnForm
             return `From invoice ${this.invoice.InvoiceNo} · ${this.invoice.CustomerName}`;
         }
 
-        return 'Step 1 : find the posted invoice the goods were sold on (one invoice per return)';
+        return 'Find the posted invoice the goods were sold on (one invoice per return)';
+    }
+
+    // Cash / Credit / In-House EMI / Credit Card EMI
+    get paymentText(): string
+    {
+        const i = this.invoice;
+
+        if (!i)
+        {
+            return '';
+        }
+
+        return i.EmiType === 'InHouse' ? 'In-House EMI'
+            : i.EmiType === 'CreditCard' ? 'Credit Card EMI'
+            : i.PaymentTerm || '-';
     }
 
     get postOnApproval(): boolean
@@ -294,6 +368,16 @@ export class SalesReturnForm
 
     get noteText(): string
     {
+        if (this.isView && this.saved)
+        {
+            const s = this.saved;
+
+            return s.Status === 'Posted' ? `Posted${s.PostedByName ? ' by ' + s.PostedByName : ''} : the customer's ledger is credited and the goods are back in stock (cost ${this.money(s.CostAmount)}). A posted return is final.`
+                : s.Status === 'Approved' ? `Approved${s.ApprovedByName ? ' by ' + s.ApprovedByName : ''} : Post credits the customer's ledger and puts the goods back into stock.`
+                : s.Status === 'Cancelled' ? `Cancelled : ${s.CancelReason || 'no reason given'}. Nothing was posted.`
+                : `Draft by ${s.CreatedByName} : approve it, then post it. Nothing is posted yet.`;
+        }
+
         return this.saveText === 'Post Return'
             ? 'Post Return credits the customer\'s ledger at once (no cash here : a refund is a Payment Voucher) and puts the goods back into their batches. The amounts are the invoice\'s own (discounts and VAT pro-rata).'
             : 'Saved as Draft : approve and post it from the list. Posting credits the customer\'s ledger and puts the goods back into stock.';
@@ -396,13 +480,10 @@ export class SalesReturnForm
             const invoice =
                 this.route.snapshot.queryParamMap.get('invoice') ?? '';
 
+            // (nothing is listed until something is searched for)
             if (invoice)
             {
                 this.pickInvoice(invoice);
-            }
-            else
-            {
-                this.find('');
             }
 
             return;
@@ -438,17 +519,23 @@ export class SalesReturnForm
 
                         this.narration = r.Narration;
 
+                        this.deduction = r.DeductionAmount;
+
+                        this.deductionText = r.DeductionAmount > 0 ? String(r.DeductionAmount) : '';
+
+                        this.deductionReason = r.DeductionReason;
+                        this.takeBackTyped = r.IsTakeBack ? String(Math.round(r.TakeBackValue)) : null;
+
                         if (this.mode === 'edit' && r.Status !== 'Draft')
                         {
                             this.mode = 'view';
                         }
 
-                        if (this.mode === 'edit')
-                        {
-                            this.loadInvoice(r.InvoicePublicId, r);
+                        // Edit and View are the add page (View : read
+                        // only; owner 2026-11-26), so the invoice too
+                        this.loadInvoice(r.InvoicePublicId, r);
 
-                            return;
-                        }
+                        return;
 
                         this.loading = false;
 
@@ -486,6 +573,18 @@ export class SalesReturnForm
 
     find(text: string): void
     {
+        // (the server lists nothing below 2 characters)
+        if (text.trim().length < 2)
+        {
+            this.searching = false;
+
+            this.invoices = [];
+
+            this.cdr.detectChanges();
+
+            return;
+        }
+
         this.searching = true;
 
         this.cdr.detectChanges();
@@ -534,11 +633,6 @@ export class SalesReturnForm
         this.entries = [];
 
         this.formError = '';
-
-        if (this.invoices.length === 0)
-        {
-            this.find(this.searchText);
-        }
 
         this.cdr.detectChanges();
     }
@@ -678,6 +772,12 @@ export class SalesReturnForm
             return 0;
         }
 
+        // View : the return's own saved figure
+        if (this.isView && this.saved)
+        {
+            return this.saved.Lines.find(x => x.SalesInvoiceLineId === entry.line.SalesInvoiceLineId)?.LineTotal ?? 0;
+        }
+
         return entry.qty >= entry.line.SoldQuantity - entry.line.ReturnedQuantity && entry.line.ReturnedQuantity === 0
             ? entry.line.LineTotal
             : Math.round(entry.line.NetPerUnit * entry.qty * 100) / 100;
@@ -700,12 +800,50 @@ export class SalesReturnForm
 
     get registrationRefund(): number
     {
+        if (this.isView && this.saved)
+        {
+            return this.saved.RegistrationRefund;
+        }
+
         return this.chosen.reduce((sum, x) => sum + (this.isMb ? x.line.RegistrationRefund : 0), 0);
     }
 
     get totalCredit(): number
     {
         return Math.round((this.itemsCredit + this.registrationRefund) * 100) / 100;
+    }
+
+    // What the customer's ledger gets : less the deduction
+    get netCredit(): number
+    {
+        if (this.isTakeBack)
+        {
+            return this.takeBack;
+        }
+
+        return Math.round((this.totalCredit - this.deduction) * 100) / 100;
+    }
+
+    onDeduction(value: string | number): void
+    {
+        this.deductionText = String(value ?? '');
+
+        const amount =
+            Number(this.deductionText.replace(/,/g, '').trim());
+
+        this.deduction =
+            Number.isFinite(amount) && amount > 0 ? Math.round(amount * 100) / 100 : 0;
+
+        this.formError = '';
+
+        this.cdr.detectChanges();
+    }
+
+    onDeductionReason(value: string | number): void
+    {
+        this.deductionReason = String(value ?? '');
+
+        this.formError = '';
     }
 
 
@@ -745,6 +883,36 @@ export class SalesReturnForm
             return 'Type why the goods are returned (at least 5 characters).';
         }
 
+        if (this.isTakeBack)
+        {
+            if (!(this.takeBack > 0))
+            {
+                return 'Type the take-back value of the bike.';
+            }
+
+            if (this.takeBackDue > 0 && this.takeBack > this.takeBackDue)
+            {
+                return `The take-back value cannot be more than what the customer still owes (Tk ${formatMoney(this.takeBackDue)}).`;
+            }
+
+            return '';
+        }
+
+        if (this.deductionText.trim() && !(Number(this.deductionText.replace(/,/g, '').trim()) >= 0))
+        {
+            return 'The deduction must be an amount.';
+        }
+
+        if (this.deduction > this.totalCredit)
+        {
+            return `The deduction cannot be more than the return (Tk ${formatMoney(this.totalCredit)}).`;
+        }
+
+        if (this.deduction > 0 && this.deductionReason.replace(/\s+/g, ' ').trim().length < 3)
+        {
+            return 'Give the reason of the deduction.';
+        }
+
         return '';
     }
 
@@ -773,6 +941,9 @@ export class SalesReturnForm
             InvoicePublicId:this.invoice!.PublicId,
             Reason:this.reason.replace(/\s+/g, ' ').trim(),
             Narration:this.narration.replace(/\s+/g, ' ').trim(),
+            DeductionAmount:this.isTakeBack ? 0 : this.deduction,
+            DeductionReason:!this.isTakeBack && this.deduction > 0 ? this.deductionReason.replace(/\s+/g, ' ').trim() : '',
+            TakeBackValue:this.isTakeBack ? this.takeBack : 0,
             Lines:
                 this.chosen.map
                 (
@@ -810,7 +981,7 @@ export class SalesReturnForm
                             saved =>
                                 this.goToList(
                                     saved.Status === 'Posted'
-                                        ? `${saved.ReturnNo} posted : Tk ${formatMoney(saved.ReturnTotal)} credited to ${this.invoice?.CustomerName ?? 'the customer'}.`
+                                        ? `${saved.ReturnNo} posted : Tk ${formatMoney(saved.ReturnTotal - this.deduction)} credited to ${this.invoice?.CustomerName ?? 'the customer'}.`
                                         : `${saved.ReturnNo} saved as ${saved.Status}.`),
                         error:
                             error =>
@@ -833,7 +1004,7 @@ export class SalesReturnForm
 
         this.confirm.open(
             'Post Return',
-            `Post the return of ${this.qtyText(this.totalQty)} unit(s) from ${this.invoice!.InvoiceNo}? About Tk ${formatMoney(this.totalCredit)} is credited to ${this.invoice!.CustomerName}'s ledger and the goods go back to stock. A posted return is final.`,
+            `Post the return of ${this.qtyText(this.totalQty)} unit(s) from ${this.invoice!.InvoiceNo}? About Tk ${formatMoney(this.netCredit)} is credited to ${this.invoice!.CustomerName}'s ledger and the goods go back to stock. A posted return is final.`,
             () => setTimeout(run),
             'Post',
             'Close',
@@ -854,6 +1025,12 @@ export class SalesReturnForm
 
         this.narration = '';
 
+        this.deduction = 0;
+
+        this.deductionText = '';
+
+        this.deductionReason = '';
+        this.takeBackTyped = null;
         this.formError = '';
 
         this.cdr.detectChanges();
@@ -904,7 +1081,7 @@ export class SalesReturnForm
             return;
         }
 
-        const credit = `Tk ${formatMoney(row.ReturnTotal)}`;
+        const credit = `Tk ${formatMoney(row.ReturnTotal - row.DeductionAmount)}`;
 
         const plan =
             action === 'approve'
@@ -926,9 +1103,9 @@ export class SalesReturnForm
                                 next:
                                     () =>
                                     {
-                                        this.toast.success(plan.title, `${row.ReturnNo} : ${plan.done}`);
-
-                                        this.loadReturn(row.PublicId);
+                                        // Back to the list after every step (owner
+                                        // 2026-11-26); the list shows the notice
+                                        this.goToList(`${row.ReturnNo} : ${plan.done}`);
                                     },
                                 error:
                                     error =>

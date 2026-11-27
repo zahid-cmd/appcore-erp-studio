@@ -6,9 +6,9 @@ from '@angular/router';
 
 import
 {
-    moved
+    productSetupMoved
 }
-from '../../../../shared/utils/moved-route';
+from './product-setup.routes';
 
 //===========================================================
 // MNU-003-003 Routes
@@ -140,31 +140,6 @@ Routes =
 
                 // AUTO-END : SUB-003-003-005
 
-            // AUTO-BEGIN : SUB-003-003-003
-
-                //===========================================================
-                // Motor Bikes
-                //===========================================================
-
-                {
-                    path:'motor-bikes',
-
-                    data:
-                    {
-                        breadcrumb:'Motor Bikes'
-                    },
-
-                    loadChildren:() =>
-                        import(
-                            './motor-bikes.routes'
-                        )
-                        .then(
-                            m =>
-                                m.MotorBikesRoutes
-                        )
-                },
-
-                // AUTO-END : SUB-003-003-003
 
             // AUTO-BEGIN : SUB-003-003-006
 
@@ -192,57 +167,7 @@ Routes =
 
                 // AUTO-END : SUB-003-003-006
 
-            // AUTO-BEGIN : SUB-003-003-007
 
-                //===========================================================
-                // Spare Parts
-                //===========================================================
-
-                {
-                    path:'spare-parts',
-
-                    data:
-                    {
-                        breadcrumb:'Spare Parts & Lubricants'
-                    },
-
-                    loadChildren:() =>
-                        import(
-                            './spare-parts.routes'
-                        )
-                        .then(
-                            m =>
-                                m.SparePartsRoutes
-                        )
-                },
-
-                // AUTO-END : SUB-003-003-007
-
-            // AUTO-BEGIN : SUB-003-003-008
-
-                //===========================================================
-                // Accessories
-                //===========================================================
-
-                {
-                    path:'accessories',
-
-                    data:
-                    {
-                        breadcrumb:'Accessories'
-                    },
-
-                    loadChildren:() =>
-                        import(
-                            './accessories.routes'
-                        )
-                        .then(
-                            m =>
-                                m.AccessoriesRoutes
-                        )
-                },
-
-                // AUTO-END : SUB-003-003-008
 
             // AUTO-BEGIN : SUB-003-003-009
 
@@ -269,65 +194,27 @@ Routes =
                 },
 
                 // AUTO-END : SUB-003-003-009
-                //===========================================================
-                // Model Onboarding (custom page, kept out of Code Sync)
-                //===========================================================
-                {
-                    path:'model-onboarding',
-                    data:
-                    {
-                        breadcrumb:'Model Onboarding'
-                    },
-                    loadComponent:() =>
-                        import(
-                            '../pages/model-onboarding/model-onboarding'
-                        )
-                        .then(
-                            m =>
-                                m.ModelOnboarding
-                        )
-                },
+            //===========================================================
+            // Split 2026-11-21 (ProductSetup_Split.sql) : these pages
+            // left for the Product Setup menu of their own module. The
+            // old addresses open the new ones.
+            //   Motor Bikes, Model Onboarding, Motor Bike Specifications
+            //       -> Sales Operations > Product Setup
+            //   Spare Parts & Lubricants, Parts Onboarding
+            //       -> Service Operations > Product Setup
+            //   Accessories, Accessories Onboarding
+            //       -> Accessories Operations > Product Setup
+            // (routes : product-setup.routes.ts)
+            //===========================================================
 
-                //===========================================================
-                // Parts & Accessories Onboarding (custom page, kept out of
-                // Code Sync). Both route keys lead to it.
-                //===========================================================
-                {
-                    path:'parts-onboarding',
-                    data:
-                    {
-                        breadcrumb:'Parts & Accessories Onboarding'
-                    },
-                    loadComponent:() =>
-                        import(
-                            '../pages/parts-onboarding/parts-onboarding'
-                        )
-                        .then(
-                            m =>
-                                m.PartsOnboarding
-                        )
-                },
-                {
-                    path:'parts-accessories-onboarding',
-                    data:
-                    {
-                        breadcrumb:'Parts & Accessories Onboarding'
-                    },
-                    loadComponent:() =>
-                        import(
-                            '../pages/parts-onboarding/parts-onboarding'
-                        )
-                        .then(
-                            m =>
-                                m.PartsOnboarding
-                        )
-                },
+            ...productSetupMoved(),
 
             //===========================================================
             // Bike Accessory Schemes : back here 2026-11-20 (it was under
             // Sales Operations > Sales Setup since 2026-11-15). Motor bike
             // purchases need it, and Sales Operations can be switched off
-            // for a company.
+            // for a company. The menu itself is back under Settings since
+            // 2026-11-21 (always on).
             //===========================================================
             {
                 path:'bike-accessory-schemes',
@@ -345,31 +232,6 @@ Routes =
                     )
             },
 
-            // AUTO-BEGIN : SUB-003-003-013
-
-                //===========================================================
-                // Motor Bike Specifications
-                //===========================================================
-
-                {
-                    path:'motor-bike-specifications',
-
-                    data:
-                    {
-                        breadcrumb:'Motor Bike Specifications'
-                    },
-
-                    loadChildren:() =>
-                        import(
-                            './motor-bike-specifications.routes'
-                        )
-                        .then(
-                            m =>
-                                m.MotorBikeSpecificationsRoutes
-                        )
-                },
-
-                // AUTO-END : SUB-003-003-013
 
         ]
 

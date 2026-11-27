@@ -4443,7 +4443,7 @@ implements OnInit, OnDestroy
             void this.router.navigate
             (
                 [
-                    '/inventory-management',
+                    '/accessories-operations',
 
                     'product-setup',
 
@@ -4470,7 +4470,7 @@ implements OnInit, OnDestroy
                 void this.router.navigate
                 (
                     [
-                        '/inventory-management',
+                        '/accessories-operations',
 
                         'product-setup',
 

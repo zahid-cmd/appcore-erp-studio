@@ -261,6 +261,15 @@
                         <div class="se-card-header">
                             <i class="fas fa-align-left"></i>
                             <span>Service Center &amp; Notes</span>
+
+                            <!-- the Terms & Conditions the estimate prints -->
+                            <app-document-terms
+                                #documentTerms
+                                class="se-doc-terms"
+                                operation="SVES"
+                                [publicId]="mode === 'add' ? '' : entityId"
+                                [readonly]="!canEdit">
+                            </app-document-terms>
                         </div>
 
                         <div class="se-fields se-fields-notes">

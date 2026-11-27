@@ -22,6 +22,9 @@ public class UpdateBrandManagementDto
 
     public string Remarks { get; set; } = string.Empty;
 
+    // Mushak 6.3 HS code for models without one ("" = none)
+    public string HsCode { get; set; } = string.Empty;
+
     // Manufacturer (BRTA Form-17 "Maker's name"; optional)
     public string MakerName { get; set; } = string.Empty;
 

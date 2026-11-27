@@ -34,6 +34,14 @@ import
 }
 from '../../../shared/print/print.models';
 
+import
+{
+    DOCUMENT_TERMS_CSS,
+    documentTermsHtml,
+    loadDocumentTerms
+}
+from '../../../shared/print/document-terms';
+
 import { WsService } from '../shared/ws.service';
 
 import
@@ -198,6 +206,7 @@ ${fact('Receipt', doc.ReceiptVoucherNo)}
   </table>
 </div>
 
+${documentTermsHtml((doc as any).printTerms)}
 <div class="sip-sign">${kit.signatures(['Customer', 'Service Advisor', 'Authorized By'])}</div>
 
 </div>
@@ -222,7 +231,15 @@ export const SERVICE_INVOICE_PRINT:
     {
         try
         {
-            return await firstValueFrom(injector.get(WsService).getInvoice(String(id)));
+            const invoice =
+                await firstValueFrom(injector.get(WsService).getInvoice(String(id)));
+
+            // Terms & Conditions of the invoice (its kept copy;
+            // [] = none, or the page switch is OFF)
+            (invoice as any).printTerms =
+                await loadDocumentTerms(injector, 'SVIN', id);
+
+            return invoice;
         }
         catch
         {
@@ -249,7 +266,7 @@ export const SERVICE_INVOICE_PRINT:
             render:
                 (data: ServiceInvoice | null, kit: PrintKit) =>
                     data ? serviceInvoiceHtml(data, kit) : '',
-            css:SERVICE_INVOICE_CSS
+            css:SERVICE_INVOICE_CSS + DOCUMENT_TERMS_CSS
         }
     ]
 };

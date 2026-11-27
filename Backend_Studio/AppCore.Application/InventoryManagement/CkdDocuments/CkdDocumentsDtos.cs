@@ -114,3 +114,11 @@ public class SetCkdStatusDto
     // Year of manufacture : null = unchanged
     public int? ManufactureYear { get; set; }
 }
+
+// Change the status by chassis (Customer Files, Registration
+// Profiles) : the bike record when the chassis has one, else its
+// opening customer file
+public class SetChassisCkdStatusDto : SetCkdStatusDto
+{
+    public string ChassisNo { get; set; } = string.Empty;
+}

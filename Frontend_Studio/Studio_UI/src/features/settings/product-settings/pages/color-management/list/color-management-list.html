@@ -21,7 +21,7 @@
 
                 [(value)]="searchText"
 
-                placeholder="Search companies..."
+                placeholder="Search colours..."
 
                 (valueChange)="onSearch($event)">
 
@@ -80,6 +80,19 @@
 
         </app-control-tabs>
 
+        <!-- Palette filter : all / single / double -->
+
+        <app-search-dropdown
+            pageToolbarRight
+            placeholder="All Palette"
+            [items]="paletteFilterItems"
+            labelField="label"
+            valueField="value"
+            [value]="paletteFilter || null"
+            (valueChange)="onPaletteFilterChange($event)">
+
+        </app-search-dropdown>
+
     </app-page-toolbar>
 
 
@@ -124,6 +137,20 @@
                 (delete)="delete($event)"
 
                 (sortChange)="onSort($event)">
+
+                <!-- Palette : the colour itself (two halves for a two-colour) -->
+                <ng-template #cellTemplate let-row let-column="column">
+
+                    @if (column.field === 'Palette')
+                    {
+                        <span
+                            class="cm-chip"
+                            [class.cm-chip-none]="!row.Palette"
+                            [style.background]="row.Palette || null">
+                        </span>
+                    }
+
+                </ng-template>
 
             </app-list-table>
 

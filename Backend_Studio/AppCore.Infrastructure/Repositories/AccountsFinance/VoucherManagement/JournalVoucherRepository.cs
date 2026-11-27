@@ -786,7 +786,8 @@ public class JournalVoucherRepository : IJournalVoucherRepository
         HashSet<string> autoLedgerCodes =
             new(StringComparer.OrdinalIgnoreCase);
 
-        if (rows.Any(x => string.Equals((x.LedgerType ?? string.Empty).Trim(), "General Ledger", StringComparison.OrdinalIgnoreCase)))
+        // (its own module may : dto.AllowAutoLedgers)
+        if (!dto.AllowAutoLedgers && rows.Any(x => string.Equals((x.LedgerType ?? string.Empty).Trim(), "General Ledger", StringComparison.OrdinalIgnoreCase)))
         {
             AutoAccountCodesDto auto =
                 await _autoAccounts.GetCodesAsync();

@@ -30,6 +30,7 @@ from '../../../../environments/environment';
 
 import
 {
+    RegistrationProfileDetail,
     RegistrationProfileRow,
     RegistrationProfilesList
 }
@@ -107,6 +108,110 @@ export class RegistrationProfilesService
                 )
             );
     }
+
+    // One profile : payments, completion, delivery
+    getDetail
+    (
+        publicId:
+            string
+    ):
+        Observable<RegistrationProfileDetail>
+    {
+        return this.http
+            .get<any>(`${this.apiUrl}/${publicId}`)
+            .pipe(
+                map
+                (
+                    x =>
+                    {
+                        const done =
+                            pick(x, 'Completion');
+
+                        const given =
+                            pick(x, 'Delivery');
+
+                        return {
+                            Profile:toRow(pick(x, 'Profile') ?? {}),
+                            Payments:
+                                list(x, 'Payments').map
+                                (
+                                    r =>
+                                    ({
+                                        PublicId:text(r, 'PublicId'),
+                                        Code:text(r, 'Code'),
+                                        PaymentType:text(r, 'PaymentType'),
+                                        PaymentTypeText:text(r, 'PaymentTypeText'),
+                                        PaymentDate:text(r, 'PaymentDate').substring(0, 10),
+                                        Amount:num(r, 'Amount'),
+                                        PaymentModes:text(r, 'PaymentModes'),
+                                        PaymentVoucherNo:text(r, 'PaymentVoucherNo')
+                                    })
+                                ),
+                            Completion:
+                                done
+                                    ? {
+                                        RegistrationNo:text(done, 'RegistrationNo'),
+                                        RegistrationDate:text(done, 'RegistrationDate').substring(0, 10),
+                                        Remarks:text(done, 'Remarks'),
+                                        JournalVoucherNo:text(done, 'JournalVoucherNo'),
+                                        CommissionAmount:num(done, 'CommissionAmount'),
+                                        SurplusAmount:num(done, 'SurplusAmount')
+                                    }
+                                    : null,
+                            Delivery:
+                                given
+                                    ? {
+                                        PublicId:text(given, 'PublicId'),
+                                        Code:text(given, 'Code'),
+                                        DeliveryDate:text(given, 'DeliveryDate').substring(0, 10),
+                                        ReceivedBy:text(given, 'ReceivedBy'),
+                                        ReceivedByName:text(given, 'ReceivedByName'),
+                                        ReceivedByPhone:text(given, 'ReceivedByPhone'),
+                                        Remarks:text(given, 'Remarks')
+                                    }
+                                    : null
+                        };
+                    }
+                )
+            );
+    }
+
+    // Submitted To BRTA -> Registration Completed (the number and
+    // date BRTA gave)
+    complete
+    (
+        publicId:
+            string,
+        body:
+            { RegistrationNo:string; RegistrationDate:string; Remarks:string }
+    ):
+        Observable<void>
+    {
+        return this.http.put<void>(`${this.apiUrl}/${publicId}/complete`, body);
+    }
+
+    // Registration Completed -> back to Submitted To BRTA
+    undoComplete
+    (
+        publicId:
+            string
+    ):
+        Observable<void>
+    {
+        return this.http.put<void>(`${this.apiUrl}/${publicId}/undo-complete`, {});
+    }
+
+    // In the name of the company : transferred to the customer
+    // (after the EMI is fully paid)
+    customerTransfer
+    (
+        publicId:
+            string
+    ):
+        Observable<void>
+    {
+        return this.http.put<void>(`${this.apiUrl}/${publicId}/customer-transfer`, {});
+    }
 }
 
 
@@ -133,6 +238,7 @@ function toRow
         SalesmanName:text(r, 'SalesmanName'),
         ModelName:text(r, 'ModelName'),
         ChassisNo:text(r, 'ChassisNo'),
+        CkdStatus:text(r, 'CkdStatus') === 'Yes' ? 'Yes' : 'No',
         EngineNo:text(r, 'EngineNo'),
         ColorName:text(r, 'ColorName'),
         VehiclePower:text(r, 'VehiclePower'),
@@ -153,6 +259,21 @@ function toRow
         DaysInStatus:num(r, 'DaysInStatus'),
         Overdue:!!pick(r, 'Overdue'),
         CancelReason:text(r, 'CancelReason'),
+        RegistrationNo:text(r, 'RegistrationNo'),
+        RegistrationDate:text(r, 'RegistrationDate').substring(0, 10),
+        InCompanyName:!!pick(r, 'InCompanyName'),
+        TransferDue:!!pick(r, 'TransferDue'),
+        CustomerTransferDate:text(r, 'CustomerTransferDate').substring(0, 10),
+        CustomerSub:
+            [
+                text(r, 'CustomerPhone'),
+                !pick(r, 'InCompanyName') ? ''
+                    : text(r, 'CustomerTransferDate') ? 'Transferred to the customer'
+                    : pick(r, 'TransferDue') ? 'In the company\'s name : transfer to the customer DUE'
+                    : 'In the company\'s name'
+            ]
+            .filter(x => x.length > 0)
+            .join(' \u00B7 '),
         CreatedDate:text(r, 'CreatedDate')
     };
 }

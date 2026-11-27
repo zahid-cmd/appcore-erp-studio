@@ -32,6 +32,10 @@ public class TermsConditionSets
 
     public bool IsDefault { get; set; }
 
+    // "Bn" = the documents print the Bangla lines (English where a
+    // line has no Bangla), "En" = the English lines (2026-11-21)
+    public string PrintLanguage { get; set; } = "Bn";
+
     public string Note { get; set; } = string.Empty;
 
     public bool IsActive { get; set; } = true;
@@ -63,4 +67,40 @@ public class TermsConditionLines
     public string TextEn { get; set; } = string.Empty;
 
     public string TextBn { get; set; } = string.Empty;
+}
+
+
+//===============================================================
+// Document Terms (2026-11-21; table made by
+// TermsConditions_DocumentTerms.sql)
+//
+// The terms a document keeps : a copy of the operation's Default
+// set, taken the first time the document is saved (or updated,
+// for a document made before this). The copy never changes, so a
+// reprint shows the terms the customer / supplier received.
+//===============================================================
+public class DocumentTerms
+{
+    public long DocumentTermsId { get; set; }
+
+    // SIMB / SQSP / BKAC / POMB ...
+    public string OperationCode { get; set; } = string.Empty;
+
+    // PublicId of the invoice / quotation / booking / order
+    public Guid DocumentPublicId { get; set; }
+
+    // The set the copy was taken from (TC-0001)
+    public string SetCode { get; set; } = string.Empty;
+
+    public string SetTitle { get; set; } = string.Empty;
+
+    // "Bn" / "En" : the set's Print Language on the day of the copy
+    public string PrintLanguage { get; set; } = "Bn";
+
+    // The lines, one per row : [{"En":"...","Bn":"..."}]
+    public string LinesJson { get; set; } = string.Empty;
+
+    public long CreatedBy { get; set; }
+
+    public DateTime CreatedDate { get; set; }
 }

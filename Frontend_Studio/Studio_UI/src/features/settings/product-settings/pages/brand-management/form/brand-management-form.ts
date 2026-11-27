@@ -399,12 +399,47 @@ implements OnInit, OnDestroy
 
     // More than one screen, no scrolling (2026-11-16) : the first id
     // is the page's own first tab, so the form opens on it
-    readonly formSteps =
+    private readonly bikeSteps =
     [
         { id:'general', label:'Brand' },
         { id:'logo', label:'Logo & Remarks' },
         { id:'ledgers', label:'Brand Ledgers' }
     ];
+
+    // a parts & accessories brand has no ledgers
+    private readonly partsSteps =
+    [
+        { id:'general', label:'Brand' },
+        { id:'logo', label:'Logo & Remarks' }
+    ];
+
+    get formSteps()
+    {
+        return this.forBikes ? this.bikeSteps : this.partsSteps;
+    }
+
+    //===========================================================
+    // Brand kind (2026-11-21) : the list's tab on Add, the saved
+    // kind afterwards (it never changes)
+    //   MotorBike        : maker's name, bike supplier, two ledgers
+    //   PartsAccessories : name, logo and remarks only
+    //===========================================================
+
+    brandKind:
+        'MotorBike' | 'PartsAccessories' =
+        'MotorBike';
+
+    get forBikes():
+        boolean
+    {
+        return this.brandKind !== 'PartsAccessories';
+    }
+
+    get kindLabel():
+        string
+    {
+        return this.forBikes ? 'Motor Bike Brand' : 'Parts & Accessories Brand';
+    }
 
 
 
@@ -501,6 +536,8 @@ implements OnInit, OnDestroy
         Remarks:'',
 
         MakerName:'',
+
+        HsCode:'',
 
         Status:true,
 
@@ -638,6 +675,12 @@ implements OnInit, OnDestroy
     ngOnInit():
         void
     {
+        // Add : the kind of the list's open tab
+        this.brandKind =
+            this.route.snapshot.queryParamMap.get('kind') === 'PartsAccessories'
+                ? 'PartsAccessories'
+                : 'MotorBike';
+
         this.initializeMode();
     }
 
@@ -816,6 +859,8 @@ implements OnInit, OnDestroy
 
             MakerName:'',
 
+            HsCode:'',
+
             Status:true,
 
             BrandImagePath:'',
@@ -848,7 +893,7 @@ implements OnInit, OnDestroy
         void
     {
         this.brandManagementservice
-            .getDefaults()
+            .getDefaults(this.brandKind)
             .subscribe
             ({
                 next:
@@ -958,6 +1003,14 @@ implements OnInit, OnDestroy
                         MakerName:
                             response?.MakerName ?? response?.makerName ?? '',
 
+                        HsCode:
+                            response?.HsCode ?? response?.hsCode ?? '',
+
+                        BrandKind:
+                            (response?.BrandKind ?? response?.brandKind) === 'PartsAccessories'
+                                ? 'PartsAccessories'
+                                : 'MotorBike',
+
                         Status:
                             Boolean(response?.Status ?? response?.status ?? true),
 
@@ -982,6 +1035,24 @@ implements OnInit, OnDestroy
                         EmiClaimLedgerName:
                             response?.EmiClaimLedgerName ?? response?.emiClaimLedgerName ?? ''
                     };
+
+                    // View / Edit : the kind is the saved one (a parts &
+                    // accessories brand shows no ledgers step)
+                    this.brandKind =
+                        this.entity.BrandKind === 'PartsAccessories'
+                            ? 'PartsAccessories'
+                            : 'MotorBike';
+
+                    if
+                    (
+                        !this.forBikes
+                        &&
+                        this.selectedTab === 'ledgers'
+                    )
+                    {
+                        this.selectedTab =
+                            'general';
+                    }
 
                     this.savedSupplierCode =
                         this.entity.MotorBikesSupplierCode ?? '';
@@ -1609,6 +1680,8 @@ implements OnInit, OnDestroy
 
         if
         (
+            this.forBikes
+            &&
             !this.entity.MakerName?.trim()
         )
         {
@@ -1671,7 +1744,13 @@ implements OnInit, OnDestroy
                 this.entity.Remarks?.trim() ?? '',
 
             MakerName:
-                this.entity.MakerName?.trim() ?? '',
+                this.forBikes ? (this.entity.MakerName?.trim() ?? '') : '',
+
+            HsCode:
+                this.forBikes ? (this.entity.HsCode?.trim() ?? '') : '',
+
+            BrandKind:
+                this.brandKind,
 
             Status:
                 this.entity.Status,
@@ -1795,7 +1874,13 @@ implements OnInit, OnDestroy
                 this.entity.Remarks?.trim() ?? '',
 
             MakerName:
-                this.entity.MakerName?.trim() ?? '',
+                this.forBikes ? (this.entity.MakerName?.trim() ?? '') : '',
+
+            HsCode:
+                this.forBikes ? (this.entity.HsCode?.trim() ?? '') : '',
+
+            BrandKind:
+                this.brandKind,
 
             Status:
                 this.entity.Status,
@@ -2049,9 +2134,9 @@ model
             void this.router.navigate
             (
                 [
-                    '/inventory-management',
+                    '/settings',
 
-                    'product-setup',
+                    'product-settings',
 
                     'brand-management',
 
@@ -2076,9 +2161,9 @@ model
                 void this.router.navigate
                 (
                     [
-                        '/inventory-management',
+                        '/settings',
 
-                        'product-setup',
+                        'product-settings',
 
                         'brand-management',
 

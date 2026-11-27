@@ -148,12 +148,6 @@ import
 }
 from '../../../../../../shared/components/controls/textarea/textarea';
 
-import
-{
-    DropdownComponent
-}
-from '../../../../../../shared/components/controls/dropdown/dropdown';
-
 //===============================================================
 // Utilities
 //===============================================================
@@ -245,7 +239,6 @@ from '../../../services/membership-services.service';
         //=======================================================
 
         TextboxComponent,
-        DropdownComponent,
 
         //=======================================================
         // Utilities

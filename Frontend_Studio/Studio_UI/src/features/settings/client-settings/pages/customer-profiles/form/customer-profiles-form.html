@@ -99,6 +99,16 @@
                         class="ws-step"
                         [class.ws-step-off]="currentStep !== 'p1'">
 
+                        <!-- From a bike sale (2026-11-24) : what is still
+                             missing before the sale can go on -->
+                        @if (bikeSaleMode && !isViewMode && bikeSaleGaps.length > 0)
+                        {
+                            <div class="cus-warning">
+                                <i class="fas fa-motorcycle"></i>
+                                Bike sale : complete {{ bikeSaleGaps.join(', ') }}, then Update to go back to the sale.
+                            </div>
+                        }
+
                         @if (isConverting)
                         {
                             <div class="cus-note">
@@ -213,20 +223,22 @@
                                     <!-- Contact person of the company (optional) -->
                                     <app-textbox
                                         label="Contact Person"
-                                        placeholder="Optional, e.g. Karim Ahmed"
+                                        placeholder="e.g. Karim Ahmed"
                                         [(value)]="entity.ContactPersonName"
                                         (valueChange)="onUpperCaseChange('ContactPersonName')"
-                                        [disabled]="isViewMode || isSaving">
+                                        [disabled]="isViewMode || isSaving"
+                                        [required]="true">
                                     </app-textbox>
 
                                     <!-- The contact person's NID : optional, 10 / 13
                                          / 17 digits, not unique -->
                                     <app-textbox
                                         label="Contact Person NID"
-                                        placeholder="Optional, 10, 13 or 17 digits"
+                                        placeholder="10, 13 or 17 digits"
                                         [value]="entity.ContactPersonNid"
                                         (valueChange)="onContactNidChange($event)"
-                                        [disabled]="isViewMode || isSaving">
+                                        [disabled]="isViewMode || isSaving"
+                                        [required]="true">
                                     </app-textbox>
                                     @if (!isViewMode && contactNidWarning)
                                     {
@@ -254,7 +266,8 @@
                                         placeholder="Enter father's name"
                                         [(value)]="entity.FatherName"
                                         (valueChange)="onUpperCaseChange('FatherName')"
-                                        [disabled]="isViewMode || isSaving">
+                                        [disabled]="isViewMode || isSaving"
+                                        [required]="true">
                                     </app-textbox>
 
                                     <app-textbox
@@ -262,7 +275,8 @@
                                         placeholder="Enter mother's name"
                                         [(value)]="entity.MotherName"
                                         (valueChange)="onUpperCaseChange('MotherName')"
-                                        [disabled]="isViewMode || isSaving">
+                                        [disabled]="isViewMode || isSaving"
+                                        [required]="true">
                                     </app-textbox>
 
                                     <!-- NID : 10 / 13 / 17 digits, unique among Inbound
@@ -285,7 +299,7 @@
                                     }
 
                                     <div class="cus-date-field">
-                                        <label class="cus-date-label">Date of Birth</label>
+                                        <label class="cus-date-label">Date of Birth *</label>
                                         <app-datepicker
                                             placeholder="Select date of birth"
                                             [value]="$any(dateOfBirthValue)"
@@ -293,6 +307,18 @@
                                             [disabled]="isViewMode || isSaving">
                                         </app-datepicker>
                                     </div>
+
+                                    <!-- Sex : printed on BRTA Form-17 (10) and the
+                                         Owner's Particulars sheet (7) -->
+                                    <app-dropdown
+                                        label="Sex"
+                                        placeholder="Select sex"
+                                        [items]="genderItems"
+                                        [value]="entity.Gender"
+                                        (valueChange)="entity.Gender = $event ?? ''"
+                                        [disabled]="isViewMode || isSaving"
+                                        [required]="true">
+                                    </app-dropdown>
                                 </div>
 
                             </section>
@@ -371,14 +397,16 @@
                                     [disabled]="isViewMode || isSaving">
                                 </app-textbox>
 
-                                <!-- Location : optional (General Settings > Locations) -->
+                                <!-- Location : required for Inbound (2026-11-24,
+                                     General Settings > Locations) -->
                                 <app-search-dropdown
                                     label="Location"
-                                    placeholder="Optional"
+                                    placeholder="Select location"
                                     [items]="locationItems"
                                     [value]="entity.LocationId"
                                     (valueChange)="onLocationChange($event)"
-                                    [disabled]="isViewMode || isSaving">
+                                    [disabled]="isViewMode || isSaving"
+                                    [required]="true">
                                 </app-search-dropdown>
 
                                 <app-textarea class="ws-full"
@@ -399,18 +427,17 @@
                                     [disabled]="isViewMode || isSaving">
                                 </app-textarea>
 
-                                <!-- not with Registration Management off, unless an address is already saved -->
-                                @if (registrationOn || entity.RegistrationAddress)
-                                {
+                                <!-- required for every Inbound customer (2026-11-24 :
+                                     BRTA Form-17, bike sale) -->
                                 <app-textarea
                                     label="Registration Address"
                                     placeholder="Address for bike registration"
                                     [rows]="2"
                                     [(value)]="entity.RegistrationAddress"
                                     (valueChange)="onUpperCaseChange('RegistrationAddress')"
-                                    [disabled]="isViewMode || isSaving">
+                                    [disabled]="isViewMode || isSaving"
+                                    [required]="true">
                                 </app-textarea>
-                                }
                             </div>
 
                         </section>
@@ -548,6 +575,18 @@
                                     [(value)]="entity.DisplayName"
                                     [readonly]="true">
                                 </app-textbox>
+
+
+                                <!-- Sex : printed on BRTA Form-17 (10) and the
+                                     Owner's Particulars sheet (7) -->
+                                <app-dropdown
+                                    label="Sex"
+                                    placeholder="Select sex"
+                                    [items]="genderItems"
+                                    [value]="entity.Gender"
+                                    (valueChange)="entity.Gender = $event ?? ''"
+                                    [disabled]="isViewMode || isSaving">
+                                </app-dropdown>
 
                                 <app-textarea class="ws-full"
                                     label="Present Address"

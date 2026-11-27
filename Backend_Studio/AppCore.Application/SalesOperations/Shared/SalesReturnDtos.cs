@@ -162,6 +162,51 @@ public class SalesReturnInvoiceDto
 
     public decimal DueAmount { get; set; }
 
+    // The bill (owner 2026-11-26 : the page shows everything of
+    // the invoice) : goods before discounts, the discounts, the
+    // registration collected with the bikes (MB)
+    public decimal GrossAmount { get; set; }
+
+    public decimal DiscountAmount { get; set; }
+
+    public decimal RegistrationAmount { get; set; }
+
+    // EMI : CreditCard / InHouse ('' = not an EMI sale)
+    public string EmiType { get; set; } = string.Empty;
+
+    // Credit Card EMI : the bank / scheme account
+    public string EmiAccountName { get; set; } = string.Empty;
+
+    public string EmiPlanCode { get; set; } = string.Empty;
+
+    public int EmiMonths { get; set; }
+
+    // In-House EMI : the agreement of the invoice ('' = none)
+    public string AgreementNo { get; set; } = string.Empty;
+
+    public string AgreementStatus { get; set; } = string.Empty;
+
+    public decimal FinancedAmount { get; set; }
+
+    public decimal InstalmentAmount { get; set; }
+
+    public int InstalmentsPaid { get; set; }
+
+    public int InstalmentsLeft { get; set; }
+
+    // Collected on the agreement (principal + interest + penalty)
+    public decimal EmiCollected { get; set; }
+
+    // Still to pay on the agreement (principal + interest)
+    public decimal EmiBalance { get; set; }
+
+    // Take-back (a registered In-House EMI bike) : the return page
+    // asks the take-back value; TakeBackDue = what the customer
+    // still owes on the agreement (principal), its most
+    public bool TakeBack { get; set; }
+
+    public decimal TakeBackDue { get; set; }
+
     public int AgeDays { get; set; }
 
     // '' = can be returned from; else the reason it cannot
@@ -190,6 +235,17 @@ public class SaveSalesReturnDto
     public string Reason { get; set; } = string.Empty;
 
     public string Narration { get; set; } = string.Empty;
+
+    // Kept back from the customer's credit (0 = nothing)
+    public decimal DeductionAmount { get; set; }
+
+    public string DeductionReason { get; set; } = string.Empty;
+
+    // Take-back of a registered In-House EMI bike : the value the
+    // customer is credited (the bike's value in the Used Bikes stock)
+    public bool IsTakeBack { get; set; }
+
+    public decimal TakeBackValue { get; set; }
 
     public List<SaveSalesReturnLineDto> Lines { get; set; } = new();
 }
@@ -244,6 +300,9 @@ public class SalesReturnListItemDto
     public decimal TotalQuantity { get; set; }
 
     public decimal ReturnTotal { get; set; }
+
+    // Kept back from the customer's credit
+    public decimal DeductionAmount { get; set; }
 
     public string Reason { get; set; } = string.Empty;
 
@@ -356,6 +415,18 @@ public class SalesReturnDto
     public decimal RegistrationRefund { get; set; }
 
     public decimal ReturnTotal { get; set; }
+
+    // Kept back from the customer's credit : the customer gets
+    // ReturnTotal - DeductionAmount
+    public decimal DeductionAmount { get; set; }
+
+    public string DeductionReason { get; set; } = string.Empty;
+
+    // Take-back of a registered In-House EMI bike : the value the
+    // customer is credited (the bike's value in the Used Bikes stock)
+    public bool IsTakeBack { get; set; }
+
+    public decimal TakeBackValue { get; set; }
 
     public decimal TotalVatInside { get; set; }
 

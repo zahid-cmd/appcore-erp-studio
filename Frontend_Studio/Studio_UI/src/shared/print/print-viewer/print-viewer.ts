@@ -275,6 +275,13 @@ implements AfterViewInit, OnDestroy
 
     // Documents printed on their own paper (a cheque) : a button
     // of their own on the bar, so they are not hidden in the list
+    // The source has documents that share the voucher's paper
+    // (a source of separate documents only has none)
+    get hasSharedDocuments(): boolean
+    {
+        return this.documents.some(doc => !doc.separate);
+    }
+
     get separateDocuments():
         PrintDocumentDef[]
     {
@@ -506,6 +513,31 @@ implements AfterViewInit, OnDestroy
             : '';
     }
 
+    // Read-only source : no Print, PDF or Excel
+    get viewOnly():
+        boolean
+    {
+        return !!this.source?.viewOnly;
+    }
+
+    // Ctrl+P / Ctrl+S on a read-only source do nothing
+    private readonly blockKeys =
+        (event: KeyboardEvent) =>
+        {
+            if
+            (
+                this.viewOnly
+                &&
+                (event.ctrlKey || event.metaKey)
+                &&
+                ['p', 's'].includes(String(event.key).toLowerCase())
+            )
+            {
+                event.preventDefault();
+                event.stopPropagation();
+            }
+        };
+
     get canExcel():
         boolean
     {
@@ -539,6 +571,12 @@ implements AfterViewInit, OnDestroy
             this.resizeHandler
         );
 
+        window.addEventListener(
+            'keydown',
+            this.blockKeys,
+            true
+        );
+
         void this.start();
     }
 
@@ -548,6 +586,12 @@ implements AfterViewInit, OnDestroy
         window.removeEventListener(
             'resize',
             this.resizeHandler
+        );
+
+        window.removeEventListener(
+            'keydown',
+            this.blockKeys,
+            true
         );
 
         this.observer?.disconnect();
@@ -836,8 +880,26 @@ implements AfterViewInit, OnDestroy
         this.cdr.detectChanges();
 
         doc.open();
-        doc.write(html.replace('</head>', `<style>${VIEW_CSS}</style></head>`));
+        doc.write(html.replace('</head>', `<style>${VIEW_CSS}${this.viewOnly ? VIEW_ONLY_CSS : ''}</style></head>`));
         doc.close();
+
+        // Read only : no printing from inside the page either
+        if
+        (
+            this.viewOnly
+        )
+        {
+            doc.addEventListener(
+                'keydown',
+                this.blockKeys,
+                true
+            );
+
+            doc.addEventListener(
+                'contextmenu',
+                event => event.preventDefault()
+            );
+        }
 
         // Rotatable sources : every flow on the chosen paper
         if
@@ -1487,6 +1549,8 @@ implements AfterViewInit, OnDestroy
             !win
             ||
             !this.ready
+            ||
+            this.viewOnly
         )
         {
             return;
@@ -1507,6 +1571,8 @@ implements AfterViewInit, OnDestroy
             this.busy
             ||
             !this.source
+            ||
+            this.viewOnly
         )
         {
             return;
@@ -1562,6 +1628,8 @@ implements AfterViewInit, OnDestroy
             !this.ready
             ||
             !this.source
+            ||
+            this.viewOnly
             ||
             !this.kit
         )
@@ -1685,6 +1753,11 @@ const THUMB_PANEL_WIDTH =
 
 // Main pages on screen : the viewer's light glass shows around
 // the paper (print keeps white)
+// Read-only sources : the browser prints a blank page
+const VIEW_ONLY_CSS = `
+@media print { html, body { display: none !important; } }
+`;
+
 const VIEW_CSS =
 `
 @media screen { html, body { background: transparent !important; } }
@@ -1701,4 +1774,4 @@ html, body { background: transparent !important; }
                   min-width: 120px; padding: 10px 26px; border-radius: 40px; background: rgba(51, 65, 85, 0.88);
                   color: #fff; font: 700 64px/1 "Segoe UI", Arial, sans-serif; text-align: center; }
 .pv-page.pv-current { outline: 12px solid #3b82f6 !important; outline-offset: 10px; }
-`;
+`;

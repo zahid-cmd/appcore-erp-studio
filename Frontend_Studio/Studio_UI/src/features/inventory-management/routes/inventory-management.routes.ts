@@ -10,6 +10,18 @@ import
 }
 from '../../settings/general-settings/routes/module-configuration.routes';
 
+import
+{
+    productSetupMoved
+}
+from '../../settings/product-settings/routes/product-setup.routes';
+
+import
+{
+    moved
+}
+from '../../../shared/utils/moved-route';
+
 
 export const inventoryManagementRoutes:
     Routes =
@@ -24,28 +36,22 @@ export const inventoryManagementRoutes:
         'store-setup', 'Store Setup', 'MOD-012', 'Inventory Configuration'),
 
     //===========================================================
-    // Product Setup : the pages that were Settings > Product
-    // Settings (moved 2026-11-20). Hand-written : never run Menu /
-    // Submenu Sync for it. The page files stay in
-    // features\settings\product-settings.
+    // Product Setup was here for one day (2026-11-20). Split
+    // 2026-11-21 (ProductSetup_Split.sql) : the common pages are
+    // Settings > Product Settings, the others are in the Product
+    // Setup menu of Sales / Service / Accessories Operations.
+    // The old addresses open the new ones.
     //===========================================================
 
     {
         path:'product-setup',
 
-        data:
-        {
-            breadcrumb:'Product Setup'
-        },
+        children:
+        [
+            ...productSetupMoved(),
 
-        loadChildren:() =>
-            import(
-                '../../settings/product-settings/routes/product-settings.routes'
-            )
-            .then(
-                m =>
-                    m.mnu003003Routes
-            )
+            moved('', '/settings/product-settings')
+        ]
     },
 
     //===========================================================

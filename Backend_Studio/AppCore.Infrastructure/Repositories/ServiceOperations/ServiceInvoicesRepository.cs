@@ -1602,6 +1602,27 @@ public class ServiceInvoicesRepository
             {
                 throw new InvalidOperationException($"A due of {grand - paid:N2} needs the approval of a manager : only a user with the page action Credit Sale can post this invoice.");
             }
+
+            // The customer's credit limit (2026-11-23; as on Sales
+            // Invoices) : 0 = cash only; what the customer owes +
+            // this due stays within the limit
+            CustomerProfiles? debtor = priced.Customer;
+            if (debtor != null)
+            {
+                string debtorLedger = (debtor.ReceivableLedgerCode ?? string.Empty).Trim();
+                decimal owed = debtorLedger.Length == 0
+                    ? 0m
+                    : await _context.Set<VoucherEntries>().AsNoTracking().Where(x => x.LedgerCode == debtorLedger).SumAsync(x => (decimal?)(x.Debit - x.Credit)) ?? 0m;
+                decimal after = owed + (grand - paid);
+                if (debtor.CreditLimit <= 0m)
+                {
+                    throw new InvalidOperationException($"'{debtor.DisplayName}' has no credit limit (0 = cash only) : collect the full {grand:N2}.");
+                }
+                if (after > debtor.CreditLimit)
+                {
+                    throw new InvalidOperationException($"'{debtor.DisplayName}' would owe {after:N2}, above the credit limit {debtor.CreditLimit:N2} : collect at least {Math.Min(grand, after - debtor.CreditLimit):N2} more.");
+                }
+            }
         }
 
         // Fails here when the financial year of the date is not open

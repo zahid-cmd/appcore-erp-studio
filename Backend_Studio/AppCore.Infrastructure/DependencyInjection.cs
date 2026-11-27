@@ -1009,6 +1009,169 @@ public static class DependencyInjection
         >();
 
         //=======================================================
+        // Registration Payments Repository (manual, hand-written
+        // page) : Registration Management > Registration
+        // Processing > Registration Payments.
+        //=======================================================
+
+        services.AddScoped
+        <
+            AppCore.Application.RegistrationManagement.RegistrationProcessing.IRegistrationPaymentsRepository,
+            AppCore.Infrastructure.Repositories.RegistrationManagement.RegistrationProcessing.RegistrationPaymentsRepository
+        >();
+
+        //=======================================================
+        // Registration Dashboard Repository (manual, hand-written
+        // page, 2026-11-25) : Registration Management >
+        // Registration Control > Registration Dashboard.
+        //=======================================================
+
+        services.AddScoped
+        <
+            AppCore.Application.RegistrationManagement.RegistrationControl.IRegistrationDashboardRepository,
+            AppCore.Infrastructure.Repositories.RegistrationManagement.RegistrationControl.RegistrationDashboardRepository
+        >();
+
+        //=======================================================
+        // Customer File Dashboard Repository (manual, hand-written
+        // page, 2026-11-26) : Registration Management > Customer
+        // File > Customer File Dashboard.
+        //=======================================================
+
+        services.AddScoped
+        <
+            AppCore.Application.RegistrationManagement.CustomerFile.ICustomerFileDashboardRepository,
+            AppCore.Infrastructure.Repositories.RegistrationManagement.CustomerFile.CustomerFileDashboardRepository
+        >();
+
+        //=======================================================
+        // Tax Token Renewals Repository (manual, hand-written
+        // page, 2026-11-25) : Registration Management >
+        // After-Sales Registration > Tax Token Renewals.
+        //=======================================================
+
+        services.AddScoped
+        <
+            AppCore.Application.RegistrationManagement.AfterSalesRegistration.ITaxTokenRenewalsRepository,
+            AppCore.Infrastructure.Repositories.RegistrationManagement.AfterSalesRegistration.TaxTokenRenewalsRepository
+        >();
+
+        //=======================================================
+        // Ownership Transfers Repository (manual, hand-written
+        // page, 2026-11-25) : Registration Management >
+        // After-Sales Registration > Ownership Transfers.
+        //=======================================================
+
+        services.AddScoped
+        <
+            AppCore.Application.RegistrationManagement.AfterSalesRegistration.IOwnershipTransfersRepository,
+            AppCore.Infrastructure.Repositories.RegistrationManagement.AfterSalesRegistration.OwnershipTransfersRepository
+        >();
+
+        //=======================================================
+        // Registration Fees Repository (manual, hand-written
+        // page) : Registration Management > Registration Control
+        // > Registration Fees.
+        //=======================================================
+
+        services.AddScoped
+        <
+            AppCore.Application.RegistrationManagement.RegistrationProcessing.IRegistrationFeesRepository,
+            AppCore.Infrastructure.Repositories.RegistrationManagement.RegistrationProcessing.RegistrationFeesRepository
+        >();
+
+        //=======================================================
+        // EMI Claim Sheets Repository (manual, hand-written
+        // page) : EMI Management > EMI Claims > EMI Claim Sheets.
+        //=======================================================
+
+        services.AddScoped
+        <
+            AppCore.Application.EmiManagement.EmiClaims.IEmiClaimSheetsRepository,
+            AppCore.Infrastructure.Repositories.EmiManagement.EmiClaims.EmiClaimSheetsRepository
+        >();
+
+        //=======================================================
+        // EMI Plans Repository (manual, hand-written page) : EMI
+        // Management > EMI Setup > EMI Plans (In-House EMI).
+        //=======================================================
+
+        services.AddScoped
+        <
+            AppCore.Application.EmiManagement.EmiSetup.IEmiPlansRepository,
+            AppCore.Infrastructure.Repositories.EmiManagement.EmiSetup.EmiPlansRepository
+        >();
+
+        //=======================================================
+        // EMI Agreements Repository (manual, hand-written page) :
+        // EMI Management > In-House EMI > EMI Agreements.
+        //=======================================================
+
+        services.AddScoped
+        <
+            AppCore.Application.EmiManagement.InHouseEmi.IEmiAgreementsRepository,
+            AppCore.Infrastructure.Repositories.EmiManagement.InHouseEmi.EmiAgreementsRepository
+        >();
+
+        //=======================================================
+        // EMI Agreement Papers Repository (manual, hand-written) :
+        // EMI Agreements > tab "Agreement" (2026-11-26).
+        //=======================================================
+
+        services.AddScoped
+        <
+            AppCore.Application.EmiManagement.InHouseEmi.IEmiAgreementPapersRepository,
+            AppCore.Infrastructure.Repositories.EmiManagement.InHouseEmi.EmiAgreementPapersRepository
+        >();
+
+        //=======================================================
+        // EMI Collections Repository (manual, hand-written page) :
+        // EMI Management > In-House EMI > EMI Collections.
+        //=======================================================
+
+        services.AddScoped
+        <
+            AppCore.Application.EmiManagement.InHouseEmi.IEmiCollectionsRepository,
+            AppCore.Infrastructure.Repositories.EmiManagement.InHouseEmi.EmiCollectionsRepository
+        >();
+
+        //=======================================================
+        // EMI Dashboard Repository (manual, hand-written page,
+        // read only) : EMI Management > EMI Control > EMI
+        // Dashboard.
+        //=======================================================
+
+        services.AddScoped
+        <
+            AppCore.Application.EmiManagement.EmiControl.IEmiDashboardRepository,
+            AppCore.Infrastructure.Repositories.EmiManagement.EmiControl.EmiDashboardRepository
+        >();
+
+        //=======================================================
+        // EMI Claim Collections Repository (manual, hand-written
+        // page) : EMI Management > EMI Claims > EMI Claim
+        // Collections.
+        //=======================================================
+
+        services.AddScoped
+        <
+            AppCore.Application.EmiManagement.EmiClaims.IEmiClaimCollectionsRepository,
+            AppCore.Infrastructure.Repositories.EmiManagement.EmiClaims.EmiClaimCollectionsRepository
+        >();
+
+        //=======================================================
+        // Registration Deliveries Repository (manual, hand-written
+        // pages) : Registration Completed (Registration Profiles)
+        // and Delivery Acknowledgements.
+        //=======================================================
+
+        services.AddScoped
+        <
+            AppCore.Application.RegistrationManagement.RegistrationProcessing.IRegistrationDeliveriesRepository,
+            AppCore.Infrastructure.Repositories.RegistrationManagement.RegistrationProcessing.RegistrationDeliveriesRepository
+        >();
+
+        //=======================================================
         // CKD Documents Status Repository (manual, hand-written
         // page) : Inventory Management > Inventory Status.
         //=======================================================
@@ -1018,6 +1181,23 @@ public static class DependencyInjection
             AppCore.Application.InventoryManagement.CkdDocuments.ICkdDocumentsRepository,
             AppCore.Infrastructure.Repositories.InventoryManagement.CkdDocuments.CkdDocumentsRepository
         >();
+
+        // Used Bikes (MANUAL : hand-written page) : Resale &
+        // Exchange Shop > Used Bike Stock
+        services.AddScoped
+        <
+            AppCore.Application.ResaleExchangeShop.UsedBikes.IUsedBikesRepository,
+            AppCore.Infrastructure.Repositories.ResaleExchangeShop.UsedBikes.UsedBikesRepository
+        >();
+
+        // Used Bike Sales (MANUAL : hand-written page) : Resale &
+        // Exchange Shop > Resale
+        services.AddScoped
+        <
+            AppCore.Application.ResaleExchangeShop.UsedBikeSales.IUsedBikeSalesRepository,
+            AppCore.Infrastructure.Repositories.ResaleExchangeShop.UsedBikeSales.UsedBikeSalesRepository
+        >();
+
 
         //=======================================================
         // Warranty Configuration Repository (manual, hand-
@@ -1919,6 +2099,24 @@ public static class DependencyInjection
         <
             IMembershipFeesCollectionRepository,
             MembershipFeesCollectionRepository
+        >();
+
+        // VAT Payment - MB (MANUAL : hand-written page,
+        // VatPayment_Engine.sql; NO Code Sync)
+
+        services.AddScoped
+        <
+            AppCore.Application.VATManagement.VATBooksReturns.IVatPaymentRepository,
+            AppCore.Infrastructure.Repositories.VATManagement.VATBooksReturns.VatPaymentRepository
+        >();
+
+        // Documents Portal (MANUAL : hand-written page,
+        // DocumentsPortal_Engine.sql; NO Code Sync)
+
+        services.AddScoped
+        <
+            AppCore.Application.RegistrationManagement.RegistrationProcessing.IDocumentsPortalRepository,
+            AppCore.Infrastructure.Repositories.RegistrationManagement.RegistrationProcessing.DocumentsPortalRepository
         >();
 
         // AUTO-BEGIN : MembershipPolicies

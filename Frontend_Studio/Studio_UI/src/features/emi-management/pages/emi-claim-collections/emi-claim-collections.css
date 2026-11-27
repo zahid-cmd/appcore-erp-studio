@@ -1,0 +1,1309 @@
+/* the payment mode rows and the Payment Desk pop-up : the look of
+   the payment pages */
+
+@import '../../../registration-management/registration-processing/pages/registration-payments/registration-payments.css';
+
+/* EMI Claim Collections : the list and the form of a collection */
+
+/* (the layout of every list page : full height, no page scroll) */
+
+@import '../../../../shared/styles/app-list-page.css';
+
+.ecc-note
+{
+    color: #64748b;
+    font-size: 12.5px;
+}
+
+.ecc-tools
+{
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 200px;
+    justify-content: flex-end;
+}
+
+.ecc-state
+{
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+
+/* the status of the sheet */
+
+.ecc-chip
+{
+    --ecc-chip: #64748b;
+
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 26px;
+    padding: 0 12px;
+    border: 1px solid color-mix(in srgb, var(--ecc-chip) 35%, #ffffff);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ecc-chip) 9%, #ffffff);
+    color: var(--ecc-chip);
+    font-size: 12.5px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.ecc-chip i
+{
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--ecc-chip);
+}
+
+
+/* buttons */
+
+.ecc-btn
+{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    height: 36px;
+    padding: 0 14px;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    background: #ffffff;
+    color: #334155;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.ecc-btn:hover:not(:disabled)
+{
+    background: #f8fafc;
+}
+
+.ecc-btn:disabled
+{
+    opacity: .55;
+    cursor: default;
+}
+
+.ecc-btn.ecc-primary
+{
+    border-color: #1e3a8a;
+    background: #1e3a8a;
+    color: #ffffff;
+}
+
+.ecc-btn.ecc-primary:hover:not(:disabled)
+{
+    background: #1b3379;
+}
+
+.ecc-btn.ecc-danger
+{
+    border-color: #f5c8cc;
+    color: #b4232c;
+}
+
+.ecc-btn.ecc-danger:hover:not(:disabled)
+{
+    background: #fff5f5;
+}
+
+.ecc-btn.ecc-danger-fill
+{
+    border-color: #b4232c;
+    background: #b4232c;
+    color: #ffffff;
+}
+
+
+/* the totals under the list */
+
+.ecc-summary
+{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 22px;
+    padding: 8px 4px 0;
+    font-size: 12.5px;
+    color: #475569;
+}
+
+.ecc-summary-item
+{
+    display: inline-flex;
+    align-items: baseline;
+    gap: 7px;
+}
+
+.ecc-summary-value
+{
+    color: #0f172a;
+    font-size: 13.5px;
+}
+
+
+/* =====================================================
+   The form : it fits the screen; only the sales scroll
+   ===================================================== */
+
+.ecc-form
+{
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    height: 100%;
+    min-height: 0;
+    padding: 12px;
+    box-sizing: border-box;
+}
+
+.ecc-card
+{
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    background: #ffffff;
+}
+
+.ecc-head
+{
+    display: grid;
+    grid-template-columns: minmax(215px, 1.1fr) minmax(170px, 1.1fr) minmax(145px, .8fr) minmax(210px, 1.4fr) minmax(160px, 1fr) minmax(160px, 1.2fr);
+    align-items: end;
+    gap: 10px 12px;
+}
+
+.ecc-load
+{
+    height: 40px;
+}
+
+.ecc-ledger
+{
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    color: #64748b;
+    font-size: 12px;
+}
+
+.ecc-ledger b
+{
+    color: #0f172a;
+    font-size: 12.5px;
+}
+
+.ecc-sales
+{
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.ecc-table-wrap
+{
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+}
+
+.ecc-table
+{
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 12.5px;
+    color: #0f172a;
+}
+
+.ecc-table th
+{
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: 9px 10px;
+    border-bottom: 1px solid #dbe3ef;
+    background: #f1f5f9;
+    color: #334155;
+    font-size: 11.5px;
+    font-weight: 700;
+    text-align: left;
+    white-space: nowrap;
+}
+
+.ecc-table td
+{
+    padding: 6px 10px;
+    border-bottom: 1px solid #eef2f7;
+    vertical-align: middle;
+}
+
+.ecc-table td b
+{
+    display: block;
+    font-weight: 600;
+}
+
+.ecc-table td small
+{
+    display: block;
+    color: #64748b;
+    font-size: 11px;
+}
+
+.ecc-table tbody tr:hover td
+{
+    background: #f8fafc;
+}
+
+.ecc-table tr.ecc-off td
+{
+    color: #94a3b8;
+}
+
+.ecc-table tr.ecc-off td b
+{
+    font-weight: 500;
+}
+
+.ecc-table .ecc-tick
+{
+    width: 38px;
+    text-align: center;
+}
+
+.ecc-table .ecc-no
+{
+    width: 40px;
+    text-align: center;
+    color: #64748b;
+}
+
+.ecc-table .ecc-num
+{
+    text-align: right;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.ecc-table .ecc-item
+{
+    max-width: 260px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ecc-table .ecc-approved
+{
+    width: 130px;
+}
+
+.ecc-table .ecc-reason
+{
+    min-width: 220px;
+}
+
+.ecc-table .ecc-cut,
+.ecc-totals .ecc-cut
+{
+    color: #b4232c;
+    font-weight: 600;
+}
+
+.ecc-table .ecc-empty
+{
+    padding: 34px 12px;
+    color: #64748b;
+    text-align: center;
+}
+
+
+/* a box inside a row */
+
+.ecc-in
+{
+    width: 100%;
+    height: 30px;
+    padding: 0 8px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #0f172a;
+    font-family: inherit;
+    font-size: 12.5px;
+    box-sizing: border-box;
+}
+
+.ecc-in:focus
+{
+    border-color: #1e3a8a;
+    outline: 2px solid rgba(30, 58, 138, .18);
+}
+
+.ecc-in:disabled
+{
+    background: #f8fafc;
+    color: #94a3b8;
+}
+
+.ecc-in.ecc-in-num
+{
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+
+/* the totals of the sheet */
+
+.ecc-totals
+{
+    display: flex;
+    flex: 0 0 auto;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 24px;
+    padding: 10px 14px;
+    border-top: 1px solid #e2e8f0;
+    background: #f8fafc;
+    color: #475569;
+    font-size: 12.5px;
+}
+
+.ecc-totals b
+{
+    color: #0f172a;
+    font-size: 13.5px;
+}
+
+.ecc-totals .ecc-ok
+{
+    color: #047857;
+}
+
+.ecc-totals-note
+{
+    margin-left: auto;
+    color: #64748b;
+}
+
+
+/* =====================================================
+   The pop-up of the reason
+   ===================================================== */
+
+.ecc-backdrop
+{
+    position: fixed;
+    inset: 0;
+    z-index: 1100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(15, 23, 42, .45);
+    backdrop-filter: blur(3px);
+}
+
+.ecc-modal
+{
+    width: min(560px, 94vw);
+    border-radius: 16px;
+    background: #ffffff;
+    box-shadow: 0 24px 60px rgba(15, 23, 42, .35);
+    overflow: hidden;
+}
+
+.ecc-modal-head
+{
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 18px;
+    background: linear-gradient(90deg, #fee2e2, #fff5f5);
+}
+
+.ecc-modal-icon
+{
+    display: grid;
+    place-items: center;
+    flex: 0 0 auto;
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    background: #b4232c;
+    color: #ffffff;
+}
+
+.ecc-modal-title
+{
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.ecc-modal-title b
+{
+    color: #0f172a;
+    font-size: 16px;
+}
+
+.ecc-modal-title small
+{
+    color: #475569;
+    font-size: 12px;
+}
+
+.ecc-x
+{
+    flex: 0 0 auto;
+    width: 32px;
+    height: 32px;
+    border: 1px solid #cbd5e1;
+    border-radius: 9px;
+    background: #ffffff;
+    color: #334155;
+    cursor: pointer;
+}
+
+.ecc-modal-body
+{
+    padding: 18px;
+}
+
+.ecc-modal-foot
+{
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 18px;
+    border-top: 1px solid #e2e8f0;
+    background: #f8fafc;
+}
+
+.ecc-modal-foot .ecc-note
+{
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+
+@media (max-width: 1200px)
+{
+    .ecc-head
+    {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+
+
+/* the amount against a sheet */
+
+.ecc-table .ecc-amount
+{
+    width: 150px;
+}
+
+.ecc-table .ecc-act
+{
+    width: 60px;
+    text-align: center;
+}
+
+.ecc-link
+{
+    padding: 2px 6px;
+    border: 0;
+    background: transparent;
+    color: #1e3a8a;
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.ecc-link:hover:not(:disabled)
+{
+    text-decoration: underline;
+}
+
+.ecc-link:disabled
+{
+    opacity: .55;
+    cursor: default;
+}
+
+.ecc-totals-note
+{
+    display: inline-flex;
+    gap: 10px;
+}
+
+
+/* a posted collection (view) */
+
+.ecc-view
+{
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px 18px;
+}
+
+.ecc-view > div
+{
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.ecc-view > div.ecc-wide
+{
+    grid-column: span 2;
+}
+
+.ecc-view span
+{
+    color: #64748b;
+    font-size: 11.5px;
+}
+
+.ecc-view b
+{
+    color: #0f172a;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+
+.ecc-view b.ecc-ok
+{
+    color: #047857;
+}
+
+.ecc-loading
+{
+    padding: 40px 12px;
+    color: #64748b;
+    text-align: center;
+}
+
+
+/* =====================================================
+   The cards of the form : a head (icon, title, note)
+   ===================================================== */
+
+.ecc-card
+{
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 24px -16px rgba(30, 58, 138, 0.28);
+}
+
+.ecc-sheet
+{
+    display: flex;
+    flex: 0 0 auto;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px 16px 14px;
+}
+
+.ecc-card-head
+{
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-height: 26px;
+    color: #1e293b;
+    font-size: 14.5px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.ecc-card-head > i
+{
+    color: #1e3a8a;
+}
+
+.ecc-card-head > small
+{
+    min-width: 0;
+    margin-left: auto;
+    overflow: hidden;
+    color: #64748b;
+    font-size: 12px;
+    font-weight: 500;
+    text-overflow: ellipsis;
+}
+
+.ecc-card-head.ecc-card-head-bar
+{
+    flex: 0 0 auto;
+    padding: 9px 16px;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.ecc-ledger
+{
+    align-self: flex-start;
+    align-items: center;
+    max-width: 100%;
+    padding: 5px 12px;
+    border: 1px solid #dbe3f0;
+    border-radius: 999px;
+    background: #f8fafc;
+}
+
+.ecc-ledger i
+{
+    color: #1e3a8a;
+    font-size: 11.5px;
+}
+
+.ecc-tools .ecc-chip
+{
+    flex: 0 0 auto;
+}
+
+
+/* the summary of a sheet */
+
+.ecc-sum
+{
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 14px;
+    min-height: 0;
+    padding: 12px 16px 16px;
+    overflow: auto;
+}
+
+.ecc-tiles
+{
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.ecc-tile
+{
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    padding: 10px 12px;
+    border: 1px solid #e2e8f0;
+    border-left: 4px solid #94a3b8;
+    border-radius: 12px;
+    background: #f8fafc;
+}
+
+.ecc-tile span
+{
+    color: #64748b;
+    font-size: 11.5px;
+    font-weight: 600;
+}
+
+.ecc-tile b
+{
+    color: #0f172a;
+    font-size: 16px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.ecc-tile small
+{
+    overflow: hidden;
+    color: #64748b;
+    font-size: 11px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ecc-tile[data-tone='main'] { border-left-color: #1e3a8a; }
+.ecc-tile[data-tone='ok'] { border-left-color: #047857; }
+.ecc-tile[data-tone='cut'] { border-left-color: #b4232c; }
+.ecc-tile[data-tone='warn'] { border-left-color: #b45309; }
+
+.ecc-tile[data-tone='cut'] b { color: #b4232c; }
+.ecc-tile[data-tone='warn'] b { color: #b45309; }
+
+.ecc-facts
+{
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px 18px;
+    padding-top: 12px;
+    border-top: 1px solid #eef2f7;
+}
+
+.ecc-facts > div
+{
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.ecc-facts > div.ecc-fact-wide
+{
+    grid-column: span 2;
+}
+
+.ecc-facts span
+{
+    color: #64748b;
+    font-size: 11.5px;
+}
+
+.ecc-facts b
+{
+    color: #0f172a;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 1200px)
+{
+    .ecc-tiles
+    {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+
+/* =====================================================
+   Left : the entry (a card). Right : the claim sheets.
+   ===================================================== */
+
+.ecc-form.ecc-split
+{
+    flex-direction: row;
+    align-items: stretch;
+}
+
+.ecc-split > .ecc-sheet
+{
+    flex: 0 0 clamp(340px, 30%, 430px);
+    min-height: 0;
+    overflow: auto;
+}
+
+.ecc-split > .ecc-sales
+{
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+/* the number and the date side by side; the rest full width */
+
+.ecc-split .ecc-head
+{
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+}
+
+.ecc-split .ecc-head > *:nth-child(n + 3)
+{
+    grid-column: 1 / -1;
+}
+
+.ecc-split .ecc-card-head > small
+{
+    display: none;
+}
+
+.ecc-split .ecc-sales .ecc-card-head > small
+{
+    display: block;
+}
+
+.ecc-split .ecc-ledger
+{
+    align-self: stretch;
+    flex-wrap: wrap;
+    border-radius: 10px;
+    line-height: 1.45;
+}
+
+.ecc-split .ecc-ledger b
+{
+    overflow-wrap: anywhere;
+}
+
+.ecc-hint
+{
+    margin: auto 0 0;
+    padding-top: 8px;
+    color: #64748b;
+    font-size: 12px;
+    line-height: 1.45;
+}
+
+.ecc-hint i
+{
+    color: #1e3a8a;
+}
+
+.ecc-split .ecc-view
+{
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (max-width: 1100px)
+{
+    .ecc-form.ecc-split
+    {
+        flex-direction: column;
+    }
+
+    .ecc-split > .ecc-sheet
+    {
+        flex: 0 0 auto;
+    }
+}
+
+
+/* =====================================================
+   The cart : left, a claim sheet is picked and added;
+   right, the sheets added, then the money (Bank / Cash)
+   or the journal (Adjust with Supplier)
+   ===================================================== */
+
+.ecc-three
+{
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    align-items: end;
+}
+
+.ecc-two
+{
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.ecc-add
+{
+    justify-content: center;
+    height: 38px;
+    margin-bottom: 1px;
+}
+
+.ecc-right
+{
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+    min-height: 0;
+}
+
+.ecc-right > .ecc-sales
+{
+    flex: 1 1 0;
+    min-height: 150px;
+}
+
+.ecc-pay
+{
+    display: flex;
+    flex: 0 1 auto;
+    flex-direction: column;
+    max-height: 55%;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.ecc-pay > .hp-mode
+{
+    padding: 10px 14px 4px;
+}
+
+.ecc-pay > .pfx-empty
+{
+    margin: 10px 14px 14px;
+}
+
+.ecc-pay > .pfx-table,
+.ecc-pay-rows
+{
+    margin: 6px 14px 14px;
+}
+
+.ecc-pay > .pfx-table
+{
+    width: calc(100% - 28px);
+}
+
+.ecc-pay-rows
+{
+    min-height: 0;
+    overflow: auto;
+}
+
+.ecc-pay-rows > .pfx-table
+{
+    width: 100%;
+}
+
+@media (max-width: 1100px)
+{
+    .ecc-right
+    {
+        flex: 0 0 auto;
+    }
+
+    .ecc-pay
+    {
+        max-height: none;
+    }
+}
+
+
+/* the cart and the money : half the height each */
+
+.ecc-right > .ecc-sales,
+.ecc-right > .ecc-pay
+{
+    flex: 1 1 0;
+    max-height: none;
+    min-height: 0;
+}
+
+.ecc-add
+{
+    width: 100%;
+}
+
+@media (max-width: 1100px)
+{
+    .ecc-right > .ecc-sales,
+    .ecc-right > .ecc-pay
+    {
+        flex: 0 0 auto;
+    }
+}
+
+
+/* =====================================================
+   Adjust with Supplier : the journal, as a voucher
+   ===================================================== */
+
+.ecc-jv
+{
+    flex: 1 1 auto;
+    min-height: 0;
+    margin: 12px 14px 14px;
+    overflow: auto;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background: #fffef9;
+}
+
+.ecc-jv-top
+{
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 12px 16px 10px;
+    border-bottom: 2px solid #1e3a8a;
+}
+
+.ecc-jv-title b
+{
+    display: block;
+    color: #1e3a8a;
+    font-size: 15px;
+    letter-spacing: 2px;
+}
+
+.ecc-jv-title small
+{
+    color: #64748b;
+    font-size: 12px;
+}
+
+.ecc-jv-meta
+{
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+    color: #64748b;
+    font-size: 12px;
+}
+
+.ecc-jv-meta b
+{
+    margin-left: 6px;
+    color: #0f172a;
+    font-size: 13px;
+}
+
+.ecc-jv-table
+{
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+.ecc-jv-table th
+{
+    padding: 7px 12px;
+    border-bottom: 1px solid #94a3b8;
+    background: #f1f5f9;
+    color: #334155;
+    font-size: 12px;
+    font-weight: 700;
+    text-align: left;
+}
+
+.ecc-jv-table td
+{
+    padding: 8px 12px;
+    border-bottom: 1px dotted #cbd5e1;
+    color: #0f172a;
+    vertical-align: top;
+}
+
+.ecc-jv-table th + th,
+.ecc-jv-table td + td
+{
+    border-left: 1px solid #cbd5e1;
+}
+
+.ecc-jv-code
+{
+    width: 170px;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.ecc-jv-table th.ecc-jv-num,
+.ecc-jv-table td.ecc-jv-num
+{
+    width: 150px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+}
+
+/* the credit : set in, as in a journal book */
+
+.ecc-jv-table td.ecc-jv-cr
+{
+    padding-left: 44px;
+}
+
+.ecc-jv-table td small
+{
+    display: block;
+    margin-top: 2px;
+    color: #64748b;
+    font-size: 12px;
+}
+
+.ecc-jv-side
+{
+    float: right;
+    color: #1e3a8a;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.ecc-jv-narration td
+{
+    color: #475569;
+    font-size: 12px;
+}
+
+.ecc-jv-table tfoot td
+{
+    border-top: 1px solid #334155;
+    border-bottom: 3px double #334155;
+    background: #f8fafc;
+    font-weight: 700;
+}
+
+
+/* the journal : basic, fits its half without scrolling */
+
+.ecc-jv
+{
+    flex: 0 1 auto;
+    margin: 10px 14px 12px;
+}
+
+.ecc-jv-table th
+{
+    padding: 5px 12px;
+}
+
+.ecc-jv-table td
+{
+    padding: 6px 12px;
+}
+
+
+/* =====================================================
+   A posted collection (view) : the voucher, its facts
+   ===================================================== */
+
+.ecc-doc
+{
+    gap: 14px;
+}
+
+.ecc-doc-hero
+{
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 16px 18px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #1e3a8a 0%, #2743a6 60%, #3554c4 100%);
+    color: #ffffff;
+}
+
+.ecc-doc-hero.ecc-doc-off
+{
+    background: linear-gradient(135deg, #64748b 0%, #7c8aa0 100%);
+}
+
+.ecc-doc-kind
+{
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    opacity: 0.85;
+}
+
+.ecc-doc-no
+{
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    overflow-wrap: anywhere;
+}
+
+.ecc-doc-amount
+{
+    margin-top: 6px;
+    font-size: 26px;
+    font-weight: 800;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+}
+
+.ecc-doc-off .ecc-doc-amount
+{
+    text-decoration: line-through;
+}
+
+.ecc-doc-sub
+{
+    font-size: 12px;
+    opacity: 0.85;
+}
+
+.ecc-doc-facts
+{
+    display: flex;
+    flex-direction: column;
+}
+
+.ecc-doc-facts > div
+{
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 9px 2px;
+    border-bottom: 1px dashed #e2e8f0;
+}
+
+.ecc-doc-facts > div:last-child
+{
+    border-bottom: 0;
+}
+
+.ecc-doc-facts span
+{
+    flex: 0 0 auto;
+    color: #64748b;
+    font-size: 12.5px;
+}
+
+.ecc-doc-facts span i
+{
+    width: 18px;
+    color: #1e3a8a;
+    font-size: 12px;
+}
+
+.ecc-doc-facts b
+{
+    color: #0f172a;
+    font-size: 13px;
+    text-align: right;
+    overflow-wrap: anywhere;
+}
+
+.ecc-doc-facts b.ecc-bad
+{
+    color: #b4232c;
+}
+
+.ecc-doc-cancel
+{
+    display: flex;
+    gap: 8px;
+    padding: 10px 12px;
+    border: 1px solid #f3c2c5;
+    border-radius: 10px;
+    background: #fdf2f2;
+    color: #8f1d24;
+    font-size: 12.5px;
+    line-height: 1.45;
+}
+
+.ecc-doc-cancel b
+{
+    margin-right: 4px;
+}
+
+.ecc-doc-chip
+{
+    display: inline-block;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: #eef2ff;
+    color: #1e3a8a;
+    font-size: 11.5px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.ecc-table b.ecc-ok
+{
+    color: #047857;
+}

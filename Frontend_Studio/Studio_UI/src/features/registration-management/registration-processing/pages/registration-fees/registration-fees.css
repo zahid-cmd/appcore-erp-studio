@@ -1,0 +1,506 @@
+/* Registration Fees : the look of the payment pages (list, form
+   with the Payment Desk) */
+
+@import '../registration-payments/registration-payments.css';
+
+
+/* the pop-up of the reason : a small one */
+
+.hp-modal.rgf-small
+{
+    width: min(560px, 94vw);
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: calc(100vh - 80px);
+}
+
+/* (2026-11-24) the body only as tall as the reason box : no blank
+   space under it */
+.hp-modal.rgf-small .hp-modal-body
+{
+    flex: 0 0 auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    padding-bottom: 20px;
+}
+
+
+/* what an entry does, in lines */
+
+.rgf-notes
+{
+    margin: 4px 0 0;
+    padding-left: 18px;
+    color: #334155;
+    font-size: 13px;
+    line-height: 1.7;
+}
+
+
+/* =====================================================
+   Collection : the Registration pop-up of the Sales Invoice,
+   in the left section (2026-11-23). Two columns, no scrolling.
+   ===================================================== */
+
+.hp-split.rgf-wide
+{
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.rgf-reg
+{
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 12px 20px;
+}
+
+.rgf-col
+{
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+}
+
+.rgf-hint
+{
+    margin-top: -4px;
+    color: #64748b;
+    font-size: 11px;
+}
+
+/* Partial Payment : a switch row, as wide as the fields */
+
+.rgf-partial-btn
+{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    min-height: 46px;
+    padding: 6px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    background: #f8fafc;
+    color: #334155;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color .15s, background .15s;
+}
+
+.rgf-partial-text
+{
+    display: flex;
+    flex-direction: column;
+    line-height: 1.3;
+    min-width: 0;
+}
+
+.rgf-partial-text b
+{
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.rgf-partial-text small
+{
+    color: #64748b;
+    font-size: 11px;
+}
+
+.rgf-switch
+{
+    position: relative;
+    flex: 0 0 auto;
+    width: 40px;
+    height: 22px;
+    border-radius: 999px;
+    background: #cbd5e1;
+    transition: background .15s;
+}
+
+.rgf-switch i
+{
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, .35);
+    transition: left .15s;
+}
+
+.rgf-partial-btn:hover:not(:disabled)
+{
+    border-color: #1d4ed8;
+}
+
+.rgf-partial-btn.is-on
+{
+    border-color: #1d4ed8;
+    background: #eff6ff;
+    color: #1e3a8a;
+}
+
+.rgf-partial-btn.is-on .rgf-switch
+{
+    background: #1d4ed8;
+}
+
+.rgf-partial-btn.is-on .rgf-switch i
+{
+    left: 21px;
+}
+
+.rgf-partial-btn:disabled
+{
+    cursor: not-allowed;
+}
+
+.rgf-partial-btn:disabled:not(.is-on)
+{
+    opacity: 0.55;
+}
+
+.rgf-bar
+{
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 12px;
+    border: 1px solid #dbe3ef;
+    border-radius: 10px;
+    background: #f8fafc;
+}
+
+.rgf-bar-ends
+{
+    display: flex;
+    justify-content: space-between;
+    color: #64748b;
+    font-size: 11px;
+}
+
+.rgf-bar-ends b
+{
+    color: #0f172a;
+}
+
+.rgf-bar-empty
+{
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 34px;
+    color: #64748b;
+    font-size: 11.5px;
+}
+
+.rgf-range
+{
+    width: 100%;
+    height: 6px;
+    border-radius: 999px;
+    appearance: none;
+    -webkit-appearance: none;
+    background: linear-gradient(90deg, #1d4ed8 0, #1d4ed8 var(--rgf-fill, 0%), #dbe3ef var(--rgf-fill, 0%), #dbe3ef 100%);
+    outline: none;
+    cursor: pointer;
+}
+
+.rgf-range:disabled
+{
+    cursor: not-allowed;
+    opacity: 0.6;
+}
+
+.rgf-range::-webkit-slider-thumb
+{
+    -webkit-appearance: none;
+    width: 16px;
+    height: 16px;
+    border: 2px solid #ffffff;
+    border-radius: 50%;
+    background: #1d4ed8;
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.35);
+}
+
+.rgf-range::-moz-range-thumb
+{
+    width: 14px;
+    height: 14px;
+    border: 2px solid #ffffff;
+    border-radius: 50%;
+    background: #1d4ed8;
+}
+
+.rgf-total
+{
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 12px;
+    border-radius: 10px;
+    background: #eff6ff;
+    color: #1e3a8a;
+    font-size: 12px;
+}
+
+.rgf-total.rgf-total-due
+{
+    background: #fff7ed;
+    color: #9a3412;
+}
+
+
+/* the result, at the bottom of the section */
+
+.hp-split > .pf-card.rgf-card
+{
+    display: flex;
+    flex-direction: column;
+}
+
+.rgf-sum
+{
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 14px;
+    margin-top: auto;
+    padding-top: 14px;
+    border-top: 1px dashed #dbe3ef;
+}
+
+.rgf-sum-box
+{
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 12px 16px;
+    border: 1px solid #bfdbfe;
+    border-radius: 12px;
+    background: #eff6ff;
+    color: #1e3a8a;
+}
+
+.rgf-sum-box span
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .4px;
+    text-transform: uppercase;
+}
+
+.rgf-sum-box b
+{
+    font-size: 22px;
+    font-weight: 800;
+    line-height: 1.2;
+}
+
+.rgf-sum-box.rgf-sum-due
+{
+    border-color: #fed7aa;
+    background: #fff7ed;
+    color: #9a3412;
+}
+
+
+/* on top : the Partial Payment switch and the minimum .. maximum
+   bar, side by side, one fixed height */
+
+.rgf-top
+{
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: stretch;
+    gap: 12px 20px;
+}
+
+.rgf-top > .rgf-partial-btn,
+.rgf-top > .rgf-bar
+{
+    box-sizing: border-box;
+    height: 58px;
+    min-height: 58px;
+    border-radius: 10px;
+}
+
+.rgf-top > .rgf-bar
+{
+    justify-content: center;
+    gap: 8px;
+    padding: 8px 12px;
+}
+
+
+/* the notes under the switch and the bar */
+
+.rgf-top
+{
+    row-gap: 6px;
+}
+
+.rgf-top > .rgf-hint
+{
+    margin-top: 0;
+    min-height: 16px;
+}
+
+
+/* Received Before / Received Now : side by side */
+
+.rgf-pair
+{
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 10px;
+    align-items: start;
+}
+
+
+/* a row of two fields, the columns of the switch and the bar */
+
+.rgf-row
+{
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 12px 20px;
+}
+
+
+/* the rules of the tab : at the bottom of the right section */
+
+.rgf-rules
+{
+    flex: 0 0 auto;
+    margin-top: auto;
+    padding: 10px 14px 12px;
+    border: 1px solid #dbe3ef;
+    border-radius: 12px;
+    background: #f8fafc;
+}
+
+.rgf-rules-head
+{
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+    color: #0f2a44;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .4px;
+    text-transform: uppercase;
+}
+
+.rgf-rules-head i
+{
+    color: #1e3a8a;
+}
+
+.rgf-rules ul
+{
+    margin: 0;
+    padding-left: 18px;
+    color: #334155;
+    font-size: 12px;
+    line-height: 1.55;
+}
+
+
+/* the rules read as notes : bigger */
+
+.rgf-rules
+{
+    padding: 14px 18px 16px;
+    border-color: #fde68a;
+    background: #fffbeb;
+}
+
+.rgf-rules-head
+{
+    margin-bottom: 8px;
+    color: #92400e;
+    font-size: 14px;
+}
+
+.rgf-rules-head i
+{
+    color: #b45309;
+}
+
+.rgf-rules ul
+{
+    padding-left: 20px;
+    color: #1f2937;
+    font-size: 14.5px;
+    line-height: 1.7;
+}
+
+.rgf-rules li + li
+{
+    margin-top: 2px;
+}
+
+
+/* (2026-11-24) the summary line under the list : chips, not run-on
+   text */
+
+.pay-summary
+{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+    margin-top: 10px;
+    padding: 10px 14px;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    background: linear-gradient(180deg, #fbfcff 0%, #f5f8fd 100%);
+    font-size: 13px;
+}
+
+.pay-summary-item
+{
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+    padding: 4px 12px;
+    border: 1px solid #dbe4f3;
+    border-radius: 999px;
+    background: #ffffff;
+    white-space: nowrap;
+}
+
+.pay-summary-label
+{
+    color: #64748b;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.pay-summary-value
+{
+    color: #0f172a;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.pay-summary-note
+{
+    flex: 1 1 320px;
+    min-width: 0;
+    padding-left: 6px;
+    color: #475569;
+    font-size: 12.5px;
+    line-height: 1.45;
+}

@@ -7,6 +7,8 @@
 
     <app-page-header
 
+        art="bike"
+
         icon="fas fa-gift"
 
         [title]="pageTitle"
@@ -51,15 +53,19 @@
 
     <app-page-toolbar>
 
-        <app-control-tabs
-
+        <app-step-tabs
             pageToolbarLeft
+            [steps]="formSteps"
+            [current]="selectedTab"
+            (currentChange)="onTabChange($event)">
+        </app-step-tabs>
 
-            [tabs]="tabs"
-
-            [(selectedTab)]="selectedTab">
-
-        </app-control-tabs>
+        <app-step-nav
+            pageToolbarRight
+            [steps]="formSteps"
+            [current]="selectedTab"
+            (currentChange)="onTabChange($event)">
+        </app-step-nav>
 
     </app-page-toolbar>
 
@@ -69,421 +75,362 @@
          SECTION 03 : PAGE CANVAS
     ====================================================== -->
 
-    <app-page-canvas>
+    <app-page-canvas
+        [config]="formConfig">
 
-        <app-form-grid
-
+        <div
             canvasBody
-
-            [columns]="4">
-
-
-            <!-- =============================================
-                 SCHEME INFORMATION
-            ============================================== -->
-
-            <app-form-section
-
-                title="Scheme Information"
-
-                icon="fas fa-gift">
-
-
-                <app-textbox
-
-                    label="Scheme Code"
-
-                    placeholder="Auto generated"
-
-                    [(value)]="entity.SchemeCode"
-
-                    [readonly]="true"
-
-                    [required]="true">
-
-                </app-textbox>
-
-
-                <app-textbox
-
-                    label="Scheme Name"
-
-                    placeholder="e.g. Helmet with every bike"
-
-                    [(value)]="entity.SchemeName"
-
-                    [maxLength]="150"
-
-                    (valueChange)="onValueChange()"
-
-                    [disabled]="isViewMode"
-
-                    [required]="true">
-
-                </app-textbox>
-
-
-                <app-dropdown
-
-                    label="Accessory Type"
-
-                    [items]="kindItems"
-
-                    [(value)]="entity.SchemeKind"
-
-                    (valueChange)="onKindChange()"
-
-                    [disabled]="isViewMode"
-
-                    [required]="true">
-
-                </app-dropdown>
-
-
-                <app-dropdown
-
-                    label="Source"
-
-                    [items]="sourceItems"
-
-                    [(value)]="entity.SchemeSource"
-
-                    (valueChange)="onSourceChange()"
-
-                    [disabled]="isViewMode"
-
-                    [required]="true">
-
-                </app-dropdown>
-
-
-                <div class="bas-hint">
-
-                    <i class="fas fa-circle-info"></i>
-
-                    <span>{{ sourceHint }}</span>
-
-                </div>
-
-            </app-form-section>
-
-
-            <!-- =============================================
-                 BIKES : brand + models
-            ============================================== -->
-
-            <app-form-section
-
-                title="Bikes"
-
-                icon="fas fa-motorcycle">
-
-
-                <app-dropdown
-
-                    label="Brand"
-
-                    placeholder="Select brand"
-
-                    [items]="brandItems"
-
-                    [(value)]="entity.BrandManagementId"
-
-                    (valueChange)="onBrandChange()"
-
-                    [disabled]="isViewMode"
-
-                    [required]="true">
-
-                </app-dropdown>
-
-
-                @if (!isViewMode)
-                {
-                    <div class="bas-picker">
-
-                        @for (key of modelPickerKeys; track key)
-                        {
-                            <app-search-dropdown
-
-                                label="Bike Models"
-
+            class="ws-body appcore-scrollbar">
+
+            <!-- ================= LEFT : the fields ================= -->
+
+            <div class="ws-steps">
+
+                <div
+                    class="ws-step"
+                    [class.ws-step-off]="selectedTab !== 'general'">
+
+                    <section class="ws-card">
+
+                        <header class="ws-card-head">
+                            <i class="fas fa-gift"></i>
+                            <span>Scheme Information</span>
+                            <small>Free or promotional accessories given with a bike, all year or for a window</small>
+                        </header>
+
+                        <div class="ws-grid ws-cols-3">
+
+                            <app-textbox
+                                label="Scheme Code"
+                                placeholder="Auto generated"
+                                [(value)]="entity.SchemeCode"
+                                [readonly]="true"
+                                [required]="true">
+
+                            </app-textbox>
+
+                            <app-textbox
+                                label="Scheme Name"
+                                placeholder="e.g. Helmet with every bike"
+                                [(value)]="entity.SchemeName"
+                                [maxLength]="150"
+                                (valueChange)="onValueChange()"
+                                [disabled]="isViewMode"
+                                [required]="true">
+
+                            </app-textbox>
+
+                            <app-dropdown
+                                label="Accessory Type"
+                                [items]="kindItems"
+                                [(value)]="entity.SchemeKind"
+                                (valueChange)="onKindChange()"
+                                [disabled]="isViewMode"
+                                [required]="true">
+
+                            </app-dropdown>
+
+                            <app-dropdown
+                                label="Source"
+                                [items]="sourceItems"
+                                [(value)]="entity.SchemeSource"
+                                (valueChange)="onSourceChange()"
+                                [disabled]="isViewMode"
+                                [required]="true">
+
+                            </app-dropdown>
+
+                            <app-datepicker
+                                label="Valid From"
                                 [required]="true"
+                                [value]="validFromDate"
+                                (valueChange)="onValidFromChange($event)"
+                                [disabled]="isViewMode">
 
-                                [placeholder]="modelPlaceholder"
+                            </app-datepicker>
 
-                                [items]="modelPickItems"
-
-                                [value]="null"
-
-                                [disabled]="modelPickItems.length === 0"
-
-                                (valueChange)="onAddModel($event)">
-
-                            </app-search-dropdown>
-                        }
-
-                        <button
-
-                            type="button"
-
-                            class="bas-link"
-
-                            [disabled]="modelPickItems.length === 0"
-
-                            (click)="addAllModels()">
-
-                            Add all
-
-                        </button>
-
-                    </div>
-                }
-                @else
-                {
-                    <div class="bas-label">Bike Models</div>
-                }
-
-
-                <div class="bas-chips">
-
-                    @for (model of entity.Models; track model.BikeModelId)
-                    {
-                        <span class="bas-chip">
-
-                            {{ model.ModelName }}
-
-                            @if (!isViewMode)
+                            @if (isPromotional)
                             {
-                                <button
+                                <app-datepicker
+                                    label="Valid To"
+                                    [required]="true"
+                                    [value]="validToDate"
+                                    [minDate]="validFromDate"
+                                    (valueChange)="onValidToChange($event)"
+                                    [disabled]="isViewMode">
 
-                                    type="button"
+                                </app-datepicker>
+                            }
+                            @else
+                            {
+                                <app-textbox
+                                    label="Valid To"
+                                    [value]="'All year (no end date)'"
+                                    [readonly]="true">
 
-                                    title="Remove"
-
-                                    (click)="removeModel(model)">
-
-                                    <i class="fas fa-xmark"></i>
-
-                                </button>
+                                </app-textbox>
                             }
 
-                        </span>
-                    }
-                    @empty
-                    {
-                        <span class="bas-empty">No bike models yet</span>
-                    }
+                            <div class="bas-hint ws-full">
 
-                </div>
+                                <i class="fas fa-circle-info"></i>
 
-                <div class="bas-count">
-                    {{ entity.Models.length }} model{{ entity.Models.length === 1 ? '' : 's' }}
-                </div>
-
-            </app-form-section>
-
-
-            <!-- =============================================
-                 ACCESSORIES PER BIKE
-            ============================================== -->
-
-            <app-form-section
-
-                title="Accessories per Bike"
-
-                icon="fas fa-helmet-safety">
-
-
-                @if (!isViewMode)
-                {
-                    @for (key of accessoryPickerKeys; track key)
-                    {
-                        <app-search-dropdown
-
-                            label="Accessories"
-
-                            [required]="true"
-
-                            [placeholder]="accessoryPlaceholder"
-
-                            [items]="accessoryPickItems"
-
-                            [value]="null"
-
-                            [disabled]="accessoryPickItems.length === 0"
-
-                            (valueChange)="onAddAccessory($event)">
-
-                        </app-search-dropdown>
-                    }
-                }
-                @else
-                {
-                    <div class="bas-label">Accessories</div>
-                }
-
-
-                <div class="bas-items">
-
-                    @for (item of entity.Items; track item.AccessoryId)
-                    {
-                        <div class="bas-item">
-
-                            <div class="bas-item-text">
-
-                                <span class="bas-item-name">{{ item.AccessoryName }}</span>
-
-                                <span class="bas-item-code">{{ item.ProductCode }} · {{ item.AccessoryUse }}</span>
+                                <span>{{ sourceHint }}</span>
 
                             </div>
 
-                            <input
+                        </div>
 
-                                class="bas-qty"
+                    </section>
 
-                                inputmode="numeric"
+                    <section class="ws-card ws-notes">
 
-                                title="Quantity per bike"
+                        <header class="ws-card-head">
+                            <i class="fas fa-note-sticky"></i>
+                            <span>Remarks</span>
+                        </header>
 
-                                [value]="item.QuantityPerBike"
+                        <app-note-pad
+                            placeholder="Anything the team should know"
+                            note="Only for your team, never printed"
+                            [maxLength]="500"
+                            [(value)]="entity.Remarks"
+                            (valueChange)="onValueChange()"
+                            [disabled]="isViewMode">
+                        </app-note-pad>
 
+                    </section>
+
+                </div>
+
+                <div
+                    class="ws-step"
+                    [class.ws-step-off]="selectedTab !== 'items'">
+
+                    <section class="ws-card">
+
+                        <header class="ws-card-head">
+                            <i class="fas fa-motorcycle"></i>
+                            <span>Bikes</span>
+                            <small>The brand and the bike models it covers</small>
+                        </header>
+
+                        <div class="ws-grid ws-cols-3">
+
+                            <app-dropdown
+                                label="Brand"
+                                placeholder="Select brand"
+                                [items]="brandItems"
+                                [(value)]="entity.BrandManagementId"
+                                (valueChange)="onBrandChange()"
                                 [disabled]="isViewMode"
+                                [required]="true">
 
-                                (input)="onQuantityInput(item, $event)"
-
-                                (blur)="onQuantityBlur(item, $event)">
+                            </app-dropdown>
 
                             @if (!isViewMode)
                             {
-                                <button
+                                <div class="bas-picker">
 
-                                    type="button"
+                                    @for (key of modelPickerKeys; track key)
+                                    {
+                                        <app-search-dropdown
+                                            label="Bike Models"
+                                            [required]="true"
+                                            [placeholder]="modelPlaceholder"
+                                            [items]="modelPickItems"
+                                            [value]="null"
+                                            [disabled]="modelPickItems.length === 0"
+                                            (valueChange)="onAddModel($event)">
 
-                                    class="bas-remove"
+                                        </app-search-dropdown>
+                                    }
 
-                                    title="Remove"
+                                    <button
+                                        type="button"
+                                        class="bas-link"
+                                        [disabled]="modelPickItems.length === 0"
+                                        (click)="addAllModels()">
 
-                                    (click)="removeItem(item)">
+                                        Add all
+                                    </button>
 
-                                    <i class="fas fa-trash-can"></i>
+                                </div>
+                            }
+                            @else
+                            {
+                                <div class="bas-label">Bike Models</div>
+                            }
 
-                                </button>
+                            <div class="bas-chips ws-full">
+
+                                @for (model of entity.Models; track model.BikeModelId)
+                                {
+                                    <span class="bas-chip">
+
+                                        {{ model.ModelName }}
+
+                                        @if (!isViewMode)
+                                        {
+                                            <button
+                                                type="button"
+                                                title="Remove"
+                                                (click)="removeModel(model)">
+
+                                                <i class="fas fa-xmark"></i>
+
+                                            </button>
+                                        }
+
+                                    </span>
+                                }
+                                @empty
+                                {
+                                    <span class="bas-empty">No bike models yet</span>
+                                }
+
+                            </div>
+
+                            <div class="bas-count ws-full">
+                                {{ entity.Models.length }} model{{ entity.Models.length === 1 ? '' : 's' }}
+                            </div>
+
+                        </div>
+
+                    </section>
+
+                    <section class="ws-card">
+
+                        <header class="ws-card-head">
+                            <i class="fas fa-helmet-safety"></i>
+                            <span>Accessories per Bike</span>
+                            <small>What each bike gets with it</small>
+                        </header>
+
+                        <div class="ws-grid ws-cols-3">
+
+                            @if (!isViewMode)
+                            {
+                                @for (key of accessoryPickerKeys; track key)
+                                {
+                                    <app-search-dropdown
+                                        label="Accessories"
+                                        [required]="true"
+                                        [placeholder]="accessoryPlaceholder"
+                                        [items]="accessoryPickItems"
+                                        [value]="null"
+                                        [disabled]="accessoryPickItems.length === 0"
+                                        (valueChange)="onAddAccessory($event)">
+
+                                    </app-search-dropdown>
+                                }
+                            }
+                            @else
+                            {
+                                <div class="bas-label">Accessories</div>
+                            }
+
+                            <div class="bas-items ws-full">
+
+                                @for (item of entity.Items; track item.AccessoryId)
+                                {
+                                    <div class="bas-item">
+
+                                        <div class="bas-item-text">
+
+                                            <span class="bas-item-name">{{ item.AccessoryName }}</span>
+
+                                            <span class="bas-item-code">{{ item.ProductCode }} · {{ item.AccessoryUse }}</span>
+
+                                        </div>
+
+                                        <input
+                                            class="bas-qty"
+                                            inputmode="numeric"
+                                            title="Quantity per bike"
+                                            [value]="item.QuantityPerBike"
+                                            [disabled]="isViewMode"
+                                            (input)="onQuantityInput(item, $event)"
+                                            (blur)="onQuantityBlur(item, $event)">
+
+                                        @if (!isViewMode)
+                                        {
+                                            <button
+                                                type="button"
+                                                class="bas-remove"
+                                                title="Remove"
+                                                (click)="removeItem(item)">
+
+                                                <i class="fas fa-trash-can"></i>
+
+                                            </button>
+                                        }
+
+                                    </div>
+                                }
+                                @empty
+                                {
+                                    <span class="bas-empty">No accessories yet</span>
+                                }
+
+                            </div>
+
+                            <div class="bas-count ws-full">
+                                {{ entity.Items.length }} item{{ entity.Items.length === 1 ? '' : 's' }},
+                                {{ totalPieces }} piece{{ totalPieces === 1 ? '' : 's' }} per bike
+                            </div>
+
+                        </div>
+
+                    </section>
+
+                </div>
+
+            </div>
+
+            <!-- ================= RIGHT : the workspace ================= -->
+
+            <aside class="ws-panel">
+
+                <div class="ws-hero">
+
+                    <app-workspace-art theme="bike"></app-workspace-art>
+
+                    <div class="ws-identity">
+
+                        <b [class.ws-new]="!(entity.SchemeName)">{{ entity.SchemeName || 'New bike accessory scheme' }}</b>
+
+                        <div class="ws-chips">
+
+                            @if (entity.SchemeCode)
+                            {
+                                <span
+                                    class="ws-chip" data-tone="info">{{ entity.SchemeCode }}</span>
                             }
 
                         </div>
-                    }
-                    @empty
-                    {
-                        <span class="bas-empty">No accessories yet</span>
-                    }
 
-                </div>
+                    </div>
 
-                <div class="bas-count">
-                    {{ entity.Items.length }} item{{ entity.Items.length === 1 ? '' : 's' }},
-                    {{ totalPieces }} piece{{ totalPieces === 1 ? '' : 's' }} per bike
-                </div>
-
-            </app-form-section>
-
-
-            <!-- =============================================
-                 VALIDITY & STATUS
-            ============================================== -->
-
-            <app-form-section
-
-                title="Validity & Status"
-
-                icon="fas fa-calendar-days">
-
-
-                <app-datepicker
-
-                    label="Valid From"
-
-                    [required]="true"
-
-                    [value]="validFromDate"
-
-                    (valueChange)="onValidFromChange($event)"
-
-                    [disabled]="isViewMode">
-
-                </app-datepicker>
-
-
-                @if (isPromotional)
-                {
-                    <app-datepicker
-
-                        label="Valid To"
-
-                        [required]="true"
-
-                        [value]="validToDate"
-
-                        [minDate]="validFromDate"
-
-                        (valueChange)="onValidToChange($event)"
-
+                    <app-toggle-switch
+                        label="Status"
+                        onText="Active"
+                        offText="Inactive"
+                        [(value)]="entity.Status"
+                        (valueChange)="onValueChange()"
                         [disabled]="isViewMode">
+                    </app-toggle-switch>
 
-                    </app-datepicker>
-                }
-                @else
-                {
-                    <app-textbox
+                    <ul class="ws-uses">
+                        <li><i class="fas fa-motorcycle"></i><span>Offered on the bike sales invoice</span></li>
+                        <li><i class="fas fa-gift"></i><span>The accessories leave stock with the bike</span></li>
+                    </ul>
 
-                        label="Valid To"
+                </div>
 
-                        [value]="'All year (no end date)'"
+            </aside>
 
-                        [readonly]="true">
-
-                    </app-textbox>
-                }
-
-
-                <app-dropdown
-
-                    label="Status"
-
-                    [items]="statusItems"
-
-                    [(value)]="entity.Status"
-
-                    (valueChange)="onValueChange()"
-
-                    [disabled]="isViewMode"
-
-                    [required]="true">
-
-                </app-dropdown>
-
-
-                <app-textarea
-
-                    label="Remarks"
-
-                    placeholder="Enter remarks"
-
-                    [rows]="4"
-
-                    [(value)]="entity.Remarks"
-
-                    [maxLength]="1000"
-
-                    (valueChange)="onValueChange()"
-
-                    [disabled]="isViewMode">
-
-                </app-textarea>
-
-            </app-form-section>
-
-        </app-form-grid>
+        </div>
 
     </app-page-canvas>
 

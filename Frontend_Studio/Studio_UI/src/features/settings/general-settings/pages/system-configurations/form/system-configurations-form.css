@@ -1,15 +1,16 @@
-@import '../../../../../../shared/styles/app-form-page.css';
+@import '../../../../../../shared/styles/app-workspace-form.css';
 
 /* =====================================================
    SYSTEM CONFIGURATIONS FORM
 
-   Standard 4-section form page. Layout comes from the
-   shared form-page styles (app-form-grid / form-section).
+   Workspace layout (2026-11-21) : Where It Belongs |
+   What It Does, then the value | Rules; the switch's
+   status in the panel.
 ===================================================== */
 
-:host
+.sc-notes > app-note-pad
 {
-    display: block;
+    flex: 1 1 auto;
 }
 
 

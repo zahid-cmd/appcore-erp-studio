@@ -93,6 +93,59 @@ public class ReceiptVoucherPayments
 
 
     //===========================================================
+    // EMI settled at the sale (2026-11-22;
+    // SalesInvoices_EmiAtSale.sql)
+    //
+    // The EMI row of a Sales Invoice posts at the sale :
+    //   Dr EMI account (Amount + the customer's part, on top)
+    //   Cr EMI Charges (the customer's part; 2026-11-23 : no
+    //      longer EMI Charges Recovery)
+    //   Dr EMI Charges / Cr EMI account : EmiDeductionAmount
+    //      (card charge + interest : the bank's whole deduction)
+    //   Dr EmiClaimLedgerCode / Cr EMI Charges : the claim of the
+    //      EMI Reimbursement Scheme
+    // EmiDeductionAmount = 0 : an EMI receipt made before this
+    // (the charge is posted by EMI Reconciliation, as it was).
+    //===========================================================
+
+    // The customer's part of the card charge / of the interest
+    // (swiped on the card with the price)
+    public decimal CustomerChargeAmount { get; set; }
+
+    public decimal CustomerInterestAmount { get; set; }
+
+    // ERS-0001 ('' = no scheme)
+    public string EmiSchemeCode { get; set; } = string.Empty;
+
+    public decimal EmiClaimChargeAmount { get; set; }
+
+    public decimal EmiClaimInterestAmount { get; set; }
+
+    // The brand's EMI Claim Receivable (Brand Management)
+    public string EmiClaimLedgerCode { get; set; } = string.Empty;
+
+    public decimal EmiDeductionAmount { get; set; }
+
+    // The picked scheme's tenure (0 = all tenures / no scheme) and
+    // the interest of that tenure : the most that is claimed when
+    // the customer takes a longer tenure (2026-11-22)
+    public int EmiSchemeTenureMonths { get; set; }
+
+    public decimal EmiSchemeInterestAmount { get; set; }
+
+    // What the customer pays on top of the amount. EMI : the two
+    // parts above; MFS / POS : the whole charge when the customer
+    // bears it.
+    public decimal CustomerOnTop() =>
+        Mode == "EMI"
+            ? CustomerChargeAmount + CustomerInterestAmount
+            : (ChargeBorneBy == "Customer" ? ChargeAmount : 0);
+
+    public decimal EmiClaimAmount() =>
+        EmiClaimChargeAmount + EmiClaimInterestAmount;
+
+
+    //===========================================================
     // Check
     //===========================================================
 

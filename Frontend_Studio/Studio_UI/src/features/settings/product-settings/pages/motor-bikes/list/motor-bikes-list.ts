@@ -58,6 +58,12 @@ from '../../../models/motor-bikes.model';
 
 import
 {
+    colorShade
+}
+from '../../../models/color-shade';
+
+import
+{
     PagedResult
 }
 from '../../../../../../shared/paging/paged-result.model';
@@ -1136,6 +1142,27 @@ implements OnInit, OnDestroy
                         any[]
                 ): void =>
                 {
+                    // the shade of every colour (2026-11-22) : the
+                    // saved one, else from the name; a two-color =
+                    // its two halves. The rows already shown follow.
+                    this.colorShades.clear();
+
+                    for (const x of list ?? [])
+                    {
+                        this.colorShades.set(Number(x?.ColorManagementId ?? 0), this.shadeOf(x, list ?? []));
+                    }
+
+                    this.motorBikes =
+                        this.motorBikes.map(
+                            row =>
+                            ({
+                                ...row,
+                                ColorSwatch:
+                                    this.colorShades.get(Number(row.ColorManagementId ?? 0))
+                                    ||
+                                    row.ColorSwatch
+                            }));
+
                     this.colorFilterItems =
                     [
                         { label:'All Colors', value:null, swatch:'' },
@@ -1145,7 +1172,7 @@ implements OnInit, OnDestroy
                                 ({
                                     label:String(x?.ColorName ?? ''),
                                     value:Number(x?.ColorManagementId ?? 0),
-                                    swatch:this.cssColor(x?.ColorName)
+                                    swatch:this.colorShades.get(Number(x?.ColorManagementId ?? 0)) ?? ''
                                 })
                             )
                             .filter(x => x.value > 0)
@@ -1196,6 +1223,37 @@ implements OnInit, OnDestroy
         ];
     }
 
+
+    // Colour id -> its shade (filled with the colour filter)
+    private readonly colorShades =
+        new Map<number, string>();
+
+    private shadeOf
+    (
+        color:
+            any,
+        all:
+            any[]
+    ):
+        string
+    {
+        const first =
+            Number(color?.FirstColorId ?? 0);
+
+        const second =
+            Number(color?.SecondColorId ?? 0);
+
+        if (first <= 0 || second <= 0)
+        {
+            return colorShade(color);
+        }
+
+        const half =
+            (id:number):string =>
+                colorShade(all.find(x => Number(x?.ColorManagementId ?? 0) === id)) || 'transparent';
+
+        return `linear-gradient(90deg, ${half(first)} 50%, ${half(second)} 50%)`;
+    }
 
     // "Sky Blue" -> "skyblue" when the browser knows it, else ''
     private cssColor
@@ -1295,6 +1353,8 @@ implements OnInit, OnDestroy
                 motorBike.ColorName || '—',
 
             ColorSwatch:
+                this.colorShades.get(Number(motorBike.ColorManagementId ?? 0))
+                ||
                 this.cssColor(
                     motorBike.ColorName ?? ''
                 )

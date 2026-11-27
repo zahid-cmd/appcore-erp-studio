@@ -34,6 +34,7 @@ from '@angular/router';
 import { PageHeaderComponent } from '../../../../../../shared/components/layout/page-header/page-header';
 import { CommandCenterComponent } from '../../../../../../shared/components/utilities/command-center/command-center';
 import { DatepickerComponent } from '../../../../../../shared/components/controls/datepicker/datepicker';
+import { DropdownComponent } from '../../../../../../shared/components/controls/dropdown/dropdown';
 import { ToastComponent } from '../../../../../../shared/components/utilities/toast/toast';
 import { ToastService } from '../../../../../../shared/components/utilities/toast/toast.service';
 import { ConfirmDialogService } from '../../../../../../shared/components/utilities/confirm-dialog/confirm-dialog.service';
@@ -117,6 +118,7 @@ const fromDay =
         PageHeaderComponent,
         CommandCenterComponent,
         DatepickerComponent,
+        DropdownComponent,
         ToastComponent,
         ConfirmDialogComponent,
         ProgressDialogComponent
@@ -508,6 +510,68 @@ implements OnInit
             this.receiverName = '';
             this.receiverPhone = '';
         }
+
+        this.touch();
+    }
+
+    // Technician (2026-11-22) : the active employees of HR
+    // Management. The saved name stays on the list (an employee who
+    // left since). No employee yet : the name is typed.
+    get technicianItems():
+        { label: string; value: string }[]
+    {
+        const items =
+            (this.defaults?.Technicians ?? [])
+                .map(t => ({ label:t.Code ? `${t.Name} (${t.Code})` : t.Name, value:t.Name }));
+
+        const key = JSON.stringify(items) + '|' + this.technicianName;
+
+        if (key !== this.technicianKey)
+        {
+            this.technicianKey = key;
+
+            this.technicianCache =
+                this.technicianName && !items.some(x => x.value === this.technicianName)
+                    ? [{ label:this.technicianName, value:this.technicianName }, ...items]
+                    : items;
+        }
+
+        return this.technicianCache;
+    }
+
+    private technicianKey = '';
+
+    private technicianCache: { label: string; value: string }[] = [];
+
+    onTechnician(value: any):
+        void
+    {
+        if (this.isView)
+        {
+            return;
+        }
+
+        this.technicianName = String(value ?? '');
+        this.touch();
+    }
+
+    // Ready lines for the two notes of the PDI sheet (one click)
+    readonly noProblemsText =
+        'No Problems Found. Bike Ready For Delivery.';
+
+    readonly goodConditionText =
+        'All Found In Good Condition. PDI Completed Perfectly.';
+
+    fillNote(field: 'problemsFound' | 'pdiRemarks'):
+        void
+    {
+        if (this.isView)
+        {
+            return;
+        }
+
+        this[field] =
+            field === 'problemsFound' ? this.noProblemsText : this.goodConditionText;
 
         this.touch();
     }

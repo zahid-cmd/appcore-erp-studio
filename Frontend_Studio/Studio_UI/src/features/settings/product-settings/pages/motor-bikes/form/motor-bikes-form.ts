@@ -230,6 +230,12 @@ from '../../../models/motor-bikes.model';
 
 import
 {
+    colorShade
+}
+from '../../../models/color-shade';
+
+import
+{
     MotorBikesService
 }
 from '../../../services/motor-bikes.service';
@@ -1420,9 +1426,10 @@ implements OnInit, OnDestroy
                             Number(item.ColorManagementId),
 
                         // Swatch : the color name as a CSS color
-                        // ("Grey" -> grey); unknown names show none
+                        // ("Grey" -> grey); unknown names show none.
+                        // A two-color shows its two halves.
                         swatch:
-                            this.cssColor(item.ColorName)
+                            this.colorSwatch(item)
                     })
                 );
 
@@ -1563,6 +1570,40 @@ implements OnInit, OnDestroy
     //===========================================================
 
     // "Sky Blue" -> "skyblue" when the browser knows it, else ''
+    // Two-color (2026-11-21) : first colour left, second right
+    private colorSwatch
+    (
+        item:
+            any
+    ):
+        string
+    {
+        const first =
+            Number(item?.FirstColorId ?? item?.firstColorId ?? 0);
+
+        const second =
+            Number(item?.SecondColorId ?? item?.secondColorId ?? 0);
+
+        if
+        (
+            first <= 0
+            ||
+            second <= 0
+        )
+        {
+            return colorShade(item);
+        }
+
+        const css =
+            (id:number):string =>
+                colorShade(
+                    (this.colors as any[]).find(color => Number(color?.ColorManagementId ?? color?.colorManagementId) === id))
+                ||
+                'transparent';
+
+        return `linear-gradient(90deg, ${css(first)} 50%, ${css(second)} 50%)`;
+    }
+
     private cssColor
     (
         name:
@@ -2959,7 +3000,7 @@ implements OnInit, OnDestroy
             void this.router.navigate
             (
                 [
-                    '/inventory-management',
+                    '/sales-operations',
 
                     'product-setup',
 
@@ -2986,7 +3027,7 @@ implements OnInit, OnDestroy
                 void this.router.navigate
                 (
                     [
-                        '/inventory-management',
+                        '/sales-operations',
 
                         'product-setup',
 

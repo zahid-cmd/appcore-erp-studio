@@ -246,5 +246,10 @@ export interface PrintSourceDef<T = any>
     // flows paginate on landscape A4
     canRotate?: boolean;
 
+    // true : read only. The viewer shows the pages but has no Print,
+    // PDF or Excel button, and Ctrl+P / Ctrl+S and the browser's own
+    // print are blocked (Documents Portal, 2026-11-23)
+    viewOnly?: boolean;
+
     documents: PrintDocumentDef<T>[];
-}
+}

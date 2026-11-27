@@ -134,6 +134,17 @@
                         </div>
                     }
 
+                    <!-- the language the documents print this set in -->
+
+                    <app-toggle-switch
+                        label="Print Language"
+                        onText="Bangla"
+                        offText="English"
+                        [value]="entity.PrintLanguage !== 'En'"
+                        (valueChange)="onPrintLanguage($event)"
+                        [disabled]="isViewMode">
+                    </app-toggle-switch>
+
                     <app-textbox
                         label="Note (internal)"
                         placeholder="Optional : not printed"
@@ -158,6 +169,14 @@
                     <i class="fas fa-list-ol"></i>
                     <span>Terms</span>
                     <span class="tc-head-note">{{ filledLines.length }} line{{ filledLines.length === 1 ? '' : 's' }} · {{ banglaCount }} in Bangla</span>
+                    <button
+                        type="button"
+                        class="tc-btn tc-btn-ghost"
+                        title="See the terms as they print"
+                        (click)="openPreview()">
+                        <i class="fas fa-print"></i>
+                        Preview
+                    </button>
                     @if (!isViewMode)
                     {
                         <button
@@ -246,20 +265,25 @@
 
         </div>
 
-        <!-- =================================================
-             CANVAS FOOTER : print preview
-        ================================================== -->
+    </app-page-canvas>
 
-        <div
-            canvasFooter
-            class="tc-foot">
+    <!-- =====================================================
+         PRINT PREVIEW (pop-up)
+    ====================================================== -->
 
-            <div class="tc-foot-side">
+    <app-form-modal
+        [opened]="previewOpened"
+        title="Print Preview"
+        [subtitle]="previewSubtitle"
+        icon="fas fa-print"
+        width="720px"
+        [showSave]="false"
+        cancelText="Close"
+        (closed)="closePreview()">
 
-                <header class="tc-card-head">
-                    <i class="fas fa-print"></i>
-                    <span>Print Preview</span>
-                </header>
+        <div class="tc-pv">
+
+            <div class="tc-pv-bar">
 
                 <span class="tc-seg">
                     <button
@@ -272,12 +296,9 @@
                         (click)="setPreview(true)">বাংলা</button>
                 </span>
 
-                @if (previewBangla && banglaCount < filledLines.length)
-                {
-                    <p class="tc-note">
-                        {{ filledLines.length - banglaCount }} line(s) without Bangla print in English (shown in grey).
-                    </p>
-                }
+                <span class="tc-note">
+                    The documents print this set in <b>{{ entity.PrintLanguage === 'En' ? 'English' : 'Bangla' }}</b> (Print Language).
+                </span>
 
             </div>
 
@@ -298,14 +319,21 @@
                 }
                 @else
                 {
-                    <p class="tc-muted">The lines appear here as they will print.</p>
+                    <p class="tc-muted">No lines yet.</p>
                 }
 
             </div>
 
+            @if (previewBangla && banglaCount < filledLines.length)
+            {
+                <p class="tc-note">
+                    {{ filledLines.length - banglaCount }} line(s) without Bangla print in English (shown in grey).
+                </p>
+            }
+
         </div>
 
-    </app-page-canvas>
+    </app-form-modal>
 
     <app-toast></app-toast>
     <app-confirm-dialog></app-confirm-dialog>

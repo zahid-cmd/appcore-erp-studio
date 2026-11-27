@@ -8,8 +8,123 @@
     flex: 1 1 auto;
 }
 
+/* Two-colour : the live palette beside the Color Name (2026-11-21).
+   A small chip (first colour left, second right) and the two names,
+   in a box that looks and lines up like a read-only textbox. */
+.cm-palette
+{
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.cm-palette > label
+{
+    margin-bottom: 10px;
+    color: #334155;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.3;
+    user-select: none;
+}
+
+.cm-palette-box
+{
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: 36px;
+    padding: 0 12px;
+    box-sizing: border-box;
+    border: 1px solid #d9e5f2;
+    border-radius: 12px;
+    background: #f8fafc;
+    overflow: hidden;
+}
+
+.cm-palette-chip
+{
+    flex: 0 0 auto;
+    width: 56px;
+    height: 18px;
+    border: 1px solid rgba(15, 23, 42, .18);
+    border-radius: 999px;
+    box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .55);
+}
+
+.cm-palette-text
+{
+    min-width: 0;
+    color: #64748b;
+    font-size: 14px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
 /* photo / logo beside the remarks */
 .pf-photo
 {
     align-items: stretch;
+}
+
+/* Shade of a single colour (2026-11-22) : the chip is the
+   colour picker */
+.cm-shade
+{
+    position: relative;
+    cursor: pointer;
+    overflow: hidden;
+}
+
+.cm-shade-locked
+{
+    cursor: default;
+}
+
+/* none yet : a light checker, so it reads as empty */
+.cm-shade-none
+{
+    background:
+        repeating-conic-gradient(#e2e8f0 0% 25%, #ffffff 0% 50%) 50% / 12px 12px;
+}
+
+.cm-shade-input
+{
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    opacity: 0;
+    cursor: inherit;
+}
+
+.cm-shade-hint
+{
+    color: #94a3b8;
+    font-weight: 500;
+}
+
+.cm-shade-clear
+{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 26px;
+    height: 26px;
+    margin-left: auto;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #64748b;
+    cursor: pointer;
+}
+
+.cm-shade-clear:hover
+{
+    border-color: #fecaca;
+    color: #be123c;
 }

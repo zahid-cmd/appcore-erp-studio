@@ -76,6 +76,7 @@
                         <header class="ws-card-head">
                             <i class="fas fa-copyright"></i>
                             <span>Brand</span>
+                            <small>{{ forBikes ? 'Used by bikes, parts and accessories' : 'Used by parts and accessories only' }}</small>
                         </header>
 
                         <div class="ws-grid ws-cols-2">
@@ -96,6 +97,11 @@
                                 [required]="true">
                             </app-textbox>
 
+                            <!-- a parts & accessories brand has no maker's name and no bike supplier -->
+
+                            @if (forBikes)
+                            {
+
                             <app-textbox
                                 label="Maker's Name"
                                 placeholder="e.g. Yadea Technology Group Co., Ltd."
@@ -107,6 +113,18 @@
                                 [required]="true">
                             </app-textbox>
 
+                            <!-- 2026-11-23 : printed on our Mushak 6.3 for this
+                                 brand's models that have no HS code -->
+                            <app-textbox
+                                label="HS Code (Mushak 6.3)"
+                                placeholder="e.g. 8711.20.00 (optional)"
+                                textCase="none"
+                                [value]="entity.HsCode ?? ''"
+                                [maxLength]="20"
+                                (valueChange)="entity.HsCode = '' + $event; onValueChange()"
+                                [disabled]="isViewMode">
+                            </app-textbox>
+
                             <app-search-dropdown
                                 label="Motor Bikes Supplier"
                                 placeholder="Optional"
@@ -115,6 +133,8 @@
                                 (valueChange)="onSupplierChange($event)"
                                 [disabled]="isViewMode || isSaving">
                             </app-search-dropdown>
+
+                            }
 
                         </div>
 
@@ -167,6 +187,11 @@
                     </div>
 
                 </div>
+
+                <!-- the two ledgers are made for a motor bike brand only -->
+
+                @if (forBikes)
+                {
 
                 <div
                     class="ws-step"
@@ -224,6 +249,8 @@
 
                 </div>
 
+                }
+
             </div>
 
             <!-- ================= RIGHT : the workspace ================= -->
@@ -247,6 +274,10 @@
                                 data-tone="info">{{ entity.BrandCode }}</span>
                             }
 
+                            <span
+                                class="ws-chip"
+                                [attr.data-tone]="forBikes ? 'ok' : null">{{ kindLabel }}</span>
+
                         </div>
 
                     </div>
@@ -263,7 +294,14 @@
                     <ul class="ws-uses">
                         <li><i class="fas fa-layer-group"></i><span>Product categories are made per brand</span></li>
                         <li><i class="fas fa-globe"></i><span>The logo shows on the website and documents</span></li>
-                        <li><i class="fas fa-book"></i><span>Offer and EMI claim ledgers are kept per brand</span></li>
+                        @if (forBikes)
+                        {
+                            <li><i class="fas fa-book"></i><span>Offer and EMI claim ledgers are kept per brand</span></li>
+                        }
+                        @else
+                        {
+                            <li><i class="fas fa-ban"></i><span>Never offered where a motor bike is picked; no ledgers</span></li>
+                        }
                     </ul>
 
                 </div>

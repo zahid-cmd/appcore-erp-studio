@@ -30,6 +30,19 @@ export interface ModelOnboardingColor
     ColorManagementId: number;
 
     ColorName: string;
+
+    // Two-color : its two single colours ('' = a single colour)
+    FirstColorName?: string;
+
+    SecondColorName?: string;
+
+    // Shade (2026-11-22) : "#RRGGBB" of the colour, and of the two
+    // single colours of a two-color ('' = none saved)
+    ColorHex?: string;
+
+    FirstColorHex?: string;
+
+    SecondColorHex?: string;
 }
 
 

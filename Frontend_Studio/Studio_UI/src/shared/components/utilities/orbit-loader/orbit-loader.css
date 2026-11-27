@@ -78,6 +78,9 @@
 
     height: 72px;
 
+    /* (the ring's own 132px basis made this ring an oval) */
+    flex-basis: 72px;
+
     border-width: 4px;
 }
 
@@ -134,6 +137,9 @@
     width: 180px;
 
     height: 180px;
+
+    /* (the ring's own 132px basis made this ring an oval) */
+    flex-basis: 180px;
 }
 
 .orbit-loader.large .orbit-center

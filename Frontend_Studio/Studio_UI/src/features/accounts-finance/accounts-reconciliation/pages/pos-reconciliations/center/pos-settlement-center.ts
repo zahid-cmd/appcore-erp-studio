@@ -605,6 +605,11 @@ implements OnInit
                             null;
                     }
 
+                    if (this.autoPick())
+                    {
+                        this.buildFilters();
+                    }
+
                     this.cdr.detectChanges();
                 },
 
@@ -663,6 +668,8 @@ implements OnInit
                         this.selected
                             .map(line => ({ ...line, txn:byId.get(line.txn.PaymentId) as CenterTxn }))
                             .filter(line => !!line.txn && this.fits(line.txn));
+
+                    this.autoPick();
 
                     this.buildFilters();
 
@@ -795,6 +802,47 @@ implements OnInit
                         label:bank.BankLedgerName,
                         value:bank.BankLedgerCode
                     }));
+    }
+
+    // Settles Into : picked by itself when every pending receipt is of
+    // the same one (2026-11-23). Left empty when the receipts are
+    // of more than one : the user picks.
+    private autoPick():
+        boolean
+    {
+        if
+        (
+            !this.settle
+            ||
+            this.bankCode
+            ||
+            this.selected.length > 0
+            ||
+            this.bankItems.length === 0
+        )
+        {
+            return false;
+        }
+
+        const codes =
+            [...new Set(
+                this.txns
+                    .filter(txn => txn.Status === 'Pending' && !!txn.BankLedgerCode)
+                    .map(txn => txn.BankLedgerCode))]
+                .filter(code => this.bankItems.some(item => item.value === code));
+
+        if
+        (
+            codes.length !== 1
+        )
+        {
+            return false;
+        }
+
+        this.bankCode =
+            codes[0];
+
+        return true;
     }
 
     get bank():

@@ -102,6 +102,7 @@ public class BikeModelsRepository : IBikeModelsRepository
                 Description = x.Description,
                 DisplayOrder = x.DisplayOrder,
                 Remarks = x.Remarks,
+                HsCode = x.HsCode,
                 Status = x.Status,
                 IsDeleted = x.IsDeleted,
                 DeletedBy = x.DeletedBy,
@@ -344,7 +345,7 @@ public class BikeModelsRepository : IBikeModelsRepository
         List<BikeModelBrandOptionDto> brands =
             await _context.Set<BrandManagementEntity>()
                 .AsNoTracking()
-                .Where(x => !x.IsDeleted && x.Status)
+                .Where(x => !x.IsDeleted && x.Status && x.BrandKind != AppCore.Domain.Entities.Settings.ProductSettings.BrandKinds.PartsAccessories)
                 .OrderBy(x => x.BrandName)
                 .Select(
                     x =>
@@ -431,6 +432,12 @@ public class BikeModelsRepository : IBikeModelsRepository
         if (!brand.Status && brandId != currentBrandId)
         {
             throw new InvalidOperationException($"Brand '{brand.BrandName}' is inactive.");
+        }
+
+        // never a Parts & Accessories brand (owner's rule 2026-11-21)
+        if (brand.BrandKind == AppCore.Domain.Entities.Settings.ProductSettings.BrandKinds.PartsAccessories)
+        {
+            throw new InvalidOperationException($"Brand '{brand.BrandName}' is a Parts & Accessories brand. Pick a Motor Bike brand.");
         }
 
         string name =
@@ -566,6 +573,7 @@ public class BikeModelsRepository : IBikeModelsRepository
                 Description = input.Description,
                 DisplayOrder = input.DisplayOrder,
                 Remarks = input.Remarks,
+                HsCode = AppCore.Domain.Common.HsCodes.Clean(dto.HsCode),
                 Status = dto.Status,
                 IsDeleted = false,
                 CreatedBy = userId,
@@ -613,6 +621,7 @@ public class BikeModelsRepository : IBikeModelsRepository
         entity.Description = input.Description;
         entity.DisplayOrder = input.DisplayOrder;
         entity.Remarks = input.Remarks;
+        entity.HsCode = AppCore.Domain.Common.HsCodes.Clean(dto.HsCode);
         entity.Status = dto.Status;
         entity.ModifiedBy = userId;
         entity.ModifiedDate = DateTime.UtcNow;

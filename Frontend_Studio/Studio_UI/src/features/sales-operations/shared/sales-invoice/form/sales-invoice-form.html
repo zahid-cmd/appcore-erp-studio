@@ -468,7 +468,7 @@
 
                             <i class="fa-regular fa-file-lines"></i>
 
-                            <span>{{ isQuotation ? 'Quotation Information' : 'Invoice Information' }}</span>
+                            <span>{{ isQuotation ? 'Quotation' : 'Invoice' }}</span>
 
                             <!-- MB : Individual (value Regular, one chassis) / Corporate
                                  (several; switch 0073 and its dates) -->
@@ -546,40 +546,78 @@
 
                         </div>
 
-                        <!-- EMI : the EMI account the balance goes through -->
+                        <!-- EMI : the EMI type (the account is chosen on Checkout) -->
                         @if (paymentTerm === 'EMI' && isEditable)
                         {
                             <div class="si-emi-pick">
 
                                 <i class="fas fa-credit-card"></i>
 
-                                <app-search-dropdown
+                                <app-dropdown
 
                                     class="si-emi-account"
 
-                                    [placeholder]="emiPlaceholder"
+                                    [items]="emiTypeItems"
 
-                                    [items]="emiItems"
+                                    [value]="emiType"
 
-                                    [value]="emiAccountCode || null"
+                                    (valueChange)="onEmiTypeChange($event)">
 
-                                    [required]="true"
+                                </app-dropdown>
 
-                                    (valueChange)="onEmiAccountChange($event)">
+                                <!-- In-House EMI : the EMI plan and the months -->
+                                @if (isInHouse)
+                                {
+                                    <!-- EMI Terms (pop-up) : the plan, the months,
+                                         the down payment, the instalment and the
+                                         schedule, settled with the customer -->
+                                    <button
+                                        type="button"
+                                        class="si-emi-terms"
+                                        [class.si-emi-terms-empty]="!emiPlan"
+                                        [disabled]="lines.length === 0"
+                                        [title]="lines.length === 0 ? 'Add the product first' : 'EMI Terms : plan, months, down payment, instalment and schedule'"
+                                        (click)="openEmiTerms()">
+                                        <i class="fas fa-calculator"></i>
+                                        {{ emiTermsLabel }}
+                                    </button>
+                                }
 
-                                </app-search-dropdown>
+                                <!-- the hint sits beside the type : one row,
+                                     so the cards below keep their room -->
+                                @if (headHint)
+                                {
+                                    <span
+                                        class="si-emi-hint"
+                                        [class.si-emi-hint-bad]="headHintBad"
+                                        [title]="headHint">
+                                        {{ headHint }}
+                                    </span>
+                                }
 
                             </div>
                         }
 
                         <!-- One line : the sale type or the term (a problem first) -->
-                        @if (headHint)
+                        @if (headHint && !(paymentTerm === 'EMI' && isEditable))
                         {
                             <div class="si-sale-hint" [class.si-sale-hint-bad]="headHintBad">
 
                                 <i [class]="headHintBad ? 'fas fa-circle-exclamation' : 'fas fa-circle-info'"></i>
 
                                 {{ headHint }}
+
+                                @if (paymentTerm === 'Credit' && isEditable && !creditBlockText)
+                                {
+                                    <button
+                                        type="button"
+                                        class="si-credit-link"
+                                        title="Credit Sale : the limit, what is available, the credit on this invoice"
+                                        (click)="openCredit()">
+                                        <i class="fas fa-pen"></i>
+                                        Credit
+                                    </button>
+                                }
 
                             </div>
                         }
@@ -1295,7 +1333,7 @@
 
                                 <i [class]="'fa-solid ' + page.icon"></i>
 
-                                <span>Add Motor Bike</span>
+                                <span>Motor Bike</span>
 
                                 <!-- Single click on a line : read only view -->
                                 @if (bikeViewOnly)
@@ -1330,30 +1368,10 @@
 
                                         Booking
 
-                                    </button>
-                                }
-
-                                <!-- Registration (same modal as the Summary's
-                                     Add) : after a bike is on the invoice -->
-                                @if (isEditable && canTakeRegistration)
-                                {
-                                    <button
-
-                                        type="button"
-
-                                        class="si-shelf si-reg-head"
-
-                                        [class.is-set]="registrationSent"
-
-                                        [disabled]="registrationBikes.length === 0"
-
-                                        [title]="registrationBikes.length === 0 ? 'Add the motor bike (chassis) first' : registrationSent ? 'Registration : ' + registrationText + ' (change it)' : 'Add the registration (Registration Configuration)'"
-
-                                        (click)="openRegistration()">
-
-                                        <i [class]="registrationSent ? 'fas fa-circle-check' : 'fas fa-id-card'"></i>
-
-                                        Registration
+                                        @if (!bookingId && openBookingCount > 0)
+                                        {
+                                            <b class="si-book-count">{{ openBookingCount }}</b>
+                                        }
 
                                     </button>
                                 }
@@ -1384,11 +1402,9 @@
 
                                     class="si-add-clear"
 
-                                    title="Clear the model, colour and chassis"
+                                    title="Clear the bike section : the model, colour, chassis and the bikes on the invoice"
 
-                                    [disabled]="!hasCustomer"
-
-                                    (click)="clearBikeEntry()">
+                                    (click)="clearBikes()">
 
                                     <i class="fas fa-eraser"></i>
 
@@ -1687,9 +1703,14 @@
 
                                             <i [class]="bookingId ? 'fas fa-circle-check' : 'fas fa-calendar-check'"></i>
 
-                                            Booking
+                                        Booking
 
-                                        </button>
+                                        @if (!bookingId && openBookingCount > 0)
+                                        {
+                                            <b class="si-book-count">{{ openBookingCount }}</b>
+                                        }
+
+                                    </button>
                                     }
 
                                     <!-- MB quotation : name the exact bikes -->
@@ -2030,6 +2051,32 @@
                                 }
 
                             </span>
+
+                            <!-- Registration (2026-11-23 : moved here from the Motor
+                                 Bike header; same modal as the Summary's
+                                 Add) : after a bike is on the invoice -->
+                            @if (isEditable && isBikes && canTakeRegistration)
+                            {
+                                <button
+
+                                    type="button"
+
+                                    class="si-shelf si-reg-head si-reg-items"
+
+                                    [class.is-set]="registrationSent"
+
+                                    [disabled]="registrationBikes.length === 0"
+
+                                    [title]="registrationBikes.length === 0 ? 'Add the motor bike (chassis) first' : registrationSent ? 'Registration : ' + registrationText + ' (change it)' : 'Add the registration (Registration Configuration)'"
+
+                                    (click)="openRegistration()">
+
+                                    <i [class]="registrationSent ? 'fas fa-circle-check' : 'fas fa-id-card'"></i>
+
+                                    Registration
+
+                                </button>
+                            }
 
                             @if (quoteBusy || quoteDirty)
                             {
@@ -2539,6 +2586,16 @@
 
                                 <span>{{ canGiveSpecial ? 'Special Discount & Narration' : 'Narration' }}</span>
 
+                                <!-- the Terms & Conditions this document prints -->
+                                <app-document-terms
+                                    #documentTerms
+                                    class="si-doc-terms"
+                                    [operation]="termsOperation"
+                                    [publicId]="termsPublicId"
+                                    [readonly]="isReadonly"
+                                    (changed)="onTermsChanged()">
+                                </app-document-terms>
+
                             </div>
 
                             <div class="si-fields">
@@ -2940,14 +2997,32 @@
 
                                 </div>
 
-                                @for (row of payments; track $index)
+
+                                @if (creditOnInvoice > 0)
                                 {
-                                    <div class="si-sum-row si-sum-pay">
+                                    <div class="si-sum-row si-sum-credit">
+                                        <span>Credit (on this invoice)</span>
+                                        <b>{{ money(creditOnInvoice) }}</b>
+                                    </div>
 
-                                        <span>{{ row.Mode }} · {{ row.LedgerName }}</span>
+                                    <div class="si-sum-row si-sum-collect" [class.si-sum-collect-open]="collectNow > 0">
+                                        <span>To collect now (Checkout)</span>
+                                        <b>{{ money(collectNow) }}</b>
+                                    </div>
+                                }
 
-                                        <b>{{ money(row.Amount) }}</b>
+                                <!-- In-House EMI : the financed amount is not
+                                     asked on Checkout -->
+                                @if (emiFinancedOnInvoice > 0)
+                                {
+                                    <div class="si-sum-row si-sum-credit">
+                                        <span>Financed (In-House EMI)</span>
+                                        <b>{{ money(emiFinancedOnInvoice) }}</b>
+                                    </div>
 
+                                    <div class="si-sum-row si-sum-collect" [class.si-sum-collect-open]="collectNow > 0">
+                                        <span>Down payment to collect (Checkout)</span>
+                                        <b>{{ money(collectNow) }}</b>
                                     </div>
                                 }
 
@@ -2957,11 +3032,23 @@
 
                                     [class.si-sum-due-open]="figures.Due > 0">
 
-                                    <span>Balance {{ figures.Due > 0 ? '(credit)' : '' }}</span>
+                                    <span>Balance {{ !(figures.Due > 0) ? '' : emiFinancedOnInvoice > 0 ? (collectNow > 0 ? '(financed + down payment)' : '(financed)') : '(credit)' }}</span>
 
                                     <b>{{ money(figures.Due) }}</b>
 
                                 </div>
+
+                                <!-- In-House EMI : what the instalments come to
+                                     (information only : the interest is not on
+                                     the invoice) -->
+                                @if (emiSummaryNote)
+                                {
+                                    <div class="si-sum-emi-note">
+                                        <i class="fas fa-calculator"></i>
+                                        {{ emiSummaryNote }}
+                                    </div>
+                                }
+
                                 }
 
                                 <!-- Outside the invoice : charges the customer pays on
@@ -2971,15 +3058,49 @@
                                 {
                                     <div
 
-                                        class="si-sum-row si-sum-extra"
+                                        class="si-sum-row si-sum-extra">
 
-                                        title="Paid on top by the customer; not part of the invoice. The receipt posts it to the charges recovery ledger.">
+                                        <span class="si-chg-label">
 
-                                        <span>Charges paid by customer (on top)</span>
+                                            Charges paid by customer (on top)
+
+                                            <!-- which payment carries how much : on hover / focus -->
+                                            <span class="si-chg-info" tabindex="0">
+
+                                                <i class="fas fa-circle-info"></i>
+
+                                                <span class="si-chg-tip">
+
+                                                    <strong>Paid on top by the customer</strong>
+
+                                                    @for (c of customerCharges; track $index)
+                                                    {
+                                                        <span class="si-chg-line">
+
+                                                            <span>{{ c.Mode }} · {{ c.LedgerName }}</span>
+
+                                                            <b>{{ money(onTop(c)) }}</b>
+
+                                                        </span>
+                                                    }
+
+                                                    <small>Not part of the invoice; the receipt posts it to the charges recovery ledger.</small>
+
+                                                </span>
+
+                                            </span>
+
+                                        </span>
 
                                         <b>{{ money(customerChargeTotal) }}</b>
 
                                     </div>
+                                }
+
+                                <!-- EMI : the reimbursement scheme of the sale -->
+                                @if (emiSchemeNote)
+                                {
+                                    <div class="si-sum-vat si-sum-emi"><i class="fas fa-hand-holding-dollar"></i> EMI : {{ emiSchemeNote }}</div>
                                 }
 
                                 @if (figures.VatInside > 0)
@@ -3023,7 +3144,7 @@
 
     @if (bookingPickerOpen)
     {
-        <div class="si-modal-backdrop">
+        <div class="si-modal-backdrop si-book-backdrop">
 
             <div
 
@@ -3047,7 +3168,7 @@
 
                         <strong id="si-book-title">Bookings of {{ customer?.DisplayName || customer?.Name }}</strong>
 
-                        <span>Open bookings · the advance is taken as paid; posting the invoice converts the booking</span>
+                        <span>Tick the bookings to use on this invoice, or skip</span>
 
                     </div>
 
@@ -3089,15 +3210,20 @@
 
                                 class="si-book-row"
 
-                                [class.is-set]="b.BookingId === bookingId"
+                                [class.is-set]="isBookingTicked(b)"
 
-                                (click)="pickBooking(b)">
+                                (click)="toggleBooking(b)">
+
+                                <i
+                                    class="si-book-tick"
+                                    [class]="isBookingTicked(b) ? 'si-book-tick fas fa-square-check' : 'si-book-tick fa-regular fa-square'">
+                                </i>
 
                                 <span class="si-book-main">
 
                                     <b>{{ b.BookingNo }}</b>
 
-                                    <span>{{ b.ModelName }}</span>
+                                    <span>{{ b.ModelName || 'No model booked' }}</span>
 
                                 </span>
 
@@ -3168,7 +3294,23 @@
 
                         <i class="fas fa-xmark"></i>
 
-                        Close
+                        {{ bookingId ? 'Close' : 'Skip' }}
+
+                    </button>
+
+                    <button
+
+                        type="button"
+
+                        class="si-btn si-btn-primary si-book-use"
+
+                        [disabled]="bookingTicked.length === 0 || bookingLoading"
+
+                        (click)="useTickedBookings()">
+
+                        <i class="fas fa-check"></i>
+
+                        Use selected{{ bookingTicked.length ? ' (' + bookingTicked.length + ') · ' + money(bookingTickedTotal) : '' }}
 
                     </button>
 
@@ -3281,7 +3423,7 @@
 
                             <app-textbox
 
-                                [class.si-input-bad]="!!regDraftIssue && regDraftAmount > 0"
+                                [class.si-input-bad]="!!regDraftIssue && regDraftAmount > 0 && !(regDraftPartialOn && regDraftAmount >= (regOption?.Minimum ?? 0) && regDraftAmount <= (regOption?.Maximum ?? 0))"
 
                                 inputMode="decimal"
 
@@ -3298,6 +3440,71 @@
                                 (enterPressed)="applyRegistration()">
 
                             </app-textbox>
+
+                        </div>
+
+                        <!-- Partial Payment (owner 2026-11-23) : less
+                             than the minimum; the due is collected on
+                             Registration Fees -->
+                        <div class="si-reg-field si-reg-partial">
+
+                            <button
+
+                                type="button"
+
+                                class="si-reg-partial-btn"
+
+                                [class.is-on]="regDraftPartialOn"
+
+                                [disabled]="!regOption?.HasRates || regPartialClosed"
+
+                                title="Receive a part of the registration fees now; the rest is collected on Registration Fees"
+
+                                (click)="toggleRegPartial()">
+
+                                <span class="si-reg-partial-text">
+
+                                    <b>Partial Payment</b>
+
+                                    <small>{{ regPartialClosed ? 'Not allowed on a credit sale : the fees are in full' : regDraftPartialOn ? 'On : the fees are received in parts' : 'Off : the fees are received in full' }}</small>
+
+                                </span>
+
+                                <span class="si-reg-switch" aria-hidden="true"><i></i></span>
+
+                            </button>
+
+                            <!-- always shown (one height for both states) :
+                                 open only with Partial Payment on -->
+                                <label>Received now per chassis (Tk)</label>
+
+                                <app-textbox
+
+                                    [disabled]="!regDraftPartialOn"
+
+                                    [class.si-input-bad]="!!regDraftIssue && regDraftPartial > 0"
+
+                                    inputMode="decimal"
+
+                                    textCase="none"
+
+                                    [placeholder]="'Less than ' + money(regOption?.Minimum ?? 0)"
+
+                                    [value]="regDraftPartialText"
+
+                                    (valueChange)="onRegPartialChange($event)"
+
+                                    (enterPressed)="applyRegistration()">
+
+                                </app-textbox>
+
+                                <div class="si-reg-due">
+
+                                    <span>Due per chassis</span>
+
+                                    <b>{{ money(regDraftDue) }}</b>
+
+                                </div>
 
                         </div>
 
@@ -3342,7 +3549,7 @@
 
                                     <i class="fas fa-circle-info"></i>
 
-                                    {{ regOption ? 'No fee / cost in force today for this type (Registration Configuration).' : 'Choose a registration type.' }}
+                                    {{ regOption ? 'This type needs a Registration Fee and a Registration Cost, both with Effective From on or before the invoice date (Registration Configuration).' : 'Choose a registration type.' }}
 
                                 </div>
                             }
@@ -3353,7 +3560,15 @@
 
                             <span>Registration line</span>
 
-                            <b>{{ money(regDraftAmount) }} x {{ regDraftCount }} = {{ money(regDraftTotal) }}</b>
+                            <b>{{ money(regDraftCharged) }} x {{ regDraftCount }} = {{ money(regDraftTotal) }}</b>
+
+                        </div>
+
+                        <div class="si-reg-total si-reg-total-due">
+
+                            <span>Due (Registration Fees)</span>
+
+                            <b>{{ money(regDraftDue) }} x {{ regDraftCount }} = {{ money(regDraftDue * regDraftCount) }}</b>
 
                         </div>
 
@@ -3481,13 +3696,201 @@
     }
 
 
+    <!-- ======================================================
+         Credit Sale : the customer's credit limit, what is used
+         and available, the credit on this invoice
+    ====================================================== -->
+    @if (creditOpen && customer)
+    {
+        <div class="si-modal-backdrop">
+
+            <div
+                class="si-modal si-reg-modal"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="si-credit-title">
+
+                <div class="si-modal-head">
+
+                    <span class="si-modal-icon">
+                        <i class="fas fa-hand-holding-dollar"></i>
+                    </span>
+
+                    <div class="si-modal-title">
+                        <strong id="si-credit-title">Credit Sale</strong>
+                        <span>{{ customer.DisplayName }} · the credit limit, what is used, the credit on this invoice</span>
+                    </div>
+
+                    <button
+                        type="button"
+                        class="si-modal-x"
+                        title="Close"
+                        aria-label="Close"
+                        (click)="closeCredit()">
+                        <i class="fas fa-xmark"></i>
+                    </button>
+
+                </div>
+
+                <div class="si-modal-body si-reg-body">
+
+                    <!-- Left : the limit, the credit on this invoice -->
+                    <div class="si-reg-col">
+
+                        <div class="si-reg-field">
+
+                            <label>Credit Limit (Tk)</label>
+
+                            <div class="si-credit-limit">
+
+                                <app-textbox
+                                    inputMode="decimal"
+                                    textCase="none"
+                                    placeholder="Credit limit"
+                                    [disabled]="!creditLimitEdit || creditBusy"
+                                    [value]="creditLimitEdit ? creditLimitInput : money(creditLimit)"
+                                    (valueChange)="onCreditLimitText($event)">
+                                </app-textbox>
+
+                                @if (!creditLimitEdit)
+                                {
+                                    <button
+                                        type="button"
+                                        class="si-btn si-btn-light"
+                                        [disabled]="!canEditCreditLimit"
+                                        [title]="canEditCreditLimit ? 'Set or change the credit limit (at most ' + money(creditMaxLimit) + ')' : 'The limit is changed on Customer Profiles (switch Edit Credit Limit on Sales Invoice / page action Edit Credit Limit)'"
+                                        (click)="startCreditLimitEdit()">
+                                        <i class="fas fa-pen"></i>
+                                        Edit
+                                    </button>
+                                }
+                                @else
+                                {
+                                    <button
+                                        type="button"
+                                        class="si-btn si-btn-primary"
+                                        [disabled]="creditBusy"
+                                        (click)="saveCreditLimit()">
+                                        <i class="fas fa-check"></i>
+                                        Save
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        class="si-btn si-btn-light"
+                                        [disabled]="creditBusy"
+                                        (click)="cancelCreditLimitEdit()">
+                                        <i class="fas fa-xmark"></i>
+                                    </button>
+                                }
+
+                            </div>
+
+                        </div>
+
+                        <div class="si-reg-hint">
+                            <i class="fas fa-circle-info"></i>
+                            {{ canEditCreditLimit
+                                ? 'The limit can be set here : between ' + money(creditUsed) + ' and ' + money(creditMaxLimit) + '.'
+                                : 'The limit is set on Customer Profiles.' }}
+                        </div>
+
+                        <div class="si-reg-field">
+
+                            <label>Credit on this invoice (Tk)</label>
+
+                            <app-textbox
+                                [class.si-input-bad]="!!creditError"
+                                inputMode="decimal"
+                                textCase="none"
+                                placeholder="Amount left on credit"
+                                [disabled]="creditLimitEdit"
+                                [value]="creditDraftText"
+                                (valueChange)="onCreditDraft($event)">
+                            </app-textbox>
+
+                        </div>
+
+                        <div class="si-reg-total si-reg-total-due">
+                            <span>To collect now (Checkout)</span>
+                            <b>{{ money(creditCollectNow) }}</b>
+                        </div>
+
+                    </div>
+
+                    <!-- Right : the figures -->
+                    <div class="si-reg-col">
+
+                        <div class="si-reg-total">
+                            <span>Credit Limit</span>
+                            <b>{{ money(creditLimit) }}</b>
+                        </div>
+
+                        <div class="si-reg-total">
+                            <span>Already used (receivable)</span>
+                            <b>{{ money(creditUsed) }}</b>
+                        </div>
+
+                        <div class="si-reg-total si-credit-free">
+                            <span>Available</span>
+                            <b>{{ money(creditAvailable) }}</b>
+                        </div>
+
+                        <div class="si-reg-total">
+                            <span>Invoice Total</span>
+                            <b>{{ money(figures.InvoiceTotal) }}</b>
+                        </div>
+
+                        <div class="si-reg-total">
+                            <span>Credit on this invoice</span>
+                            <b>{{ money(creditDraft) }}</b>
+                        </div>
+
+                    </div>
+
+                </div>
+
+                <div class="si-modal-foot">
+
+                    <span
+                        class="si-modal-note"
+                        [class.si-text-rose]="!!(creditError || creditIssue)">
+                        <i [class]="(creditError || creditIssue) ? 'fas fa-circle-exclamation' : 'fas fa-circle-info'"></i>
+                        {{ creditError || creditIssue || 'The credit goes to the customer receivable · the rest is collected on Checkout.' }}
+                    </span>
+
+                    <button
+                        type="button"
+                        class="si-btn si-btn-light"
+                        (click)="closeCredit()">
+                        <i class="fas fa-xmark"></i>
+                        Cancel
+                    </button>
+
+                    <button
+                        type="button"
+                        class="si-btn si-btn-primary"
+                        [disabled]="!!creditIssue || creditLimitEdit || creditBusy"
+                        (click)="applyCredit()">
+                        <i class="fas fa-check"></i>
+                        Apply Credit
+                    </button>
+
+                </div>
+
+            </div>
+
+        </div>
+    }
+
+
     @if (checkoutOpen)
     {
         <div class="si-modal-backdrop">
 
             <div
 
-                class="si-modal"
+                class="si-modal si-desk-modal"
 
                 role="dialog"
 
@@ -3518,9 +3921,46 @@
 
                             · Balance <b [class.si-text-rose]="deskRemaining > 0">{{ money(deskRemaining) }}</b>
 
+                            @if (creditOnInvoice > 0)
+                            {
+                                · Credit <b>{{ money(creditOnInvoice) }}</b>
+                                · To collect <b [class.si-text-rose]="deskToCollect > 0">{{ money(deskToCollect) }}</b>
+                            }
+
+                            @if (emiFinancedOnInvoice > 0)
+                            {
+                                · Financed <b>{{ money(emiFinancedOnInvoice) }}</b>
+                                · To collect <b [class.si-text-rose]="deskToCollect > 0">{{ money(deskToCollect) }}</b>
+                            }
+
                         </span>
 
                     </div>
+
+                    <!-- EMI : the figures to check before Verify / Save.
+                         Blinks until looked at; opens the big preview -->
+                    @if (deskEmiBell)
+                    {
+                        <button
+
+                            type="button"
+
+                            class="si-modal-bell"
+
+                            [class.si-modal-bell-blink]="deskEmiBlink"
+
+                            title="EMI : card swiped, bank keeps, bank sends, company bears. Check before you verify."
+
+                            aria-label="EMI figures"
+
+                            (click)="onDeskEmiBell()">
+
+                            <i class="fas fa-bell"></i>
+
+                            <span>EMI</span>
+
+                        </button>
+                    }
 
                     @if (deskRowCount > 0)
                     {
@@ -3648,7 +4088,7 @@
 
                         @if (!multiMode && deskRows.length > 0)
                         {
-                            <div class="si-note">One receipt mode per invoice (Receipt Voucher › Multi Mode is OFF).</div>
+                            <div class="si-note">One receipt mode per invoice (Receipt Voucher › Multi Mode is OFF){{ paymentTerm === 'EMI' ? ', beside the EMI row' : '' }}.</div>
                         }
                     }
 
@@ -3705,11 +4145,11 @@
 
                                         <td class="si-r">
 
-                                            @if (row.ChargeAmount > 0)
+                                            @if (chargeShown(row) > 0)
                                             {
-                                                {{ money(row.ChargeAmount) }}
+                                                {{ money(chargeShown(row)) }}
 
-                                                <div class="si-sub">{{ row.ChargeBorneBy === 'Customer' ? 'customer, on top' : 'company' }}</div>
+                                                <div class="si-sub">{{ chargeSide(row) }}</div>
                                             }
                                             @else
                                             {
@@ -3794,6 +4234,14 @@
                                 [readonly]="isReadonly"
 
                                 [lines]="deskInput"
+
+                                [emiNote]="deskEmiNote"
+
+                                [emiSchemes]="deskEmiSchemes"
+
+                                [emiClaim]="deskEmi ? deskEmi.ClaimAmount : null"
+
+                                [emiPreviewTick]="deskEmiTick"
 
                                 (linesChange)="onDeskChange($event)"
 
@@ -3891,6 +4339,10 @@
 
                                 class="si-btn si-btn-primary"
 
+                                [disabled]="deskOkayLeft > 0"
+
+                                [title]="deskOkayLeft > 0 ? (money(deskOkayLeft) + ' still to collect : take it first') : ''"
+
                                 (click)="onDeskOkay()">
 
                                 <i class="fas fa-check"></i>
@@ -3970,6 +4422,27 @@
 
     </app-bike-shelf>
 }
+
+<!-- In-House EMI : the terms, settled with the customer -->
+<app-emi-terms-dialog
+    [opened]="emiTermsOpen"
+    [plans]="emiPlans"
+    [planCode]="emiPlanCode"
+    [months]="emiMonths"
+
+    [showRegistration]="isBikes"
+
+    [registrationIn]="emiRegistrationIn"
+
+    [hasRegistration]="registrationSent"
+    [total]="figures.InvoiceTotal"
+    [paid]="figures.InvoiceTotal - figures.Due"
+    [customerName]="customer?.Name || customer?.DisplayName || ''"
+    [customerPhone]="customer?.Phone || ''"
+    [modelName]="emiTermsModel"
+    (apply)="onEmiTermsApply($event)"
+    (closed)="emiTermsOpen = false">
+</app-emi-terms-dialog>
 
 <app-confirm-dialog></app-confirm-dialog>
 

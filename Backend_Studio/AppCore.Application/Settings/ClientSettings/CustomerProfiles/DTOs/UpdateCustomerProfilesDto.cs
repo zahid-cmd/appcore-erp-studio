@@ -85,6 +85,16 @@ public class UpdateCustomerProfilesDto
     } = string.Empty;
 
 
+    // Sex (owner 2026-11-24) : Male / Female / Third Gender, '' = not
+    // given; Inbound individual and Outside (not Corporate). Printed
+    // on BRTA Form-17 (10) and the Owner's Particulars sheet (7)
+    public string Gender
+    {
+        get;
+        set;
+    } = string.Empty;
+
+
     // "YYYY-MM-DD" or ''
     public string DateOfBirth
     {

@@ -514,6 +514,7 @@ implements OnInit, OnDestroy
             DisplayOrder:0,
 
             Remarks:'',
+            HsCode:'',
 
             Status:true
         };
@@ -775,6 +776,7 @@ implements OnInit, OnDestroy
             DisplayOrder:0,
 
             Remarks:'',
+            HsCode:'',
 
             Status:true
         };
@@ -1023,6 +1025,8 @@ implements OnInit, OnDestroy
 
                         Remarks:
                             response?.Remarks ?? response?.remarks ?? '',
+                        HsCode:
+                            response?.HsCode ?? response?.hsCode ?? '',
 
                         Status:
                             Boolean(response?.Status ?? response?.status ?? true)
@@ -1453,6 +1457,8 @@ implements OnInit, OnDestroy
 
             Remarks:
                 this.entity.Remarks?.trim() ?? '',
+            HsCode:
+                this.entity.HsCode?.trim() ?? '',
 
             Status:
                 this.entity.Status
@@ -1572,6 +1578,8 @@ implements OnInit, OnDestroy
 
             Remarks:
                 this.entity.Remarks?.trim() ?? '',
+            HsCode:
+                this.entity.HsCode?.trim() ?? '',
 
             Status:
                 this.entity.Status
@@ -1717,9 +1725,9 @@ implements OnInit, OnDestroy
             void this.router.navigate
             (
                 [
-                    '/inventory-management',
+                    '/settings',
 
-                    'product-setup',
+                    'product-settings',
 
                     'bike-models',
 
@@ -1744,9 +1752,9 @@ implements OnInit, OnDestroy
                 void this.router.navigate
                 (
                     [
-                        '/inventory-management',
+                        '/settings',
 
-                        'product-setup',
+                        'product-settings',
 
                         'bike-models',
 
@@ -1869,4 +1877,4 @@ implements OnInit, OnDestroy
         this.cdr.detectChanges();
     }
 
-}
+}

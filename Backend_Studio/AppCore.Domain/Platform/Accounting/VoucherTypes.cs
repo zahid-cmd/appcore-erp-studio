@@ -160,6 +160,31 @@ public static class VoucherTypes
     // posted under its own number
     public const string WorkshopOutsourcedPart = "WOP";
 
+    // EMI Management : an EMI Claim Sheet (ECS-<branch>-<FY>-<MM>-
+    // 00001; a number only, never posted) and the journal of its
+    // approval, only when the supplier cut a claim (ECA-..., dated
+    // the approval) : Dr EMI Charges / Cr EMI Claim Receivable.
+    public const string EmiClaimSheet = "ECS";
+
+    public const string EmiClaimAdjustment = "ECA";
+
+    // EMI Management : an EMI Claim Collection (ECC-...) : Dr the
+    // bank / cash account or the supplier's payable / Cr EMI Claim
+    // Receivable. ECA is also the journal of Close Balance (the
+    // unpaid balance of a sheet : Dr EMI Charges / Cr EMI Claim
+    // Receivable).
+    public const string EmiClaimCollection = "ECC";
+
+    // Resale & Exchange Shop : a make-ready cost of a used bike
+    // (UBC-... : Dr Used Bikes Stock / Cr cash / bank) and the
+    // sale of a used bike (UBS-... : Dr cash / bank + the customer
+    // / Cr Used Bike Sales; Dr Cost of Used Bikes Sold / Cr Used
+    // Bikes Stock).
+    public const string UsedBikeCost = "UBC";
+
+    public const string UsedBikeSale = "UBS";
+
+
 
     public static readonly string[] All =
     {
@@ -205,7 +230,12 @@ public static class VoucherTypes
         PartsRequisition,
         ServiceReturn,
         FreeServiceClaimNo,
-        WorkshopOutsourcedPart
+        WorkshopOutsourcedPart,
+        EmiClaimSheet,
+        EmiClaimAdjustment,
+        EmiClaimCollection,
+        UsedBikeCost,
+        UsedBikeSale
     };
 
 

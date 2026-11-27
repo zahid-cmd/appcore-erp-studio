@@ -120,6 +120,10 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
     private const int ReturnSearchLimit =
         50;
 
+    // The matches the finder shows
+    private const int ReturnFindLimit =
+        10;
+
     private string ReturnPrefix =>
         "SR" + Page.PageType;
 
@@ -314,6 +318,14 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             return string.Empty;
         }
 
+        // An In-House EMI sale has no return window (owner
+        // 2026-11-26) : the bike comes back months later, when
+        // the installments stop
+        if (AppCore.Infrastructure.Repositories.EmiManagement.InHouseEmi.EmiAgreementWriter.IsInHouse(invoice))
+        {
+            return string.Empty;
+        }
+
         int age = AgeOf(invoice.InvoiceDate);
 
         return age > windowDays.Value
@@ -327,8 +339,22 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
     // MB : the registration fee refunded with one chassis (the
     // invoice's registration still active and the chassis
     // registered on it)
-    private static (decimal Refund, decimal Commission) RegistrationShareOf(THeader invoice, TLine line)
+    // (a chassis registered in the name of the company whose fees
+    // are paid : nothing is refunded - the registration stays with
+    // the bike; BikeBlocksAsync fills the list. charged : what the
+    // invoice charged, whatever became of it)
+    private readonly HashSet<long> _companyRegisteredUnits = new();
+
+    private (decimal Refund, decimal Commission) RegistrationShareOf(THeader invoice, TLine line, bool charged = false)
     {
+        if (!charged
+            && line is IMotorBikeSaleLine spent
+            && spent.MotorBikeUnitId.HasValue
+            && _companyRegisteredUnits.Contains(spent.MotorBikeUnitId.Value))
+        {
+            return (0m, 0m);
+        }
+
         if (invoice is not IMotorBikeSaleHeader header
             || line is not IMotorBikeSaleLine bike
             || header.RegistrationStatus != RegistrationOnInvoice.StatusActive
@@ -356,6 +382,8 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
     )
     {
         Dictionary<long, string> blocked = new();
+
+        _companyRegisteredUnits.Clear();
 
         if (Page.PageType != "MB")
         {
@@ -385,10 +413,19 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 .Where(x => !x.IsDeleted
                             && x.SalesInvoiceId == invoice.SalesInvoiceId
                             && x.Status != "Cancelled"
-                            && x.Status != "Pending"
-                            && x.Status != "Processing")
-                .Select(x => new { x.MotorBikeUnitId, x.ProfileNo, x.Status })
+                            && x.Status != "Pending")
+                .Select(x => new { x.MotorBikeUnitId, x.ProfileNo, x.Status, x.InCompanyName })
                 .ToListAsync();
+
+        // Registered in the name of the company, fees paid : the bike
+        // can come back - the registration stays with it and its fee
+        // is not refunded (owner 2026-11-26)
+        foreach (var kept in profiles.Where(x => x.InCompanyName && x.MotorBikeUnitId.HasValue).ToList())
+        {
+            _companyRegisteredUnits.Add(kept.MotorBikeUnitId!.Value);
+
+            profiles.Remove(kept);
+        }
 
         var files =
             await _context.Set<CustomerFilesEntity>()
@@ -433,7 +470,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
 
             string reason =
                 profile != null && registrationOn
-                    ? $"Registration Profile {profile.ProfileNo} was sent to BRTA ({profile.Status})."
+                    ? $"Registration Profile {profile.ProfileNo} has its registration fees paid ({profile.Status})."
                     : file != null && registrationOn && file.TransferCount > 0
                         ? $"Customer File {file.CustomerFileNo} was name-transferred."
                         : file != null && registrationOn && file.Status != "Open"
@@ -560,6 +597,13 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
 
         string text = OneLine(search, 60).ToLowerInvariant();
 
+        // Nothing is listed until something is searched for (owner
+        // 2026-11-26 : the sold bikes of years are not loaded)
+        if (text.Length < 2)
+        {
+            return new List<SalesReturnInvoiceItemDto>();
+        }
+
         IQueryable<THeader> query =
             _context.Set<THeader>()
                 .AsNoTracking()
@@ -676,8 +720,13 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                     ReturnedQuantity = returned,
                     ReturnableQuantity = returnable,
                     AgeDays = age,
-                    OutsideWindow = days.HasValue && age > days.Value
+                    OutsideWindow = WindowIssue(invoice, days).Length > 0
                 });
+
+            if (result.Count >= ReturnFindLimit)
+            {
+                break;
+            }
         }
 
         return result;
@@ -731,8 +780,61 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 ? $"Sales invoice {invoice.InvoiceNo} is {invoice.Status}; only a posted invoice can be returned."
                 : WindowIssue(invoice, days);
 
+        // In-House EMI : the agreement of the invoice
+        var agreement =
+            await _context.Set<AppCore.Domain.Entities.EmiManagement.InHouseEmi.EmiAgreements>()
+                .AsNoTracking()
+                .Where(x => x.InvoicePageType == invoice.PageType && x.InvoiceId == invoice.SalesInvoiceId)
+                .OrderByDescending(x => x.EmiAgreementId)
+                .Select(x => new
+                {
+                    x.EmiAgreementId, x.AgreementNo, x.Status, x.FinancedAmount, x.InstalmentAmount,
+                    x.InterestTotal, x.PrincipalPaid, x.InterestPaid, x.PenaltyPaid
+                })
+                .FirstOrDefaultAsync();
+
+        int instalmentsPaid = 0;
+        int instalmentsLeft = 0;
+
+        if (agreement != null)
+        {
+            List<string> states =
+                await _context.Set<AppCore.Domain.Entities.EmiManagement.InHouseEmi.EmiAgreementInstalments>()
+                    .AsNoTracking()
+                    .Where(x => x.EmiAgreementId == agreement.EmiAgreementId)
+                    .Select(x => x.Status)
+                    .ToListAsync();
+
+            instalmentsPaid = states.Count(x => x == "Paid");
+
+            instalmentsLeft = states.Count(x => x != "Paid" && x != "Cancelled" && x != "Rescheduled");
+        }
+
         return new SalesReturnInvoiceDto
         {
+            GrossAmount = invoice.GrossAmount,
+            DiscountAmount = invoice.CampaignDiscount + invoice.MembershipDiscount + invoice.SpecialDiscount + invoice.FractionalDiscount,
+            RegistrationAmount = lines.Sum(x => RegistrationShareOf(invoice, x, true).Refund),
+            EmiType = invoice.EmiType,
+            EmiAccountName = invoice.EmiAccountName,
+            EmiPlanCode = invoice.EmiPlanCode,
+            EmiMonths = invoice.EmiMonths,
+            AgreementNo = agreement?.AgreementNo ?? string.Empty,
+            AgreementStatus = agreement?.Status ?? string.Empty,
+            FinancedAmount = agreement?.FinancedAmount ?? 0m,
+            InstalmentAmount = agreement?.InstalmentAmount ?? 0m,
+            InstalmentsPaid = instalmentsPaid,
+            InstalmentsLeft = instalmentsLeft,
+            TakeBack = lines.Any(x => x is IMotorBikeSaleLine taken && IsTakeBackUnit(taken.MotorBikeUnitId)),
+            TakeBackDue =
+                agreement == null || agreement.Status != "Active"
+                    ? 0m
+                    : Math.Max(0m, agreement.FinancedAmount - agreement.PrincipalPaid),
+            EmiCollected = agreement == null ? 0m : agreement.PrincipalPaid + agreement.InterestPaid + agreement.PenaltyPaid,
+            EmiBalance =
+                agreement == null || agreement.Status != "Active"
+                    ? 0m
+                    : Math.Max(0m, agreement.FinancedAmount + agreement.InterestTotal - agreement.PrincipalPaid - agreement.InterestPaid),
             SalesInvoiceId = invoice.SalesInvoiceId,
             PublicId = invoice.PublicId,
             InvoiceNo = invoice.InvoiceNo,
@@ -848,6 +950,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                         ItemsText = ItemsTextOf(lines.GetValueOrDefault(x.SalesReturnId) ?? new List<SalesReturnLines>()),
                         TotalQuantity = x.TotalQuantity,
                         ReturnTotal = x.ReturnTotal,
+                        DeductionAmount = x.DeductionAmount,
                         Reason = x.Reason,
                         Status = x.Status
                     }
@@ -938,6 +1041,10 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             ItemsAmount = x.ItemsAmount,
             RegistrationRefund = x.RegistrationRefund,
             ReturnTotal = x.ReturnTotal,
+            DeductionAmount = x.DeductionAmount,
+            DeductionReason = x.DeductionReason,
+            IsTakeBack = x.IsTakeBack,
+            TakeBackValue = x.TakeBackValue,
             TotalVatInside = x.TotalVatInside,
             TotalBaseVat = x.TotalBaseVat,
             CostAmount = x.CostAmount,
@@ -994,7 +1101,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
     // the invoice line's figures for the quantity
     //===========================================================
 
-    private static void FillReturnLine
+    private void FillReturnLine
     (
         SalesReturnLines target,
         THeader invoice,
@@ -1039,6 +1146,327 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
         target.RegistrationCommission = commission;
     }
 
+    //===========================================================
+    // Take-back (owner 2026-11-26; UsedBikes_Engine.sql) : a bike
+    // registered in the name of the company (In-House EMI) is not
+    // put back in the regular stock. The take-back value is typed
+    // on the return : the customer is credited that value (never
+    // more than what he still owes), the bike goes to the Used
+    // Bikes stock at that value, and the old sale stays a sale
+    // (no sales / VAT / cost reversal, no registration refund).
+    //===========================================================
+
+    private const string UnitTakenBack =
+        "TakenBack";
+
+    // (BikeBlocksAsync fills the list)
+    private bool IsTakeBackUnit(long? motorBikeUnitId) =>
+        Page.PageType == "MB"
+        && motorBikeUnitId.HasValue
+        && _companyRegisteredUnits.Contains(motorBikeUnitId.Value);
+
+    // What the customer still owes on the running agreement of the
+    // invoice (principal; the interest not due yet is dropped with
+    // the agreement). 0 = no running agreement
+    private async Task<decimal> TakeBackDueAsync(THeader invoice)
+    {
+        var agreement =
+            await _context.Set<AppCore.Domain.Entities.EmiManagement.InHouseEmi.EmiAgreements>()
+                .AsNoTracking()
+                .Where(x => x.InvoicePageType == invoice.PageType
+                            && x.InvoiceId == invoice.SalesInvoiceId
+                            && x.Status == "Active")
+                .Select(x => new { x.FinancedAmount, x.PrincipalPaid })
+                .FirstOrDefaultAsync();
+
+        return agreement == null
+            ? 0m
+            : Math.Max(0m, agreement.FinancedAmount - agreement.PrincipalPaid);
+    }
+
+    private async Task CheckTakeBackAsync(SalesReturns row, THeader invoice, decimal value)
+    {
+        if (value <= 0m)
+        {
+            throw new InvalidOperationException(
+                "This bike is registered in the name of the company : type its take-back value.");
+        }
+
+        decimal due = await TakeBackDueAsync(invoice);
+
+        if (due > 0m && value > due)
+        {
+            throw new InvalidOperationException(
+                $"The take-back value ({value:N0}) cannot be more than what the customer still owes ({due:N0}).");
+        }
+
+        if (due <= 0m && value > row.ItemsAmount)
+        {
+            throw new InvalidOperationException(
+                $"The take-back value ({value:N0}) cannot be more than the price of the bike ({row.ItemsAmount:N0}).");
+        }
+    }
+
+    // The credit of the return : a take-back value (registered bike)
+    // or the return total less the deduction (every other return)
+    private async Task SetCreditAsync
+    (
+        SalesReturns row,
+        THeader invoice,
+        List<SalesReturnLines> lines,
+        SaveSalesReturnDto dto
+    )
+    {
+        if (!lines.Any(x => IsTakeBackUnit(x.MotorBikeUnitId)))
+        {
+            row.IsTakeBack = false;
+            row.TakeBackValue = 0m;
+
+            SetDeduction(row, dto.DeductionAmount, dto.DeductionReason);
+
+            return;
+        }
+
+        if (lines.Any(x => !IsTakeBackUnit(x.MotorBikeUnitId)))
+        {
+            throw new InvalidOperationException(
+                "A bike registered in the name of the company is taken back on its own return : it cannot be mixed with other bikes.");
+        }
+
+        // Whole taka (owner : no paisa)
+        decimal value = Math.Round(dto.TakeBackValue, 0, MidpointRounding.AwayFromZero);
+
+        await CheckTakeBackAsync(row, invoice, value);
+
+        row.IsTakeBack = true;
+        row.TakeBackValue = value;
+        row.ReturnTotal = value;
+        row.DeductionAmount = 0m;
+        row.DeductionReason = string.Empty;
+    }
+
+    private async Task PostTakeBackAsync
+    (
+        SalesReturns row,
+        THeader invoice,
+        List<SalesReturnLines> rlines,
+        List<TLine> lines,
+        string receivable,
+        DateOnly today,
+        long userId,
+        DateTime now,
+        string verb
+    )
+    {
+        decimal value = row.TakeBackValue;
+
+        TotalReturn(row, rlines);
+
+        // (before the agreement is cancelled : what he owes now)
+        await CheckTakeBackAsync(row, invoice, value);
+
+        string stockLedger = PostingLedgerCodes.Get(_context, PostingPurposes.UsedBikesStock);
+
+        // In-House EMI : the running agreement is cancelled (only
+        // when every item comes back)
+        await AppCore.Infrastructure.Repositories.EmiManagement.InHouseEmi.EmiAgreementWriter.ReturnForInvoiceAsync(
+            _context,
+            invoice,
+            lines.All(l =>
+                l.Quantity - l.ReturnedQuantity
+                - rlines.Where(r => r.SalesInvoiceLineId == l.SalesInvoiceLineId).Sum(r => r.Quantity) <= 0m),
+            row.ReturnNo,
+            userId,
+            now);
+
+        string narration =
+            Limit(WithTyped($"Registered bike taken back from {invoice.CustomerName} (invoice {invoice.InvoiceNo})", row.Reason), 500);
+
+        // The value over the bikes of the return (by their price;
+        // the last one takes what is left)
+        decimal priceTotal = rlines.Sum(x => x.LineTotal);
+
+        decimal given = 0m;
+
+        for (int i = 0; i < rlines.Count; i++)
+        {
+            SalesReturnLines rline = rlines[i];
+
+            TLine source = lines.First(x => x.SalesInvoiceLineId == rline.SalesInvoiceLineId);
+
+            decimal share =
+                i == rlines.Count - 1
+                    ? value - given
+                    : priceTotal > 0m
+                        ? Money(value * rline.LineTotal / priceTotal)
+                        : Money(value / rlines.Count);
+
+            given += share;
+
+            // (the bike's value in the Used Bikes stock)
+            rline.CostAmount = share;
+            rline.Restocked = "[]";
+
+            source.ReturnedQuantity += rline.Quantity;
+        }
+
+        TotalReturn(row, rlines);
+
+        row.ReturnTotal = value;
+        row.DeductionAmount = 0m;
+        row.DeductionReason = string.Empty;
+        row.ReturnDate = today;
+
+        await _context.SaveChangesAsync();
+
+        await _postingService.PostAsync(
+            new VoucherPostingRequest
+            {
+                VoucherType = ReturnPrefix,
+                VoucherId = row.SalesReturnId,
+                VoucherNo = row.ReturnNo,
+                VoucherDate = today,
+                BranchId = invoice.BranchId,
+                PartyType = PartyCustomer,
+                PartyCode = invoice.CustomerCode,
+                ReferenceNo = Limit(invoice.InvoiceNo, 50),
+                Narration = narration,
+                Lines =
+                    new List<VoucherPostingLine>
+                    {
+                        new()
+                        {
+                            GroupNo = 1,
+                            LedgerCode = stockLedger,
+                            Debit = value,
+                            Credit = 0m,
+                            Narration = Limit($"Used bike taken into stock at the take-back value ({ItemsTextOf(rlines)})", 500),
+                            PartyType = string.Empty,
+                            PartyCode = string.Empty
+                        },
+                        new()
+                        {
+                            GroupNo = 1,
+                            LedgerCode = receivable,
+                            Debit = 0m,
+                            Credit = value,
+                            Narration = narration,
+                            PartyType = PartyCustomer,
+                            PartyCode = invoice.CustomerCode
+                        }
+                    }
+            },
+            userId);
+
+        // The bikes into the Used Bikes stock; the customer file and
+        // the delivery of each chassis cancelled (the registration in
+        // the company's name stays)
+        foreach (SalesReturnLines rline in rlines)
+        {
+            TLine source = lines.First(x => x.SalesInvoiceLineId == rline.SalesInvoiceLineId);
+
+            if (source is not IMotorBikeSaleLine bike || (bike.MotorBikeUnitId ?? 0) <= 0)
+            {
+                continue;
+            }
+
+            long unitId = bike.MotorBikeUnitId!.Value;
+
+            await _context.Database.ExecuteSqlRawAsync(
+                "SELECT 1 FROM \"MotorBikeUnits\" WHERE \"MotorBikeUnitId\" = {0} FOR UPDATE",
+                unitId);
+
+            MotorBikeUnitsEntity unit =
+                await _context.Set<MotorBikeUnitsEntity>().FirstOrDefaultAsync(x => x.MotorBikeUnitId == unitId && !x.IsDeleted)
+                ?? throw new InvalidOperationException($"Chassis {bike.ChassisNo} was not found.");
+
+            if (unit.Status != UnitSold)
+            {
+                throw new InvalidOperationException($"Chassis {unit.ChassisNo} is {unit.Status}, not Sold : it cannot be returned.");
+            }
+
+            // Out of the regular stock for good; into the Resale &
+            // Exchange Shop's own stock (table UsedBikes)
+            unit.Status = UnitTakenBack;
+            unit.ModifiedBy = userId;
+            unit.ModifiedDate = now;
+
+            _context.Set<AppCore.Domain.Entities.ResaleExchangeShop.UsedBikes>().Add(
+                new AppCore.Domain.Entities.ResaleExchangeShop.UsedBikes
+                {
+                    MotorBikeUnitId = unit.MotorBikeUnitId,
+                    ProductId = unit.ProductId,
+                    ProductCode = Limit(unit.ProductCode, 40),
+                    ProductName = Limit(unit.ProductName, 250),
+                    ChassisNo = Limit(unit.ChassisNo, 50),
+                    EngineNo = Limit(unit.EngineNo, 50),
+                    ManufactureYear = unit.ManufactureYear,
+                    BranchId = invoice.BranchId,
+                    WarehouseId = invoice.WarehouseId,
+                    Source = "TakeBack",
+                    SourceNo = Limit(row.ReturnNo, 40),
+                    SourceDate = today,
+                    CustomerCode = Limit(invoice.CustomerCode, 30),
+                    CustomerName = Limit(invoice.CustomerName, 200),
+                    AcquiredValue = rline.CostAmount,
+                    MakeReadyCost = 0m,
+                    MakeReadyNote = string.Empty,
+                    ResalePrice = 0m,
+                    Status = "InStock",
+                    CreatedBy = userId,
+                    CreatedDate = now
+                });
+
+            bike.DeliveryStatus = DeliveryCancelled;
+
+            string why = $"Sales return {row.ReturnNo} : {row.Reason}";
+
+            await RegistrationOnInvoice.CancelForInvoiceAsync(
+                _context,
+                invoice.SalesInvoiceId,
+                invoice.InvoiceNo,
+                why,
+                userId,
+                now,
+                unitId,
+                keepCompanyRegistered: true);
+
+            await AppCore.Infrastructure.Platform.Sales.CustomerFileWriter.CancelForInvoiceAsync(
+                _context,
+                invoice.SalesInvoiceId,
+                invoice.InvoiceNo,
+                userId,
+                now,
+                bike.ChassisNo);
+
+            await AppCore.Infrastructure.Platform.Sales.BikeDeliveryWriter.UndoForInvoiceAsync(
+                _context,
+                invoice.SalesInvoiceId,
+                invoice.InvoiceNo,
+                userId,
+                now,
+                source.SalesInvoiceLineId,
+                why);
+        }
+
+        row.Status = StatusPosted;
+        row.VoucherNo = row.ReturnNo;
+        row.PostedBy = userId;
+        row.PostedDate = now;
+        row.ModifiedBy = userId;
+        row.ModifiedDate = now;
+
+        AddReturnHistory(row, "Post", $"Sales Return {verb}",
+            $"Sales return {row.ReturnNo} {verb.ToLowerInvariant()} : registered bike taken back at {value:N0}, credited to {row.CustomerName}; the bike is in the Used Bikes stock (the sale stays a sale).",
+            userId, now);
+
+        AddInvoiceNote(invoice, "Return", "Sales Invoice Returned",
+            $"Sales return {row.ReturnNo} posted on invoice {invoice.InvoiceNo} : {ItemsTextOf(rlines)} taken back at {value:N0} (credited to the customer); the bike is in the Used Bikes stock.",
+            userId, now);
+
+        await _context.SaveChangesAsync();
+    }
+
     private static void TotalReturn(SalesReturns row, List<SalesReturnLines> lines)
     {
         row.TotalQuantity = lines.Sum(x => x.Quantity);
@@ -1050,6 +1478,34 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
         row.TotalVatInside = lines.Sum(x => x.VatInside);
         row.TotalBaseVat = lines.Sum(x => x.BaseVat);
         row.CostAmount = lines.Sum(x => x.CostAmount);
+    }
+
+    // What is kept back from the customer's credit : whole taka or
+    // paisa as typed, never more than the return, with its reason
+    private static void SetDeduction(SalesReturns row, decimal amount, string? reason)
+    {
+        amount = Math.Round(amount, 2, MidpointRounding.AwayFromZero);
+
+        string why = OneLine(reason, 300);
+
+        if (amount < 0m)
+        {
+            throw new InvalidOperationException("The deduction cannot be negative.");
+        }
+
+        if (amount > row.ReturnTotal)
+        {
+            throw new InvalidOperationException(
+                $"The deduction ({amount:N2}) cannot be more than the return ({row.ReturnTotal:N2}).");
+        }
+
+        if (amount > 0m && why.Length < 3)
+        {
+            throw new InvalidOperationException("Give the reason of the deduction.");
+        }
+
+        row.DeductionAmount = amount;
+        row.DeductionReason = amount > 0m ? why : string.Empty;
     }
 
     private async Task<List<SalesReturnLines>> BuildReturnLinesAsync
@@ -1231,6 +1687,8 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
 
                 TotalReturn(row, lines);
 
+                await SetCreditAsync(row, invoice, lines, dto);
+
                 _context.Set<SalesReturns>().Add(row);
 
                 await _context.SaveChangesAsync();
@@ -1304,6 +1762,8 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 row.ModifiedDate = now;
 
                 TotalReturn(row, lines);
+
+                await SetCreditAsync(row, invoice, lines, dto);
 
                 AddReturnHistory(row, "Update", "Sales Return Updated",
                     $"Sales return {row.ReturnNo} updated ({row.TotalQuantity:0.##} units, {row.ReturnTotal:N2}).",
@@ -1534,6 +1994,33 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             FillReturnLine(rline, invoice, source, rline.Quantity);
         }
 
+        // Take-back : a bike registered in the name of the company
+        // goes to the Used Bikes stock at its take-back value
+        if (rlines.Any(x => IsTakeBackUnit(x.MotorBikeUnitId)) != row.IsTakeBack)
+        {
+            throw new InvalidOperationException(
+                $"Sales return {row.ReturnNo} : the registration of the bike changed since the return was saved. Return it to draft and save it again.");
+        }
+
+        if (row.IsTakeBack)
+        {
+            await PostTakeBackAsync(row, invoice, rlines, lines, receivable, today, userId, now, verb);
+
+            return;
+        }
+
+        // In-House EMI : the running agreement of the invoice is
+        // cancelled (only when every item comes back)
+        await AppCore.Infrastructure.Repositories.EmiManagement.InHouseEmi.EmiAgreementWriter.ReturnForInvoiceAsync(
+            _context,
+            invoice,
+            lines.All(l =>
+                l.Quantity - l.ReturnedQuantity
+                - rlines.Where(r => r.SalesInvoiceLineId == l.SalesInvoiceLineId).Sum(r => r.Quantity) <= 0m),
+            row.ReturnNo,
+            userId,
+            now);
+
         Dictionary<long, ProductInfo> products =
             await ProductsAsync(rlines.Select(x => x.ProductId).Distinct().ToList());
 
@@ -1653,7 +2140,23 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             regCommission += rline.RegistrationCommission;
         }
 
-        Post(receivable, 0m, customerTotal, narration, true);
+        // What is kept back is income, not the customer's
+        if (row.DeductionAmount > customerTotal)
+        {
+            throw new InvalidOperationException(
+                $"The deduction ({row.DeductionAmount:N2}) is more than the return ({customerTotal:N2}) : return it to draft and correct it.");
+        }
+
+        Post(receivable, 0m, customerTotal - row.DeductionAmount, narration, true);
+
+        if (row.DeductionAmount != 0m)
+        {
+            Post(
+                PostingLedgerCodes.Get(_context, PostingPurposes.SalesReturnDeduction),
+                0m,
+                row.DeductionAmount,
+                Limit($"Deduction on the sales return : {row.DeductionReason}", 250));
+        }
 
         foreach (KeyValuePair<string, decimal> offer in campaigns.Where(x => x.Value != 0m))
         {
@@ -1728,14 +2231,24 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 reimburse ? "VAT reimbursement on the bikes returned" : "VAT paid at source above the VAT inside the price (returned)");
         }
 
+        // The commission goes back to its own account only where the
+        // sale posted it there (invoices before 2026-11-23); else all
+        // the registration comes out of the Collection Account
+        if (regCommission != 0m && !await RegistrationCommissionAtSaleAsync(invoice.InvoiceNo))
+        {
+            regCollection += regCommission;
+
+            regCommission = 0m;
+        }
+
         if (regCollection != 0m)
         {
-            Post(RegistrationOnInvoice.LedgerCollection, regCollection, 0m, "Registration fees refunded with the bikes returned");
+            Post(RegistrationOnInvoice.CollectionLedger(_context), regCollection, 0m, "Registration fees refunded with the bikes returned");
         }
 
         if (regCommission != 0m)
         {
-            Post(RegistrationOnInvoice.LedgerCommission, regCommission, 0m, "Registration commission refunded with the bikes returned");
+            Post(RegistrationOnInvoice.CommissionLedger(_context), regCommission, 0m, "Registration commission refunded with the bikes returned");
         }
 
         //=======================================================
@@ -2063,7 +2576,8 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                     why,
                     userId,
                     now,
-                    unitId);
+                    unitId,
+                    keepCompanyRegistered: true);
 
                 await AppCore.Infrastructure.Platform.Sales.CustomerFileWriter.CancelForInvoiceAsync(
                     _context,
@@ -2092,11 +2606,11 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
         row.ModifiedDate = now;
 
         AddReturnHistory(row, "Post", $"Sales Return {verb}",
-            $"Sales return {row.ReturnNo} {verb.ToLowerInvariant()} : {row.TotalQuantity:0.##} units, {row.ReturnTotal:N2} credited to {row.CustomerName}.",
+            $"Sales return {row.ReturnNo} {verb.ToLowerInvariant()} : {row.TotalQuantity:0.##} units, {row.ReturnTotal - row.DeductionAmount:N2} credited to {row.CustomerName}{(row.DeductionAmount > 0m ? $" ({row.ReturnTotal:N2} less deduction {row.DeductionAmount:N2} : {row.DeductionReason})" : string.Empty)}.",
             userId, now);
 
         AddInvoiceNote(invoice, "Return", "Sales Invoice Returned",
-            $"Sales return {row.ReturnNo} posted on invoice {invoice.InvoiceNo} : {ItemsTextOf(rlines)}; {row.ReturnTotal:N2} credited to the customer.",
+            $"Sales return {row.ReturnNo} posted on invoice {invoice.InvoiceNo} : {ItemsTextOf(rlines)}; {row.ReturnTotal - row.DeductionAmount:N2} credited to the customer{(row.DeductionAmount > 0m ? $" (deduction {row.DeductionAmount:N2})" : string.Empty)}.",
             userId, now);
 
         await _context.SaveChangesAsync();

@@ -2892,8 +2892,79 @@
 
 .si-emi-pick .si-emi-account
 {
+    flex: 0 0 190px;
+    min-width: 0;
+}
+
+/* In-House EMI : the plan and the months beside the type */
+.si-emi-pick .si-emi-account.si-emi-plan
+{
+    flex: 0 0 230px;
+}
+
+.si-emi-pick .si-emi-account.si-emi-months
+{
+    flex: 0 0 130px;
+}
+
+/* In-House EMI : the plan and the months are in the EMI Terms
+   pop-up; the button shows what is chosen */
+.si-emi-terms
+{
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 36px;
+    padding: 0 12px;
+    border: 1px solid #c7d2fe;
+    border-radius: 9px;
+    background: #fff;
+    color: #3730a3;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.si-emi-terms:hover
+{
+    background: #eef2ff;
+}
+
+.si-emi-terms:disabled,
+.si-emi-terms.si-emi-terms-empty:disabled
+{
+    border-color: #cbd5e1;
+    background: #f1f5f9;
+    color: #94a3b8;
+    cursor: not-allowed;
+}
+
+.si-emi-terms.si-emi-terms-empty
+{
+    border-color: #4f46e5;
+    background: #4f46e5;
+    color: #fff;
+}
+
+/* The term's hint beside the EMI type (two short lines at most) */
+.si-emi-hint
+{
     flex: 1 1 auto;
     min-width: 0;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    color: #3730a3;
+    font-size: 12px;
+    line-height: 1.3;
+}
+
+.si-emi-hint.si-emi-hint-bad
+{
+    color: #b45309;
 }
 
 
@@ -3747,4 +3818,828 @@
     min-width:220px;
 
     max-width:420px;
+}
+
+/* Terms & Conditions button, right in the card header */
+.si-doc-terms
+{
+    margin-left: auto;
+}
+
+/*---------------------------------------------------------------
+  Picked bike : compact (2026-11-22) - Chassis / Motor No as one
+  line each (label left, number right), so the Add Motor Bike card
+  shows it without scrolling
+---------------------------------------------------------------*/
+
+.si-picked.si-picked-bike
+{
+    gap: 6px;
+    padding: 8px 12px;
+}
+
+.si-pb-nos
+{
+    gap: 5px;
+}
+
+.si-pb-no
+{
+    flex-direction: row;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 3px 10px;
+}
+
+.si-pb-no > span
+{
+    flex: 0 0 auto;
+    font-size: 10.5px;
+}
+
+.si-pb-no > b
+{
+    min-width: 0;
+    white-space: nowrap;
+    font-size: 13px;
+    letter-spacing: 0;
+    text-align: right;
+}
+
+/* Open bookings of the customer, on the Booking button */
+.si-book-count
+{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 18px;
+    height: 18px;
+    margin-left: 4px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: #f59e0b;
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 800;
+    line-height: 1;
+}
+
+.si-pb-price
+{
+    gap: 0;
+    min-width: 120px;
+    padding: 3px 12px;
+}
+
+.si-pb-price > b
+{
+    font-size: 19px;
+}
+
+/* Booking pop-up : tick one, several or all (2026-11-22) */
+.si-book-tick
+{
+    flex: 0 0 auto;
+    margin-right: 10px;
+    color: #94a3b8;
+    font-size: 17px;
+}
+
+.si-book-row.is-set .si-book-tick
+{
+    color: #16a34a;
+}
+
+/* the tick box sits on the left of the booking card */
+.si-book-row
+{
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+        'tick main amount'
+        'tick meta amount';
+}
+
+.si-book-tick
+{
+    grid-area: tick;
+    margin-right: 0;
+}
+
+/* Booking pop-up : thinner header (2026-11-22) */
+.si-book-modal .si-modal-head
+{
+    padding-top: 8px;
+    padding-bottom: 8px;
+}
+
+.si-book-modal .si-modal-icon
+{
+    width: 32px;
+    height: 32px;
+    font-size: 14px;
+}
+
+.si-book-modal .si-modal-title strong
+{
+    font-size: 15px;
+    line-height: 1.2;
+}
+
+.si-book-modal .si-modal-title span
+{
+    font-size: 12px;
+    line-height: 1.2;
+}
+
+.si-book-modal .si-modal-x
+{
+    width: 30px;
+    height: 30px;
+}
+
+/* Booking pop-up : centre over the page area, not the whole
+   window - skip the sidebar, like the confirm dialog (2026-11-22) */
+.si-modal-backdrop.si-book-backdrop
+{
+    box-sizing: border-box;
+    padding-left: calc(var(--sidebar-current-width, 0px) + 16px);
+}
+
+/* Summary : charges on top, per payment (hover / focus the icon) (2026-11-22) */
+.si-chg-label
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.si-chg-info
+{
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    color: #2563eb;
+    font-size: 13px;
+    cursor: help;
+    outline: none;
+}
+
+.si-chg-tip
+{
+    position: absolute;
+    left: -8px;
+    bottom: calc(100% + 8px);
+    z-index: 30;
+    display: none;
+    flex-direction: column;
+    gap: 4px;
+    width: 280px;
+    padding: 10px 12px;
+    border: 1px solid #c9d7ee;
+    border-radius: 10px;
+    background: #ffffff;
+    box-shadow: 0 14px 30px -12px rgba(15, 23, 42, 0.45);
+    font-size: 13px;
+    font-weight: 400;
+    color: #334155;
+    cursor: default;
+}
+
+.si-chg-info:hover .si-chg-tip,
+.si-chg-info:focus .si-chg-tip
+{
+    display: flex;
+}
+
+.si-chg-tip strong
+{
+    font-size: 13px;
+    font-weight: 600;
+    color: #1e3a8a;
+}
+
+.si-chg-line
+{
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.si-chg-line > span
+{
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.si-chg-line b
+{
+    font-weight: 600;
+    color: #0f172a;
+    font-variant-numeric: tabular-nums;
+}
+
+.si-chg-tip small
+{
+    margin-top: 2px;
+    padding-top: 5px;
+    border-top: 1px dashed #cbd5e1;
+    font-size: 11.5px;
+    color: #64748b;
+    white-space: normal;
+}
+
+/* Payment Desk header : the EMI bell (2026-11-22). Blinks until the
+   EMI figures are looked at; opens the big preview of the desk */
+.si-modal-bell
+{
+    flex: 0 0 auto;
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 36px;
+    padding: 0 12px;
+    border: 1px solid #fcd34d;
+    border-radius: 10px;
+    background: #fffbeb;
+    color: #b45309;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.si-modal-bell i
+{
+    font-size: 16px;
+}
+
+.si-modal-bell:hover
+{
+    background: #fef3c7;
+}
+
+.si-modal-bell + .si-modal-progress
+{
+    margin-left: 12px;
+}
+
+.si-modal-bell + .si-modal-x
+{
+    margin-left: 8px;
+}
+
+.si-modal-bell-blink
+{
+    animation: si-bell-blink 1s ease-in-out infinite;
+}
+
+.si-modal-bell-blink i
+{
+    animation: si-bell-ring 1s ease-in-out infinite;
+    transform-origin: 50% 0;
+}
+
+@keyframes si-bell-blink
+{
+    0%, 100% { background: #fffbeb; box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.55); }
+    50%      { background: #fde68a; box-shadow: 0 0 0 6px rgba(245, 158, 11, 0); }
+}
+
+@keyframes si-bell-ring
+{
+    0%, 100% { transform: rotate(0deg); }
+    25%      { transform: rotate(14deg); }
+    75%      { transform: rotate(-14deg); }
+}
+
+@media (prefers-reduced-motion: reduce)
+{
+    .si-modal-bell-blink,
+    .si-modal-bell-blink i
+    {
+        animation: none;
+    }
+
+    .si-modal-bell-blink
+    {
+        background: #fde68a;
+    }
+}
+
+/* Payment Desk : wider, so the ten EMI boxes show their labels and
+   values in full (2026-11-22) */
+.si-modal.si-desk-modal
+{
+    max-width: min(1560px, 97vw);
+}
+
+/* Registration on the Items header (2026-11-23) : after the
+   line count, not pushed apart from it */
+.si-shelf.si-reg-items
+{
+    margin-left: 12px;
+}
+
+
+/* Registration : Partial Payment (2026-11-23) */
+
+.si-reg-partial-btn
+{
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+    gap: 8px;
+    padding: 6px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 999px;
+    background: #ffffff;
+    color: #334155;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.si-reg-partial-btn:disabled
+{
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.si-reg-partial-btn.is-on
+{
+    border-color: #1d4ed8;
+    background: #eff6ff;
+    color: #1d4ed8;
+}
+
+.si-reg-due
+{
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 10px;
+    border-radius: 8px;
+    background: #fff7ed;
+    color: #9a3412;
+    font-size: 12px;
+}
+
+.si-reg-total.si-reg-total-due
+{
+    margin-top: 6px;
+    background: #fff7ed;
+    color: #9a3412;
+}
+
+
+/* Registration : the Partial Payment switch, as on the Registration
+   Fees page (2026-11-23) : a row as wide as the fields */
+
+.si-reg-partial-btn
+{
+    display: flex;
+    align-items: center;
+    align-self: stretch;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    min-height: 46px;
+    padding: 6px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    background: #f8fafc;
+    color: #334155;
+    text-align: left;
+    transition: border-color .15s, background .15s;
+}
+
+.si-reg-partial-text
+{
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.3;
+}
+
+.si-reg-partial-text b
+{
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.si-reg-partial-text small
+{
+    color: #64748b;
+    font-size: 11px;
+    font-weight: 400;
+}
+
+.si-reg-switch
+{
+    position: relative;
+    flex: 0 0 auto;
+    width: 40px;
+    height: 22px;
+    border-radius: 999px;
+    background: #cbd5e1;
+    transition: background .15s;
+}
+
+.si-reg-switch i
+{
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, .35);
+    transition: left .15s;
+}
+
+.si-reg-partial-btn:hover:not(:disabled)
+{
+    border-color: #1d4ed8;
+}
+
+.si-reg-partial-btn.is-on
+{
+    border-color: #1d4ed8;
+    background: #eff6ff;
+    color: #1e3a8a;
+}
+
+.si-reg-partial-btn.is-on .si-reg-switch
+{
+    background: #1d4ed8;
+}
+
+.si-reg-partial-btn.is-on .si-reg-switch i
+{
+    left: 21px;
+}
+
+
+/* Registration pop-up : breathing space between the labels and
+   the boxes (2026-11-23) */
+
+.si-reg-body
+{
+    gap: 18px 26px;
+    padding: 20px 24px 22px;
+}
+
+.si-reg-body .si-reg-col
+{
+    gap: 16px;
+}
+
+.si-reg-body .si-reg-field
+{
+    gap: 7px;
+}
+
+.si-reg-body .si-reg-hint
+{
+    margin-top: -8px;
+}
+
+/* the switch, then its label, box and due line */
+
+.si-reg-body .si-reg-partial > label
+{
+    margin-top: 10px;
+}
+
+.si-reg-body .si-reg-partial .si-reg-due
+{
+    margin-top: 6px;
+    padding: 9px 12px;
+}
+
+.si-reg-body .si-reg-total
+{
+    padding: 11px 14px;
+}
+
+.si-reg-body .si-reg-total.si-reg-total-due
+{
+    margin-top: 0;
+}
+
+
+/* Credit Sale pop-up (2026-11-23) : the limit with its Edit
+   button, the available line, the link on the hint */
+
+.si-credit-limit
+{
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.si-credit-limit > app-textbox
+{
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.si-credit-limit > .si-btn
+{
+    flex: 0 0 auto;
+}
+
+.si-reg-body .si-reg-total.si-credit-free
+{
+    background: #ecfdf5;
+    color: #065f46;
+}
+
+.si-credit-link
+{
+    margin-left: 8px;
+    padding: 1px 8px;
+    border: 1px solid currentColor;
+    border-radius: 999px;
+    background: transparent;
+    color: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.si-credit-link:hover
+{
+    background: rgba(29, 78, 216, .08);
+}
+
+
+/* Summary : a credit sale (2026-11-24) : the credit on the
+   invoice and what is to collect now */
+
+.si-sum-row.si-sum-credit b
+{
+    color: #1d4ed8;
+}
+
+.si-sum-row.si-sum-collect
+{
+    font-weight: 700;
+}
+
+.si-sum-row.si-sum-collect.si-sum-collect-open b
+{
+    color: #be123c;
+}
+
+
+/*===============================================================
+  COMMAND CENTER COLOURS (owner 2026-11-25)
+
+  Every button and tab of the page takes the colours of the
+  Command Center : the filled ones its primary button (Save), the
+  light ones its secondary buttons (Checkout, Clear). Red (danger)
+  and green (set) buttons keep their meaning.
+===============================================================*/
+
+/* ---------- filled : the primary button ---------- */
+
+.si-btn-primary,
+.si-view-edit,
+.si-add:not(:disabled),
+.si-emi-terms.si-emi-terms-empty:not(:disabled),
+.si-cust-new:hover,
+:host ::ng-deep app-control-segment .segment-selected,
+:host ::ng-deep app-control-segment .segment-selected:hover:not(:disabled),
+:host ::ng-deep app-control-segment .segment-selected:active:not(:disabled)
+{
+    border-color: transparent;
+    background: linear-gradient(135deg, #0f2a44 0%, #1e3a8a 45%, #2563eb 100%);
+    color: #ffffff;
+    box-shadow:
+        0 8px 18px rgba(37, 99, 235, .22),
+        inset 0 1px 1px rgba(255, 255, 255, .18);
+}
+
+.si-btn-primary:hover:not(:disabled),
+.si-view-edit:hover:not(:disabled),
+.si-add:not(:disabled):hover,
+.si-emi-terms.si-emi-terms-empty:not(:disabled):hover
+{
+    border-color: transparent;
+    background: linear-gradient(135deg, #0f2a44 0%, #1e3a8a 45%, #2563eb 100%);
+    color: #ffffff;
+    box-shadow: 0 12px 24px rgba(37, 99, 235, .28);
+}
+
+.si-btn-primary i,
+.si-view-edit i,
+.si-add:not(:disabled) i,
+.si-emi-terms.si-emi-terms-empty:not(:disabled) i
+{
+    color: #ffffff;
+}
+
+/* ---------- light : the secondary buttons ---------- */
+
+.si-btn-light,
+.si-shelf,
+.si-add-clear,
+.si-cust-new,
+.si-emi-terms
+{
+    border: 1px solid #d8e3f1;
+    background: linear-gradient(180deg, #ffffff 0%, #eef4fc 100%);
+    color: #475569;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, .95),
+        0 3px 8px rgba(15, 23, 42, .05);
+}
+
+.si-btn-light i,
+.si-shelf i,
+.si-add-clear i,
+.si-cust-new i,
+.si-emi-terms i
+{
+    color: #2563eb;
+}
+
+.si-btn-light:hover:not(:disabled),
+.si-shelf:hover:not(:disabled),
+.si-add-clear:hover:not(:disabled),
+.si-emi-terms:hover:not(:disabled)
+{
+    border-color: #bfd4f5;
+    background: linear-gradient(180deg, #ffffff 0%, #eaf3ff 100%);
+    color: #1e3a8a;
+    box-shadow: 0 10px 18px rgba(37, 99, 235, .12);
+}
+
+/* off : grey, as before */
+
+.si-btn-light:disabled,
+.si-shelf:disabled,
+.si-add-clear:disabled,
+.si-emi-terms:disabled,
+.si-emi-terms.si-emi-terms-empty:disabled
+{
+    border-color: #cbd5e1;
+    background: #f1f5f9;
+    color: #94a3b8;
+    box-shadow: none;
+    cursor: not-allowed;
+}
+
+.si-btn-light:disabled i,
+.si-shelf:disabled i,
+.si-add-clear:disabled i,
+.si-emi-terms:disabled i
+{
+    color: #94a3b8;
+}
+
+/* set (green) keeps its meaning */
+
+.si-add-clear.si-book-head.is-set,
+.si-add-clear.si-book-head.is-set:hover:not(:disabled)
+{
+    border-color: #86efac;
+    background: #f0fdf4;
+    color: #047857;
+    box-shadow: none;
+}
+
+.si-add-clear.si-book-head.is-set i
+{
+    color: #047857;
+}
+
+
+/* In-House EMI : the instalments, under the balance (information) */
+
+.si-sum-emi-note
+{
+    display: flex;
+    align-items: baseline;
+    gap: 7px;
+    margin-top: 4px;
+    padding: 6px 10px;
+    border: 1px solid #d8e3f1;
+    border-radius: 8px;
+    background: #f5f8ff;
+    color: #1e3a8a;
+    font-size: 12.5px;
+    line-height: 1.35;
+}
+
+.si-sum-emi-note > i
+{
+    color: #2563eb;
+    font-size: 11.5px;
+}
+
+/*---------------------------------------------------------------
+  View : the Motor Bike card (left bottom), polished (owner
+  2026-11-26) - chassis and engine / motor side by side as two
+  tiles, the price as a band under them. Only the view card.
+---------------------------------------------------------------*/
+
+.si-card.si-view-bike > .si-picked.si-picked-bike
+{
+    gap: 12px;
+    padding: 14px 16px;
+}
+
+.si-card.si-view-bike .si-pb-head
+{
+    align-items: center;
+    padding-bottom: 10px;
+    border-bottom: 1px dashed #d1fae5;
+}
+
+.si-card.si-view-bike .si-picked-name b
+{
+    font-size: 16px;
+}
+
+.si-card.si-view-bike > .si-picked.si-picked-bike > .si-pb-body
+{
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 12px;
+    min-height: 0;
+}
+
+.si-card.si-view-bike > .si-picked.si-picked-bike .si-pb-nos
+{
+    flex: 1 1 auto;
+    flex-direction: row;
+    gap: 12px;
+    min-height: 0;
+}
+
+.si-card.si-view-bike > .si-picked.si-picked-bike .si-pb-nos > .si-pb-no
+{
+    flex: 1 1 0;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 8px;
+    min-width: 0;
+    padding: 12px 16px;
+    border: 1px solid #dbe6fb;
+    border-left: 4px solid #6366f1;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #ffffff 0%, #f1f5ff 100%);
+}
+
+.si-card.si-view-bike > .si-picked.si-picked-bike .si-pb-no > span
+{
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    color: #6366f1;
+}
+
+.si-card.si-view-bike > .si-picked.si-picked-bike .si-pb-no > b
+{
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-size: 17px;
+    letter-spacing: 0.03em;
+    text-align: left;
+    color: #0f172a;
+}
+
+.si-card.si-view-bike > .si-picked.si-picked-bike .si-pb-price
+{
+    flex: 0 0 auto;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-width: 0;
+    padding: 14px 18px;
+    border: 1px solid #a7f3d0;
+    border-radius: 12px;
+    background: linear-gradient(120deg, #ecfdf5 0%, #f7fee7 100%);
+}
+
+.si-card.si-view-bike > .si-picked.si-picked-bike .si-pb-price > span
+{
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    color: #047857;
+}
+
+.si-card.si-view-bike > .si-picked.si-picked-bike .si-pb-price > b
+{
+    font-size: 26px;
+    color: #065f46;
 }

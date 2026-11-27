@@ -44,6 +44,11 @@ namespace AppCore.Infrastructure.Repositories.AccountsFinance.AccountingRegister
 //   SourceTable (optional) : when several pages post the same
 //   type (RRV), the page whose table holds the voucher number.
 // Not linked → "Other". IsAutoJournal = false → left out.
+//
+// Receipt Vouchers are manual (left out), EXCEPT the one a Sales
+// Invoice makes by itself (the header's ReceiptVoucherNo) : it
+// shows on the invoice's page, right under the invoice
+// (2026-11-23 : no part of a sale's posting stays hidden).
 //===============================================================
 
 public class AutoJournalRegistersRepository
@@ -139,6 +144,17 @@ public class AutoJournalRegistersRepository
 
         // Submenu code of its page ("" = Other)
         public string Page { get; set; } = string.Empty;
+
+        // Receipt of a Sales Invoice : the invoice's number and
+        // first date (sorted right under the invoice)
+        public string AutoFrom { get; set; } = string.Empty;
+
+        public DateOnly ParentDate { get; set; }
+
+        // Its invoice is in the period too : the receipt shows
+        // INSIDE the invoice's block and is not counted as a
+        // journal of its own
+        public bool IsChild { get; set; }
     }
 
 
@@ -431,7 +447,152 @@ public class AutoJournalRegistersRepository
                     .ToList();
         }
 
+        await AddSaleReceiptsAsync(scope);
+
         return scope;
+    }
+
+
+    // The Receipt Voucher a Sales Invoice made by itself : added
+    // on the invoice's page
+    private async Task AddSaleReceiptsAsync
+    (
+        Scope scope
+    )
+    {
+        const string receipt =
+            AppCore.Domain.Platform.Accounting.VoucherTypes.Receipt;
+
+        // (Receipt Vouchers already on the register by the setup,
+        // as the ones of EMI Claim Collections, are not added twice)
+        HashSet<string> already =
+            scope.Heads
+                .Where(x => x.VoucherType == receipt)
+                .Select(x => x.VoucherNo)
+                .ToHashSet();
+
+        DateOnly start =
+            scope.From;
+
+        DateOnly end =
+            scope.To;
+
+        long branch =
+            scope.BranchId;
+
+        var receipts =
+            await _context
+                .Set<VoucherEntriesEntity>()
+                .AsNoTracking()
+                .Where
+                (
+                    x =>
+                        x.VoucherType == receipt
+                        &&
+                        x.VoucherDate >= start
+                        &&
+                        x.VoucherDate <= end
+                        &&
+                        (branch == 0 || x.BranchId == branch)
+                )
+                .GroupBy(x => x.VoucherNo)
+                .Select
+                (
+                    g =>
+                        new
+                        {
+                            VoucherNo = g.Key,
+                            FirstDate = g.Min(x => x.VoucherDate)
+                        }
+                )
+                .ToListAsync();
+
+        if (receipts.Count == 0)
+        {
+            return;
+        }
+
+        List<string> numbers =
+            receipts.Select(x => x.VoucherNo).ToList();
+
+        var links =
+            (
+                await _context
+                    .Set<AppCore.Domain.Entities.SalesOperations.MotorBikeSales.SalesInvoicesMb>()
+                    .AsNoTracking()
+                    .Where(x => numbers.Contains(x.ReceiptVoucherNo))
+                    .Select(x => new { x.InvoiceNo, x.ReceiptVoucherNo })
+                    .ToListAsync()
+            )
+            .Concat
+            (
+                await _context
+                    .Set<AppCore.Domain.Entities.SalesOperations.SparePartsLubricantSales.SalesInvoicesSp>()
+                    .AsNoTracking()
+                    .Where(x => numbers.Contains(x.ReceiptVoucherNo))
+                    .Select(x => new { x.InvoiceNo, x.ReceiptVoucherNo })
+                    .ToListAsync()
+            )
+            .Concat
+            (
+                await _context
+                    .Set<AppCore.Domain.Entities.SalesOperations.AccessoriesSales.SalesInvoicesAc>()
+                    .AsNoTracking()
+                    .Where(x => numbers.Contains(x.ReceiptVoucherNo))
+                    .Select(x => new { x.InvoiceNo, x.ReceiptVoucherNo })
+                    .ToListAsync()
+            )
+            .Where(x => !string.IsNullOrWhiteSpace(x.InvoiceNo))
+            .GroupBy(x => x.ReceiptVoucherNo)
+            .ToDictionary(g => g.Key, g => g.First().InvoiceNo);
+
+        if (links.Count == 0)
+        {
+            return;
+        }
+
+        Dictionary<string, HeadRow> byNo =
+            scope.Heads
+                .GroupBy(x => x.VoucherNo)
+                .ToDictionary(g => g.Key, g => g.First());
+
+        foreach (var row in receipts)
+        {
+            if (already.Contains(row.VoucherNo) || !links.TryGetValue(row.VoucherNo, out string? invoiceNo))
+            {
+                continue;
+            }
+
+            HeadRow? parent =
+                byNo.GetValueOrDefault(invoiceNo);
+
+            // Invoice outside the period : its page by the number's
+            // prefix (the voucher type)
+            string type =
+                invoiceNo.Split('-')[0];
+
+            string page =
+                parent?.Page
+                ??
+                scope.Sources
+                    .Where(x => x.IsAutoJournal && x.SourceTable.Length == 0)
+                    .FirstOrDefault(x => x.VoucherType.Equals(type, StringComparison.OrdinalIgnoreCase))
+                    ?.NavigationSubmenuCode
+                ??
+                string.Empty;
+
+            scope.Heads.Add(
+                new HeadRow
+                {
+                    VoucherType = receipt,
+                    VoucherNo = row.VoucherNo,
+                    FirstDate = row.FirstDate,
+                    Page = scope.Pages.ContainsKey(page) ? page : string.Empty,
+                    AutoFrom = invoiceNo,
+                    ParentDate = parent?.FirstDate ?? row.FirstDate,
+                    IsChild = parent != null
+                });
+        }
     }
 
 
@@ -544,6 +705,7 @@ public class AutoJournalRegistersRepository
 
         Dictionary<string, int> counts =
             scope.Heads
+                .Where(x => !x.IsChild)
                 .GroupBy(x => x.Page)
                 .ToDictionary(g => g.Key, g => g.Count());
 
@@ -627,7 +789,7 @@ public class AutoJournalRegistersRepository
             From = DateText(scope.From),
             To = DateText(scope.To),
             BranchId = scope.BranchId,
-            Total = scope.Heads.Count,
+            Total = scope.Heads.Count(x => !x.IsChild),
             OtherCount = counts.GetValueOrDefault(string.Empty),
             Modules = modules,
             Branches =
@@ -719,7 +881,10 @@ public class AutoJournalRegistersRepository
 
         List<HeadRow> chosen =
             heads
-                .OrderBy(x => x.FirstDate)
+                // (a sale's receipt : right under its invoice)
+                .OrderBy(x => x.AutoFrom.Length > 0 ? x.ParentDate : x.FirstDate)
+                .ThenBy(x => x.AutoFrom.Length > 0 ? x.AutoFrom : x.VoucherNo)
+                .ThenBy(x => x.AutoFrom.Length > 0)
                 .ThenBy(x => x.VoucherNo)
                 .Take(MaxJournals)
                 .ToList();
@@ -741,8 +906,8 @@ public class AutoJournalRegistersRepository
                 BranchName = scope.BranchId == 0
                     ? "All Branches"
                     : branches.GetValueOrDefault(scope.BranchId, string.Empty),
-                Total = heads.Count,
-                Shown = chosen.Count,
+                Total = heads.Count(x => !x.IsChild),
+                Shown = chosen.Count(x => !x.IsChild),
                 Truncated = heads.Count > chosen.Count
             };
 
@@ -847,6 +1012,7 @@ public class AutoJournalRegistersRepository
                 PartyName = party.Count == 1 ? parties.GetValueOrDefault(Key(party[0].PartyType, party[0].PartyCode), string.Empty) : string.Empty,
                 Narration = main.Select(x => x.Narration).FirstOrDefault(x => !string.IsNullOrWhiteSpace(x)) ?? string.Empty,
                 ReferenceNo = main.Select(x => x.ReferenceNo).FirstOrDefault(x => !string.IsNullOrWhiteSpace(x)) ?? string.Empty,
+                AutoFrom = head.AutoFrom,
                 TotalDebit = Money(main.Sum(x => x.Debit)),
                 TotalCredit = Money(main.Sum(x => x.Credit)),
                 Lines = main.Select(x => ToLine(x, parties)).ToList()

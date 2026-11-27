@@ -64,9 +64,10 @@
     color: #047857;
 }
 
+/* Saved, with something to read : calm indigo, not an alarm */
 .si-notice-warn
 {
-    color: #b45309;
+    color: #4338ca;
 }
 
 .si-notice-error

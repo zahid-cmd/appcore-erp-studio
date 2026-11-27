@@ -7,6 +7,8 @@
 
     <app-page-header
 
+        art="card"
+
         icon="fas fa-file-invoice-dollar"
 
         [title]="pageTitle"
@@ -51,15 +53,19 @@
 
     <app-page-toolbar>
 
-        <app-control-tabs
-
+        <app-step-tabs
             pageToolbarLeft
+            [steps]="formSteps"
+            [current]="selectedTab"
+            (currentChange)="onTabChange($event)">
+        </app-step-tabs>
 
-            [tabs]="tabs"
-
-            [(selectedTab)]="selectedTab">
-
-        </app-control-tabs>
+        <app-step-nav
+            pageToolbarRight
+            [steps]="formSteps"
+            [current]="selectedTab"
+            (currentChange)="onTabChange($event)">
+        </app-step-nav>
 
     </app-page-toolbar>
 
@@ -69,347 +75,312 @@
          SECTION 03 : PAGE CANVAS
     ====================================================== -->
 
-    <app-page-canvas>
+    <app-page-canvas
+        [config]="formConfig">
 
-        <app-form-grid
-
+        <div
             canvasBody
+            class="ws-body appcore-scrollbar">
+
+            <!-- ================= LEFT : the fields ================= -->
+
+            <div class="ws-steps">
+
+                <div
+                    class="ws-step"
+                    [class.ws-step-off]="selectedTab !== 'general'">
+
+                    <section class="ws-card">
+
+                        <header class="ws-card-head">
+                            <i class="fas fa-file-invoice-dollar"></i>
+                            <span>Scheme & Validity</span>
+                            <small>The brand, the tenure it covers and when it runs</small>
+                        </header>
+
+                        <div class="ws-grid ws-cols-3">
+
+                            <app-textbox
+                                label="Scheme Code"
+                                placeholder="Auto generated"
+                                [value]="entity.SchemeCode"
+                                [readonly]="true"
+                                [required]="true">
+
+                            </app-textbox>
+
+                            <app-search-dropdown
+                                label="Brand"
+                                [items]="brandItems"
+                                [value]="entity.BrandCode"
+                                (valueChange)="onBrandChange($event)"
+                                [disabled]="!isAddMode || isSaving"
+                                [required]="true">
+
+                            </app-search-dropdown>
+
+                            <app-textbox
+                                label="Motor Bikes Supplier"
+                                placeholder="Follows the brand"
+                                [value]="supplierText"
+                                [readonly]="true">
+
+                            </app-textbox>
+
+                            <app-dropdown
+                                label="Tenure"
+                                [items]="tenureItems"
+                                [value]="entity.TenureMonths"
+                                (valueChange)="onTenureChange($event)"
+                                [disabled]="isViewMode || isSaving"
+                                [required]="true">
+                            </app-dropdown>
+
+                            <!-- A sale on a longer tenure : the supplier
+                                 pays the interest of this tenure, the
+                                 customer the rest -->
+                            <app-textbox
+                                label="Bank interest % (this tenure)"
+                                placeholder="e.g. 4.5 : for longer tenure sales"
+                                inputMode="decimal"
+                                [value]="bankInterestText"
+                                (valueChange)="onText('bankInterestText', $event)"
+                                [disabled]="isViewMode || isSaving || !entity.TenureMonths">
+
+                            </app-textbox>
+
+                            <app-datepicker
+                                label="Valid From"
+                                [required]="true"
+                                [value]="$any(validFromDate)"
+                                (valueChange)="onValidFrom($event)"
+                                [disabled]="isViewMode || isSaving">
+                            </app-datepicker>
+
+                            <app-datepicker
+                                label="Valid To"
+                                [value]="$any(validToDate)"
+                                [minDate]="$any(validFromDate)"
+                                (valueChange)="onValidTo($event)"
+                                [disabled]="isViewMode || isSaving">
+                            </app-datepicker>
+
+                            @if (validToDate && !isViewMode)
+                            {
+                                <button
+                                    type="button"
+                                    class="ers-open-ended"
+                                    [disabled]="isSaving"
+                                    (click)="onValidTo(null)">
+                                    <i class="fas fa-xmark"></i>
+                                    Clear Valid To (open ended)
+                                </button>
+                            }
+
+                        </div>
+
+                    </section>
+
+                    <section class="ws-card ws-notes">
 
-            [columns]="4">
+                        <header class="ws-card-head">
+                            <i class="fas fa-note-sticky"></i>
+                            <span>Remarks</span>
+                        </header>
+
+                        <app-note-pad
+                            placeholder="Anything the team should know"
+                            note="Only for your team, never printed"
+                            [maxLength]="500"
+                            [(value)]="entity.Remarks"
+                            (valueChange)="onValueChange()"
+                            [disabled]="isViewMode || isSaving">
+                        </app-note-pad>
 
+                    </section>
 
-            <!-- =================================================
-                 SECTION 01 : SCHEME & VALIDITY
-            ================================================== -->
+                </div>
 
-            <app-form-section
+                <div
+                    class="ws-step"
+                    [class.ws-step-off]="selectedTab !== 'sharing'">
 
-                title="Scheme & Validity"
+                    <section class="ws-card">
 
-                icon="fas fa-file-invoice-dollar">
+                        <header class="ws-card-head">
+                            <i class="fas fa-credit-card"></i>
+                            <span>Swap Charge Sharing</span>
+                            <small>The supplier's share of the card swap charge</small>
+                        </header>
 
+                        <div class="ws-grid ws-cols-3">
 
-                <!-- Scheme Code (generated by the server) -->
+                            <app-dropdown
+                                label="Swap Charge Basis"
+                                [items]="basisItems"
+                                [value]="entity.SwapBasis"
+                                (valueChange)="onBasisChange('swap', $event)"
+                                [disabled]="isViewMode || isSaving"
+                                [required]="true">
 
-                <app-textbox
+                            </app-dropdown>
 
-                    label="Scheme Code"
+                            <app-textbox
+                                [label]="valueLabel('swap')"
+                                placeholder="0"
+                                inputMode="decimal"
+                                [value]="swapValueText"
+                                (valueChange)="onText('swapValueText', $event)"
+                                [disabled]="isViewMode || isSaving">
 
-                    placeholder="Auto generated"
+                            </app-textbox>
 
-                    [value]="entity.SchemeCode"
+                            <app-textbox
+                                label="Swap Cap (Tk per sale)"
+                                placeholder="No limit"
+                                inputMode="decimal"
+                                [value]="swapCapText"
+                                (valueChange)="onText('swapCapText', $event)"
+                                [disabled]="isViewMode || isSaving">
 
-                    [readonly]="true"
+                            </app-textbox>
 
-                    [required]="true">
+                            
 
-                </app-textbox>
+                        </div>
 
+                    </section>
 
-                <!-- Brand (by code; locked after saving) -->
+                    <section class="ws-card">
 
-                <app-search-dropdown
+                        <header class="ws-card-head">
+                            <i class="fas fa-hand-holding-dollar"></i>
+                            <span>EMI Charge Sharing</span>
+                            <small>The supplier's share of the EMI charge</small>
+                        </header>
 
-                    label="Brand"
+                        <div class="ws-grid ws-cols-3">
 
-                    [items]="brandItems"
+                            <app-dropdown
+                                label="EMI Charge Basis"
+                                [items]="basisItems"
+                                [value]="entity.EmiBasis"
+                                (valueChange)="onBasisChange('emi', $event)"
+                                [disabled]="isViewMode || isSaving"
+                                [required]="true">
 
-                    [value]="entity.BrandCode"
+                            </app-dropdown>
 
-                    (valueChange)="onBrandChange($event)"
+                            <app-textbox
+                                [label]="valueLabel('emi')"
+                                placeholder="0"
+                                inputMode="decimal"
+                                [value]="emiValueText"
+                                (valueChange)="onText('emiValueText', $event)"
+                                [disabled]="isViewMode || isSaving">
 
-                    [disabled]="!isAddMode || isSaving"
+                            </app-textbox>
 
-                    [required]="true">
+                            <app-textbox
+                                label="EMI Cap (Tk per sale)"
+                                placeholder="No limit"
+                                inputMode="decimal"
+                                [value]="emiCapText"
+                                (valueChange)="onText('emiCapText', $event)"
+                                [disabled]="isViewMode || isSaving">
 
-                </app-search-dropdown>
+                            </app-textbox>
 
+                            
 
-                <!-- The brand's Motor Bikes Supplier (claims go to it) -->
+                        </div>
 
-                <app-textbox
+                    </section>
 
-                    label="Motor Bikes Supplier"
+                    
 
-                    placeholder="Follows the brand"
+                </div>
 
-                    [value]="supplierText"
+            </div>
 
-                    [readonly]="true">
+            <!-- ================= RIGHT : the workspace ================= -->
 
-                </app-textbox>
+            <aside class="ws-panel">
 
+                <div class="ws-hero">
 
-                <app-datepicker
+                    <app-workspace-art theme="card"></app-workspace-art>
 
-                    label="Valid From"
+                    <div class="ws-identity">
 
-                    [required]="true"
+                        <b [class.ws-new]="!(entity.BrandName)">{{ entity.BrandName || 'New reimbursement scheme' }}</b>
 
-                    [value]="$any(validFromDate)"
+                        <div class="ws-chips">
 
-                    (valueChange)="onValidFrom($event)"
+                            @if (entity.SchemeCode)
+                            {
+                                <span
+                                    class="ws-chip" data-tone="info">{{ entity.SchemeCode }}</span>
+                            }
 
-                    [disabled]="isViewMode || isSaving">
+                        </div>
 
-                </app-datepicker>
+                    </div>
 
+                    <app-toggle-switch
+                        label="Status"
+                        onText="Active"
+                        offText="Inactive"
+                        [(value)]="entity.Status"
+                        (valueChange)="onValueChange()"
+                        [disabled]="isViewMode || isSaving">
+                    </app-toggle-switch>
 
-            </app-form-section>
+                    <!-- the scheme in words, live as it is typed -->
+                    <dl class="ers-summary">
 
+                        <div>
+                            <dt>Supplier</dt>
+                            <dd [class.ers-none]="!supplierText">{{ supplierText || 'Follows the brand' }}</dd>
+                        </div>
 
+                        <div>
+                            <dt>Runs</dt>
+                            <dd>{{ validitySummary }}</dd>
+                        </div>
 
-            <!-- =================================================
-                 SECTION 02 : SWAP CHARGE SHARING (+ Valid To)
-            ================================================== -->
+                        <div>
+                            <dt>Tenure</dt>
+                            <dd>{{ tenureSummary }}</dd>
+                        </div>
 
-            <app-form-section
+                        <div>
+                            <dt>Swap charge</dt>
+                            <dd [class.ers-none]="!shareSummary('swap')">{{ shareSummary('swap') || 'No share' }}</dd>
+                        </div>
 
-                title="Swap Charge Sharing"
+                        <div>
+                            <dt>EMI charge</dt>
+                            <dd [class.ers-none]="!shareSummary('emi')">{{ shareSummary('emi') || 'No share' }}</dd>
+                        </div>
 
-                icon="fas fa-credit-card">
+                        <div>
+                            <dt>Total cap</dt>
+                            <dd [class.ers-none]="!totalCapText">{{ totalCapText ? 'Tk ' + totalCapText + ' per sale' : 'No limit' }}</dd>
+                        </div>
 
+                    </dl>
 
+                    <ul class="ws-uses">
+                        <li><i class="fas fa-credit-card"></i><span>Applied to EMI and card swap sales of the brand</span></li>
+                        <li><i class="fas fa-hand-holding-dollar"></i><span>The share is claimed from the motor bikes supplier</span></li>
+                    </ul>
 
-                <!-- Swap charge -->
+                </div>
 
-                <app-dropdown
+            </aside>
 
-                    label="Swap Charge Basis"
-
-                    [items]="basisItems"
-
-                    [value]="entity.SwapBasis"
-
-                    (valueChange)="onBasisChange('swap', $event)"
-
-                    [disabled]="isViewMode || isSaving"
-
-                    [required]="true">
-
-                </app-dropdown>
-
-
-                <app-textbox
-
-                    [label]="valueLabel('swap')"
-
-                    placeholder="0"
-
-                    inputMode="decimal"
-
-                    [value]="swapValueText"
-
-                    (valueChange)="onText('swapValueText', $event)"
-
-                    [disabled]="isViewMode || isSaving">
-
-                </app-textbox>
-
-
-                <app-textbox
-
-                    label="Swap Cap (Tk per sale)"
-
-                    placeholder="No limit"
-
-                    inputMode="decimal"
-
-                    [value]="swapCapText"
-
-                    (valueChange)="onText('swapCapText', $event)"
-
-                    [disabled]="isViewMode || isSaving">
-
-                </app-textbox>
-
-
-                <!-- Empty = open ended -->
-
-                <app-datepicker
-
-                    label="Valid To"
-
-                    [value]="$any(validToDate)"
-
-                    [minDate]="$any(validFromDate)"
-
-                    (valueChange)="onValidTo($event)"
-
-                    [disabled]="isViewMode || isSaving">
-
-                </app-datepicker>
-
-                @if (validToDate && !isViewMode)
-                {
-                    <!-- The date picker cannot be emptied : this makes
-                         the scheme open ended again -->
-                    <button
-                        type="button"
-                        class="ers-open-ended"
-                        [disabled]="isSaving"
-                        (click)="onValidTo(null)">
-
-                        <i class="fas fa-xmark"></i>
-
-                        Clear Valid To (open ended)
-
-                    </button>
-                }
-                
-            </app-form-section>
-
-
-
-            <!-- =================================================
-                 SECTION 03 : EMI CHARGE SHARING (+ Total Cap)
-                 Percent = % of the showroom's share of that
-                 charge; Fixed = Tk per sale. Caps : empty = no
-                 limit.
-            ================================================== -->
-
-            <app-form-section
-
-                title="EMI Charge Sharing"
-
-                icon="fas fa-hand-holding-dollar">
-
-
-                <!-- EMI charge -->
-
-                <app-dropdown
-
-                    label="EMI Charge Basis"
-
-                    [items]="basisItems"
-
-                    [value]="entity.EmiBasis"
-
-                    (valueChange)="onBasisChange('emi', $event)"
-
-                    [disabled]="isViewMode || isSaving"
-
-                    [required]="true">
-
-                </app-dropdown>
-
-
-                <app-textbox
-
-                    [label]="valueLabel('emi')"
-
-                    placeholder="0"
-
-                    inputMode="decimal"
-
-                    [value]="emiValueText"
-
-                    (valueChange)="onText('emiValueText', $event)"
-
-                    [disabled]="isViewMode || isSaving">
-
-                </app-textbox>
-
-
-                <app-textbox
-
-                    label="EMI Cap (Tk per sale)"
-
-                    placeholder="No limit"
-
-                    inputMode="decimal"
-
-                    [value]="emiCapText"
-
-                    (valueChange)="onText('emiCapText', $event)"
-
-                    [disabled]="isViewMode || isSaving">
-
-                </app-textbox>
-
-
-                <!-- Swap + EMI claim together : Swap Cap + EMI Cap
-                     (read only, live; no limit when both are empty) -->
-
-                <app-textbox
-
-                    label="Total Cap (Tk per sale)"
-
-                    placeholder="No limit (both caps empty)"
-
-                    [value]="totalCapText"
-
-                    [readonly]="true">
-
-                </app-textbox>
-
-            </app-form-section>
-
-
-
-            <!-- =================================================
-                 SECTION 04 : TENURE & STATUS
-            ================================================== -->
-
-            <app-form-section
-
-                title="Tenure & Status"
-
-                icon="fas fa-sliders">
-
-
-                <app-dropdown
-
-                    label="Tenure"
-
-                    [items]="tenureItems"
-
-                    [value]="entity.TenureMonths"
-
-                    (valueChange)="onTenureChange($event)"
-
-                    [disabled]="isViewMode || isSaving"
-
-                    [required]="true">
-
-                </app-dropdown>
-
-                <app-dropdown
-
-                    label="Status"
-
-                    [items]="statusItems"
-
-                    [(value)]="entity.Status"
-
-                    (valueChange)="onValueChange()"
-
-                    [disabled]="isViewMode || isSaving"
-
-                    [required]="true">
-
-                </app-dropdown>
-
-
-                <app-textarea
-
-                    label="Remarks"
-
-                    placeholder="Enter remarks"
-
-                    [rows]="4"
-
-                    [(value)]="entity.Remarks"
-
-                    (valueChange)="onValueChange()"
-
-                    [disabled]="isViewMode || isSaving">
-
-                </app-textarea>
-
-            </app-form-section>
-
-        </app-form-grid>
+        </div>
 
     </app-page-canvas>
 

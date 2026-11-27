@@ -91,7 +91,19 @@ public class ServiceInvoicesController
 
     [HttpPost]
     public Task<IActionResult> Create([FromBody] SaveServiceInvoiceDto? dto) =>
-        Save("Add", async userId => await _repository.PostAsync(Invoice(dto), await CanCreditAsync(), userId), "The service invoice could not be posted.");
+        Save(
+            "Add",
+            async userId =>
+            {
+                ServiceInvoiceDto posted = await _repository.PostAsync(Invoice(dto), await CanCreditAsync(), userId);
+
+                // the invoice keeps the Default Terms & Conditions
+                // of "Service Invoice" (operation SVIN)
+                await this.KeepTermsAsync("SV", "IN", posted.PublicId);
+
+                return posted;
+            },
+            "The service invoice could not be posted.");
 
     [HttpPut("{publicId:guid}/deliver")]
     public Task<IActionResult> Deliver(Guid publicId) =>

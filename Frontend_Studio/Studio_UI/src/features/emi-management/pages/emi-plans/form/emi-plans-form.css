@@ -1,0 +1,556 @@
+@import '../../../../human-resource-manangement/human-resource-setup/pages/salary-structures/form/salary-structures-form.css';
+
+/* =====================================================
+   EMI Plans form (the cards of the Human Resource Setup
+   forms) :
+     top     EMI Plan Details, in one row
+     left    Plan Rules
+     right   Calculation Preview
+     bottom  How it is used
+===================================================== */
+
+.hrf-body.epl-body
+{
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    grid-template-rows: auto minmax(min-content, 1fr) auto;
+    grid-template-areas:
+        "details details"
+        "rules   preview"
+        "help    help";
+    align-content: stretch;
+    gap: 10px;
+    padding-bottom: 4px;
+    /* the page fits the screen : no scroll bar */
+    overflow: hidden;
+}
+
+/* lower cards, so that everything fits */
+
+.epl-body > .hrf-card
+{
+    gap: 8px;
+    padding: 10px 14px 12px;
+}
+
+.epl-details
+{
+    grid-area: details;
+}
+
+.epl-rules
+{
+    grid-area: rules;
+}
+
+.epl-preview
+{
+    grid-area: preview;
+}
+
+.epl-help
+{
+    grid-area: help;
+}
+
+@media (max-width: 1100px)
+{
+    .hrf-body.epl-body
+    {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: none;
+        overflow-y: auto;
+        grid-template-areas:
+            "details"
+            "rules"
+            "preview"
+            "help";
+    }
+}
+
+/* ---------------- the details : one row ---------------- */
+
+.epl-details-grid
+{
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, .9fr) minmax(0, .9fr) minmax(0, 2fr) minmax(0, 2fr);
+    gap: 10px 14px;
+    align-items: end;
+}
+
+@media (max-width: 900px)
+{
+    .epl-details-grid
+    {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+/* ---------------- how it is used : a low strip ---------------- */
+
+/* two columns of two lines */
+.epl-help ul
+{
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 3px 34px;
+    font-size: 12.5px;
+    line-height: 1.4;
+}
+
+@media (max-width: 1100px)
+{
+    .epl-help ul
+    {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* ---------------- the rules ---------------- */
+
+.epl-part
+{
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+}
+
+.epl-title
+{
+    color: #1e3a8a;
+    font-size: 12.5px;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+}
+
+.epl-formula
+{
+    color: #64748b;
+    font-size: 12.5px;
+}
+
+.epl-grid
+{
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px 14px;
+    align-items: end;
+}
+
+/* months and down payment : four boxes in the row */
+.epl-grid.epl-grid4
+{
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+@media (max-width: 800px)
+{
+    .epl-grid.epl-grid4,
+    .epl-grid
+    {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.epl-rule
+{
+    padding-top: 8px;
+    border-top: 1px solid #eef2f8;
+}
+
+/* =====================================================
+   Calculation Preview
+===================================================== */
+
+.epl-preview
+{
+    gap: 10px;
+    background: linear-gradient(180deg, #f8fbff 0%, #ffffff 46%);
+}
+
+.epl-preview-note
+{
+    margin-left: auto;
+    white-space: nowrap;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: #eef4ff;
+    color: #1e3a8a;
+    font-size: 11.5px;
+    font-weight: 600;
+}
+
+/* the two things to try, and the answer */
+
+.epl-try
+{
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 92px minmax(0, 1.5fr);
+    gap: 10px;
+    align-items: stretch;
+}
+
+.epl-try-field
+{
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 4px;
+    min-width: 0;
+    padding: 8px 10px;
+    border: 1px solid #dbe5f5;
+    border-radius: 12px;
+    background: #ffffff;
+}
+
+.epl-try-field > span
+{
+    color: #64748b;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+}
+
+.epl-try-input
+{
+    width: 100%;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    border-bottom: 1px dashed #c7d7f5;
+    background: transparent;
+    color: #0f172a;
+    font: inherit;
+    font-size: 17px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    outline: none;
+    box-sizing: border-box;
+}
+
+.epl-try-input:focus
+{
+    border-bottom: 1px solid #2563eb;
+}
+
+.epl-hero
+{
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 1px;
+    min-width: 0;
+    padding: 8px 14px;
+    border: 1px solid #bfdbfe;
+    border-radius: 12px;
+    background: #eff6ff;
+    color: #1e3a8a;
+    text-align: right;
+}
+
+.epl-hero > span
+{
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    color: #64748b;
+}
+
+.epl-hero > b
+{
+    font-size: 21px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.epl-hero > small
+{
+    font-size: 12px;
+    color: #64748b;
+}
+
+/* the lines */
+
+.epl-lines
+{
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    justify-content: space-evenly;
+    min-height: 0;
+    padding: 2px 4px;
+}
+
+.epl-line
+{
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 5px 6px;
+    border-bottom: 1px dashed #e2e8f0;
+    color: #334155;
+    font-size: 14px;
+}
+
+.epl-line:last-child
+{
+    border-bottom: 0;
+}
+
+.epl-line > span > small
+{
+    margin-left: 8px;
+    color: #94a3b8;
+    font-size: 12px;
+}
+
+.epl-line > b
+{
+    color: #0f172a;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.epl-line-sum
+{
+    border-bottom: 1px solid #cbd5e1;
+}
+
+.epl-line-sum > span,
+.epl-line-sum > b
+{
+    color: #1e3a8a;
+    font-weight: 700;
+}
+
+.epl-line-warn > b
+{
+    color: #b45309;
+}
+
+/* the total */
+
+.epl-total
+{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 11px 14px;
+    border: 1px solid #bfdbfe;
+    border-radius: 12px;
+    background: #eff6ff;
+    color: #1e3a8a;
+    font-size: 14.5px;
+    font-weight: 700;
+}
+
+.epl-total > b
+{
+    font-size: 19px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+@media (max-width: 560px)
+{
+    .epl-try
+    {
+        grid-template-columns: minmax(0, 1fr) 92px;
+    }
+
+    .epl-hero
+    {
+        grid-column: 1 / -1;
+    }
+}
+
+/* =====================================================
+   Amortization Schedule (its own view of the page, opened
+   by "View Schedule" in the preview)
+===================================================== */
+
+.epl-schedule-btn
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+    padding: 0 12px;
+    border: 1px solid #bfdbfe;
+    border-radius: 9px;
+    background: #ffffff;
+    color: #1e3a8a;
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.epl-schedule-btn.epl-print-btn
+{
+    border-color: #1e3a8a;
+    background: #1e3a8a;
+    color: #ffffff;
+}
+
+.epl-schedule-btn.epl-print-btn:hover
+{
+    background: #1d4ed8;
+    border-color: #1d4ed8;
+}
+
+.epl-schedule-btn:hover
+{
+    background: #eff6ff;
+    border-color: #2563eb;
+}
+
+/* the page of the schedule : the summary on top, the table
+   takes what is left and scrolls inside */
+
+.hrf-body.epl-sch-body
+{
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    align-content: stretch;
+    gap: 10px;
+    padding-bottom: 4px;
+    overflow: hidden;
+}
+
+.epl-sch-body > .hrf-card
+{
+    gap: 8px;
+    padding: 10px 14px 12px;
+}
+
+.epl-sch-grid
+{
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 10px 14px;
+    align-items: end;
+}
+
+@media (max-width: 1200px)
+{
+    .epl-sch-grid
+    {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .hrf-body.epl-sch-body
+    {
+        overflow-y: auto;
+    }
+}
+
+.epl-sch-card
+{
+    min-height: 0;
+}
+
+.epl-sch-hint
+{
+    margin-left: auto;
+    color: #64748b;
+    font-size: 12.5px;
+    font-weight: 500;
+}
+
+.epl-sch-scroll
+{
+    flex: 1 1 auto;
+    min-height: 0;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    overflow: auto;
+    /* no scroll bar : 12 months fit; a longer plan still moves
+       with the mouse wheel */
+    scrollbar-width: none;
+}
+
+.epl-sch-scroll::-webkit-scrollbar
+{
+    display: none;
+}
+
+.epl-sch
+{
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13.5px;
+    font-variant-numeric: tabular-nums;
+}
+
+.epl-sch th,
+.epl-sch td
+{
+    padding: 4px 16px;
+    line-height: 1.35;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.epl-sch thead th
+{
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: #f8fafc;
+    border-bottom: 1px solid #e2e8f0;
+    color: #475569;
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+}
+
+.epl-sch tbody td
+{
+    border-bottom: 1px solid #f1f5f9;
+    color: #0f172a;
+}
+
+.epl-sch tbody tr:nth-child(even) td
+{
+    background: #fbfdff;
+}
+
+.epl-sch .epl-sch-no
+{
+    width: 46px;
+    color: #64748b;
+    text-align: center;
+}
+
+.epl-sch tfoot td
+{
+    position: sticky;
+    bottom: 0;
+    background: #eff6ff;
+    border-top: 1px solid #bfdbfe;
+    color: #1e3a8a;
+    font-weight: 800;
+}
+
+/* (Interest part, when the method is No interest) */
+
+.epl-none
+{
+    grid-column: 1 / -1;
+    padding: 9px 0;
+    color: #64748b;
+    font-size: 13px;
+}

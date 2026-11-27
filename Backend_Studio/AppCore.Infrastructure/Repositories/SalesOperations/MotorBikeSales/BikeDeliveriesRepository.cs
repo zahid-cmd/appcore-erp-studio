@@ -158,7 +158,15 @@ public class BikeDeliveriesRepository
         {
             DeliveryWithoutPdi = await SwitchOnAsync(SwitchDeliveryWithoutPdi, false),
             DeliveryOnSale = await SwitchOnAsync(SwitchDeliveryOnSale, false),
-            Today = Iso(Today)
+            Today = Iso(Today),
+            // HR Management : the active employees of the Service
+            // Center wing only (owner, 2026-11-22) - the same list the
+            // workshop picks its technicians from
+            Technicians =
+                (await global::AppCore.Infrastructure.Repositories.ServiceOperations.Ws.TechnicianEmployeesAsync(_context))
+                    .OrderBy(x => x.Name)
+                    .Select(x => new BikeDeliveryPersonDto { Code = x.Code, Name = x.Name })
+                    .ToList()
         };
     }
 

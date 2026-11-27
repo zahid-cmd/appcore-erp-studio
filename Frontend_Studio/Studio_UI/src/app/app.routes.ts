@@ -436,6 +436,56 @@ export const routes:
             // AUTO-END : MOD-005
 
 
+            // MANUAL : EMI Management (hand-written module, no sync;
+            // EmiManagement_Navigation.sql adds its menus and pages)
+
+            {
+                path:
+                    'emi-management',
+
+                data:
+                {
+                    breadcrumb:
+                        'EMI Management'
+                },
+
+                loadChildren:
+                    () =>
+                        import(
+                            '../features/emi-management/routes/emi-management.routes'
+                        )
+                        .then(
+                            m =>
+                                m.emiManagementRoutes
+                        )
+            },
+
+            // MANUAL : Resale & Exchange Shop (hand-written module, no
+            // sync; ResaleExchangeShop_Navigation.sql adds its menus
+            // and pages)
+
+            {
+                path:
+                    'resale-exchange-shop',
+
+                data:
+                {
+                    breadcrumb:
+                        'Resale & Exchange Shop'
+                },
+
+                loadChildren:
+                    () =>
+                        import(
+                            '../features/resale-exchange-shop/routes/resale-exchange-shop.routes'
+                        )
+                        .then(
+                            m =>
+                                m.resaleExchangeShopRoutes
+                        )
+            },
+
+
             // MANUAL : Fixed Assets Management (hand-written module, no
             // sync; FixedAssets_Navigation.sql adds its menus and pages)
 

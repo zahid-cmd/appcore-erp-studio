@@ -68,6 +68,10 @@ export interface UserProfile
 
     IsActive:
         boolean;
+
+    // may sign printed documents (Mushak 6.3)
+    IsDocumentSigningAuthority?:
+        boolean;
 }
 
 
@@ -111,6 +115,10 @@ export interface CreateUserProfile
         string;
 
     IsActive:
+        boolean;
+
+    // may sign printed documents (Mushak 6.3)
+    IsDocumentSigningAuthority?:
         boolean;
 }
 
@@ -158,6 +166,10 @@ export interface UpdateUserProfile
         string;
 
     IsActive:
+        boolean;
+
+    // may sign printed documents (Mushak 6.3)
+    IsDocumentSigningAuthority?:
         boolean;
 }
 

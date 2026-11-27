@@ -1,0 +1,148 @@
+<div class="app-list-page uoh-page">
+
+    <app-page-header
+
+        title="Used Bikes On Hand"
+
+        subtitle="Registered bikes taken back from In-House EMI customers : kept apart from the regular stock (view only)"
+
+        icon="fas fa-motorcycle"
+
+        art="bike">
+
+        <div pageHeaderCenter>
+
+            <app-search-box
+
+                [value]="searchText"
+
+                placeholder="Search chassis, engine, model, customer, return no..."
+
+                (valueChange)="onSearch($event)">
+
+            </app-search-box>
+
+        </div>
+
+        <div pageHeaderRight>
+
+            <app-command-center
+
+                command1Text="Refresh"
+
+                command1Icon="fas fa-rotate-right"
+
+                (command1Click)="refresh()"
+
+                [command2Visible]="false"
+
+                [command3Visible]="false">
+
+            </app-command-center>
+
+        </div>
+
+    </app-page-header>
+
+    <app-page-toolbar>
+
+        <span
+
+            pageToolbarLeft
+
+            class="uoh-note">
+
+            <i class="fas fa-circle-info"></i>
+
+            @if (moduleOn)
+            {
+                Resale & Exchange Shop is on : work on these bikes there.
+
+                <a routerLink="/resale-exchange-shop/used-bike-stock/used-bikes/list">Open Used Bikes</a>
+            }
+            @else
+            {
+                View only. To add make-ready costs, set a price and sell these bikes, the Resale & Exchange Shop module is needed.
+            }
+
+        </span>
+
+        <span
+
+            pageToolbarRight
+
+            class="uoh-count">
+
+            <i class="fas fa-motorcycle"></i>
+
+            {{ totalRecords }} bike{{ totalRecords === 1 ? '' : 's' }}
+
+        </span>
+
+    </app-page-toolbar>
+
+    <app-page-canvas
+
+        [config]="canvasConfig">
+
+        <div canvasBody>
+
+            <app-list-table
+
+                [columns]="columns"
+
+                emptyArt="bike"
+
+                emptyTitle="No used bikes"
+
+                emptySubtitle="A registered bike taken back on a Sales Return - MB will appear here"
+
+                [rows]="pagedRows"
+
+                [serialOffset]="(currentPage - 1) * pageSize"
+
+                [loading]="loading"
+
+                [error]="loadFailed"
+
+                [actions]="tableActions"
+
+                (sortChange)="onSort($event)">
+
+            </app-list-table>
+
+        </div>
+
+        <app-pagination
+
+            canvasFooter
+
+            [totalRecords]="totalRecords"
+
+            [currentPage]="currentPage"
+
+            [pageSize]="pageSize"
+
+            (pageChange)="onPageChange($event)"
+
+            (pageSizeChange)="onPageSizeChange($event)">
+
+        </app-pagination>
+
+    </app-page-canvas>
+
+    <app-summary-line
+
+        [items]="summaryItems"
+
+        noun="bikes"
+
+        art="bike"
+
+        note="Stock value = take-back value (+ make-ready costs, if any); not part of the regular stock">
+
+    </app-summary-line>
+
+    <app-toast></app-toast>
+
+</div>

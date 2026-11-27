@@ -84,6 +84,13 @@ export interface CustomerFile
     // CKD documents of the chassis : Yes / No (Ready for
     // Delivery needs Yes)
     CkdStatus:string;
+    // (owner 2026-11-23) The registration fees of the sale :
+    //   NotCollected / PartiallyCollected / Locked ('' : an opening
+    //   file). Partially Collected and Locked : no name transfer.
+    RegistrationCollection:string;
+    RegistrationAmount:number;
+    RegistrationCollected:number;
+    RegistrationDue:number;
 }
 
 

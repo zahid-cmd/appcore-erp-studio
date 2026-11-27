@@ -32,6 +32,11 @@ public class SalesInvoicesMb
     // Per chassis
     public decimal RegistrationAmount { get; set; }
 
+    // Partial payment (owner 2026-11-23) : what is charged on the
+    // invoice per chassis instead of the fees (0 = the fees in
+    // full). RegistrationTotal = what is charged x count.
+    public decimal RegistrationPartialAmount { get; set; }
+
     public int RegistrationCount { get; set; }
 
     public decimal RegistrationTotal { get; set; }

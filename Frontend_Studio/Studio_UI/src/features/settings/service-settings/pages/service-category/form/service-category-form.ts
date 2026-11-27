@@ -869,9 +869,13 @@ implements OnInit, OnDestroy
                 ):
                     void =>
                 {
+                    // motor bike brands only : a Parts & Accessories
+                    // brand has no bikes to service (2026-11-21)
                     this.brands =
                         (response ?? [])
-                            .slice()
+                            .filter(
+                                brand =>
+                                    brand.BrandKind !== 'PartsAccessories')
                             .sort(
                                 (a, b) =>
                                     (a.BrandName ?? '')

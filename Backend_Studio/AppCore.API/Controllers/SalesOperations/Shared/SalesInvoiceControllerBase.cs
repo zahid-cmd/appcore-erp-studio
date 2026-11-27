@@ -58,6 +58,10 @@ public abstract class SalesInvoiceControllerBase : ControllerBase
     private const string ActivityEmi =
         "EMI Sale";
 
+    // Credit Sale pop-up : change the customer's credit limit
+    private const string ActivityEditCreditLimit =
+        "Edit Credit Limit";
+
     // MB : reverse the registration of a posted invoice (admin)
     private const string ActivityReverseRegistration =
         "Reverse Registration";
@@ -322,6 +326,7 @@ public abstract class SalesInvoiceControllerBase : ControllerBase
                 defaults.CanCancel = await HasAsync("Cancel");
                 defaults.CanPrint = await HasAsync("Print");
                 defaults.CanCreditSale = await HasAsync(ActivityCredit);
+                defaults.CanEditCreditLimit = await HasAsync(ActivityEditCreditLimit);
                 defaults.CanEmiSale = await HasAsync(ActivityEmi);
                 defaults.CanReverseRegistration = PageType == "MB" && await HasAsync(ActivityReverseRegistration);
 
@@ -505,6 +510,29 @@ public abstract class SalesInvoiceControllerBase : ControllerBase
 
 
     //===========================================================
+    // Credit Sale pop-up : the customer's credit limit
+    //   PUT customer-credit-limit { CustomerId, CreditLimit }
+    //===========================================================
+    [HttpPut("customer-credit-limit")]
+    public async Task<IActionResult> SetCustomerCreditLimit(
+        SalesInvoiceCreditLimitDto dto)
+    {
+        long userId = UserId;
+
+        IActionResult? denied =
+            await DenyAsync(ActivityCredit)
+            ?? await DenyAsync(ActivityEditCreditLimit);
+
+        if (denied != null)
+        {
+            return denied;
+        }
+
+        return await Run(
+            async () => Ok(await _repository.SetCreditLimitAsync(PageType, dto.CustomerId, dto.CreditLimit, userId)),
+            "Failed to change the credit limit.");
+    }
+    //===========================================================
     // Quote : the priced invoice, nothing saved
     //   POST quote { same body as create }
     //===========================================================
@@ -595,7 +623,15 @@ public abstract class SalesInvoiceControllerBase : ControllerBase
         }
 
         return await Run(
-            async () => Ok(await _repository.CreateAsync(dto, true, userId)),
+            async () =>
+            {
+                var saved = await _repository.CreateAsync(dto, true, userId);
+
+                // the invoice keeps today's Default terms
+                await this.KeepTermsAsync("SI", PageType, saved.PublicId);
+
+                return Ok(saved);
+            },
             "Failed to save the sales invoice.");
     }
 
@@ -650,7 +686,15 @@ public abstract class SalesInvoiceControllerBase : ControllerBase
         }
 
         return await Run(
-            async () => Ok(await _repository.UpdateAsync(dto, true, userId)),
+            async () =>
+            {
+                var saved = await _repository.UpdateAsync(dto, true, userId);
+
+                // an invoice without its own terms yet takes today's Default
+                await this.KeepTermsAsync("SI", PageType, publicId);
+
+                return Ok(saved);
+            },
             "Failed to update the sales invoice.");
     }
 

@@ -103,6 +103,12 @@ public class BrandManagementConfiguration
                .IsRequired()
                .HasMaxLength(1000);
 
+        // Mushak 6.3 HS code (OurMushak63_Engine.sql)
+        builder.Property(x => x.HsCode)
+               .IsRequired()
+               .HasMaxLength(20)
+               .HasDefaultValue(string.Empty);
+
 
         //===========================================================
         // Maker's Name (BRTA Form-17; '' = not given)
@@ -111,6 +117,16 @@ public class BrandManagementConfiguration
         builder.Property(x => x.MakerName)
                .IsRequired()
                .HasMaxLength(150);
+
+
+        //===========================================================
+        // Brand Kind : MotorBike / PartsAccessories (2026-11-21,
+        // ProductSettings_BrandKind_TwoColor.sql)
+        //===========================================================
+
+        builder.Property(x => x.BrandKind)
+               .IsRequired()
+               .HasMaxLength(30);
 
 
         //===========================================================

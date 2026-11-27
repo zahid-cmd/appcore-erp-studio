@@ -8,7 +8,7 @@
 
         title="Brand Management"
 
-        subtitle="The brands you sell : logo and the motor bike supplier"
+        subtitle="Motor bike brands, and the brands of parts & accessories only"
 
         icon="fas fa-copyright"
 
@@ -75,7 +75,9 @@
 
             [tabs]="tabs"
 
-            [(selectedTab)]="selectedTab">
+            [selectedTab]="selectedTab"
+
+            (selectedTabChange)="onTabChange($event)">
 
         </app-control-tabs>
 

@@ -109,4 +109,11 @@ public interface ICustomerProfilesRepository
         long id,
         string photoPath,
         long userId);
+
+    //===========================================================
+    // Bike sale check (2026-11-24) : null = no live customer
+    //===========================================================
+
+    Task<BikeSaleCustomerCheckDto?> GetBikeSaleCheckAsync(
+        long customerId);
 }

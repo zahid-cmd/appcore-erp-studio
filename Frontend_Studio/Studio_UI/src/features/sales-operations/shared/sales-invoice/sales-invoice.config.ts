@@ -105,6 +105,13 @@ export interface SalesInvoiceSwitchCodes
     PRINT_SHOW_REGISTRATION:
         string;
 
+    // Print : Print Invoice only after PDI (MB 0106, default OFF;
+    // '' on SP / AC). ON = the Sales Invoice (A4 and thermal) does
+    // not print until every bike of the invoice is delivered with
+    // its PDI sheet (Bike Deliveries). The Money Receipt prints.
+    PRINT_AFTER_PDI:
+        string;
+
     // VAT Management : Sales VAT Applicable (Value = from date)
     SALES_VAT:
         string;
@@ -245,6 +252,7 @@ export const SI_SP_PAGE:
         PRINT_CUSTOMER_PAYMENTS:'CFG-MOD-008-0034',
         PRINT_SHOW_DISCOUNT:'CFG-MOD-008-0035',
         PRINT_SHOW_REGISTRATION:'',
+        PRINT_AFTER_PDI:'',
         SALES_VAT:'CFG-MOD-013-0002'
     }
 };
@@ -291,6 +299,7 @@ export const SI_AC_PAGE:
         PRINT_CUSTOMER_PAYMENTS:'CFG-MOD-008-0054',
         PRINT_SHOW_DISCOUNT:'CFG-MOD-008-0055',
         PRINT_SHOW_REGISTRATION:'',
+        PRINT_AFTER_PDI:'',
         SALES_VAT:'CFG-MOD-013-0004'
     }
 };
@@ -339,6 +348,7 @@ export const SI_MB_PAGE:
         PRINT_CUSTOMER_PAYMENTS:'CFG-MOD-008-0019',
         PRINT_SHOW_DISCOUNT:'CFG-MOD-008-0082',
         PRINT_SHOW_REGISTRATION:'CFG-MOD-008-0083',
+        PRINT_AFTER_PDI:'CFG-MOD-008-0106',
         SALES_VAT:''
     }
 };

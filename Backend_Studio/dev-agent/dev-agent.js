@@ -19,6 +19,11 @@
 // The API output is shown in this window (as dotnet run did).
 // Closing this window stops the API it started.
 //
+// About (2026-11-23) : POST /about saves the About window's text
+//   to Studio_UI\public\assets\about\about.json and, when sent,
+//   its logo to public\assets\about\about-logo.<png|jpg|webp|svg>.
+//   Fixed paths only; the request never chooses a file name.
+//
 // --all  (start-appcore.cmd : the whole day in one double-click)
 //   builds + starts the API, starts the UI (ng serve, port 4100)
 //   when it is not already running, and opens the browser.
@@ -41,6 +46,10 @@ const UI_DIR = path.resolve(__dirname, '..', '..', 'Frontend_Studio', 'Studio_UI
 const UI_PORT = 4100;
 const UI_URL = 'http://localhost:' + UI_PORT;
 const START_ALL = process.argv.includes('--all');
+const ABOUT_DIR = path.join(UI_DIR, 'public', 'assets', 'about');
+const ABOUT_FIELDS = ['productName', 'tagline', 'developer', 'address', 'phone', 'email', 'website', 'copyright'];
+const ABOUT_LOGO_TYPES = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/svg+xml': 'svg' };
+const ABOUT_LOGO_MAX = 2 * 1024 * 1024;
 
 if (!fs.existsSync(path.join(API_DIR, 'AppCore.API.csproj')))
 {
@@ -622,6 +631,135 @@ function send(res, origin, status, body)
     res.end(body === undefined ? '' : JSON.stringify(body));
 }
 
+//---------------------------------------------------------------
+// About : the About window's text and logo (fixed files)
+//---------------------------------------------------------------
+
+function readBody(req, limit)
+{
+    return new Promise((resolve, reject) =>
+    {
+        const chunks = [];
+        let size = 0;
+
+        req.on('data', chunk =>
+        {
+            size += chunk.length;
+
+            if (size > limit)
+            {
+                reject(new Error('The request is too large'));
+                req.destroy();
+                return;
+            }
+
+            chunks.push(chunk);
+        });
+
+        req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+        req.on('error', reject);
+    });
+}
+
+async function saveAbout(req)
+{
+    let body;
+
+    try
+    {
+        body = JSON.parse(await readBody(req, 4 * 1024 * 1024));
+    }
+    catch (e)
+    {
+        return { status: 400, body: { error: e.message === 'The request is too large' ? 'The logo can be at most 2 MB' : 'Not valid JSON' } };
+    }
+
+    const source = body && typeof body.about === 'object' && body.about ? body.about : {};
+
+    const about = {};
+
+    for (const name of ABOUT_FIELDS)
+    {
+        const value = String(source[name] ?? '').replace(/[\u0000-\u001f]/g, ' ').trim();
+
+        if (value.length > 400)
+        {
+            return { status: 400, body: { error: name + ' is too long (400 characters at most)' } };
+        }
+
+        about[name] = value;
+    }
+
+    if (!about.productName)
+    {
+        return { status: 400, body: { error: 'The product name is required' } };
+    }
+
+    fs.mkdirSync(ABOUT_DIR, { recursive: true });
+
+    // keep the current logo unless a new one (or "default") is sent
+    let old = {};
+
+    try
+    {
+        old = JSON.parse(fs.readFileSync(path.join(ABOUT_DIR, 'about.json'), 'utf8'));
+    }
+    catch
+    {
+        old = {};
+    }
+
+    about.logo = typeof old.logo === 'string' ? old.logo : '';
+    about.logoVersion = Number(old.logoVersion) || 0;
+
+    const logo = body.logo;
+
+    if (logo === 'default')
+    {
+        about.logo = '';
+        about.logoVersion = Date.now();
+    }
+    else if (logo && typeof logo === 'object')
+    {
+        const ext = ABOUT_LOGO_TYPES[String(logo.contentType ?? '')];
+
+        if (!ext)
+        {
+            return { status: 400, body: { error: 'The logo must be a PNG, JPG, WEBP or SVG picture' } };
+        }
+
+        const bytes = Buffer.from(String(logo.base64 ?? ''), 'base64');
+
+        if (bytes.length === 0 || bytes.length > ABOUT_LOGO_MAX)
+        {
+            return { status: 400, body: { error: 'The logo can be at most 2 MB' } };
+        }
+
+        for (const other of Object.values(ABOUT_LOGO_TYPES))
+        {
+            const file = path.join(ABOUT_DIR, 'about-logo.' + other);
+
+            if (other !== ext && fs.existsSync(file))
+            {
+                fs.unlinkSync(file);
+            }
+        }
+
+        fs.writeFileSync(path.join(ABOUT_DIR, 'about-logo.' + ext), bytes);
+
+        about.logo = 'assets/about/about-logo.' + ext;
+        about.logoVersion = Date.now();
+    }
+
+    about.updatedAt = new Date().toISOString();
+
+    fs.writeFileSync(path.join(ABOUT_DIR, 'about.json'), JSON.stringify(about, null, 4).replace(/\n/g, '\r\n') + '\r\n');
+
+    console.log('[' + stamp() + '] About saved' + (logo && logo !== 'default' ? ' (with a new logo)' : logo === 'default' ? ' (default logo)' : ''));
+
+    return { status: 200, body: { saved: true, about } };
+}
+
 const server =
     http.createServer((req, res) =>
     {
@@ -664,6 +802,15 @@ const server =
             void job(url.substring(1));
 
             return send(res, origin, 202, { accepted: true, jobId: state.jobId });
+        }
+
+        if (req.method === 'POST' && url === '/about')
+        {
+            saveAbout(req)
+                .then(result => send(res, origin, result.status, result.body))
+                .catch(e => send(res, origin, 500, { error: 'The About could not be saved : ' + e.message }));
+
+            return;
         }
 
         return send(res, origin, 404, { error: 'Not found' });

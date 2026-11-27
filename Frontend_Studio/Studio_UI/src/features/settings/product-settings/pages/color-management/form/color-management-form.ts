@@ -107,6 +107,12 @@ from '../../../../../../shared/components/controls/toggle-switch/toggle-switch';
 
 import
 {
+    SearchDropdownComponent
+}
+from '../../../../../../shared/components/controls/search-dropdown/search-dropdown';
+
+import
+{
     NotePadComponent
 }
 from '../../../../../../shared/components/controls/note-pad/note-pad';
@@ -212,6 +218,15 @@ from '../../../models/color-management.model';
 
 import
 {
+    cleanHex,
+    colorShade,
+    nameShade,
+    shadeToHex
+}
+from '../../../models/color-shade';
+
+import
+{
     ColorManagementService
 }
 from '../../../services/color-management.service';
@@ -251,6 +266,8 @@ from '../../../services/color-management.service';
         StepTabsComponent,
 
         ToggleSwitchComponent,
+
+        SearchDropdownComponent,
 
         NotePadComponent,
 
@@ -539,6 +556,339 @@ implements OnInit, OnDestroy
         void
     {
         this.initializeMode();
+
+        this.loadSingleColors();
+    }
+
+    //===========================================================
+    // Two-color (2026-11-21)
+    //
+    // A colour is Single (the typed name) or Two-color : two single
+    // colours picked here; the name is built from them in the order
+    // picked ("Black Blue"). The server keeps the rules : the two
+    // must differ, the same pair exists once (Black Blue = Blue
+    // Black) and a single colour cannot be typed as two colours.
+    //===========================================================
+
+    // the single colours (for the two dropdowns)
+    private singleColors:
+        ColorManagement[] =
+        [];
+
+    colorItems:
+        { label:string; value:number; swatch:string }[] =
+        [];
+
+    // what the user chose on the switch (null = as saved)
+    private twoColorChosen:
+        boolean | null =
+        null;
+
+    get isTwoColor():
+        boolean
+    {
+        return this.twoColorChosen
+            ??
+            (!!this.entity.FirstColorId || !!this.entity.SecondColorId);
+    }
+
+    private loadSingleColors():
+        void
+    {
+        this.colorManagementservice
+            .getAll()
+            .subscribe
+            ({
+                next:
+                (
+                    response:
+                        any[]
+                ):
+                    void =>
+                {
+                    this.singleColors =
+                        (response ?? [])
+                            .map(
+                                (item:any) =>
+                                ({
+                                    ColorManagementId:
+                                        Number(item?.ColorManagementId ?? item?.colorManagementId ?? 0),
+                                    ColorCode:
+                                        item?.ColorCode ?? item?.colorCode ?? '',
+                                    ColorName:
+                                        item?.ColorName ?? item?.colorName ?? '',
+                                    FirstColorId:
+                                        item?.FirstColorId ?? item?.firstColorId ?? null,
+                                    SecondColorId:
+                                        item?.SecondColorId ?? item?.secondColorId ?? null,
+
+                                    ColorHex:
+                                        cleanHex(item?.ColorHex ?? item?.colorHex),
+
+                                    Remarks:
+                                        '',
+                                    Status:
+                                        Boolean(item?.Status ?? item?.status ?? true)
+                                }))
+                            .filter(
+                                (item:ColorManagement) =>
+                                    !item.FirstColorId && !item.SecondColorId)
+                            .sort(
+                                (a:ColorManagement, b:ColorManagement) =>
+                                    a.ColorName.localeCompare(b.ColorName));
+
+                    this.buildColorItems();
+                },
+
+                error:
+                ():
+                    void =>
+                {
+                    // the page still saves single colours
+                    this.singleColors =
+                        [];
+
+                    this.buildColorItems();
+                }
+            });
+    }
+
+    // active single colours, never this colour itself; a colour
+    // that is already picked stays in the list even when inactive
+    private buildColorItems():
+        void
+    {
+        const own =
+            Number(this.entity.ColorManagementId ?? 0);
+
+        const picked =
+            [Number(this.entity.FirstColorId ?? 0), Number(this.entity.SecondColorId ?? 0)];
+
+        this.colorItems =
+            this.singleColors
+                .filter(
+                    item =>
+                        item.ColorManagementId !== own
+                        &&
+                        (item.Status || picked.includes(item.ColorManagementId)))
+                .map(
+                    item =>
+                    ({
+                        label:
+                            item.Status ? item.ColorName : `${item.ColorName} (Inactive)`,
+                        value:
+                            item.ColorManagementId,
+
+                        // the colour itself, shown at the right of the
+                        // row (as on Motor Bikes); unknown names show none
+                        swatch:
+                            colorShade(item)
+                    }));
+
+        // the colour picked on one side is not offered on the other
+        // ("Black Black" cannot be picked)
+        this.firstItems =
+            this.colorItems.filter(item => item.value !== picked[1]);
+
+        this.secondItems =
+            this.colorItems.filter(item => item.value !== picked[0]);
+
+        this.cdr.detectChanges();
+    }
+
+    // the colour name as a CSS colour ("Grey" -> grey)
+    private cssColor
+    (
+        name:
+            string
+    ):
+        string
+    {
+        const css =
+            String(name ?? '')
+                .toLowerCase()
+                .replace(/[^a-z]/g, '');
+
+        return css && CSS.supports('color', css)
+            ? css
+            : '';
+    }
+
+    // Shade (2026-11-22) : the exact colour of a single colour.
+    // None picked = the one the name gives ("Red"), if any.
+    get shadeSaved():
+        string
+    {
+        return cleanHex(this.entity.ColorHex);
+    }
+
+    // what the chip shows
+    get shadeCss():
+        string
+    {
+        return this.shadeSaved || nameShade(this.entity.ColorName);
+    }
+
+    // what the colour picker starts from
+    get shadePickerValue():
+        string
+    {
+        return (shadeToHex(this.shadeCss) || '#FFFFFF').toLowerCase();
+    }
+
+    get shadeCaption():
+        string
+    {
+        return this.shadeSaved
+            ? this.shadeSaved
+            : this.shadeCss
+                ? 'From the name : pick to set the exact shade'
+                : 'No shade yet : pick one';
+    }
+
+    onShadePick
+    (
+        event:
+            Event
+    ):
+        void
+    {
+        this.entity.ColorHex =
+            cleanHex((event.target as HTMLInputElement | null)?.value);
+
+        this.onValueChange();
+    }
+
+    // back to the shade the name gives
+    clearShade():
+        void
+    {
+        this.entity.ColorHex = '';
+
+        this.onValueChange();
+    }
+
+    // the live palette of a two-colour (beside the name) : the
+    // first colour left, the second right; a colour that is not
+    // picked yet (or has no CSS colour) shows empty
+    get pairPalette():
+        string
+    {
+        const css =
+            (id:number | null | undefined):string =>
+                colorShade(
+                    this.singleColors.find(item => item.ColorManagementId === Number(id ?? 0)))
+                ||
+                'transparent';
+
+        return `linear-gradient(90deg, ${css(this.entity.FirstColorId)} 50%, ${css(this.entity.SecondColorId)} 50%)`;
+    }
+
+    // the words beside the palette : "Grey + Green"
+    get pairCaption():
+        string
+    {
+        const name =
+            (id:number | null | undefined):string =>
+                this.singleColors.find(item => item.ColorManagementId === Number(id ?? 0))?.ColorName ?? '';
+
+        const first =
+            name(this.entity.FirstColorId);
+
+        const second =
+            name(this.entity.SecondColorId);
+
+        return first && second
+            ? `${first} + ${second}`
+            : 'Pick the two colours';
+    }
+
+    firstItems:
+        { label:string; value:number; swatch:string }[] =
+        [];
+
+    secondItems:
+        { label:string; value:number; swatch:string }[] =
+        [];
+
+    onTwoColorToggle
+    (
+        value:
+            any
+    ):
+        void
+    {
+        this.twoColorChosen =
+            !!value;
+
+        if
+        (
+            !this.twoColorChosen
+        )
+        {
+            this.entity.FirstColorId =
+                null;
+
+            this.entity.SecondColorId =
+                null;
+        }
+        else
+        {
+            this.buildPairName();
+        }
+
+        this.onValueChange();
+    }
+
+    onPairChange
+    (
+        which:
+            'first' | 'second',
+        value:
+            any
+    ):
+        void
+    {
+        const picked =
+            value !== null && typeof value === 'object' && 'value' in value
+                ? value.value
+                : value;
+
+        const id =
+            Number(picked ?? 0) > 0 ? Number(picked) : null;
+
+        if
+        (
+            which === 'first'
+        )
+        {
+            this.entity.FirstColorId =
+                id;
+        }
+        else
+        {
+            this.entity.SecondColorId =
+                id;
+        }
+
+        this.buildColorItems();
+
+        this.buildPairName();
+
+        this.onValueChange();
+    }
+
+    // the name of a two-colour : "<first> <second>" (a preview; the
+    // server builds the same name)
+    private buildPairName():
+        void
+    {
+        const name =
+            (id:number | null | undefined):string =>
+                this.singleColors.find(item => item.ColorManagementId === Number(id ?? 0))?.ColorName ?? '';
+
+        this.entity.ColorName =
+            `${name(this.entity.FirstColorId)} ${name(this.entity.SecondColorId)}`.trim();
     }
 
 
@@ -712,8 +1062,12 @@ implements OnInit, OnDestroy
     };
 
 
-        this.setInitialFormState();
+        this.twoColorChosen =
+            null;
 
+        this.buildColorItems();
+
+        this.setInitialFormState();
 
         this.loadDefaults();
     }
@@ -825,12 +1179,24 @@ implements OnInit, OnDestroy
                         ColorName:
                             response?.ColorName ?? response?.colorName ?? '',
 
+                        FirstColorId:
+                            response?.FirstColorId ?? response?.firstColorId ?? null,
+
+                        SecondColorId:
+                            response?.SecondColorId ?? response?.secondColorId ?? null,
+
+                        ColorHex:
+                            cleanHex(response?.ColorHex ?? response?.colorHex),
+
                         Remarks:
                             response?.Remarks ?? response?.remarks ?? '',
 
                         Status:
                             Boolean(response?.Status ?? response?.status ?? true)
                     };
+
+                    // the dropdowns follow the saved pair
+                    this.buildColorItems();
 
 
                     this.originalEntity =
@@ -1172,12 +1538,44 @@ implements OnInit, OnDestroy
 
         if
         (
+            this.isTwoColor
+        )
+        {
+            if
+            (
+                !this.entity.FirstColorId
+                ||
+                !this.entity.SecondColorId
+            )
+            {
+                this.toast.error(
+                    'Validation',
+                    'Pick the first and the second colour.'
+                );
+
+                return;
+            }
+
+            if
+            (
+                Number(this.entity.FirstColorId) === Number(this.entity.SecondColorId)
+            )
+            {
+                this.toast.error(
+                    'Validation',
+                    'The two colours must be different.'
+                );
+
+                return;
+            }
+        }
+        else if
+        (
             !this.entity.ColorName?.trim()
         )
         {
             this.toast.error(
                 'Validation',
-
                 'Color Name is required.'
             );
 
@@ -1225,6 +1623,15 @@ implements OnInit, OnDestroy
 
             ColorName:
                 this.entity.ColorName?.trim() ?? '',
+
+            FirstColorId:
+                this.isTwoColor ? (this.entity.FirstColorId ?? null) : null,
+
+            SecondColorId:
+                this.isTwoColor ? (this.entity.SecondColorId ?? null) : null,
+
+            ColorHex:
+                this.isTwoColor ? '' : cleanHex(this.entity.ColorHex),
 
             Remarks:
                 this.entity.Remarks?.trim() ?? '',
@@ -1326,6 +1733,15 @@ implements OnInit, OnDestroy
 
             ColorName:
                 this.entity.ColorName?.trim() ?? '',
+
+            FirstColorId:
+                this.isTwoColor ? (this.entity.FirstColorId ?? null) : null,
+
+            SecondColorId:
+                this.isTwoColor ? (this.entity.SecondColorId ?? null) : null,
+
+            ColorHex:
+                this.isTwoColor ? '' : cleanHex(this.entity.ColorHex),
 
             Remarks:
                 this.entity.Remarks?.trim() ?? '',
@@ -1474,9 +1890,9 @@ model
             void this.router.navigate
             (
                 [
-                    '/inventory-management',
+                    '/settings',
 
-                    'product-setup',
+                    'product-settings',
 
                     'color-management',
 
@@ -1501,9 +1917,9 @@ model
                 void this.router.navigate
                 (
                     [
-                        '/inventory-management',
+                        '/settings',
 
-                        'product-setup',
+                        'product-settings',
 
                         'color-management',
 

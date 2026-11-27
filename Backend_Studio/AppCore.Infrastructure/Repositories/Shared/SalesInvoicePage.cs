@@ -23,6 +23,7 @@ namespace AppCore.Infrastructure.Repositories.SalesOperations.Shared;
 //   Post on Approval              0001  0021  0041  OFF
 //   Allow Credit Sale             0002  0022  0042  OFF
 //   Enforce Credit Limit          0003  0023  0043  ON
+//   Edit Credit Limit on Invoice  0107  0108  0109  OFF (Value = max Tk)
 //   Allow Price Edit              0004  0024  0044  OFF (Value = max %)
 //   Allow Discount                0005  0025  0045  OFF (Value = max %)
 //   Block Sale Below Cost         0006  0026  0046  ON
@@ -83,6 +84,8 @@ public sealed class SalesInvoicePage
 
     public string? SwitchEnforceCreditLimit { get; init; }
 
+    public string? SwitchEditCreditLimit { get; init; }
+
     public string? SwitchAllowPriceEdit { get; init; }
 
     public string? SwitchAllowDiscount { get; init; }
@@ -133,6 +136,7 @@ public static class SalesInvoicePages
             SwitchPostOnApproval = "CFG-MOD-008-0021",
             SwitchAllowCreditSale = "CFG-MOD-008-0022",
             SwitchEnforceCreditLimit = "CFG-MOD-008-0023",
+            SwitchEditCreditLimit = "CFG-MOD-008-0108",
             SwitchAllowPriceEdit = "CFG-MOD-008-0024",
             SwitchAllowDiscount = "CFG-MOD-008-0025",
             SwitchBlockBelowCost = "CFG-MOD-008-0026",
@@ -164,6 +168,7 @@ public static class SalesInvoicePages
             SwitchPostOnApproval = "CFG-MOD-008-0041",
             SwitchAllowCreditSale = "CFG-MOD-008-0042",
             SwitchEnforceCreditLimit = "CFG-MOD-008-0043",
+            SwitchEditCreditLimit = "CFG-MOD-008-0109",
             SwitchAllowPriceEdit = "CFG-MOD-008-0044",
             SwitchAllowDiscount = "CFG-MOD-008-0045",
             SwitchBlockBelowCost = "CFG-MOD-008-0046",
@@ -196,6 +201,7 @@ public static class SalesInvoicePages
             SwitchPostOnApproval = "CFG-MOD-008-0001",
             SwitchAllowCreditSale = "CFG-MOD-008-0002",
             SwitchEnforceCreditLimit = "CFG-MOD-008-0003",
+            SwitchEditCreditLimit = "CFG-MOD-008-0107",
             SwitchAllowPriceEdit = "CFG-MOD-008-0004",
             SwitchAllowDiscount = "CFG-MOD-008-0005",
             SwitchBlockBelowCost = "CFG-MOD-008-0006",

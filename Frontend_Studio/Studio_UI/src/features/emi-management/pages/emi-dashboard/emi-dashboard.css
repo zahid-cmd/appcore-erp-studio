@@ -1,0 +1,290 @@
+/* (the layout of every list page : full height, no page scroll) */
+
+@import '../../../../shared/styles/app-list-page.css';
+
+/* =====================================================
+   EMI Dashboard : tiles, two lists, tiles. Read only.
+===================================================== */
+
+.emd-body
+{
+    /* fills what the header leaves, scrolls inside */
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 14px;
+    overflow: auto;
+}
+
+.emd-title
+{
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    color: #0f2a44;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.emd-title i
+{
+    color: #2563eb;
+}
+
+.emd-title small
+{
+    color: #64748b;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+/* ---------------- tiles ---------------- */
+
+.emd-tiles
+{
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+    gap: 12px;
+}
+
+.emd-tile
+{
+    display: grid;
+    grid-template-columns: 38px minmax(0, 1fr);
+    column-gap: 10px;
+    align-items: center;
+    padding: 12px 14px;
+    border: 1px solid #e2e8f0;
+    border-left: 4px solid #2563eb;
+    border-radius: 12px;
+    background: #ffffff;
+    color: #0f172a;
+    font: inherit;
+    text-align: left;
+    cursor: default;
+}
+
+.emd-tile.emd-link
+{
+    cursor: pointer;
+}
+
+.emd-tile.emd-link:hover
+{
+    border-color: #bfdbfe;
+    box-shadow: 0 4px 14px rgba(15, 42, 68, .08);
+}
+
+.emd-tile.emd-ok
+{
+    border-left-color: #16a34a;
+}
+
+.emd-tile.emd-bad
+{
+    border-left-color: #dc2626;
+}
+
+.emd-tile.emd-warn
+{
+    border-left-color: #d97706;
+}
+
+.emd-icon
+{
+    grid-row: 1 / span 3;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    background: #eff6ff;
+    color: #2563eb;
+    font-size: 16px;
+}
+
+.emd-ok .emd-icon
+{
+    background: #dcfce7;
+    color: #15803d;
+}
+
+.emd-bad .emd-icon
+{
+    background: #fee2e2;
+    color: #b91c1c;
+}
+
+.emd-warn .emd-icon
+{
+    background: #fef3c7;
+    color: #b45309;
+}
+
+.emd-label
+{
+    color: #64748b;
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: .03em;
+    text-transform: uppercase;
+}
+
+.emd-value
+{
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.25;
+}
+
+.emd-bad .emd-value
+{
+    color: #b91c1c;
+}
+
+.emd-note
+{
+    color: #64748b;
+    font-size: 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* ---------------- the two lists ---------------- */
+
+.emd-lists
+{
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    flex: 1 1 auto;
+    min-height: 220px;
+}
+
+.emd-card
+{
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    background: #ffffff;
+    overflow: hidden;
+}
+
+.emd-card-head
+{
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px;
+    border-bottom: 1px solid #e2e8f0;
+    color: #0f2a44;
+    font-size: 13.5px;
+    font-weight: 700;
+}
+
+.emd-card-head i
+{
+    color: #2563eb;
+}
+
+.emd-card-head small
+{
+    margin-left: auto;
+    color: #64748b;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.emd-scroll
+{
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+}
+
+.emd-table
+{
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+.emd-table thead th
+{
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: 8px 10px;
+    background: #f8fafc;
+    color: #475569;
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: .03em;
+    text-align: left;
+    text-transform: uppercase;
+}
+
+.emd-table td
+{
+    padding: 7px 10px;
+    border-top: 1px solid #f1f5f9;
+    color: #0f172a;
+    vertical-align: top;
+}
+
+.emd-table td small
+{
+    display: block;
+    color: #64748b;
+    font-size: 11.5px;
+}
+
+.emd-table .emd-no
+{
+    width: 40px;
+    text-align: center;
+}
+
+.emd-table .emd-num
+{
+    text-align: right;
+    white-space: nowrap;
+}
+
+.emd-row
+{
+    cursor: pointer;
+}
+
+.emd-row:hover td
+{
+    background: #f8fafc;
+}
+
+.emd-red
+{
+    color: #b91c1c;
+}
+
+.emd-empty
+{
+    padding: 22px 14px;
+    color: #64748b;
+    font-size: 13px;
+    text-align: center;
+}
+
+@media (max-width: 1100px)
+{
+    .emd-lists
+    {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

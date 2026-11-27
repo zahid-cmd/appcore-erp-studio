@@ -51,6 +51,17 @@ public class ServiceEstimatesController
 
     protected override string PageName => "Service Estimates";
 
+    // The saved estimate keeps the Default Terms & Conditions of
+    // "Service Estimate" (operation SVES) from its first save
+    private async Task<ServiceEstimateDto> Kept(Task<ServiceEstimateDto> saving)
+    {
+        ServiceEstimateDto saved = await saving;
+
+        await this.KeepTermsAsync("SV", "ES", saved.PublicId);
+
+        return saved;
+    }
+
     [HttpGet]
     public Task<IActionResult> GetAll() =>
         Run(async () => Ok(await _repository.GetAllAsync()), "Estimates could not be loaded.");
@@ -82,11 +93,11 @@ public class ServiceEstimatesController
 
     [HttpPost]
     public Task<IActionResult> Create([FromBody] SaveServiceEstimateDto? dto) =>
-        Save("Add", userId => _repository.SaveAsync(null, dto ?? new SaveServiceEstimateDto(), userId), "The estimate could not be saved.");
+        Save("Add", userId => Kept(_repository.SaveAsync(null, dto ?? new SaveServiceEstimateDto(), userId)), "The estimate could not be saved.");
 
     [HttpPut("{publicId:guid}")]
     public Task<IActionResult> Update(Guid publicId, [FromBody] SaveServiceEstimateDto? dto) =>
-        Save("Update", userId => _repository.SaveAsync(publicId, dto ?? new SaveServiceEstimateDto(), userId), "The estimate could not be updated.");
+        Save("Update", userId => Kept(_repository.SaveAsync(publicId, dto ?? new SaveServiceEstimateDto(), userId)), "The estimate could not be updated.");
 
     [HttpPut("{publicId:guid}/status")]
     public Task<IActionResult> ChangeStatus(Guid publicId, [FromBody] ServiceEstimateStatusChangeDto? dto) =>
@@ -94,7 +105,7 @@ public class ServiceEstimatesController
 
     [HttpPost("{publicId:guid}/revise")]
     public Task<IActionResult> Revise(Guid publicId) =>
-        Save("Update", userId => _repository.ReviseAsync(publicId, userId), "The estimate could not be revised.");
+        Save("Update", userId => Kept(_repository.ReviseAsync(publicId, userId)), "The estimate could not be revised.");
 
     [HttpDelete("{publicId:guid}")]
     public Task<IActionResult> Delete(Guid publicId) =>

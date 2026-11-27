@@ -124,6 +124,11 @@ public class ReceiptVoucherRepository : IReceiptVoucherRepository
     private string EmiRecoveryLedger =>
         PostingLedgerCodes.Get(_context, PostingPurposes.EmiRecovery);
 
+    // EMI Charges (expense) : the bank's deduction of an EMI sale,
+    // posted at the sale (2026-11-22)
+    private string EmiChargesLedger =>
+        PostingLedgerCodes.Get(_context, PostingPurposes.EmiCharges);
+
     // Credit side ledger types
     private static readonly string[] CreditLedgerTypes =
     {
@@ -690,6 +695,15 @@ public class ReceiptVoucherRepository : IReceiptVoucherRepository
                             InterestPercent = x.InterestPercent,
                             InterestAmount = x.InterestAmount,
                             TotalCharged = x.TotalCharged,
+                            CustomerChargeAmount = x.CustomerChargeAmount,
+                            CustomerInterestAmount = x.CustomerInterestAmount,
+                            EmiSchemeCode = x.EmiSchemeCode,
+                            EmiClaimChargeAmount = x.EmiClaimChargeAmount,
+                            EmiClaimInterestAmount = x.EmiClaimInterestAmount,
+                            EmiClaimLedgerCode = x.EmiClaimLedgerCode,
+                            EmiDeductionAmount = x.EmiDeductionAmount,
+                            EmiSchemeTenureMonths = x.EmiSchemeTenureMonths,
+                            EmiSchemeInterestAmount = x.EmiSchemeInterestAmount,
                             CheckNo = x.CheckNo,
                             CheckDate = x.CheckDate?.ToString(DateFormat, CultureInfo.InvariantCulture) ?? string.Empty,
                             CheckBank = x.CheckBank,
@@ -846,8 +860,11 @@ public class ReceiptVoucherRepository : IReceiptVoucherRepository
 
         // One receipt mode per voucher, unless the switch
         // "Multi Mode Receipt Voucher" is ON
+        // (an EMI sale's receipt : the EMI row beside the down
+        // payment's mode does not count, 2026-11-22)
         if (debits
                 .Select(x => (x.Mode ?? string.Empty).Trim())
+                .Where(x => !(dto.FromSalesInvoice && string.Equals(x, "EMI", StringComparison.OrdinalIgnoreCase)))
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .Count() > 1
             && !await IsSwitchOnAsync(MultiModeSwitch, false))
@@ -1081,7 +1098,8 @@ public class ReceiptVoucherRepository : IReceiptVoucherRepository
                             $"Credit {lineNo} : '{ledger.LedgerName}' belongs to a customer / supplier. Choose that Ledger Type.");
                     }
 
-                    if (autoLedgerCodes.Contains(ledger.LedgerCode.Trim()))
+                    // (its own module may : dto.AllowAutoLedgers)
+                    if (!dto.AllowAutoLedgers && autoLedgerCodes.Contains(ledger.LedgerCode.Trim()))
                     {
                         throw new InvalidOperationException(
                             $"Credit {lineNo} : '{ledger.LedgerName}' is an auto-generated ledger and is posted only by its own module.");
@@ -1136,6 +1154,14 @@ public class ReceiptVoucherRepository : IReceiptVoucherRepository
                 ??
                 throw new InvalidOperationException(
                     $"Debit {debitNo} : unknown receipt mode '{debit.Mode}'.");
+
+            // EMI comes only from the Sales Invoice (2026-11-22) : its
+            // own receipt carries the EMI row; no other page takes EMI
+            if (mode == "EMI" && !dto.FromSalesInvoice)
+            {
+                throw new InvalidOperationException(
+                    $"Debit {debitNo} : EMI is taken only on the Sales Invoice (payment term EMI), not here.");
+            }
 
             string ledgerType =
                 ModeLedgerTypes[mode];
@@ -1293,6 +1319,8 @@ public class ReceiptVoucherRepository : IReceiptVoucherRepository
 
                     ApplyCharge(row, debit, label);
 
+                    ApplyEmiAtSale(row, debit, label);
+
                     break;
             }
 
@@ -1320,8 +1348,7 @@ public class ReceiptVoucherRepository : IReceiptVoucherRepository
 
         input.CustomerCharges =
             input.Payments
-                .Where(x => x.ChargeBorneBy == "Customer")
-                .Sum(x => x.ChargeAmount);
+                .Sum(x => x.CustomerOnTop());
 
         input.PartyName =
             Limit(
@@ -1354,6 +1381,122 @@ public class ReceiptVoucherRepository : IReceiptVoucherRepository
         row.CardSetupId = debit.CardSetupId;
 
         row.CardName = Limit(debit.CardName, 200);
+    }
+
+
+    //===========================================================
+    // EMI settled at the sale (2026-11-22)
+    //
+    // The customer's part of the card charge and of the interest
+    // (on top, swiped with the price); the rest is the company's.
+    // The bank's whole deduction (card charge + interest) is
+    // posted with the receipt; the scheme and its claim come from
+    // the Sales Invoice.
+    //===========================================================
+
+    private static void ApplyEmiAtSale
+    (
+        ReceiptVoucherPayments row,
+        ReceiptVoucherDebitDto debit,
+        string label
+    )
+    {
+        decimal customerCharge =
+            debit.CustomerChargeAmount;
+
+        decimal customerInterest =
+            debit.CustomerInterestAmount;
+
+        if (customerCharge < 0 || !IsMoney(customerCharge) || customerCharge > row.ChargeAmount)
+        {
+            throw new InvalidOperationException(
+                $"{label} : the charge paid by the customer must be 0 to {row.ChargeAmount:N2}.");
+        }
+
+        if (customerInterest < 0 || !IsMoney(customerInterest) || customerInterest > row.InterestAmount)
+        {
+            throw new InvalidOperationException(
+                $"{label} : the interest paid by the customer must be 0 to {row.InterestAmount:N2}.");
+        }
+
+        row.CustomerChargeAmount = customerCharge;
+
+        row.CustomerInterestAmount = customerInterest;
+
+        row.EmiDeductionAmount =
+            row.ChargeAmount + row.InterestAmount;
+
+        if (row.EmiDeductionAmount > row.Amount + row.CustomerOnTop())
+        {
+            throw new InvalidOperationException(
+                $"{label} : the card charge and interest ({row.EmiDeductionAmount:N2}) are more than what is swiped on the card ({row.Amount + row.CustomerOnTop():N2}).");
+        }
+
+        // Scheme and claim : never more than the company's part
+        decimal claimCharge =
+            decimal.Round(debit.EmiClaimChargeAmount, 2);
+
+        decimal claimInterest =
+            decimal.Round(debit.EmiClaimInterestAmount, 2);
+
+        if (claimCharge < 0 || claimCharge > row.ChargeAmount - customerCharge
+            || claimInterest < 0 || claimInterest > row.InterestAmount - customerInterest)
+        {
+            throw new InvalidOperationException(
+                $"{label} : the reimbursement claim is more than the company's part of the charges.");
+        }
+
+        // The picked scheme stays on the row even when it gives no
+        // claim; its tenure and the interest of that tenure with it
+        row.EmiSchemeCode =
+            Limit(debit.EmiSchemeCode, 20);
+
+        decimal schemeInterest =
+            decimal.Round(debit.EmiSchemeInterestAmount, 2);
+
+        if (schemeInterest < 0 || schemeInterest > row.InterestAmount)
+        {
+            throw new InvalidOperationException(
+                $"{label} : the scheme interest must be 0 to {row.InterestAmount:N2}.");
+        }
+
+        // (0 = a receipt saved before the scheme interest was kept)
+        if (row.EmiSchemeCode.Length > 0 && schemeInterest > 0 && claimInterest > schemeInterest)
+        {
+            throw new InvalidOperationException(
+                $"{label} : the interest claim ({claimInterest:N2}) is more than the scheme interest ({schemeInterest:N2}).");
+        }
+
+        row.EmiSchemeTenureMonths =
+            row.EmiSchemeCode.Length > 0
+                ? Math.Max(debit.EmiSchemeTenureMonths, 0)
+                : 0;
+
+        row.EmiSchemeInterestAmount =
+            row.EmiSchemeCode.Length > 0
+                ? schemeInterest
+                : 0m;
+
+        row.EmiClaimChargeAmount = claimCharge;
+
+        row.EmiClaimInterestAmount = claimInterest;
+
+        row.EmiClaimLedgerCode =
+            claimCharge + claimInterest > 0
+                ? Limit(debit.EmiClaimLedgerCode, 40)
+                : string.Empty;
+
+        if (claimCharge + claimInterest > 0 && row.EmiClaimLedgerCode.Length == 0)
+        {
+            throw new InvalidOperationException(
+                $"{label} : the brand has no EMI Claim Receivable ledger (Brand Management) for scheme {row.EmiSchemeCode}.");
+        }
+
+        // Kept for the pages that read it : who pays on top
+        row.ChargeBorneBy =
+            row.CustomerOnTop() > 0
+                ? "Customer"
+                : (row.EmiDeductionAmount > 0 ? "Company" : string.Empty);
     }
 
 
@@ -2310,12 +2453,29 @@ public class ReceiptVoucherRepository : IReceiptVoucherRepository
         // Debits : money accounts
         //=======================================================
 
+        // The charge the customer pays on top is a line of its own
+        // (2026-11-23), after the money lines : the journal reads
+        // like the Receipt Voucher's print (amount, then "Charge")
+        List<VoucherPostingLine> chargeDebits =
+            new();
+
         foreach (ReceiptVoucherPayments payment in received)
         {
             decimal customerCharge =
-                payment.ChargeBorneBy == "Customer"
-                    ? payment.ChargeAmount
-                    : 0;
+                payment.CustomerOnTop();
+
+            if (customerCharge > 0)
+            {
+                chargeDebits.Add(
+                    new VoucherPostingLine
+                    {
+                        GroupNo = 1,
+                        LedgerCode = payment.LedgerCode,
+                        Debit = customerCharge,
+                        Credit = 0,
+                        Narration = $"{payment.Mode} charges paid by the customer ({entity.PartyName})"
+                    });
+            }
 
             string reference =
                 string.IsNullOrWhiteSpace(payment.TransactionRef)
@@ -2327,7 +2487,7 @@ public class ReceiptVoucherRepository : IReceiptVoucherRepository
                 {
                     GroupNo = 1,
                     LedgerCode = payment.LedgerCode,
-                    Debit = payment.Amount + customerCharge,
+                    Debit = payment.Amount,
                     Credit = 0,
                     Narration = string.IsNullOrWhiteSpace(payment.ShortNotes)
                         ? $"{payment.Mode} received from {entity.PartyName}{reference}"
@@ -2335,34 +2495,7 @@ public class ReceiptVoucherRepository : IReceiptVoucherRepository
                 });
         }
 
-        //=======================================================
-        // Credits : charge recovery (customer bears)
-        //=======================================================
-
-        foreach (IGrouping<string, ReceiptVoucherPayments> group in received
-                     .Where(x => x.ChargeBorneBy == "Customer" && x.ChargeAmount > 0)
-                     .GroupBy(x => x.Mode))
-        {
-            string ledger =
-                group.Key switch
-                {
-                    "MFS" => MfsRecoveryLedger,
-                    "POS" => PosRecoveryLedger,
-                    "EMI" => EmiRecoveryLedger,
-                    _ => throw new InvalidOperationException(
-                        $"No charge recovery ledger for {group.Key}.")
-                };
-
-            result.Add(
-                new VoucherPostingLine
-                {
-                    GroupNo = 1,
-                    LedgerCode = ledger,
-                    Debit = 0,
-                    Credit = group.Sum(x => x.ChargeAmount),
-                    Narration = $"{group.Key} charges recovered from {entity.PartyName}"
-                });
-        }
+        result.AddRange(chargeDebits);
 
         //=======================================================
         // Credits : the credit rows, up to what was received now
@@ -2403,6 +2536,48 @@ public class ReceiptVoucherRepository : IReceiptVoucherRepository
 
             remaining -= take;
         }
+
+        //=======================================================
+        // Credits : charge recovery (customer bears)
+        //=======================================================
+
+        foreach (IGrouping<string, ReceiptVoucherPayments> group in received
+                     .Where(x => x.CustomerOnTop() > 0)
+                     .GroupBy(x => x.Mode))
+        {
+            string ledger =
+                group.Key switch
+                {
+                    "MFS" => MfsRecoveryLedger,
+                    "POS" => PosRecoveryLedger,
+                    // EMI (2026-11-23) : the customer's part goes
+                    // against EMI Charges itself, so that ledger
+                    // shows the company's net cost (bank's deduction
+                    // - supplier claim - customer's part), not to
+                    // EMI Charges Recovery
+                    "EMI" => EmiChargesLedger,
+                    _ => throw new InvalidOperationException(
+                        $"No charge recovery ledger for {group.Key}.")
+                };
+
+            result.Add(
+                new VoucherPostingLine
+                {
+                    GroupNo = 1,
+                    LedgerCode = ledger,
+                    Debit = 0,
+                    Credit = group.Sum(x => x.CustomerOnTop()),
+                    Narration = group.Key == "EMI"
+                        ? $"EMI charges paid by the customer ({entity.PartyName})"
+                        : $"{group.Key} charges recovered from {entity.PartyName}"
+                });
+        }
+
+        // EMI settled at the sale : the bank's deduction (Dr EMI
+        // Charges / Cr EMI account) and the scheme's claim (Dr EMI
+        // Claim Receivable / Cr EMI Charges) are posted by the Sales
+        // Invoice's journal (2026-11-23), not here. The receipt keeps
+        // the money : Dr EMI account (amount + the customer's part).
 
         return result;
     }
@@ -2535,6 +2710,35 @@ public class ReceiptVoucherRepository : IReceiptVoucherRepository
 
                     throw new InvalidOperationException(
                         $"Receipt Voucher {entity.VoucherNo} has {what} {busyPos.Status.ToLowerInvariant()} in POS Reconciliation. Undo it there first.");
+                }
+
+                // An EMI receipt already settled or rejected in EMI
+                // Reconciliation must be undone there first (2026-11-22)
+                var busyEmi =
+                    await _context
+                        .Set<EmiReconciliations>()
+                        .AsNoTracking()
+                        .Where
+                        (
+                            x =>
+                                x.SourceVoucherType == "RV"
+                                &&
+                                x.SourceVoucherId == id
+                                &&
+                                (x.Status == "Settled" || x.Status == "Rejected")
+                        )
+                        .Select(x => new { x.TransactionRef, x.Status })
+                        .FirstOrDefaultAsync();
+
+                if (busyEmi != null)
+                {
+                    string what =
+                        string.IsNullOrWhiteSpace(busyEmi.TransactionRef)
+                            ? "an EMI receipt"
+                            : $"EMI {busyEmi.TransactionRef}";
+
+                    throw new InvalidOperationException(
+                        $"Receipt Voucher {entity.VoucherNo} has {what} {busyEmi.Status.ToLowerInvariant()} in EMI Reconciliation. Undo it there first.");
                 }
 
                 if (await _postingService.IsPostedAsync(entity.VoucherNo))

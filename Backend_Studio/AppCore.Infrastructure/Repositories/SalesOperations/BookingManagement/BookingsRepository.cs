@@ -66,6 +66,12 @@ public class BookingsRepository
 
     private const string HistoryEntity = "Booking";
 
+    // One booking = one payment (owner, 2026-11-22) : more advance
+    // is a NEW booking of the customer (Book more), so every
+    // payment is its own card on the Sales Invoice. Bookings saved
+    // before keep their collections.
+    private static readonly bool AllowMoreCollection = false;
+
 
     // Per type : number prefix, forfeit purpose, switches
     private sealed record TypeInfo
@@ -266,7 +272,8 @@ public class BookingsRepository
         return new BookingSwitchesDto
         {
             MinimumAmount = minimum.HasValue && minimum.Value > 0 ? minimum : null,
-            ValidityDays = validity.HasValue && validity.Value >= 1 ? (int)Math.Min(validity.Value, 3650m) : null,
+            // No validity (owner, 2026-11-22) : a booking never expires
+            ValidityDays = null,
             RefundOnCancel = !refundRow || rows.First(x => x.ConfigurationCode == type.SwitchRefund).IsEnabled,
             ForfeitPercent = Math.Clamp(Number(type.SwitchForfeit) ?? 0m, 0m, 100m)
         };
@@ -360,13 +367,13 @@ public class BookingsRepository
                     MotorBikeId = x.MotorBikeId,
                     ModelName = x.ModelName,
                     Lines = lines.GetValueOrDefault(x.BookingId) ?? new List<BookingLineDto>(),
-                    ValidUntil = DateText(x.ValidUntil),
+                    ValidUntil = string.Empty,
                     ExpectedDate = DateText(x.ExpectedDate),
                     SalesPersonName = x.SalesPersonName,
                     Remarks = x.Remarks,
                     AdvanceAmount = x.AdvanceAmount,
                     Status = x.Status,
-                    IsExpired = x.Status == StatusOpen && x.ValidUntil.HasValue && x.ValidUntil.Value < today,
+                    IsExpired = false,
                     SalesInvoiceNo = x.SalesInvoiceNo,
                     ConvertedDate = DateText(x.ConvertedDate),
                     HeldByInvoiceNo = held.GetValueOrDefault(x.BookingId, string.Empty),
@@ -457,32 +464,54 @@ public class BookingsRepository
             {
                 "SP" => (await _context.Set<SalesInvoicesSp>()
                             .AsNoTracking()
-                            .Where(x => !x.IsDeleted && x.BookingId.HasValue && bookingIds.Contains(x.BookingId.Value)
+                            .Where(x => !x.IsDeleted && x.BookingId.HasValue
                                         && (x.Status == "Draft" || x.Status == "Approved"))
-                            .Select(x => new { BookingId = x.BookingId!.Value, x.InvoiceNo })
+                            .Select(x => new { x.BookingId, x.BookingIds, x.InvoiceNo })
                             .ToListAsync())
-                        .Select(x => (x.BookingId, x.InvoiceNo)).ToList(),
+                        .SelectMany(x => HeldIds(x.BookingId, x.BookingIds).Select(id => (BookingId: id, x.InvoiceNo))).ToList(),
 
                 "AC" => (await _context.Set<SalesInvoicesAc>()
                             .AsNoTracking()
-                            .Where(x => !x.IsDeleted && x.BookingId.HasValue && bookingIds.Contains(x.BookingId.Value)
+                            .Where(x => !x.IsDeleted && x.BookingId.HasValue
                                         && (x.Status == "Draft" || x.Status == "Approved"))
-                            .Select(x => new { BookingId = x.BookingId!.Value, x.InvoiceNo })
+                            .Select(x => new { x.BookingId, x.BookingIds, x.InvoiceNo })
                             .ToListAsync())
-                        .Select(x => (x.BookingId, x.InvoiceNo)).ToList(),
+                        .SelectMany(x => HeldIds(x.BookingId, x.BookingIds).Select(id => (BookingId: id, x.InvoiceNo))).ToList(),
 
                 _ => (await _context.Set<SalesInvoicesMb>()
                             .AsNoTracking()
-                            .Where(x => !x.IsDeleted && x.BookingId.HasValue && bookingIds.Contains(x.BookingId.Value)
+                            .Where(x => !x.IsDeleted && x.BookingId.HasValue
                                         && (x.Status == "Draft" || x.Status == "Approved"))
-                            .Select(x => new { BookingId = x.BookingId!.Value, x.InvoiceNo })
+                            .Select(x => new { x.BookingId, x.BookingIds, x.InvoiceNo })
                             .ToListAsync())
-                        .Select(x => (x.BookingId, x.InvoiceNo)).ToList()
+                        .SelectMany(x => HeldIds(x.BookingId, x.BookingIds).Select(id => (BookingId: id, x.InvoiceNo))).ToList()
             };
 
         return rows
+            .Where(x => bookingIds.Contains(x.BookingId))
             .GroupBy(x => x.BookingId)
             .ToDictionary(g => g.Key, g => g.First().InvoiceNo);
+    }
+
+
+    // The bookings on one invoice (2026-11-22) : BookingIds
+    // ("12,15"); an invoice saved before has only BookingId
+    private static List<long> HeldIds(long? first, string? list)
+    {
+        List<long> ids =
+            (list ?? string.Empty)
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(x => long.TryParse(x, out long id) ? id : 0L)
+                .Where(x => x > 0)
+                .Distinct()
+                .ToList();
+
+        if (ids.Count == 0 && first is > 0)
+        {
+            ids.Add(first.Value);
+        }
+
+        return ids;
     }
 
 
@@ -868,6 +897,19 @@ public class BookingsRepository
                 $"{customer.CustomerName} is a walk-in customer : complete the Customer Profile first (a booking needs a named customer).");
         }
 
+        // MB (owner 2026-11-24) : an Inbound customer with every
+        // Form-17 detail, as on the bike sale
+        if (type.Code == "MB")
+        {
+            string bikeCustomer =
+                AppCore.Infrastructure.Platform.Sales.BikeSaleCustomerRules.Message(customer);
+
+            if (bikeCustomer.Length > 0)
+            {
+                throw new InvalidOperationException(bikeCustomer);
+            }
+        }
+
         // MB : the model; SP / AC : the items
         MotorBikes? model = null;
 
@@ -889,7 +931,7 @@ public class BookingsRepository
         if (switches.MinimumAmount.HasValue && amount < switches.MinimumAmount.Value)
         {
             throw new InvalidOperationException(
-                $"The first collection must be at least {Money(switches.MinimumAmount.Value)} (Minimum Booking Amount).");
+                $"The booking amount must be at least {Money(switches.MinimumAmount.Value)} (Minimum Booking Amount).");
         }
 
         BookingSavedDto result = new();
@@ -914,7 +956,7 @@ public class BookingsRepository
                         CustomerPhone = Limit(customer.Phone1, 20),
                         MotorBikeId = model?.MotorBikeId ?? 0,
                         ModelName = model != null ? Limit(model.ProductName, 250) : Summary(lines),
-                        ValidUntil = switches.ValidityDays.HasValue ? date.AddDays(switches.ValidityDays.Value) : null,
+                        ValidUntil = null,
                         ExpectedDate = expected,
                         SalesPersonName = Limit(dto.SalesPersonName, 150),
                         Remarks = Limit(dto.Remarks, 500),
@@ -952,6 +994,44 @@ public class BookingsRepository
                 AddHistory(booking.BookingId, "Create", "Booking Created",
                     $"{booking.BookingNo} : {booking.ModelName} for {booking.CustomerName} ({booking.CustomerCode}); advance {Money(amount)} by {receipt.VoucherNo}.",
                     userId);
+
+                // MB, the user said Yes : the customer's other open
+                // bookings take the model of this one (not one that is
+                // on a draft Sales Invoice)
+                if (type.Code == "MB" && dto.SyncModel && model != null)
+                {
+                    List<Bookings> others =
+                        await BookingRows
+                            .Where(x => !x.IsDeleted
+                                        && x.ProductType == type.Code
+                                        && x.Status == StatusOpen
+                                        && x.CustomerId == customer.CustomerId
+                                        && x.BookingId != booking.BookingId
+                                        && x.MotorBikeId != model.MotorBikeId)
+                            .ToListAsync();
+
+                    Dictionary<long, string> heldBy =
+                        await HeldByAsync(type, others.Select(x => x.BookingId).ToList());
+
+                    foreach (Bookings other in others)
+                    {
+                        if (heldBy.GetValueOrDefault(other.BookingId, string.Empty).Length > 0)
+                        {
+                            continue;
+                        }
+
+                        string was = other.ModelName;
+
+                        other.MotorBikeId = model.MotorBikeId;
+                        other.ModelName = Limit(model.ProductName, 250);
+                        other.ModifiedBy = userId;
+                        other.ModifiedDate = now;
+
+                        AddHistory(other.BookingId, "Update", "Model Updated",
+                            $"{other.BookingNo} : {was} -> {other.ModelName} (with new booking {booking.BookingNo}).",
+                            userId);
+                    }
+                }
 
                 await _context.SaveChangesAsync();
 
@@ -1069,6 +1149,12 @@ public class BookingsRepository
         TypeInfo type = TypeOf(productType);
 
         Bookings booking = await FindAsync(type, publicId);
+
+        if (!AllowMoreCollection)
+        {
+            throw new InvalidOperationException(
+                $"{booking.BookingNo} takes one payment only : make a new booking for the customer (Book more).");
+        }
 
         if (booking.Status != StatusOpen)
         {
@@ -1490,8 +1576,8 @@ public class BookingsRepository
                         ModelName = x.ModelName,
                         Lines = lines.GetValueOrDefault(x.BookingId) ?? new List<BookingLineDto>(),
                         AdvanceAmount = x.AdvanceAmount,
-                        IsExpired = x.ValidUntil.HasValue && x.ValidUntil.Value < today,
-                        ValidUntil = DateText(x.ValidUntil),
+                        IsExpired = false,
+                        ValidUntil = string.Empty,
                         HeldByInvoiceNo = held.GetValueOrDefault(x.BookingId, string.Empty)
                     }
             )

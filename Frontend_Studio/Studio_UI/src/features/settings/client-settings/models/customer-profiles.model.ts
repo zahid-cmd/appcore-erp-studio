@@ -43,6 +43,10 @@ export interface Customer
     MotherName:
         string;
 
+    // Sex : 'Male' / 'Female' / 'Third Gender' / '' (not Corporate)
+    Gender?:
+        string;
+
     // "YYYY-MM-DD" or '' (Inbound only)
     DateOfBirth:
         string;
@@ -161,6 +165,10 @@ export interface CreateCustomer
         string;
 
     MotherName:
+        string;
+
+    // Sex : 'Male' / 'Female' / 'Third Gender' / '' (not Corporate)
+    Gender?:
         string;
 
     // "YYYY-MM-DD" or '' (Inbound only)

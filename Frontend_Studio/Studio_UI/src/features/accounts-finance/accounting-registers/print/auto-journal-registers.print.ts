@@ -187,6 +187,8 @@ table.vd-lines { width: 100%; border-collapse: collapse; table-layout: fixed; }
 
 /* One journal : keep its head with its first lines */
 .jr-head td { padding: 2.2mm 1.6mm 1.2mm; border-bottom: 1px solid #c7d5f0; background: #eef4ff; break-after: avoid; }
+.jr-grp td { border-top: 1px solid #94a3b8 !important; }
+.jr-sub td { border-top: 0.8px dashed #c7d5f0; background: #f6f9ff; }
 .jr-sl { display: inline-block; min-width: 5mm; color: #94a3b8; font-size: 7pt; }
 .jr-no { font-size: 8pt; font-weight: 800; color: #0b2a5b; letter-spacing: 0.1pt; }
 .jr-type { margin: 0 2mm 0 1.6mm; padding: 0 1.4mm; border: 0.8px solid #94a3b8; border-radius: 3mm; font-size: 6pt; font-weight: 700; color: #475569; }
@@ -485,12 +487,12 @@ function registerHtml
             lines
                 .map
                 (
-                    line =>
+                    (line, at) =>
                     {
                         const note =
                             lineNote(line, journal, reversal);
 
-                        return `<tr class="jr-line${reversal ? ' jr-rev-line' : ''}${line.Credit > 0 && !line.Debit ? ' jr-cr' : ''}">
+                        return `<tr class="jr-line${at > 0 && line.GroupNo !== lines[at - 1].GroupNo ? ' jr-grp' : ''}${reversal ? ' jr-rev-line' : ''}${line.Credit > 0 && !line.Debit ? ' jr-cr' : ''}">
   <td><div class="jr-ledger">${e(line.LedgerName)}</div><div class="jr-code">${e(line.LedgerCode)}${!withNotes && note ? ` · ${e(note)}` : ''}</div></td>
   ${withParty ? `<td class="jr-soft">${e(lineParty(line, journal))}</td>` : ''}
   ${withNotes ? `<td class="jr-soft">${e(note)}</td>` : ''}
@@ -504,6 +506,20 @@ function registerHtml
     const sum =
         (lines: AutoJournalLine[], side: 'Debit' | 'Credit') =>
             lines.reduce((t, x) => t + x[side], 0);
+
+    // A sale's own receipt follows its invoice as a part of the
+    // same block : no serial of its own
+    let serial = 0;
+
+    const subs =
+        data.journals.map
+        (
+            (x, i) =>
+                i > 0 && !!x.AutoFrom && data.journals[i - 1].VoucherNo === x.AutoFrom
+        );
+
+    const serials =
+        subs.map(sub => sub ? '' : String(++serial));
 
     const body =
         data.journals
@@ -532,8 +548,8 @@ ${lineRows(journal, journal.ReversalLines, true)}
 
                     // One body for the whole table : the print engine
                     // splits pages over the rows of the first body only
-                    return `<tr class="jr-head"><td colspan="${colCount}">
-  <span class="jr-sl">${index + 1}</span><b class="jr-no">${e(journal.VoucherNo)}</b><span class="jr-type">${e(journal.VoucherType)}</span>
+                    return `<tr class="jr-head${subs[index] ? ' jr-sub' : ''}"><td colspan="${colCount}">
+  <span class="jr-sl">${serials[index]}</span><b class="jr-no">${e(journal.VoucherNo)}</b><span class="jr-type">${e(journal.VoucherType)}</span>${journal.AutoFrom ? `<span class="jr-type">${subs[index] ? 'Receipt of this sale' : `Auto receipt of ${e(journal.AutoFrom)}`}</span>` : ''}
   <span class="jr-facts">${facts}</span>
   ${journal.IsReversed ? '<span class="jr-tag">Reversed</span>' : ''}
 </td></tr>
@@ -570,7 +586,7 @@ ${registerHead(data, kit)}
   </tr></thead>
   <tbody>${body || `<tr><td colspan="${colCount}" class="vd-c jr-none">No journals in this period.</td></tr>`}</tbody>
   <tfoot>
-    <tr class="jr-grand"><td colspan="${lead}" class="vd-r">Grand Total · ${data.journals.length} journal${data.journals.length === 1 ? '' : 's'}${reversed ? ` (${reversed} reversed)` : ''}</td><td class="vd-r">${kit.money(debit)}</td><td class="vd-r">${kit.money(credit)}</td></tr>
+    <tr class="jr-grand"><td colspan="${lead}" class="vd-r">Grand Total · ${serial} journal${serial === 1 ? '' : 's'}${reversed ? ` (${reversed} reversed)` : ''}</td><td class="vd-r">${kit.money(debit)}</td><td class="vd-r">${kit.money(credit)}</td></tr>
   </tfoot>
 </table>
 ${data.list.Truncated && !data.request.voucherNo ? `<div class="jr-fine">First ${data.list.Shown} of ${data.list.Total} journals. Narrow the period to print the rest.</div>` : ''}

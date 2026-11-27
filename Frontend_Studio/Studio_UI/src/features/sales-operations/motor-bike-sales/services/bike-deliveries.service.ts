@@ -117,7 +117,11 @@ function defaults(x: any): BikeDeliveryDefaults
         DeliveryOnSale:flag(x, 'DeliveryOnSale'),
         CanDeliver:flag(x, 'CanDeliver'),
         CanUndo:flag(x, 'CanUndo'),
-        Today:day(text(x, 'Today'))
+        Today:day(text(x, 'Today')),
+        Technicians:
+            ((pick(x, 'Technicians') as any[]) ?? [])
+                .map(t => ({ Code:text(t, 'Code'), Name:text(t, 'Name') }))
+                .filter(t => !!t.Name)
     };
 }
 

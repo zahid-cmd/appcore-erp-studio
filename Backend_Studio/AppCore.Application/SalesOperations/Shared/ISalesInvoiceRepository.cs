@@ -67,6 +67,14 @@ public interface ISalesInvoiceRepository
         string? phone,
         DateOnly date);
 
+    // Credit Sale pop-up : the customer's credit limit (switch
+    // Edit Credit Limit on Sales Invoice, at most its Max Limit,
+    // never under what the customer owes)
+    Task<SalesInvoiceCustomerDto> SetCreditLimitAsync(
+        string pageType,
+        long customerId,
+        decimal creditLimit,
+        long userId);
     // Add Customer : an Outside customer tagged Walk-in (switch
     // Allow Walk-in Customers)
     Task<SalesInvoiceCustomerDto> CreateWalkInCustomerAsync(

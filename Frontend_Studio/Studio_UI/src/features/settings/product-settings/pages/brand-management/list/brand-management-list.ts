@@ -284,20 +284,78 @@ implements OnInit, OnDestroy
     // Page Tabs
     //===========================================================
 
+    // Two kinds of brand (2026-11-21). A motor bike brand is also
+    // used by parts and accessories; a parts & accessories brand is
+    // never used for bikes and has no ledgers.
     tabs:
         ControlTab[] =
     [
         {
-            id:'all',
-
-            label:'All Brands'
+            id:'MotorBike',
+            label:'Motor Bike Brands'
+        },
+        {
+            id:'PartsAccessories',
+            label:'Parts & Accessories Brands'
         }
     ];
 
-
     selectedTab:
         string =
-        'all';
+        BrandManagementList.savedTab();
+
+    // the tab is kept while the browser tab is open, so coming
+    // back from the form shows the same list
+    private static readonly BRAND_TAB_KEY =
+        'appcore.brand-management.tab';
+
+    private static savedTab():
+        string
+    {
+        try
+        {
+            return sessionStorage.getItem(BrandManagementList.BRAND_TAB_KEY) === 'PartsAccessories'
+                ? 'PartsAccessories'
+                : 'MotorBike';
+        }
+        catch
+        {
+            return 'MotorBike';
+        }
+    }
+
+    onTabChange
+    (
+        tabId:
+            string
+    ):
+        void
+    {
+        if
+        (
+            tabId === this.selectedTab
+        )
+        {
+            return;
+        }
+
+        this.selectedTab =
+            tabId === 'PartsAccessories' ? 'PartsAccessories' : 'MotorBike';
+
+        try
+        {
+            sessionStorage.setItem(BrandManagementList.BRAND_TAB_KEY, this.selectedTab);
+        }
+        catch
+        {
+            // the tab is simply not remembered
+        }
+
+        this.currentPage =
+            1;
+
+        this.loadItems();
+    }
 
 
 
@@ -945,7 +1003,10 @@ implements OnInit, OnDestroy
                 this.sortDirection,
 
             status:
-                null
+                null,
+
+            brandKind:
+                this.selectedTab
         };
 
         this.loadSubscription =
@@ -1195,15 +1256,20 @@ implements OnInit, OnDestroy
     add():
         void
     {
+        // the new brand is of the open tab's kind
         void this.router.navigate
         (
             [
                 'add'
             ],
-
             {
                 relativeTo:
-                    this.route.parent
+                    this.route.parent,
+
+                queryParams:
+                {
+                    kind:this.selectedTab
+                }
             }
         );
     }

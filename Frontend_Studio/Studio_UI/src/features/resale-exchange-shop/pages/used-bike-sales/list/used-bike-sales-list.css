@@ -1,0 +1,248 @@
+@import '../../../../../shared/styles/app-list-page.css';
+
+.ubs-list-count
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    color: #334155;
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.ubs-list-count i
+{
+    color: #1e3a8a;
+}
+
+.ubs-bad
+{
+    color: #be123c;
+}
+
+/*---------------------------------------------------------------
+  The sale form
+---------------------------------------------------------------*/
+
+.ubs-backdrop
+{
+    position: fixed;
+    inset: 0;
+    z-index: 1200;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(15, 23, 42, .45);
+}
+
+.ubs-modal
+{
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 720px;
+    border-radius: 14px;
+    background: #ffffff;
+    box-shadow: 0 30px 60px -20px rgba(15, 23, 42, .45);
+}
+
+.ubs-modal-head
+{
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 18px;
+    border-bottom: 1px solid #dbe6fb;
+    border-radius: 14px 14px 0 0;
+    background: linear-gradient(90deg, #e8f0fe 0%, #f3f7ff 100%);
+    color: #1e3a8a;
+}
+
+.ubs-modal-head > div
+{
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+    color: #0f172a;
+}
+
+.ubs-modal-head span
+{
+    color: #475569;
+    font-size: 12.5px;
+}
+
+.ubs-x
+{
+    border: 0;
+    background: transparent;
+    color: #64748b;
+    font-size: 16px;
+    cursor: pointer;
+}
+
+.ubs-modal-body
+{
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 16px 18px;
+}
+
+.ubs-grid
+{
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.ubs-wide
+{
+    grid-column: span 2;
+}
+
+.ubs-full
+{
+    grid-column: 1 / -1;
+}
+
+.ubs-facts
+{
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.ubs-fact
+{
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 9px 11px;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background: #f8fafc;
+}
+
+.ubs-fact span
+{
+    color: #64748b;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+}
+
+.ubs-fact b
+{
+    color: #0f172a;
+    font-size: 16px;
+    font-variant-numeric: tabular-nums;
+}
+
+.ubs-fact-total
+{
+    border-color: #c7d7fe;
+    background: #f3f7ff;
+}
+
+.ubs-fact-total b
+{
+    color: #1e3a8a;
+}
+
+.ubs-fact-good
+{
+    border-color: #a7f3d0;
+    background: #ecfdf5;
+}
+
+.ubs-fact-good b
+{
+    color: #047857;
+}
+
+.ubs-fact-bad
+{
+    border-color: #fecdd3;
+    background: #fff1f2;
+}
+
+.ubs-fact-bad b
+{
+    color: #be123c;
+}
+
+.ubs-modal-foot
+{
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 18px;
+    border-top: 1px solid #eef2f7;
+}
+
+.ubs-note
+{
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 6px;
+    color: #64748b;
+    font-size: 12.5px;
+}
+
+.ubs-btn
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 34px;
+    padding: 0 14px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.ubs-btn:disabled
+{
+    opacity: .6;
+    cursor: not-allowed;
+}
+
+.ubs-btn-light
+{
+    border-color: #d6e0ef;
+    background: #ffffff;
+    color: #334155;
+}
+
+.ubs-btn-primary
+{
+    background: #1e3a8a;
+    color: #ffffff;
+}
+
+@media (max-width: 640px)
+{
+    .ubs-grid
+    {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .ubs-wide
+    {
+        grid-column: auto;
+    }
+
+    .ubs-facts
+    {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}

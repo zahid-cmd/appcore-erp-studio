@@ -13,6 +13,16 @@ export interface ColorManagement
 
     ColorName: string;
 
+    // Two-color (2026-11-21) : made of two single colors, e.g.
+    // Black + Blue = "Black Blue". Both empty = a single color.
+    FirstColorId?: number | null;
+
+    SecondColorId?: number | null;
+
+    // Shade (2026-11-22) : "#RRGGBB" of a single colour ('' = none
+    // saved : guessed from the name)
+    ColorHex?: string;
+
     Remarks: string;
 
     Status: boolean;
@@ -28,6 +38,16 @@ export interface CreateColorManagement
     ColorCode: string;
 
     ColorName: string;
+
+    // Two-color (2026-11-21) : made of two single colors, e.g.
+    // Black + Blue = "Black Blue". Both empty = a single color.
+    FirstColorId?: number | null;
+
+    SecondColorId?: number | null;
+
+    // Shade (2026-11-22) : "#RRGGBB" of a single colour ('' = none
+    // saved : guessed from the name)
+    ColorHex?: string;
 
     Remarks: string;
 
@@ -46,6 +66,16 @@ export interface UpdateColorManagement
     ColorCode: string;
 
     ColorName: string;
+
+    // Two-color (2026-11-21) : made of two single colors, e.g.
+    // Black + Blue = "Black Blue". Both empty = a single color.
+    FirstColorId?: number | null;
+
+    SecondColorId?: number | null;
+
+    // Shade (2026-11-22) : "#RRGGBB" of a single colour ('' = none
+    // saved : guessed from the name)
+    ColorHex?: string;
 
     Remarks: string;
 
@@ -82,4 +112,7 @@ export interface ColorManagementPageQuery
 
     // true / false (null = all)
     status:boolean | null;
+
+    // 'single' / 'two' ('' = all) : the list's palette filter
+    palette?:string;
 }

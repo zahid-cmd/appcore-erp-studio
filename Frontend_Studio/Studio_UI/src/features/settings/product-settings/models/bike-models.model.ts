@@ -33,6 +33,9 @@ export interface BikeModels
 
     Remarks: string;
 
+    // Mushak 6.3 HS code ('' = the brand's)
+    HsCode?: string;
+
     Status: boolean;
 }
 
@@ -60,6 +63,9 @@ export interface CreateBikeModels
     DisplayOrder: number;
 
     Remarks: string;
+
+    // Mushak 6.3 HS code ('' = the brand's)
+    HsCode?: string;
 
     Status: boolean;
 }

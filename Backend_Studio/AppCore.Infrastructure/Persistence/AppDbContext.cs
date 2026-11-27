@@ -1028,6 +1028,64 @@ public class AppDbContext
     set;
     } = null!;
 
+    // VAT Payment - MB : challans, their chassis, the challan copy
+    // (MANUAL : VatPayment_Engine.sql, hand-written page)
+
+    public DbSet<AppCore.Domain.Entities.VATManagement.VATBooksReturns.VatChallans>
+    VatChallanRows
+    {
+    get;
+    set;
+    } = null!;
+
+    public DbSet<AppCore.Domain.Entities.VATManagement.VATBooksReturns.VatChallanLines>
+    VatChallanLineRows
+    {
+    get;
+    set;
+    } = null!;
+
+    public DbSet<AppCore.Domain.Entities.VATManagement.VATBooksReturns.VatChallanFiles>
+    VatChallanFileRows
+    {
+    get;
+    set;
+    } = null!;
+
+    // Documents Portal : Mushak 6.3 per Purchase - MB, company-wide
+    // specimen letters (MANUAL : DocumentsPortal_Engine.sql)
+
+    public DbSet<AppCore.Domain.Entities.RegistrationManagement.RegistrationProcessing.PurchaseMushakFiles>
+    PurchaseMushakFileRows
+    {
+    get;
+    set;
+    } = null!;
+
+    public DbSet<AppCore.Domain.Entities.RegistrationManagement.RegistrationProcessing.SpecimenLetters>
+    SpecimenLetterRows
+    {
+    get;
+    set;
+    } = null!;
+
+    // Document Printing : printed sets and each user's saved set
+    // (MANUAL : DocumentPrinting_Engine.sql, 2026-11-24)
+
+    public DbSet<AppCore.Domain.Entities.RegistrationManagement.RegistrationProcessing.DocumentPrintLogs>
+    DocumentPrintLogRows
+    {
+    get;
+    set;
+    } = null!;
+
+    public DbSet<AppCore.Domain.Entities.RegistrationManagement.RegistrationProcessing.DocumentPrintSets>
+    DocumentPrintSetRows
+    {
+    get;
+    set;
+    } = null!;
+
 
 
 
@@ -1581,6 +1639,32 @@ public class AppDbContext
     // block OUTSIDE the AUTO-BEGIN / AUTO-END markers.
     //===========================================================
 
+    // Resale & Exchange Shop : Used Bikes, the module's own stock
+    // (MANUAL : UsedBikes_Engine.sql, hand-written page; NO Code Sync)
+    public DbSet<AppCore.Domain.Entities.ResaleExchangeShop.UsedBikes>
+    UsedBikeRows
+    {
+    get;
+    set;
+    } = null!;
+
+    // Resale & Exchange Shop : make-ready costs and sales of used
+    // bikes (MANUAL : UsedBikeSales_Engine.sql; NO Code Sync)
+    public DbSet<AppCore.Domain.Entities.ResaleExchangeShop.UsedBikeCosts>
+    UsedBikeCostRows
+    {
+    get;
+    set;
+    } = null!;
+
+    public DbSet<AppCore.Domain.Entities.ResaleExchangeShop.UsedBikeSales>
+    UsedBikeSaleRows
+    {
+    get;
+    set;
+    } = null!;
+
+
     // Spare Part ↔ Warehouse / Rack / Shelf (one row per warehouse)
     public DbSet<AppCore.Domain.Entities.Settings.ProductSettings.SparePartLocations>
     SparePartLocationRows
@@ -2127,6 +2211,16 @@ public class AppDbContext
     set;
     } = null!;
 
+    // The terms a document keeps (MANUAL :
+    // TermsConditions_DocumentTerms.sql)
+
+    public DbSet<AppCore.Domain.Entities.Settings.GeneralSettings.DocumentTerms>
+    DocumentTermsRows
+    {
+    get;
+    set;
+    } = null!;
+
     // Check Books : books and their leaves (MANUAL :
     // CheckBooks_Engine.sql, hand-written page)
 
@@ -2541,6 +2635,193 @@ public class AppDbContext
 
     public DbSet<AppCore.Domain.Entities.RegistrationManagement.RegistrationProcessing.RegistrationProfiles>
     RegistrationProfileRows
+    {
+    get;
+    set;
+    } = null!;
+
+    // Registration Payments : BRTA fees / tips paid for the
+    // profiles (MANUAL : RegistrationPayments_Engine.sql,
+    // hand-written page; NO Code Sync)
+
+    public DbSet<AppCore.Domain.Entities.RegistrationManagement.RegistrationProcessing.RegistrationPayments>
+    RegistrationPaymentRows
+    {
+    get;
+    set;
+    } = null!;
+
+    public DbSet<AppCore.Domain.Entities.RegistrationManagement.RegistrationProcessing.RegistrationPaymentLines>
+    RegistrationPaymentLineRows
+    {
+    get;
+    set;
+    } = null!;
+
+    // Registration Fees : collection, cancellation, refund and
+    // forfeiture of the registration money (MANUAL :
+    // RegistrationFees_Engine.sql, hand-written page; NO Code Sync)
+
+    public DbSet<AppCore.Domain.Entities.RegistrationManagement.RegistrationProcessing.RegistrationFeeEntries>
+    RegistrationFeeEntryRows
+    {
+    get;
+    set;
+    } = null!;
+
+    // EMI Claim Sheets : the claims sent to the supplier of a
+    // brand (MANUAL : EmiClaimSheets_Engine.sql, hand-written
+    // page; NO Code Sync)
+
+    public DbSet<AppCore.Domain.Entities.EmiManagement.EmiClaims.EmiClaimSheets>
+    EmiClaimSheetRows
+    {
+    get;
+    set;
+    } = null!;
+
+    public DbSet<AppCore.Domain.Entities.EmiManagement.EmiClaims.EmiClaimSheetLines>
+    EmiClaimSheetLineRows
+    {
+    get;
+    set;
+    } = null!;
+
+    // EMI Plans : the rules of In-House EMI (MANUAL :
+    // EmiPlans_Engine.sql, hand-written page; NO Code Sync)
+
+    public DbSet<AppCore.Domain.Entities.EmiManagement.EmiSetup.EmiPlans>
+    EmiPlanRows
+    {
+    get;
+    set;
+    } = null!;
+
+    // EMI Agreements : In-House EMI sales and their instalments
+    // (MANUAL : EmiAgreements_Engine.sql, hand-written page; NO
+    // Code Sync)
+
+    public DbSet<AppCore.Domain.Entities.EmiManagement.InHouseEmi.EmiAgreements>
+    EmiAgreementRows
+    {
+    get;
+    set;
+    } = null!;
+
+    public DbSet<AppCore.Domain.Entities.EmiManagement.InHouseEmi.EmiAgreementInstalments>
+    EmiAgreementInstalmentRows
+    {
+    get;
+    set;
+    } = null!;
+
+    // EMI Agreement Papers : the paper printed on stamp papers and
+    // the cheques taken (MANUAL : EmiAgreementPapers_Engine.sql,
+    // the tab "Agreement" of EMI Agreements; NO Code Sync)
+
+    public DbSet<AppCore.Domain.Entities.EmiManagement.InHouseEmi.EmiAgreementPapers>
+    EmiAgreementPaperRows
+    {
+    get;
+    set;
+    } = null!;
+
+    public DbSet<AppCore.Domain.Entities.EmiManagement.InHouseEmi.EmiAgreementCheques>
+    EmiAgreementChequeRows
+    {
+    get;
+    set;
+    } = null!;
+
+    public DbSet<AppCore.Domain.Entities.EmiManagement.InHouseEmi.EmiAgreementSignatories>
+    EmiAgreementSignatoryRows
+    {
+    get;
+    set;
+    } = null!;
+
+    // EMI Collections : the instalments a customer pays (MANUAL :
+    // EmiCollections_Engine.sql, hand-written page; NO Code Sync)
+
+    public DbSet<AppCore.Domain.Entities.EmiManagement.InHouseEmi.EmiCollections>
+    EmiCollectionRows
+    {
+    get;
+    set;
+    } = null!;
+
+    public DbSet<AppCore.Domain.Entities.EmiManagement.InHouseEmi.EmiCollectionLines>
+    EmiCollectionLineRows
+    {
+    get;
+    set;
+    } = null!;
+
+    // EMI Claim Collections : what the supplier gave against the
+    // claim sheets (MANUAL : EmiClaimCollections_Engine.sql,
+    // hand-written page; NO Code Sync)
+
+    public DbSet<AppCore.Domain.Entities.EmiManagement.EmiClaims.EmiClaimCollections>
+    EmiClaimCollectionRows
+    {
+    get;
+    set;
+    } = null!;
+
+    public DbSet<AppCore.Domain.Entities.EmiManagement.EmiClaims.EmiClaimCollectionLines>
+    EmiClaimCollectionLineRows
+    {
+    get;
+    set;
+    } = null!;
+
+    // Registration Completed / Delivery Acknowledgements (MANUAL :
+    // RegistrationDelivery_Engine.sql, hand-written pages; NO
+    // Code Sync)
+
+    public DbSet<AppCore.Domain.Entities.RegistrationManagement.RegistrationProcessing.RegistrationCompletions>
+    RegistrationCompletionRows
+    {
+    get;
+    set;
+    } = null!;
+
+    public DbSet<AppCore.Domain.Entities.RegistrationManagement.RegistrationProcessing.RegistrationDeliveries>
+    RegistrationDeliveryRows
+    {
+    get;
+    set;
+    } = null!;
+
+    // Tax Token Renewals : After-Sales Registration (MANUAL :
+    // TaxTokenRenewals_Engine.sql, hand-written page; NO Code Sync)
+
+    public DbSet<AppCore.Domain.Entities.RegistrationManagement.AfterSalesRegistration.TaxTokenBikes>
+    TaxTokenBikeRows
+    {
+    get;
+    set;
+    } = null!;
+
+    public DbSet<AppCore.Domain.Entities.RegistrationManagement.AfterSalesRegistration.TaxTokenRenewals>
+    TaxTokenRenewalRows
+    {
+    get;
+    set;
+    } = null!;
+
+    public DbSet<AppCore.Domain.Entities.RegistrationManagement.AfterSalesRegistration.TaxTokenCalls>
+    TaxTokenCallRows
+    {
+    get;
+    set;
+    } = null!;
+
+    // Ownership Transfers : After-Sales Registration (MANUAL :
+    // OwnershipTransfers_Engine.sql, hand-written page; NO Code Sync)
+
+    public DbSet<AppCore.Domain.Entities.RegistrationManagement.AfterSalesRegistration.OwnershipTransfers>
+    OwnershipTransferRows
     {
     get;
     set;

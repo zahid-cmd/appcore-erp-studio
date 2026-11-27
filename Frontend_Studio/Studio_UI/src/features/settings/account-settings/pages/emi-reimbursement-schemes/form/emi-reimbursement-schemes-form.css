@@ -1,4 +1,9 @@
-@import '../../../../../../shared/styles/app-form-page.css';
+@import '../../../../../../shared/styles/app-workspace-form.css';
+
+.ws-notes > app-note-pad
+{
+    flex: 1 1 auto;
+}
 
 /* =====================================================
    VALID TO : back to open ended
@@ -38,4 +43,95 @@
     border-color: #fca5a5;
 
     color: #b91c1c;
+}
+
+/* =====================================================
+   The scheme in words (right panel)
+===================================================== */
+
+.ers-summary
+{
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    width: 100%;
+    margin: 0;
+    padding: 4px 12px;
+    box-sizing: border-box;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    background: #f8fafc;
+}
+
+.ers-summary > div
+{
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 7px 0;
+    border-bottom: 1px dashed #dbe4f0;
+}
+
+.ers-summary > div:last-child
+{
+    border-bottom: 0;
+}
+
+.ers-summary dt
+{
+    flex: 0 0 auto;
+    color: #64748b;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.ers-summary dd
+{
+    min-width: 0;
+    margin: 0;
+    color: #1e293b;
+    font-size: 13px;
+    font-weight: 600;
+    text-align: right;
+}
+
+.ers-summary dd.ers-none
+{
+    color: #94a3b8;
+    font-weight: 500;
+}
+
+/* Clear Valid To sits under its date, in the same column */
+.ers-open-ended
+{
+    grid-column: 3;
+}
+
+/* =====================================================
+   NO PAGE SCROLL : a smaller drawing, the scheme summary
+   says what the use notes said, so they are hidden here;
+   the Remarks pad keeps its own height
+===================================================== */
+
+.ws-hero > app-workspace-art
+{
+    max-width: 150px;
+}
+
+.ws-hero .ws-uses
+{
+    display: none;
+}
+
+.ers-summary > div
+{
+    padding: 5px 0;
+}
+
+.ws-notes > app-note-pad
+{
+    flex: 0 0 auto;
 }

@@ -64,6 +64,8 @@ export interface AutoJournal
     PartyName:string;
     Narration:string;
     ReferenceNo:string;
+    // Receipt Voucher a Sales Invoice made by itself : the invoice
+    AutoFrom?:string;
     TotalDebit:number;
     TotalCredit:number;
     Lines:AutoJournalLine[];

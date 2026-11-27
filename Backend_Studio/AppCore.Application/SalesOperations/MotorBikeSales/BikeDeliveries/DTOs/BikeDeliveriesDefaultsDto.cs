@@ -23,4 +23,17 @@ public class BikeDeliveryDefaultsDto
 
     // yyyy-MM-dd (the server's day)
     public string Today { get; set; } = string.Empty;
+
+    // Technician of the PDI : the active employees (HR Management).
+    // Empty (no employee yet) = the name is typed.
+    public List<BikeDeliveryPersonDto> Technicians { get; set; } = new();
+}
+
+
+// An employee who can be the PDI technician
+public class BikeDeliveryPersonDto
+{
+    public string Code { get; set; } = string.Empty;
+
+    public string Name { get; set; } = string.Empty;
 }

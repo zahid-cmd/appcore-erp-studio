@@ -1,0 +1,390 @@
+/* =====================================================
+   Document Terms : the Terms & Conditions button of a
+   document form and its pop-up
+===================================================== */
+
+:host
+{
+    display: inline-flex;
+}
+
+/* Button */
+
+.dtc-btn
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 30px;
+    padding: 0 6px 0 12px;
+    border: 1px solid #d9e5f2;
+    border-radius: 9px;
+    background: #ffffff;
+    color: #1e3a8a;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+}
+
+.dtc-btn:hover:not(:disabled)
+{
+    border-color: #1d4ed8;
+    background: #f7faff;
+}
+
+.dtc-btn:disabled
+{
+    color: #94a3b8;
+    cursor: default;
+}
+
+.dtc-btn b
+{
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #e0e7ff;
+    color: #1e3a8a;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.dtc-btn-off b
+{
+    background: #f1f5f9;
+    color: #64748b;
+}
+
+/* the choice was changed and is not saved yet */
+.dtc-btn-changed
+{
+    border-color: #f59e0b;
+}
+
+.dtc-btn-changed b
+{
+    background: #fef3c7;
+    color: #92400e;
+}
+
+/* =====================================================
+   Pop-up : fixed size (1040px wide, the body 440px high;
+   lower only on a short screen). Two panes side by side,
+   each scrolls on its own.
+===================================================== */
+
+.dtc-body
+{
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    height: min(440px, calc(100vh - 300px));
+    min-height: 260px;
+    min-width: 0;
+}
+
+.dtc-cols
+{
+    display: grid;
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+    gap: 14px;
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+@media (max-width: 860px)
+{
+    .dtc-cols
+    {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* Pane */
+
+.dtc-pane
+{
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    border: 1px solid #dbe6f7;
+    border-radius: 12px;
+    background: #ffffff;
+    overflow: hidden;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.dtc-pane-off
+{
+    border-color: #e2e8f0;
+    background: #f8fafc;
+}
+
+.dtc-pane-head
+{
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 0 12px;
+    border-bottom: 1px solid #dbe6f7;
+    background: linear-gradient(120deg, #edf3ff 0%, #f5f8fd 60%, #fafbfd 100%);
+    color: #1e293b;
+    font-size: 13.5px;
+    font-weight: 700;
+}
+
+.dtc-pane-head > i
+{
+    color: #1d4ed8;
+    font-size: 13px;
+}
+
+.dtc-pane-head b
+{
+    min-width: 22px;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: #1e3a8a;
+    color: #ffffff;
+    font-size: 12px;
+    text-align: center;
+}
+
+.dtc-pane-off .dtc-pane-head
+{
+    border-bottom-color: #e2e8f0;
+    background: #f1f5f9;
+    color: #475569;
+}
+
+.dtc-pane-off .dtc-pane-head > i
+{
+    color: #94a3b8;
+}
+
+.dtc-pane-off .dtc-pane-head b
+{
+    background: #cbd5e1;
+    color: #334155;
+}
+
+/* List */
+
+.dtc-list
+{
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.dtc-row
+{
+    display: flex;
+    flex: 0 0 auto;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 9px 12px;
+    border-bottom: 1px solid #eef2f7;
+    transition: background 0.12s;
+}
+
+.dtc-row:hover
+{
+    background: #f7faff;
+}
+
+.dtc-row-removed:hover
+{
+    background: #f1f5f9;
+}
+
+.dtc-no
+{
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    margin-top: 1px;
+    border-radius: 50%;
+    background: #1e3a8a;
+    color: #ffffff;
+    font-size: 11.5px;
+    font-weight: 700;
+}
+
+.dtc-text
+{
+    flex: 1 1 auto;
+    min-width: 0;
+    padding-top: 2px;
+    color: #1e293b;
+    font-size: 13.5px;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+
+.dtc-text small
+{
+    display: block;
+    margin-top: 1px;
+    color: #64748b;
+    font-size: 12.5px;
+}
+
+.dtc-row-removed .dtc-text
+{
+    color: #64748b;
+}
+
+.dtc-row-removed .dtc-text small
+{
+    color: #94a3b8;
+}
+
+/* Row buttons */
+
+.dtc-tools
+{
+    display: inline-flex;
+    flex: 0 0 auto;
+    gap: 4px;
+}
+
+.dtc-tools button
+{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border: 1px solid #d9e5f2;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #475569;
+    font-size: 11.5px;
+    cursor: pointer;
+    transition: border-color 0.12s, background 0.12s, color 0.12s;
+}
+
+.dtc-tools button:hover:not(:disabled)
+{
+    border-color: #93c5fd;
+    background: #eff6ff;
+    color: #1d4ed8;
+}
+
+.dtc-tools button:disabled
+{
+    opacity: 0.35;
+    cursor: default;
+}
+
+.dtc-tools button.dtc-danger
+{
+    color: #be123c;
+}
+
+.dtc-tools button.dtc-danger:hover
+{
+    border-color: #fecdd3;
+    background: #fff1f2;
+    color: #be123c;
+}
+
+.dtc-tools button.dtc-add
+{
+    border-color: #bbf7d0;
+    color: #15803d;
+}
+
+.dtc-tools button.dtc-add:hover
+{
+    border-color: #86efac;
+    background: #f0fdf4;
+    color: #15803d;
+}
+
+/* Empty pane */
+
+.dtc-empty
+{
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 16px;
+    color: #94a3b8;
+    font-size: 13px;
+    text-align: center;
+}
+
+.dtc-empty i
+{
+    font-size: 22px;
+    color: #cbd5e1;
+}
+
+/* Note under the panes */
+
+.dtc-note
+{
+    display: flex;
+    flex: 0 0 auto;
+    gap: 7px;
+    margin: 0;
+    color: #64748b;
+    font-size: 12.5px;
+    line-height: 1.45;
+}
+
+.dtc-note i
+{
+    margin-top: 2px;
+    color: #1e3a8a;
+}
+
+.dtc-note-warn
+{
+    padding: 7px 10px;
+    border: 1px solid #fde68a;
+    border-radius: 8px;
+    background: #fffbeb;
+    color: #92400e;
+}
+
+.dtc-note-warn i
+{
+    color: #b45309;
+}
+
+.dtc-link
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+    padding: 0;
+    border: none;
+    background: none;
+    color: #1d4ed8;
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.dtc-link:hover
+{
+    text-decoration: underline;
+}

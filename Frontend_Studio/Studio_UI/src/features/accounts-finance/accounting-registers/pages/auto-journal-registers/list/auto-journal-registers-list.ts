@@ -707,12 +707,64 @@ export class AutoJournalRegistersList
             all.filter
             (
                 x =>
-                    (!this.voucherNo || x.VoucherNo === this.voucherNo)
+                    (!this.voucherNo || x.VoucherNo === this.voucherNo || x.AutoFrom === this.voucherNo)
                     &&
                     journalMatches(x, this.searchText)
             );
 
+        // A sale's own receipt sits INSIDE the sale's block : it
+        // follows its invoice and takes no serial of its own
+        let serial = 0;
+
+        this.subFlags =
+            this.journals.map
+            (
+                (x, i) =>
+                    i > 0 && !!x.AutoFrom && this.journals[i - 1].VoucherNo === x.AutoFrom
+            );
+
+        this.serials =
+            this.subFlags.map(sub => sub ? serial : ++serial);
+
         this.refreshView();
+    }
+
+    private subFlags:
+        boolean[] = [];
+
+    private serials:
+        number[] = [];
+
+    // The receipt of the journal above (same block)
+    isSub
+    (
+        index:
+            number
+    ):
+        boolean
+    {
+        return !!this.subFlags[index];
+    }
+
+    // The journal's own receipt follows it (same block)
+    hasSub
+    (
+        index:
+            number
+    ):
+        boolean
+    {
+        return !!this.subFlags[index + 1];
+    }
+
+    serialOf
+    (
+        index:
+            number
+    ):
+        number
+    {
+        return this.serials[index] ?? index + 1;
     }
 
     get panelTitle():

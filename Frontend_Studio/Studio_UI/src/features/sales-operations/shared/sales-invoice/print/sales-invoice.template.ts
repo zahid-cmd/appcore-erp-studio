@@ -49,10 +49,60 @@ from '../sales-invoice.model';
 // Data
 //===============================================================
 
+import
+{
+    DOCUMENT_TERMS_CSS,
+    documentTermsHtml
+}
+from '../../../../../shared/print/document-terms';
+
+import
+{
+    customerOnTop
+}
+from '../../../../../shared/components/accounting/accounting.models';
+
+
+import
+{
+    RvPrintData
+}
+from '../../../../accounts-finance/voucher-management/print/receipt-voucher-print.helpers';
+
+import
+{
+    BikeDeliverySheet
+}
+from '../../../motor-bike-sales/models/bike-deliveries.model';
+
+
 export interface SalesInvoicePrintData
 {
     invoice:
         SalesInvoice;
+
+    // Terms & Conditions of the invoice (its kept copy); [] = none
+    terms?:
+        string[];
+
+    // The invoice's Receipt Voucher (2026-11-22) : the Money Receipt
+    // is the Receipt Voucher's own design. null = nothing received
+    // (or it could not be read) : the invoice's old receipt prints.
+    receipt?:
+        RvPrintData | null;
+
+    // Print Invoice only after PDI (MB switch 0106) : the chassis
+    // numbers of the bikes still waiting ([] = the invoice prints)
+    // and their blank PDI sheets (to fill by hand)
+    pdiHold?:
+        string[];
+
+    pdiSheets?:
+        BikeDeliverySheet[];
+
+    // why a blank sheet could not be made (shown on the notice)
+    pdiNotes?:
+        string[];
 }
 
 
@@ -402,9 +452,9 @@ ${showSpecial ? `<td class="vd-r">${line.SpecialAmount > 0 ? kit.money(-line.Spe
         shown.registration > 0
             ? `<tr>
 <td class="vd-c vd-sl">${lines.length + 1}</td>
-<td><div class="vd-main">Registration</div><div class="vd-sub">${e(invoice.RegistrationTypeName ?? '')}${invoice.RegistrationStatus === 'Reversed' ? ' <span class="si-div">||</span> reversed' : ''}</div></td>
+<td><div class="vd-main">Registration${(invoice.RegistrationPartialAmount ?? 0) > 0 ? ' (partial payment)' : ''}</div><div class="vd-sub">${e(invoice.RegistrationTypeName ?? '')}${(invoice.RegistrationPartialAmount ?? 0) > 0 ? ` <span class="si-div">||</span> fees ${kit.money(invoice.RegistrationAmount ?? 0)}, due ${kit.money((invoice.RegistrationAmount ?? 0) - (invoice.RegistrationPartialAmount ?? 0))} per chassis` : ''}${invoice.RegistrationStatus === 'Reversed' ? ' <span class="si-div">||</span> reversed' : ''}</div></td>
 <td class="vd-r">${e(salesInvoiceQty(invoice.RegistrationCount ?? 0))} <span class="si-unit">Chassis</span></td>
-<td class="vd-r">${kit.money(invoice.RegistrationAmount ?? 0)}</td>
+<td class="vd-r">${kit.money((invoice.RegistrationPartialAmount ?? 0) > 0 ? invoice.RegistrationPartialAmount ?? 0 : invoice.RegistrationAmount ?? 0)}</td>
 <td class="vd-r">${kit.money(shown.registration)}</td>
 ${showDisc ? '<td class="vd-r">-</td>' : ''}
 ${showSpecial ? '<td class="vd-r">-</td>' : ''}
@@ -453,8 +503,7 @@ ${showSpecial ? '<td class="vd-r">-</td>' : ''}
     const chargesOnTop =
         office
             ? payments
-                .filter(row => row.ChargeAmount > 0 && row.ChargeBorneBy === 'Customer')
-                .reduce((total, row) => total + row.ChargeAmount, 0)
+                .reduce((total, row) => total + customerOnTop(row), 0)
             : 0;
 
     const payHead =
@@ -546,6 +595,7 @@ ${customerBlock}
 ${paymentsBlock}
 <div class="vd-narration"><span>Narration</span><p>${e(invoice.Narration || '-')}</p></div>
 ${notes}
+${copy === 'customer' ? documentTermsHtml(data.terms) : ''}
 <div class="vd-after">
 ${kit.workflow(workflow(invoice, kit))}
 ${kit.signatures(['Prepared By', 'Checked By', 'Customer', 'Authorised By'])}
@@ -767,13 +817,11 @@ export function paymentDetails
     (
         showCharge
         &&
-        row.ChargeAmount > 0
-        &&
-        row.ChargeBorneBy === 'Customer'
+        customerOnTop(row) > 0
     )
     {
         parts.push(
-            `charge ${kit.money(row.ChargeAmount)} paid on top`
+            `charge ${kit.money(customerOnTop(row))} paid on top`
         );
     }
 
@@ -788,7 +836,7 @@ export function paymentDetails
 export function SALES_INVOICE_DOCUMENT_CSS():
     string
 {
-    return VOUCHER_DOCUMENT_CSS() + `
+    return VOUCHER_DOCUMENT_CSS() + DOCUMENT_TERMS_CSS + `
 /* Customer : thin heading on top, one compact line of facts */
 .si-cus { margin: 0 0 3.2mm; border: 1px solid #dbe3ef; border-radius: 2mm; overflow: hidden; }
 .si-cus-head { padding: 0.9mm 3.5mm; border-bottom: 1px solid #e2e8f0; background: rgba(37, 99, 235, 0.05);

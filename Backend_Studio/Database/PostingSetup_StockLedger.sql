@@ -20,10 +20,10 @@
 --      MFS-CHARGES         MFS Charges                 GLR-004-001-001-00003
 --      POS-CHARGES         POS Charges                 GLR-004-001-001-00004
 --      EMI-CHARGES         EMI Charges                 GLR-004-001-001-00005
---      MFS-RECOVERY        MFS Charges Recovery        GLR-011-001-001-00001
---      POS-RECOVERY        POS Charges Recovery        GLR-011-001-001-00002
---      EMI-RECOVERY        EMI Charges Recovery        GLR-011-001-001-00003
---      DISHONOUR-RECOVERY  Cheque Dishonour Recovery   GLR-011-001-001-00004
+--      MFS-RECOVERY        MFS Charges Recovery        GLR-009-001-001-00001
+--      POS-RECOVERY        POS Charges Recovery        GLR-009-001-001-00002
+--      EMI-RECOVERY        EMI Charges Recovery        GLR-009-001-001-00003
+--      DISHONOUR-RECOVERY  Cheque Dishonour Recovery   GLR-009-001-001-00004
 --      MFS / POS / EMI-RESERVE  Recovery reserves      GLR-001-002-004-00001..3
 --
 -- 2. Stock ledger (exact batch costing, no average)
@@ -142,22 +142,22 @@ VALUES
     ('MFS-RECOVERY', 'MFS Charges Recovery', 'Charges Recovery',
      'MFS charges the customer pays (income).',
      'Receipt Voucher, MFS Reconciliation',
-     'SUB-011-001-001', 'GLR-011-001-001-00001', true, 41),
+     'SUB-009-001-001', 'GLR-009-001-001-00001', true, 41),
 
     ('POS-RECOVERY', 'POS Charges Recovery', 'Charges Recovery',
      'Card (POS) charges the customer pays (income).',
      'Receipt Voucher, POS Reconciliation',
-     'SUB-011-001-001', 'GLR-011-001-001-00002', true, 42),
+     'SUB-009-001-001', 'GLR-009-001-001-00002', true, 42),
 
     ('EMI-RECOVERY', 'EMI Charges Recovery', 'Charges Recovery',
      'EMI charges the customer pays (income).',
      'Receipt Voucher',
-     'SUB-011-001-001', 'GLR-011-001-001-00003', true, 43),
+     'SUB-009-001-001', 'GLR-009-001-001-00003', true, 43),
 
     ('DISHONOUR-RECOVERY', 'Cheque Dishonour Charges Recovery', 'Charges Recovery',
      'Dishonour charges recovered from the payer (income).',
      'Check Reconciliation',
-     'SUB-011-001-001', 'GLR-011-001-001-00004', true, 44),
+     'SUB-009-001-001', 'GLR-009-001-001-00004', true, 44),
 
     ('MFS-RESERVE', 'MFS Charges Recovery Reserve', 'Charges Recovery Reserve',
      'Reserve for MFS charges recovered. How it is used is not decided yet (probably a year-end appropriation).',

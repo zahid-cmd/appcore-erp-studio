@@ -77,14 +77,120 @@
                                 [required]="true">
                             </app-textbox>
 
+                            
+
+                            <!-- Two-color (2026-11-21) : e.g. Black + Blue = Black Blue -->
+
+                            <app-toggle-switch
+                                label="Colour Type"
+                                onText="Two-color"
+                                offText="Single"
+                                [value]="isTwoColor"
+                                (valueChange)="onTwoColorToggle($event)"
+                                [disabled]="isViewMode">
+                            </app-toggle-switch>
+
+                            @if (isTwoColor)
+                            {
+                                <app-search-dropdown
+                                    label="First Colour"
+                                    placeholder="e.g. Black"
+                                    [items]="firstItems"
+                                    swatchField="swatch"
+                                    [value]="entity.FirstColorId"
+                                    (valueChange)="onPairChange('first', $event)"
+                                    [disabled]="isViewMode"
+                                    [required]="true">
+                                </app-search-dropdown>
+
+                                <app-search-dropdown
+                                    label="Second Colour"
+                                    placeholder="e.g. Blue"
+                                    [items]="secondItems"
+                                    swatchField="swatch"
+                                    [value]="entity.SecondColorId"
+                                    (valueChange)="onPairChange('second', $event)"
+                                    [disabled]="isViewMode"
+                                    [required]="true">
+                                </app-search-dropdown>
+                            }
+
+                            <!-- a two-colour takes its name from its two colours -->
+
                             <app-textbox
                                 label="Color Name"
-                                placeholder="e.g. Glossy Red"
+                                [placeholder]="isTwoColor ? 'Built from the two colours' : 'e.g. Glossy Red'"
                                 [(value)]="entity.ColorName"
                                 (valueChange)="onValueChange()"
                                 [disabled]="isViewMode"
+                                [readonly]="isTwoColor"
                                 [required]="true">
                             </app-textbox>
+
+                            <!-- two-colour : the two colours together, live -->
+
+                            @if (isTwoColor)
+                            {
+                                <div class="cm-palette">
+
+                                    <label>Colour Palette</label>
+
+                                    <div class="cm-palette-box">
+
+                                        <span
+                                            class="cm-palette-chip"
+                                            [style.background]="pairPalette">
+                                        </span>
+
+                                        <span class="cm-palette-text">{{ pairCaption }}</span>
+
+                                    </div>
+
+                                </div>
+                            }
+                            @else
+                            {
+                                <!-- single colour : its exact shade -->
+                                <div class="cm-palette">
+
+                                    <label>Shade</label>
+
+                                    <div class="cm-palette-box">
+
+                                        <label
+                                            class="cm-palette-chip cm-shade"
+                                            [class.cm-shade-none]="!shadeCss"
+                                            [class.cm-shade-locked]="isViewMode"
+                                            [style.background]="shadeCss || null"
+                                            title="Pick the shade">
+
+                                            <input
+                                                type="color"
+                                                class="cm-shade-input"
+                                                [value]="shadePickerValue"
+                                                [disabled]="isViewMode"
+                                                (input)="onShadePick($event)">
+
+                                        </label>
+
+                                        <span class="cm-palette-text" [class.cm-shade-hint]="!shadeSaved">{{ shadeCaption }}</span>
+
+                                        @if (shadeSaved && !isViewMode)
+                                        {
+                                            <button
+                                                type="button"
+                                                class="cm-shade-clear"
+                                                title="Remove the saved shade (use the name)"
+                                                aria-label="Remove the saved shade"
+                                                (click)="clearShade()">
+                                                <i class="fas fa-xmark"></i>
+                                            </button>
+                                        }
+
+                                    </div>
+
+                                </div>
+                            }
 
                         </div>
 
@@ -133,6 +239,13 @@
                                 data-tone="info">{{ entity.ColorCode }}</span>
                             }
 
+                            @if (isTwoColor)
+                            {
+                                <span
+                                    class="ws-chip"
+                                    data-tone="ok">Two-color</span>
+                            }
+
                         </div>
 
                     </div>
@@ -149,6 +262,7 @@
                     <ul class="ws-uses">
                         <li><i class="fas fa-motorcycle"></i><span>Each bike is one model in one colour</span></li>
                         <li><i class="fas fa-tag"></i><span>The colour is part of the name of the bike</span></li>
+                        <li><i class="fas fa-circle-half-stroke"></i><span>Two-color : the same two colours exist only once</span></li>
                     </ul>
 
                 </div>

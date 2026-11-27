@@ -117,10 +117,11 @@ public class BrandManagementController : ControllerBase
 
     [HttpGet("next-code")]
 
-    public async Task<ActionResult<string>> GetNextCode()
+    public async Task<ActionResult<string>> GetNextCode(
+        [FromQuery] string? kind = null)
     {
         return Ok(
-            await _repository.GetNextCodeAsync());
+            await _repository.GetNextCodeAsync(kind));
     }
 
 
@@ -130,10 +131,11 @@ public class BrandManagementController : ControllerBase
 
     [HttpGet("defaults")]
 
-    public async Task<ActionResult<BrandManagementDefaultsDto>> GetDefaults()
+    public async Task<ActionResult<BrandManagementDefaultsDto>> GetDefaults(
+        [FromQuery] string? kind = null)
     {
         return Ok(
-            await _repository.GetDefaultsAsync());
+            await _repository.GetDefaultsAsync(kind));
     }
 
 

@@ -61,6 +61,9 @@ public class TermsConditionSetDto
 
     public bool IsDefault { get; set; }
 
+    // "Bn" (default) / "En" : the language the documents print
+    public string PrintLanguage { get; set; } = "Bn";
+
     public string Note { get; set; } = string.Empty;
 
     public bool IsActive { get; set; } = true;
@@ -77,6 +80,9 @@ public class SaveTermsConditionSetDto
     public string OperationCode { get; set; } = string.Empty;
 
     public bool IsDefault { get; set; }
+
+    // "Bn" (default) / "En" : the language the documents print
+    public string PrintLanguage { get; set; } = "Bn";
 
     public string Note { get; set; } = string.Empty;
 
@@ -111,4 +117,61 @@ public class TermsConditionDefaultsDto
     public string NextCode { get; set; } = string.Empty;
 
     public List<TermsOperationDto> Operations { get; set; } = new();
+}
+
+
+// The terms a document prints (2026-11-21) : its own kept copy, or
+// the operation's Default set of today when it has none yet
+public class DocumentTermsDto
+{
+    public string SetCode { get; set; } = string.Empty;
+
+    public string SetTitle { get; set; } = string.Empty;
+
+    // true = the document's own copy; false = today's Default
+    public bool Kept { get; set; }
+
+    // "Bn" / "En"
+    public string PrintLanguage { get; set; } = "Bn";
+
+    public List<TermsConditionLineDto> Lines { get; set; } = new();
+}
+
+
+// The terms chosen for one document (2026-11-21, the Terms &
+// Conditions button of the document forms) : every line of the
+// set in the document's own order; Removed = not printed on this
+// document (it can be brought back while the document is edited)
+public class DocumentTermsChoiceLineDto
+{
+    public string TextEn { get; set; } = string.Empty;
+
+    public string TextBn { get; set; } = string.Empty;
+
+    public bool Removed { get; set; }
+}
+
+
+public class DocumentTermsChoiceDto
+{
+    public string SetCode { get; set; } = string.Empty;
+
+    public string SetTitle { get; set; } = string.Empty;
+
+    // true = the document's own copy; false = today's Default
+    public bool Kept { get; set; }
+
+    // "Bn" / "En"
+    public string PrintLanguage { get; set; } = "Bn";
+
+    // false = the page switch "Print Terms & Conditions" is OFF
+    public bool PrintOn { get; set; } = true;
+
+    public List<DocumentTermsChoiceLineDto> Lines { get; set; } = new();
+}
+
+
+public class SaveDocumentTermsChoiceDto
+{
+    public List<DocumentTermsChoiceLineDto> Lines { get; set; } = new();
 }

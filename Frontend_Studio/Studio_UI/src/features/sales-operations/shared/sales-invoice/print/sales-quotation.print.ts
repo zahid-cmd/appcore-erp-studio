@@ -62,10 +62,22 @@ import
 from './sales-invoice.template';
 
 
+import
+{
+    documentTermsHtml,
+    loadDocumentTerms
+}
+from '../../../../../shared/print/document-terms';
+
+
 export interface SalesQuotationPrintData
 {
     quotation:
         SalesQuotation;
+
+    // Terms & Conditions of the quotation (its kept copy); [] = none
+    terms?:
+        string[];
 }
 
 const ITEM_HEADERS:
@@ -214,6 +226,7 @@ ${q.Narration ? `<div class="vd-narration"><span>Note</span><p>${e(q.Narration)}
 <div class="vd-narration"><span>Terms</span><p>${e(q.Terms || 'Prices are those of the quotation date; the invoice is priced on the day of sale. No stock is reserved by this quotation.')}</p></div>
 ${q.Status === 'Cancelled' && q.CancelReason ? `<div class="vd-note vd-danger">Quotation cancelled : ${e(q.CancelReason)}</div>` : ''}
 ${q.Status === 'Converted' && q.SalesInvoiceNo ? `<div class="vd-note">Sold on Sales Invoice ${e(q.SalesInvoiceNo)}${q.ConvertedDate ? ` (${e(kit.date(q.ConvertedDate))})` : ''}.</div>` : ''}
+${documentTermsHtml(data.terms)}
 <div class="vd-after">
 ${kit.signatures(['Prepared By', 'Customer', 'Authorised By'])}
 </div>
@@ -251,7 +264,15 @@ export function salesQuotationPrintSource
                         .getById(page.quotationApiPath, String(id))
                 );
 
-            return { quotation };
+            return {
+                quotation,
+                terms:
+                    await loadDocumentTerms(
+                        injector,
+                        `SQ${page.pageType}`,
+                        id
+                    )
+            };
         },
         denyReason
         (

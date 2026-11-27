@@ -1,0 +1,345 @@
+@import '../emi-claim-collections/emi-claim-collections.css';
+
+/* =====================================================
+   EMI Collections : the look of EMI Claim Collections (the
+   same cards, tables, payment rows and pop-ups). Only what
+   is its own is here.
+===================================================== */
+
+/* An instalment the amount does not reach */
+
+tr.emc-off td
+{
+    color: #94a3b8;
+}
+
+.emc-late
+{
+    color: #b91c1c;
+}
+
+.ecc-hint.emc-bad
+{
+    color: #b91c1c;
+}
+
+/* =====================================================
+   New collection (redesigned 2026-11-25)
+
+   left  : roomy : the agreement, the date, what is owed (two
+           tiles), the amount and the late penalty, and a light
+           strip with what the customer hands over now
+   right : the instalments with a numbered badge (red : late,
+           blue : gets money now), the collection as a chip
+
+   Light colours only (owner 2026-11-25).
+===================================================== */
+
+.ecc-split > .ecc-sheet.emc-left
+{
+    flex: 0 0 clamp(390px, 33%, 480px);
+    gap: 16px;
+    padding: 16px 20px 16px;
+    scrollbar-width: none;
+}
+
+.ecc-split > .ecc-sheet.emc-left::-webkit-scrollbar
+{
+    display: none;
+}
+
+.emc-left-head
+{
+    padding-bottom: 12px;
+    border-bottom: 1px solid #eef2f7;
+}
+
+.emc-voucher
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    margin-left: auto;
+    padding: 4px 12px;
+    border: 1px solid #dbe6f7;
+    border-radius: 999px;
+    background: #f7faff;
+    color: #1e3a8a;
+    font-size: 12.5px;
+    font-weight: 700;
+    letter-spacing: .03em;
+    font-variant-numeric: tabular-nums;
+}
+
+.emc-voucher > i
+{
+    color: #2563eb;
+    font-size: 11px;
+}
+
+.emc-fields
+{
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.emc-two
+{
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    align-items: end;
+}
+
+/* what the agreement owes */
+
+.emc-tiles
+{
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.emc-tile
+{
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    padding: 10px 14px;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    background: #f8fafc;
+}
+
+.emc-tile > small
+{
+    color: #64748b;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+}
+
+.emc-tile > b
+{
+    color: #0f172a;
+    font-size: 18px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+}
+
+.emc-tile.emc-tile-due
+{
+    border-color: #fecdd3;
+    background: #fff1f2;
+}
+
+.emc-tile.emc-tile-due > small,
+.emc-tile.emc-tile-due > b
+{
+    color: #be123c;
+}
+
+/* what the customer hands over now */
+
+.emc-total
+{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 18px;
+    border: 1px solid #c7d7f5;
+    border-radius: 14px;
+    background: linear-gradient(125deg, #ffffff 0%, #f1f6ff 50%, #e3ecff 100%);
+    color: #1e3a8a;
+}
+
+.emc-total > span
+{
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    color: #475569;
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+}
+
+.emc-total > span > small
+{
+    color: #94a3b8;
+    font-size: 11.5px;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+.emc-total > b
+{
+    font-size: 24px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.emc-left > .ecc-hint
+{
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: #f8fafc;
+}
+
+/* the instalments */
+
+.emc-form .ecc-table td
+{
+    padding: 7px 12px;
+}
+
+.emc-form .ecc-table th
+{
+    padding: 9px 12px;
+}
+
+.emc-badge
+{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 8px;
+    background: #dbeafe;
+    color: #1e3a8a;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+tr.emc-row-late .emc-badge
+{
+    background: #ffe4e6;
+    color: #be123c;
+}
+
+tr.emc-off .emc-badge
+{
+    background: #f1f5f9;
+    color: #94a3b8;
+}
+
+.emc-form .ecc-totals > span:last-child
+{
+    margin-left: auto;
+    padding: 4px 14px;
+    border: 1px solid #a7f3d0;
+    border-radius: 999px;
+    background: #ecfdf5;
+}
+
+/* =====================================================
+   A posted collection (view) : roomy, light
+===================================================== */
+
+.ecc-split > .ecc-sheet.emc-doc
+{
+    flex: 0 0 clamp(390px, 33%, 480px);
+    gap: 16px;
+    padding: 18px 20px 16px;
+    scrollbar-width: none;
+}
+
+.ecc-split > .ecc-sheet.emc-doc::-webkit-scrollbar
+{
+    display: none;
+}
+
+.emc-doc .ecc-doc-hero
+{
+    gap: 5px;
+    padding: 16px 20px;
+    border: 1px solid #c7d7f5;
+    border-radius: 16px;
+    background: linear-gradient(125deg, #ffffff 0%, #f1f6ff 50%, #e3ecff 100%);
+    color: #0f172a;
+}
+
+.emc-doc .ecc-doc-hero.ecc-doc-off
+{
+    border-color: #cbd5e1;
+    background: linear-gradient(125deg, #ffffff 0%, #f8fafc 50%, #e2e8f0 100%);
+    color: #64748b;
+}
+
+.emc-doc .ecc-doc-kind
+{
+    color: #2563eb;
+    opacity: 1;
+}
+
+.emc-doc .ecc-doc-no
+{
+    color: #334155;
+}
+
+.emc-doc .ecc-doc-amount
+{
+    color: #1e3a8a;
+    font-size: 28px;
+}
+
+.emc-doc .ecc-doc-off .ecc-doc-kind,
+.emc-doc .ecc-doc-off .ecc-doc-amount
+{
+    color: #64748b;
+}
+
+.emc-doc .ecc-doc-sub
+{
+    color: #64748b;
+    opacity: 1;
+}
+
+.emc-doc .ecc-doc-facts > div
+{
+    align-items: center;
+    padding: 9px 2px;
+}
+
+.emc-doc .ecc-doc-facts span
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+}
+
+.emc-doc .ecc-doc-facts span i
+{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 9px;
+    background: #eef4ff;
+    color: #2563eb;
+    font-size: 11.5px;
+}
+
+.emc-doc .ecc-doc-facts b
+{
+    font-size: 13.5px;
+    font-weight: 600;
+}
+
+.emc-doc > .ecc-hint
+{
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: #f8fafc;
+}

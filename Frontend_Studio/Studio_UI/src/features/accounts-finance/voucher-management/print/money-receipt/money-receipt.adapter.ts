@@ -19,6 +19,7 @@ import
 {
     VoucherDebitLine,
     VoucherCreditLine,
+    customerOnTop,
     roundMoney
 }
 from '../../../../../shared/components/accounting/accounting.models';
@@ -82,9 +83,8 @@ export function customerCharge
 ):
     number
 {
-    return line.ChargeBorneBy === 'Customer'
-        ? roundMoney(Number(line.ChargeAmount) || 0)
-        : 0;
+    // EMI : the customer's part of the card charge and interest
+    return customerOnTop(line);
 }
 
 // Splits the voucher into Money Receipts by the switches :

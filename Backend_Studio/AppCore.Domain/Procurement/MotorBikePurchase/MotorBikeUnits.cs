@@ -57,6 +57,12 @@ public class MotorBikeUnits
     // Year of manufacture (BRTA Form-17) : defaults to the purchase
     // invoice's year, editable per bike; null = not known
     public int? ManufactureYear { get; set; }
+
+    // Status 'TakenBack' (owner 2026-11-26; UsedBikes_Engine.sql) :
+    // a registered bike taken back from an In-House EMI customer on
+    // a sales return. It left the regular stock for good : it is in
+    // the Resale & Exchange Shop's own stock now (table UsedBikes,
+    // which keeps its value, make-ready cost and resale price).
     public bool IsDeleted { get; set; }
     public long? DeletedBy { get; set; }
     public DateTime? DeletedDate { get; set; }

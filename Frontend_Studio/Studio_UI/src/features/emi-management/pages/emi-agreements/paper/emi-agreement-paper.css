@@ -1,0 +1,1049 @@
+/* =====================================================
+   EMI Agreement Paper (2026-11-26)
+
+   Light colours only. Left : the sale and the list of steps.
+   Right : the step being filled, with Back / Next at its foot
+   (the step's body scrolls inside the card, the page does not).
+===================================================== */
+
+:host
+{
+    display: block;
+}
+
+.eap-body
+{
+    display: grid;
+    grid-template-columns: minmax(300px, 360px) minmax(0, 1fr);
+    gap: 12px;
+    height: 100%;
+    min-height: 0;
+    padding: 12px;
+    box-sizing: border-box;
+    overflow: hidden;
+}
+
+.eap-loading
+{
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 320px;
+}
+
+.eap-side
+{
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+    min-height: 0;
+    overflow: auto;
+    scrollbar-width: none;
+}
+
+.eap-side::-webkit-scrollbar
+{
+    display: none;
+}
+
+/* ---------- the steps ---------- */
+
+.eap-steps
+{
+    gap: 4px;
+    padding: 8px;
+}
+
+.eap-step
+{
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid transparent;
+    border-radius: 11px;
+    background: transparent;
+    color: #334155;
+    text-align: left;
+    cursor: pointer;
+}
+
+.eap-step:hover
+{
+    background: #f8fafc;
+}
+
+.eap-step.eap-step-on
+{
+    border-color: #bfdbfe;
+    background: #eff6ff;
+}
+
+.eap-step-no
+{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 28px;
+    width: 28px;
+    height: 28px;
+    border: 1px solid #cbd5e1;
+    border-radius: 999px;
+    background: #ffffff;
+    color: #64748b;
+    font-size: 12.5px;
+    font-weight: 700;
+}
+
+.eap-step.eap-step-done .eap-step-no
+{
+    border-color: #a7f3d0;
+    background: #ecfdf5;
+    color: #047857;
+}
+
+.eap-step.eap-step-on .eap-step-no
+{
+    border-color: #2563eb;
+    background: #2563eb;
+    color: #ffffff;
+}
+
+.eap-step-text
+{
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.eap-step-text > b
+{
+    color: #0f172a;
+    font-size: 13.5px;
+    font-weight: 700;
+}
+
+.eap-step-text > small
+{
+    color: #64748b;
+    font-size: 11.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.eap-signed
+{
+    padding: 0 4px;
+}
+
+.eap-signed > b
+{
+    color: #0f172a;
+}
+
+/* ---------- the step ---------- */
+
+.eap-main
+{
+    min-height: 0;
+    padding: 14px 18px;
+    border-color: #dfe8f8;
+    border-radius: 18px;
+    background:
+        radial-gradient(circle at 100% 0, rgba(191, 211, 251, .4) 0, rgba(191, 211, 251, 0) 30%),
+        linear-gradient(180deg, #ffffff 0%, #fbfdff 100%);
+}
+
+.eap-step-body
+{
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+    padding: 6px 2px;
+}
+
+.eap-form
+{
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+/* ---------- a slip : one group of the step ----------
+   (a coloured spine on the left : blue until something is
+   entered, then green; its name on the left, its boxes on the
+   right) */
+
+.eap-slip
+{
+    position: relative;
+    display: grid;
+    grid-template-columns: 210px minmax(0, 1fr) 40px;
+    gap: 22px;
+    align-items: center;
+    padding: 12px 20px 14px 30px;
+    border: 1px solid #dfe8f8;
+    border-radius: 18px;
+    background:
+        radial-gradient(circle at 100% 0, rgba(191, 211, 251, .38) 0, rgba(191, 211, 251, 0) 30%),
+        linear-gradient(100deg, #ffffff 0%, #fbfdff 55%, #f3f7ff 100%);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 16px 28px -24px rgba(30, 58, 138, .45);
+    overflow: hidden;
+    transition: border-color .2s ease, box-shadow .2s ease;
+}
+
+.eap-slip.eap-slip-open,
+.eap-slip.eap-slip-open:focus-within
+{
+    border-color: #93b4f5;
+    box-shadow: 0 0 0 4px rgba(147, 180, 245, .2), 0 16px 28px -24px rgba(30, 58, 138, .45);
+}
+
+.eap-slip::before
+{
+    content: '';
+    position: absolute;
+    left: 10px;
+    top: 12px;
+    bottom: 12px;
+    width: 6px;
+    border-radius: 6px;
+    background: linear-gradient(180deg, #bfd3fb 0%, #93b4f5 100%);
+}
+
+.eap-slip.eap-slip-set::before
+{
+    background: linear-gradient(180deg, #6ee7b7 0%, #34d399 100%);
+}
+
+/* a faint seal behind the name */
+.eap-slip::after
+{
+    content: '';
+    position: absolute;
+    left: 150px;
+    top: 50%;
+    width: 96px;
+    height: 96px;
+    border: 2px dashed rgba(147, 180, 245, .28);
+    border-radius: 50%;
+    transform: translateY(-50%);
+    pointer-events: none;
+}
+
+.eap-slip > *
+{
+    position: relative;
+    z-index: 1;
+}
+
+.eap-slip-tag
+{
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+.eap-slip-icon
+{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 46px;
+    width: 46px;
+    height: 46px;
+    border: 1px solid #c7d6f3;
+    border-radius: 15px 15px 15px 4px;
+    background: linear-gradient(135deg, #e6eeff 0%, #d3e1ff 100%);
+    box-shadow: inset 0 0 0 4px rgba(255, 255, 255, .75);
+    color: #2563eb;
+    font-size: 17px;
+    font-weight: 700;
+}
+
+.eap-slip-set .eap-slip-icon
+{
+    border-color: #a7f3d0;
+    background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
+    color: #059669;
+}
+
+.eap-slip-name
+{
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+}
+
+.eap-slip-name > b
+{
+    color: #0f172a;
+    font-size: 14.5px;
+    font-weight: 700;
+}
+
+.eap-slip-name > small
+{
+    color: #64748b;
+    font-size: 11.5px;
+    line-height: 1.3;
+}
+
+.eap-slip-fields
+{
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    min-width: 0;
+    padding-left: 22px;
+    border-left: 1px dashed #cfdcf5;
+}
+
+.eap-slip-fields.eap-slip-one
+{
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.eap-slip-fields.eap-slip-wide
+{
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, .7fr);
+}
+
+/* (the pencil : opens a slip, or the cheque table, for editing) */
+.eap-pencil
+{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 40px;
+    width: 40px;
+    height: 40px;
+    border: 1px solid #cfdcf5;
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 6px 12px -8px rgba(37, 99, 235, .6);
+    color: #2563eb;
+    font-size: 14px;
+    cursor: pointer;
+    transition: background .15s ease, border-color .15s ease, transform .15s ease;
+}
+
+.eap-pencil:hover
+{
+    border-color: #93b4f5;
+    background: #eef4ff;
+    transform: rotate(-12deg);
+}
+
+.eap-slip-open .eap-pencil,
+.eap-pencil.eap-pencil-on
+{
+    border-color: #2563eb;
+    background: #e6eeff;
+}
+
+.eap-head-actions > .eap-pencil
+{
+    flex-basis: 36px;
+    width: 36px;
+    height: 36px;
+    font-size: 13px;
+}
+
+/* (a closed cheque table : its dates cannot be changed either) */
+.eap-table-closed app-datepicker
+{
+    pointer-events: none;
+}
+
+.eap-note
+{
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    margin: 0;
+    padding: 8px 14px;
+    border: 1px dashed #cfdcf5;
+    border-radius: 12px;
+    background: #f8fbff;
+    color: #475569;
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+.eap-note > i
+{
+    margin-top: 2px;
+    color: #2563eb;
+}
+
+.eap-foot
+{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-top: 10px;
+    border-top: 1px solid #eef2f7;
+}
+
+.eap-foot-actions
+{
+    display: inline-flex;
+    gap: 10px;
+    margin-left: auto;
+}
+
+.eap-btn.eap-btn-lg
+{
+    height: 34px;
+    padding: 0 18px;
+    font-size: 13px;
+}
+
+.eap-btn:disabled
+{
+    opacity: .45;
+    cursor: default;
+}
+
+/* ---------- cards ---------- */
+
+.eap-card
+{
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    min-width: 0;
+    padding: 12px 14px;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    background: #ffffff;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
+}
+
+.eap-head
+{
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 62px;
+    padding: 9px 14px 9px 12px;
+    border: 1px solid #dbe6f7;
+    border-radius: 16px;
+    background:
+        radial-gradient(circle at 0 0, rgba(191, 211, 251, .5) 0, rgba(191, 211, 251, 0) 26%),
+        linear-gradient(100deg, #eef4ff 0%, #f8fbff 45%, #ffffff 100%);
+    box-shadow: inset 0 -1px 0 rgba(255, 255, 255, .8), 0 10px 20px -20px rgba(30, 58, 138, .5);
+    color: #1e3a8a;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: .02em;
+}
+
+.eap-head-icon
+{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
+    border: 1px solid #b9cdf5;
+    border-radius: 15px 15px 15px 4px;
+    background: linear-gradient(135deg, #ffffff 0%, #dbe7ff 100%);
+    box-shadow: inset 0 0 0 4px rgba(255, 255, 255, .8), 0 8px 14px -10px rgba(37, 99, 235, .7);
+    color: #2563eb;
+    font-size: 17px;
+}
+
+.eap-head-text
+{
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+}
+
+.eap-head-text > small
+{
+    color: #6b8fd6;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: .09em;
+    text-transform: uppercase;
+}
+
+.eap-head-text > b
+{
+    color: #0f172a;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: 0;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.eap-pips
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin-left: 4px;
+    padding: 7px 10px;
+    border: 1px solid #dbe6f7;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .85);
+}
+
+.eap-pips > i
+{
+    display: block;
+    width: 24px;
+    height: 6px;
+    border-radius: 6px;
+    background: #e2e8f0;
+}
+
+.eap-pips > i.eap-pip-on
+{
+    background: linear-gradient(90deg, #93b4f5 0%, #2563eb 100%);
+}
+
+.eap-two
+{
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 14px;
+}
+
+.eap-hint
+{
+    margin: 0;
+    color: #64748b;
+    font-size: 11.5px;
+    line-height: 1.4;
+}
+
+.eap-hint > i
+{
+    color: #94a3b8;
+}
+
+/* ---------- the sale ---------- */
+
+.eap-sale
+{
+    gap: 4px;
+    border-color: #d6e4fb;
+    background: linear-gradient(125deg, #ffffff 0%, #f1f6ff 55%, #e6eeff 100%);
+}
+
+.eap-sale-top
+{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 4px;
+}
+
+.eap-chip
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 3px 11px;
+    border: 1px solid #cfdcf5;
+    border-radius: 999px;
+    background: #ffffff;
+    color: #1e3a8a;
+    font-size: 12.5px;
+    font-weight: 700;
+    letter-spacing: .03em;
+}
+
+.eap-status
+{
+    padding: 3px 11px;
+    border: 1px solid #bfdbfe;
+    border-radius: 999px;
+    background: #eff6ff;
+    color: #1d4ed8;
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+}
+
+.eap-status.eap-status-none
+{
+    border-color: #fde68a;
+    background: #fffbeb;
+    color: #b45309;
+}
+
+.eap-status.eap-status-done
+{
+    border-color: #a7f3d0;
+    background: #ecfdf5;
+    color: #047857;
+}
+
+.eap-sign-note
+{
+    display: flex;
+    align-items: flex-start;
+    gap: 7px;
+    padding: 7px 10px;
+    border: 1px solid #fde68a;
+    border-radius: 8px;
+    background: #fffbeb;
+    color: #92400e;
+    font-size: 12px;
+    line-height: 1.35;
+}
+
+.eap-sign-note i
+{
+    margin-top: 2px;
+}
+
+.eap-sign-note.eap-sign-done
+{
+    border-color: #a7f3d0;
+    background: #ecfdf5;
+    color: #047857;
+}
+
+.eap-sale-name
+{
+    color: #0f172a;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.25;
+}
+
+.eap-sale-sub,
+.eap-sale-bike
+{
+    color: #475569;
+    font-size: 12.5px;
+}
+
+.eap-sale-bike > i
+{
+    color: #2563eb;
+}
+
+.eap-tiles
+{
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 6px;
+}
+
+.eap-tiles > div
+{
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 6px 9px;
+    border: 1px solid #dbe6f7;
+    border-radius: 10px;
+    background: #ffffff;
+}
+
+.eap-tiles small
+{
+    color: #64748b;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+}
+
+.eap-tiles b
+{
+    color: #0f172a;
+    font-size: 13px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.eap-no
+{
+    margin-bottom: 6px;
+}
+
+.eap-no
+{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border: 1px solid #cfdcf5;
+    border-radius: 8px;
+    background: #eff6ff;
+    color: #1e3a8a;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+/* ---------- cheques ---------- */
+
+.eap-count
+{
+    padding: 5px 12px;
+    border: 1px solid #dbe6f7;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .85);
+    color: #475569;
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.eap-head-actions
+{
+    display: inline-flex;
+    flex: 0 0 auto;
+    gap: 8px;
+    margin-left: auto;
+}
+
+.eap-head-actions
+{
+    align-items: center;
+}
+
+.eap-add-type
+{
+    display: block;
+    width: 230px;
+}
+
+.eap-btn.eap-btn-add
+{
+    height: 36px;
+    padding: 0 16px;
+    font-size: 13px;
+}
+
+.eap-btn.eap-btn-clear
+{
+    border-color: #fecdd3;
+    background: #fff7f8;
+    color: #be123c;
+}
+
+.eap-btn.eap-btn-clear:hover
+{
+    background: #ffe4e6;
+}
+
+.eap-btn
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+    padding: 0 12px;
+    border: 1px solid #cfdcf5;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #1e3a8a;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.eap-btn:hover
+{
+    background: #eff6ff;
+}
+
+.eap-btn.eap-btn-main
+{
+    border-color: #2563eb;
+    background: #2563eb;
+    color: #ffffff;
+}
+
+.eap-btn.eap-btn-main:hover
+{
+    background: #1d4ed8;
+}
+
+.eap-alert
+{
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border: 1px solid #fde68a;
+    border-radius: 10px;
+    background: #fffbeb;
+    color: #92400e;
+    font-size: 12.5px;
+    font-weight: 600;
+}
+
+.eap-empty
+{
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    height: 100%;
+    min-height: 200px;
+    padding: 16px;
+    color: #64748b;
+    font-size: 12.5px;
+    text-align: center;
+}
+
+.eap-empty-art
+{
+    width: 220px;
+    max-width: 100%;
+    margin-bottom: 6px;
+    filter: drop-shadow(0 12px 16px rgba(37, 99, 235, .12));
+}
+
+.eap-empty > b
+{
+    color: #0f172a;
+    font-size: 14px;
+}
+
+/* (fixed layout : a column is as wide as its class says, and
+   Bank takes what is left. Without it the browser sized the
+   columns by what is inside them, and Status grew wide) */
+.eap-table
+{
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+.eap-table td > app-search-dropdown,
+.eap-table td > app-textbox,
+.eap-table td > app-datepicker
+{
+    display: block;
+    width: 100%;
+    min-width: 0;
+}
+
+.eap-table th
+{
+    position: sticky;
+    top: -6px;
+    z-index: 2;
+    padding: 9px 6px;
+    border-bottom: 1px solid #d6e2fb;
+    background: #eef4ff;
+    color: #1e3a8a;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .05em;
+    text-align: left;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.eap-table th:first-child
+{
+    border-radius: 12px 0 0 0;
+}
+
+.eap-table th:last-child
+{
+    border-radius: 0 12px 0 0;
+}
+
+.eap-table td
+{
+    padding: 4px 6px;
+    border-bottom: 1px solid #f1f5f9;
+    vertical-align: middle;
+}
+
+.eap-c-no
+{
+    width: 34px;
+    text-align: center;
+}
+
+.eap-c-type
+{
+    width: 118px;
+}
+
+.eap-c-chq
+{
+    width: 190px;
+}
+
+.eap-c-date
+{
+    width: 185px;
+}
+
+.eap-c-amt
+{
+    width: 160px;
+}
+
+.eap-c-st
+{
+    width: 112px;
+}
+
+.eap-c-del
+{
+    width: 30px;
+    text-align: center;
+}
+
+/* (the type of a check : a tag, not a box) */
+.eap-type
+{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    padding: 6px 8px;
+    border: 1px solid #cfdcf5;
+    border-radius: 9px 9px 9px 2px;
+    background: #f1f6ff;
+    color: #1e3a8a;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+    box-sizing: border-box;
+}
+
+.eap-type.eap-type-Total
+{
+    border-color: #a7f3d0;
+    background: #ecfdf5;
+    color: #047857;
+}
+
+.eap-type.eap-type-Blank
+{
+    border-color: #fde68a;
+    background: #fffbeb;
+    color: #b45309;
+}
+
+.eap-blank
+{
+    color: #94a3b8;
+    font-size: 12px;
+    font-style: italic;
+}
+
+/* (the colour of a row says where its cheque is) */
+
+tr.eap-row-Returned > td
+{
+    background: #f8fafc;
+}
+
+tr.eap-row-Deposited > td
+{
+    background: #f0fdf4;
+}
+
+tr.eap-row-Bounced > td
+{
+    background: #fff1f2;
+}
+
+tr.eap-row-Returned .eap-no
+{
+    border-color: #e2e8f0;
+    background: #f1f5f9;
+    color: #94a3b8;
+}
+
+tr.eap-row-Deposited .eap-no
+{
+    border-color: #a7f3d0;
+    background: #ecfdf5;
+    color: #047857;
+}
+
+tr.eap-row-Bounced .eap-no
+{
+    border-color: #fecdd3;
+    background: #fff1f2;
+    color: #be123c;
+}
+
+.eap-del
+{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    background: transparent;
+    color: #94a3b8;
+    cursor: pointer;
+}
+
+.eap-del:hover
+{
+    border-color: #fecdd3;
+    background: #fff1f2;
+    color: #e11d48;
+}
+
+@media (max-width: 1100px)
+{
+    .eap-body
+    {
+        grid-template-columns: minmax(0, 1fr);
+        overflow: auto;
+    }
+
+    .eap-slip
+    {
+        grid-template-columns: minmax(0, 1fr) 40px;
+        gap: 10px;
+    }
+
+    .eap-slip-tag
+    {
+        grid-column: 1 / -1;
+    }
+
+    .eap-slip-fields
+    {
+        padding-left: 0;
+        border-left: 0;
+    }
+}

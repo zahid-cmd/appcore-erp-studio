@@ -40,6 +40,9 @@ public class SalesInvoicesMbConfiguration
 
         builder.Property(x => x.RegistrationAmount).HasPrecision(18, 2);
 
+        // (RegistrationFees_Engine.sql)
+        builder.Property(x => x.RegistrationPartialAmount).HasPrecision(18, 2);
+
         builder.Property(x => x.RegistrationTotal).HasPrecision(18, 2);
 
         builder.Property(x => x.RegistrationCommission).HasPrecision(18, 2);

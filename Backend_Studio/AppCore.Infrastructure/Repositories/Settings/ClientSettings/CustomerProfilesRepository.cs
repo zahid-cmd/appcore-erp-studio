@@ -189,6 +189,7 @@ public class CustomerProfilesRepository :
                         DisplayName = x.DisplayName,
                         FatherName = x.FatherName,
                         MotherName = x.MotherName,
+                        Gender = x.Gender,
 
                         // formatted after the query
                         DateOfBirth = string.Empty,
@@ -739,6 +740,8 @@ public class CustomerProfilesRepository :
 
         public string MotherName { get; init; } = string.Empty;
 
+        public string Gender { get; init; } = string.Empty;
+
         public DateOnly? DateOfBirth { get; init; }
 
         public string Phone1 { get; init; } = string.Empty;
@@ -837,6 +840,73 @@ public class CustomerProfilesRepository :
     }
 
 
+    //===========================================================
+    // Bike sale check (2026-11-24) : is this customer ready to be
+    // quoted / booked / sold a motor bike (BikeSaleCustomerRules)
+    //===========================================================
+
+    public async Task<BikeSaleCustomerCheckDto?> GetBikeSaleCheckAsync
+    (
+        long customerId
+    )
+    {
+        CustomerEntity? customer =
+            await _context
+                .Set<CustomerEntity>()
+                .AsNoTracking()
+                .FirstOrDefaultAsync(x => x.CustomerId == customerId && !x.IsDeleted);
+
+        if (customer == null)
+        {
+            return null;
+        }
+
+        List<string> missing =
+            AppCore.Infrastructure.Platform.Sales.BikeSaleCustomerRules.Missing(customer);
+
+        return new BikeSaleCustomerCheckDto
+        {
+            CustomerId = customer.CustomerId,
+            PublicId = customer.PublicId,
+            CustomerCode = customer.CustomerCode,
+            DisplayName = customer.DisplayName,
+            CustomerType = customer.CustomerType,
+            IsCorporate = customer.IsCorporate,
+            NeedsConversion = missing.Contains(AppCore.Infrastructure.Platform.Sales.BikeSaleCustomerRules.Conversion),
+            Missing = missing.Where(x => x != AppCore.Infrastructure.Platform.Sales.BikeSaleCustomerRules.Conversion).ToList(),
+            Ready = missing.Count == 0,
+            Message = AppCore.Infrastructure.Platform.Sales.BikeSaleCustomerRules.Message(customer)
+        };
+    }
+
+
+    // Sex : Male / Female / Third Gender, '' = not given
+    private static readonly string[] GenderValues = { "Male", "Female", "Third Gender" };
+
+    private static string CheckGender
+    (
+        string? value,
+        bool required
+    )
+    {
+        string text =
+            Clean(value);
+
+        if (text.Length == 0)
+        {
+            return required
+                ? throw new InvalidOperationException("Sex is required.")
+                : string.Empty;
+        }
+
+        string? match =
+            GenderValues.FirstOrDefault(x => string.Equals(x, text, StringComparison.OrdinalIgnoreCase));
+
+        return match
+            ?? throw new InvalidOperationException("Sex must be Male, Female or Third Gender.");
+    }
+
+
     private static string CheckText
     (
         string? value,
@@ -887,6 +957,7 @@ public class CustomerProfilesRepository :
             DisplayName = dto.DisplayName,
             FatherName = dto.FatherName,
             MotherName = dto.MotherName,
+            Gender = dto.Gender,
             DateOfBirth = dto.DateOfBirth,
             PhotoPath = dto.PhotoPath,
             Phone1 = dto.Phone1,
@@ -963,15 +1034,22 @@ public class CustomerProfilesRepository :
 
         // Corporate : the contact person and the
         // person's NID (both optional; the NID not unique)
+        // (2026-11-24 : both required - a bike sale needs them)
         string contactName =
             corporate
-                ? Upper(CheckText(dto.ContactPersonName, "Contact Person", MaxNameLength, false))
+                ? Upper(CheckText(dto.ContactPersonName, "Contact Person", MaxNameLength, true))
                 : string.Empty;
 
         string contactNid =
             corporate
                 ? (dto.ContactPersonNid ?? string.Empty).Trim()
                 : string.Empty;
+
+        if (corporate && contactNid.Length == 0)
+        {
+            throw new InvalidOperationException(
+                "Contact Person NID is required.");
+        }
 
         if
         (
@@ -1070,6 +1148,13 @@ public class CustomerProfilesRepository :
             string dob =
                 (dto.DateOfBirth ?? string.Empty).Trim();
 
+            // (2026-11-24 : required - BRTA Form-17)
+            if (dob.Length == 0)
+            {
+                throw new InvalidOperationException(
+                    "Date of Birth is required.");
+            }
+
             if
             (
                 dob.Length > 0
@@ -1129,15 +1214,25 @@ public class CustomerProfilesRepository :
 
             CustomerName = name,
 
+            // Inbound individual (2026-11-24) : Father's / Mother's
+            // Name and Sex required (BRTA Form-17, bike sale)
             FatherName =
                 person
-                    ? Upper(CheckText(dto.FatherName, "Father's Name", MaxNameLength, false))
+                    ? Upper(CheckText(dto.FatherName, "Father's Name", MaxNameLength, true))
                     : string.Empty,
 
             MotherName =
                 person
-                    ? Upper(CheckText(dto.MotherName, "Mother's Name", MaxNameLength, false))
+                    ? Upper(CheckText(dto.MotherName, "Mother's Name", MaxNameLength, true))
                     : string.Empty,
+
+            // Sex : any person (Inbound individual or Outside), never a
+            // Corporate / Institution; required for an Inbound
+            // individual, optional for Outside
+            Gender =
+                corporate
+                    ? string.Empty
+                    : CheckGender(dto.Gender, person),
 
             DateOfBirth = dateOfBirth,
 
@@ -1162,15 +1257,19 @@ public class CustomerProfilesRepository :
                     ? Upper(CheckText(dto.PermanentAddress, "Permanent Address", MaxAddressLength, false))
                     : string.Empty,
 
+            // Inbound (2026-11-24) : Registration Address and
+            // Location required
             RegistrationAddress =
                 inbound
-                    ? Upper(CheckText(dto.RegistrationAddress, "Registration Address", MaxAddressLength, false))
+                    ? Upper(CheckText(dto.RegistrationAddress, "Registration Address", MaxAddressLength, true))
                     : string.Empty,
 
             LocationId =
                 dto.LocationId.HasValue && dto.LocationId.Value > 0
                     ? dto.LocationId.Value
-                    : null,
+                    : (inbound
+                        ? throw new InvalidOperationException("Location is required.")
+                        : (long?)null),
 
             CreditLimit =
                 Math.Round(dto.CreditLimit, 2),
@@ -1730,6 +1829,7 @@ public class CustomerProfilesRepository :
         entity.DisplayName = BuildDisplayName(input.CustomerName, input.Phone1);
         entity.FatherName = input.FatherName;
         entity.MotherName = input.MotherName;
+        entity.Gender = input.Gender;
         entity.DateOfBirth = input.DateOfBirth;
         entity.Phone1 = input.Phone1;
         entity.Phone2 = input.Phone2;

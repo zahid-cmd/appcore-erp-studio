@@ -535,6 +535,65 @@ public class CustomerFilesRepository
     }
 
 
+    //===========================================================
+    // The registration of the files (owner 2026-11-23). A file
+    // whose registration is fully collected is on Registration
+    // Profiles, not here; Locked (credit sale) and Partially
+    // Collected ones stay here and take no name transfer.
+    //===========================================================
+
+    private sealed record FileRegistration
+    (
+        string ProfileNo,
+        string State,
+        decimal Amount,
+        decimal Collected
+    );
+
+    // By CustomerFileId (fileId null : every file)
+    private async Task<Dictionary<long, FileRegistration>> RegistrationsAsync(long? fileId = null)
+    {
+        List<AppCore.Domain.Entities.RegistrationManagement.RegistrationProcessing.RegistrationProfiles> profiles =
+            await _context.Set<AppCore.Domain.Entities.RegistrationManagement.RegistrationProcessing.RegistrationProfiles>()
+                .AsNoTracking()
+                .Where(x => !x.IsDeleted
+                            && x.CustomerFileId != null
+                            && x.Status != "Cancelled"
+                            && (fileId == null || x.CustomerFileId == fileId))
+                .ToListAsync();
+
+        Dictionary<long, AppCore.Infrastructure.Platform.Sales.RegistrationHold.Info> hold =
+            await AppCore.Infrastructure.Platform.Sales.RegistrationHold.ForAsync(_context, profiles);
+
+        Dictionary<long, FileRegistration> result = new();
+
+        foreach (var x in profiles.OrderBy(x => x.RegistrationProfileId))
+        {
+            var info = hold[x.RegistrationProfileId];
+
+            result[x.CustomerFileId!.Value] =
+                new FileRegistration(x.ProfileNo, info.State, x.Amount, info.Collected);
+        }
+
+        return result;
+    }
+
+    // '' : a name transfer is possible
+    private async Task<string> RegistrationBlockAsync(CustomerFiles file)
+    {
+        FileRegistration? registration =
+            (await RegistrationsAsync(file.CustomerFileId)).GetValueOrDefault(file.CustomerFileId);
+
+        return registration?.State switch
+        {
+            "Locked" =>
+                $"File {file.CustomerFileNo} is locked : the customer still has a due on the sale. A name transfer is allowed once the due is collected.",
+            "PartiallyCollected" =>
+                $"File {file.CustomerFileNo} : the registration is partially collected (Tk {Money(registration.Collected)} of {Money(registration.Amount)}). A name transfer is allowed once the registration is cancelled, refunded or forfeited (Registration Fees).",
+            _ => string.Empty
+        };
+    }
+
     private static NameTransferQuoteDto Quote
     (
         CustomerFiles file,
@@ -614,6 +673,16 @@ public class CustomerFilesRepository
                 .OrderByDescending(x => x.FileDate)
                 .ThenByDescending(x => x.CustomerFileId)
                 .ToListAsync();
+
+        // Registration fully collected : the file is on
+        // Registration Profiles, not here (owner 2026-11-23)
+        Dictionary<long, FileRegistration> registrations =
+            await RegistrationsAsync();
+
+        files =
+            files
+                .Where(x => !registrations.TryGetValue(x.CustomerFileId, out FileRegistration? r) || r.State != "Released")
+                .ToList();
 
         List<CustomerFileNameTransfers> transfers =
             await Transfers.AsNoTracking()
@@ -739,6 +808,16 @@ public class CustomerFilesRepository
                             CurrentCustomerNid = current?.NidNo ?? string.Empty,
                             RegistrationBy = x.RegistrationBy,
                             RegistrationFileNo = x.RegistrationFileNo,
+                            RegistrationCollection =
+                                registrations.TryGetValue(x.CustomerFileId, out FileRegistration? reg)
+                                    ? reg.State
+                                    : string.Equals(x.RegistrationBy, "Customer", StringComparison.OrdinalIgnoreCase) ? "NotCollected" : string.Empty,
+                            RegistrationAmount = registrations.GetValueOrDefault(x.CustomerFileId)?.Amount ?? 0m,
+                            RegistrationCollected = registrations.GetValueOrDefault(x.CustomerFileId)?.Collected ?? 0m,
+                            RegistrationDue =
+                                registrations.TryGetValue(x.CustomerFileId, out FileRegistration? regDue)
+                                    ? Math.Max(0m, regDue.Amount - regDue.Collected)
+                                    : 0m,
                             TransferCount = x.TransferCount,
                             FileReadyDate = DateText(x.FileReadyDate),
                             CollectedDate = DateText(x.CollectedDate),
@@ -911,7 +990,19 @@ public class CustomerFilesRepository
         DateOnly on =
             string.IsNullOrWhiteSpace(date) ? Today : ParseDate(date, "Transfer Date");
 
-        return Quote(file, await PolicyOnAsync(on), on, await PendingTransferNoAsync(file.CustomerFileId));
+        NameTransferQuoteDto quote =
+            Quote(file, await PolicyOnAsync(on), on, await PendingTransferNoAsync(file.CustomerFileId));
+
+        // Locked / Partially Collected : no name transfer
+        string block = await RegistrationBlockAsync(file);
+
+        if (block.Length > 0)
+        {
+            quote.Allowed = false;
+            quote.Message = block;
+        }
+
+        return quote;
     }
 
 
@@ -1284,6 +1375,23 @@ public class CustomerFilesRepository
                         $"CKD documents of chassis {entity.ChassisNo} are not marked Yes : the file cannot be ready for delivery (Inventory Status > CKD Documents Status).");
                 }
 
+                // Locked (sale due) / Partially Collected : the file
+                // is not handed over (2026-11-24)
+                FileRegistration? held =
+                    (await RegistrationsAsync(entity.CustomerFileId)).GetValueOrDefault(entity.CustomerFileId);
+
+                if (held?.State == "Locked")
+                {
+                    throw new InvalidOperationException(
+                        $"File {entity.CustomerFileNo} is locked : the customer still has a due on the sale. It can be ready for delivery once the due is collected.");
+                }
+
+                if (held?.State == "PartiallyCollected")
+                {
+                    throw new InvalidOperationException(
+                        $"File {entity.CustomerFileNo} : the registration is partially collected (Tk {Money(held.Collected)} of {Money(held.Amount)}). It can be ready for delivery once the registration is cancelled, refunded or forfeited (Registration Fees).");
+                }
+
                 DateOnly ready = ParseDate(dto.Date, "Ready Date");
 
                 if (ready < entity.FileDate)
@@ -1622,6 +1730,14 @@ public class CustomerFilesRepository
         }
 
         CustomerFileNameTransferRules? policy = await PolicyOnAsync(date);
+
+        // Locked / Partially Collected : no name transfer
+        string block = await RegistrationBlockAsync(file);
+
+        if (block.Length > 0)
+        {
+            throw new InvalidOperationException(block);
+        }
 
         NameTransferQuoteDto quote = Quote(file, policy, date, await PendingTransferNoAsync(file.CustomerFileId));
 

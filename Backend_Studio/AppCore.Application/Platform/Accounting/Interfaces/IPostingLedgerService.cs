@@ -38,6 +38,21 @@ public static class PostingPurposes
 
     public const string EmiCharges = "EMI-CHARGES";
 
+    // In-House EMI (EMI Collections) : income when an instalment
+    // is collected (EmiCollections_Engine.sql)
+    public const string EmiInterestIncome = "EMI-INTEREST-INCOME";
+
+    public const string EmiPenaltyIncome = "EMI-PENALTY-INCOME";
+
+    // Sales Returns : what is kept back from the customer's credit
+    // (use, depreciation, damage) is income
+    // (SalesReturns_Deduction.sql)
+    public const string SalesReturnDeduction = "SALES-RETURN-DEDUCTION";
+
+    // Stock of the registered bikes taken back from In-House EMI
+    // customers, at the take-back value (UsedBikes_Engine.sql)
+    public const string UsedBikesStock = "USED-BIKES-STOCK";
+
     // Charges recovered from the customer / payer (income)
     public const string MfsRecovery = "MFS-RECOVERY";
 
@@ -90,6 +105,22 @@ public static class PostingPurposes
     public const string SpecialDiscountAccessories = "SPECIAL-DISCOUNT-AC";
 
     public const string FractionalDiscountAccessories = "FRACTIONAL-DISCOUNT-AC";
+
+    // Registration Completed : what is left of the registration
+    // money after the fees, the tips and the commission (income)
+    public const string RegistrationSurplus = "REG-SURPLUS";
+
+    // Registration money of a sale : held in the Collection
+    // Account; the commission moves to the Commission Account
+    // when the registration is completed (owner 2026-11-23 : by
+    // Posting Setup, no longer codes written in the code)
+    public const string RegistrationCollection = "REG-COLLECTION";
+
+    public const string RegistrationCommission = "REG-COMMISSION";
+
+    // Money of a cancelled registration the company keeps
+    // (Registration Fees > Forfeiture; owner 2026-11-23)
+    public const string RegistrationForfeit = "REG-FORFEIT";
 
 
     //===========================================================

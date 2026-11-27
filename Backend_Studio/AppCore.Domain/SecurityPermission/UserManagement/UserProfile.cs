@@ -113,6 +113,18 @@ public class UserProfile
 
 
     //===========================================================
+    // Document Signing Authority (2026-11-23) : may sign the
+    // documents the system prints (Mushak 6.3). Several users may.
+    //===========================================================
+
+    public bool IsDocumentSigningAuthority
+    {
+        get;
+        set;
+    }
+
+
+    //===========================================================
     // Soft Delete
     //===========================================================
 

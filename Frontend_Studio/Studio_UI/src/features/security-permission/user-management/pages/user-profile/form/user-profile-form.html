@@ -249,6 +249,16 @@
                         (valueChange)="onValueChange()"
                         [disabled]="isViewMode">
                     </app-toggle-switch>
+                    <!-- 2026-11-23 : may sign printed documents (Mushak 6.3);
+                         several users may -->
+                    <app-toggle-switch
+                        label="Document Signing Authority"
+                        onText="Yes"
+                        offText="No"
+                        [value]="!!entity.IsDocumentSigningAuthority"
+                        (valueChange)="entity.IsDocumentSigningAuthority = $event; onValueChange()"
+                        [disabled]="isViewMode">
+                    </app-toggle-switch>
                     <ul class="ws-uses">
                         <li><i class="fas fa-right-to-bracket"></i><span>Signs in to the ERP</span></li>
                         <li><i class="fas fa-user-tag"></i><span>Gets roles and branches</span></li>

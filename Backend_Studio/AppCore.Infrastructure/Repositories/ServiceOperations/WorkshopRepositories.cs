@@ -976,7 +976,8 @@ public class JobCardsRepository
 
         List<WsLookupDto> brands =
             await _context.Set<BrandManagement>().AsNoTracking()
-                .Where(x => !x.IsDeleted && x.Status)
+                // a customer's bike : motor bike brands only (2026-11-21)
+                .Where(x => !x.IsDeleted && x.Status && x.BrandKind != AppCore.Domain.Entities.Settings.ProductSettings.BrandKinds.PartsAccessories)
                 .OrderBy(x => x.BrandName)
                 .Select(x => new WsLookupDto { Id = x.BrandManagementId, Code = x.BrandCode, Name = x.BrandName })
                 .ToListAsync();

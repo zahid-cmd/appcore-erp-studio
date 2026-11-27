@@ -1048,6 +1048,7 @@ implements OnInit, OnDestroy
             DisplayName:'',
             FatherName:'',
             MotherName:'',
+            Gender:'',
             DateOfBirth:'',
             PhotoPath:'',
             Phone1:'',
@@ -1783,6 +1784,69 @@ implements OnInit, OnDestroy
     // of NID, Date of Birth and the parents' names
     //===========================================================
 
+    //===========================================================
+    // Bike sale (2026-11-24) : ?bikeSale=1 when a sale page sent
+    // the user here; the fields an Inbound customer must hold
+    // (the server : BikeSaleCustomerRules)
+    //===========================================================
+
+    get bikeSaleMode():
+        boolean
+    {
+        return this.route.snapshot.queryParamMap.get('bikeSale') === '1';
+    }
+
+    get bikeSaleGaps():
+        string[]
+    {
+        if (!this.isInbound)
+        {
+            return [];
+        }
+
+        const e =
+            this.entity;
+
+        const empty =
+            (value: string | null | undefined): boolean =>
+                !String(value ?? '').trim();
+
+        const gaps:
+            string[] =
+            [];
+
+        if (e.IsCorporate)
+        {
+            if (empty(e.ContactPersonName)) gaps.push('Contact Person');
+            if (empty(e.ContactPersonNid)) gaps.push('Contact Person NID');
+        }
+        else
+        {
+            if (empty(e.FatherName)) gaps.push('Father\'s Name');
+            if (empty(e.MotherName)) gaps.push('Mother\'s Name');
+            if (empty(e.Gender)) gaps.push('Sex');
+            if (empty(e.NidNo)) gaps.push('NID No');
+            if (empty(e.DateOfBirth)) gaps.push('Date of Birth');
+        }
+
+        if (empty(e.PresentAddress)) gaps.push('Present Address');
+        if (empty(e.RegistrationAddress)) gaps.push('Registration Address');
+        if (!e.LocationId) gaps.push('Location');
+
+        return gaps;
+    }
+
+    // Sex (2026-11-24) : printed on BRTA Form-17 and the Owner's
+    // Particulars sheet
+    readonly genderItems:
+        any[]
+        =
+        [
+            { label:'Male', value:'Male' },
+            { label:'Female', value:'Female' },
+            { label:'Third Gender', value:'Third Gender' }
+        ];
+
     readonly categoryItems:
         any[]
         =
@@ -2363,6 +2427,17 @@ implements OnInit, OnDestroy
                     this.buildLocationItems();
 
                     this.setInitialFormState();
+
+                    // From a bike sale (?bikeSale=1) : an Outside
+                    // customer opens on the Inbound tab (conversion)
+                    if (this.bikeSaleMode && this.savedType === 'Outside' && this.isEditMode)
+                    {
+                        this.onTabChange(
+                            'inbound'
+                        );
+                    }
+
+                    this.cdr.detectChanges();
                 },
 
                 error:
@@ -2509,6 +2584,19 @@ implements OnInit, OnDestroy
                 page:
                     1
             },
+            // 2026-11-24 : what BRTA Form-17 and a bike sale need
+            ...this.bikeSaleGaps
+                .filter(gap => gap !== 'NID No')
+                .map(gap => ({
+                    failed:
+                        true,
+                    message:
+                        `${gap} is required for Inbound customers.`,
+                    page:
+                        (gap === 'Present Address' || gap === 'Registration Address' || gap === 'Location'
+                            ? 2
+                            : 1) as 1 | 2
+                })),
             {
                 failed:
                     inbound
@@ -2677,6 +2765,11 @@ implements OnInit, OnDestroy
 
             MotherName:
                 person ? this.cleanText(this.entity.MotherName) : '',
+
+            // Sex : an Inbound individual or an Outside customer, never
+            // a Corporate / Institution
+            Gender:
+                corporate ? '' : (this.entity.Gender ?? ''),
 
             DateOfBirth:
                 person ? this.entity.DateOfBirth : '',
@@ -3002,6 +3095,20 @@ implements OnInit, OnDestroy
                                 : 'updated',
                             photoSaved
                         );
+
+                        // Opened from a sale page (bike sale check) :
+                        // back there with this customer picked
+                        if (this.returnUrl)
+                        {
+                            this.hasChanges =
+                                false;
+
+                            this.leaveToReturnUrl(
+                                this.entity.Phone1
+                            );
+
+                            return;
+                        }
 
                         this.onBackToList();
                     }

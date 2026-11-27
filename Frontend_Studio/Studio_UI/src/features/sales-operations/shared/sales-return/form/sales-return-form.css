@@ -1,8 +1,16 @@
 :host
 {
-    display:block;
+    display:flex;
+
+    flex-direction:column;
+
+    flex:1 1 auto;
 
     height:100%;
+
+    min-height:0;
+
+    overflow:hidden;
 }
 
 .sr-page
@@ -11,11 +19,37 @@
 
     flex-direction:column;
 
+    flex:1 1 auto;
+
     gap:10px;
 
     height:100%;
 
     min-height:0;
+}
+
+/* The dialogs and the toast take no room in the page column
+   (else they share the height with the body) */
+.sr-page > app-toast,
+.sr-page > app-confirm-dialog,
+.sr-page > app-progress-dialog
+{
+    position:absolute;
+
+    width:0;
+
+    height:0;
+
+    min-width:0;
+
+    min-height:0;
+
+    overflow:visible;
+}
+
+.sr-page > app-page-header
+{
+    flex:0 0 auto;
 }
 
 .sr-body
@@ -30,9 +64,617 @@
 
     min-height:0;
 
-    overflow:auto;
+    overflow:hidden;
 
-    padding-bottom:12px;
+    padding-bottom:8px;
+}
+
+/* Left : the invoice, the customer, the reason.
+   Right : the lines, and the totals under them. */
+.sr-split
+{
+    display:grid;
+
+    grid-template-columns:minmax(340px, 430px) minmax(0, 1fr);
+
+    gap:10px;
+
+    flex:1 1 auto;
+
+    min-height:0;
+}
+
+.sr-left
+{
+    display:flex;
+
+    flex-direction:column;
+
+    gap:10px;
+
+    min-height:0;
+
+    overflow:hidden;
+}
+
+.sr-left > .sr-card
+{
+    flex:0 0 auto;
+}
+
+.sr-left > .sr-card.sr-grow
+{
+    flex:1 1 auto;
+}
+
+/* Before an invoice is picked : the finder is the whole left
+   side, as tall as the right */
+.sr-left > .sr-card:only-child
+{
+    display:flex;
+
+    flex-direction:column;
+
+    flex:1 1 auto;
+
+    min-height:0;
+}
+
+.sr-left > .sr-card:only-child .sr-hits
+{
+    flex:1 1 auto;
+
+    min-height:0;
+
+    max-height:none;
+}
+
+.sr-right
+{
+    display:flex;
+
+    flex-direction:column;
+
+    gap:10px;
+
+    min-width:0;
+
+    min-height:0;
+
+    overflow:hidden;
+}
+
+/* The finder : the matches under the search box */
+.sr-hits
+{
+    display:flex;
+
+    flex-direction:column;
+
+    gap:6px;
+
+    margin-top:8px;
+
+    max-height:calc(100vh - 380px);
+
+    overflow:auto;
+}
+
+.sr-hint
+{
+    display:flex;
+
+    align-items:flex-start;
+
+    gap:8px;
+
+    padding:4px 2px;
+
+    font-size:12px;
+
+    color:#64748b;
+}
+
+.sr-hit
+{
+    display:flex;
+
+    flex-direction:column;
+
+    gap:2px;
+
+    padding:8px 10px;
+
+    border:1px solid #e3e9f3;
+
+    border-radius:10px;
+
+    background:#ffffff;
+
+    text-align:left;
+
+    cursor:pointer;
+}
+
+.sr-hit:hover
+{
+    border-color:#93c5fd;
+
+    background:#eff6ff;
+}
+
+.sr-hit-off
+{
+    opacity:0.65;
+}
+
+.sr-hit-top
+{
+    display:flex;
+
+    justify-content:space-between;
+
+    gap:10px;
+
+    font-size:13px;
+
+    color:#0f172a;
+}
+
+.sr-hit-top i
+{
+    font-style:normal;
+
+    font-size:12px;
+
+    color:#64748b;
+}
+
+.sr-hit-name
+{
+    font-size:12.5px;
+
+    color:#1e293b;
+}
+
+.sr-hit-sub
+{
+    font-size:11.5px;
+
+    color:#64748b;
+
+    overflow-wrap:anywhere;
+}
+
+.sr-hit-sub em
+{
+    margin-left:6px;
+
+    font-style:normal;
+}
+
+.sr-picked
+{
+    display:flex;
+
+    flex-direction:column;
+
+    gap:2px;
+
+    padding:8px 10px;
+
+    border:1px solid #bfdbfe;
+
+    border-radius:10px;
+
+    background:#eff6ff;
+}
+
+.sr-picked b
+{
+    font-size:14px;
+
+    color:#1e3a8a;
+}
+
+.sr-picked span
+{
+    font-size:12.5px;
+
+    color:#334155;
+}
+
+/* What is returned : one block a line */
+.sr-lines
+{
+    display:flex;
+
+    flex-direction:column;
+
+    gap:8px;
+
+    flex:1 1 auto;
+
+    min-height:0;
+
+    overflow:auto;
+}
+
+.sr-fields.sr-fields-2
+{
+    display:grid;
+
+    grid-template-columns:repeat(2, minmax(0, 1fr));
+
+    gap:8px 10px;
+}
+
+.sr-line
+{
+    display:flex;
+
+    flex-direction:column;
+
+    gap:8px;
+
+    padding:8px 10px;
+
+    border:1px solid #e3e9f3;
+
+    border-radius:10px;
+}
+
+.sr-line-on
+{
+    border-color:#a7f3d0;
+
+    background:#f0fdf4;
+}
+
+.sr-line-off
+{
+    opacity:0.6;
+}
+
+.sr-line-top
+{
+    display:flex;
+
+    align-items:flex-start;
+
+    gap:10px;
+}
+
+.sr-line-name
+{
+    flex:1 1 auto;
+
+    min-width:0;
+}
+
+.sr-line-credit
+{
+    white-space:nowrap;
+
+    font-size:13px;
+
+    color:#0f172a;
+}
+
+.sr-line .sr-reason
+{
+    width:100%;
+}
+
+/* Right : everything of the invoice */
+.sr-detail
+{
+    display:grid;
+
+    grid-template-columns:repeat(2, minmax(0, 1fr));
+
+    grid-auto-rows:minmax(0, auto);
+
+    gap:10px;
+
+    flex:1 1 auto;
+
+    min-height:0;
+
+    align-content:stretch;
+}
+
+.sr-detail > .sr-card
+{
+    min-height:0;
+
+    overflow:hidden;
+}
+
+.sr-rows
+{
+    display:flex;
+
+    flex-direction:column;
+
+    gap:5px;
+
+    font-size:12.5px;
+}
+
+.sr-rows div + div
+{
+    padding-top:5px;
+
+    border-top:1px dashed #eef2f8;
+}
+
+.sr-rows div
+{
+    display:flex;
+
+    justify-content:space-between;
+
+    gap:14px;
+}
+
+.sr-rows span
+{
+    color:#64748b;
+
+    white-space:nowrap;
+}
+
+.sr-rows b
+{
+    font-weight:600;
+
+    color:#0f172a;
+
+    text-align:right;
+
+    overflow-wrap:anywhere;
+}
+
+.sr-rows .sr-rows-total
+{
+    border-top:1px solid #cbd5e1;
+}
+
+.sr-rows .sr-rows-total b
+{
+    font-weight:700;
+}
+
+/* The result of the return : one strip */
+.sr-result
+{
+    flex:0 0 auto;
+
+    display:flex;
+
+    flex-direction:column;
+
+    gap:8px;
+
+    background:linear-gradient(180deg, #f8fbff 0%, #ffffff 100%);
+}
+
+.sr-tiles
+{
+    display:flex;
+
+    gap:8px;
+}
+
+.sr-tile
+{
+    flex:1 1 0;
+
+    display:flex;
+
+    flex-direction:column;
+
+    gap:3px;
+
+    min-width:0;
+
+    padding:7px 10px;
+
+    border:1px solid #e3e9f3;
+
+    border-radius:10px;
+
+    background:#ffffff;
+}
+
+.sr-tile span
+{
+    font-size:10.5px;
+
+    text-transform:uppercase;
+
+    letter-spacing:0.04em;
+
+    color:#94a3b8;
+
+    white-space:nowrap;
+
+    overflow:hidden;
+
+    text-overflow:ellipsis;
+}
+
+.sr-tile b
+{
+    font-size:13.5px;
+
+    color:#0f172a;
+}
+
+.sr-tile-less b
+{
+    color:#b45309;
+}
+
+.sr-tile-grand
+{
+    flex:1.5 1 0;
+
+    border-color:#a7f3d0;
+
+    background:#ecfdf5;
+}
+
+.sr-tile-grand span
+{
+    color:#047857;
+}
+
+.sr-tile-grand b
+{
+    font-size:16px;
+
+    color:#047857;
+}
+
+.sr-rows-due b
+{
+    color:#b45309;
+}
+
+.sr-blank
+{
+    align-items:center;
+
+    justify-content:center;
+
+    gap:8px;
+
+    text-align:center;
+
+    color:#94a3b8;
+}
+
+.sr-blank > i
+{
+    font-size:34px;
+}
+
+.sr-blank strong
+{
+    font-size:15px;
+
+    color:#475569;
+}
+
+.sr-blank span
+{
+    max-width:420px;
+
+    font-size:12.5px;
+}
+
+.sr-grow
+{
+    display:flex;
+
+    flex-direction:column;
+
+    flex:1 1 auto;
+
+    min-height:0;
+}
+
+.sr-grow .sr-table-wrap
+{
+    flex:1 1 auto;
+
+    min-height:0;
+
+    max-height:none;
+}
+
+.sr-card-title
+{
+    display:flex;
+
+    align-items:center;
+
+    gap:8px;
+
+    margin-bottom:10px;
+
+    padding-bottom:8px;
+
+    border-bottom:1px solid #eef2f8;
+
+    font-size:13.5px;
+
+    font-weight:700;
+
+    color:#0f172a;
+}
+
+.sr-card-title > i
+{
+    color:#4f6bd8;
+}
+
+.sr-link
+{
+    margin-left:auto;
+
+    border:0;
+
+    background:transparent;
+
+    color:#2563eb;
+
+    font-size:12.5px;
+
+    font-weight:600;
+
+    cursor:pointer;
+}
+
+.sr-link:hover
+{
+    text-decoration:underline;
+}
+
+.sr-chip
+{
+    margin-left:auto;
+
+    font-size:12px;
+}
+
+.sr-card-off
+{
+    background:#f8fafc;
+}
+
+.sr-placeholder
+{
+    font-size:12px;
+
+    color:#94a3b8;
+}
+
+.sr-left .sr-facts
+{
+    grid-template-columns:1fr;
+}
+
+.sr-foot
+{
+    margin-top:0;
+}
+
+.sr-note-in
+{
+    margin-top:0;
 }
 
 .sr-card
@@ -538,10 +1180,498 @@
         grid-template-columns:1fr;
     }
 
+    .sr-body
+    {
+        overflow:auto;
+    }
+
+    .sr-split
+    {
+        grid-template-columns:1fr;
+    }
+
+    .sr-detail
+    {
+        grid-template-columns:1fr;
+    }
+
+    .sr-right
+    {
+        overflow:visible;
+    }
+
+    .sr-tiles
+    {
+        flex-wrap:wrap;
+    }
+
+    .sr-fields.sr-fields-2
+    {
+        grid-template-columns:1fr;
+    }
+
+    .sr-left
+    {
+        overflow:visible;
+    }
+
     .sr-search
     {
         margin-left:0;
 
         width:100%;
     }
+}
+
+
+/*---------------------------------------------------------------
+  Balance (owner 2026-11-26) : normal row heights, larger text.
+  Right : Invoice / Customer as tall as their rows; Bill / Payment
+  take the rest; the result of the return is a summary under them.
+  Left : the Return card as tall as its four fields, the bikes
+  take the rest.
+---------------------------------------------------------------*/
+
+.sr-card-title
+{
+    font-size:15px;
+}
+
+.sr-detail
+{
+    grid-template-rows:auto minmax(0, 1fr);
+}
+
+.sr-detail > .sr-card
+{
+    display:flex;
+
+    flex-direction:column;
+}
+
+.sr-detail .sr-rows
+{
+    flex:1 1 auto;
+
+    min-height:0;
+
+    justify-content:space-between;
+
+    gap:0;
+
+    font-size:14.5px;
+
+    line-height:1.4;
+}
+
+.sr-detail .sr-rows div
+{
+    align-items:center;
+
+    padding:7px 0;
+}
+
+.sr-detail .sr-rows div + div
+{
+    padding-top:7px;
+}
+
+/* Left */
+.sr-left > .sr-card.sr-grow
+{
+    flex:1 1 auto;
+
+    min-height:110px;
+}
+
+.sr-left > .sr-card:last-child:not(:only-child)
+{
+    flex:0 0 auto;
+}
+
+.sr-fields.sr-fields-2
+{
+    display:flex;
+
+    flex-direction:column;
+
+    gap:8px;
+}
+
+.sr-picked b
+{
+    font-size:15.5px;
+}
+
+.sr-picked span
+{
+    font-size:13.5px;
+}
+
+.sr-line .sr-main
+{
+    font-size:14.5px;
+}
+
+.sr-line .sr-sub
+{
+    font-size:12.5px;
+}
+
+.sr-line-credit
+{
+    font-size:14.5px;
+}
+
+/* The result of the return */
+.sr-result
+{
+    display:grid;
+
+    grid-template-columns:minmax(0, 1fr) minmax(300px, 400px);
+
+    gap:14px 24px;
+
+    align-items:start;
+}
+
+.sr-result .sr-note
+{
+    font-size:13px;
+
+    line-height:1.5;
+}
+
+.sr-result .sr-totals
+{
+    gap:7px;
+
+    font-size:14.5px;
+}
+
+.sr-result .sr-totals b
+{
+    font-weight:600;
+}
+
+.sr-result .sr-less b
+{
+    color:#b45309;
+}
+
+.sr-result .sr-grand
+{
+    font-size:17px;
+}
+
+.sr-result .sr-grand b
+{
+    font-weight:700;
+}
+
+.sr-hit-top
+{
+    font-size:14.5px;
+}
+
+.sr-hit-name
+{
+    font-size:13.5px;
+}
+
+.sr-hit-sub,
+.sr-hint
+{
+    font-size:12.5px;
+}
+
+@media (max-width: 760px)
+{
+    .sr-result
+    {
+        grid-template-columns:1fr;
+    }
+}
+
+/*---------------------------------------------------------------
+  The result of the return as tiles again, Bill / Payment a little
+  lower, room under the last section (owner 2026-11-26; add, edit
+  and view)
+---------------------------------------------------------------*/
+
+.sr-body
+{
+    padding-bottom:20px;
+}
+
+.sr-result
+{
+    display:flex;
+
+    flex-direction:column;
+
+    gap:10px;
+
+    align-items:stretch;
+}
+
+.sr-result .sr-tiles
+{
+    gap:10px;
+}
+
+.sr-result .sr-tile
+{
+    gap:6px;
+
+    padding:12px 14px;
+}
+
+.sr-result .sr-tile span
+{
+    font-size:11.5px;
+}
+
+.sr-result .sr-tile b
+{
+    font-size:17px;
+}
+
+.sr-result .sr-tile-grand b
+{
+    font-size:20px;
+}
+
+.sr-detail .sr-rows div,
+.sr-detail .sr-rows div + div
+{
+    padding:5px 0;
+}
+
+/* Loading : the orbit loader in the middle of the page */
+.sr-loading
+{
+    display:flex;
+
+    flex:1 1 auto;
+
+    align-items:center;
+
+    justify-content:center;
+
+    min-height:0;
+}
+
+/* Bill / Payment only as tall as their rows (owner 2026-11-26);
+   the result of the return takes what is left */
+.sr-right > .sr-detail
+{
+    flex:0 0 auto;
+
+    grid-template-rows:auto auto;
+}
+
+.sr-detail .sr-rows
+{
+    flex:0 0 auto;
+
+    justify-content:flex-start;
+}
+
+.sr-detail .sr-rows div,
+.sr-detail .sr-rows div + div
+{
+    padding:6px 0;
+}
+
+.sr-right > .sr-result
+{
+    flex:1 1 auto;
+
+    min-height:0;
+
+    justify-content:center;
+
+    gap:14px;
+}
+
+.sr-result .sr-tile
+{
+    justify-content:center;
+
+    min-height:84px;
+}
+
+/*---------------------------------------------------------------
+  Final balance (owner 2026-11-26)
+  Left  : the bikes only as tall as they need (they scroll when
+          there are many); the Return card right under them, one
+          field a row, takes the rest.
+  Right : Invoice / Customer, Bill / Payment fill; the result of
+          the return (note + tiles) as tall as it needs.
+---------------------------------------------------------------*/
+
+.sr-left > .sr-card.sr-grow:not(:only-child)
+{
+    flex:0 1 auto;
+
+    min-height:96px;
+}
+
+.sr-left > .sr-card:last-child:not(:only-child)
+{
+    flex:1 1 auto;
+
+    min-height:0;
+}
+
+.sr-fields.sr-fields-2
+{
+    display:flex;
+
+    flex-direction:column;
+
+    gap:12px;
+}
+
+.sr-right > .sr-detail
+{
+    flex:1 1 auto;
+
+    min-height:0;
+
+    grid-template-rows:auto minmax(0, 1fr);
+}
+
+.sr-right > .sr-detail .sr-rows
+{
+    flex:1 1 auto;
+
+    justify-content:space-between;
+}
+
+.sr-right > .sr-result
+{
+    flex:0 0 auto;
+
+    justify-content:flex-start;
+
+    gap:10px;
+}
+
+.sr-result .sr-note
+{
+    order:-1;
+}
+
+.sr-result .sr-tile
+{
+    justify-content:center;
+
+    gap:6px;
+
+    min-height:78px;
+
+    padding:10px 16px;
+}
+
+.sr-result .sr-tile span
+{
+    font-size:12px;
+}
+
+.sr-result .sr-tile b
+{
+    font-size:19px;
+}
+
+.sr-result .sr-tile-grand b
+{
+    font-size:23px;
+}
+
+/*---------------------------------------------------------------
+  The page is as tall as the left side needs (invoice, bikes, the
+  four Return fields), not the whole screen (owner 2026-11-26) :
+  Bill / Payment and the result of the return share that height.
+  With many bikes it stops at the screen and the bikes scroll.
+---------------------------------------------------------------*/
+
+.sr-split.sr-split-x
+{
+    flex:0 1 auto;
+
+    grid-template-rows:minmax(0, 1fr);
+}
+
+.sr-split-x > .sr-left > .sr-card:last-child:not(:only-child)
+{
+    flex:0 0 auto;
+}
+
+.sr-split-x > .sr-left > .sr-card.sr-grow:not(:only-child)
+{
+    flex:0 1 auto;
+}
+
+.sr-split-x > .sr-right > .sr-detail .sr-rows div,
+.sr-split-x > .sr-right > .sr-detail .sr-rows div + div
+{
+    padding:3px 0;
+}
+
+/*---------------------------------------------------------------
+  Every card header on a light band (owner 2026-11-26) : it runs
+  to the edges of the card
+---------------------------------------------------------------*/
+
+.sr-card
+{
+    overflow:hidden;
+}
+
+.sr-card-title
+{
+    flex:0 0 auto;
+
+    margin:-12px -14px 10px;
+
+    padding:9px 14px;
+
+    border-bottom:1px solid #dbe6fb;
+
+    background:linear-gradient(90deg, #e8f0fe 0%, #f3f7ff 100%);
+
+    color:#1e3a8a;
+}
+
+.sr-card-title > .sr-chip,
+.sr-card-title > .sr-link
+{
+    margin-left:auto;
+}
+
+/*---------------------------------------------------------------
+  Take-back (a bike registered in the name of the company) : the
+  note under the take-back value
+---------------------------------------------------------------*/
+
+.sr-takeback-note
+{
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 8px 10px;
+    border: 1px solid #c7d7fe;
+    border-radius: 8px;
+    background: #f3f7ff;
+    color: #1e3a8a;
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+.sr-takeback-note > i
+{
+    margin-top: 2px;
+    color: #4f46e5;
 }

@@ -120,15 +120,31 @@ export const settingsRoutes:
     moved('account-settings', '/accounts-finance/accounts-setup'),
 
     //===========================================================
-    // Product Settings moved to Inventory Management > Product
-    // Setup (2026-11-20, ProductSettings_To_ProductSetup.sql).
-    // The old addresses open the new ones. The page files stay
-    // in features\settings\product-settings. Never run Menu /
-    // Submenu Sync for MNU-003-003 : it would bring the old
-    // block back.
+    // Product Settings : back under Settings 2026-11-21
+    // (ProductSetup_Split.sql; it was Inventory Management >
+    // Product Setup for one day). Hand-written : never run Menu /
+    // Submenu Sync for it. The pages of one module only (motor
+    // bikes, spare parts, accessories, the onboardings) are in
+    // the Product Setup menu of that module.
     //===========================================================
 
-    moved('product-settings', '/inventory-management/product-setup'),
+    {
+        path:'product-settings',
+
+        data:
+        {
+            breadcrumb:'Product Settings'
+        },
+
+        loadChildren:() =>
+            import(
+                '../product-settings/routes/product-settings.routes'
+            )
+            .then(
+                m =>
+                    m.mnu003003Routes
+            )
+    },
 
     // AUTO-BEGIN : MNU-003-004
 

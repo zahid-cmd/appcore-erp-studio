@@ -1,0 +1,485 @@
+@import '../../../../shared/styles/app-list-page.css';
+
+/* =====================================================
+   EMI Configuration (2026-11-26)
+
+   Header and tabs, then one of :
+     System Configuration  the switches page, shown inside
+     Agreement Paper       who signs for the company, by branch
+===================================================== */
+
+:host
+{
+    display: block;
+}
+
+/* (the switches page fills what is left of the window : it sizes
+   its own parts from this height) */
+.ecf-system
+{
+    display: block;
+    height: calc(100vh - 395px);
+    min-height: 380px;
+    min-width: 0;
+}
+
+/* ---------- Agreement Paper : the art, the showrooms ---------- */
+
+.ecf-paper
+{
+    display: grid;
+    grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
+    gap: 14px;
+    height: calc(100vh - 395px);
+    min-height: 420px;
+}
+
+.ecf-art
+{
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    min-height: 0;
+    padding: 22px 22px 18px;
+    border: 1px solid #d6e4fb;
+    border-radius: 18px;
+    background:
+        radial-gradient(circle at 85% 8%, rgba(147, 180, 245, .28) 0, rgba(147, 180, 245, 0) 42%),
+        linear-gradient(160deg, #ffffff 0%, #f1f6ff 55%, #e6eeff 100%);
+    text-align: center;
+    overflow: hidden;
+}
+
+.ecf-art-svg
+{
+    flex: 0 1 200px;
+    width: 100%;
+    max-width: 200px;
+    min-height: 120px;
+    filter: drop-shadow(0 14px 18px rgba(37, 99, 235, .12));
+}
+
+.ecf-art-title
+{
+    color: #0f172a;
+    font-size: 17px;
+    font-weight: 700;
+}
+
+.ecf-art-text
+{
+    margin: 0;
+    color: #475569;
+    font-size: 12.5px;
+    line-height: 1.5;
+}
+
+.ecf-art-list
+{
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    width: 100%;
+    margin: 4px 0 0;
+    padding: 0;
+    list-style: none;
+    text-align: left;
+}
+
+.ecf-art-list > li
+{
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    padding: 7px 10px;
+    border: 1px solid #dbe6f7;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, .8);
+    color: #334155;
+    font-size: 12px;
+    line-height: 1.35;
+}
+
+.ecf-art-list > li > i
+{
+    flex: 0 0 16px;
+    margin-top: 1px;
+    color: #2563eb;
+    text-align: center;
+}
+
+.ecf-art-count
+{
+    margin-top: auto;
+    padding: 5px 14px;
+    border: 1px solid #a7f3d0;
+    border-radius: 999px;
+    background: #ecfdf5;
+    color: #047857;
+    font-size: 12.5px;
+}
+
+.ecf-rooms
+{
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    align-content: start;
+    min-height: 0;
+    padding: 2px 4px 2px 2px;
+    overflow: auto;
+}
+
+.ecf-rooms > .ecf-loading,
+.ecf-rooms > .ecf-empty
+{
+    grid-column: 1 / -1;
+    min-height: 320px;
+    border: 1px dashed #cbd5e1;
+    border-radius: 18px;
+    background: #ffffff;
+}
+
+.ecf-empty
+{
+    flex-direction: column;
+    gap: 5px;
+    padding: 20px;
+    text-align: center;
+}
+
+.ecf-empty > i
+{
+    color: #93c5fd;
+    font-size: 28px;
+}
+
+.ecf-empty > b
+{
+    color: #0f172a;
+    font-size: 15px;
+}
+
+/* (one row for a showroom : name | Signed By | Title | flag | pencil.
+   It reads as a signed slip : a coloured spine on the left, the
+   name written as a signature on its line, the title as a tag) */
+.ecf-room
+{
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(220px, 1.1fr) minmax(0, 1.2fr) minmax(0, 1fr) 150px auto 40px;
+    gap: 22px;
+    align-items: center;
+    min-height: 92px;
+    padding: 14px 20px 14px 30px;
+    border: 1px solid #dfe8f8;
+    border-radius: 20px;
+    background:
+        radial-gradient(circle at 100% 0, rgba(191, 211, 251, .45) 0, rgba(191, 211, 251, 0) 34%),
+        radial-gradient(circle at 62% 130%, rgba(167, 243, 208, .28) 0, rgba(167, 243, 208, 0) 30%),
+        linear-gradient(100deg, #ffffff 0%, #fbfdff 55%, #f3f7ff 100%);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 18px 30px -24px rgba(30, 58, 138, .45);
+    overflow: hidden;
+    transition: box-shadow .2s ease, border-color .2s ease, transform .2s ease;
+}
+
+.ecf-room:hover
+{
+    border-color: #c7d6f3;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 22px 34px -22px rgba(30, 58, 138, .5);
+    transform: translateY(-1px);
+}
+
+/* the spine : amber until a name is set, then green */
+.ecf-room::before
+{
+    content: '';
+    position: absolute;
+    left: 10px;
+    top: 14px;
+    bottom: 14px;
+    width: 6px;
+    border-radius: 6px;
+    background: linear-gradient(180deg, #fde68a 0%, #fbbf24 100%);
+}
+
+.ecf-room.ecf-room-set::before
+{
+    background: linear-gradient(180deg, #6ee7b7 0%, #34d399 100%);
+}
+
+/* a faint seal in the corner */
+.ecf-room::after
+{
+    content: '';
+    position: absolute;
+    right: 118px;
+    top: 50%;
+    width: 120px;
+    height: 120px;
+    border: 2px dashed rgba(147, 180, 245, .32);
+    border-radius: 50%;
+    transform: translateY(-50%);
+    pointer-events: none;
+}
+
+.ecf-room > *
+{
+    position: relative;
+    z-index: 1;
+}
+
+.ecf-room-head
+{
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-width: 0;
+}
+
+.ecf-room-icon
+{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 52px;
+    width: 52px;
+    height: 52px;
+    border: 1px solid #c7d6f3;
+    border-radius: 16px 16px 16px 4px;
+    background: linear-gradient(135deg, #e6eeff 0%, #d3e1ff 100%);
+    box-shadow: inset 0 0 0 4px rgba(255, 255, 255, .75);
+    color: #2563eb;
+    font-size: 19px;
+}
+
+.ecf-room-name
+{
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    gap: 2px;
+    min-width: 0;
+}
+
+.ecf-room-name > b
+{
+    color: #0f172a;
+    font-size: 16px;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.ecf-room-name > small
+{
+    color: #64748b;
+    font-size: 12px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* ---- read only : the signature and the title ---- */
+
+.ecf-sign,
+.ecf-title
+{
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    padding-left: 22px;
+    border-left: 1px dashed #cfdcf5;
+}
+
+.ecf-sign > small,
+.ecf-title > small
+{
+    color: #94a3b8;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: .09em;
+    text-transform: uppercase;
+}
+
+.ecf-sign-ink
+{
+    color: #1d4ed8;
+    font-family: 'Segoe Script', 'Lucida Handwriting', 'Brush Script MT', cursive;
+    font-size: 19px;
+    line-height: 1.35;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.ecf-sign-ink.ecf-sign-none
+{
+    color: #cbd5e1;
+    font-family: inherit;
+    font-size: 14px;
+    font-style: italic;
+}
+
+/* (the line a signature sits on) */
+.ecf-sign-rule
+{
+    display: block;
+    width: min(100%, 300px);
+    height: 2px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, #93b4f5 0%, rgba(147, 180, 245, 0) 100%);
+}
+
+.ecf-title-chip
+{
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+    gap: 8px;
+    max-width: 100%;
+    margin-top: 3px;
+    padding: 6px 14px;
+    border: 1px solid #cfdcf5;
+    border-radius: 10px 10px 10px 2px;
+    background: #f1f6ff;
+    color: #1e3a8a;
+    font-size: 13.5px;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.ecf-title-chip > i
+{
+    color: #60a5fa;
+}
+
+.ecf-title-chip.ecf-lang-chip
+{
+    border-color: #a7f3d0;
+    background: #ecfdf5;
+    color: #047857;
+}
+
+.ecf-title-chip.ecf-lang-chip > i
+{
+    color: #34d399;
+}
+
+.ecf-title-chip.ecf-title-none
+{
+    border-style: dashed;
+    background: #ffffff;
+    color: #94a3b8;
+    font-weight: 400;
+}
+
+/* ---- the mark and the pencil ---- */
+
+.ecf-room-flag
+{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 5px 13px;
+    border: 1px solid #fde68a;
+    border-radius: 999px;
+    background: #fffbeb;
+    color: #b45309;
+    font-size: 11.5px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.ecf-room-set .ecf-room-flag
+{
+    border-color: #a7f3d0;
+    background: #ecfdf5;
+    color: #047857;
+}
+
+.ecf-room-pencil
+{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border: 1px solid #cfdcf5;
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 6px 12px -8px rgba(37, 99, 235, .6);
+    color: #2563eb;
+    font-size: 14px;
+    cursor: pointer;
+    transition: background .15s ease, border-color .15s ease, transform .15s ease;
+}
+
+.ecf-room-pencil:hover
+{
+    border-color: #93b4f5;
+    background: #eef4ff;
+    transform: rotate(-12deg);
+}
+
+/* ---- open for editing ---- */
+
+.ecf-room-edit
+{
+    border-color: #93b4f5;
+    box-shadow: 0 0 0 4px rgba(147, 180, 245, .22), 0 18px 30px -24px rgba(30, 58, 138, .45);
+}
+
+.ecf-room-edit:hover
+{
+    border-color: #93b4f5;
+    transform: none;
+}
+
+.ecf-room-edit::after
+{
+    display: none;
+}
+
+.ecf-room-edit .ecf-room-pencil
+{
+    border-color: #2563eb;
+    background: #e6eeff;
+}
+
+.ecf-loading,
+.ecf-empty
+{
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #64748b;
+    font-size: 13px;
+}
+
+@media (max-width: 1100px)
+{
+    .ecf-paper
+    {
+        grid-template-columns: minmax(0, 1fr);
+        height: auto;
+    }
+
+    .ecf-room
+    {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+
+    .ecf-sign,
+    .ecf-title
+    {
+        padding-left: 0;
+        border-left: 0;
+    }
+}

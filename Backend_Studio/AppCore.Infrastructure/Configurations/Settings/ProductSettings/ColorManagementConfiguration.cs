@@ -92,6 +92,15 @@ public class ColorManagementConfiguration
 
 
         //===========================================================
+        // Shade (#RRGGBB, '' = none)
+        //===========================================================
+
+        builder.Property(x => x.ColorHex)
+               .IsRequired()
+               .HasMaxLength(7)
+               .HasDefaultValue(string.Empty);
+
+        //===========================================================
         // Remarks
         //===========================================================
 

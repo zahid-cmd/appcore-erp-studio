@@ -30,6 +30,7 @@ import { CommandCenterComponent } from '../../../../../../shared/components/util
 import { TextboxComponent } from '../../../../../../shared/components/controls/textbox/textbox';
 import { ToggleSwitchComponent } from '../../../../../../shared/components/controls/toggle-switch/toggle-switch';
 import { SearchDropdownComponent } from '../../../../../../shared/components/controls/search-dropdown/search-dropdown';
+import { FormModalComponent } from '../../../../../../shared/components/utilities/form-modal/form-modal';
 import { ToastComponent } from '../../../../../../shared/components/utilities/toast/toast';
 import { ToastService } from '../../../../../../shared/components/utilities/toast/toast.service';
 import { ConfirmDialogService } from '../../../../../../shared/components/utilities/confirm-dialog/confirm-dialog.service';
@@ -78,6 +79,7 @@ from '../../../services/terms-conditions.service';
         TextboxComponent,
         ToggleSwitchComponent,
         SearchDropdownComponent,
+        FormModalComponent,
         ToastComponent,
         ConfirmDialogComponent,
         ProgressDialogComponent
@@ -122,7 +124,10 @@ implements OnInit
     operations:
         TermsOperation[] = [];
 
-    // Print preview language
+    // Print preview (pop-up) : open or not, and its language
+    previewOpened =
+        false;
+
     previewBangla =
         false;
 
@@ -268,6 +273,7 @@ implements OnInit
             OperationCode:'',
             OperationName:'',
             IsDefault:true,
+            PrintLanguage:'Bn',
             Note:'',
             IsActive:true,
             // A new set starts with two blank lines
@@ -317,6 +323,14 @@ implements OnInit
     //===========================================================
     // Header fields
     //===========================================================
+
+    // Print Language switch : on = Bangla, off = English
+    onPrintLanguage(value: any):
+        void
+    {
+        this.entity.PrintLanguage = value === true || value === 'true' ? 'Bn' : 'En';
+        this.changed();
+    }
 
     onText(field: 'Note', value: any):
         void
@@ -422,6 +436,27 @@ implements OnInit
     {
         line[field] = (event.target as HTMLTextAreaElement).value;
         this.changed();
+    }
+
+    // The pop-up opens in the set's Print Language
+    openPreview():
+        void
+    {
+        this.previewBangla = this.entity.PrintLanguage !== 'En';
+        this.previewOpened = true;
+        this.cdr.detectChanges();
+    }
+
+    closePreview():
+        void
+    {
+        this.previewOpened = false;
+        this.cdr.detectChanges();
+    }
+
+    get previewSubtitle(): string
+    {
+        return [this.entity.Code, this.titleText].filter(x => !!x).join(' · ');
     }
 
     setPreview(bangla: boolean):

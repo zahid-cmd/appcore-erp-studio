@@ -111,36 +111,36 @@
 
                     @if (noticePrintId)
                     {
+                        @if (isBikePage)
+                        {
+                            <button
+                                type="button"
+                                class="si-notice-link"
+                                title="Print the PDI Sheet of the bike"
+                                (click)="onNoticePdi()">
+                                <i class="fas fa-clipboard-check"></i>
+                                PDI Sheet
+                            </button>
+                        }
+                        @else
+                        {
+                            <button
+                                type="button"
+                                class="si-notice-link"
+                                title="Print the A4 sales invoice"
+                                (click)="openPrint(noticePrintId, page.a4DocKey)">
+                                <i class="fas fa-print"></i>
+                                Print
+                            </button>
+                        }
+
                         <button
-
                             type="button"
-
                             class="si-notice-link"
-
-                            title="Print the A4 sales invoice"
-
-                            (click)="openPrint(noticePrintId, page.a4DocKey)">
-
-                            <i class="fas fa-print"></i>
-
-                            Print
-
-                        </button>
-
-                        <button
-
-                            type="button"
-
-                            class="si-notice-link"
-
-                            title="Print the 80 mm receipt"
-
-                            (click)="openPrint(noticePrintId, page.thermalDocKey)">
-
-                            <i class="fas fa-receipt"></i>
-
-                            Receipt
-
+                            title="Print the Money Receipt"
+                            (click)="openPrint(noticePrintId, 'money-receipt')">
+                            <i class="fas fa-hand-holding-dollar"></i>
+                            Money Receipt
                         </button>
                     }
 

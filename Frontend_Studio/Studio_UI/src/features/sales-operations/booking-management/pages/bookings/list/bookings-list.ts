@@ -40,9 +40,28 @@ import
     ChangeDetectorRef,
     Component,
     OnInit,
+    ViewChild,
     inject
 }
 from '@angular/core';
+
+import
+{
+    switchMap
+}
+from 'rxjs';
+
+import
+{
+    DocumentTermsComponent
+}
+from '../../../../../../shared/components/utilities/document-terms/document-terms';
+
+import
+{
+    OrbitLoaderComponent
+}
+from '../../../../../../shared/components/utilities/orbit-loader/orbit-loader';
 
 import
 {
@@ -65,9 +84,17 @@ from '@angular/common/http';
 
 import
 {
-    ActivatedRoute
+    ActivatedRoute,
+    Router
 }
 from '@angular/router';
+
+// Bike sale customer check (2026-11-24) : Inbound + Form-17 details
+import
+{
+    BikeSaleCustomerService
+}
+from '../../../../../settings/client-settings/services/bike-sale-customer.service';
 
 import
 {
@@ -89,6 +116,13 @@ import
     BookingsService
 }
 from '../../../services/bookings.service';
+
+import
+{
+    BOOKING_SLIP_DOC_KEY,
+    bookingPrintKey
+}
+from '../../../print/booking-slip.print';
 
 import
 {
@@ -318,6 +352,8 @@ const MONTHS =
     [
         SummaryLineComponent,
         CommonModule,
+        DocumentTermsComponent,
+        OrbitLoaderComponent,
         PageHeaderComponent,
         PageToolbarComponent,
         ControlTabsComponent,
@@ -358,6 +394,142 @@ export class BookingsList
     private readonly service =
         inject(BookingsService);
 
+    // Terms & Conditions buttons (2026-11-21) : the lines the
+    // booking slip prints. New Booking and Edit have one each; the
+    // choice is saved right after the booking.
+    @ViewChild('newTerms')
+    newTerms?:
+        DocumentTermsComponent;
+
+    @ViewChild('editTerms')
+    editTerms?:
+        DocumentTermsComponent;
+
+    // BKMB / BKSP / BKAC
+    get termsOperation(): string
+    {
+        return `BK${this.type}`;
+    }
+
+    // The booking is saved even when its terms choice is not (the
+    // slip then prints the full set)
+    private async saveTerms(terms: DocumentTermsComponent | undefined, publicId: string): Promise<void>
+    {
+        const saved =
+            await (terms?.saveFor(publicId) ?? Promise.resolve(true));
+
+        if (!saved)
+        {
+            this.toast.warning(
+                'Terms & Conditions',
+                'The booking is saved, but its terms choice could not be saved : the slip prints the full set. Edit the booking and choose again.');
+        }
+    }
+
+    private readonly router =
+        inject(Router);
+
+    private readonly route =
+        inject(ActivatedRoute);
+
+    // Full pages (2026-11-22) : '' = the list; 'add' = New Booking;
+    // 'edit' = Edit of the booking in the address. The same payment
+    // desk and edit form as before, shown as a page (not a pop-up).
+    readonly formMode: '' | 'add' | 'edit' =
+        ((((this.route.snapshot as any).data ?? {})['bookingForm'] as 'add' | 'edit') || '');
+
+    private readonly formId =
+        String(this.route.snapshot.paramMap.get('id') ?? '');
+
+    get headerTitle(): string
+    {
+        return this.formMode === 'add'
+            ? `Add ${this.pageTitle}`
+            : this.formMode === 'edit'
+                ? `Update ${this.pageTitle}${this.editRow ? ' ' + this.editRow.BookingNo : ''}`
+                : this.pageTitle;
+    }
+
+    get headerSubtitle(): string
+    {
+        return this.formMode === 'add'
+            ? 'New booking : the customer, what is booked and the advance'
+            : this.formMode === 'edit'
+                ? 'Open booking : what is booked, expected date and notes'
+                : this.pageSubtitle;
+    }
+
+    // Clear (page header) : New Booking starts again; Edit goes
+    // back to what is saved
+    clearForm(): void
+    {
+        if (this.progress.busy)
+        {
+            return;
+        }
+
+        if (this.formMode === 'add')
+        {
+            this.openNew();
+
+            return;
+        }
+
+        if (this.formMode === 'edit' && this.editRow)
+        {
+            this.openEdit(this.editRow);
+        }
+    }
+
+    goToList(): void
+    {
+        void this.router.navigate([this.formMode === 'edit' ? '../../list' : '../list'], { relativeTo:this.route });
+    }
+
+    // After the page is loaded : the form of the address opens
+    private openRouteForm(): void
+    {
+        if (this.formMode === 'add')
+        {
+            if (!this.deskOpen)
+            {
+                this.openNew();
+
+                this.applyBookMore();
+            }
+
+            return;
+        }
+
+        if (this.formMode !== 'edit' || this.editRow)
+        {
+            return;
+        }
+
+        const row =
+            this.bookingRows.find(x => String(x.PublicId).toLowerCase() === this.formId.toLowerCase());
+
+        if (!row)
+        {
+            this.toast.error('Booking', 'The booking was not found.');
+
+            this.goToList();
+
+            return;
+        }
+
+        if (row.Status !== 'Open')
+        {
+            this.toast.warning('Edit Not Allowed', `${row.BookingNo} is ${row.StatusText}. Only an open booking can be edited.`);
+
+            this.goToList();
+
+            return;
+        }
+
+        this.openEdit(row);
+    }
+
     // MB / SP / AC (route data; one page each)
     readonly type: BookingType =
         ((((inject(ActivatedRoute).snapshot as any).data ?? {})['bookingType'] as BookingType) || 'MB');
@@ -384,6 +556,9 @@ export class BookingsList
 
     private readonly confirmDialog =
         inject(ConfirmDialogService);
+
+    private readonly bikeSaleCustomers =
+        inject(BikeSaleCustomerService);
 
     private readonly cdr =
         inject(ChangeDetectorRef);
@@ -438,7 +613,6 @@ export class BookingsList
     [
         { label:'All Bookings', value:'all' },
         { label:'Open', value:'Open' },
-        { label:'Expired', value:'Expired' },
         { label:'Converted (sold)', value:'Converted' },
         { label:'Cancelled', value:'Cancelled' }
     ];
@@ -479,16 +653,16 @@ export class BookingsList
     private readonly bookingColumns: ListTableColumn[] =
     [
         { header:'#', field:'serial', type:'serial', width:'45px', align:'center' },
-        { header:'Booking No', field:'BookingNo', width:'200px', align:'left', sortable:true },
-        { header:'Date', field:'DateText', width:'100px', align:'center', sortable:true },
-        { header:'Customer', field:'CustomerName', width:'190px', align:'left', sortable:true },
-        { header:'Phone', field:'CustomerPhone', width:'115px', align:'left', sortable:true, priority:3 },
-        { header:this.itemLabel, field:'ModelName', width:'210px', align:'left', sortable:true },
+        { header:'Booking No', field:'BookingNo', width:'230px', align:'left', sortable:true },
+        { header:'Date', field:'DateText', width:'115px', align:'center', sortable:true },
+        { header:'Customer', field:'CustomerName', width:'180px', align:'left', sortable:true },
+        { header:'Phone', field:'CustomerPhone', width:'120px', align:'left', sortable:true, priority:3 },
+        { header:this.itemLabel, field:'ModelName', width:'230px', align:'left', sortable:true },
         { header:'Advance', field:'AdvanceText', width:'105px', align:'right', sortable:true },
-        { header:'Valid Until', field:'ValidText', width:'100px', align:'center', sortable:true, priority:2 },
-        { header:'Invoice', field:'InvoiceText', width:'190px', align:'left', sortable:true, priority:2 },
-        { header:'Status', field:'StatusText', type:'status', width:'110px', align:'center', sortable:true },
-        { header:'Actions', field:'actions', type:'actions', width:'150px', align:'center' }
+        
+        { header:'Invoice', field:'InvoiceText', width:'160px', align:'left', sortable:true, priority:2 },
+        { header:'Status', field:'StatusText', type:'status', width:'100px', align:'center', sortable:true },
+        { header:'Actions', field:'actions', type:'actions', width:'215px', align:'center' }
     ];
 
     private readonly collectionColumns: ListTableColumn[] =
@@ -530,11 +704,11 @@ export class BookingsList
     private readonly bookingActions: ListTableRowAction[] =
     [
         {
-            key:'collect',
-            icon:'fas fa-cash-register',
-            title:'Collect more advance (Payment Desk)',
+            key:'more',
+            icon:'fas fa-plus',
+            title:'Book more : a new booking for this customer (same model)',
             tone:'success',
-            visible:(r: BookingRow) => r.Status === 'Open' && !r.HeldByInvoiceNo
+            visible:(r: BookingRow) => r.Status === 'Open'
         },
         {
             key:'cancel',
@@ -542,6 +716,13 @@ export class BookingsList
             title:'Cancel the booking',
             tone:'danger',
             visible:(r: BookingRow) => r.Status === 'Open' && !r.HeldByInvoiceNo && this.canCancel
+        },
+        // the Booking Slip (A4), any status
+        {
+            key:'print',
+            icon:'fas fa-print',
+            title:'Print the booking slip',
+            tone:'default'
         }
     ];
 
@@ -787,6 +968,8 @@ export class BookingsList
                         this.buildTabs();
 
                         this.applyFilters();
+
+                        this.openRouteForm();
                     },
 
                 error:
@@ -975,6 +1158,10 @@ export class BookingsList
                 this.openCollect(row);
                 break;
 
+            case 'more':
+                this.bookMore(row);
+                break;
+
             case 'edit':
                 this.openEdit(row);
                 break;
@@ -986,6 +1173,33 @@ export class BookingsList
             case 'delete':
                 this.confirmDelete(row);
                 break;
+
+            case 'print':
+                this.printSlip(row);
+                break;
+        }
+    }
+
+    // Booking Slip in a new tab :
+    //   /print-viewer/bookings-<type>/<publicId>?doc=booking-slip
+    printSlip(row: BookingRow): void
+    {
+        if (!row?.PublicId)
+        {
+            return;
+        }
+
+        const url =
+            this.router.serializeUrl(
+                this.router.createUrlTree(
+                    ['/print-viewer', bookingPrintKey(this.type), row.PublicId],
+                    { queryParams:{ doc:BOOKING_SLIP_DOC_KEY } }
+                )
+            );
+
+        if (!window.open(url, '_blank'))
+        {
+            this.toast.error('Print', 'The print tab was blocked by the browser. Allow pop-ups for this site and try again.');
         }
     }
 
@@ -1177,13 +1391,12 @@ export class BookingsList
         }
         else
         {
-            const open = this.countOf('Open'), expired = this.countOf('Expired'), converted = this.countOf('Converted');
+            const open = this.countOf('Open'), converted = this.countOf('Converted');
 
             items =
             [
-                { label:'Bookings', value:n(open + expired + converted), tone:'' },
+                { label:'Bookings', value:n(open + converted), tone:'' },
                 { label:'Open', value:n(open), tone:'warn' },
-                { label:'Expired', value:n(expired), tone:'bad' },
                 { label:'Converted', value:n(converted), tone:'ok' },
                 { label:'Advance held', value:this.money(this.openAdvance), tone:'', icon:'fas fa-coins', share:false }
             ];
@@ -1208,9 +1421,8 @@ export class BookingsList
         }
 
         const minimum = this.switches.MinimumAmount ? this.money(this.switches.MinimumAmount) : 'none';
-        const valid = this.switches.ValidityDays ? this.switches.ValidityDays + ' days' : 'no expiry';
 
-        return `Minimum ${minimum} · Valid ${valid}`;
+        return `Minimum booking amount ${minimum}`;
     }
 
     get viewCollections(): CollectionRow[]
@@ -1344,6 +1556,14 @@ export class BookingsList
 
     openNew(): void
     {
+        // from the list : the New Booking page
+        if (!this.formMode)
+        {
+            void this.router.navigate(['../add'], { relativeTo:this.route });
+
+            return;
+        }
+
         this.deskKind = 'new';
         this.deskBooking = null;
         this.newCustomer = null;
@@ -1362,6 +1582,83 @@ export class BookingsList
         this.resetDesk();
     }
 
+    // Book more (2026-11-22) : one booking = one payment, so more
+    // advance is a new booking of the same customer. The New
+    // Booking page opens with the customer and the model filled.
+    private bookMore(row: BookingRow): void
+    {
+        if (!row?.PublicId)
+        {
+            return;
+        }
+
+        void this.router.navigate(['../add'], { relativeTo:this.route, queryParams:{ from:row.PublicId } });
+    }
+
+    private applyBookMore(): void
+    {
+        const from =
+            String(this.route.snapshot.queryParamMap.get('from') ?? '');
+
+        const row =
+            from ? this.bookingRows.find(x => x.PublicId === from) : undefined;
+
+        if (!row)
+        {
+            return;
+        }
+
+        this.pickCustomer(
+            {
+                CustomerId:row.CustomerId,
+                CustomerCode:row.CustomerCode,
+                CustomerName:row.CustomerName,
+                Phone1:row.CustomerPhone,
+                CustomerType:'',
+                IsWalkIn:false
+            });
+    }
+
+    // MB : the model of the customer's latest open booking (the
+    // user can change it)
+    private suggestModel(customerId: number): void
+    {
+        if (!this.isBikes || this.deskKind !== 'new')
+        {
+            return;
+        }
+
+        const last =
+            this.bookingRows.find(x => x.CustomerId === customerId && x.Status === 'Open' && x.MotorBikeId > 0);
+
+        if (last && this.modelItems.some(m => m.value === last.MotorBikeId))
+        {
+            this.newModelId = last.MotorBikeId;
+        }
+    }
+
+    // MB : the customer's other open bookings on another model
+    // (not one on a draft Sales Invoice)
+    private otherModelBookings(): BookingRow[]
+    {
+        const customerId = this.newCustomer?.CustomerId ?? 0;
+
+        if (!this.isBikes || this.deskKind !== 'new' || !customerId || !this.newModelId)
+        {
+            return [];
+        }
+
+        return this.bookingRows.filter(
+            x => x.CustomerId === customerId
+                 && x.Status === 'Open'
+                 && !x.HeldByInvoiceNo
+                 && x.MotorBikeId !== this.newModelId);
+    }
+
+    private syncAsked = false;
+
+    private syncModel = false;
+
     private openCollect(row: BookingRow): void
     {
         this.deskKind = 'collect';
@@ -1376,6 +1673,8 @@ export class BookingsList
     {
         this.deskRows = [];
         this.deskInput = [];
+
+        this.deskDetailsOpen = false;
         this.deskSnapshot = '[]';
         this.deskConfirmClose = false;
         this.deskError = '';
@@ -1526,7 +1825,68 @@ export class BookingsList
 
         this.loadCustomerCard(item);
 
+        this.suggestModel(item.CustomerId);
+
+        this.checkBikeSaleCustomer(item.CustomerId);
+
         this.cdr.detectChanges();
+    }
+
+    //===========================================================
+    // MB (owner 2026-11-24) : a bike is booked only for an Inbound
+    // customer with every BRTA Form-17 detail. Not ready : "Update
+    // now ?" - Yes opens the customer (an Outside one on the
+    // Inbound tab = conversion) and comes back here after Update;
+    // No takes the customer off. The server refuses it too.
+    //===========================================================
+
+    private checkBikeSaleCustomer(customerId: number): void
+    {
+        if (!this.isBikes || !customerId)
+        {
+            return;
+        }
+
+        this.bikeSaleCustomers
+            .check(customerId)
+            .subscribe
+            ({
+                next:
+                    check =>
+                    {
+                        // ready, or another customer picked meanwhile
+                        if (check.Ready || this.newCustomer?.CustomerId !== customerId)
+                        {
+                            return;
+                        }
+
+                        this.confirmDialog.open(
+                            this.bikeSaleCustomers.title(check),
+                            this.bikeSaleCustomers.text(check).replace('the sale', 'the booking'),
+                            () =>
+                                this.bikeSaleCustomers.openCustomer(
+                                    check,
+                                    this.router.url.split('?')[0]
+                                ),
+                            'Update Now',
+                            'No',
+                            'primary',
+                            () =>
+                            {
+                                this.clearCustomer();
+
+                                this.deskError =
+                                    check.Message.replace('a bike sale', 'a bike booking');
+
+                                this.cdr.detectChanges();
+                            }
+                        );
+                    },
+
+                // the server still checks on save
+                error:
+                    () => undefined
+            });
     }
 
     clearCustomer(): void
@@ -1695,6 +2055,35 @@ export class BookingsList
         return roundMoney(Math.max(0, this.targetAmount - this.deskTotal));
     }
 
+    // Booking page (2026-11-22) : the payment details (MFS, cheque,
+    // card ...) are filled in a pop-up, as on the other pages. It
+    // opens when such a row is added and from the row's State.
+    deskDetailsOpen = false;
+
+    deskRowNeeds(row: VoucherDebitLine): boolean
+    {
+        return needsDetails(row.Mode);
+    }
+
+    openDeskDetails(row?: VoucherDebitLine): void
+    {
+        if (!this.formMode || (row && !needsDetails(row.Mode)) || !this.deskNeedsDetails)
+        {
+            return;
+        }
+
+        this.deskDetailsOpen = true;
+
+        this.cdr.detectChanges();
+    }
+
+    closeDeskDetails(): void
+    {
+        this.deskDetailsOpen = false;
+
+        this.cdr.detectChanges();
+    }
+
     get deskNeedsDetails(): boolean
     {
         return this.deskRows.some(row => needsDetails(row.Mode));
@@ -1755,7 +2144,7 @@ export class BookingsList
 
         if (this.deskKind === 'new' && this.switches.MinimumAmount && target < this.switches.MinimumAmount)
         {
-            return `The first collection must be at least ${formatMoney(this.switches.MinimumAmount)} (Minimum Booking Amount).`;
+            return `The booking amount must be at least ${formatMoney(this.switches.MinimumAmount)} (Minimum Booking Amount).`;
         }
 
         return '';
@@ -1971,6 +2360,12 @@ export class BookingsList
 
         this.deskInput = this.deskRows.map(x => ({ ...x }));
 
+        // on the page : its details right away
+        if (this.formMode && needsDetails(mode))
+        {
+            this.deskDetailsOpen = true;
+        }
+
         this.deskError = '';
 
         this.deskAmountText = this.deskRemaining > 0 ? this.deskRemaining.toFixed(2) : '';
@@ -1985,6 +2380,11 @@ export class BookingsList
         this.deskRows = this.deskRows.filter((_, i) => i !== index);
 
         this.deskInput = this.deskRows.map(x => ({ ...x }));
+
+        if (!this.deskNeedsDetails)
+        {
+            this.deskDetailsOpen = false;
+        }
 
         this.deskAmountText = this.deskRemaining > 0 ? this.deskRemaining.toFixed(2) : '';
 
@@ -2056,6 +2456,14 @@ export class BookingsList
 
     private closeDesk(): void
     {
+        // the New Booking page : back to the list
+        if (this.formMode)
+        {
+            this.goToList();
+
+            return;
+        }
+
         this.deskOpen = false;
 
         this.deskConfirmClose = false;
@@ -2087,6 +2495,45 @@ export class BookingsList
             return;
         }
 
+        // MB, the model differs from the customer's other open
+        // bookings : asked once (Yes = they take this model too)
+        if (!this.syncAsked)
+        {
+            const others = this.otherModelBookings();
+
+            if (others.length > 0)
+            {
+                const again =
+                    (sync: boolean): void =>
+                    {
+                        this.syncAsked = true;
+
+                        this.syncModel = sync;
+
+                        setTimeout(() => this.submitDesk());
+                    };
+
+                this.confirmDialog.open
+                (
+                    'Model Changed',
+                    `${this.newCustomer?.CustomerName ?? 'This customer'} has ${others.length} other open booking${others.length === 1 ? '' : 's'} on another model. Update the model on ${others.length === 1 ? 'it' : 'them'} too?`,
+                    (): void => again(true),
+                    'Yes, update',
+                    'No, keep',
+                    'primary',
+                    (): void => again(false)
+                );
+
+                return;
+            }
+        }
+
+        const syncModel = this.syncAsked && this.syncModel;
+
+        this.syncAsked = false;
+
+        this.syncModel = false;
+
         const debits =
             this.deskRows.map(
                 row =>
@@ -2112,7 +2559,8 @@ export class BookingsList
                         ExpectedDate:this.isoDate(this.newExpected),
                         SalesPersonName:this.newSalesPerson.trim(),
                         Remarks:this.newRemarks.trim(),
-                        Debits:debits
+                        Debits:debits,
+                        SyncModel:syncModel
                     })
                 : this.service.collect(
                     this.type,
@@ -2123,12 +2571,22 @@ export class BookingsList
                         Debits:debits
                     });
 
+        // New Booking : then its terms choice
+        const newTerms =
+            this.deskKind === 'new' ? this.newTerms : undefined;
+
+        const withTerms$ =
+            call$.pipe(
+                switchMap(
+                    saved =>
+                        this.saveTerms(newTerms, saved?.PublicId ?? '').then(() => saved)));
+
         this.progress
             .run<any>(
                 this.deskKind === 'new' ? 'Saving Booking' : 'Collecting Advance',
                 `Please wait while ${formatMoney(this.targetAmount)} is received...`,
                 this.deskKind === 'new' ? 'Booking saved.' : 'Advance collected.',
-                call$)
+                withTerms$)
             .subscribe
             ({
                 next:
@@ -2139,6 +2597,13 @@ export class BookingsList
                         this.toast.success(
                             this.deskKind === 'new' ? 'Booking Saved' : 'Advance Collected',
                             `${saved?.BookingNo ?? booking?.BookingNo ?? 'Booking'} : ${formatMoney(this.targetAmount)} by ${saved?.ReceiptVoucherNo || 'a Receipt Voucher'}.`);
+
+                        if (this.formMode)
+                        {
+                            this.goToList();
+
+                            return;
+                        }
 
                         this.load();
                     },
@@ -2452,6 +2917,14 @@ export class BookingsList
 
     private openEdit(row: BookingRow): void
     {
+        // from the list : the Edit page of the booking
+        if (!this.formMode)
+        {
+            void this.router.navigate(['../edit', row.PublicId], { relativeTo:this.route });
+
+            return;
+        }
+
         this.editRow = row;
         this.editModelId = row.MotorBikeId;
         this.resetItems(row.Lines);
@@ -2465,6 +2938,13 @@ export class BookingsList
 
     closeEdit(): void
     {
+        if (this.formMode)
+        {
+            this.goToList();
+
+            return;
+        }
+
         this.editRow = null;
 
         this.cdr.detectChanges();
@@ -2519,7 +2999,11 @@ export class BookingsList
                         ExpectedDate:this.isoDate(this.editExpected),
                         SalesPersonName:this.editSalesPerson.trim(),
                         Remarks:this.editRemarks.trim()
-                    }))
+                    })
+                    .pipe(
+                        switchMap(
+                            () =>
+                                this.saveTerms(this.editTerms, row.PublicId))))
             .subscribe
             ({
                 next:
@@ -2528,6 +3012,13 @@ export class BookingsList
                         this.editRow = null;
 
                         this.toast.success('Booking Updated', `${row.BookingNo} saved.`);
+
+                        if (this.formMode)
+                        {
+                            this.goToList();
+
+                            return;
+                        }
 
                         this.load();
                     },

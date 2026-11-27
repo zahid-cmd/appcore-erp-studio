@@ -1,0 +1,301 @@
+<div class="app-list-page rdb">
+
+    <app-page-header
+        [title]="title"
+        [subtitle]="subtitle"
+        [icon]="icon">
+
+        <div
+            pageHeaderRight
+            class="rdb-filters">
+
+            <app-search-dropdown
+                placeholder="All Branches"
+                [items]="branchItems"
+                labelField="label"
+                valueField="value"
+                [value]="branchId"
+                (valueChange)="onBranch($event)">
+            </app-search-dropdown>
+
+            <app-search-dropdown
+                placeholder="This month"
+                [items]="periodItems"
+                labelField="label"
+                valueField="value"
+                [value]="period"
+                (valueChange)="onPeriod($event)">
+            </app-search-dropdown>
+
+            <button
+                type="button"
+                class="rdb-refresh"
+                [disabled]="loading"
+                (click)="load()">
+                <i class="fas fa-rotate-right"></i>
+                Refresh
+            </button>
+
+        </div>
+
+    </app-page-header>
+
+    <div class="rdb-body appcore-scrollbar">
+
+        @if (loading && !data)
+        {
+            <div class="rdb-empty"><i class="fas fa-spinner fa-spin"></i> Loading the dashboard...</div>
+        }
+
+        @if (loadFailed && !data)
+        {
+            <div class="rdb-empty rdb-error">
+                The dashboard could not be loaded.
+                <button type="button" class="rdb-link-btn" (click)="load()">Try again</button>
+            </div>
+        }
+
+        @if (data)
+        {
+            <!-- 1. Stage pipeline -->
+            <section class="rdb-card">
+
+                <div class="rdb-head">
+                    <h2>Where the registrations stand</h2>
+                    <span>live, by stage · a tile opens its page · red = past the Expected Days of Stage Timings</span>
+                </div>
+
+                <div class="rdb-stages">
+                    @for (s of stages; track s.Key)
+                    {
+                        <button
+                            type="button"
+                            class="rdb-stage"
+                            [style.background]="s.Bg"
+                            [style.border-color]="s.Border"
+                            (click)="open(s.Link)">
+                            <span class="rdb-stage-step" [style.color]="s.Ink">{{ s.Step }}</span>
+                            <span class="rdb-stage-name">{{ s.Name }}</span>
+                            <span class="rdb-stage-count">{{ s.Count }}</span>
+                            <span class="rdb-stage-note">{{ s.Note }}</span>
+                            @if (s.Overdue > 0)
+                            {
+                                <span class="rdb-late-pill">{{ s.Overdue }} overdue</span>
+                            }
+                        </button>
+                    }
+                </div>
+
+            </section>
+
+            <!-- 2. To do | 3. Money -->
+            <div class="rdb-row">
+
+                <section class="rdb-card rdb-wide">
+
+                    <div class="rdb-head">
+                        <h2>To do</h2>
+                        <span>what waits on someone · the button opens the page</span>
+                    </div>
+
+                    <div class="rdb-todos">
+                        @for (t of todos; track t.Key)
+                        {
+                            <div class="rdb-todo" [class.rdb-idle]="t.Idle">
+                                <span class="rdb-dot" [style.background]="t.Dot"></span>
+                                <div class="rdb-todo-text">
+                                    <b>{{ t.Title }}</b>
+                                    <small>{{ t.Note }}</small>
+                                </div>
+                                <span class="rdb-todo-count">{{ t.Count }} chassis</span>
+                                <span class="rdb-todo-amount">{{ t.Amount > 0 ? 'Tk ' + money(t.Amount) : '' }}</span>
+                                <button
+                                    type="button"
+                                    class="rdb-go"
+                                    (click)="open(t.Link)">{{ t.PageName }}</button>
+                            </div>
+                        }
+                    </div>
+
+                </section>
+
+                <section class="rdb-card rdb-side">
+
+                    <div class="rdb-head rdb-head-col">
+                        <h2>Registration money</h2>
+                        <span>not dealer income until the registration is completed</span>
+                    </div>
+
+                    <div class="rdb-held">
+                        <span>Money held for registrations</span>
+                        <b>Tk {{ money(data.Money.Held) }}</b>
+                        <small>{{ data.Money.HeldChassis }} chassis · received - paid to BRTA - refunded - forfeited</small>
+                    </div>
+
+                    @for (m of moneyBars; track m.Label)
+                    {
+                        <button
+                            type="button"
+                            class="rdb-bar"
+                            (click)="open(m.Link)">
+                            <span class="rdb-bar-line">
+                                <span>{{ m.Label }}</span>
+                                <b>Tk {{ money(m.Value) }}</b>
+                            </span>
+                            <span class="rdb-bar-track">
+                                <span class="rdb-bar-fill" [style.width.%]="m.Percent" [style.background]="m.Color"></span>
+                            </span>
+                        </button>
+                    }
+
+                    <div class="rdb-pair">
+                        <div class="rdb-earned">
+                            <span>Surplus earned · {{ data.PeriodText }}</span>
+                            <b>Tk {{ money(data.Money.Surplus) }}</b>
+                        </div>
+                        <div class="rdb-earned">
+                            <span>Forfeited · {{ data.PeriodText }}</span>
+                            <b>Tk {{ money(data.Money.Forfeited) }}</b>
+                        </div>
+                    </div>
+
+                </section>
+
+            </div>
+
+            <!-- 4. Overdue | 5. Trend -->
+            <div class="rdb-row">
+
+                <section class="rdb-card rdb-wide">
+
+                    <div class="rdb-head">
+                        <h2>Overdue chassis</h2>
+                        <span>longest past the Expected Days first (top 10)</span>
+                    </div>
+
+                    @if (late.length === 0)
+                    {
+                        <div class="rdb-none"><i class="fas fa-circle-check"></i> Nothing is overdue.</div>
+                    }
+                    @else
+                    {
+                        <div class="rdb-table-box">
+                            <table class="rdb-table">
+                                <thead>
+                                    <tr>
+                                        <th>Chassis</th>
+                                        <th>Customer</th>
+                                        <th>Stage</th>
+                                        <th class="rdb-num">Days</th>
+                                        <th class="rdb-num">Expected</th>
+                                        <th>Next step</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @for (r of late; track r.ProfilePublicId)
+                                    {
+                                        <tr>
+                                            <td class="rdb-mono">{{ r.ChassisNo }}</td>
+                                            <td>{{ r.CustomerName }}</td>
+                                            <td>{{ r.StageName }}</td>
+                                            <td class="rdb-num rdb-red">{{ r.Days }}</td>
+                                            <td class="rdb-num">{{ r.Expected }}</td>
+                                            <td><button type="button" class="rdb-link-btn" (click)="open(r.Link)">{{ r.NextStep }}</button></td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+
+                </section>
+
+                <section class="rdb-card rdb-side">
+
+                    <div class="rdb-head rdb-head-col">
+                        <h2>Bikes sold and registrations</h2>
+                        <span>last 6 months · by dealer vs by customer</span>
+                    </div>
+
+                    <div class="rdb-legend">
+                        <span><i class="rdb-key rdb-key-dealer"></i>By dealer</span>
+                        <span><i class="rdb-key rdb-key-cust"></i>By customer</span>
+                    </div>
+
+                    <div class="rdb-chart">
+                        @for (mo of months; track mo.Label)
+                        {
+                            <div class="rdb-col" [title]="mo.Label + ' : ' + mo.Sold + ' sold'">
+                                <span class="rdb-col-total">{{ mo.Sold }}</span>
+                                <span class="rdb-col-cust" [style.height.%]="mo.CustomerPercent"></span>
+                                <span class="rdb-col-dealer" [style.height.%]="mo.DealerPercent"></span>
+                            </div>
+                        }
+                    </div>
+
+                    <div class="rdb-chart-labels">
+                        @for (mo of months; track mo.Label)
+                        {
+                            <span>{{ mo.Label }}</span>
+                        }
+                    </div>
+
+                    <div class="rdb-types">
+                        <b>{{ data.PeriodText }} by registration type</b>
+                        @for (ty of data.Types; track ty.Name)
+                        {
+                            <div class="rdb-type"><span>{{ ty.Name }}</span><b>{{ ty.Count }}</b></div>
+                        }
+                        @empty
+                        {
+                            <div class="rdb-type"><span>No registration in the period</span><b>0</b></div>
+                        }
+                    </div>
+
+                </section>
+
+            </div>
+
+            <!-- 6. After-Sales (2026-11-26) -->
+            <section class="rdb-card">
+
+                <div class="rdb-head">
+                    <h2>After-Sales</h2>
+                    <span>showrooms · Tax Token Renewals and Ownership Transfers · a tile opens its page</span>
+                </div>
+
+                @if (!data.AfterSales?.Ready)
+                {
+                    <div class="rdb-none rdb-none-wait">
+                        <i class="fas fa-circle-info"></i>
+                        Not set up yet : run TaxTokenRenewals_Engine.sql and OwnershipTransfers_Engine.sql.
+                    </div>
+                }
+                @else
+                {
+                    <div class="rdb-stages">
+                        @for (s of afterTiles; track s.Key)
+                        {
+                            <button
+                                type="button"
+                                class="rdb-stage"
+                                [style.background]="s.Bg"
+                                [style.border-color]="s.Border"
+                                (click)="open(s.Link)">
+                                <span class="rdb-stage-step" [style.color]="s.Ink">{{ s.Step }}</span>
+                                <span class="rdb-stage-name">{{ s.Name }}</span>
+                                <span class="rdb-stage-count" [class.rdb-count-money]="s.Key === 'Held' || s.Key === 'Earned'">{{ afterCount(s) }}</span>
+                                <span class="rdb-stage-note">{{ s.Note }}</span>
+                            </button>
+                        }
+                    </div>
+                }
+
+            </section>
+        }
+
+    </div>
+
+</div>
+
+<app-toast></app-toast>

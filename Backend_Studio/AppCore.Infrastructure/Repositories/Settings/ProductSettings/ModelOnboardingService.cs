@@ -147,9 +147,56 @@ public class ModelOnboardingService :
                         new ModelOnboardingColorDto
                         {
                             ColorManagementId = x.ColorManagementId,
-                            ColorName = x.ColorName
+                            ColorName = x.ColorName,
+                            FirstColorId = x.FirstColorId,
+                            SecondColorId = x.SecondColorId,
+                            ColorHex = x.ColorHex
                         })
                 .ToListAsync();
+
+        // Two-color : the names of its two colours (they may be
+        // inactive, so they are read apart from the list above)
+        List<long> pairIds =
+            colors
+                .Where(x => x.FirstColorId.HasValue && x.SecondColorId.HasValue)
+                .SelectMany(x => new[] { x.FirstColorId!.Value, x.SecondColorId!.Value })
+                .Distinct()
+                .ToList();
+
+        if (pairIds.Count > 0)
+        {
+            var pairColors =
+                await _context.Set<ColorManagementEntity>()
+                    .AsNoTracking()
+                    .Where(x => pairIds.Contains(x.ColorManagementId))
+                    .Select(x => new { x.ColorManagementId, x.ColorName, x.ColorHex })
+                    .ToListAsync();
+
+            Dictionary<long, string> pairNames =
+                pairColors.ToDictionary(x => x.ColorManagementId, x => x.ColorName);
+
+            // their shades (2026-11-22)
+            Dictionary<long, string> pairShades =
+                pairColors.ToDictionary(x => x.ColorManagementId, x => x.ColorHex);
+
+            foreach (ModelOnboardingColorDto color in colors)
+            {
+                if (color.FirstColorId.HasValue && color.SecondColorId.HasValue)
+                {
+                    color.FirstColorName =
+                        pairNames.GetValueOrDefault(color.FirstColorId.Value) ?? string.Empty;
+
+                    color.SecondColorName =
+                        pairNames.GetValueOrDefault(color.SecondColorId.Value) ?? string.Empty;
+
+                    color.FirstColorHex =
+                        pairShades.GetValueOrDefault(color.FirstColorId.Value) ?? string.Empty;
+
+                    color.SecondColorHex =
+                        pairShades.GetValueOrDefault(color.SecondColorId.Value) ?? string.Empty;
+                }
+            }
+        }
 
         BikeModelsDefaultsDto modelDefaults =
             await _bikeModels.GetDefaultsAsync();

@@ -112,6 +112,12 @@ from '../../models/model-onboarding.model';
 
 import
 {
+    cleanHex
+}
+from '../../models/color-shade';
+
+import
+{
     ModelOnboardingService
 }
 from '../../services/model-onboarding.service';
@@ -132,6 +138,9 @@ interface PickedColor
     color: ModelOnboardingColor;
 
     swatch: string;
+
+    // Two-color : the second half ('' = a single colour)
+    swatch2: string;
 
     imageFile: File | null;
 
@@ -463,6 +472,32 @@ implements OnInit
         );
     }
 
+    // Two-color (2026-11-21) : the chip shows the first colour left
+    // and the second right; a single colour is one colour
+    chipColor
+    (
+        c:
+            ModelOnboardingColor
+    ):
+        string
+    {
+        return c.FirstColorName && c.SecondColorName
+            ? (cleanHex(c.FirstColorHex) || this.swatch(c.FirstColorName))
+            : (cleanHex(c.ColorHex) || this.swatch(c.ColorName));
+    }
+
+    chipColor2
+    (
+        c:
+            ModelOnboardingColor
+    ):
+        string
+    {
+        return c.FirstColorName && c.SecondColorName
+            ? (cleanHex(c.SecondColorHex) || this.swatch(c.SecondColorName))
+            : '';
+    }
+
     swatch
     (
         name:
@@ -544,7 +579,8 @@ implements OnInit
             ...this.picked,
             {
                 color:c,
-                swatch:this.swatch(c.ColorName),
+                swatch:this.chipColor(c),
+                swatch2:this.chipColor2(c),
                 imageFile:null,
                 imagePreview:''
             }

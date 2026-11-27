@@ -72,6 +72,12 @@ from '../../../../../shared/print/print.models';
 
 import
 {
+    loadDocumentTerms
+}
+from '../../../../../shared/print/document-terms';
+
+import
+{
     PurchaseOrderPrintData,
     PurchaseOrderPrintSupplier,
     PURCHASE_ORDER_DOCUMENT_CSS,
@@ -221,6 +227,12 @@ export function purchaseOrderPrintSource
                     service,
                     page,
                     order
+                ),
+            terms:
+                await loadDocumentTerms(
+                    injector,
+                    `PO${page.pageType}`,
+                    id
                 )
         };
     },

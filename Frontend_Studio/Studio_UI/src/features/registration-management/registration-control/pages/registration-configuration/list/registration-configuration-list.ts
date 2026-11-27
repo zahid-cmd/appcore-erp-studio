@@ -1,7 +1,8 @@
 //===============================================================
 // Registration Configuration (one page, NO Code Synchronization)
 //
-// Registration Management > Registration Control. Built like
+// Registration Management > Registration Setup (moved from
+// Registration Control, owner 2026-11-23). Built like
 // Enquiry Setup : four tabs, one list each; Add / Update / View
 // in the form panel on the right of the same page (the list
 // shrinks to the left). Delete and Restore act on the current
@@ -28,10 +29,17 @@ import
 {
     Component,
     OnInit,
+    ViewChild,
     inject,
     ChangeDetectorRef
 }
 from '@angular/core';
+
+import
+{
+    SystemConfigurationsList
+}
+from '../../../../../settings/general-settings/pages/system-configurations/list/system-configurations-list';
 
 import
 {
@@ -295,7 +303,8 @@ type AnyRow =
         FormSectionComponent,
         TextboxComponent,
         DropdownComponent,
-        DatepickerComponent
+        DatepickerComponent,
+        SystemConfigurationsList
     ],
 
     templateUrl:'./registration-configuration-list.html',
@@ -344,13 +353,42 @@ implements OnInit
 
     readonly tabs:
         ControlTab[] =
-        REGISTRATION_TABS.map(
+    [
+        ...REGISTRATION_TABS.map(
             x =>
             ({
                 id:x.tab,
                 label:x.tabLabel
             })
-        );
+        ),
+
+        // (owner 2026-11-23) the module's switches (they were a
+        // page of their own under Registration Setup)
+        { id:'System', label:'System Configuration' }
+    ];
+
+    //===========================================================
+    // System Configuration tab : this module's switches (the
+    // System Configurations page, shown inside this one). The
+    // header's Search, Refresh and History act on it; Add and
+    // Restore are hidden.
+    //===========================================================
+
+    readonly systemModule =
+        'MOD-011';
+
+    systemTab =
+        false;
+
+    @ViewChild(SystemConfigurationsList)
+    private systemPage?:
+        SystemConfigurationsList;
+
+    get openTab():
+        string
+    {
+        return this.systemTab ? 'System' : this.selectedTab;
+    }
 
     selectedTab:
         RegistrationConfigTab =
@@ -948,6 +986,26 @@ implements OnInit
     ):
         void
     {
+        if (value === 'System')
+        {
+            if (this.panelOpened && this.progress.busy)
+            {
+                return;
+            }
+
+            this.panelOpened = false;
+
+            this.searchText = '';
+
+            this.systemTab = true;
+
+            this.cdr.detectChanges();
+
+            return;
+        }
+
+        this.systemTab = false;
+
         this.selectedTab =
             value as RegistrationConfigTab;
 
@@ -972,6 +1030,13 @@ implements OnInit
         void
     {
         this.searchText = value ?? '';
+
+        if (this.systemTab)
+        {
+            this.systemPage?.onSearch(this.searchText);
+
+            return;
+        }
 
         this.applyFilters();
     }
@@ -1068,6 +1133,15 @@ implements OnInit
     refresh():
         void
     {
+        if (this.systemTab)
+        {
+            this.searchText = '';
+
+            this.systemPage?.refresh();
+
+            return;
+        }
+
         this.searchText = '';
 
         this.currentPage = 1;
@@ -2429,6 +2503,13 @@ implements OnInit
     openHistory():
         void
     {
+        if (this.systemTab)
+        {
+            this.systemPage?.openHistory();
+
+            return;
+        }
+
         this.service
             .getHistory()
             .subscribe

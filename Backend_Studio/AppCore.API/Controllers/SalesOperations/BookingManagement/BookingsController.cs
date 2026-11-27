@@ -252,7 +252,15 @@ public class BookingsController
 
         return Run(
             type,
-            async code => Ok(await _repository.CreateAsync(code, dto ?? new CreateBookingDto(), branchId, userId)),
+            async code =>
+            {
+                var saved = await _repository.CreateAsync(code, dto ?? new CreateBookingDto(), branchId, userId);
+
+                // the booking keeps today's Default terms
+                await this.KeepTermsAsync("BK", code, saved.PublicId);
+
+                return Ok(saved);
+            },
             "The booking could not be saved.");
     }
 
@@ -267,6 +275,9 @@ public class BookingsController
             async code =>
             {
                 await _repository.UpdateAsync(code, publicId, dto ?? new UpdateBookingDto(), userId);
+
+                // a booking without its own terms yet takes today's Default
+                await this.KeepTermsAsync("BK", code, publicId);
 
                 return NoContent();
             },

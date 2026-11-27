@@ -33,6 +33,153 @@ Routes =
 
             // SUBMENU ROUTE PLACEHOLDER
 
+            //===========================================================
+            // Tax Token Renewals (owner 2026-11-25) : hand-written, NO
+            // Code Sync (TaxTokenRenewals_Engine.sql). One page : the
+            // list, renew/<bike> and view/<bike>. Keep outside the
+            // AUTO markers. (2026-11-25)
+            //===========================================================
+            {
+                path:'tax-token-renewals',
+                data:
+                {
+                    breadcrumb:'Tax Token Renewals'
+                },
+                children:
+                [
+                    {
+                        path:'',
+                        redirectTo:'list',
+                        pathMatch:'full'
+                    },
+                    {
+                        path:'list',
+                        data:
+                        {
+                            breadcrumb:'Tax Token Renewals',
+                            mode:'list'
+                        },
+                        loadComponent:() =>
+                            import(
+                                '../pages/tax-token-renewals/tax-token-renewals'
+                            )
+                            .then(
+                                m =>
+                                    m.TaxTokenRenewalsPage
+                            )
+                    },
+                    {
+                        path:'renew/:bike',
+                        data:
+                        {
+                            breadcrumb:'Renew',
+                            mode:'renew'
+                        },
+                        loadComponent:() =>
+                            import(
+                                '../pages/tax-token-renewals/tax-token-renewals'
+                            )
+                            .then(
+                                m =>
+                                    m.TaxTokenRenewalsPage
+                            )
+                    },
+                    {
+                        path:'view/:bike',
+                        data:
+                        {
+                            breadcrumb:'Bike',
+                            mode:'view'
+                        },
+                        loadComponent:() =>
+                            import(
+                                '../pages/tax-token-renewals/tax-token-renewals'
+                            )
+                            .then(
+                                m =>
+                                    m.TaxTokenRenewalsPage
+                            )
+                    },
+                    {
+                        path:'**',
+                        redirectTo:'list'
+                    }
+                ]
+            },
+
+            //===========================================================
+            // Ownership Transfers (owner 2026-11-25) : hand-written, NO
+            // Code Sync (OwnershipTransfers_Engine.sql). One page : the
+            // list, add and view/<id>. Keep outside the AUTO markers.
+            //===========================================================
+            {
+                path:'ownership-transfers',
+                data:
+                {
+                    breadcrumb:'Ownership Transfers'
+                },
+                children:
+                [
+                    {
+                        path:'',
+                        redirectTo:'list',
+                        pathMatch:'full'
+                    },
+                    {
+                        path:'list',
+                        data:
+                        {
+                            breadcrumb:'Ownership Transfers',
+                            mode:'list'
+                        },
+                        loadComponent:() =>
+                            import(
+                                '../pages/ownership-transfers/ownership-transfers'
+                            )
+                            .then(
+                                m =>
+                                    m.OwnershipTransfersPage
+                            )
+                    },
+                    {
+                        path:'add',
+                        data:
+                        {
+                            breadcrumb:'New',
+                            mode:'add'
+                        },
+                        loadComponent:() =>
+                            import(
+                                '../pages/ownership-transfers/ownership-transfers'
+                            )
+                            .then(
+                                m =>
+                                    m.OwnershipTransfersPage
+                            )
+                    },
+                    {
+                        path:'view/:id',
+                        data:
+                        {
+                            breadcrumb:'Transfer',
+                            mode:'view'
+                        },
+                        loadComponent:() =>
+                            import(
+                                '../pages/ownership-transfers/ownership-transfers'
+                            )
+                            .then(
+                                m =>
+                                    m.OwnershipTransfersPage
+                            )
+                    },
+                    {
+                        path:'**',
+                        redirectTo:'list'
+                    }
+                ]
+            },
+
         ]
 
     }

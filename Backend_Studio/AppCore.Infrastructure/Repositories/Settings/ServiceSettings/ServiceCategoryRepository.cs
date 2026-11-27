@@ -1019,6 +1019,14 @@ public class ServiceCategoryRepository :
                 $"Brand '{brand.BrandName}' is inactive.");
         }
 
+        // Brand services are for the bikes of a brand : never a
+        // Parts & Accessories brand (owner's rule 2026-11-21)
+        if (brand.BrandKind == AppCore.Domain.Entities.Settings.ProductSettings.BrandKinds.PartsAccessories)
+        {
+            throw new InvalidOperationException(
+                $"Brand '{brand.BrandName}' is a Parts & Accessories brand. Pick a Motor Bike brand.");
+        }
+
         await EnsureBrandPolicyAsync(
             id,
             brand.BrandName,

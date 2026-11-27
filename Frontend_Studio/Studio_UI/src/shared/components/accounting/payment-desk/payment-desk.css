@@ -40,6 +40,13 @@
     align-items: stretch;
 }
 
+/* An EMI row with the scheme picker : the rows list gives room to
+   the ten boxes */
+.pd-body.pd-body-emi
+{
+    grid-template-columns: 330px minmax(0, 1fr);
+}
+
 /* Right section keeps its natural height and sets the row */
 .pd-right
 {
@@ -52,7 +59,8 @@
 
 @media (max-width: 1100px)
 {
-    .pd-body
+    .pd-body,
+    .pd-body.pd-body-emi
     {
         grid-template-columns: minmax(0, 1fr);
     }
@@ -462,6 +470,43 @@
     display: block;
 }
 
+/* EMI (2026-11-22) : eight fields in two rows of four, so the
+   desk shows them without scrolling */
+.pd-grid.pd-grid-emi
+{
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px 12px;
+}
+
+/* With the scheme picker (Sales Invoice) : ten fields in two rows
+   of five */
+.pd-grid.pd-grid-emi.pd-grid-emi5
+{
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px 10px;
+}
+
+@media (max-width: 1100px)
+{
+    .pd-grid.pd-grid-emi.pd-grid-emi5
+    {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+.pd-grid-emi .pd-spacer
+{
+    display: none;
+}
+
+@media (max-width: 900px)
+{
+    .pd-grid.pd-grid-emi
+    {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
 @media (max-width: 560px)
 {
     .pd-grid
@@ -683,4 +728,575 @@
 {
     color:#b45309;
     font-weight:600;
+}
+
+/* EMI (2026-11-22) : swiped / bank keeps / bank sends / customer
+   on top / company bears, and the reimbursement scheme : to be
+   checked before Verify / Save */
+.pd-emi-note
+{
+    margin: 0 14px 8px;
+    padding: 8px 10px;
+    border: 1px solid #c7d2fe;
+    border-radius: 10px;
+    background: #f5f7ff;
+    color: #334155;
+}
+
+.pd-emi-figs
+{
+    display: flex;
+    align-items: stretch;
+    gap: 6px;
+}
+
+.pd-emi-fig
+{
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    padding: 4px 8px;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    background: #ffffff;
+}
+
+.pd-emi-fig small
+{
+    font-size: 11.5px;
+    color: #64748b;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.pd-emi-fig b
+{
+    font-size: 15px;
+    font-weight: 700;
+    color: #0f172a;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.pd-emi-fig-bank
+{
+    border-color: #a7f3d0;
+    background: #ecfdf5;
+}
+
+.pd-emi-fig-bank b
+{
+    color: #047857;
+}
+
+.pd-emi-fig-company
+{
+    border-color: #fde68a;
+    background: #fffbeb;
+}
+
+.pd-emi-fig-company b
+{
+    color: #b45309;
+}
+
+.pd-emi-view
+{
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 12px;
+    border: 1px solid #c7d2fe;
+    border-radius: 8px;
+    background: #eef2ff;
+    color: #3730a3;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.pd-emi-view:hover
+{
+    background: #e0e7ff;
+}
+
+.pd-emi-scheme
+{
+    margin-top: 6px;
+    color: #047857;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+/* The bigger preview */
+.pd-emi-backdrop
+{
+    position: fixed;
+    inset: 0;
+    z-index: 5000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(15, 23, 42, 0.55);
+}
+
+.pd-emi-preview
+{
+    width: min(620px, 100%);
+    max-height: calc(100vh - 32px);
+    overflow: auto;
+    border-radius: 16px;
+    background: #ffffff;
+    box-shadow: 0 24px 60px rgba(15, 23, 42, 0.35);
+}
+
+.pd-emi-preview-head
+{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 18px;
+    border-bottom: 1px solid #e2e8f0;
+    background: #eef2ff;
+    border-radius: 16px 16px 0 0;
+    color: #1e1b4b;
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.pd-emi-preview-close
+{
+    width: 34px;
+    height: 34px;
+    border: 1px solid #c7d2fe;
+    border-radius: 10px;
+    background: #ffffff;
+    color: #334155;
+    font-size: 16px;
+    cursor: pointer;
+}
+
+.pd-emi-preview-sub
+{
+    padding: 10px 18px 0;
+    color: #64748b;
+    font-size: 14px;
+}
+
+.pd-emi-lines
+{
+    padding: 8px 18px 4px;
+}
+
+.pd-emi-line
+{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 10px 0;
+    border-bottom: 1px dashed #e2e8f0;
+    font-size: 18px;
+    color: #334155;
+}
+
+.pd-emi-line span
+{
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.pd-emi-line small
+{
+    font-size: 13px;
+    color: #64748b;
+}
+
+.pd-emi-line b
+{
+    font-size: 22px;
+    font-weight: 700;
+    color: #0f172a;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.pd-emi-line-total
+{
+    border-bottom: 2px solid #cbd5e1;
+}
+
+.pd-emi-line-bank
+{
+    margin: 6px -10px 0;
+    padding: 12px 10px;
+    border: 1px solid #a7f3d0;
+    border-radius: 12px;
+    background: #ecfdf5;
+}
+
+.pd-emi-line-bank b
+{
+    font-size: 26px;
+    color: #047857;
+}
+
+.pd-emi-line-company
+{
+    margin: 8px -10px 0;
+    padding: 12px 10px;
+    border: 1px solid #fde68a;
+    border-radius: 12px;
+    background: #fffbeb;
+}
+
+.pd-emi-line-company b
+{
+    font-size: 26px;
+    color: #b45309;
+}
+
+.pd-emi-preview-scheme
+{
+    margin: 10px 18px 0;
+    padding: 10px 12px;
+    border: 1px solid #a7f3d0;
+    border-radius: 10px;
+    background: #f0fdf4;
+    color: #047857;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.pd-emi-preview-foot
+{
+    display: flex;
+    justify-content: flex-end;
+    padding: 14px 18px 16px;
+}
+
+.pd-emi-preview-ok
+{
+    height: 40px;
+    padding: 0 26px;
+    border: 0;
+    border-radius: 10px;
+    background: #3730a3;
+    color: #ffffff;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+/* The EMI preview : its own look, and Swipe on the card stands out
+   (2026-11-22) */
+.pd-emi-preview
+{
+    border: 1px solid #c7d2fe;
+    border-radius: 20px;
+    background: linear-gradient(180deg, #ffffff 0%, #f5f7ff 100%);
+    box-shadow:
+        0 0 0 6px rgba(99, 102, 241, 0.18),
+        0 30px 70px rgba(15, 23, 42, 0.45);
+    animation: pd-emi-pop 0.22s ease-out;
+}
+
+@keyframes pd-emi-pop
+{
+    from { transform: scale(0.94); opacity: 0; }
+    to   { transform: scale(1); opacity: 1; }
+}
+
+.pd-emi-preview-head
+{
+    border-bottom: 0;
+    border-radius: 19px 19px 0 0;
+    background: linear-gradient(120deg, #312e81 0%, #4f46e5 60%, #7c3aed 100%);
+    color: #ffffff;
+}
+
+.pd-emi-preview-title
+{
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.pd-emi-preview-title > i
+{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.18);
+    font-size: 19px;
+}
+
+.pd-emi-preview-title > span
+{
+    display: flex;
+    flex-direction: column;
+    line-height: 1.25;
+}
+
+.pd-emi-preview-title small
+{
+    font-size: 13px;
+    font-weight: 500;
+    color: #e0e7ff;
+}
+
+.pd-emi-preview-close
+{
+    border-color: rgba(255, 255, 255, 0.4);
+    background: rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+}
+
+.pd-emi-preview-close:hover
+{
+    background: rgba(255, 255, 255, 0.28);
+}
+
+/* Swipe on the card : the figure the cashier keys on the machine */
+.pd-emi-line.pd-emi-line-total
+{
+    margin: 10px -10px 8px;
+    padding: 14px 14px;
+    border: 0;
+    border-radius: 14px;
+    background: linear-gradient(120deg, #1e1b4b 0%, #4338ca 100%);
+    color: #ffffff;
+    box-shadow: 0 10px 22px -8px rgba(67, 56, 202, 0.7);
+}
+
+.pd-emi-swipe
+{
+    flex-direction: row !important;
+    align-items: center;
+    gap: 12px !important;
+    font-size: 20px;
+    font-weight: 700;
+}
+
+.pd-emi-swipe > i
+{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.16);
+    font-size: 20px;
+}
+
+.pd-emi-line-total small
+{
+    color: #c7d2fe;
+    font-weight: 500;
+}
+
+.pd-emi-line-total b
+{
+    font-size: 34px;
+    color: #ffffff;
+    letter-spacing: 0.3px;
+}
+
+@media (prefers-reduced-motion: reduce)
+{
+    .pd-emi-preview
+    {
+        animation: none;
+    }
+}
+
+/* EMI : the supplier's claim and what is left on the company
+   (2026-11-23) */
+.pd-emi-fig-claim b
+{
+    color: #047857;
+}
+
+.pd-emi-fig.pd-emi-fig-net
+{
+    border-color: #fca5a5;
+    background: #fef2f2;
+}
+
+.pd-emi-fig.pd-emi-fig-net b
+{
+    color: #b91c1c;
+}
+
+.pd-emi-fig.pd-emi-fig-net.pd-emi-fig-net-zero
+{
+    border-color: #a7f3d0;
+    background: #ecfdf5;
+}
+
+.pd-emi-fig.pd-emi-fig-net.pd-emi-fig-net-zero b
+{
+    color: #047857;
+}
+
+.pd-emi-line.pd-emi-line-claim
+{
+    border-bottom: 0;
+    padding-top: 12px;
+}
+
+.pd-emi-line.pd-emi-line-claim b
+{
+    color: #047857;
+}
+
+.pd-emi-line.pd-emi-line-net
+{
+    margin: 4px -10px 0;
+    padding: 12px 10px;
+    border: 2px solid #f87171;
+    border-radius: 12px;
+    background: #fef2f2;
+}
+
+.pd-emi-net-title
+{
+    flex-direction: row !important;
+    align-items: center;
+    gap: 8px !important;
+    font-weight: 700;
+    color: #991b1b;
+}
+
+.pd-emi-line.pd-emi-line-net b
+{
+    font-size: 28px;
+    color: #b91c1c;
+}
+
+.pd-emi-line.pd-emi-line-net.pd-emi-line-net-zero
+{
+    border: 1px solid #a7f3d0;
+    background: #ecfdf5;
+}
+
+.pd-emi-line-net-zero .pd-emi-net-title
+{
+    color: #065f46;
+}
+
+.pd-emi-line-net-zero .pd-emi-net-title i
+{
+    display: none;
+}
+
+.pd-emi-line.pd-emi-line-net.pd-emi-line-net-zero b
+{
+    color: #047857;
+}
+
+/* The EMI preview : soft colours (2026-11-23) */
+.pd-emi-preview
+{
+    border-color: #e0e7ff;
+    box-shadow:
+        0 0 0 6px rgba(199, 210, 254, 0.35),
+        0 24px 60px rgba(15, 23, 42, 0.28);
+}
+
+.pd-emi-preview-head
+{
+    border-bottom: 1px solid #e0e7ff;
+    background: linear-gradient(120deg, #eef2ff 0%, #f5f3ff 100%);
+    color: #312e81;
+}
+
+.pd-emi-preview-title > i
+{
+    background: #e0e7ff;
+    color: #4338ca;
+}
+
+.pd-emi-preview-title small
+{
+    color: #6366f1;
+}
+
+.pd-emi-preview-close
+{
+    border-color: #c7d2fe;
+    background: #ffffff;
+    color: #475569;
+}
+
+.pd-emi-preview-close:hover
+{
+    background: #eef2ff;
+}
+
+.pd-emi-line.pd-emi-line-total
+{
+    border: 1px solid #c7d2fe;
+    background: linear-gradient(120deg, #eef2ff 0%, #e0e7ff 100%);
+    color: #312e81;
+    box-shadow: 0 6px 16px -10px rgba(99, 102, 241, 0.55);
+}
+
+.pd-emi-swipe > i
+{
+    background: #ffffff;
+    color: #4338ca;
+}
+
+.pd-emi-line-total small
+{
+    color: #6366f1;
+}
+
+.pd-emi-line-total b
+{
+    color: #312e81;
+}
+
+.pd-emi-line.pd-emi-line-net
+{
+    border: 1px solid #fecaca;
+    background: #fff5f5;
+}
+
+.pd-emi-net-title
+{
+    color: #b91c1c;
+}
+
+.pd-emi-line.pd-emi-line-net b
+{
+    color: #dc2626;
+}
+
+.pd-emi-fig.pd-emi-fig-net
+{
+    border-color: #fecaca;
+    background: #fff5f5;
+}
+
+.pd-emi-fig.pd-emi-fig-net b
+{
+    color: #dc2626;
+}
+
+.pd-emi-preview-ok
+{
+    background: #4f46e5;
 }

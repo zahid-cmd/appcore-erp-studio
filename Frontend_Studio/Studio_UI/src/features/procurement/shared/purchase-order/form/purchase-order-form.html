@@ -176,7 +176,7 @@
 
             <!-- =================================================
                  LEFT  : Pricing Terms, PO Information, Add <item>
-                 RIGHT : Terms & Narration (single line), Order Summary
+                 RIGHT : Detail Narration (single line), Order Summary
                          (fills the rest; ends with the left column,
                          its rows scroll)
             ================================================== -->
@@ -855,13 +855,23 @@
 
               <div class="pof-col pof-col-right">
 
-                <!-- TERMS & NARRATION (single line, full right width) -->
+                <!-- DETAIL NARRATION (single line, full right width) -->
 
                 <div class="pof-card">
 
                     <div class="pof-card-header">
                         <i class="fas fa-align-left"></i>
-                        <span>Terms &amp; Narration <b class="pof-req">*</b></span>
+                        <span>Detail Narration <b class="pof-req">*</b></span>
+
+                        <!-- the Terms & Conditions this order prints -->
+                        <app-document-terms
+                            #documentTerms
+                            class="pof-doc-terms"
+                            [operation]="termsOperation"
+                            [publicId]="order?.PublicId || routePublicId || ''"
+                            [readonly]="isReadonly"
+                            (changed)="onTermsChanged()">
+                        </app-document-terms>
                     </div>
 
                     <div class="pof-narration">

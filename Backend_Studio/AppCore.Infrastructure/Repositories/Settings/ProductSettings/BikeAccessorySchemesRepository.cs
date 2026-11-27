@@ -471,7 +471,7 @@ public class BikeAccessorySchemesRepository
         List<BikeAccessorySchemeBrandOptionDto> brands =
             await _context.Set<BrandManagementEntity>()
                 .AsNoTracking()
-                .Where(x => !x.IsDeleted)
+                .Where(x => !x.IsDeleted && x.BrandKind != AppCore.Domain.Entities.Settings.ProductSettings.BrandKinds.PartsAccessories)
                 .OrderBy(x => x.BrandName)
                 .Select(
                     x =>

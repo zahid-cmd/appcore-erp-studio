@@ -79,7 +79,7 @@
                             <header class="bdf-head">
                                 <i class="fas fa-user-gear"></i>
                                 <span>PDI</span>
-                                <span class="bdf-note">Technician : from HR Management later</span>
+                                <span class="bdf-note">Technician : Service Center employees (HR)</span>
                             </header>
 
                             <div class="bdf-grid-2">
@@ -93,10 +93,26 @@
                                     (valueChange)="onPdiDate($event)">
                                 </app-datepicker>
 
-                                <div class="bdf-field">
-                                    <label>Technician's Name <em>*</em></label>
-                                    <input class="bdf-input" maxlength="150" placeholder="Who did the PDI" [value]="technicianName" [disabled]="isView" (input)="onField('technicianName', $event)">
-                                </div>
+                                @if (technicianItems.length > 0)
+                                {
+                                    <app-dropdown
+                                        label="Technician's Name"
+                                        placeholder="Who did the PDI"
+                                        [required]="true"
+                                        [items]="technicianItems"
+                                        [value]="technicianName"
+                                        [disabled]="isView"
+                                        (valueChange)="onTechnician($event)">
+                                    </app-dropdown>
+                                }
+                                @else
+                                {
+                                    <!-- no employee in HR Management yet : typed -->
+                                    <div class="bdf-field">
+                                        <label>Technician's Name <em>*</em></label>
+                                        <input class="bdf-input" maxlength="150" placeholder="Who did the PDI" [value]="technicianName" [disabled]="isView" (input)="onField('technicianName', $event)">
+                                    </div>
+                                }
                             </div>
 
                         </section>
@@ -413,11 +429,29 @@
 
                             <div class="bdf-grid-2">
                                 <div class="bdf-field">
-                                    <label>Problems found at delivery</label>
+                                    <div class="bdf-label-row">
+                                        <label>Problems found at delivery</label>
+                                        @if (!isView)
+                                        {
+                                            <button type="button" class="bdf-quick" [title]="'Write : ' + noProblemsText" (click)="fillNote('problemsFound')">
+                                                <i class="fas fa-wand-magic-sparkles"></i>
+                                                No problems
+                                            </button>
+                                        }
+                                    </div>
                                     <textarea class="bdf-input bdf-area" rows="3" maxlength="2000" [value]="problemsFound" [disabled]="isView" (input)="onField('problemsFound', $event)"></textarea>
                                 </div>
                                 <div class="bdf-field">
-                                    <label>PDI Remarks</label>
+                                    <div class="bdf-label-row">
+                                        <label>PDI Remarks</label>
+                                        @if (!isView)
+                                        {
+                                            <button type="button" class="bdf-quick" [title]="'Write : ' + goodConditionText" (click)="fillNote('pdiRemarks')">
+                                                <i class="fas fa-wand-magic-sparkles"></i>
+                                                All good
+                                            </button>
+                                        }
+                                    </div>
                                     <textarea class="bdf-input bdf-area" rows="3" maxlength="1000" [value]="pdiRemarks" [disabled]="isView" (input)="onField('pdiRemarks', $event)"></textarea>
                                 </div>
                             </div>

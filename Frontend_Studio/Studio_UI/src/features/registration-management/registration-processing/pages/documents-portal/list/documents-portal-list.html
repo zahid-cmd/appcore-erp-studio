@@ -1,0 +1,687 @@
+<div class="app-list-page dp-list">
+
+    <app-page-header
+
+        title="Documents Portal"
+
+        subtitle="Documents for the customer and BRTA : Mushak 6.3, the company specimen letter, A-Challans and BRTA Form-17"
+
+        icon="fas fa-folder-open"
+
+        art="terms">
+
+        <div pageHeaderCenter>
+
+            <!-- By Chassis has its own chassis-number search -->
+            @if (selectedTab !== 'chassis')
+            {
+                <app-search-box
+
+                    [value]="searchText"
+
+                    placeholder="Search chassis, purchase, supplier, challan, letter..."
+
+                    (valueChange)="onSearch($event)">
+
+                </app-search-box>
+            }
+
+        </div>
+
+        <div pageHeaderRight>
+
+            <app-command-center
+
+                command1Text="Refresh"
+
+                command1Icon="fas fa-rotate-right"
+
+                (command1Click)="refresh()"
+
+                command2Text="Add Letter"
+
+                command2Icon="fas fa-file-signature"
+
+                command2Title="Add a new specimen letter : it becomes the Default for every chassis"
+
+                command2Permission="add"
+
+                [command2Visible]="selectedTab === 'letter'"
+
+                (command2Click)="openAddLetter()"
+
+                [command3Visible]="false"
+
+                rightCommandIcon="fas fa-clock-rotate-left"
+
+                rightCommandTitle="History : every tab's actions"
+
+                (rightCommandClick)="openHistory()">
+
+            </app-command-center>
+
+        </div>
+
+    </app-page-header>
+
+
+    <app-page-toolbar>
+
+        <app-control-tabs
+
+            pageToolbarLeft
+
+            [tabs]="tabs"
+
+            [selectedTab]="selectedTab"
+
+            (selectedTabChange)="onTabChange($event)">
+
+        </app-control-tabs>
+
+        <div
+
+            pageToolbarRight
+
+            class="dp-tools">
+
+            <!-- per brand (owner 2026-11-23) : every tab follows it -->
+            <app-search-dropdown
+
+                class="dp-brand"
+
+                placeholder="All brands"
+
+                [items]="brandItems"
+
+                labelField="label"
+
+                valueField="value"
+
+                [value]="$any(brandFilter)"
+
+                (valueChange)="onBrandChange($event)">
+
+            </app-search-dropdown>
+
+            <label class="dp-missing">
+
+                <input
+
+                    type="checkbox"
+
+                    [checked]="missingOnly"
+
+                    (change)="onMissingOnly($event)">
+
+                Missing only
+
+            </label>
+
+            <span class="dp-count">
+
+                <i class="fa-regular fa-file-lines"></i>
+
+                {{ totalRecords }} {{ selectedTab === 'chassis' ? 'chassis' : 'row' + (totalRecords === 1 ? '' : 's') }}
+
+            </span>
+
+        </div>
+
+    </app-page-toolbar>
+
+
+    @if (selectedTab !== 'chassis')
+    {
+        <app-page-canvas
+
+            [config]="canvasConfig">
+
+            <div canvasBody>
+
+                <app-list-table
+
+                    [columns]="columns"
+
+                    emptyArt="terms"
+
+                    [emptyTitle]="missingOnly ? 'Nothing missing' : 'No documents yet'"
+
+                    [emptySubtitle]="selectedTab === 'challan' ? 'Chassis paid on VAT Payment appear here' : selectedTab === 'letter' ? 'Add each brand\'s specimen letter with Add Letter' : selectedTab === 'our' ? 'Every saved Sales Invoice - MB prepares its Mushak 6.3 here' : 'Purchases - MB appear here'"
+
+                    [rows]="pagedRows"
+
+                    [serialOffset]="(currentPage - 1) * pageSize"
+
+                    [loading]="loading"
+
+                    [error]="loadFailed"
+
+                    [actions]="tableActions"
+
+                    [rowActions]="rowActions"
+
+                    (rowAction)="onRowAction($event)"
+
+                    (rowHover)="onRowHover($event)"
+
+                    (sortChange)="onSort($event)">
+
+                </app-list-table>
+
+            </div>
+
+            <app-pagination
+
+                canvasFooter
+
+                [totalRecords]="totalRecords"
+
+                [currentPage]="currentPage"
+
+                [pageSize]="pageSize"
+
+                (pageChange)="onPageChange($event)"
+
+                (pageSizeChange)="onPageSizeChange($event)">
+
+            </app-pagination>
+
+        </app-page-canvas>
+    }
+    @else
+    {
+        <div class="dp-split">
+
+            <section class="dp-pane dp-chassis">
+
+                <div class="dp-pane-head dp-pane-head-search">
+
+                    <div class="dp-pane-title">
+
+                        <i class="fas fa-motorcycle"></i>
+
+                        Sold Chassis
+
+                        @if (chassisTotal > chassisShown.length)
+                        {
+                            <span class="dp-pane-side">first {{ chassisShown.length }} of {{ chassisTotal }}</span>
+                        }
+
+                    </div>
+
+                    <label class="dp-csearch">
+
+                        <i class="fas fa-magnifying-glass"></i>
+
+                        <input
+
+                            type="text"
+
+                            placeholder="Chassis number..."
+
+                            autocomplete="off"
+
+                            [value]="chassisSearch"
+
+                            (input)="onChassisSearch($event)">
+
+                        @if (chassisSearch)
+                        {
+                            <button type="button" class="dp-csearch-x" title="Clear" aria-label="Clear" (click)="clearChassisSearch()">
+
+                                <i class="fas fa-xmark"></i>
+
+                            </button>
+                        }
+
+                    </label>
+
+                </div>
+
+                <div class="dp-chassis-list appcore-scrollbar">
+
+                    @for (c of chassisShown; track c.MotorBikeUnitId)
+                    {
+                        <button
+
+                            type="button"
+
+                            class="dp-chassis-item"
+
+                            [class.dp-chassis-on]="c.MotorBikeUnitId === selectedChassisId"
+
+                            (click)="selectChassis(c)">
+
+                            <span class="dp-chassis-no">{{ c.ChassisNo }}</span>
+
+                            <span
+
+                                class="dp-chassis-count"
+
+                                [class.dp-ok]="isComplete(c)"
+
+                                [class.dp-warn]="!isComplete(c)">
+
+                                {{ countText(c) }}
+
+                            </span>
+
+                            <span class="dp-chassis-sub"><b class="dp-brand-tag">{{ c.BrandName || 'No brand' }}</b> · {{ c.ModelName }} · {{ c.CustomerName }}</span>
+
+                        </button>
+                    }
+
+                    @if (!loading && chassisShown.length === 0)
+                    {
+                        <div class="dp-empty">{{ chassisSearch ? 'No sold chassis matches this number.' : missingOnly ? 'Every sold chassis has its documents.' : 'No sold chassis yet.' }}</div>
+                    }
+
+                </div>
+
+            </section>
+
+            <section class="dp-pane dp-docs">
+
+                @if (selectedChassis; as c)
+                {
+                    <div class="dp-docs-head">
+
+                        <div class="dp-docs-title">
+
+                            <div class="dp-docs-title-row">
+
+                                <strong>{{ c.ChassisNo }}</strong>
+
+                                <!-- click : change the CKD status (the same as on CKD Documents Status) -->
+                                <button type="button" class="dp-tag dp-tag-btn" [class.dp-tag-ok]="c.CkdStatus === 'Yes'" [class.dp-tag-warn]="c.CkdStatus !== 'Yes'" title="Click to change the CKD documents status" (click)="openCkd()">
+                                    <i class="fas" [class.fa-circle-check]="c.CkdStatus === 'Yes'" [class.fa-circle-exclamation]="c.CkdStatus !== 'Yes'"></i>
+                                    CKD Docs : {{ c.CkdStatus }}
+                                    <i class="fas fa-pen dp-tag-pen"></i>
+                                </button>
+
+                                @if (c.Locked)
+                                {
+                                    <span class="dp-tag dp-locked" title="Credit sale : the customer still has a due. The documents open once the due is collected."><i class="fas fa-lock"></i> Locked : sale due not collected</span>
+                                }
+
+                            </div>
+
+                            <span>
+
+                                {{ c.BrandName || 'No brand' }} · {{ c.ModelName }} · Engine {{ c.EngineNo || '-' }}
+
+                                @if (c.InvoiceNo)
+                                {
+                                    · {{ c.CustomerName }} · {{ c.InvoiceNo }}
+                                }
+
+                            </span>
+
+                        </div>
+
+                    </div>
+
+                    <div class="dp-cards">
+
+                        @for (d of chassisDocs; track d.Kind)
+                        {
+                            <div
+
+                                class="dp-card"
+
+                                [class.dp-card-ok]="d.Has"
+
+                                [class.dp-card-miss]="d.Needed && !d.Has">
+
+                                <div class="dp-card-head">
+
+                                    <i class="fa-regular fa-file-lines"></i>
+
+                                    {{ d.Title }}
+
+                                </div>
+
+                                <div class="dp-card-source">{{ d.Source }}</div>
+
+                                @if (d.Kind === 'our' && d.Has)
+                                {
+                                    <!-- printed by the system : the real A4 page, drawn small -->
+                                    <button
+
+                                        type="button"
+
+                                        class="dp-preview dp-our"
+
+                                        title="Open in the Print Viewer"
+
+                                        (click)="open(d.Kind, d.PublicId)">
+
+                                        @if (preview(d); as p)
+                                        {
+                                            @if (p.state === 'ok' && p.html)
+                                            {
+                                                <span class="dp-our-a4"><span class="dp-our-page" [innerHTML]="p.html"></span></span>
+                                            }
+                                            @else if (p.state === 'loading')
+                                            {
+                                                <span class="dp-preview-note"><i class="fas fa-circle-notch fa-spin"></i> Loading preview...</span>
+                                            }
+                                            @else
+                                            {
+                                                <span class="dp-preview-note"><i class="fa-regular fa-file"></i> No preview : open to view</span>
+                                            }
+                                        }
+
+                                    </button>
+                                }
+                                @else if (preview(d); as p)
+                                {
+                                    <button
+
+                                        type="button"
+
+                                        class="dp-preview"
+
+                                        title="Open in the Print Viewer"
+
+                                        (click)="open(d.Kind, d.PublicId)">
+
+                                        @if (p.state === 'ok')
+                                        {
+                                            <img [src]="p.src" [alt]="d.Title">
+
+                                            @if (p.pages > 1)
+                                            {
+                                                <span class="dp-preview-pages">{{ p.pages }} pages</span>
+                                            }
+                                        }
+                                        @else if (p.state === 'loading')
+                                        {
+                                            <span class="dp-preview-note"><i class="fas fa-circle-notch fa-spin"></i> Loading preview...</span>
+                                        }
+                                        @else
+                                        {
+                                            <span class="dp-preview-note"><i class="fa-regular fa-file"></i> No preview : open to view</span>
+                                        }
+
+                                    </button>
+                                }
+                                @else
+                                {
+                                    <div class="dp-card-state">
+
+                                        <i [class]="d.Has ? 'fa-regular fa-circle-check' : d.Needed ? 'fas fa-triangle-exclamation' : 'fa-regular fa-circle'"></i>
+
+                                        {{ d.State }}
+
+                                    </div>
+                                }
+
+                                <div class="dp-card-actions">
+
+                                    <button type="button" class="dp-mini" [disabled]="!d.Has || c.Locked" (click)="open(d.Kind, d.PublicId)">View</button>
+
+                                    <span class="dp-flex"></span>
+
+                                    <!-- By Chassis only fills a missing file : replacing is done
+                                         on the Specimen Letters / Supplier Mushak 6.3 / A-Challans tabs -->
+                                    @if (!d.Has && (d.CanUpload || d.Kind === 'letter'))
+                                    {
+                                        <button type="button" class="dp-mini dp-mini-blue" (click)="uploadDoc(d)">Upload</button>
+                                    }
+
+                                </div>
+
+                            </div>
+                        }
+
+                    </div>
+
+                    <div class="dp-docs-note">
+
+                        Complete = 4 / 4 : its brand's current specimen letter (old sales too), its purchase's supplier Mushak 6.3, our Mushak 6.3 (prepared when the sale is saved) and the A-Challan copy (one copy serves every chassis of the challan). A missing file can be uploaded here; to replace a file use the Specimen Letters, Supplier Mushak 6.3 or A-Challans tab.
+
+                    </div>
+                }
+                @else
+                {
+                    <div class="dp-empty">{{ loading ? 'Loading...' : 'Choose a chassis on the left.' }}</div>
+                }
+
+            </section>
+
+        </div>
+    }
+
+
+    <!-- Our 6.3 : who signs, when several Document Signing
+         Authorities exist and the user is not one -->
+    @if (signerPickOpen)
+    {
+        <div class="dp-signer-back" (click)="cancelSigner()"></div>
+
+        <div class="dp-signer" role="dialog" aria-modal="true" aria-labelledby="dp-signer-title">
+
+            <div class="dp-signer-head">
+
+                <i class="fas fa-file-signature"></i>
+
+                <div>
+
+                    <strong id="dp-signer-title">Signed by</strong>
+
+                    <span>The Document Signing Authority shown on the Mushak 6.3</span>
+
+                </div>
+
+            </div>
+
+            <label class="dp-field dp-signer-field">
+
+                <span>Authorised person</span>
+
+                <select (change)="onSignerPick($event)">
+
+                    @for (s of page.Signers; track s.UserProfileId)
+                    {
+                        <option [value]="s.UserProfileId" [selected]="s.UserProfileId === signerPickId">{{ s.Name }}{{ s.Designation ? ' · ' + s.Designation : '' }}</option>
+                    }
+
+                </select>
+
+            </label>
+
+            <div class="dp-signer-actions">
+
+                <button type="button" class="dp-btn dp-btn-light" (click)="cancelSigner()">Cancel</button>
+
+                <button type="button" class="dp-btn dp-btn-primary" (click)="confirmSigner()">
+
+                    <i class="fas fa-eye"></i>
+
+                    View Mushak 6.3
+
+                </button>
+
+            </div>
+
+        </div>
+    }
+
+
+    <app-summary-line
+
+        [items]="summaryItems"
+
+        noun="chassis"
+
+        art="terms"
+
+        note="Files are kept in the database : PDF, JPG or PNG up to 10 MB; a new upload replaces the old one">
+
+    </app-summary-line>
+
+
+    <!-- no hover card on By Chassis and BRTA Form-17 (one chassis per row) -->
+    @if (hoverCard && selectedTab !== 'chassis' && selectedTab !== 'form17')
+    {
+        <div
+
+            class="dp-hover"
+
+            [style.top.px]="hoverCard.top"
+
+            [style.left.px]="hoverCard.left">
+
+            <div class="dp-hover-head">
+
+                <i class="fas fa-motorcycle"></i>
+
+                <div>
+
+                    <strong>{{ hoverCard.title }}</strong>
+
+                    <span>{{ hoverCard.sub }}</span>
+
+                </div>
+
+            </div>
+
+            @for (line of hoverCard.lines; track $index)
+            {
+                <div class="dp-hover-line">{{ line }}</div>
+            }
+
+            @if (hoverCard.lines.length === 0)
+            {
+                <div class="dp-hover-empty">No chassis found for this row.</div>
+            }
+
+            @if (hoverCard.more > 0)
+            {
+                <div class="dp-hover-more">+ {{ hoverCard.more }} more (By Chassis tab shows all)</div>
+            }
+
+        </div>
+    }
+
+
+    <app-file-upload-dialog
+
+        [open]="uploadOpen"
+
+        [title]="uploadTitle"
+
+        [subtitle]="uploadSubtitle"
+
+        [current]="uploadCurrent"
+
+        [busy]="progress.busy"
+
+        [error]="uploadError || (letterMode ? letterIssue : '')"
+
+        [canSave]="!letterMode || !letterIssue"
+
+        (save)="onUpload($event)"
+
+        (closed)="closeUpload()">
+
+        <!-- always present, so the dialog's [fudExtra] slot finds it -->
+        <div fudExtra>
+
+        @if (letterMode)
+        {
+            <div class="dp-letter-fields">
+
+                <label class="dp-field">
+
+                    <span>Brand *</span>
+
+                    <select [value]="letterBrandId" [disabled]="progress.busy" (change)="onLetterBrand($event)">
+
+                        <option [value]="0" [selected]="letterBrandId === 0">Choose...</option>
+
+                        @for (b of page.Brands; track b.BrandId)
+                        {
+                            <option [value]="b.BrandId" [selected]="b.BrandId === letterBrandId">{{ b.BrandName }}</option>
+                        }
+
+                    </select>
+
+                </label>
+
+                <app-datepicker
+
+                    class="dp-field-date"
+
+                    label="Effective From"
+
+                    [required]="true"
+
+                    [value]="letterFromDate"
+
+                    [maxDate]="todayDate"
+
+                    [disabled]="progress.busy"
+
+                    (valueChange)="onLetterFrom($event)">
+
+                </app-datepicker>
+
+                <label class="dp-field">
+
+                    <span>Effective To</span>
+
+                    <input type="text" value="Open" disabled>
+
+                </label>
+
+                <label class="dp-field">
+
+                    <span>Status</span>
+
+                    <input type="text" value="Default" disabled>
+
+                </label>
+
+                <label class="dp-field dp-field-wide">
+
+                    <span>Remarks</span>
+
+                    <input type="text" maxlength="250" placeholder="Optional" [value]="letterRemarks" [disabled]="progress.busy" (input)="onLetterRemarks($event)">
+
+                </label>
+
+            </div>
+        }
+
+        </div>
+
+    </app-file-upload-dialog>
+
+    <!-- CKD documents of the selected chassis -->
+    <app-ckd-status-dialog
+        [open]="ckdOpen"
+        endpoint="registration-management/registration-processing/documents-portal/ckd"
+        [chassisNo]="selectedChassis?.ChassisNo ?? ''"
+        [bikeName]="selectedChassis?.ModelName ?? ''"
+        [current]="selectedChassis?.CkdStatus ?? 'No'"
+        (closed)="closeCkd()"
+        (saved)="onCkdSaved($event)">
+    </app-ckd-status-dialog>
+
+    <app-toast></app-toast>
+
+    <app-progress-dialog></app-progress-dialog>
+
+</div>
+
+
+<!-- History (command center, right) : every tab's actions -->
+<app-history-drawer
+    title="Documents Portal History"
+    [opened]="historyOpen"
+    [items]="historyItems"
+    (closed)="closeHistory()">
+</app-history-drawer>

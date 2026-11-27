@@ -145,7 +145,11 @@ export class CustomerFilesService
                                     Status:(text(r, 'Status') || 'Open') as CustomerFileStatus,
                                     Remarks:text(r, 'Remarks'),
                                     PendingTransferNo:text(r, 'PendingTransferNo'),
-                                    CkdStatus:text(r, 'CkdStatus') === 'Yes' ? 'Yes' : 'No'
+                                    CkdStatus:text(r, 'CkdStatus') === 'Yes' ? 'Yes' : 'No',
+                                    RegistrationCollection:text(r, 'RegistrationCollection'),
+                                    RegistrationAmount:num(r, 'RegistrationAmount'),
+                                    RegistrationCollected:num(r, 'RegistrationCollected'),
+                                    RegistrationDue:num(r, 'RegistrationDue')
                                 })),
                         Transfers:
                             list(x, 'Transfers').map(

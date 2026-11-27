@@ -73,6 +73,52 @@ export const bookingsPage =
                     m =>
                         m.BookingsList
                 )
+        },
+
+        // New Booking / Edit as full pages (2026-11-22) : the same
+        // component, shown as a form (bookingForm)
+        {
+            path:'add',
+
+            data:
+            {
+                breadcrumb:`Add ${title}`,
+
+                bookingType:type,
+
+                bookingForm:'add'
+            },
+
+            loadComponent:() =>
+                import(
+                    '../pages/bookings/list/bookings-list'
+                )
+                .then(
+                    m =>
+                        m.BookingsList
+                )
+        },
+
+        {
+            path:'edit/:id',
+
+            data:
+            {
+                breadcrumb:`Edit ${title}`,
+
+                bookingType:type,
+
+                bookingForm:'edit'
+            },
+
+            loadComponent:() =>
+                import(
+                    '../pages/bookings/list/bookings-list'
+                )
+                .then(
+                    m =>
+                        m.BookingsList
+                )
         }
     ]
 });

@@ -86,6 +86,15 @@ public class ColorManagementRepository : IColorManagementRepository
                         ColorName =
                             x.ColorName,
 
+                        FirstColorId =
+                            x.FirstColorId,
+
+                        SecondColorId =
+                            x.SecondColorId,
+
+                        ColorHex =
+                            x.ColorHex,
+
                         Remarks =
                             x.Remarks,
 
@@ -194,6 +203,26 @@ public class ColorManagementRepository : IColorManagementRepository
                         EF.Functions.ILike(x.ColorName, like) ||
                         EF.Functions.ILike(x.Remarks, like)
                 );
+        }
+
+        //-------------------------------------------------------
+        // Palette : single colours / two-colours (2026-11-21)
+        //-------------------------------------------------------
+
+        string palette =
+            (request.Palette ?? string.Empty)
+                .Trim()
+                .ToLowerInvariant();
+
+        if (palette == "single")
+        {
+            query =
+                query.Where(x => x.FirstColorId == null || x.SecondColorId == null);
+        }
+        else if (palette == "two")
+        {
+            query =
+                query.Where(x => x.FirstColorId != null && x.SecondColorId != null);
         }
 
         //-------------------------------------------------------
@@ -357,6 +386,236 @@ public class ColorManagementRepository : IColorManagementRepository
 
 
     //===========================================================
+    // Two-color (2026-11-21, owner's rules)
+    //
+    //   - a two-color is made of two DIFFERENT single colors
+    //   - its name is "<first> <second>", in the order picked
+    //   - the same pair exists once : Black Blue = Blue Black
+    //   - a single color cannot be typed as two colors
+    //     ("Black/Blue", "Blue-Black", "Black & Blue") when both
+    //     exist : the two-color entry is used for that
+    //===========================================================
+
+    private static bool IsPair(long? first, long? second)
+        => first is > 0 || second is > 0;
+
+    private static string Squeeze(string? value)
+        => string.Join(
+            " ",
+            (value ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries));
+
+    // "Black / Blue", "black-blue", "Black & Blue" -> black blue
+    private static string[] NameWords(string name)
+    {
+        string plain =
+            new string(
+                name.Select(c => char.IsLetterOrDigit(c) ? char.ToLowerInvariant(c) : ' ').ToArray());
+
+        return plain
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Where(w => w != "and")
+            .ToArray();
+    }
+
+    private async Task<bool> PartOfAnyAsync(long colorId)
+    {
+        return await _context
+            .Set<ColorManagementEntity>()
+            .AsNoTracking()
+            .AnyAsync(x => !x.IsDeleted && (x.FirstColorId == colorId || x.SecondColorId == colorId));
+    }
+
+    // The name to save. currentName = the saved name on an update
+    // (a name that is not changed is not checked again, so colors
+    // typed before this rule can still be edited).
+    // The shade as #RRGGBB (upper case); anything else = none
+    private static string CleanHex(string? value)
+    {
+        string hex =
+            (value ?? string.Empty).Trim().ToUpperInvariant();
+
+        return hex.Length == 7
+               && hex[0] == '#'
+               && hex.Skip(1).All(Uri.IsHexDigit)
+            ? hex
+            : string.Empty;
+    }
+
+    private async Task<string> ColorNameAsync
+    (
+        string? typedName,
+        long? firstId,
+        long? secondId,
+        long excludeId,
+        string? currentName
+    )
+    {
+        List<ColorManagementEntity> singles =
+            await _context
+                .Set<ColorManagementEntity>()
+                .AsNoTracking()
+                .Where(x => !x.IsDeleted && x.FirstColorId == null && x.SecondColorId == null && x.ColorManagementId != excludeId)
+                .ToListAsync();
+
+        //-------------------------------------------------------
+        // Two-color
+        //-------------------------------------------------------
+
+        if (IsPair(firstId, secondId))
+        {
+            if (firstId is not > 0 || secondId is not > 0)
+            {
+                throw new InvalidOperationException(
+                    "A two-color needs both colors : pick the first and the second color.");
+            }
+
+            if (firstId == secondId)
+            {
+                throw new InvalidOperationException(
+                    "The two colors must be different.");
+            }
+
+            ColorManagementEntity first =
+                singles.FirstOrDefault(x => x.ColorManagementId == firstId)
+                ?? throw new InvalidOperationException("The first color was not found among the single colors.");
+
+            ColorManagementEntity second =
+                singles.FirstOrDefault(x => x.ColorManagementId == secondId)
+                ?? throw new InvalidOperationException("The second color was not found among the single colors.");
+
+            ColorManagementEntity? same =
+                await _context
+                    .Set<ColorManagementEntity>()
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(
+                        x =>
+                            !x.IsDeleted
+                            && x.ColorManagementId != excludeId
+                            && ((x.FirstColorId == firstId && x.SecondColorId == secondId)
+                                || (x.FirstColorId == secondId && x.SecondColorId == firstId)));
+
+            if (same != null)
+            {
+                throw new InvalidOperationException(
+                    $"This color already exists as '{same.ColorName}' ({same.ColorCode}).");
+            }
+
+            return $"{first.ColorName} {second.ColorName}";
+        }
+
+        //-------------------------------------------------------
+        // Single color
+        //-------------------------------------------------------
+
+        string name =
+            Squeeze(typedName);
+
+        if (name.Length == 0)
+        {
+            throw new InvalidOperationException(
+                "Color name is required."
+            );
+        }
+
+        if (currentName != null && string.Equals(Squeeze(currentName), name, StringComparison.OrdinalIgnoreCase))
+        {
+            return name;
+        }
+
+        // typed as two colors that both exist ?
+        string[] words =
+            NameWords(name);
+
+        Dictionary<string, ColorManagementEntity> byWords =
+            new();
+
+        foreach (ColorManagementEntity single in singles)
+        {
+            byWords.TryAdd(string.Join(" ", NameWords(single.ColorName)), single);
+        }
+
+        for (int cut = 1; cut < words.Length; cut++)
+        {
+            string left =
+                string.Join(" ", words.Take(cut));
+
+            string right =
+                string.Join(" ", words.Skip(cut));
+
+            if (byWords.TryGetValue(left, out ColorManagementEntity? a)
+                && byWords.TryGetValue(right, out ColorManagementEntity? b)
+                && a.ColorManagementId != b.ColorManagementId)
+            {
+                throw new InvalidOperationException(
+                    $"'{name}' is two colors ({a.ColorName} and {b.ColorName}). Save it as a Two-color instead of typing the name.");
+            }
+        }
+
+        return name;
+    }
+
+    // A single color was renamed : its two-colors are named again
+    private async Task RenamePairsAsync
+    (
+        ColorManagementEntity changed,
+        long userId
+    )
+    {
+        List<ColorManagementEntity> pairs =
+            await _context
+                .Set<ColorManagementEntity>()
+                .Where(
+                    x =>
+                        !x.IsDeleted
+                        && (x.FirstColorId == changed.ColorManagementId || x.SecondColorId == changed.ColorManagementId))
+                .ToListAsync();
+
+        if (pairs.Count == 0)
+        {
+            return;
+        }
+
+        List<long> ids =
+            pairs.SelectMany(x => new[] { x.FirstColorId ?? 0, x.SecondColorId ?? 0 }).Distinct().ToList();
+
+        Dictionary<long, string> names =
+            await _context
+                .Set<ColorManagementEntity>()
+                .AsNoTracking()
+                .Where(x => ids.Contains(x.ColorManagementId))
+                .ToDictionaryAsync(x => x.ColorManagementId, x => x.ColorName);
+
+        names[changed.ColorManagementId] =
+            changed.ColorName;
+
+        foreach (ColorManagementEntity pair in pairs)
+        {
+            string first =
+                names.GetValueOrDefault(pair.FirstColorId ?? 0, string.Empty);
+
+            string second =
+                names.GetValueOrDefault(pair.SecondColorId ?? 0, string.Empty);
+
+            string newName =
+                Squeeze($"{first} {second}");
+
+            await EnsureUniqueAsync(
+                pair.ColorCode,
+                newName,
+                pair.ColorManagementId);
+
+            pair.ColorName =
+                newName;
+
+            pair.ModifiedBy =
+                userId;
+
+            pair.ModifiedDate =
+                DateTime.UtcNow;
+        }
+    }
+
+    //===========================================================
     // Duplicate Check (code / name, deleted rows ignored)
     //===========================================================
 
@@ -455,22 +714,15 @@ public class ColorManagementRepository : IColorManagementRepository
         }
 
 
+        // a single color : the typed name. a two-color : built
+        // from its two colors
         string colorName =
-            dto.ColorName?.Trim()
-            ??
-            string.Empty;
-
-
-        if
-        (
-            string.IsNullOrWhiteSpace(colorName)
-        )
-        {
-            throw new InvalidOperationException(
-                "Color name is required."
-            );
-        }
-
+            await ColorNameAsync(
+                dto.ColorName,
+                dto.FirstColorId,
+                dto.SecondColorId,
+                0,
+                null);
 
         await EnsureUniqueAsync(
             colorManagementCode,
@@ -488,6 +740,15 @@ public class ColorManagementRepository : IColorManagementRepository
 
                 ColorName =
                     colorName,
+
+                FirstColorId =
+                    IsPair(dto.FirstColorId, dto.SecondColorId) ? dto.FirstColorId : null,
+
+                SecondColorId =
+                    IsPair(dto.FirstColorId, dto.SecondColorId) ? dto.SecondColorId : null,
+
+                ColorHex =
+                    IsPair(dto.FirstColorId, dto.SecondColorId) ? string.Empty : CleanHex(dto.ColorHex),
 
                 Remarks =
                     dto.Remarks?.Trim()
@@ -610,22 +871,23 @@ public class ColorManagementRepository : IColorManagementRepository
                 ? entity.ColorCode
                 : dto.ColorCode.Trim();
 
-        string colorName =
-            dto.ColorName?.Trim()
-            ??
-            string.Empty;
+        bool pair =
+            IsPair(dto.FirstColorId, dto.SecondColorId);
 
-
-        if
-        (
-            string.IsNullOrWhiteSpace(colorName)
-        )
+        // a single color that two-colors are made of stays single
+        if (pair && await PartOfAnyAsync(entity.ColorManagementId))
         {
             throw new InvalidOperationException(
-                "Color name is required."
-            );
+                $"'{entity.ColorName}' is used in two-color colors, so it must stay a single color.");
         }
 
+        string colorName =
+            await ColorNameAsync(
+                dto.ColorName,
+                dto.FirstColorId,
+                dto.SecondColorId,
+                entity.ColorManagementId,
+                entity.ColorName);
 
         await EnsureUniqueAsync(
             colorCode,
@@ -633,12 +895,31 @@ public class ColorManagementRepository : IColorManagementRepository
             entity.ColorManagementId
         );
 
+        bool renamed =
+            !string.Equals(entity.ColorName, colorName, StringComparison.Ordinal);
 
         entity.ColorCode =
             colorCode;
 
         entity.ColorName =
             colorName;
+
+        entity.FirstColorId =
+            pair ? dto.FirstColorId : null;
+
+        entity.SecondColorId =
+            pair ? dto.SecondColorId : null;
+
+        entity.ColorHex =
+            pair ? string.Empty : CleanHex(dto.ColorHex);
+
+        // the two-colors made of this color follow its new name
+        if (renamed && !pair)
+        {
+            await RenamePairsAsync(
+                entity,
+                userId);
+        }
 
         entity.Remarks =
             dto.Remarks?.Trim()
@@ -747,6 +1028,21 @@ public class ColorManagementRepository : IColorManagementRepository
             );
         }
 
+
+        // a color that two-colors are made of cannot go
+        string? usedIn =
+            await _context
+                .Set<ColorManagementEntity>()
+                .AsNoTracking()
+                .Where(x => !x.IsDeleted && (x.FirstColorId == id || x.SecondColorId == id))
+                .Select(x => x.ColorName)
+                .FirstOrDefaultAsync();
+
+        if (usedIn != null)
+        {
+            throw new InvalidOperationException(
+                $"'{entity.ColorName}' cannot be deleted : the two-color '{usedIn}' is made of it.");
+        }
 
         //===========================================================
         // Soft Delete ColorManagement

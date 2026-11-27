@@ -291,6 +291,9 @@ export interface CreateBooking
         string;
     Debits:
         VoucherDebitLine[];
+    // MB : the customer's other open bookings take this model too
+    SyncModel?:
+        boolean;
 }
 
 export interface UpdateBooking

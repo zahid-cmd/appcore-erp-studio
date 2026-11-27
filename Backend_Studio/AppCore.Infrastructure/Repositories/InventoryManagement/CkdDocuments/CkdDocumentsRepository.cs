@@ -330,6 +330,65 @@ public class CkdDocumentsRepository
     // Change
     //===========================================================
 
+    // By chassis (Customer Files, Registration Profiles) : the
+    // bike record when the chassis has one, else its opening
+    // customer file
+    public async Task
+        SetChassisStatusAsync
+        (
+            string chassisNo,
+            SetCkdStatusDto dto,
+            long userId,
+            string userName
+        )
+    {
+        string chassis = (chassisNo ?? string.Empty).Trim().ToUpperInvariant();
+
+        if (chassis.Length == 0)
+        {
+            throw new InvalidOperationException("Chassis No is required.");
+        }
+
+        // (the year of manufacture is not changed from these pages)
+        SetCkdStatusDto change =
+            new()
+            {
+                CkdStatus = dto?.CkdStatus ?? string.Empty,
+                Remarks = dto?.Remarks ?? string.Empty,
+                ManufactureYear = null
+            };
+
+        long unitId =
+            await _context.Set<MotorBikeUnits>()
+                .AsNoTracking()
+                .Where(x => !x.IsDeleted && x.Status != UnitPending && x.ChassisNo.ToUpper() == chassis)
+                .OrderByDescending(x => x.MotorBikeUnitId)
+                .Select(x => x.MotorBikeUnitId)
+                .FirstOrDefaultAsync();
+
+        if (unitId > 0)
+        {
+            await SetUnitStatusAsync(unitId, change, userId, userName);
+            return;
+        }
+
+        Guid filePublicId =
+            await _context.Set<CustomerFiles>()
+                .AsNoTracking()
+                .Where(x => !x.IsDeleted && x.ChassisNo.ToUpper() == chassis)
+                .OrderByDescending(x => x.CustomerFileId)
+                .Select(x => x.PublicId)
+                .FirstOrDefaultAsync();
+
+        if (filePublicId == Guid.Empty)
+        {
+            throw new KeyNotFoundException($"Chassis {chassisNo} : no bike record and no customer file.");
+        }
+
+        await SetFileStatusAsync(filePublicId, change, userId, userName);
+    }
+
+
     public async Task
         SetUnitStatusAsync
         (

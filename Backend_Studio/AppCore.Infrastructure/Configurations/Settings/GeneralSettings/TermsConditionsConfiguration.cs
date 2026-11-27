@@ -23,8 +23,24 @@ namespace AppCore.Infrastructure.Configurations.Settings.GeneralSettings;
 
 public class TermsConditionsConfiguration
     : IEntityTypeConfiguration<TermsConditionSets>,
-      IEntityTypeConfiguration<TermsConditionLines>
+      IEntityTypeConfiguration<TermsConditionLines>,
+      IEntityTypeConfiguration<DocumentTerms>
 {
+    // The terms a document keeps (TermsConditions_DocumentTerms.sql)
+    public void Configure(EntityTypeBuilder<DocumentTerms> builder)
+    {
+        builder.ToTable("DocumentTerms");
+        builder.HasKey(x => x.DocumentTermsId);
+        builder.Property(x => x.DocumentTermsId).ValueGeneratedOnAdd();
+        builder.Property(x => x.OperationCode).IsRequired().HasMaxLength(10);
+        builder.Property(x => x.SetCode).IsRequired().HasMaxLength(20);
+        builder.Property(x => x.SetTitle).IsRequired().HasMaxLength(150);
+        builder.Property(x => x.PrintLanguage).IsRequired().HasMaxLength(2);
+        builder.Property(x => x.LinesJson).IsRequired();
+        builder.Property(x => x.CreatedBy).IsRequired();
+        builder.Property(x => x.CreatedDate).IsRequired();
+        builder.HasIndex(x => new { x.OperationCode, x.DocumentPublicId }).IsUnique().HasDatabaseName("UX_DocumentTerms_Document");
+    }
     public void Configure(EntityTypeBuilder<TermsConditionSets> builder)
     {
         builder.ToTable("TermsConditionSets");
@@ -37,6 +53,7 @@ public class TermsConditionsConfiguration
         builder.Property(x => x.Title).IsRequired().HasMaxLength(150);
         builder.Property(x => x.OperationCode).IsRequired().HasMaxLength(10);
         builder.Property(x => x.IsDefault).IsRequired();
+        builder.Property(x => x.PrintLanguage).IsRequired().HasMaxLength(2);
         builder.Property(x => x.Note).IsRequired().HasMaxLength(500);
         builder.Property(x => x.IsActive).IsRequired();
         builder.Property(x => x.IsDeleted).IsRequired();

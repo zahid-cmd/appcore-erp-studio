@@ -1,0 +1,392 @@
+<div class="app-list-page dprn-page">
+
+    <app-page-header
+
+        title="Document Printing"
+
+        subtitle="One row per chassis per invoice : the whole document set prints with one command"
+
+        icon="fas fa-print"
+
+        art="terms">
+
+        <div pageHeaderCenter>
+
+            <app-search-box
+
+                [value]="searchText"
+
+                placeholder="Search chassis, invoice, customer, registration..."
+
+                (valueChange)="onSearch($event)">
+
+            </app-search-box>
+
+        </div>
+
+        <div pageHeaderRight>
+
+            <app-command-center
+
+                command1Text="Refresh"
+
+                command1Icon="fas fa-rotate-right"
+
+                (command1Click)="refresh()"
+
+                command2Text="Configure Set"
+
+                command2Icon="fas fa-list-check"
+
+                command2Title="Choose the documents, copies and order of the set"
+
+                (command2Click)="openConfig()"
+
+                [command3Visible]="false"
+
+                rightCommandIcon="fas fa-clock-rotate-left"
+
+                rightCommandTitle="History : who printed which set"
+
+                (rightCommandClick)="openHistory()">
+
+            </app-command-center>
+
+        </div>
+
+    </app-page-header>
+
+
+    <app-page-toolbar>
+
+        <app-control-tabs
+
+            pageToolbarLeft
+
+            [tabs]="tabs"
+
+            [selectedTab]="selectedTab"
+
+            (selectedTabChange)="onTabChange($event)">
+
+        </app-control-tabs>
+
+        <div
+
+            pageToolbarRight
+
+            class="dprn-tools">
+
+            <app-search-dropdown
+
+                class="dprn-brand"
+
+                placeholder="All brands"
+
+                [items]="brandItems"
+
+                labelField="label"
+
+                valueField="value"
+
+                [value]="$any(brandFilter)"
+
+                (valueChange)="onBrandChange($event)">
+
+            </app-search-dropdown>
+
+            <span class="dprn-count"><i class="fas fa-motorcycle"></i> {{ shown.length }} chassis</span>
+
+        </div>
+
+    </app-page-toolbar>
+
+
+    <div class="dprn-split">
+
+        <section class="dprn-pane dprn-list">
+
+            @if (loading)
+            {
+                <div class="dprn-empty"><i class="fas fa-circle-notch fa-spin"></i> Loading...</div>
+            }
+            @else if (loadFailed)
+            {
+                <div class="dprn-empty">The documents could not be loaded. <button type="button" class="dprn-link" (click)="refresh()">Try again</button></div>
+            }
+            @else if (shown.length === 0)
+            {
+                <div class="dprn-empty">{{ searchText ? 'No chassis matches the search.' : selectedTab === 'ready' ? 'No chassis is ready to print.' : 'No chassis here.' }}</div>
+            }
+            @else
+            {
+                <div class="dprn-table-box">
+
+                    <table class="dprn-table">
+
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Chassis / Invoice</th>
+                                <th>Customer</th>
+                                <th>Registration</th>
+                                <th class="c">Documents</th>
+                                <th class="c">Status</th>
+                                <th class="c">Action</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            @for (r of shown; track r.chassis.MotorBikeUnitId; let i = $index)
+                            {
+                                <tr [class.on]="r.chassis.MotorBikeUnitId === selectedId" (click)="select(r)">
+                                    <td>{{ i + 1 }}</td>
+                                    <td>
+                                        <div class="dprn-mono">{{ r.chassis.ChassisNo }}</div>
+                                        <div class="dprn-sub">{{ r.chassis.InvoiceNo }} · {{ r.chassis.ModelName }}</div>
+                                    </td>
+                                    <td>
+                                        <div>{{ r.chassis.CustomerName }}</div>
+                                        <div class="dprn-sub">{{ r.chassis.BrandName }}</div>
+                                    </td>
+                                    <td>
+                                        @if (r.chassis.RegistrationProfileNo)
+                                        {
+                                            <div>{{ r.chassis.RegistrationProfileNo }}</div>
+                                            <div class="dprn-sub">{{ r.chassis.RegistrationStatus }}</div>
+                                        }
+                                        @else
+                                        {
+                                            <div class="dprn-sub">Customer registers</div>
+                                        }
+                                    </td>
+                                    <td class="c">
+                                        <b [class.ok]="r.ready" [class.warn]="!r.ready">{{ set.length - (r.missing.length - (r.chassis.Locked ? 1 : 0) - (r.chassis.CkdStatus !== 'Yes' ? 1 : 0)) }} / {{ set.length }}</b>
+                                    </td>
+                                    <td class="c">
+                                        @if (r.chassis.Locked)
+                                        {
+                                            <span class="dprn-pill bad">Locked : sale due</span>
+                                        }
+                                        @else if (!r.ready)
+                                        {
+                                            <span class="dprn-pill warn" [title]="r.missing.join(' · ')">{{ r.missing.length }} missing</span>
+                                        }
+                                        @else if (r.chassis.PrintCount > 0)
+                                        {
+                                            <span class="dprn-pill info" [title]="'Last : ' + r.chassis.LastPrinted">Printed x{{ r.chassis.PrintCount }}</span>
+                                        }
+                                        @else
+                                        {
+                                            <span class="dprn-pill ok">Ready</span>
+                                        }
+                                    </td>
+                                    <td class="c">
+                                        <button type="button" class="dprn-btn" [class.primary]="r.ready && r.chassis.PrintCount === 0" [disabled]="!r.ready || !canPrint || busy" (click)="$event.stopPropagation(); printAll(r)">
+                                            {{ r.chassis.PrintCount > 0 ? 'Print again' : 'Print all' }}
+                                        </button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+
+                    </table>
+
+                </div>
+            }
+
+        </section>
+
+        <section class="dprn-pane dprn-panel">
+
+            @if (selected; as r)
+            {
+                <div class="dprn-head">
+
+                    <div class="dprn-head-row">
+                        <strong class="dprn-mono">{{ r.chassis.ChassisNo }}</strong>
+                        <span class="dprn-tag" [class.ok]="r.chassis.CkdStatus === 'Yes'" [class.warn]="r.chassis.CkdStatus !== 'Yes'">CKD Docs : {{ r.chassis.CkdStatus }}</span>
+                        <span class="dprn-tag info">{{ r.chassis.RegistrationProfileNo ? 'Registration file' : 'Customer registers' }}</span>
+                        @if (r.chassis.Locked)
+                        {
+                            <span class="dprn-tag bad"><i class="fas fa-lock"></i> Locked</span>
+                        }
+                    </div>
+
+                    <div class="dprn-sub">{{ r.chassis.CustomerName }} · {{ r.chassis.InvoiceNo }} · {{ r.chassis.ModelName }}</div>
+
+                    @if (r.chassis.PrintCount > 0)
+                    {
+                        <div class="dprn-sub">Printed {{ r.chassis.PrintCount }} time(s) · last {{ r.chassis.LastPrinted }}</div>
+                    }
+
+                </div>
+
+                <div class="dprn-cap">THE SET · PRINT ORDER</div>
+
+                <ol class="dprn-set">
+                    @for (line of setLines(r.chassis); track line.key; let i = $index)
+                    {
+                        <li [class.off]="!line.ticked" [class.lack]="line.ticked && !line.has">
+                            <span class="dprn-dot">
+                                @if (!line.ticked) { <i class="fas fa-minus"></i> }
+                                @else if (line.has) { {{ i + 1 }} }
+                                @else { <i class="fas fa-xmark"></i> }
+                            </span>
+                            <span class="dprn-set-t">
+                                {{ line.title }}
+                                @if (line.ticked && line.note) { <small>{{ line.note }}</small> }
+                                @if (!line.ticked) { <small>not in the set</small> }
+                            </span>
+                            @if (line.fill) { <span class="dprn-fill">{{ line.fill }}</span> }
+                            @if (line.ticked && line.copies > 1) { <span class="dprn-copies">x{{ line.copies }}</span> }
+                        </li>
+                    }
+                </ol>
+
+                @if (r.chassis.CkdStatus !== 'Yes' && !r.chassis.Locked)
+                {
+                    <div class="dprn-note warn">CKD documents are not in hand (CKD Docs : No). Set it on CKD Documents Status first.</div>
+                }
+
+                <div class="dprn-foot">
+                    <span>{{ set.length }} document(s) · one print job in the Print Viewer · logged in History</span>
+                    <button type="button" class="dprn-btn" (click)="openConfig()">Configure set</button>
+                    <button type="button" class="dprn-btn primary" [disabled]="!r.ready || !canPrint || busy" [title]="!canPrint ? 'You do not have the Print permission' : ''" (click)="printAll(r)">
+                        <i class="fas fa-print"></i> {{ r.chassis.PrintCount > 0 ? 'Print again' : 'Print all' }}
+                    </button>
+                </div>
+            }
+            @else
+            {
+                <div class="dprn-empty">Pick a chassis on the left.</div>
+            }
+
+        </section>
+
+    </div>
+
+
+    <app-summary-line
+
+        [items]="summaryItems"
+
+        noun="chassis"
+
+        art="terms"
+
+        note="Print all needs every ticked document, CKD Yes and no sale due; a reprint needs a reason">
+
+    </app-summary-line>
+
+
+    <!-- Configure the set -->
+    @if (configOpen)
+    {
+        <div class="dprn-back" (click)="closeConfig()"></div>
+
+        <div class="dprn-dialog" role="dialog" aria-modal="true" aria-labelledby="dprn-config-title">
+
+            <div class="dprn-dialog-head">
+                <div>
+                    <strong id="dprn-config-title">Configure the set{{ selected ? ' · ' + selected.chassis.ChassisNo : '' }}</strong>
+                    <span>Tick, order and set copies; Print all sends this set as one job</span>
+                </div>
+                <button type="button" class="dprn-x" aria-label="Close" (click)="closeConfig()">×</button>
+            </div>
+
+            <div class="dprn-dialog-body">
+
+                <div class="dprn-cfg dprn-cfg-head"><span></span><span>Document</span><span class="c">Copies</span><span class="c">Order</span></div>
+
+                @for (line of configLines; track line.key; let i = $index)
+                {
+                    <div class="dprn-cfg" [class.off]="!line.ticked">
+                        <input type="checkbox" [checked]="line.ticked" (change)="toggleLine(i)" [attr.aria-label]="line.title">
+                        <span>{{ line.title }}</span>
+                        <select [value]="line.copies" (change)="setCopies(i, $event)" [disabled]="!line.ticked" [attr.aria-label]="'Copies of ' + line.title">
+                            <option [value]="1">1</option>
+                            <option [value]="2">2</option>
+                            <option [value]="3">3</option>
+                        </select>
+                        <span class="dprn-order">
+                            <button type="button" aria-label="Move up" [disabled]="i === 0" (click)="move(i, -1)"><i class="fas fa-arrow-up"></i></button>
+                            <button type="button" aria-label="Move down" [disabled]="i === configLines.length - 1" (click)="move(i, 1)"><i class="fas fa-arrow-down"></i></button>
+                        </span>
+                    </div>
+                }
+
+                <label class="dprn-remember"><input type="checkbox" [checked]="rememberSet" (change)="rememberSet = !rememberSet"> Remember this set as my default</label>
+
+            </div>
+
+            <div class="dprn-dialog-foot">
+                <span>{{ configCount }} document(s) ticked · only ticked documents must be complete</span>
+                <button type="button" class="dprn-btn" (click)="resetConfig()">Standard set</button>
+                <button type="button" class="dprn-btn" (click)="closeConfig()">Cancel</button>
+                <button type="button" class="dprn-btn primary" [disabled]="busy" (click)="applyConfig()">{{ printAfterConfig ? 'Print all' : 'Save' }}</button>
+            </div>
+
+        </div>
+    }
+
+
+    <!-- Print again : a reason first -->
+    @if (reasonOpen)
+    {
+    @if (selected; as r)
+    {
+        <div class="dprn-back" (click)="closeReason()"></div>
+
+        <div class="dprn-dialog dprn-reason" role="dialog" aria-modal="true" aria-labelledby="dprn-reason-title">
+
+            <div class="dprn-dialog-head warm">
+                <div>
+                    <strong id="dprn-reason-title">Print again · {{ r.chassis.ChassisNo }}</strong>
+                    <span>Printed {{ r.chassis.PrintCount }} time(s) · last {{ r.chassis.LastPrinted }}</span>
+                </div>
+                <button type="button" class="dprn-x" aria-label="Close" (click)="closeReason()">×</button>
+            </div>
+
+            <div class="dprn-dialog-body">
+
+                <label class="dprn-field">
+                    <span>Reason *</span>
+                    <select (change)="onReason($event)">
+                        @for (x of reasons; track x)
+                        {
+                            <option [value]="x" [selected]="x === reason">{{ x }}</option>
+                        }
+                    </select>
+                </label>
+
+                <label class="dprn-field">
+                    <span>Remarks *</span>
+                    <textarea rows="3" placeholder="What happened (kept in History)" [value]="remarks" (input)="onRemarks($event)"></textarea>
+                </label>
+
+                <div class="dprn-note warn">The reprint is logged with your name, the reason and the time. The set uses the configuration you choose next.</div>
+
+            </div>
+
+            <div class="dprn-dialog-foot">
+                <span></span>
+                <button type="button" class="dprn-btn" (click)="closeReason()">Cancel</button>
+                <button type="button" class="dprn-btn primary" (click)="continueReprint()">Continue to set</button>
+            </div>
+
+        </div>
+    }
+    }
+
+
+    <app-history-drawer
+        title="Document Printing History"
+        [opened]="historyOpen"
+        [items]="historyItems"
+        (closed)="closeHistory()">
+    </app-history-drawer>
+
+    <app-toast></app-toast>
+
+</div>

@@ -956,14 +956,27 @@ implements OnInit, OnDestroy
                 0
             );
 
+        // A Parts & Accessories brand is never offered for a Motor
+        // Bikes category (2026-11-21, Brand Management tabs)
+        const forBikes =
+            (this.entity.CategoryType ?? '').trim().toLowerCase() === 'motor bikes';
+
         this.brandItems =
             this.brands
                 .filter(
                     brand =>
-                        brand.Status
-                        ||
-                        Number(brand.BrandManagementId) ===
-                        currentId
+                        (
+                            brand.Status
+                            ||
+                            Number(brand.BrandManagementId) ===
+                            currentId
+                        )
+                        &&
+                        (
+                            !forBikes
+                            ||
+                            brand.BrandKind !== 'PartsAccessories'
+                        )
                 )
                 .map(
                     brand =>
@@ -1012,6 +1025,25 @@ implements OnInit, OnDestroy
 
         // New category : code switches instantly (MB / SP / AC)
         this.applyTypeCode();
+
+        // Motor Bikes : a Parts & Accessories brand is not offered,
+        // and one that was picked before the type is taken away
+        if
+        (
+            (this.entity.CategoryType ?? '').trim().toLowerCase() === 'motor bikes'
+            &&
+            this.brands.some(
+                brand =>
+                    Number(brand.BrandManagementId) === Number(this.entity.BrandManagementId ?? 0)
+                    &&
+                    brand.BrandKind === 'PartsAccessories')
+        )
+        {
+            this.entity.BrandManagementId =
+                null as any;
+        }
+
+        this.buildBrandItems();
 
         this.onNameSourceChange();
     }
@@ -2125,8 +2157,8 @@ model
 
         const listRoute =
         [
-            '/inventory-management',
-            'product-setup',
+            '/settings',
+            'product-settings',
             'product-category',
             'list'
         ];

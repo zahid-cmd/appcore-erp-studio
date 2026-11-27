@@ -1,0 +1,711 @@
+<div class="app-list-page">
+
+    <!-- =====================================================
+         The money rows (Collect / Pay BRTA / Refund) : mode,
+         account, amount, Add; the rows with the Payment Desk
+    ====================================================== -->
+
+    <ng-template #deskBlock>
+
+        <div class="hp-mode">
+
+            <app-dropdown
+                label="Mode"
+                [items]="modeItems"
+                [value]="deskMode"
+                (valueChange)="onDeskMode($event)">
+            </app-dropdown>
+
+            <app-search-dropdown
+                [label]="moneyKind === 'collect' ? 'Received In' : 'Paid From'"
+                placeholder="Select account"
+                [items]="ledgerItems"
+                labelField="label"
+                valueField="value"
+                [value]="deskLedgerCode"
+                (valueChange)="onDeskLedger($event)">
+            </app-search-dropdown>
+
+            <app-textbox
+                label="Amount (Tk)"
+                placeholder="0.00"
+                [value]="deskAmountText"
+                inputMode="decimal"
+                [maxLength]="15"
+                (valueChange)="onDeskAmount($event)">
+            </app-textbox>
+
+            <button
+                type="button"
+                class="hp-add"
+                [disabled]="deskRemaining <= 0"
+                (click)="addDeskRow()">
+                <i class="fas fa-plus"></i>
+                Add
+            </button>
+
+        </div>
+
+        @if (deskRows.length === 0)
+        {
+            <div class="pfx-empty">Add how the money moves : cash, bank or MFS (Tk {{ money(moneyAmount) }}). Several modes can share one entry.</div>
+        }
+        @else
+        {
+            <table class="pfx-table">
+
+                <thead>
+                    <tr>
+                        <th class="pfx-no">#</th>
+                        <th>Mode</th>
+                        <th>Account</th>
+                        <th class="pfx-num">Amount</th>
+                        <th>Details</th>
+                        <th class="pfx-no"></th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    @for (row of deskRows; track $index; let i = $index)
+                    {
+                        <tr>
+                            <td class="pfx-no">{{ i + 1 }}</td>
+                            <td>{{ row.Mode }}</td>
+                            <td>{{ row.LedgerName }}</td>
+                            <td class="pfx-num">{{ money(row.Amount) }}</td>
+                            <td>
+                                <span
+                                    class="hp-state"
+                                    [class.hp-ok]="rowState(row) === 'Ready' || rowState(row) === 'Verified'">{{ rowState(row) }}</span>
+
+                                @if (needsDesk(row))
+                                {
+                                    <button
+                                        type="button"
+                                        class="hp-link hp-gap"
+                                        (click)="openDesk()">Open the Payment Desk</button>
+                                }
+                            </td>
+                            <td class="pfx-no">
+                                <button
+                                    type="button"
+                                    class="hp-x"
+                                    title="Remove this mode"
+                                    (click)="removeDeskRow(i)">
+                                    <i class="fas fa-xmark"></i>
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+
+                <tfoot>
+                    <tr>
+                        <td colspan="3">Total</td>
+                        <td class="pfx-num">{{ money(deskTotal) }}</td>
+                        <td colspan="2">{{ deskRemaining > 0 ? 'Left : Tk ' + money(deskRemaining) : '' }}</td>
+                    </tr>
+                </tfoot>
+
+            </table>
+        }
+
+    </ng-template>
+
+    <!-- =====================================================
+         The documents checklist (add form; view while Collected)
+    ====================================================== -->
+
+    <ng-template #docsBlock let-locked="locked">
+
+        <div class="otr-docs-head">
+            <span class="otr-docs-title">Documents in hand</span>
+            <span class="otr-docs-count" [class.otr-docs-ok]="docsDone === documents.length">{{ docsDone }} / {{ documents.length }}</span>
+            <span class="otr-docs-note">BRTA is paid once every document is ticked.</span>
+        </div>
+
+        <div class="otr-docs">
+            @for (d of documents; track d.Key)
+            {
+                <label
+                    class="otr-doc"
+                    [class.otr-doc-on]="isTicked(d.Key)"
+                    [class.otr-doc-locked]="locked"
+                    [title]="d.Name">
+                    <input
+                        type="checkbox"
+                        [checked]="isTicked(d.Key)"
+                        [disabled]="locked"
+                        (change)="toggleDoc(d.Key)">
+                    <span>{{ d.Name }}</span>
+                </label>
+            }
+        </div>
+
+    </ng-template>
+
+    @if (mode === 'list')
+    {
+        <!-- =====================================================
+             THE LIST
+        ====================================================== -->
+
+        <app-page-header
+            [title]="title"
+            [subtitle]="subtitle"
+            [icon]="icon">
+
+            <div pageHeaderCenter>
+                <app-search-box
+                    [value]="searchText"
+                    placeholder="Search transfer no, owner, phone, reg no, chassis..."
+                    (valueChange)="onSearch($event)">
+                </app-search-box>
+            </div>
+
+            <div pageHeaderRight>
+                <app-command-center
+                    command1Text="New Transfer"
+                    command1Icon="fas fa-plus"
+                    command1Permission="add"
+                    (command1Click)="add()"
+                    command2Text="Refresh"
+                    command2Icon="fas fa-rotate-right"
+                    (command2Click)="loadPage()">
+                </app-command-center>
+            </div>
+
+        </app-page-header>
+
+        <app-page-toolbar>
+
+            <app-control-tabs
+                pageToolbarLeft
+                [tabs]="tabs"
+                [selectedTab]="selectedTab"
+                (selectedTabChange)="onTab($event)">
+            </app-control-tabs>
+
+        </app-page-toolbar>
+
+        <app-page-canvas
+            [config]="listConfig">
+
+            <div canvasBody>
+                <app-list-table
+                    [columns]="columns"
+                    [rows]="rows"
+                    [serialOffset]="(currentPage - 1) * pageSize"
+                    [loading]="loading"
+                    [error]="loadFailed"
+                    [actions]="actions"
+                    [rowActions]="rowActions"
+                    (rowAction)="onRowAction($event)"
+                    (sortChange)="onSort($event)">
+                </app-list-table>
+            </div>
+
+            <app-pagination
+                canvasFooter
+                [totalRecords]="totalRecords"
+                [currentPage]="currentPage"
+                [pageSize]="pageSize"
+                (pageChange)="onPageChange($event)"
+                (pageSizeChange)="onPageSizeChange($event)">
+            </app-pagination>
+
+        </app-page-canvas>
+
+        <div class="pay-summary">
+            @for (item of summaryItems; track item.label)
+            {
+                <span class="pay-summary-item">
+                    <span class="pay-summary-label">{{ item.label }}</span>
+                    <b class="pay-summary-value">{{ item.value }}</b>
+                </span>
+            }
+            <span class="pay-summary-note">{{ typeNote }}</span>
+        </div>
+    }
+    @else if (mode === 'add')
+    {
+        <!-- =====================================================
+             NEW TRANSFER : collect the money (Receipt Voucher)
+        ====================================================== -->
+
+        <app-page-header
+            title="Ownership Transfers : New"
+            subtitle="Collect from the new owner now; BRTA is paid once the documents are complete"
+            [icon]="icon">
+
+            <div pageHeaderRight>
+                <app-command-center
+                    [command1Text]="'Collect Tk ' + money(addTotal)"
+                    command1Icon="fas fa-floppy-disk"
+                    command1Permission="add"
+                    (command1Click)="onCollect()"
+                    command2Text="Back"
+                    command2Icon="fas fa-arrow-left"
+                    command2Title="Back to the list"
+                    (command2Click)="goToList()">
+                </app-command-center>
+            </div>
+
+        </app-page-header>
+
+        <app-page-canvas
+            [config]="formConfig">
+
+            <div
+                canvasBody
+                class="hp-split rgf-wide otr-fit appcore-scrollbar">
+
+                <section class="pf-card rgf-card otr-add">
+
+                    <header class="pf-card-head">
+                        <i class="fas fa-right-left"></i>
+                        <span>Bike &amp; new owner</span>
+                    </header>
+
+                    <app-search-dropdown
+                        label="Bike"
+                        placeholder="Search reg no, owner, chassis"
+                        [items]="bikeItems"
+                        labelField="label"
+                        valueField="value"
+                        [value]="bikeId"
+                        [required]="true"
+                        (valueChange)="onBike($event)">
+                    </app-search-dropdown>
+
+                    <div class="otr-grid">
+                        <app-search-dropdown
+                            class="otr-span2"
+                            label="New owner"
+                            placeholder="Search customer"
+                            [items]="customerItems"
+                            labelField="label"
+                            valueField="value"
+                            [value]="toCustomerId"
+                            [required]="true"
+                            (valueChange)="onToCustomer($event)">
+                        </app-search-dropdown>
+
+                        <app-datepicker
+                            label="Date"
+                            [required]="true"
+                            [value]="$any(asDate(transferDate))"
+                            (valueChange)="onTransferDate($event)">
+                        </app-datepicker>
+
+                        <app-textbox
+                            label="BRTA fee (Tk)"
+                            placeholder="From BRTA"
+                            [value]="brtaText"
+                            inputMode="decimal"
+                            [maxLength]="15"
+                            [required]="true"
+                            (valueChange)="onBrta($event)">
+                        </app-textbox>
+
+                        <app-textbox
+                            label="Service charge (Tk)"
+                            placeholder="0.00"
+                            [value]="serviceText"
+                            inputMode="decimal"
+                            [maxLength]="15"
+                            (valueChange)="onService($event)">
+                        </app-textbox>
+
+                        <app-textbox
+                            class="otr-span3"
+                            label="Remarks"
+                            placeholder="Optional"
+                            [value]="remarks"
+                            [maxLength]="500"
+                            (valueChange)="onRemarks($event)">
+                        </app-textbox>
+                    </div>
+
+                    <div class="otr-docs-box">
+                        <ng-container
+                            [ngTemplateOutlet]="docsBlock"
+                            [ngTemplateOutletContext]="{ locked:false }">
+                        </ng-container>
+                    </div>
+
+                </section>
+
+                <section class="pf-card rgf-card">
+
+                    <header class="pf-card-head">
+                        <i class="fas fa-money-bill-wave"></i>
+                        <span>Received By</span>
+                    </header>
+
+                    <ng-container [ngTemplateOutlet]="deskBlock"></ng-container>
+
+                    <div class="otr-sum">
+                        <div class="otr-sum-box">
+                            <span><i class="fas fa-hand-holding-dollar"></i> To collect</span>
+                            <b>Tk {{ money(addTotal) }}</b>
+                        </div>
+                        <div class="otr-sum-box otr-sum-due">
+                            <span><i class="fas fa-building-columns"></i> To BRTA later</span>
+                            <b>Tk {{ money(brtaFee) }}</b>
+                        </div>
+                    </div>
+
+                    <div class="rgf-rules">
+                        <div class="rgf-rules-head">
+                            <i class="fas fa-scale-balanced"></i>
+                            Transfer rules
+                        </div>
+                        <ul>
+                            @for (rule of rules; track rule)
+                            {
+                                <li>{{ rule }}</li>
+                            }
+                        </ul>
+                    </div>
+
+                </section>
+
+            </div>
+
+        </app-page-canvas>
+    }
+    @else
+    {
+        <!-- =====================================================
+             ONE TRANSFER : its 4 steps and the documents
+        ====================================================== -->
+
+        <app-page-header
+            [title]="transfer ? transfer.Code + ' : ' + transfer.RegistrationNo : 'Ownership Transfers'"
+            [subtitle]="transfer ? transfer.FromCustomerName + ' to ' + transfer.ToCustomerName + ' · ' + transfer.ChassisNo : ''"
+            [icon]="icon">
+
+            <div
+                pageHeaderRight
+                class="ttr-head-btns">
+
+                <button type="button" class="hp-btn" (click)="goToList()"><i class="fas fa-arrow-left"></i> Back</button>
+
+            </div>
+
+        </app-page-header>
+
+        <div class="ttr-view appcore-scrollbar">
+
+            @if (transfer; as r)
+            {
+                <div class="ttr-steps-head">
+                    <b>{{ r.Code }}</b>
+                    <span>{{ day(r.TransferDate) }} · Tk {{ money(r.Amount) }} (BRTA {{ money(r.BrtaFee) }}, service {{ money(r.ServiceCharge) }}) · {{ r.BranchName }}</span>
+                    <span class="ttr-pill" [class.ttr-pill-red]="r.Status === 'Cancelled'">{{ statusText(r.Status) }}</span>
+                    <span class="ttr-grow"></span>
+                    @if (r.Status === 'Collected')
+                    {
+                        <button type="button" class="hp-btn ttr-danger" (click)="openMoney('refund')"><i class="fas fa-ban"></i> Cancel &amp; Refund</button>
+                    }
+                    @if (canUndo)
+                    {
+                        <button type="button" class="hp-btn" (click)="openStep('undo')"><i class="fas fa-rotate-left"></i> Undo last step</button>
+                    }
+                </div>
+
+                @if (r.Status === 'Cancelled')
+                {
+                    <div class="ttr-cancelled">
+                        Cancelled : Tk {{ money(r.Amount) }} refunded (Payment Voucher {{ r.RefundVoucherNo }}). Reason : {{ r.CancelReason }}
+                    </div>
+                }
+                @else
+                {
+                    <div class="ttr-steps">
+
+                        <div [class]="'ttr-step ttr-' + stepState(1)">
+                            <span class="ttr-step-n">1 · Collected</span>
+                            <b>Tk {{ money(r.Amount) }}</b>
+                            <small>{{ day(r.TransferDate) }} · {{ r.PaymentModes }}</small>
+                            <button type="button" class="hp-link" (click)="printVoucher('Receipt', r.ReceiptVoucherPublicId)">{{ r.ReceiptVoucherNo }}</button>
+                        </div>
+
+                        <div [class]="'ttr-step ttr-' + stepState(2)">
+                            <span class="ttr-step-n">2 · Pay BRTA</span>
+                            <b>Tk {{ money(r.BrtaFee) }}</b>
+                            @if (r.BrtaVoucherNo)
+                            {
+                                <small>{{ day(r.BrtaDate) }} · {{ r.BrtaModes }}</small>
+                                <button type="button" class="hp-link" (click)="printVoucher('Payment', r.BrtaVoucherPublicId)">{{ r.BrtaVoucherNo }}</button>
+                            }
+                            @else
+                            {
+                                <small>every document ticked first</small>
+                                <button type="button" class="hp-add" [disabled]="r.Status !== 'Collected'" (click)="openMoney('brta')">Pay BRTA</button>
+                            }
+                        </div>
+
+                        <div [class]="'ttr-step ttr-' + stepState(3)">
+                            <span class="ttr-step-n">3 · Completed</span>
+                            @if (r.CompletedDate)
+                            {
+                                <b>{{ r.ToCustomerName }}</b>
+                                <small>{{ day(r.CompletedDate) }}{{ r.ReferenceNo ? ' · ref ' + r.ReferenceNo : '' }}</small>
+                                @if (r.JournalVoucherNo)
+                                {
+                                    <button type="button" class="hp-link" (click)="printVoucher('Journal', r.JournalVoucherPublicId)">{{ r.JournalVoucherNo }}</button>
+                                }
+                            }
+                            @else
+                            {
+                                <b>New owner everywhere</b>
+                                <small>service charge Tk {{ money(r.ServiceCharge) }} to income</small>
+                                <button type="button" class="hp-add" [disabled]="r.Status !== 'PaidToBrta'" (click)="openStep('completed')">Completed</button>
+                            }
+                        </div>
+
+                        <div [class]="'ttr-step ttr-' + stepState(4)">
+                            <span class="ttr-step-n">4 · Handed over</span>
+                            @if (r.HandedOverDate)
+                            {
+                                <b>{{ r.HandedToName }}</b>
+                                <small>{{ day(r.HandedOverDate) }} · {{ r.HandedTo }}{{ r.HandedToPhone ? ' · ' + r.HandedToPhone : '' }}</small>
+                            }
+                            @else
+                            {
+                                <b>Papers to the new owner</b>
+                                <small>or a nominee · no accounting</small>
+                                <button type="button" class="hp-add" [disabled]="r.Status !== 'Completed'" (click)="openStep('handed')">Handed over</button>
+                            }
+                        </div>
+
+                    </div>
+                }
+
+                <div class="ttr-two">
+
+                    <section class="pf-card">
+                        <header class="pf-card-head">
+                            <i class="fas fa-users"></i>
+                            <span>The bike &amp; owners</span>
+                        </header>
+
+                        <div class="ttr-facts otr-facts">
+                            <div><span>From (seller)</span><b>{{ r.FromCustomerName }}</b><small>{{ r.FromCustomerPhone }}</small></div>
+                            <div><span>To (buyer)</span><b>{{ r.ToCustomerName }}</b><small>{{ r.ToCustomerPhone }}</small></div>
+                            <div><span>Reg No</span><b>{{ r.RegistrationNo }}</b><small>{{ r.ModelName }}</small></div>
+                            <div><span>Chassis</span><b class="ttr-mono">{{ r.ChassisNo }}</b></div>
+                        </div>
+
+                        @if (r.Remarks)
+                        {
+                            <div class="ttr-hint">{{ r.Remarks }}</div>
+                        }
+                    </section>
+
+                    <section class="pf-card">
+                        <header class="pf-card-head">
+                            <i class="fas fa-file-circle-check"></i>
+                            <span>Documents</span>
+                            @if (r.Status === 'Collected' && docsChanged)
+                            {
+                                <span class="ttr-grow"></span>
+                                <button type="button" class="hp-add" [disabled]="isSaving" (click)="saveDocuments()">Save documents</button>
+                            }
+                        </header>
+
+                        <ng-container
+                            [ngTemplateOutlet]="docsBlock"
+                            [ngTemplateOutletContext]="{ locked:r.Status !== 'Collected' }">
+                        </ng-container>
+                    </section>
+
+                </div>
+            }
+            @else
+            {
+                <div class="pfx-empty">Loading the transfer...</div>
+            }
+
+        </div>
+    }
+
+    <!-- =====================================================
+         PAY BRTA / CANCEL & REFUND (pop-up)
+    ====================================================== -->
+
+    @if (moneyOpen && transfer)
+    {
+        <div class="hp-modal-backdrop">
+            <div class="hp-modal ttr-modal" role="dialog" aria-modal="true">
+
+                <header class="hp-modal-head">
+                    <span class="hp-modal-icon"><i [class]="moneyKind === 'refund' ? 'fas fa-ban' : 'fas fa-building-columns'"></i></span>
+                    <span class="hp-modal-title">
+                        <b>{{ moneyKind === 'refund' ? 'Cancel ' + transfer.Code + ' : refund' : 'Pay BRTA : ' + transfer.Code }}</b>
+                        <small>{{ moneyKind === 'refund' ? 'The whole amount goes back to the new owner (Payment Voucher).' : 'The BRTA fee, paid out of the Ownership Transfer Collection Account (Payment Voucher).' }} Tk {{ money(moneyAmount) }}</small>
+                    </span>
+                    <button type="button" class="hp-x" title="Close" (click)="closeMoney()"><i class="fas fa-xmark"></i></button>
+                </header>
+
+                <div class="hp-modal-body appcore-scrollbar ttr-modal-body">
+
+                    <div class="rgf-row">
+                        <app-datepicker
+                            label="Date"
+                            [required]="true"
+                            [value]="$any(asDate(moneyDate))"
+                            (valueChange)="onMoneyDate($event)">
+                        </app-datepicker>
+
+                        @if (moneyKind === 'refund')
+                        {
+                            <app-textbox
+                                label="Reason"
+                                placeholder="At least 5 characters"
+                                [value]="moneyReason"
+                                [maxLength]="300"
+                                (valueChange)="onMoneyReason($event)"
+                                [required]="true">
+                            </app-textbox>
+                        }
+                    </div>
+
+                    <ng-container [ngTemplateOutlet]="deskBlock"></ng-container>
+
+                </div>
+
+                <footer class="hp-modal-foot">
+                    <span class="hp-note">{{ deskRemaining > 0 ? 'Left : Tk ' + money(deskRemaining) : 'The amount is complete.' }}</span>
+                    <button type="button" class="hp-btn" (click)="closeMoney()">Back</button>
+                    <button
+                        type="button"
+                        class="hp-add"
+                        [class.hp-danger]="moneyKind === 'refund'"
+                        [disabled]="isSaving"
+                        (click)="saveMoney()">{{ moneyKind === 'refund' ? 'Cancel & Refund' : 'Pay BRTA' }}</button>
+                </footer>
+
+            </div>
+        </div>
+    }
+
+    <!-- =====================================================
+         COMPLETED / HANDED OVER / UNDO
+    ====================================================== -->
+
+    @if (stepKind)
+    {
+        <div class="hp-modal-backdrop">
+            <div class="hp-modal rgf-small ttr-small" role="dialog" aria-modal="true">
+
+                <header class="hp-modal-head">
+                    <span class="hp-modal-icon">
+                        <i [class]="stepKind === 'undo' ? 'fas fa-rotate-left' : stepKind === 'handed' ? 'fas fa-handshake' : 'fas fa-circle-check'"></i>
+                    </span>
+                    <span class="hp-modal-title">
+                        <b>{{ stepKind === 'undo' ? 'Undo the last step' : stepKind === 'handed' ? 'Papers handed over' : 'Transfer completed' }}</b>
+                        <small>
+                            {{ stepKind === 'undo' ? undoText
+                               : stepKind === 'completed' ? 'The bike and its Customer File go to ' + (transfer?.ToCustomerName ?? '') + '.'
+                               : transfer?.Code }}
+                        </small>
+                    </span>
+                    <button type="button" class="hp-x" title="Close" (click)="closeStep()"><i class="fas fa-xmark"></i></button>
+                </header>
+
+                <div class="hp-modal-body ttr-step-body">
+
+                    @switch (stepKind)
+                    {
+                        @case ('completed')
+                        {
+                            <div class="rgf-row">
+                                <app-datepicker label="Date" [required]="true" [value]="$any(asDate(stepDate))" (valueChange)="onStepDate($event)"></app-datepicker>
+                                <app-textbox label="BRTA reference no" placeholder="Optional" [value]="referenceNo" [maxLength]="60" (valueChange)="onReferenceNo($event)"></app-textbox>
+                            </div>
+                        }
+                        @case ('handed')
+                        {
+                            <div class="rgf-row">
+                                <app-datepicker label="Date" [required]="true" [value]="$any(asDate(stepDate))" (valueChange)="onStepDate($event)"></app-datepicker>
+                                <app-dropdown label="Handed to" [items]="handedItems" [value]="handedTo" (valueChange)="onHandedTo($event)"></app-dropdown>
+                            </div>
+                            <div class="rgf-row">
+                                <app-textbox label="Name" [value]="handedName" [maxLength]="150" [required]="handedTo === 'Nominee'" (valueChange)="onHandedName($event)"></app-textbox>
+                                <app-textbox label="Phone" [value]="handedPhone" [maxLength]="30" (valueChange)="onHandedPhone($event)"></app-textbox>
+                            </div>
+                        }
+                        @case ('undo')
+                        {
+                            <app-textbox label="Reason" placeholder="Why the step is taken back" [value]="undoReason" [maxLength]="300" [required]="true" (valueChange)="onUndoReason($event)"></app-textbox>
+                        }
+                    }
+
+                </div>
+
+                <footer class="hp-modal-foot">
+                    <span class="hp-note"></span>
+                    <button type="button" class="hp-btn" (click)="closeStep()">Back</button>
+                    <button
+                        type="button"
+                        class="hp-add"
+                        [class.hp-danger]="stepKind === 'undo'"
+                        [disabled]="isSaving"
+                        (click)="saveStep()">
+                        {{ stepKind === 'undo' ? 'Undo' : 'Save' }}
+                    </button>
+                </footer>
+
+            </div>
+        </div>
+    }
+
+    <!-- =====================================================
+         PAYMENT DESK (pop-up) : the details of the MFS rows
+    ====================================================== -->
+
+    @if (deskOpen)
+    {
+        <div class="hp-modal-backdrop ttr-top">
+            <div class="hp-modal" role="dialog" aria-modal="true">
+
+                <header class="hp-modal-head">
+                    <span class="hp-modal-icon"><i class="fas fa-clipboard-check"></i></span>
+                    <span class="hp-modal-title">
+                        <b>Payment Desk</b>
+                        <small>The details of the payment rows : verify each one</small>
+                    </span>
+                    <span class="hp-state" [class.hp-ok]="deskAllReady">{{ deskVerified }} of {{ deskDetailCount }} verified</span>
+                    <button type="button" class="hp-x" title="Close" (click)="closeDesk()"><i class="fas fa-xmark"></i></button>
+                </header>
+
+                <div class="hp-modal-body appcore-scrollbar">
+                    <app-payment-desk
+                        [kind]="moneyKind === 'collect' ? 'receipt' : 'payment'"
+                        [readonly]="isSaving"
+                        [lines]="deskInput"
+                        (linesChange)="onDeskChange($event)"
+                        (validChange)="onDeskValidChange($event)">
+                    </app-payment-desk>
+                </div>
+
+                <footer class="hp-modal-foot">
+                    <span class="hp-note">{{ deskAllReady ? 'Every row is verified.' : 'Fill the details of each row and tick Verify Row.' }}</span>
+                    <button type="button" class="hp-btn" (click)="closeDesk()">Close</button>
+                    <button type="button" class="hp-add" (click)="okDesk()">Okay</button>
+                </footer>
+
+            </div>
+        </div>
+    }
+
+    <app-toast></app-toast>
+
+    <app-confirm-dialog></app-confirm-dialog>
+
+    <app-progress-dialog></app-progress-dialog>
+
+</div>

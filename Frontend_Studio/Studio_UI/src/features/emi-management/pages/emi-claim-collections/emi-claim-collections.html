@@ -1,0 +1,941 @@
+<div class="app-list-page">
+
+    @if (mode === 'list')
+    {
+        <!-- =====================================================
+             THE COLLECTIONS
+        ====================================================== -->
+
+        <app-page-header
+            [title]="title"
+            [subtitle]="subtitle"
+            [icon]="icon">
+
+            <div pageHeaderCenter>
+
+                <app-search-box
+                    [value]="searchText"
+                    placeholder="Search collection no, brand, sheet no..."
+                    (valueChange)="onSearch($event)">
+                </app-search-box>
+
+            </div>
+
+            <div pageHeaderRight>
+
+                <app-command-center
+                    command1Text="Add Collection"
+                    command1Icon="fas fa-plus"
+                    command1Permission="add"
+                    (command1Click)="add()"
+                    command2Text="Refresh"
+                    command2Icon="fas fa-rotate-right"
+                    (command2Click)="loadList()"
+                    command3Text="Restore"
+                    command3Icon="fas fa-trash-arrow-up"
+                    (command3Click)="restore()"
+                    rightCommandIcon="fas fa-clock-rotate-left"
+                    rightCommandTitle="History"
+                    (rightCommandClick)="openHistory()">
+                </app-command-center>
+
+            </div>
+
+        </app-page-header>
+
+        <app-page-toolbar>
+
+            <app-control-tabs
+                pageToolbarLeft
+                [tabs]="listTabs"
+                [selectedTab]="listTab"
+                (selectedTabChange)="onListTab($event)">
+            </app-control-tabs>
+
+        </app-page-toolbar>
+
+        <app-page-canvas
+            [config]="listConfig">
+
+            <div canvasBody>
+
+                <app-list-table
+                    [columns]="columns"
+                    [rows]="rows"
+                    [serialOffset]="(currentPage - 1) * pageSize"
+                    [loading]="loading"
+                    [error]="loadFailed"
+                    [actions]="actions"
+                    [rowActions]="rowActions"
+                    (rowAction)="onRowAction($event)"
+                    (sortChange)="onSort($event)">
+                </app-list-table>
+
+            </div>
+
+            <app-pagination
+                canvasFooter
+                [totalRecords]="totalRecords"
+                [currentPage]="currentPage"
+                [pageSize]="pageSize"
+                (pageChange)="onPageChange($event)"
+                (pageSizeChange)="onPageSizeChange($event)">
+            </app-pagination>
+
+        </app-page-canvas>
+
+        <div class="ecc-summary">
+
+            @for (item of summaryItems; track item.label)
+            {
+                <span class="ecc-summary-item">
+                    <span class="ecc-summary-label">{{ item.label }}</span>
+                    <b class="ecc-summary-value">{{ item.value }}</b>
+                </span>
+            }
+
+        </div>
+    }
+    @else
+    {
+        <!-- =====================================================
+             A COLLECTION : new, or view
+        ====================================================== -->
+
+        <app-page-header
+            [title]="formTitle"
+            [subtitle]="subtitle"
+            [icon]="icon">
+
+            <div pageHeaderRight>
+
+                <app-command-center
+                    command1Text="Save and Post"
+                    command1Icon="fas fa-floppy-disk"
+                    command1Title="Save the collection and post its voucher"
+                    [command1Visible]="isNew"
+                    command1Permission="add"
+                    (command1Click)="onSave()"
+                    command2Text="Print"
+                    command2Icon="fas fa-print"
+                    [command2Visible]="!isNew"
+                    (command2Click)="printDoc()"
+                    rightCommandIcon="fas fa-arrow-left"
+                    rightCommandTitle="Back to the list"
+                    (rightCommandClick)="goToList()">
+                </app-command-center>
+
+            </div>
+
+        </app-page-header>
+
+        <app-page-toolbar>
+
+            <app-control-tabs
+                pageToolbarLeft
+                [tabs]="formTabs"
+                [selectedTab]="modeTab"
+                (selectedTabChange)="onFormTab($event)">
+            </app-control-tabs>
+
+            <div
+                pageToolbarRight
+                class="ecc-tools">
+
+                <span
+                    class="ecc-chip"
+                    [style.--ecc-chip]="statusColor">
+                    <i></i>
+                    {{ status }}
+                </span>
+
+                @if (doc && !doc.IsCancelled)
+                {
+                    <button
+                        type="button"
+                        class="ecc-btn ecc-danger"
+                        title="Cancel the collection : its voucher is cancelled, the sheets are open again"
+                        [disabled]="isSaving"
+                        (click)="askCancel(doc)">
+                        <i class="fas fa-ban"></i>
+                        Cancel Collection
+                    </button>
+                }
+
+            </div>
+
+        </app-page-toolbar>
+
+        <app-page-canvas
+            [config]="formConfig">
+
+            <div
+                canvasBody
+                class="ecc-form ecc-split">
+
+                @if (isNew)
+                {
+                    <!-- ============ a new collection ============ -->
+
+                    <!-- ============ left : pick a claim sheet ============ -->
+
+                    <section class="ecc-card ecc-sheet">
+
+                        <header class="ecc-card-head">
+                            <i class="fas fa-cart-plus"></i>
+                            <span>Add Claim Sheet</span>
+                        </header>
+
+                        <div class="ecc-head">
+
+                        <app-textbox
+                            [label]="adjusted ? 'Journal Voucher No' : 'Receipt Voucher No'"
+                            placeholder="Auto on save"
+                            textCase="none"
+                            [value]="voucherNo"
+                            [disabled]="true">
+                        </app-textbox>
+
+                        <app-datepicker
+                            label="Collection Date"
+                            [required]="true"
+                            [value]="$any(asDate(collectionDate))"
+                            (valueChange)="onDate($event)">
+                        </app-datepicker>
+
+                        <app-search-dropdown
+                            label="Approved Claim Sheet"
+                            placeholder="Choose the claim sheet"
+                            [items]="sheetItems"
+                            labelField="label"
+                            valueField="value"
+                            [value]="pickId"
+                            (valueChange)="onPick($event)"
+                            [required]="true">
+                        </app-search-dropdown>
+
+                        <!-- Claimed = the approved claim; Settled = what is
+                             taken now; Cut = what of the balance is left -->
+
+                        <div class="ecc-three">
+
+                            <app-textbox
+                                label="Claimed"
+                                [value]="pickText(picked?.ApprovedTotal)"
+                                [disabled]="true">
+                            </app-textbox>
+
+                            <app-textbox
+                                label="Settled"
+                                placeholder="0.00"
+                                inputMode="decimal"
+                                [maxLength]="15"
+                                [value]="pickSettledText"
+                                [disabled]="!picked || isSaving"
+                                (valueChange)="onPickSettled($event)">
+                            </app-textbox>
+
+                            <app-textbox
+                                label="Cut"
+                                [value]="pickCutText"
+                                [disabled]="true">
+                            </app-textbox>
+
+                        </div>
+
+                        <div class="ecc-two">
+
+                            <app-textbox
+                                label="Balance"
+                                [value]="pickBalanceText"
+                                [disabled]="true">
+                            </app-textbox>
+
+                            <app-textbox
+                                label="Collection Amount"
+                                placeholder="0.00"
+                                inputMode="decimal"
+                                [maxLength]="15"
+                                [value]="pickAmountText"
+                                [disabled]="!picked || isSaving"
+                                (valueChange)="onPickAmount($event)">
+                            </app-textbox>
+
+                        </div>
+
+                        <app-textbox
+                            label="Remarks"
+                            placeholder="Optional"
+                            textCase="none"
+                            [value]="remarks"
+                            [maxLength]="500"
+                            (valueChange)="onRemarks($event)">
+                        </app-textbox>
+
+                        <button
+                            type="button"
+                            class="hp-add ecc-add"
+                            [disabled]="!picked || isSaving"
+                            (click)="addSheet()">
+                            <i class="fas fa-plus"></i>
+                            Add
+                        </button>
+
+                        </div>
+
+                        <p class="ecc-hint"><i class="fas fa-circle-info"></i> {{ formNote }}</p>
+
+                    </section>
+
+                    <!-- ============ right : the cart, then the money ============ -->
+
+                    <div class="ecc-right">
+
+                    <section class="ecc-card ecc-sales">
+
+                        <header class="ecc-card-head ecc-card-head-bar">
+                            <i class="fas fa-cart-shopping"></i>
+                            <span>{{ adjusted ? 'Claim Sheets to Adjust' : 'Claim Sheets to Collect' }}</span>
+                            <small>{{ brand ? brand.BrandName : 'One brand in a collection' }}</small>
+                        </header>
+
+                        <div class="ecc-table-wrap appcore-scrollbar">
+
+                            <table class="ecc-table">
+
+                                <thead>
+                                    <tr>
+                                        <th class="ecc-no">#</th>
+                                        <th>Claim Sheet / Date</th>
+                                        <th>Sales Period</th>
+                                        <th class="ecc-num">Balance</th>
+                                        <th class="ecc-num">Settled</th>
+                                        <th class="ecc-num">Cut</th>
+                                        <th class="ecc-num">Collection Amount</th>
+                                        <th class="ecc-act"></th>
+                                    </tr>
+                                </thead>
+
+                                <tbody>
+
+                                    @for (row of sheets; track row.PublicId; let i = $index)
+                                    {
+                                        <tr>
+
+                                            <td class="ecc-no">{{ i + 1 }}</td>
+
+                                            <td>
+                                                <b>{{ row.SheetNo }}</b>
+                                                <small>{{ row.DateText }}</small>
+                                            </td>
+
+                                            <td>{{ row.PeriodText }}</td>
+
+                                            <td class="ecc-num">{{ money(row.Balance) }}</td>
+
+                                            <td class="ecc-num">{{ money(row.Settled) }}</td>
+
+                                            <td class="ecc-num">{{ row.Balance - row.Settled > 0 ? money(row.Balance - row.Settled) : '-' }}</td>
+
+                                            <td class="ecc-num"><b>{{ money(toNum(row.AmountInput)) }}</b></td>
+
+                                            <td class="ecc-act">
+                                                <button
+                                                    type="button"
+                                                    class="hp-x"
+                                                    title="Take this sheet off"
+                                                    [disabled]="isSaving"
+                                                    (click)="removeSheet(row)">
+                                                    <i class="fas fa-xmark"></i>
+                                                </button>
+                                            </td>
+
+                                        </tr>
+                                    }
+
+                                    @if (sheets.length === 0)
+                                    {
+                                        <tr>
+                                            <td class="ecc-empty" colspan="8">{{ emptyText }}</td>
+                                        </tr>
+                                    }
+
+                                </tbody>
+
+                            </table>
+
+                        </div>
+
+                        <div class="ecc-totals">
+
+                            <span>Sheets <b>{{ sheets.length }}</b></span>
+
+                            <span>Balance <b>Tk {{ money(balanceTotal) }}</b></span>
+
+                            <span>Settled <b>Tk {{ money(settledTotal) }}</b></span>
+
+                            <span title="Written off to EMI Charges on save; the sheet is closed">Cut (written off) <b>Tk {{ money(cutTotal) }}</b></span>
+
+                            <span>Collection <b class="ecc-ok">Tk {{ money(total) }}</b></span>
+
+                            @if (dueTotal > 0)
+                            {
+                                <span title="Settled but not collected now : stays as the balance of the sheet">Still due <b>Tk {{ money(dueTotal) }}</b></span>
+                            }
+
+                        </div>
+
+                    </section>
+
+                    @if (!adjusted)
+                    {
+                        <!-- ===== Bank / Cash : the payment modes ===== -->
+
+                        <section class="ecc-card ecc-pay">
+
+                            <header class="ecc-card-head ecc-card-head-bar">
+                                <i class="fas fa-money-bill-wave"></i>
+                                <span>Received By</span>
+                                <small>A Receipt Voucher is made and posted on save</small>
+                            </header>
+
+                            <div class="hp-mode">
+
+                                <app-dropdown
+                                    label="Mode"
+                                    [items]="deskModeItems"
+                                    [value]="deskMode"
+                                    (valueChange)="onDeskMode($event)">
+                                </app-dropdown>
+
+                                <app-search-dropdown
+                                    label="Received In"
+                                    placeholder="Select account"
+                                    [items]="ledgerItems"
+                                    labelField="label"
+                                    valueField="value"
+                                    [value]="deskLedgerCode"
+                                    (valueChange)="onDeskLedger($event)">
+                                </app-search-dropdown>
+
+                                <app-textbox
+                                    label="Amount (Tk)"
+                                    placeholder="0.00"
+                                    [value]="deskAmountText"
+                                    inputMode="decimal"
+                                    [maxLength]="15"
+                                    (valueChange)="onDeskAmount($event)">
+                                </app-textbox>
+
+                                <button
+                                    type="button"
+                                    class="hp-add"
+                                    [disabled]="deskRemaining <= 0 || isSaving"
+                                    (click)="addDeskRow()">
+                                    <i class="fas fa-plus"></i>
+                                    Add
+                                </button>
+
+                            </div>
+
+                            @if (deskRows.length === 0)
+                            {
+                                <div class="pfx-empty">Add the claim sheets first, then how the money came : cash, bank or MFS. Several modes can share one collection.</div>
+                            }
+                            @else
+                            {
+                                <div class="ecc-pay-rows appcore-scrollbar">
+
+                                <table class="pfx-table">
+
+                                    <thead>
+                                        <tr>
+                                            <th class="pfx-no">#</th>
+                                            <th>Mode</th>
+                                            <th>Account</th>
+                                            <th class="pfx-num">Amount</th>
+                                            <th>Details</th>
+                                            <th class="pfx-no"></th>
+                                        </tr>
+                                    </thead>
+
+                                    <tbody>
+
+                                        @for (row of deskRows; track $index; let i = $index)
+                                        {
+                                            <tr>
+
+                                                <td class="pfx-no">{{ i + 1 }}</td>
+
+                                                <td>{{ row.Mode }}</td>
+
+                                                <td>{{ row.LedgerName }}</td>
+
+                                                <td class="pfx-num">{{ money(row.Amount) }}</td>
+
+                                                <td>
+
+                                                    <span
+                                                        class="hp-state"
+                                                        [class.hp-ok]="rowState(row) === 'Ready' || rowState(row) === 'Verified'">{{ rowState(row) }}</span>
+
+                                                    @if (needsDesk(row))
+                                                    {
+                                                        <button
+                                                            type="button"
+                                                            class="hp-link hp-gap"
+                                                            (click)="openDesk()">Open the Payment Desk</button>
+                                                    }
+
+                                                </td>
+
+                                                <td class="pfx-no">
+
+                                                    <button
+                                                        type="button"
+                                                        class="hp-x"
+                                                        title="Remove this mode"
+                                                        [disabled]="isSaving"
+                                                        (click)="removeDeskRow(i)">
+                                                        <i class="fas fa-xmark"></i>
+                                                    </button>
+
+                                                </td>
+
+                                            </tr>
+                                        }
+
+                                    </tbody>
+
+                                    <tfoot>
+                                        <tr>
+                                            <td colspan="3">Total</td>
+                                            <td class="pfx-num">{{ money(deskTotal) }}</td>
+                                            <td colspan="2">{{ deskRemaining > 0 ? 'Left : Tk ' + money(deskRemaining) : '' }}</td>
+                                        </tr>
+                                    </tfoot>
+
+                                </table>
+
+                                </div>
+                            }
+
+                        </section>
+                    }
+                    @else
+                    {
+                        <!-- ===== Adjust with Supplier : the journal ===== -->
+
+                        <section class="ecc-card ecc-pay">
+
+                            <header class="ecc-card-head ecc-card-head-bar">
+                                <i class="fas fa-book"></i>
+                                <span>Journal Confirmation</span>
+                                <small>No money moves : a Journal Voucher is made and posted on save</small>
+                            </header>
+
+                            @if (journalRows.length === 0)
+                            {
+                                <div class="pfx-empty">Add the claim sheets : the journal is shown here before it is posted.</div>
+                            }
+                            @else
+                            {
+                                <!-- the look of a journal voucher -->
+
+                                <div class="ecc-jv appcore-scrollbar">
+
+                                    <table class="ecc-jv-table">
+
+                                        <thead>
+                                            <tr>
+                                                <th class="ecc-jv-code">Account Code</th>
+                                                <th>Particulars</th>
+                                                <th class="ecc-jv-num">Debit (Tk)</th>
+                                                <th class="ecc-jv-num">Credit (Tk)</th>
+                                            </tr>
+                                        </thead>
+
+                                        <tbody>
+
+                                            @for (row of journalRows; track $index)
+                                            {
+                                                <tr>
+                                                    <td class="ecc-jv-code">{{ row.code || '-' }}</td>
+                                                    <td [class.ecc-jv-cr]="row.side === 'Cr'">
+                                                        <b>{{ row.side === 'Cr' ? 'To ' : '' }}{{ row.name }}</b>
+                                                        <span class="ecc-jv-side">{{ row.side }}</span>
+                                                    </td>
+                                                    <td class="ecc-jv-num">{{ row.debit > 0 ? money(row.debit) : '' }}</td>
+                                                    <td class="ecc-jv-num">{{ row.credit > 0 ? money(row.credit) : '' }}</td>
+                                                </tr>
+                                            }
+
+
+                                        </tbody>
+
+                                        <tfoot>
+                                            <tr>
+                                                <td></td>
+                                                <td>Total</td>
+                                                <td class="ecc-jv-num">{{ money(total + cutTotal) }}</td>
+                                                <td class="ecc-jv-num">{{ money(total + cutTotal) }}</td>
+                                            </tr>
+                                        </tfoot>
+
+                                    </table>
+
+                                </div>
+                            }
+
+                        </section>
+                    }
+
+                    </div>
+
+                    <!-- ===== PAYMENT DESK (pop-up) : the details of the MFS rows ===== -->
+
+                    @if (deskOpen)
+                    {
+                        <div class="hp-modal-backdrop">
+
+                            <div
+                                class="hp-modal"
+                                role="dialog"
+                                aria-modal="true">
+
+                                <header class="hp-modal-head">
+
+                                    <span class="hp-modal-icon"><i class="fas fa-clipboard-check"></i></span>
+
+                                    <span class="hp-modal-title">
+                                        <b>Payment Desk</b>
+                                        <small>The details of the payment rows : verify each one</small>
+                                    </span>
+
+                                    <span
+                                        class="hp-state"
+                                        [class.hp-ok]="deskAllReady">{{ deskVerified }} of {{ deskDetailCount }} verified</span>
+
+                                    <button
+                                        type="button"
+                                        class="hp-x"
+                                        title="Close"
+                                        (click)="closeDesk()">
+                                        <i class="fas fa-xmark"></i>
+                                    </button>
+
+                                </header>
+
+                                <div class="hp-modal-body appcore-scrollbar">
+
+                                    <app-payment-desk
+                                        kind="receipt"
+                                        [readonly]="isSaving"
+                                        [lines]="deskInput"
+                                        (linesChange)="onDeskChange($event)"
+                                        (validChange)="onDeskValidChange($event)">
+                                    </app-payment-desk>
+
+                                </div>
+
+                                <footer class="hp-modal-foot">
+
+                                    <span class="hp-note">{{ deskAllReady ? 'Every row is verified.' : 'Fill the details of each row and tick Verify Row.' }}</span>
+
+                                    <button
+                                        type="button"
+                                        class="hp-btn"
+                                        (click)="closeDesk()">Close</button>
+
+                                    <button
+                                        type="button"
+                                        class="hp-add"
+                                        (click)="okDesk()">Okay</button>
+
+                                </footer>
+
+                            </div>
+
+                        </div>
+                    }
+                }
+                @else if (doc)
+                {
+                    <!-- ============ a posted collection (view) ============ -->
+
+                    <section class="ecc-card ecc-sheet ecc-doc">
+
+                        <!-- the voucher and its amount -->
+
+                        <div
+                            class="ecc-doc-hero"
+                            [class.ecc-doc-off]="doc.IsCancelled">
+
+                            <span class="ecc-doc-kind">
+                                <i [class]="adjusted ? 'fas fa-book' : 'fas fa-receipt'"></i>
+                                {{ adjusted ? 'Journal Voucher' : 'Receipt Voucher' }}
+                            </span>
+
+                            <b class="ecc-doc-no">{{ doc.CollectionNo }}</b>
+
+                            <span class="ecc-doc-amount">Tk {{ money(doc.Amount) }}</span>
+
+                            <span class="ecc-doc-sub">{{ adjusted ? 'adjusted with the supplier' : 'received' }} on {{ day(doc.CollectionDate) }}</span>
+
+                        </div>
+
+                        <!-- the facts -->
+
+                        <div class="ecc-doc-facts">
+
+                            <div><span><i class="fas fa-tag"></i> Brand</span><b>{{ doc.BrandName }}</b></div>
+
+                            <div><span><i class="fas fa-right-left"></i> Received As</span><b>{{ modeText(doc.ReceiveMode) }}</b></div>
+
+                            <div><span><i class="fas fa-building-columns"></i> {{ adjusted ? 'Supplier' : 'Account' }}</span><b>{{ doc.AccountName || '-' }}</b></div>
+
+                            <div><span><i class="fas fa-store"></i> Branch</span><b>{{ doc.BranchName || '-' }}</b></div>
+
+                            <div><span><i class="fas fa-file-lines"></i> Claim Sheets</span><b>{{ doc.Lines.length }}</b></div>
+
+                            @if (docCut > 0)
+                            {
+                                <div><span><i class="fas fa-scissors"></i> Cut (written off)</span><b class="ecc-bad">Tk {{ money(docCut) }}</b></div>
+                            }
+
+                            @if (doc.ReferenceNo)
+                            {
+                                <div><span><i class="fas fa-hashtag"></i> Reference No</span><b>{{ doc.ReferenceNo }}</b></div>
+                            }
+
+                            <div><span><i class="fas fa-comment"></i> Remarks</span><b>{{ doc.Remarks || '-' }}</b></div>
+
+                        </div>
+
+                        @if (doc.IsCancelled)
+                        {
+                            <div class="ecc-doc-cancel">
+                                <i class="fas fa-ban"></i>
+                                <span><b>Cancelled</b> {{ doc.CancelReason }}</span>
+                            </div>
+                        }
+
+                        <p class="ecc-hint"><i class="fas fa-circle-info"></i> {{ doc.IsCancelled ? 'Its voucher is cancelled and the sheets are open again.' : 'Posted. A collection is not changed : cancel it with a reason and enter it again.' }}</p>
+
+                    </section>
+
+                    <div class="ecc-right">
+
+                    <section class="ecc-card ecc-sales">
+
+                        <header class="ecc-card-head ecc-card-head-bar">
+                            <i class="fas fa-file-lines"></i>
+                            <span>Claim Sheets</span>
+                            <small>{{ doc.Lines.length }} sheet(s)</small>
+                        </header>
+
+                        <div class="ecc-table-wrap appcore-scrollbar">
+
+                            <table class="ecc-table">
+
+                                <thead>
+                                    <tr>
+                                        <th class="ecc-no">#</th>
+                                        <th>Claim Sheet / Date</th>
+                                        <th>Sales Period</th>
+                                        <th class="ecc-num">Balance Before</th>
+                                        <th class="ecc-num">{{ adjusted ? 'Adjusted' : 'Collected' }}</th>
+                                        <th class="ecc-num">Cut</th>
+                                        <th class="ecc-num">Balance After</th>
+                                        <th>Sheet Now</th>
+                                    </tr>
+                                </thead>
+
+                                <tbody>
+
+                                    @for (row of doc.Lines; track row.SheetNo; let i = $index)
+                                    {
+                                        <tr>
+                                            <td class="ecc-no">{{ i + 1 }}</td>
+                                            <td>
+                                                <b>{{ row.SheetNo }}</b>
+                                                <small>{{ day(row.SheetDate) }}</small>
+                                            </td>
+                                            <td>{{ row.Period || '-' }}</td>
+                                            <td class="ecc-num">{{ money(row.BalanceBefore) }}</td>
+                                            <td class="ecc-num"><b class="ecc-ok">{{ money(row.Amount) }}</b></td>
+                                            <td class="ecc-num">{{ row.Cut > 0 ? money(row.Cut) : '-' }}</td>
+                                            <td class="ecc-num"><b>{{ money(row.BalanceBefore - row.Amount - row.Cut) }}</b></td>
+                                            <td><span class="ecc-doc-chip">{{ row.SheetStatus || '-' }}</span></td>
+                                        </tr>
+                                    }
+
+                                </tbody>
+
+                            </table>
+
+                        </div>
+
+                        <div class="ecc-totals">
+
+                            <span>Sheets <b>{{ doc.Lines.length }}</b></span>
+
+                            <span>{{ adjusted ? 'Adjusted' : 'Collected' }} <b class="ecc-ok">Tk {{ money(doc.Amount) }}</b></span>
+
+                            <span>Cut (written off) <b>Tk {{ money(docCut) }}</b></span>
+
+                            <span title="Still on the sheets : collect it with a new collection">Still due <b>Tk {{ money(docLeft) }}</b></span>
+
+                        </div>
+
+                    </section>
+
+                    <section class="ecc-card ecc-pay">
+
+                        <header class="ecc-card-head ecc-card-head-bar">
+                            <i class="fas fa-book"></i>
+                            <span>Journal</span>
+                            <small>{{ doc.IsCancelled ? 'Reversed : the collection is cancelled' : 'As posted' }}</small>
+                        </header>
+
+                        <div class="ecc-jv appcore-scrollbar">
+
+                            <table class="ecc-jv-table">
+
+                                <thead>
+                                    <tr>
+                                        <th class="ecc-jv-code">Account Code</th>
+                                        <th>Particulars</th>
+                                        <th class="ecc-jv-num">Debit (Tk)</th>
+                                        <th class="ecc-jv-num">Credit (Tk)</th>
+                                    </tr>
+                                </thead>
+
+                                <tbody>
+
+                                    @for (row of docJournal; track $index)
+                                    {
+                                        <tr>
+                                            <td class="ecc-jv-code">{{ row.code || '-' }}</td>
+                                            <td [class.ecc-jv-cr]="row.side === 'Cr'">
+                                                <b>{{ row.side === 'Cr' ? 'To ' : '' }}{{ row.name }}</b>
+                                                <span class="ecc-jv-side">{{ row.side }}</span>
+                                            </td>
+                                            <td class="ecc-jv-num">{{ row.debit > 0 ? money(row.debit) : '' }}</td>
+                                            <td class="ecc-jv-num">{{ row.credit > 0 ? money(row.credit) : '' }}</td>
+                                        </tr>
+                                    }
+
+                                </tbody>
+
+                                <tfoot>
+                                    <tr>
+                                        <td></td>
+                                        <td>Total</td>
+                                        <td class="ecc-jv-num">{{ money(doc.Amount + docCut) }}</td>
+                                        <td class="ecc-jv-num">{{ money(doc.Amount + docCut) }}</td>
+                                    </tr>
+                                </tfoot>
+
+                            </table>
+
+                        </div>
+
+                    </section>
+
+                    </div>
+                }
+                @else
+                {
+                    <div class="ecc-loading">Loading the collection...</div>
+                }
+
+            </div>
+
+        </app-page-canvas>
+    }
+
+    <!-- =====================================================
+         CANCEL A COLLECTION (pop-up) : the reason
+    ====================================================== -->
+
+    @if (cancelRow)
+    {
+        <div class="ecc-backdrop">
+
+            <div
+                class="ecc-modal"
+                role="dialog"
+                aria-modal="true">
+
+                <header class="ecc-modal-head">
+
+                    <span class="ecc-modal-icon"><i class="fas fa-ban"></i></span>
+
+                    <span class="ecc-modal-title">
+                        <b>Cancel {{ cancelRow.CollectionNo }}</b>
+                        <small>{{ cancelRow.BrandName }} : Tk {{ money(cancelRow.Amount) }}, {{ modeText(cancelRow.ReceiveMode) }}. Its voucher is cancelled and the sheets are open again.</small>
+                    </span>
+
+                    <button
+                        type="button"
+                        class="ecc-x"
+                        title="Close"
+                        aria-label="Close"
+                        (click)="keepIt()">
+                        <i class="fas fa-xmark"></i>
+                    </button>
+
+                </header>
+
+                <div class="ecc-modal-body">
+
+                    <app-textbox
+                        label="Reason"
+                        placeholder="Why the collection is cancelled"
+                        textCase="none"
+                        [value]="cancelReason"
+                        [maxLength]="300"
+                        (valueChange)="onCancelReason($event)"
+                        (enterPressed)="confirmCancel()"
+                        [required]="true">
+                    </app-textbox>
+
+                </div>
+
+                <footer class="ecc-modal-foot">
+
+                    <span class="ecc-note">A cancelled collection stays in the list, marked Cancelled.</span>
+
+                    <button
+                        type="button"
+                        class="ecc-btn"
+                        (click)="keepIt()">Keep it</button>
+
+                    <button
+                        type="button"
+                        class="ecc-btn ecc-danger-fill"
+                        [disabled]="isSaving"
+                        (click)="confirmCancel()">Cancel the collection</button>
+
+                </footer>
+
+            </div>
+
+        </div>
+    }
+
+    <app-history-drawer
+        [opened]="historyOpened"
+        title="EMI Claim Collections History"
+        [items]="historyItems"
+        (closed)="closeHistory()">
+    </app-history-drawer>
+
+    <app-toast></app-toast>
+
+    <app-confirm-dialog></app-confirm-dialog>
+
+    <app-progress-dialog></app-progress-dialog>
+
+</div>

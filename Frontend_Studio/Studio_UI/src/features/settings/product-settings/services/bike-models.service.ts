@@ -152,6 +152,8 @@ export class BikeModelsService
 
                                 Remarks:
                                     bikeModel.Remarks ?? bikeModel.remarks ?? '',
+                                HsCode:
+                                    bikeModel.HsCode ?? bikeModel.hsCode ?? '',
 
                                 Status:
                                     Boolean(bikeModel.Status ?? bikeModel.status ?? true)
@@ -390,4 +392,4 @@ export class BikeModelsService
         );
     }
 
-}
+}

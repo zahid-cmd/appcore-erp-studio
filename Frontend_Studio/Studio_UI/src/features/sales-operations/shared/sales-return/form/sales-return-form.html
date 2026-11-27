@@ -20,7 +20,7 @@
 
                     [command1Activity]="saved?.Status === 'Draft' ? 'Approve' : 'Post'"
 
-                    [command1Visible]="saved?.Status === 'Draft' ? postOnApproval : saved?.Status === 'Approved'"
+                    [command1Visible]="saved?.Status === 'Draft' || saved?.Status === 'Approved'"
 
                     [command1Title]="saved?.Status === 'Draft' ? 'Approve the return' : 'Post : credit the customer, stock back'"
 
@@ -74,13 +74,13 @@
 
                     (command1Click)="save()"
 
-                    [command2Text]="mode === 'add' ? 'Change Invoice' : 'Clear'"
+                    command2Text="Clear"
 
-                    [command2Icon]="mode === 'add' ? 'fas fa-magnifying-glass' : 'fas fa-eraser'"
+                    command2Icon="fas fa-eraser"
 
-                    [command2Visible]="!!invoice"
+                    [command2Visible]="!!invoice && mode !== 'add'"
 
-                    (command2Click)="mode === 'add' ? changeInvoice() : clear()"
+                    (command2Click)="clear()"
 
                     command3Text="Back"
 
@@ -100,255 +100,229 @@
     </app-page-header>
 
 
-    <div class="sr-body appcore-scrollbar">
+    <div class="sr-body">
 
         @if (loading)
         {
-            <div class="sr-empty">
-                <i class="fas fa-circle-notch fa-spin"></i>
-                Loading...
+            <div class="sr-loading">
+
+                <app-orbit-loader
+
+                    title="Loading Sales Return"
+
+                    message="Please wait while the sales return is being loaded."
+
+                    size="medium"
+
+                    [showMessage]="true"
+
+                    [overlay]="false">
+
+                </app-orbit-loader>
+
             </div>
         }
 
 
         <!-- ===================================================
-             Step 1 : find the invoice
+             Add / Edit
+             Left  : the add section (find the ONE invoice, what
+                     is returned, the reason)
+             Right : everything of that invoice (read only) and
+                     what the return does
         ==================================================== -->
 
-        @if (mode === 'add' && !invoice && !loading)
+        @if (!loading && (mode === 'add' || invoice))
         {
-            <div class="sr-card">
+            <div class="sr-split" [class.sr-split-x]="!!invoice">
 
-                <div class="sr-card-head">
+                <aside class="sr-left appcore-scrollbar">
 
-                    <span class="sr-step">1</span>
+                    <!-- the one invoice -->
+                    <div class="sr-card">
 
-                    <div>
-                        <strong>Find the invoice</strong>
-                        <span>Posted {{ page.items }} invoices{{ switches?.BranchName ? ' of ' + switches?.BranchName : '' }} with something left to return{{ switches?.ReturnWindowDays ? ' · Return Window ' + switches?.ReturnWindowDays + ' days' : '' }}</span>
-                    </div>
+                        <div class="sr-card-title">
 
-                    <div class="sr-search">
+                            <i [class]="isView ? 'fas fa-file-invoice' : 'fas fa-magnifying-glass'"></i> {{ isView ? 'Invoice' : 'Find Invoice' }}
 
-                        <app-search-box
-
-                            [value]="searchText"
-
-                            [placeholder]="isMb ? 'Invoice no, customer, phone, chassis or engine no...' : 'Invoice no, customer name, code or phone...'"
-
-                            [autofocus]="true"
-
-                            (valueChange)="onSearch($event)">
-
-                        </app-search-box>
-
-                    </div>
-
-                </div>
-
-                <div class="sr-table-wrap appcore-scrollbar">
-
-                    <table class="sr-table">
-
-                        <thead>
-                            <tr>
-                                <th class="sr-c">#</th>
-                                <th>Invoice No</th>
-                                <th class="sr-c">Date</th>
-                                <th>Customer</th>
-                                <th class="sr-hide-sm">Phone</th>
-                                <th class="sr-hide-sm">{{ isMb ? 'Bikes' : 'Items' }}</th>
-                                <th class="sr-r">Total (Tk)</th>
-                                <th class="sr-r">Returnable</th>
-                                <th></th>
-                            </tr>
-                        </thead>
-
-                        <tbody>
-
-                            @for (row of invoices; track row.PublicId; let i = $index)
+                            @if (invoice && mode === 'add')
                             {
-                                <tr
-
-                                    class="sr-pick"
-
-                                    [class.sr-muted]="row.OutsideWindow"
-
-                                    [title]="row.OutsideWindow ? 'Past the Return Window (' + row.AgeDays + ' days old)' : 'Return from this invoice'"
-
-                                    (click)="pickInvoice(row.PublicId)">
-
-                                    <td class="sr-c">{{ i + 1 }}</td>
-                                    <td><b>{{ row.InvoiceNo }}</b></td>
-                                    <td class="sr-c">{{ dateText(row.InvoiceDate) }}<i class="sr-sub">{{ row.AgeDays }} d</i></td>
-                                    <td>{{ row.CustomerName }}<i class="sr-sub">{{ row.CustomerCode }}</i></td>
-                                    <td class="sr-hide-sm">{{ row.CustomerPhone }}</td>
-                                    <td class="sr-hide-sm sr-items">{{ row.ItemsText }}</td>
-                                    <td class="sr-r">{{ money(row.InvoiceTotal) }}</td>
-                                    <td class="sr-r">{{ qtyText(row.ReturnableQuantity) }} / {{ qtyText(row.SoldQuantity) }}</td>
-                                    <td class="sr-c">
-                                        @if (row.OutsideWindow)
-                                        {
-                                            <span class="sr-tag sr-tag-bad">Window passed</span>
-                                        }
-                                        @else
-                                        {
-                                            <i class="fas fa-chevron-right sr-go"></i>
-                                        }
-                                    </td>
-
-                                </tr>
+                                <button type="button" class="sr-link" title="Remove this invoice and find another" (click)="changeInvoice()">
+                                    <i class="fas fa-rotate"></i> Change
+                                </button>
                             }
-                            @empty
-                            {
-                                <tr>
-                                    <td colspan="9" class="sr-empty">
-                                        @if (searching)
-                                        {
-                                            <i class="fas fa-circle-notch fa-spin"></i> Searching...
-                                        }
-                                        @else
-                                        {
+
+                        </div>
+
+                        @if (!invoice)
+                        {
+                            <app-search-box
+
+                                [value]="searchText"
+
+                                [placeholder]="isMb ? 'Customer name, phone, chassis, engine or invoice no...' : 'Customer name, code, phone or invoice no...'"
+
+                                [autofocus]="true"
+
+                                (valueChange)="onSearch($event)">
+
+                            </app-search-box>
+
+                            <div class="sr-hits appcore-scrollbar">
+
+                                @if (searchText.trim().length < 2)
+                                {
+                                    <div class="sr-hint">
+                                        <i class="fas fa-circle-info"></i>
+                                        Type at least 2 characters. One return takes one invoice only.
+                                    </div>
+                                }
+                                @else if (searching)
+                                {
+                                    <div class="sr-hint"><i class="fas fa-circle-notch fa-spin"></i> Searching...</div>
+                                }
+                                @else
+                                {
+                                    @for (row of invoices; track row.PublicId)
+                                    {
+                                        <button
+
+                                            type="button"
+
+                                            class="sr-hit"
+
+                                            [class.sr-hit-off]="row.OutsideWindow"
+
+                                            [title]="row.OutsideWindow ? 'Past the Return Window (' + row.AgeDays + ' days old)' : 'Add this invoice'"
+
+                                            (click)="pickInvoice(row.PublicId)">
+
+                                            <span class="sr-hit-top">
+                                                <b>{{ row.InvoiceNo }}</b>
+                                                <i>{{ dateText(row.InvoiceDate) }}</i>
+                                            </span>
+
+                                            <span class="sr-hit-name">{{ row.CustomerName }}{{ row.CustomerPhone ? ' · ' + row.CustomerPhone : '' }}</span>
+
+                                            <span class="sr-hit-sub">{{ row.ItemsText }}</span>
+
+                                            <span class="sr-hit-sub">
+                                                Tk {{ money(row.InvoiceTotal) }} · {{ qtyText(row.ReturnableQuantity) }} of {{ qtyText(row.SoldQuantity) }} left to return
+                                                @if (row.OutsideWindow)
+                                                {
+                                                    <em class="sr-tag sr-tag-bad">Window passed</em>
+                                                }
+                                            </span>
+
+                                        </button>
+                                    }
+                                    @empty
+                                    {
+                                        <div class="sr-hint">
                                             <i class="fas fa-circle-info"></i>
-                                            {{ searchText ? 'No posted invoice matches "' + searchText + '" (or everything on it was returned).' : 'No posted invoice with something left to return.' }}
-                                        }
-                                    </td>
-                                </tr>
-                            }
-
-                        </tbody>
-
-                    </table>
-
-                </div>
-
-                <div class="sr-note">
-                    <i class="fas fa-circle-info"></i>
-                    One return takes the lines of one invoice only. Goods from another invoice need a return of their own.
-                </div>
-
-            </div>
-        }
-
-
-        <!-- ===================================================
-             Step 2 : the invoice and the quantities
-        ==================================================== -->
-
-        @if (invoice && !isView && !loading)
-        {
-            <div class="sr-card">
-
-                <div class="sr-facts">
-
-                    <div class="sr-fact"><span>Invoice</span><b>{{ invoice.InvoiceNo }}</b><i>{{ dateText(invoice.InvoiceDate) }} · {{ invoice.AgeDays }} days</i></div>
-                    <div class="sr-fact"><span>Customer</span><b>{{ invoice.CustomerName }}</b><i>{{ invoice.CustomerCode }} · {{ invoice.CustomerPhone }}</i></div>
-                    <div class="sr-fact"><span>Branch / Warehouse</span><b>{{ invoice.BranchName }}</b><i>{{ invoice.WarehouseName || '-' }}</i></div>
-                    <div class="sr-fact"><span>Invoice Total</span><b>{{ money(invoice.InvoiceTotal) }}</b><i>{{ invoice.PaymentTerm || '-' }} · due {{ money(invoice.DueAmount) }}</i></div>
-
-                </div>
-
-                @if (invoice.Blocked)
-                {
-                    <div class="sr-banner sr-banner-bad">
-                        <i class="fas fa-ban"></i>
-                        {{ invoice.Blocked }}
-                    </div>
-                }
-
-            </div>
-
-
-            <div class="sr-card">
-
-                <div class="sr-card-head">
-
-                    <span class="sr-step">2</span>
-
-                    <div>
-                        <strong>{{ isMb ? 'Tick the bikes returned' : 'Quantities returned' }}</strong>
-                        <span>{{ isMb ? 'A bike is returned whole; refused once its registration was sent to BRTA' : 'At most what was sold less what was returned (or is on another return)' }}</span>
-                    </div>
-
-                </div>
-
-                <div class="sr-table-wrap appcore-scrollbar">
-
-                    <table class="sr-table">
-
-                        <thead>
-                            <tr>
-                                <th class="sr-c">#</th>
-                                <th>{{ page.item }}</th>
-                                <th class="sr-r">Sold</th>
-                                <th class="sr-r sr-hide-sm">Returned</th>
-                                <th class="sr-r">Left</th>
-                                <th class="sr-r sr-hide-sm">Net / Unit</th>
-                                <th class="sr-c">{{ isMb ? 'Return' : 'Return Qty' }}</th>
-                                <th class="sr-r">Credit (Tk)</th>
-                                <th>Line Reason</th>
-                            </tr>
-                        </thead>
-
-                        <tbody>
-
-                            @for (entry of entries; track entry.line.SalesInvoiceLineId; let i = $index)
-                            {
-                                <tr [class.sr-muted]="isLocked(entry)" [class.sr-chosen]="entry.qty > 0">
-
-                                    <td class="sr-c">{{ i + 1 }}</td>
-
-                                    <td>
-                                        <div class="sr-main">{{ entry.line.ProductName }}</div>
-                                        <div class="sr-sub">
-                                            @if (entry.line.ChassisNo)
-                                            {
-                                                Chassis {{ entry.line.ChassisNo }} · Engine {{ entry.line.EngineNo }}{{ entry.line.ColorName ? ' · ' + entry.line.ColorName : '' }}
-                                            }
-                                            @else
-                                            {
-                                                {{ entry.line.ProductCode }}{{ entry.line.Unit ? ' · ' + entry.line.Unit : '' }}
-                                            }
-                                            @if (entry.line.DiscountAmount > 0)
-                                            {
-                                                · discount {{ money(entry.line.DiscountAmount) }}
-                                            }
-                                            @if (isMb && entry.line.RegistrationRefund > 0)
-                                            {
-                                                · registration {{ money(entry.line.RegistrationRefund) }} refunded
-                                            }
+                                            No posted invoice matches "{{ searchText }}" (or everything on it was returned).
                                         </div>
-                                        @if (entry.line.Blocked)
-                                        {
-                                            <div class="sr-sub sr-bad"><i class="fas fa-ban"></i> {{ entry.line.Blocked }}</div>
-                                        }
-                                        @else if (entry.line.PendingQuantity > 0)
-                                        {
-                                            <div class="sr-sub sr-warn">{{ qtyText(entry.line.PendingQuantity) }} on another return not posted yet</div>
-                                        }
-                                    </td>
+                                    }
 
-                                    <td class="sr-r">{{ qtyText(entry.line.SoldQuantity) }}</td>
-                                    <td class="sr-r sr-hide-sm">{{ qtyText(entry.line.ReturnedQuantity) }}</td>
-                                    <td class="sr-r">{{ qtyText(canReturn(entry)) }}</td>
-                                    <td class="sr-r sr-hide-sm">{{ money(entry.line.NetPerUnit) }}</td>
+                                    @if (invoices.length >= 10)
+                                    {
+                                        <div class="sr-hint">Only the first 10 matches are shown : type more to narrow it.</div>
+                                    }
+                                }
 
-                                    <td class="sr-c">
-                                        @if (isMb)
-                                        {
-                                            <input
+                            </div>
+                        }
+                        @else
+                        {
+                            <div class="sr-picked">
+                                <b>{{ invoice.InvoiceNo }}</b>
+                                <span>{{ invoice.CustomerName }}{{ invoice.CustomerPhone ? ' · ' + invoice.CustomerPhone : '' }}</span>
+                            </div>
 
-                                                type="checkbox"
+                            @if (invoice.Blocked && !isView)
 
-                                                class="sr-check"
+                            {
 
-                                                [checked]="entry.qty > 0"
+                                <div class="sr-banner sr-banner-bad">
+                                    <i class="fas fa-ban"></i>
+                                    {{ invoice.Blocked }}
+                                </div>
+                            }
+                        }
 
-                                                [disabled]="isLocked(entry)"
+                    </div>
 
-                                                (change)="onBike(entry, $any($event.target).checked)">
-                                        }
-                                        @else
+                    @if (invoice)
+                    {
+                        <!-- what is returned -->
+                        <div class="sr-card sr-grow">
+
+                            <div class="sr-card-title">
+                                <i [class]="isMb ? 'fas fa-motorcycle' : 'fas fa-boxes-stacked'"></i>
+                                {{ isView ? (isMb ? 'Bikes returned' : 'Quantities returned') : (isMb ? 'Tick the bikes returned' : 'Quantities returned') }}
+                            </div>
+
+                            <div class="sr-lines appcore-scrollbar">
+
+                                @for (entry of entries; track entry.line.SalesInvoiceLineId)
+                                {
+                                    <div class="sr-line" [class.sr-line-on]="entry.qty > 0" [class.sr-line-off]="isView ? entry.qty <= 0 : isLocked(entry)">
+
+                                        <div class="sr-line-top">
+
+                                            @if (isMb)
+                                            {
+                                                <input
+
+                                                    type="checkbox"
+
+                                                    class="sr-check"
+
+                                                    [checked]="entry.qty > 0"
+
+                                                    [disabled]="isLocked(entry)"
+
+                                                    (change)="onBike(entry, $any($event.target).checked)">
+                                            }
+
+                                            <div class="sr-line-name">
+
+                                                <div class="sr-main">{{ entry.line.ProductName }}</div>
+
+                                                <div class="sr-sub">
+                                                    @if (entry.line.ChassisNo)
+                                                    {
+                                                        Chassis {{ entry.line.ChassisNo }} · Engine {{ entry.line.EngineNo }}{{ entry.line.ColorName ? ' · ' + entry.line.ColorName : '' }}
+                                                    }
+                                                    @else
+                                                    {
+                                                        {{ entry.line.ProductCode }}{{ entry.line.Unit ? ' · ' + entry.line.Unit : '' }} · sold {{ qtyText(entry.line.SoldQuantity) }} · left {{ qtyText(canReturn(entry)) }}
+                                                    }
+                                                </div>
+
+                                                @if (isView)
+
+                                                {
+
+                                                }
+
+                                                @else if (entry.line.Blocked)
+
+                                                {
+                                                    <div class="sr-sub sr-bad"><i class="fas fa-ban"></i> {{ entry.line.Blocked }}</div>
+                                                }
+                                                @else if (entry.line.PendingQuantity > 0)
+                                                {
+                                                    <div class="sr-sub sr-warn">{{ qtyText(entry.line.PendingQuantity) }} on another return not posted yet</div>
+                                                }
+
+                                            </div>
+
+                                            <b class="sr-line-credit">{{ entry.qty > 0 ? money(lineCredit(entry)) : money(entry.line.NetPerUnit) }}</b>
+
+                                        </div>
+
+                                        @if (!isMb)
                                         {
                                             <div class="sr-qty">
 
@@ -364,7 +338,7 @@
 
                                                     [value]="entry.qty || ''"
 
-                                                    placeholder="0"
+                                                    placeholder="Return qty"
 
                                                     [disabled]="isLocked(entry)"
 
@@ -388,102 +362,306 @@
 
                                             </div>
                                         }
-                                    </td>
 
-                                    <td class="sr-r"><b>{{ entry.qty > 0 ? money(lineCredit(entry)) : '-' }}</b></td>
+                                        @if (entry.qty > 0 && (!isView || entry.reason))
 
-                                    <td>
-                                        <input
+                                        {
 
-                                            type="text"
+                                            <input
 
-                                            class="sr-reason"
+                                                type="text"
 
-                                            maxlength="300"
+                                                class="sr-reason"
 
-                                            placeholder="Optional"
+                                                [readOnly]="isView"
 
-                                            [value]="entry.reason"
+                                                maxlength="300"
 
-                                            [disabled]="isLocked(entry) || entry.qty <= 0"
+                                                placeholder="Line reason (optional)"
 
-                                            (input)="onLineReason(entry, $any($event.target).value)">
-                                    </td>
+                                                [value]="entry.reason"
 
-                                </tr>
-                            }
+                                                (input)="onLineReason(entry, $any($event.target).value)">
+                                        }
 
-                        </tbody>
+                                    </div>
+                                }
 
-                    </table>
+                            </div>
 
-                </div>
+                        </div>
 
-            </div>
+                        <!-- why -->
+                        <div class="sr-card">
 
+                            <div class="sr-card-title">
 
-            <div class="sr-card sr-bottom">
+                                <i class="fas fa-pen-to-square"></i> Return
 
-                <div class="sr-fields">
+                                @if (isView && saved)
 
-                    <app-textbox
+                                {
 
-                        label="Reason"
+                                    <b [class]="'sr-chip sr-status-' + saved.Status.toLowerCase()">{{ saved.Status }}</b>
 
-                        placeholder="Why are the goods returned? (5+ characters)"
+                                }
 
-                        textCase="none"
+                            </div>
 
-                        [required]="true"
+                            <div class="sr-fields sr-fields-2">
 
-                        [maxLength]="500"
+                                <app-textbox
 
-                        [value]="reason"
+                                    label="Reason"
 
-                        (valueChange)="onReason($event)">
+                                    placeholder="Why returned?"
 
-                    </app-textbox>
+                                    textCase="none"
 
-                    <app-textbox
+                                    [required]="!isView"
 
-                        label="Narration"
+                                    [maxLength]="500"
 
-                        placeholder="Optional note"
+                                    [readonly]="isView"
 
-                        textCase="none"
+                                    [value]="reason"
 
-                        [maxLength]="500"
+                                    (valueChange)="onReason($event)">
 
-                        [value]="narration"
+                                </app-textbox>
 
-                        (valueChange)="onNarration($event)">
+                                <app-textbox
 
-                    </app-textbox>
+                                    label="Narration"
 
-                </div>
+                                    placeholder="Optional note"
 
-                <div class="sr-totals">
+                                    textCase="none"
 
-                    <div><span>Units</span><b>{{ qtyText(totalQty) }}</b></div>
-                    <div><span>Goods (net of discounts)</span><b>{{ money(itemsCredit) }}</b></div>
+                                    [maxLength]="500"
 
-                    @if (isMb)
-                    {
-                        <div><span>Registration refunded</span><b>{{ money(registrationRefund) }}</b></div>
+                                    [readonly]="isView"
+
+                                    [value]="narration"
+
+                                    (valueChange)="onNarration($event)">
+
+                                </app-textbox>
+
+                                @if (isTakeBack)
+                                {
+                                    <app-textbox
+
+                                        label="Take-back Value (Tk)"
+
+                                        placeholder="What the bike clears of the customer's dues"
+
+                                        textCase="none"
+
+                                        [maxLength]="15"
+
+                                        [required]="!isView"
+
+                                        [readonly]="isView"
+
+                                        [value]="takeBackText"
+
+                                        (valueChange)="onTakeBack($event)">
+
+                                    </app-textbox>
+
+                                    <div class="sr-takeback-note">
+
+                                        <i class="fas fa-motorcycle"></i>
+
+                                        Registered in the name of the company : the bike goes to the Used Bikes stock at this value, not to the regular stock. The sale stays a sale.
+
+                                    </div>
+                                }
+                                @else
+                                {
+                                    <app-textbox
+
+                                        label="Deduction (Tk)"
+
+                                        placeholder="0.00"
+
+                                        textCase="none"
+
+                                        [maxLength]="15"
+
+                                        [readonly]="isView"
+
+                                        [value]="deductionText"
+
+                                        (valueChange)="onDeduction($event)">
+
+                                    </app-textbox>
+
+                                    <app-textbox
+
+                                        label="Deduction Reason"
+
+                                        placeholder="Use, damage..."
+
+                                        textCase="none"
+
+                                        [maxLength]="300"
+
+                                        [required]="deduction > 0 && !isView"
+
+                                        [readonly]="isView"
+
+                                        [value]="deductionReason"
+
+                                        (valueChange)="onDeductionReason($event)">
+
+                                    </app-textbox>
+                                }
+
+                            </div>
+
+                        </div>
                     }
 
-                    <div class="sr-grand"><span>Credit to the customer</span><b>Tk {{ money(totalCredit) }}</b></div>
+                </aside>
 
-                </div>
+                <section class="sr-right">
 
-            </div>
+                    @if (!invoice)
+                    {
+                        <div class="sr-card sr-grow sr-blank">
+                            <i class="fas fa-file-invoice"></i>
+                            <strong>No invoice yet</strong>
+                            <span>Find the invoice on the left by customer name, phone{{ isMb ? ', chassis no' : '' }} or invoice no. Its bill, payment and balance show here.</span>
+                        </div>
+                    }
+                    @else
+                    {
+                        <div class="sr-detail">
 
+                            <div class="sr-card">
 
-            <div class="sr-note" [class.sr-bad]="!!formError">
+                                <div class="sr-card-title"><i class="fas fa-file-invoice"></i> Invoice</div>
 
-                <i [class]="formError ? 'fas fa-circle-exclamation' : 'fas fa-circle-info'"></i>
+                                <div class="sr-rows">
+                                    <div><span>Invoice No</span><b>{{ invoice.InvoiceNo }}</b></div>
+                                    <div><span>Date</span><b>{{ dateText(invoice.InvoiceDate) }} · {{ invoice.AgeDays }} days ago</b></div>
+                                    <div><span>Showroom</span><b>{{ invoice.BranchName || '-' }}{{ invoice.WarehouseName ? ' · ' + invoice.WarehouseName : '' }}</b></div>
+                                    <div><span>Sales Person</span><b>{{ invoice.SalesPersonName || '-' }}</b></div>
+                                </div>
 
-                {{ formError || noteText }}
+                            </div>
+
+                            <div class="sr-card">
+
+                                <div class="sr-card-title"><i class="fas fa-user"></i> Customer</div>
+
+                                <div class="sr-rows">
+                                    <div><span>Name</span><b>{{ invoice.CustomerName }}</b></div>
+                                    <div><span>Code</span><b>{{ invoice.CustomerCode || '-' }}</b></div>
+                                    <div><span>Phone</span><b>{{ invoice.CustomerPhone || '-' }}</b></div>
+                                    <div><span>Address</span><b>{{ invoice.CustomerAddress || '-' }}</b></div>
+                                </div>
+
+                            </div>
+
+                            <div class="sr-card">
+
+                                <div class="sr-card-title"><i class="fas fa-receipt"></i> Bill</div>
+
+                                <div class="sr-rows">
+                                    <div><span>{{ isMb ? 'Bike price' : 'Goods' }}</span><b>{{ money(invoice.GrossAmount) }}</b></div>
+
+                                    <div><span>Less discounts</span><b>{{ invoice.DiscountAmount > 0 ? money(-invoice.DiscountAmount) : '0.00' }}</b></div>
+
+                                    @if (isMb)
+                                    {
+                                        <div><span>Registration</span><b>{{ money(invoice.RegistrationAmount) }}</b></div>
+                                    }
+
+                                    <div class="sr-rows-total"><span>Invoice Total</span><b>{{ money(invoice.InvoiceTotal) }}</b></div>
+                                    <div><span>Paid so far</span><b>{{ money(invoice.PaidAmount) }}</b></div>
+                                    <div class="sr-rows-due"><span>Outstanding balance</span><b>{{ money(invoice.DueAmount) }}</b></div>
+                                </div>
+
+                            </div>
+
+                            <div class="sr-card">
+
+                                <div class="sr-card-title"><i class="fas fa-credit-card"></i> Payment</div>
+
+                                <div class="sr-rows">
+                                    <div><span>Method</span><b>{{ paymentText }}</b></div>
+
+                                    @if (invoice.EmiType === 'CreditCard' && invoice.EmiAccountName)
+                                    {
+                                        <div><span>EMI account</span><b>{{ invoice.EmiAccountName }}</b></div>
+                                    }
+
+                                    @if (invoice.AgreementNo)
+                                    {
+                                        <div><span>Agreement</span><b>{{ invoice.AgreementNo }} · {{ invoice.AgreementStatus }} · {{ invoice.EmiPlanCode || '-' }}</b></div>
+                                        <div><span>Financed</span><b>{{ money(invoice.FinancedAmount) }} · {{ invoice.EmiMonths }} x {{ money(invoice.InstalmentAmount) }}</b></div>
+                                        <div><span>Installments</span><b>{{ invoice.InstalmentsPaid }} paid · {{ invoice.InstalmentsLeft }} left</b></div>
+                                        <div><span>Collected on EMI</span><b>{{ money(invoice.EmiCollected) }}</b></div>
+                                        <div class="sr-rows-due"><span>Still to pay on EMI</span><b>{{ money(invoice.EmiBalance) }}</b></div>
+                                    }
+                                </div>
+
+                            </div>
+
+                        </div>
+
+                        <div class="sr-card sr-result">
+
+                            <div class="sr-tiles">
+
+                                <div class="sr-tile"><span>Units returned</span><b>{{ qtyText(totalQty) }}</b></div>
+
+                                @if (isTakeBack)
+                                {
+                                    <div class="sr-tile"><span>Price on the invoice</span><b>{{ money(itemsCredit) }}</b></div>
+
+                                    @if (!isView)
+                                    {
+                                        <div class="sr-tile"><span>Customer still owes</span><b>{{ money(takeBackDue) }}</b></div>
+
+                                        <div class="sr-tile" [class.sr-tile-less]="takeBackLeft > 0"><span>He owes after the return</span><b>{{ money(takeBackLeft) }}</b></div>
+                                    }
+                                    @else
+                                    {
+                                        <div class="sr-tile"><span>Bike goes to</span><b>Used Bikes</b></div>
+                                    }
+                                }
+                                @else
+                                {
+                                    <div class="sr-tile"><span>Goods (net of discounts)</span><b>{{ money(itemsCredit) }}</b></div>
+
+                                    @if (isMb)
+                                    {
+                                        <div class="sr-tile"><span>Registration refunded</span><b>{{ money(registrationRefund) }}</b></div>
+                                    }
+
+                                    <div class="sr-tile" [class.sr-tile-less]="deduction > 0"><span>Less deduction</span><b>{{ deduction > 0 ? money(-deduction) : '0.00' }}</b></div>
+                                }
+
+                                <div class="sr-tile sr-tile-grand"><span>Credit to the customer</span><b>Tk {{ money(netCredit) }}</b></div>
+
+                            </div>
+
+                            <div class="sr-note sr-note-in" [class.sr-bad]="!!formError">
+
+                                <i [class]="formError ? 'fas fa-circle-exclamation' : 'fas fa-circle-info'"></i>
+
+                                {{ formError || noteText }}
+
+                            </div>
+
+                        </div>
+                    }
+
+                </section>
 
             </div>
         }
@@ -493,114 +671,160 @@
              View
         ==================================================== -->
 
-        @if (isView && saved && !loading)
+        @if (isView && saved && !loading && !invoice)
         {
-            <div class="sr-card">
+            <div class="sr-split">
 
-                <div class="sr-facts">
+                <aside class="sr-left appcore-scrollbar">
 
-                    <div class="sr-fact"><span>Return</span><b>{{ saved.ReturnNo }}</b><i>{{ dateText(saved.ReturnDate) }}</i></div>
-                    <div class="sr-fact"><span>Status</span><b [class]="'sr-status sr-status-' + saved.Status.toLowerCase()">{{ saved.Status }}</b><i>{{ saved.PostedByName ? 'Posted by ' + saved.PostedByName : (saved.ApprovedByName ? 'Approved by ' + saved.ApprovedByName : 'By ' + saved.CreatedByName) }}</i></div>
-                    <div class="sr-fact"><span>Invoice</span><b>{{ saved.SalesInvoiceNo }}</b><i>{{ dateText(saved.SalesInvoiceDate) }}</i></div>
-                    <div class="sr-fact"><span>Customer</span><b>{{ saved.CustomerName }}</b><i>{{ saved.CustomerCode }} · {{ saved.CustomerPhone }}</i></div>
-                    <div class="sr-fact"><span>Branch / Warehouse</span><b>{{ saved.BranchName }}</b><i>{{ saved.WarehouseName || '-' }}</i></div>
+                    <div class="sr-card">
 
-                </div>
+                        <div class="sr-card-title">
 
-                @if (saved.Status === 'Cancelled' && saved.CancelReason)
-                {
-                    <div class="sr-banner sr-banner-bad">
-                        <i class="fas fa-ban"></i>
-                        Cancelled : {{ saved.CancelReason }}
-                    </div>
-                }
+                            <i class="fas fa-arrow-rotate-left"></i> Return
 
-            </div>
+                            <b [class]="'sr-chip sr-status-' + saved.Status.toLowerCase()">{{ saved.Status }}</b>
 
+                        </div>
 
-            <div class="sr-card">
+                        <div class="sr-facts">
 
-                <div class="sr-table-wrap appcore-scrollbar">
+                            <div class="sr-fact"><span>Return No</span><b>{{ saved.ReturnNo }}</b><i>{{ dateText(saved.ReturnDate) }} · {{ saved.PostedByName ? 'Posted by ' + saved.PostedByName : (saved.ApprovedByName ? 'Approved by ' + saved.ApprovedByName : 'By ' + saved.CreatedByName) }}</i></div>
+                            <div class="sr-fact"><span>Reason</span><b>{{ saved.Reason || '-' }}</b></div>
 
-                    <table class="sr-table">
-
-                        <thead>
-                            <tr>
-                                <th class="sr-c">#</th>
-                                <th>{{ page.item }}</th>
-                                <th class="sr-r">Qty</th>
-                                <th class="sr-r sr-hide-sm">Gross</th>
-                                <th class="sr-r sr-hide-sm">Discount</th>
-                                <th class="sr-r">Credit (Tk)</th>
-                                <th class="sr-r sr-hide-sm">VAT Inside</th>
-                                <th class="sr-hide-sm">Reason</th>
-                            </tr>
-                        </thead>
-
-                        <tbody>
-
-                            @for (line of saved.Lines; track line.SalesReturnLineId; let i = $index)
+                            @if (saved.Narration)
                             {
-                                <tr>
-                                    <td class="sr-c">{{ i + 1 }}</td>
-                                    <td>
-                                        <div class="sr-main">{{ line.ProductName }}</div>
-                                        <div class="sr-sub">{{ line.ChassisNo ? 'Chassis ' + line.ChassisNo + ' · Engine ' + line.EngineNo : line.ProductCode }} · sold {{ qtyText(line.SoldQuantity) }}{{ line.RegistrationRefund > 0 ? ' · registration ' + money(line.RegistrationRefund) + ' refunded' : '' }}</div>
-                                    </td>
-                                    <td class="sr-r">{{ qtyText(line.Quantity) }}</td>
-                                    <td class="sr-r sr-hide-sm">{{ money(line.GrossAmount) }}</td>
-                                    <td class="sr-r sr-hide-sm">{{ line.DiscountAmount > 0 ? money(-line.DiscountAmount) : '-' }}</td>
-                                    <td class="sr-r"><b>{{ money(line.LineTotal) }}</b></td>
-                                    <td class="sr-r sr-hide-sm">{{ money(line.VatInside) }}</td>
-                                    <td class="sr-hide-sm">{{ line.Reason || '-' }}</td>
-                                </tr>
+                                <div class="sr-fact"><span>Narration</span><b>{{ saved.Narration }}</b></div>
                             }
 
-                        </tbody>
+                            @if (saved.DeductionAmount > 0)
+                            {
+                                <div class="sr-fact"><span>Deduction</span><b>Tk {{ money(saved.DeductionAmount) }}</b><i>{{ saved.DeductionReason }}</i></div>
+                            }
 
-                    </table>
+                        </div>
 
-                </div>
+                        @if (saved.Status === 'Cancelled' && saved.CancelReason)
+                        {
+                            <div class="sr-banner sr-banner-bad">
+                                <i class="fas fa-ban"></i>
+                                Cancelled : {{ saved.CancelReason }}
+                            </div>
+                        }
 
-            </div>
+                    </div>
 
+                    <div class="sr-card">
 
-            <div class="sr-card sr-bottom">
+                        <div class="sr-card-title"><i class="fas fa-file-invoice"></i> Invoice</div>
 
-                <div class="sr-fields">
+                        <div class="sr-facts">
 
-                    <div class="sr-fact"><span>Reason</span><b>{{ saved.Reason || '-' }}</b></div>
+                            <div class="sr-fact"><span>Invoice No</span><b>{{ saved.SalesInvoiceNo }}</b><i>{{ dateText(saved.SalesInvoiceDate) }}</i></div>
+                            <div class="sr-fact"><span>Branch / Warehouse</span><b>{{ saved.BranchName }}</b><i>{{ saved.WarehouseName || '-' }}</i></div>
 
-                    @if (saved.Narration)
-                    {
-                        <div class="sr-fact"><span>Narration</span><b>{{ saved.Narration }}</b></div>
-                    }
+                        </div>
 
-                </div>
+                    </div>
 
-                <div class="sr-totals">
+                    <div class="sr-card">
 
-                    <div><span>Units</span><b>{{ qtyText(saved.TotalQuantity) }}</b></div>
-                    <div><span>Gross</span><b>{{ money(saved.GrossAmount) }}</b></div>
+                        <div class="sr-card-title"><i class="fas fa-user"></i> Customer</div>
 
-                    @if (saved.DiscountAmount > 0)
-                    {
-                        <div><span>Less discounts</span><b>{{ money(-saved.DiscountAmount) }}</b></div>
-                    }
+                        <div class="sr-facts">
 
-                    @if (saved.RegistrationRefund > 0)
-                    {
-                        <div><span>Registration refunded</span><b>{{ money(saved.RegistrationRefund) }}</b></div>
-                    }
+                            <div class="sr-fact"><b>{{ saved.CustomerName }}</b><i>{{ saved.CustomerCode }}{{ saved.CustomerPhone ? ' · ' + saved.CustomerPhone : '' }}</i></div>
 
-                    <div class="sr-grand"><span>{{ saved.Status === 'Posted' ? 'Credited to the customer' : 'Credit to the customer' }}</span><b>Tk {{ money(saved.ReturnTotal) }}</b></div>
+                        </div>
 
-                    @if (saved.Status === 'Posted')
-                    {
-                        <div><span>Cost back to stock</span><b>{{ money(saved.CostAmount) }}</b></div>
-                    }
+                    </div>
 
-                </div>
+                </aside>
+
+                <section class="sr-right">
+
+                    <div class="sr-card sr-grow">
+
+                        <div class="sr-table-wrap appcore-scrollbar">
+
+                            <table class="sr-table">
+
+                                <thead>
+                                    <tr>
+                                        <th class="sr-c">#</th>
+                                        <th>{{ page.item }}</th>
+                                        <th class="sr-r">Qty</th>
+                                        <th class="sr-r sr-hide-sm">Gross</th>
+                                        <th class="sr-r sr-hide-sm">Discount</th>
+                                        <th class="sr-r">Credit (Tk)</th>
+                                        <th class="sr-r sr-hide-sm">VAT Inside</th>
+                                        <th class="sr-hide-sm">Reason</th>
+                                    </tr>
+                                </thead>
+
+                                <tbody>
+
+                                    @for (line of saved.Lines; track line.SalesReturnLineId; let i = $index)
+                                    {
+                                        <tr>
+                                            <td class="sr-c">{{ i + 1 }}</td>
+                                            <td>
+                                                <div class="sr-main">{{ line.ProductName }}</div>
+                                                <div class="sr-sub">{{ line.ChassisNo ? 'Chassis ' + line.ChassisNo + ' · Engine ' + line.EngineNo : line.ProductCode }} · sold {{ qtyText(line.SoldQuantity) }}{{ line.RegistrationRefund > 0 ? ' · registration ' + money(line.RegistrationRefund) + ' refunded' : '' }}</div>
+                                            </td>
+                                            <td class="sr-r">{{ qtyText(line.Quantity) }}</td>
+                                            <td class="sr-r sr-hide-sm">{{ money(line.GrossAmount) }}</td>
+                                            <td class="sr-r sr-hide-sm">{{ line.DiscountAmount > 0 ? money(-line.DiscountAmount) : '-' }}</td>
+                                            <td class="sr-r"><b>{{ money(line.LineTotal) }}</b></td>
+                                            <td class="sr-r sr-hide-sm">{{ money(line.VatInside) }}</td>
+                                            <td class="sr-hide-sm">{{ line.Reason || '-' }}</td>
+                                        </tr>
+                                    }
+
+                                </tbody>
+
+                            </table>
+
+                        </div>
+
+                    </div>
+
+                    <div class="sr-card sr-bottom">
+
+                        <div></div>
+
+                        <div class="sr-totals">
+
+                            <div><span>Units</span><b>{{ qtyText(saved.TotalQuantity) }}</b></div>
+                            <div><span>Gross</span><b>{{ money(saved.GrossAmount) }}</b></div>
+
+                            @if (saved.DiscountAmount > 0)
+                            {
+                                <div><span>Less discounts</span><b>{{ money(-saved.DiscountAmount) }}</b></div>
+                            }
+
+                            @if (saved.RegistrationRefund > 0)
+                            {
+                                <div><span>Registration refunded</span><b>{{ money(saved.RegistrationRefund) }}</b></div>
+                            }
+
+                            @if (saved.DeductionAmount > 0)
+                            {
+                                <div><span>Less deduction</span><b>{{ money(-saved.DeductionAmount) }}</b></div>
+                            }
+
+                            <div class="sr-grand"><span>{{ saved.Status === 'Posted' ? 'Credited to the customer' : 'Credit to the customer' }}</span><b>Tk {{ money(saved.ReturnTotal - saved.DeductionAmount) }}</b></div>
+
+                            @if (saved.Status === 'Posted')
+                            {
+                                <div><span>Cost back to stock</span><b>{{ money(saved.CostAmount) }}</b></div>
+                            }
+
+                        </div>
+
+                    </div>
+
+                </section>
 
             </div>
         }

@@ -132,6 +132,8 @@ public class EmiReimbursementSchemesRepository
 
         public decimal? TotalCap { get; set; }
 
+        public decimal BankInterestPercent { get; set; }
+
         public string Remarks { get; set; } = string.Empty;
 
         public bool Status { get; set; }
@@ -278,6 +280,7 @@ public class EmiReimbursementSchemesRepository
                         EmiValue = x.EmiValue,
                         EmiCap = x.EmiCap,
                         TotalCap = x.TotalCap,
+                        BankInterestPercent = x.BankInterestPercent,
                         Remarks = x.Remarks,
                         Status = x.Status,
                         CreatedBy = x.CreatedBy,
@@ -381,7 +384,7 @@ public class EmiReimbursementSchemesRepository
             await _context
                 .Set<BrandManagementEntity>()
                 .AsNoTracking()
-                .Where(x => !x.IsDeleted)
+                .Where(x => !x.IsDeleted && x.BrandKind != AppCore.Domain.Entities.Settings.ProductSettings.BrandKinds.PartsAccessories)
                 .OrderBy(x => x.BrandName)
                 .Select
                 (
@@ -738,6 +741,10 @@ public class EmiReimbursementSchemesRepository
         decimal? emiCap =
             Cap(dto.EmiCap, "EMI Cap");
 
+        // The bank's interest % for the scheme's tenure (0 = not set)
+        decimal bankInterest =
+            Value(dto.BankInterestPercent, Percent, "Bank interest %");
+
         string remarks =
             (dto.Remarks ?? string.Empty).Trim();
 
@@ -764,6 +771,7 @@ public class EmiReimbursementSchemesRepository
                 swapCap.HasValue || emiCap.HasValue
                     ? (swapCap ?? 0) + (emiCap ?? 0)
                     : null,
+            BankInterestPercent = bankInterest,
             Remarks = remarks,
             Status = dto.Status
         };
@@ -852,6 +860,7 @@ public class EmiReimbursementSchemesRepository
         entity.EmiValue = input.EmiValue;
         entity.EmiCap = input.EmiCap;
         entity.TotalCap = input.TotalCap;
+        entity.BankInterestPercent = input.BankInterestPercent;
         entity.Remarks = input.Remarks;
         entity.Status = input.Status;
     }

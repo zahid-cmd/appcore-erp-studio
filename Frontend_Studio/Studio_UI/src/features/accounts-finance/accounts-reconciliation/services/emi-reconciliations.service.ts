@@ -11,13 +11,15 @@ from '@angular/core';
 
 import
 {
-    HttpClient
+    HttpClient,
+    HttpParams
 }
 from '@angular/common/http';
 
 import
 {
-    Observable
+    Observable,
+    map
 }
 from 'rxjs';
 
@@ -29,17 +31,31 @@ from '../../../../environments/environment';
 
 import
 {
+    EmiActionResult,
+    EmiAutoSettlementRun,
+    EmiCenterDefaults,
+    EmiReconciliationHistory,
+    EmiReconciliationVoucher,
     EmiReconciliations,
-
-    CreateEmiReconciliations,
-
-    UpdateEmiReconciliations
+    EmiRejectRequest,
+    EmiSettleRequest,
+    EmiUndoRequest,
+    EmiBank
 }
 from '../models/emi-reconciliations.model';
 
 
 //===============================================================
 // EMI Reconciliations Service
+//
+//   GET  /                     EMI receipts of posted RVs
+//   GET  /line-history         one transaction's actions
+//   GET  /defaults             next RRV preview
+//   GET  /banks                linked bank accounts + their EMI
+//                              accounts (settlement batches)
+//   GET  /vouchers/{id}        settlement / reject RRV (print)
+//   GET  /auto-runs?days=      Auto Settlement log
+//   POST settle / reject / undo
 //===============================================================
 
 @Injectable(
@@ -47,17 +63,14 @@ from '../models/emi-reconciliations.model';
     providedIn:'root'
 })
 
-
 export class EmiReconciliationsService
 {
-
     //===========================================================
     // Injection
     //===========================================================
 
     private readonly http =
         inject(HttpClient);
-
 
 
     //===========================================================
@@ -68,115 +81,183 @@ export class EmiReconciliationsService
         `${environment.apiUrl}/accounts-finance/accounts-reconciliation/emi-reconciliations`;
 
 
+    //===========================================================
+    // Response keys : the API sends camelCase; the models use
+    // PascalCase. Every key is turned to PascalCase, nested lists
+    // included (voucher Lines / Sources).
+    //===========================================================
+
+    private toPascal
+    (
+        value:
+            any
+    ):
+        any
+    {
+        if
+        (
+            Array.isArray(value)
+        )
+        {
+            return value.map(item => this.toPascal(item));
+        }
+
+        if
+        (
+            value === null
+            ||
+            typeof value !== 'object'
+        )
+        {
+            return value;
+        }
+
+        const result:
+            Record<string, any> =
+            {};
+
+        for
+        (
+            const key of Object.keys(value)
+        )
+        {
+            result[key.charAt(0).toUpperCase() + key.slice(1)] =
+                this.toPascal(value[key]);
+        }
+
+        return result;
+    }
+
+    private get$<T>
+    (
+        url:
+            string,
+        params?:
+            HttpParams
+    ):
+        Observable<T>
+    {
+        return this.http
+            .get<unknown>(url, params ? { params } : {})
+            .pipe(map(response => this.toPascal(response) as T));
+    }
+
 
     //===========================================================
-    // Get All
+    // Read
     //===========================================================
 
     getAll():
         Observable<EmiReconciliations[]>
     {
-        return this.http.get<EmiReconciliations[]>(
+        return this.get$<EmiReconciliations[]>(
             this.apiUrl
         );
     }
 
-
-
-    //===========================================================
-    // Get By Id
-    //===========================================================
-
-    getById
+    getLineHistory
     (
-        id:
+        paymentId:
+            number
+    ):
+        Observable<EmiReconciliationHistory[]>
+    {
+        return this.get$<EmiReconciliationHistory[]>(
+            `${this.apiUrl}/line-history`,
+            new HttpParams().set('paymentId', String(paymentId))
+        );
+    }
+
+    // EMI Settlement Center : next RRV preview
+    getDefaults
+    (
+        branchId:
+            number,
+        date:
             string
     ):
-        Observable<EmiReconciliations>
+        Observable<EmiCenterDefaults>
     {
-        return this.http.get<EmiReconciliations>(
-            `${this.apiUrl}/${id}`
+        return this.get$<EmiCenterDefaults>(
+            `${this.apiUrl}/defaults`,
+            new HttpParams()
+                .set('branchId', String(branchId))
+                .set('date', date)
         );
     }
 
-
-
-    //===========================================================
-    // Create
-    //===========================================================
-
-    create
-    (
-        model:
-            CreateEmiReconciliations
-    ):
-        Observable<number>
+    getBanks():
+        Observable<EmiBank[]>
     {
-        return this.http.post<number>(
-            this.apiUrl,
-
-            model
+        return this.get$<EmiBank[]>(
+            `${this.apiUrl}/banks`
         );
     }
 
-
-
-    //===========================================================
-    // Update
-    //===========================================================
-
-    update
-    (
-        model:
-            UpdateEmiReconciliations
-    ):
-        Observable<void>
-    {
-        return this.http.put<void>(
-            `${this.apiUrl}/${model.id}`,
-
-            model
-        );
-    }
-
-
-
-    //===========================================================
-    // Delete
-    //===========================================================
-
-    delete
+    getVoucher
     (
         id:
-            string
+            number | string
     ):
-        Observable<void>
+        Observable<EmiReconciliationVoucher>
     {
-        return this.http.delete<void>(
-            `${this.apiUrl}/${id}`
+        return this.get$<EmiReconciliationVoucher>(
+            `${this.apiUrl}/vouchers/${id}`
+        );
+    }
+
+    getAutoRuns
+    (
+        days:
+            number =
+            30
+    ):
+        Observable<EmiAutoSettlementRun[]>
+    {
+        return this.get$<EmiAutoSettlementRun[]>(
+            `${this.apiUrl}/auto-runs`,
+            new HttpParams().set('days', String(days))
         );
     }
 
 
-
     //===========================================================
-    // Restore
+    // Actions
     //===========================================================
 
-    restore():
-        Observable<void>
+    settle
+    (
+        request:
+            EmiSettleRequest
+    ):
+        Observable<EmiActionResult>
     {
-        return this.http.put<void>(
-            `${this.apiUrl}/restore`,
+        return this.post('settle', request);
+    }
 
-            {}
-        );
+    reject
+    (
+        request:
+            EmiRejectRequest
+    ):
+        Observable<EmiActionResult>
+    {
+        return this.post('reject', request);
+    }
+
+    undo
+    (
+        request:
+            EmiUndoRequest
+    ):
+        Observable<EmiActionResult>
+    {
+        return this.post('undo', request);
     }
 
 
-
     //===========================================================
-    // Get History
+    // History (activity)
     //===========================================================
 
     getHistory():
@@ -188,21 +269,24 @@ export class EmiReconciliationsService
     }
 
 
-
     //===========================================================
-    // Get Entity History
+    // Helpers
     //===========================================================
 
-    getEntityHistory
+    private post
     (
-        id:
-            number
+        action:
+            string,
+        body:
+            unknown
     ):
-        Observable<any[]>
+        Observable<EmiActionResult>
     {
-        return this.http.get<any[]>(
-            `${this.apiUrl}/${id}/history`
-        );
+        return this.http
+            .post<unknown>(
+                `${this.apiUrl}/${action}`,
+                body
+            )
+            .pipe(map(response => this.toPascal(response) as EmiActionResult));
     }
-
 }

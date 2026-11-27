@@ -28,6 +28,11 @@
 
     padding:24px 16px;
 
+    /* centred over the page area, not the whole window : the
+       side menu is skipped (its width comes from the app layout;
+       the Top layout has none), the same as the confirm dialog */
+    padding-left:calc(var(--sidebar-current-width, 0px) + 16px);
+
     overflow-y:auto;
 
     background:rgba(6, 12, 32, 0.45);

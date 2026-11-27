@@ -92,6 +92,12 @@ public class CustomerProfilesConfiguration
                .IsRequired()
                .HasMaxLength(150);
 
+        // Sex : Male / Female / Third Gender / '' (CustomerProfiles_Gender.sql)
+        builder.Property(x => x.Gender)
+               .IsRequired()
+               .HasMaxLength(20)
+               .HasDefaultValue(string.Empty);
+
         builder.Property(x => x.PhotoPath)
                .IsRequired()
                .HasMaxLength(300);

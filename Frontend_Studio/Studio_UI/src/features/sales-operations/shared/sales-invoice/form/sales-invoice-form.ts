@@ -16,12 +16,19 @@ from '../../../../../shared/components/utilities/toast/toast.service';
 
 import
 {
+    DocumentTermsComponent
+}
+from '../../../../../shared/components/utilities/document-terms/document-terms';
+
+import
+{
     Component,
     OnInit,
     OnDestroy,
     inject,
     ChangeDetectorRef,
-    DestroyRef
+    DestroyRef,
+    ViewChild
 }
 from '@angular/core';
 
@@ -61,7 +68,8 @@ import
 {
     Observable,
     forkJoin,
-    of
+    of,
+    switchMap
 }
 from 'rxjs';
 
@@ -192,6 +200,9 @@ import
     PaymentMode,
     VOUCHER_MODES,
     CHARGE_RECOVERY_LEDGERS,
+    customerOnTop,
+    emiCompanyPart,
+    EmiSchemeOption,
     emptyDebitLine,
     needsDetails,
     isDebitRowReady,
@@ -229,6 +240,7 @@ import
     SalesInvoiceCustomerSearchItem,
     SalesInvoiceProduct,
     SalesInvoiceQuote,
+    SalesInvoiceEmiScheme,
     SalesInvoiceRegistrationOption,
     SalesInvoiceSaved,
     SalesInvoiceSpecialType,
@@ -268,6 +280,13 @@ import
     SalesInvoiceService
 }
 from '../sales-invoice.service';
+
+// In-House EMI (2026-11-24) : the EMI Plans of EMI Management
+import { EmiPlansService } from '../../../../emi-management/services/emi-plans.service';
+// Bike sale customer check (2026-11-24) : Inbound + Form-17 details
+import { BikeSaleCustomerService } from '../../../../settings/client-settings/services/bike-sale-customer.service';
+import { EmiPlan, emiPlanInstalment, emiPlanLeastDown } from '../../../../emi-management/models/emi-plans.model';
+import { EmiTermsDialogComponent, EmiTermsResult } from '../../../../emi-management/components/emi-terms-dialog/emi-terms-dialog';
 
 import
 {
@@ -485,6 +504,7 @@ const SALES_INVOICE_DEFAULTS_CACHE =
     imports:
     [
         CommonModule,
+        DocumentTermsComponent,
         PageHeaderComponent,
         CommandCenterComponent,
         DatepickerComponent,
@@ -492,6 +512,7 @@ const SALES_INVOICE_DEFAULTS_CACHE =
         TextareaComponent,
         SearchDropdownComponent,
         DropdownComponent,
+        EmiTermsDialogComponent,
         ControlSegmentComponent,
         OrbitLoaderComponent,
         ConfirmDialogComponent,
@@ -546,12 +567,15 @@ implements OnInit, OnDestroy
     //===========================================================
     // Dependency Injection
     //===========================================================
-
+
     private readonly moduleSwitch =
         inject(ModuleSwitchService);
 
     private readonly salesInvoiceService =
         inject(SalesInvoiceService);
+
+    private readonly emiPlansService =
+        inject(EmiPlansService);
 
     private readonly quotationService =
         inject(SalesQuotationService);
@@ -621,6 +645,9 @@ implements OnInit, OnDestroy
 
     private readonly confirmDialog =
         inject(ConfirmDialogService);
+
+    private readonly bikeSaleCustomers =
+        inject(BikeSaleCustomerService);
 
     private readonly toast =
         inject(ToastService);
@@ -1057,6 +1084,64 @@ implements OnInit, OnDestroy
         boolean =
         false;
 
+    // Terms & Conditions button (2026-11-21) : the lines this
+    // invoice / quotation prints. Its choice is saved right after
+    // the document.
+    @ViewChild('documentTerms')
+    documentTerms?:
+        DocumentTermsComponent;
+
+    // The choice was changed in the pop-up and is not saved yet
+    termsChanged =
+        false;
+
+    // SIMB / SISP / SIAC, a quotation SQMB / SQSP / SQAC
+    get termsOperation():
+        string
+    {
+        return `${this.isQuotation ? 'SQ' : 'SI'}${this.page.pageType}`;
+    }
+
+    // The saved document ('' = a new one)
+    get termsPublicId():
+        string
+    {
+        return (this.isQuotation ? this.quotationRow?.PublicId : this.invoice?.PublicId) || '';
+    }
+
+    onTermsChanged():
+        void
+    {
+        this.termsChanged = true;
+
+        this.hasChanges = true;
+
+        this.cdr.detectChanges();
+    }
+
+    // After the document is saved : its terms choice. The document
+    // is saved even when this fails (it then prints the full set).
+    private async saveTerms
+    (
+        publicId:
+            string
+    ):
+        Promise<void>
+    {
+        const saved =
+            await (this.documentTerms?.saveFor(publicId) ?? Promise.resolve(true));
+
+        this.termsChanged = false;
+
+        if (!saved)
+        {
+            this.toast.warning(
+                'Terms & Conditions',
+                'The document is saved, but its terms choice could not be saved : it prints the full set. Open it and choose again.'
+            );
+        }
+    }
+
     private originalState:
         string =
         '';
@@ -1146,6 +1231,22 @@ implements OnInit, OnDestroy
         boolean =
         false;
 
+    // Partial payment (owner 2026-11-23) : per chassis, less than
+    // the type's minimum; the invoice charges it instead of the
+    // fees (0 = the fees in full). The due is collected on
+    // Registration Fees.
+    registrationPartial:
+        number =
+        0;
+
+    regDraftPartialOn:
+        boolean =
+        false;
+
+    regDraftPartialText:
+        string =
+        '';
+
     regDraftTypeId:
         number | null =
         null;
@@ -1177,8 +1278,30 @@ implements OnInit, OnDestroy
         OpenBooking | null =
         null;
 
+    // Several bookings on one invoice (2026-11-22) : every booking
+    // taken (bookingId = the first), and the ones ticked in the
+    // pop-up before "Use selected"
+    bookingIds:
+        number[] =
+        [];
+
+    bookingPicks:
+        OpenBooking[] =
+        [];
+
+    bookingTicked:
+        number[] =
+        [];
+
     // The customer the booking belongs to
     private bookingCustomerId =
+        0;
+
+    // Open bookings of the picked customer (2026-11-22) : offered
+    // by themselves when the customer is picked; the count stays on
+    // the Booking button after Skip
+    openBookingCount:
+        number =
         0;
 
     bookingPickerOpen:
@@ -1588,7 +1711,7 @@ implements OnInit, OnDestroy
 
         return this.switches && !this.switches.PostOnApproval
             ? 'Counter sale : saving posts the invoice and its receipt'
-            : 'Sales invoice : Draft -> Approved -> Posted';
+            : 'Sales invoice : Draft -> Approved (approving posts it)';
     }
 
 
@@ -1917,6 +2040,9 @@ implements OnInit, OnDestroy
         this.registrationAmount =
             0;
 
+        this.registrationPartial =
+            0;
+
         this.registrationUnitIds =
             [];
 
@@ -1941,6 +2067,32 @@ implements OnInit, OnDestroy
             '';
 
         this.clearProductEntry();
+
+        // no customer : no credit sale
+        this.dropCredit();
+        // the customer box (its search text), the bike entry
+        // (model, colour, chassis, the bike card)
+        this.customerQuery = '';
+
+        this.closeCustomerResults();
+
+        this.openBookingCount = 0;
+
+        this.customerCollapsed = false;
+
+        this.addCkdReasonOpen = false;
+
+        this.bikeViewOnly = false;
+
+        this.bikeEditUnitId = null;
+
+        this.bikeModelId = null;
+
+        this.bikeColor = '';
+
+        this.bikeUnitId = null;
+
+        this.bikeShelfOpen = false;
 
         this.rebuildRows();
     }
@@ -2140,6 +2292,10 @@ implements OnInit, OnDestroy
                 ? 'Corporate'
                 : 'Regular';
 
+        this.creditAmount =
+            invoice.PaymentTerm === 'Credit'
+                ? roundMoney(invoice.CreditAmount ?? 0)
+                : 0;
         // Payment term ('' = saved before the terms : by the balance)
         this.paymentTerm =
             invoice.PaymentTerm === 'EMI' || invoice.PaymentTerm === 'Credit' || invoice.PaymentTerm === 'Cash'
@@ -2151,6 +2307,23 @@ implements OnInit, OnDestroy
 
         this.emiAccountName =
             invoice.EmiAccountName ?? '';
+
+        this.emiType =
+            invoice.EmiType || 'CreditCard';
+
+        this.emiPlanCode =
+            invoice.EmiPlanCode ?? '';
+
+        this.emiMonths =
+            Number(invoice.EmiMonths) || 0;
+
+        this.emiRegistrationIn =
+            invoice.EmiRegistrationIn === 'Company' ? 'Company' : 'Customer';
+
+        if (this.emiType === 'InHouse')
+        {
+            this.loadEmiPlans();
+        }
 
         // An item added : the customer card minimizes (more room)
         // View / edit : the customer card opens in full (it still
@@ -2205,6 +2378,11 @@ implements OnInit, OnDestroy
                 ? invoice.RegistrationAmount ?? 0
                 : 0;
 
+        this.registrationPartial =
+            registered
+                ? invoice.RegistrationPartialAmount ?? 0
+                : 0;
+
         this.registrationUnitIds =
             registered
                 ? invoice.Lines
@@ -2237,6 +2415,16 @@ implements OnInit, OnDestroy
                     HeldByInvoiceNo:''
                 }
                 : null;
+
+        // (one row stands for all : its number lists them, its
+        // advance is their total)
+        this.bookingIds =
+            invoice.BookingIds?.length
+                ? [...invoice.BookingIds]
+                : invoice.BookingId ? [invoice.BookingId] : [];
+
+        this.bookingPicks =
+            this.bookingPick ? [this.bookingPick] : [];
 
         this.bookingPickerOpen =
             false;
@@ -3311,6 +3499,109 @@ implements OnInit, OnDestroy
         this.closeWalkIn();
 
         this.onChanged();
+
+        this.offerBookings();
+
+        this.checkBikeSaleCustomer(
+            customer
+        );
+    }
+
+    //===========================================================
+    // Motor bikes (invoice / quotation, owner 2026-11-24) : the
+    // customer picked must be Inbound with every BRTA Form-17
+    // detail. Not ready : "Update now ?" - Yes opens the customer
+    // (an Outside one on the Inbound tab = conversion) and comes
+    // back here after Update; No takes the customer off. The
+    // server refuses the sale too (BikeSaleCustomerRules).
+    //===========================================================
+
+    private checkBikeSaleCustomer
+    (
+        customer:
+            SalesInvoiceCustomer
+    ):
+        void
+    {
+        if
+        (
+            this.page.pageType !== 'MB'
+            ||
+            !this.isEditable
+            ||
+            !customer?.CustomerId
+        )
+        {
+            return;
+        }
+
+        const customerId =
+            customer.CustomerId;
+
+        this.bikeSaleCustomers
+            .check(customerId)
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe
+            ({
+                next:
+                    check =>
+                    {
+                        // ready, or another customer picked meanwhile
+                        if (check.Ready || this.customer?.CustomerId !== customerId)
+                        {
+                            return;
+                        }
+
+                        this.confirmDialog.open(
+                            this.bikeSaleCustomers.title(check),
+                            this.bikeSaleCustomers.text(check),
+                            () =>
+                            {
+                                // MB : the Corporate tab comes back too
+                                const corporate =
+                                    this.isBikes && this.saleType === 'Corporate';
+
+                                const back =
+                                    this.router.url.split('?')[0]
+                                    +
+                                    (corporate ? '?saleType=Corporate' : '');
+
+                                this.bikeSaleCustomers.openCustomer(
+                                    check,
+                                    back
+                                );
+                            },
+                            'Update Now',
+                            'No',
+                            'primary',
+                            () =>
+                            {
+                                this.clearCustomer();
+
+                                this.customerMessage =
+                                    check.Message;
+
+                                this.refresh();
+                            }
+                        );
+                    },
+
+                // shown, so a missing / old API is seen (the server
+                // still checks on save)
+                error:
+                    error =>
+                    {
+                        console.warn('Bike sale customer check failed', error);
+
+                        if (this.customer?.CustomerId === customerId)
+                        {
+                            this.customerMessage =
+                                `The bike sale customer check could not run (${error?.status ?? 'no answer'}) : rebuild / restart the API.`;
+
+                            this.refresh();
+                        }
+                    }
+            });
     }
 
     clearCustomer():
@@ -3326,6 +3617,9 @@ implements OnInit, OnDestroy
         {
             return;
         }
+
+        // the credit belongs to the customer
+        this.dropCredit();
 
         this.customer =
             null;
@@ -3348,6 +3642,9 @@ implements OnInit, OnDestroy
             false;
 
         this.clearBooking(false);
+
+        this.openBookingCount =
+            0;
 
         this.closeWalkIn();
 
@@ -5036,6 +5333,44 @@ implements OnInit, OnDestroy
         this.refresh();
     }
 
+    // Clear of the bike section : the model, colour and chassis,
+    // and the bikes already on the invoice (so the Shelf is free
+    // again); their registration goes with them
+    clearBikes():
+        void
+    {
+        if (this.isReadonly)
+        {
+            return;
+        }
+
+        const had =
+            this.lines.some(x => (x.MotorBikeUnitId ?? 0) > 0);
+
+        if (had)
+        {
+            this.lines =
+                this.lines.filter(x => !((x.MotorBikeUnitId ?? 0) > 0));
+
+            this.registrationTypeId = null;
+
+            this.registrationAmount = 0;
+
+            this.registrationPartial = 0;
+
+            this.registrationUnitIds = [];
+
+            this.registrationOpen = false;
+        }
+
+        this.clearBikeEntry();
+
+        if (had)
+        {
+            this.onChanged();
+        }
+    }
+
     clearBikeEntry():
         void
     {
@@ -5302,9 +5637,9 @@ implements OnInit, OnDestroy
     //   Cash   : fully paid through Checkout
     //   Credit : the balance to the receivable (Allow Credit Sale,
     //            "Credit Sale" activity, not walk-in)
-    //   EMI    : MB; the balance is collected through the chosen
-    //            EMI account (Receipt Voucher, EMI row) - other
-    //            modes still take the down payment ("EMI Sale")
+    //   EMI    : MB; fully paid on Checkout : the EMI row (mode
+    //            EMI, the chosen EMI account) + the down payment
+    //            in other modes ("EMI Sale"; 2026-11-22)
     // A tab the switch / permission / customer closes is disabled.
     //===========================================================
 
@@ -5320,6 +5655,726 @@ implements OnInit, OnDestroy
         string =
         '';
 
+    // EMI type (2026-11-22) : Credit Card EMI for now (In-House EMI
+    // later). The EMI account is the one of the EMI row on Checkout
+    // (emiAccountCode / Name follow that row).
+    emiType:
+        string =
+        'CreditCard';
+
+    readonly emiTypeItems:
+        SelectItem[] =
+        [
+            { label:'Credit Card EMI', value:'CreditCard' },
+            { label:'In-House EMI', value:'InHouse' }
+        ];
+
+    onEmiTypeChange
+    (
+        value:
+            any
+    ):
+        void
+    {
+        this.emiType =
+            String(value ?? '') || 'CreditCard';
+
+        if (this.emiType === 'InHouse')
+        {
+            this.loadEmiPlans();
+
+            // the EMI row on Checkout is the bank's : not here
+            if (this.payments.some(row => row.Mode === 'EMI'))
+            {
+                this.payments =
+                    this.payments.filter(row => row.Mode !== 'EMI');
+
+                this.syncEmiAccount();
+
+                this.toast.info('Checkout', 'The EMI row was removed : In-House EMI takes only the down payment on Checkout.');
+            }
+        }
+
+        this.onChanged();
+
+        // In-House : the plan, the months and the terms are all
+        // settled in the pop-up
+        if (this.emiType === 'InHouse')
+        {
+            this.openEmiTerms();
+        }
+    }
+
+    //-----------------------------------------------------------
+    // In-House EMI (2026-11-24) : the company finances the balance
+    // on an EMI Plan (EMI Management > EMI Setup > EMI Plans).
+    // Checkout takes the down payment; what is left unpaid is the
+    // financed amount. Posting the invoice makes the EMI Agreement.
+    //-----------------------------------------------------------
+
+    emiPlanCode:
+        string =
+        '';
+
+    emiMonths =
+        0;
+
+    // Registration in the name of (owner 2026-11-26; MB) : 'Customer'
+    // - it waits until the EMI is paid; 'Company' - it starts at
+    // once, and the registration is mandatory on the invoice
+    emiRegistrationIn =
+        'Customer';
+
+    // In-House EMI in the name of the company : the registration
+    // must be on the invoice
+    get emiNeedsRegistration():
+        boolean
+    {
+        return this.isInHouse
+            && this.isBikes
+            && this.emiRegistrationIn === 'Company';
+    }
+
+    emiPlans:
+        EmiPlan[] = [];
+
+    private emiPlansAsked =
+        false;
+
+    get isInHouse():
+        boolean
+    {
+        return this.paymentTerm === 'EMI' && this.emiType === 'InHouse';
+    }
+
+    private loadEmiPlans():
+        void
+    {
+        if (this.emiPlansAsked)
+        {
+            return;
+        }
+
+        this.emiPlansAsked = true;
+
+        this.emiPlansService
+            .getAll()
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe(
+            {
+                next:plans =>
+                {
+                    this.emiPlans = plans;
+                    this.cdr.detectChanges();
+                },
+
+                error:() =>
+                {
+                    this.emiPlansAsked = false;
+                    this.toast.error('EMI Plans', 'The EMI plans could not be loaded.');
+                }
+            });
+    }
+
+    // Active plans (and the one of the invoice)
+    get emiPlanItems():
+        SelectItem[]
+    {
+        return this.emiPlans
+            .filter(plan => plan.IsActive || plan.Code === this.emiPlanCode)
+            .map(plan => ({ label:`${plan.Code} - ${plan.Name}`, value:plan.Code }));
+    }
+
+    get emiPlan():
+        EmiPlan | null
+    {
+        return this.emiPlans.find(plan => plan.Code === this.emiPlanCode) ?? null;
+    }
+
+    // The months the plan allows
+    get emiMonthItems():
+        SelectItem[]
+    {
+        const plan =
+            this.emiPlan;
+
+        const items: SelectItem[] = [];
+
+        for (let m = plan?.MinMonths ?? 0; plan && m <= plan.MaxMonths; m++)
+        {
+            items.push({ label:`${m} months`, value:m });
+        }
+
+        return items;
+    }
+
+    onEmiPlanChange
+    (
+        value:
+            any
+    ):
+        void
+    {
+        this.emiPlanCode =
+            String(value ?? '');
+
+        const plan =
+            this.emiPlan;
+
+        // the months stay when the plan allows them; else its most
+        if (plan && (this.emiMonths < plan.MinMonths || this.emiMonths > plan.MaxMonths))
+        {
+            this.emiMonths = plan.MaxMonths;
+        }
+
+        this.onChanged();
+    }
+
+    onEmiMonthsChange
+    (
+        value:
+            any
+    ):
+        void
+    {
+        this.emiMonths =
+            Math.round(Number(value) || 0);
+
+        this.onChanged();
+    }
+
+    //-----------------------------------------------------------
+    // EMI Terms (2026-11-25) : a pop-up where the plan, the months
+    // and the down payment are settled with the customer (the
+    // instalment and the schedule follow). Apply puts the plan and
+    // the months here; the down payment is still taken on Checkout
+    // (the hint says how much is agreed).
+    //-----------------------------------------------------------
+
+    emiTermsOpen =
+        false;
+
+    // The down payment agreed in the pop-up (0 : none; not saved)
+    private emiAgreedDown =
+        0;
+
+    // The product(s) of the invoice, for the paper shown to the
+    // customer
+    get emiTermsModel():
+        string
+    {
+        return this.lines
+            .map(line => line.ProductName)
+            .filter((name, index, all) => !!name && all.indexOf(name) === index)
+            .join(', ');
+    }
+
+    // On the button : EPF-001 - 12 months / Set EMI Terms
+    get emiTermsLabel():
+        string
+    {
+        return this.emiPlan && this.emiMonths > 0
+            ? `${this.emiPlanCode} - ${this.emiMonths} months`
+            : 'Set EMI Terms';
+    }
+
+    openEmiTerms():
+        void
+    {
+        // the terms are worked on the invoice total : the product
+        // first (owner 2026-11-25)
+        if (this.lines.length === 0)
+        {
+            return;
+        }
+
+        this.loadEmiPlans();
+
+        this.emiTermsOpen = true;
+
+        this.cdr.detectChanges();
+    }
+
+    onEmiTermsApply
+    (
+        terms:
+            EmiTermsResult
+    ):
+        void
+    {
+        this.emiTermsOpen = false;
+
+        this.emiPlanCode = terms.PlanCode;
+        this.emiMonths = terms.Months;
+        this.emiRegistrationIn = terms.RegistrationIn === 'Company' ? 'Company' : 'Customer';
+
+        if (this.emiNeedsRegistration && !this.registrationSent)
+        {
+            this.toast.warning('EMI Terms', 'Registration in the name of the company : add the registration on the invoice (Registration button).');
+        }
+        this.emiAgreedDown = roundMoney(terms.DownPayment);
+
+        this.onChanged();
+
+        const more =
+            roundMoney(this.emiAgreedDown - this.inHouseDown);
+
+        if (more > 0)
+        {
+            this.toast.info('EMI Terms', `Collect the down payment on Checkout : ${formatMoney(more)}.`);
+        }
+    }
+
+    // The least down payment of the plan, on this invoice
+    private get inHouseLeastDown():
+        number
+    {
+        return roundMoney(emiPlanLeastDown(this.emiPlan, this.figures.InvoiceTotal));
+    }
+
+    private get inHouseDown():
+        number
+    {
+        return roundMoney(Math.max(0, this.figures.InvoiceTotal - this.figures.Due));
+    }
+
+    get inHouseBad():
+        boolean
+    {
+        if (!this.emiPlan || !(this.emiMonths > 0))
+        {
+            return true;
+        }
+
+        if (this.emiNeedsRegistration && this.lines.length > 0 && !this.registrationSent)
+        {
+            return true;
+        }
+
+        return this.lines.length > 0
+            && (!(this.figures.Due > 0) || this.inHouseDown < this.inHouseLeastDown);
+    }
+
+    get inHouseHint():
+        string
+    {
+        const plan =
+            this.emiPlan;
+
+        if (!plan)
+        {
+            return this.lines.length === 0
+                ? 'In-House EMI : add the product first, then set the EMI terms.'
+                : 'In-House EMI : press Set EMI Terms and choose the plan.';
+        }
+
+        if (!(this.emiMonths > 0))
+        {
+            return 'In-House EMI : press the EMI Terms button and choose the months.';
+        }
+
+        if (this.lines.length === 0)
+        {
+            return 'In-House EMI : the down payment is taken on Checkout; the rest is financed.';
+        }
+
+        if (this.emiNeedsRegistration && !this.registrationSent)
+        {
+            return 'In-House EMI : registration in the name of the company - add the registration (Registration button).';
+        }
+
+        const least =
+            this.inHouseLeastDown;
+
+        if (this.inHouseDown < least)
+        {
+            return `In-House EMI : down payment ${formatMoney(least)} or more - collect ${formatMoney(roundMoney(least - this.inHouseDown))} more on Checkout.`;
+        }
+
+        // more was agreed on EMI Terms than is taken so far
+        if (this.inHouseDown < this.emiAgreedDown && this.emiAgreedDown < this.figures.InvoiceTotal)
+        {
+            return `In-House EMI : down payment ${formatMoney(this.emiAgreedDown)} agreed - collect ${formatMoney(roundMoney(this.emiAgreedDown - this.inHouseDown))} more on Checkout.`;
+        }
+
+        const due =
+            this.figures.Due;
+
+        if (!(due > 0))
+        {
+            return 'In-House EMI : nothing is left to finance - leave the financed amount unpaid on Checkout.';
+        }
+
+        const result =
+            emiPlanInstalment(plan.InterestMethod, plan.InterestRate, due, this.emiMonths, plan);
+
+        return `In-House EMI : ${formatMoney(due)} financed - ${this.emiMonths} instalments of ${formatMoney(result.instalment)} (interest ${formatMoney(result.interest)}).`;
+    }
+
+    // The invoice's EMI account = the EMI row's account
+    private syncEmiAccount():
+        void
+    {
+        const row =
+            this.payments.find(x => x.Mode === 'EMI');
+
+        this.emiAccountCode =
+            row?.LedgerCode ?? '';
+
+        this.emiAccountName =
+            row?.LedgerName ?? '';
+    }
+
+    // The EMI part : the EMI row(s) taken on Checkout
+    get emiPaid():
+        number
+    {
+        return roundMoney(
+            this.payments
+                .filter(row => row.Mode === 'EMI')
+                .reduce((sum, row) => sum + (Number(row.Amount) || 0), 0)
+        );
+    }
+
+    //===========================================================
+    // Credit Sale pop-up (2026-11-23) : opened by the Credit tab.
+    // The customer's credit limit, what is used and what is
+    // available; the user gives the credit on this invoice (the
+    // rest is collected on Checkout). The limit can be changed
+    // here with the switch Edit Credit Limit on Sales Invoice and
+    // the page action Edit Credit Limit.
+    //===========================================================
+    creditAmount = 0;
+
+    creditOpen = false;
+
+    creditDraftText = '';
+
+    creditError = '';
+
+    creditLimitEdit = false;
+
+    creditLimitInput = '';
+
+    creditBusy = false;
+
+    get creditLimit():
+        number
+    {
+        return roundMoney(this.customer?.CreditLimit ?? 0);
+    }
+
+    // What the customer owes now (the receivable)
+    get creditUsed():
+        number
+    {
+        return roundMoney(Math.max(0, this.customer?.Balance ?? 0));
+    }
+
+    get creditAvailable():
+        number
+    {
+        return roundMoney(Math.max(0, this.creditLimit - this.creditUsed));
+    }
+
+    get creditDraft():
+        number
+    {
+        return roundMoney(Math.max(0, parseMoney(this.creditDraftText) || 0));
+    }
+
+    get creditCollectNow():
+        number
+    {
+        return roundMoney(Math.max(0, this.figures.InvoiceTotal - this.creditDraft));
+    }
+
+    get creditMaxLimit():
+        number
+    {
+        return this.switches?.MaxCreditLimit ?? 0;
+    }
+
+    get canEditCreditLimit():
+        boolean
+    {
+        return !!this.switches?.AllowEditCreditLimit
+            && this.creditMaxLimit > 0
+            && !!this.defaults?.CanEditCreditLimit;
+    }
+
+    // Enforce Credit Limit OFF : the limit only warns
+    private get creditEnforced():
+        boolean
+    {
+        return this.switches?.EnforceCreditLimit !== false;
+    }
+
+    // Why the credit cannot be applied ('' = it can)
+    get creditIssue():
+        string
+    {
+        if (this.creditEnforced)
+        {
+            if (!(this.creditLimit > 0))
+            {
+                return 'No credit limit for this customer : a credit sale is not allowed.';
+            }
+
+            if (!(this.creditAvailable > 0))
+            {
+                return 'The credit limit is fully used : a credit sale is not allowed.';
+            }
+        }
+
+        if (!(this.creditDraft > 0))
+        {
+            return 'Give the credit on this invoice.';
+        }
+
+        if (this.creditEnforced && this.creditDraft > this.creditAvailable)
+        {
+            return `At most ${formatMoney(this.creditAvailable)} is available.`;
+        }
+
+        return '';
+    }
+
+    openCredit():
+        void
+    {
+        if (this.isReadonly)
+        {
+            return;
+        }
+
+        if (!this.customer || !(this.customer.CustomerId > 0))
+        {
+            this.toast.error('Credit Sale', 'Pick the customer first.');
+            this.refresh();
+            return;
+        }
+
+        this.creditDraftText =
+            this.creditStartText();
+
+        this.creditLimitEdit = false;
+        this.creditLimitInput = String(this.creditLimit);
+        this.creditError = '';
+        this.creditBusy = false;
+        this.creditOpen = true;
+
+        this.refresh();
+    }
+
+    // The box opens with : the credit already chosen, else the
+    // smaller of what is available and the invoice total
+    private creditStartText():
+        string
+    {
+        const total =
+            this.figures.InvoiceTotal;
+
+        const room =
+            this.creditEnforced
+                ? this.creditAvailable
+                : Math.max(total, this.creditAmount);
+
+        const start =
+            this.creditAmount > 0
+                ? Math.min(this.creditAmount, room)
+                : (total > 0 ? Math.min(room, total) : room);
+
+        return start > 0
+            ? String(roundMoney(start))
+            : '';
+    }
+
+    closeCredit():
+        void
+    {
+        this.creditOpen = false;
+        this.refresh();
+    }
+
+    onCreditDraft
+    (
+        value:
+            string | number
+    ):
+        void
+    {
+        this.creditDraftText = String(value ?? '');
+        this.creditError = '';
+        this.refresh();
+    }
+
+    // OK : the term becomes Credit
+    applyCredit():
+        void
+    {
+        const issue =
+            this.creditLimitEdit
+                ? 'Save or cancel the credit limit first.'
+                : this.creditIssue;
+
+        if (issue)
+        {
+            this.creditError = issue;
+            this.refresh();
+            return;
+        }
+
+        this.creditAmount = this.creditDraft;
+
+        // a credit sale never takes the registration in parts
+        if (this.registrationPartial > 0)
+        {
+            this.registrationPartial = 0;
+
+            this.toast.info('Registration', 'Credit sale : the registration fees are now taken in full (Partial Payment is off).');
+        }
+        this.creditOpen = false;
+        this.paymentTerm = 'Credit';
+
+        // an EMI row is taken only with the EMI term
+        if (this.payments.some(row => row.Mode === 'EMI'))
+        {
+            this.payments =
+                this.payments.filter(row => row.Mode !== 'EMI');
+
+            this.toast.info('Checkout', 'The EMI row was removed : it is taken only with payment term EMI.');
+        }
+
+        this.syncEmiAccount();
+        this.onChanged();
+    }
+
+    // Credit off : the customer changed or the form was cleared
+    private dropCredit():
+        void
+    {
+        this.creditAmount = 0;
+        this.creditOpen = false;
+
+        if (this.paymentTerm !== 'Credit')
+        {
+            return;
+        }
+
+        this.paymentTerm = 'Cash';
+    }
+
+    startCreditLimitEdit():
+        void
+    {
+        if (!this.canEditCreditLimit || this.creditBusy)
+        {
+            return;
+        }
+
+        this.creditLimitEdit = true;
+        this.creditLimitInput = String(this.creditLimit);
+        this.creditError = '';
+        this.refresh();
+    }
+
+    cancelCreditLimitEdit():
+        void
+    {
+        this.creditLimitEdit = false;
+        this.creditLimitInput = String(this.creditLimit);
+        this.creditError = '';
+        this.refresh();
+    }
+
+    onCreditLimitText
+    (
+        value:
+            string | number
+    ):
+        void
+    {
+        this.creditLimitInput = String(value ?? '');
+        this.creditError = '';
+        this.refresh();
+    }
+
+    saveCreditLimit():
+        void
+    {
+        const customer =
+            this.customer;
+
+        if (!customer || !this.canEditCreditLimit || this.creditBusy)
+        {
+            return;
+        }
+
+        const limit =
+            roundMoney(parseMoney(this.creditLimitInput) || 0);
+
+        if (limit < this.creditUsed)
+        {
+            this.creditError =
+                `The customer already owes ${formatMoney(this.creditUsed)} : the limit cannot be less.`;
+            this.refresh();
+            return;
+        }
+
+        if (limit > this.creditMaxLimit)
+        {
+            this.creditError =
+                `The limit cannot be above ${formatMoney(this.creditMaxLimit)} (the Max Limit of the switch).`;
+            this.refresh();
+            return;
+        }
+
+        this.creditBusy = true;
+        this.creditError = '';
+        this.refresh();
+
+        this.salesInvoiceService
+            .setCreditLimit(customer.CustomerId, limit)
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe
+            ({
+                next:
+                    saved =>
+                    {
+                        this.creditBusy = false;
+                        this.creditLimitEdit = false;
+
+                        if (this.customer && this.customer.CustomerId === saved.CustomerId)
+                        {
+                            this.customer =
+                            {
+                                ...this.customer,
+                                CreditLimit:saved.CreditLimit,
+                                Balance:saved.Balance,
+                                BalanceSide:saved.BalanceSide
+                            };
+                        }
+
+                        this.creditLimitInput = String(this.creditLimit);
+                        this.creditDraftText = this.creditStartText();
+
+                        this.toast.success('Credit Limit', `The credit limit is now ${formatMoney(this.creditLimit)}.`);
+                        this.refresh();
+                    },
+
+                error:
+                    error =>
+                    {
+                        this.creditBusy = false;
+
+                        this.creditError =
+                            this.errorText(error, 'The credit limit could not be changed.');
+
+                        this.refresh();
+                    }
+            });
+    }
     // Why Credit is closed ('' = open)
     get creditBlockText():
         string
@@ -5388,7 +6443,7 @@ implements OnInit, OnDestroy
             [
                 'Cash : fully paid through Checkout',
                 this.creditBlockText ? `Credit : ${this.creditBlockText}` : 'Credit : the balance goes to the customer receivable',
-                this.emiBlockText ? `EMI : ${this.emiBlockText}` : 'EMI : the balance is collected through the EMI account; take the down payment on Checkout'
+                this.emiBlockText ? `EMI : ${this.emiBlockText}` : 'EMI : the EMI row and the down payment are taken on Checkout'
             ];
 
         if (this.moduleSwitch.isOff(MODULE_KEYS.emi) && this.paymentTerm !== 'EMI')
@@ -5459,6 +6514,17 @@ implements OnInit, OnDestroy
                 : '';
         }
 
+        // Credit Sale pop-up : the credit on this invoice, the rest
+        // on Checkout
+        if (this.paymentTerm === 'Credit' && !this.creditBlockText && this.creditAmount > 0)
+        {
+            const more =
+                roundMoney(Math.max(0, due - this.creditAmount));
+
+            return more > 0
+                ? `Credit : ${formatMoney(this.creditAmount)} on credit - collect ${formatMoney(roundMoney(Math.max(0, this.figures.InvoiceTotal - this.creditAmount)))} on Checkout (${formatMoney(more)} more).`
+                : `Credit : up to ${formatMoney(this.creditAmount)} on credit - ${formatMoney(Math.max(0, due))} goes to the customer's receivable.`;
+        }
         if (this.paymentTerm === 'Credit')
         {
             return this.creditBlockText
@@ -5473,14 +6539,24 @@ implements OnInit, OnDestroy
             return this.emiBlockText;
         }
 
-        if (!this.emiAccountCode)
+        if (this.isInHouse)
         {
-            return 'EMI : choose the EMI account; take the down payment (if any) on Checkout.';
+            return this.inHouseHint;
+        }
+
+        if (this.lines.length === 0)
+        {
+            return 'EMI : the EMI row and the down payment (if any) are taken on Checkout.';
+        }
+
+        if (!(this.emiPaid > 0))
+        {
+            return 'EMI : open Checkout and add the EMI row (mode EMI) for the amount the bank pays.';
         }
 
         return due > 0
-            ? `EMI : ${formatMoney(due)} is collected through ${this.emiAccountName || 'the EMI account'} (Receipt Voucher).`
-            : 'EMI : nothing is left for EMI - take less on Checkout, or choose Cash.';
+            ? `EMI : ${formatMoney(due)} still to collect on Checkout (down payment + EMI).`
+            : `EMI : ${formatMoney(this.emiPaid)} through ${this.emiAccountName || 'the EMI account'}.`;
     }
 
     get termHintBad():
@@ -5493,7 +6569,11 @@ implements OnInit, OnDestroy
 
         return (this.paymentTerm === 'Cash' && this.figures.Due > 0 && this.lines.length > 0)
             || (this.paymentTerm === 'Credit' && !!this.creditBlockText)
-            || (this.paymentTerm === 'EMI' && (!!this.emiBlockText || !this.emiAccountCode || !(this.figures.Due > 0)));
+            || (this.paymentTerm === 'Credit' && this.creditAmount > 0 && this.lines.length > 0 && this.figures.Due > this.creditAmount)
+            || (this.paymentTerm === 'EMI' && (!!this.emiBlockText
+                || (this.isInHouse
+                    ? this.inHouseBad
+                    : (this.lines.length > 0 && (!(this.emiPaid > 0) || this.figures.Due > 0)))));
     }
 
     // One hint line under the header : a problem first (term,
@@ -5543,6 +6623,11 @@ implements OnInit, OnDestroy
             return;
         }
 
+        if (next === 'Credit' && !this.creditBlockText)
+        {
+            this.openCredit();
+            return;
+        }
         const blocked =
             next === 'Credit' ? this.creditBlockText
             : next === 'EMI' ? this.emiBlockText
@@ -5560,18 +6645,22 @@ implements OnInit, OnDestroy
         this.paymentTerm =
             next;
 
+        // (Cash / EMI : no credit on the invoice)
+        this.creditAmount = 0;
+        // EMI rows belong to the EMI term only
+        if (next !== 'EMI' && this.payments.some(row => row.Mode === 'EMI'))
+        {
+            this.payments =
+                this.payments.filter(row => row.Mode !== 'EMI');
+
+            this.toast.info('Checkout', 'The EMI row was removed : it is taken only with payment term EMI.');
+        }
+
+        this.syncEmiAccount();
+
         if (next === 'EMI')
         {
             this.loadPaymentSetup();
-
-            const items =
-                this.emiItems;
-
-            if (!this.emiAccountCode && items.length === 1)
-            {
-                this.emiAccountCode = items[0].value;
-                this.emiAccountName = items[0].label;
-            }
         }
 
         this.onChanged();
@@ -5589,6 +6678,15 @@ implements OnInit, OnDestroy
 
         this.emiAccountName =
             this.emiItems.find(x => x.value === this.emiAccountCode)?.label ?? '';
+
+        // an EMI row taken through another account : taken again
+        if (this.payments.some(row => row.Mode === 'EMI' && row.LedgerCode !== this.emiAccountCode))
+        {
+            this.payments =
+                this.payments.filter(row => row.Mode !== 'EMI' || row.LedgerCode === this.emiAccountCode);
+
+            this.toast.info('Checkout', 'The EMI row was removed : add it again on Checkout for this EMI account.');
+        }
 
         this.onChanged();
     }
@@ -7964,7 +9062,14 @@ implements OnInit, OnDestroy
                 continue;
             }
 
-            if (message.error)
+            // EMI sale / In-House EMI : a step still to do (the EMI
+            // row, the plan, the rest
+            // on Checkout), not a mistake : a blue note, not red
+            if (message.error && /^(EMI sale|In-House EMI) :/i.test(message.text))
+            {
+                this.toast.info(this.page.fullTitle, message.text);
+            }
+            else if (message.error)
             {
                 this.toast.error(this.page.fullTitle, message.text);
             }
@@ -8130,9 +9235,7 @@ implements OnInit, OnDestroy
         return this.payments.filter
         (
             row =>
-                row.ChargeBorneBy === 'Customer'
-                &&
-                row.ChargeAmount > 0
+                customerOnTop(row) > 0
         );
     }
 
@@ -8140,8 +9243,228 @@ implements OnInit, OnDestroy
         number
     {
         return roundMoney(
-            this.customerCharges.reduce((sum, row) => sum + row.ChargeAmount, 0)
+            this.customerCharges.reduce((sum, row) => sum + customerOnTop(row), 0)
         );
+    }
+
+    // What the customer pays on top of one payment row (EMI : the
+    // customer's part of the card charge and of the interest)
+    onTop
+    (
+        row:
+            VoucherDebitLine
+    ):
+        number
+    {
+        return customerOnTop(row);
+    }
+
+    // The charge shown on a payment row. EMI : card charge +
+    // interest (what the bank keeps).
+    chargeShown
+    (
+        row:
+            VoucherDebitLine
+    ):
+        number
+    {
+        return row.Mode === 'EMI'
+            ? roundMoney((Number(row.ChargeAmount) || 0) + (Number(row.InterestAmount) || 0))
+            : roundMoney(Number(row.ChargeAmount) || 0);
+    }
+
+    // ... and who pays it
+    chargeSide
+    (
+        row:
+            VoucherDebitLine
+    ):
+        string
+    {
+        if (row.Mode !== 'EMI')
+        {
+            return row.ChargeBorneBy === 'Customer'
+                ? 'customer, on top'
+                : 'company';
+        }
+
+        const top =
+            customerOnTop(row);
+
+        const company =
+            emiCompanyPart(row);
+
+        return top > 0 && company > 0
+            ? `customer ${formatMoney(top)} on top, company ${formatMoney(company)}`
+            : top > 0
+                ? 'customer, on top'
+                : 'company';
+    }
+
+    //===========================================================
+    // EMI row : the reimbursement scheme of the sale (2026-11-22)
+    // The server finds it (brand, tenure, invoice date). Applied
+    // rows : from the invoice's quote. While the Payment Desk is
+    // open : asked again for the desk's rows, a moment after the
+    // last change.
+    //===========================================================
+
+    deskEmi:
+        SalesInvoiceEmiScheme | null =
+        null;
+
+    private deskEmiTimer:
+        any =
+        null;
+
+    private deskEmiSeq = 0;
+
+    // Summary : the scheme of the applied EMI row
+    get emiSchemeNote():
+        string
+    {
+        return this.payments.some(row => row.Mode === 'EMI')
+            ? (this.quote?.Emi?.Note ?? '')
+            : '';
+    }
+
+    // Payment Desk header : the EMI bell (2026-11-22). It blinks
+    // while the EMI figures were not looked at since they last
+    // changed; a click opens the big preview of the desk.
+    deskEmiTick = 0;
+
+    private deskEmiSeenKey = '';
+
+    private get deskEmiKey():
+        string
+    {
+        const emi =
+            this.deskRows.find(row => row.Mode === 'EMI');
+
+        return emi && (Number(emi.ChargeAmount) || 0) + (Number(emi.InterestAmount) || 0) > 0
+            ? [
+                emi.Amount, emi.ChargeAmount, emi.InterestAmount,
+                emi.CustomerChargeAmount || 0, emi.CustomerInterestAmount || 0,
+                emi.TenureMonths, emi.EmiSchemeCode ?? '', emi.EmiSchemeInterestAmount || 0,
+                this.deskEmi?.Note ?? ''
+            ].join('|')
+            : '';
+    }
+
+    get deskEmiBell():
+        boolean
+    {
+        return this.deskEmiKey.length > 0;
+    }
+
+    get deskEmiBlink():
+        boolean
+    {
+        return this.deskEmiKey !== this.deskEmiSeenKey;
+    }
+
+    onDeskEmiBell():
+        void
+    {
+        this.deskEmiSeenKey =
+            this.deskEmiKey;
+
+        this.deskEmiTick++;
+
+        this.refresh();
+    }
+
+    // Payment Desk : the schemes the EMI row picks from (the
+    // bike's brand, valid on the invoice date)
+    private readonly noEmiSchemes:
+        EmiSchemeOption[] =
+        [];
+
+    get deskEmiSchemes():
+        EmiSchemeOption[]
+    {
+        return this.deskEmi?.Schemes ?? this.noEmiSchemes;
+    }
+
+    // Payment Desk : the scheme of the desk's EMI row
+    get deskEmiNote():
+        string
+    {
+        return this.deskRows.some(row => row.Mode === 'EMI')
+            ? (this.deskEmi?.Note ?? '')
+            : '';
+    }
+
+    private scheduleDeskEmi():
+        void
+    {
+        if (this.deskEmiTimer)
+        {
+            window.clearTimeout(this.deskEmiTimer);
+
+            this.deskEmiTimer = null;
+        }
+
+        const emi =
+            this.deskRows.find(row => row.Mode === 'EMI');
+
+        if
+        (
+            !this.isEditable
+            ||
+            !emi
+            ||
+            !(emi.Amount > 0)
+        )
+        {
+            this.deskEmiSeq++;
+
+            this.deskEmi = null;
+
+            return;
+        }
+
+        this.deskEmiTimer =
+            window.setTimeout(
+                () =>
+                {
+                    this.deskEmiTimer = null;
+
+                    const seq =
+                        ++this.deskEmiSeq;
+
+                    this.salesInvoiceService
+                        .quote(
+                            {
+                                ...this.buildPayload(),
+                                Payments:this.deskRows.map(row => this.paymentRow(row))
+                            },
+                            this.isQuotation)
+                        .pipe(takeUntilDestroyed(this.destroyRef))
+                        .subscribe
+                        ({
+                            next:
+                                (quote: SalesInvoiceQuote) =>
+                                {
+                                    if (seq !== this.deskEmiSeq)
+                                    {
+                                        return;
+                                    }
+
+                                    this.deskEmi =
+                                        quote.Emi ?? null;
+
+                                    this.refresh();
+                                },
+                            error:
+                                () =>
+                                {
+                                    // the note is a help only
+                                }
+                        });
+                },
+                600
+            );
     }
 
     // Balance > 0 : credit (0022, not walk-in, 0023 rules)
@@ -8161,6 +9484,11 @@ implements OnInit, OnDestroy
         )
         {
             return '';
+        }
+
+        if (this.isInHouse)
+        {
+            return `Tk ${formatMoney(due)} is financed on In-House EMI.`;
         }
 
         if
@@ -8185,10 +9513,10 @@ implements OnInit, OnDestroy
     get dueBlocked():
         boolean
     {
-        // EMI : the balance is the EMI part (not credit)
+        // EMI : fully paid on Checkout (down payment + EMI row)
         if (this.paymentTerm === 'EMI')
         {
-            return false;
+            return !this.isInHouse && this.isEditable && this.figures.Due > 0;
         }
 
         return this.isEditable
@@ -8215,9 +9543,14 @@ implements OnInit, OnDestroy
         const allowed =
             VOUCHER_MODES.receipt as string[];
 
-        // EMI is not a receipt on the invoice : the EMI term leaves
-        // the balance for the EMI account (Receipt Voucher)
-        return this.page.paymentModes.filter(mode => allowed.includes(mode) && mode !== 'EMI');
+        const modes =
+            this.page.paymentModes.filter(mode => allowed.includes(mode) && mode !== 'EMI');
+
+        // EMI (2026-11-22) : a receipt row of the invoice, only with
+        // payment term EMI on a page that sells on EMI (MB)
+        return this.paymentTerm === 'EMI' && !this.isInHouse && !!this.defaults?.EmiAvailable
+            ? [...modes, 'EMI']
+            : modes;
     }
 
     onCheckout():
@@ -8259,6 +9592,9 @@ implements OnInit, OnDestroy
         this.deskInput =
             this.deskRows.map(row => ({ ...row }));
 
+        // EMI row : its schemes load at once
+        this.scheduleDeskEmi();
+
         this.deskConfirmClose =
             false;
 
@@ -8268,9 +9604,13 @@ implements OnInit, OnDestroy
         this.buildDeskModeItems();
 
         this.deskAmountText =
-            this.deskRemaining > 0
-                ? this.deskRemaining.toFixed(2)
+            this.deskToCollect > 0
+                ? this.deskToCollect.toFixed(2)
                 : '';
+
+        // The EMI preview opens only on a click (View / the bell),
+        // never by itself when the desk opens
+        this.deskEmiTick = 0;
 
         this.checkoutOpen =
             true;
@@ -8290,6 +9630,9 @@ implements OnInit, OnDestroy
         this.deskInput =
             this.deskRows.map(row => ({ ...row }));
 
+        // EMI row : its schemes load at once
+        this.scheduleDeskEmi();
+
         this.deskSnapshot =
             JSON.stringify(this.deskRows);
 
@@ -8299,10 +9642,132 @@ implements OnInit, OnDestroy
         this.deskError =
             '';
 
+        // The EMI preview opens only on a click (View / the bell),
+        // never by itself when the desk opens
+        this.deskEmiTick = 0;
+
         this.checkoutOpen =
             true;
 
         this.refresh();
+    }
+
+    // Credit Sale : the part of the invoice left on credit (0 =
+    // not a credit sale); what is still to collect now, on the
+    // Summary and on the Payment Desk
+    get creditOnInvoice():
+        number
+    {
+        if (this.paymentTerm !== 'Credit' || !(this.creditAmount > 0))
+        {
+            return 0;
+        }
+
+        return roundMoney(
+            Math.min(
+                this.creditAmount,
+                Math.max(0, this.figures.InvoiceTotal - this.bookingAdvance)));
+    }
+
+    // In-House EMI (2026-11-25) : the part of the invoice the
+    // company finances - the total less the down payment (the one
+    // agreed on EMI Terms, or the plan's least). Like the credit of
+    // a credit sale, Checkout does not ask for it.
+    get emiFinancedOnInvoice():
+        number
+    {
+        if (!this.isInHouse || !this.emiPlan || this.lines.length === 0)
+        {
+            return 0;
+        }
+
+        const total =
+            this.figures.InvoiceTotal;
+
+        const down =
+            this.emiAgreedDown > 0 && this.emiAgreedDown < total
+                ? Math.max(this.emiAgreedDown, this.inHouseLeastDown)
+                : this.inHouseLeastDown;
+
+        return roundMoney(Math.max(0, total - down));
+    }
+
+    // Under the balance (information only) : EMI : 12 instalments
+    // of 8,334.00 - interest 12,000.00 - customer pays in all
+    // 164,900.00. The interest is never on the invoice : it is
+    // earned as the instalments are collected.
+    get emiSummaryNote():
+        string
+    {
+        const plan =
+            this.emiPlan;
+
+        if (!this.isInHouse || !plan || !(this.emiMonths > 0) || this.lines.length === 0)
+        {
+            return '';
+        }
+
+        // the down payment still to take : what will be financed
+        const financed =
+            this.collectNow > 0
+                ? this.emiFinancedOnInvoice
+                : this.figures.Due;
+
+        if (!(financed > 0))
+        {
+            return '';
+        }
+
+        const result =
+            emiPlanInstalment(plan.InterestMethod, plan.InterestRate, financed, this.emiMonths, plan);
+
+        return `EMI : ${this.emiMonths} instalments of ${formatMoney(result.instalment)} - interest ${formatMoney(result.interest)} - customer pays in all ${formatMoney(roundMoney(this.figures.InvoiceTotal + result.interest))}`;
+    }
+
+    // What Checkout does not ask for : the credit of a credit sale
+    // or the financed amount of an In-House EMI
+    private get heldOnInvoice():
+        number
+    {
+        return this.isInHouse
+            ? this.emiFinancedOnInvoice
+            : this.creditOnInvoice;
+    }
+
+    get collectNow():
+        number
+    {
+        return roundMoney(Math.max(0, this.figures.Due - this.heldOnInvoice));
+    }
+
+    get deskToCollect():
+        number
+    {
+        return roundMoney(Math.max(0, this.deskRemaining - this.heldOnInvoice));
+    }
+
+
+    // What must still be taken before Okay : a credit sale leaves
+    // its credit unpaid (a credit draft saved before the Credit
+    // Sale pop-up : any balance)
+    get deskOkayLeft():
+        number
+    {
+        if (this.paymentTerm === 'Credit')
+        {
+            return this.creditAmount > 0
+                ? this.deskToCollect
+                : 0;
+        }
+
+        // In-House EMI : the down payment first; the financed
+        // amount stays unpaid
+        if (this.isInHouse)
+        {
+            return this.deskToCollect;
+        }
+
+        return this.deskRemaining;
     }
 
     get deskTotal():
@@ -8384,11 +9849,17 @@ implements OnInit, OnDestroy
         }
 
         return this.deskRemaining > 0
-            ? this.paymentTerm === 'EMI'
-                ? `Down payment ${formatMoney(this.deskTotal)} · ${formatMoney(this.deskRemaining)} through EMI.`
+            ? this.isInHouse
+                ? this.deskToCollect > 0
+                    ? `Paid ${formatMoney(this.deskTotal)} - ${formatMoney(this.deskToCollect)} of the down payment still to collect (${formatMoney(this.emiFinancedOnInvoice)} is financed).`
+                    : `Paid ${formatMoney(this.deskTotal)} - ${formatMoney(this.deskRemaining)} is financed (In-House EMI).`
+                : this.paymentTerm === 'EMI'
+                ? `Paid ${formatMoney(this.deskTotal)} · ${formatMoney(this.deskRemaining)} still to take (add the EMI row).`
                 : this.paymentTerm === 'Cash'
                     ? `Paid ${formatMoney(this.deskTotal)} · ${formatMoney(this.deskRemaining)} still to collect (cash sale).`
-                    : `Paid ${formatMoney(this.deskTotal)} · balance ${formatMoney(this.deskRemaining)} on credit.`
+                    : this.deskToCollect > 0
+                        ? `Paid ${formatMoney(this.deskTotal)} · ${formatMoney(this.deskToCollect)} still to collect (${formatMoney(this.creditOnInvoice)} on credit).`
+                        : `Paid ${formatMoney(this.deskTotal)} · balance ${formatMoney(this.deskRemaining)} on credit.`
             : 'Fully paid. Press Okay, then Save.';
     }
 
@@ -8396,9 +9867,25 @@ implements OnInit, OnDestroy
     private get deskModeLocked():
         string
     {
-        return !this.multiMode && this.deskRows.length > 0
-            ? this.deskRows[0].Mode
+        // the EMI row sits beside the down payment's mode
+        const other =
+            this.deskRows.find(row => row.Mode !== 'EMI');
+
+        return !this.multiMode && other
+            ? other.Mode
             : '';
+    }
+
+    // EMI sale (owner, 2026-11-22) : the desk starts with the EMI
+    // row - the other modes are locked until it is added; then
+    // the rest (the down payment) loads in the other modes
+    private get deskEmiFirst():
+        boolean
+    {
+        return this.isEditable
+            && this.paymentTerm === 'EMI'
+            && this.modeList.includes('EMI')
+            && !this.deskRows.some(row => row.Mode === 'EMI');
     }
 
     private buildDeskModeItems():
@@ -8407,9 +9894,12 @@ implements OnInit, OnDestroy
         const locked =
             this.deskModeLocked;
 
+        const emiFirst =
+            this.deskEmiFirst;
+
         this.deskModeItems =
             this.modeList
-                .filter(mode => !locked || mode === locked)
+                .filter(mode => emiFirst ? mode === 'EMI' : (!locked || mode === locked || mode === 'EMI'))
                 .map
                 (
                     mode =>
@@ -8463,6 +9953,23 @@ implements OnInit, OnDestroy
                     !ledger.CollectionAccount
                     ||
                     !ledger.IsActive
+                )
+                {
+                    return false;
+                }
+
+                // EMI : one EMI account per invoice (a second EMI row
+                // uses the account of the first)
+                const emiRow =
+                    this.deskMode === 'EMI'
+                        ? this.deskRows.find(row => row.Mode === 'EMI')
+                        : undefined;
+
+                if
+                (
+                    emiRow
+                    &&
+                    ledger.LedgerCode !== emiRow.LedgerCode
                 )
                 {
                     return false;
@@ -8695,13 +10202,31 @@ implements OnInit, OnDestroy
         this.deskInput =
             this.deskRows.map(x => ({ ...x }));
 
+        // EMI row : its schemes load at once
+        this.scheduleDeskEmi();
+
         this.deskError =
             '';
 
         this.deskAmountText =
-            this.deskRemaining > 0
-                ? this.deskRemaining.toFixed(2)
+            this.deskToCollect > 0
+                ? this.deskToCollect.toFixed(2)
                 : '';
+
+        // the EMI row is in : the rest loads in the first other mode
+        if
+        (
+            mode === 'EMI'
+            &&
+            this.deskRemaining > 0
+        )
+        {
+            this.deskMode =
+                '';
+
+            this.deskLedgerCode =
+                '';
+        }
 
         this.buildDeskModeItems();
 
@@ -8723,15 +10248,40 @@ implements OnInit, OnDestroy
             return;
         }
 
+        const wasEmi =
+            this.deskRows[index]?.Mode === 'EMI';
+
         this.deskRows =
             this.deskRows.filter((_, i) => i !== index);
+
+        // EMI sale, the last EMI row removed : the other payments
+        // are cleared too - the desk starts again from EMI
+        if
+        (
+            wasEmi
+            &&
+            this.deskEmiFirst
+            &&
+            this.deskRows.length > 0
+        )
+        {
+            this.deskRows =
+                [];
+
+            this.toast.info(
+                'Payment Desk',
+                'EMI removed : the other payments are cleared too. Start again with the EMI row.');
+        }
 
         this.deskInput =
             this.deskRows.map(x => ({ ...x }));
 
+        // EMI row : its schemes load at once
+        this.scheduleDeskEmi();
+
         this.deskAmountText =
-            this.deskRemaining > 0
-                ? this.deskRemaining.toFixed(2)
+            this.deskToCollect > 0
+                ? this.deskToCollect.toFixed(2)
                 : '';
 
         this.buildDeskModeItems();
@@ -8752,6 +10302,8 @@ implements OnInit, OnDestroy
 
         this.deskError =
             '';
+
+        this.scheduleDeskEmi();
 
         this.refresh();
     }
@@ -8910,6 +10462,8 @@ implements OnInit, OnDestroy
         this.payments =
             this.deskRows.map(row => ({ ...row }));
 
+        this.syncEmiAccount();
+
         this.closeDesk();
 
         this.onChanged();
@@ -8957,6 +10511,14 @@ implements OnInit, OnDestroy
             InterestPercent:row.InterestPercent || 0,
             InterestAmount:row.InterestAmount || 0,
             TotalCharged:row.TotalCharged || 0,
+            // EMI : the customer's part, on top (the scheme and its
+            // claim are set by the server)
+            CustomerChargeAmount:row.Mode === 'EMI' ? roundMoney(Number(row.CustomerChargeAmount) || 0) : 0,
+            CustomerInterestAmount:row.Mode === 'EMI' ? roundMoney(Number(row.CustomerInterestAmount) || 0) : 0,
+            // EMI : the picked scheme and the interest of its tenure
+            // (the server checks both and works out the claim)
+            EmiSchemeCode:row.Mode === 'EMI' ? (row.EmiSchemeCode ?? '') : '',
+            EmiSchemeInterestAmount:row.Mode === 'EMI' ? roundMoney(Number(row.EmiSchemeInterestAmount) || 0) : 0,
             CheckNo:toAsciiText(row.CheckNo).trim(),
             CheckDate:row.CheckDate || '',
             CheckBank:toAsciiText(row.CheckBank).trim(),
@@ -9001,10 +10563,17 @@ implements OnInit, OnDestroy
             SaleType:this.isBikes ? this.saleType : '',
             PaymentTerm:this.paymentTerm,
             EmiAccountCode:this.paymentTerm === 'EMI' ? this.emiAccountCode : '',
+            EmiType:this.paymentTerm === 'EMI' ? this.emiType : '',
+            EmiPlanCode:this.isInHouse ? this.emiPlanCode : '',
+            EmiMonths:this.isInHouse ? this.emiMonths : 0,
+            EmiRegistrationIn:this.isInHouse ? (this.emiNeedsRegistration ? 'Company' : 'Customer') : '',
+            CreditAmount:this.paymentTerm === 'Credit' ? this.creditAmount : 0,
             RegistrationTypeId:this.registrationSent ? this.registrationTypeId : null,
             RegistrationAmount:this.registrationSent ? this.registrationAmount : 0,
+            RegistrationPartialAmount:this.registrationSent ? this.registrationPartial : 0,
             RegistrationUnitIds:this.registrationSent ? this.registrationUnitsSent : [],
             BookingId:this.isQuotation ? null : this.bookingId,
+            BookingIds:this.isQuotation ? [] : [...this.bookingIds],
             QuotationId:this.isQuotation ? null : this.quotationLinkId
         };
     }
@@ -9032,6 +10601,9 @@ implements OnInit, OnDestroy
         this.originalState =
             this.stateText();
 
+        this.termsChanged =
+            false;
+
         this.hasChanges =
             false;
 
@@ -9044,7 +10616,11 @@ implements OnInit, OnDestroy
         this.hasChanges =
             this.isEditable
             &&
-            this.stateText() !== this.originalState;
+            (
+                this.termsChanged
+                ||
+                this.stateText() !== this.originalState
+            );
     }
 
 
@@ -9565,7 +11141,20 @@ implements OnInit, OnDestroy
             this.isQuotation
         )
         {
-            this.saveQuotation();
+            this.confirmDialog.open(
+                this.isEditMode ? 'Update Quotation' : 'Save Quotation',
+                `${this.isEditMode ? 'Update' : 'Save'} the quotation (Tk ${formatMoney(this.figures.InvoiceTotal)})?`,
+                () =>
+                {
+                    setTimeout(
+                        () =>
+                            this.saveQuotation()
+                    );
+                },
+                this.isEditMode ? 'Update' : 'Save',
+                'Cancel',
+                'primary'
+            );
 
             return;
         }
@@ -9578,7 +11167,20 @@ implements OnInit, OnDestroy
             !postsNow
         )
         {
-            this.save(false);
+            this.confirmDialog.open(
+                this.isEditMode ? 'Update Invoice' : 'Save Invoice',
+                `${this.isEditMode ? 'Update' : 'Save'} the invoice (Tk ${formatMoney(this.figures.InvoiceTotal)}) as a draft? Nothing is posted until it is approved and posted.`,
+                () =>
+                {
+                    setTimeout(
+                        () =>
+                            this.save(false)
+                    );
+                },
+                this.isEditMode ? 'Update' : 'Save',
+                'Cancel',
+                'primary'
+            );
 
             return;
         }
@@ -9623,6 +11225,19 @@ implements OnInit, OnDestroy
                     } as UpdateSalesInvoice)
                 : this.salesInvoiceService.create(payload);
 
+        // then the terms choice of the invoice
+        const termsId =
+            this.termsPublicId;
+
+        const withTerms$:
+            Observable<SalesInvoiceSaved> =
+            call$.pipe(
+                switchMap(
+                    saved =>
+                        this.saveTerms(saved?.PublicId || termsId).then(() => saved)
+                )
+            );
+
         this.actionError =
             '';
 
@@ -9637,7 +11252,7 @@ implements OnInit, OnDestroy
                 postsNow
                     ? 'Sales invoice posted.'
                     : 'Sales invoice saved.',
-                call$
+                withTerms$
             )
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe
@@ -9747,18 +11362,24 @@ implements OnInit, OnDestroy
             return;
         }
 
+        // Post on Approval ON : approving posts at once
+        const posts =
+            !!this.switches?.PostOnApproval;
+
         this.confirmDialog.open(
             'Approve Sales Invoice',
-            `Approve "${invoice.InvoiceNo}"? It can then be posted, returned to draft or cancelled.`,
+            posts
+                ? `Approve "${invoice.InvoiceNo}"? It is posted at once (stock, journal and receipt).`
+                : `Approve "${invoice.InvoiceNo}"? It can then be posted, returned to draft or cancelled.`,
             () =>
             {
                 setTimeout(
                     () =>
                         this.runAction(
                             'Approving Sales Invoice',
-                            'Sales invoice approved.',
+                            posts ? 'Sales invoice approved and posted.' : 'Sales invoice approved.',
                             this.salesInvoiceService.approve(invoice.PublicId ?? ''),
-                            `${invoice.InvoiceNo} approved.`
+                            posts ? `${invoice.InvoiceNo} approved and posted.` : `${invoice.InvoiceNo} approved.`
                         )
                 );
             },
@@ -10472,6 +12093,18 @@ implements OnInit, OnDestroy
                 ? this.quotationService.update(this.page.quotationApiPath, this.quotationRow!.PublicId, body)
                 : this.quotationService.create(this.page.quotationApiPath, body);
 
+        // then the terms choice of the quotation
+        const termsId =
+            this.termsPublicId;
+
+        const withTerms$ =
+            call$.pipe(
+                switchMap(
+                    saved =>
+                        this.saveTerms(saved?.PublicId || termsId).then(() => saved)
+                )
+            );
+
         this.actionError =
             '';
 
@@ -10480,7 +12113,7 @@ implements OnInit, OnDestroy
                 editing ? 'Updating Sales Quotation' : 'Saving Sales Quotation',
                 'Please wait while the quotation is being saved...',
                 'Sales quotation saved.',
-                call$
+                withTerms$
             )
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe
@@ -10667,7 +12300,7 @@ implements OnInit, OnDestroy
 
         return this.quote?.BookingNo
             ? this.quote.BookingAdvance ?? 0
-            : this.bookingPick?.AdvanceAmount ?? 0;
+            : roundMoney(this.bookingPicks.reduce((sum, b) => sum + (Number(b.AdvanceAmount) || 0), 0));
     }
 
     get bookingNo():
@@ -10684,7 +12317,7 @@ implements OnInit, OnDestroy
         }
 
         return this.bookingId
-            ? this.quote?.BookingNo || this.bookingPick?.BookingNo || ''
+            ? this.quote?.BookingNo || this.bookingPicks.map(b => b.BookingNo).join(', ') || ''
             : '';
     }
 
@@ -10712,6 +12345,9 @@ implements OnInit, OnDestroy
 
         this.bookingList =
             [];
+
+        this.bookingTicked =
+            [...this.bookingIds];
 
         this.refresh();
 
@@ -10760,6 +12396,88 @@ implements OnInit, OnDestroy
             });
     }
 
+    // A customer picked on a NEW invoice : the open bookings come
+    // up by themselves (nothing when there is none). Never taken
+    // automatically : the user picks one, or skips.
+    private offerBookings():
+        void
+    {
+        this.openBookingCount =
+            0;
+
+        if
+        (
+            !this.canTakeBooking
+            ||
+            !this.customer
+            ||
+            !!this.invoice
+            ||
+            !!this.bookingId
+        )
+        {
+            return;
+        }
+
+        const customerId =
+            this.customer.CustomerId;
+
+        this.bookingsService
+            .getOpen(this.page.pageType, customerId)
+            .subscribe
+            ({
+                next:
+                    rows =>
+                    {
+                        if
+                        (
+                            this.customer?.CustomerId !== customerId
+                            ||
+                            !!this.bookingId
+                        )
+                        {
+                            return;
+                        }
+
+                        // Held by another draft : not offered
+                        const list =
+                            (rows ?? []).filter(x => !x.HeldByInvoiceNo);
+
+                        this.openBookingCount =
+                            list.length;
+
+                        if
+                        (
+                            list.length > 0
+                        )
+                        {
+                            this.bookingList =
+                                list;
+
+                            // one booking : ticked already
+                            this.bookingTicked =
+                                list.length === 1 ? [list[0].BookingId] : [];
+
+                            this.bookingLoading =
+                                false;
+
+                            this.bookingListError =
+                                '';
+
+                            this.bookingPickerOpen =
+                                true;
+                        }
+
+                        this.refresh();
+                    },
+                error:
+                    () =>
+                    {
+                        // the Booking button still opens the list
+                    }
+            });
+    }
+
     closeBookingPicker():
         void
     {
@@ -10769,18 +12487,72 @@ implements OnInit, OnDestroy
         this.refresh();
     }
 
-    pickBooking
+    // Tick / untick a booking in the pop-up (one, several or all)
+    isBookingTicked
+    (
+        booking:
+            OpenBooking
+    ):
+        boolean
+    {
+        return this.bookingTicked.includes(booking.BookingId);
+    }
+
+    toggleBooking
     (
         booking:
             OpenBooking
     ):
         void
     {
+        this.bookingTicked =
+            this.isBookingTicked(booking)
+                ? this.bookingTicked.filter(id => id !== booking.BookingId)
+                : [...this.bookingTicked, booking.BookingId];
+
+        this.refresh();
+    }
+
+    get bookingTickedTotal():
+        number
+    {
+        return roundMoney(
+            this.bookingList
+                .filter(b => this.isBookingTicked(b))
+                .reduce((sum, b) => sum + (Number(b.AdvanceAmount) || 0), 0)
+        );
+    }
+
+    // "Use selected" : the ticked bookings go on the invoice (their
+    // advances add up)
+    useTickedBookings():
+        void
+    {
+        const picks =
+            this.bookingList.filter(b => this.isBookingTicked(b));
+
+        if
+        (
+            picks.length === 0
+        )
+        {
+            return;
+        }
+
+        const before =
+            this.bookingIds;
+
+        this.bookingIds =
+            picks.map(b => b.BookingId);
+
         this.bookingId =
-            booking.BookingId;
+            this.bookingIds[0];
+
+        this.bookingPicks =
+            picks;
 
         this.bookingPick =
-            booking;
+            picks[0];
 
         this.bookingCustomerId =
             this.customer?.CustomerId ?? 0;
@@ -10794,15 +12566,17 @@ implements OnInit, OnDestroy
             !this.isBikes
         )
         {
-            this.addBookedItems(booking);
+            picks
+                .filter(b => !before.includes(b.BookingId))
+                .forEach(b => this.addBookedItems(b));
 
             this.onChanged();
 
             return;
         }
 
-        // No bike yet : the booked model goes to the entry (pick
-        // the chassis, then Add)
+        // No bike yet : the first booked model goes to the entry
+        // (pick the chassis, then Add)
         if
         (
             this.lines.length === 0
@@ -10810,6 +12584,9 @@ implements OnInit, OnDestroy
             !this.selectedProduct
         )
         {
+            const booking =
+                picks.find(b => b.MotorBikeId > 0) ?? picks[0];
+
             const product =
                 this.productList.find(x => x.ProductId === booking.MotorBikeId);
 
@@ -10882,7 +12659,7 @@ implements OnInit, OnDestroy
                     {
                         if
                         (
-                            this.bookingId !== booking.BookingId
+                            !this.bookingIds.includes(booking.BookingId)
                         )
                         {
                             return;
@@ -11030,6 +12807,15 @@ implements OnInit, OnDestroy
 
         this.bookingPick =
             null;
+
+        this.bookingIds =
+            [];
+
+        this.bookingPicks =
+            [];
+
+        this.bookingTicked =
+            [];
 
         this.bookingCustomerId =
             0;
@@ -11200,7 +12986,7 @@ implements OnInit, OnDestroy
         )
         {
             return (invoice.RegistrationTotal ?? 0) > 0
-                ? `${invoice.RegistrationTypeName} · ${formatMoney(invoice.RegistrationAmount ?? 0)} x ${invoice.RegistrationCount}`
+                ? `${invoice.RegistrationTypeName} · ${formatMoney(invoice.RegistrationAmount ?? 0)} x ${invoice.RegistrationCount}${(invoice.RegistrationPartialAmount ?? 0) > 0 ? ' · partial ' + formatMoney(invoice.RegistrationPartialAmount ?? 0) + ' each' : ''}`
                 : '';
         }
 
@@ -11208,7 +12994,7 @@ implements OnInit, OnDestroy
             this.registrationOptions.find(x => x.RegistrationTypeId === this.registrationTypeId);
 
         return this.registrationSent && option
-            ? `${option.Name} · ${formatMoney(this.registrationAmount)} x ${this.registrationUnitsSent.length}`
+            ? `${option.Name} · ${formatMoney(this.registrationAmount)} x ${this.registrationUnitsSent.length}${this.registrationPartial > 0 ? ' · partial ' + formatMoney(this.registrationPartial) + ' each' : ''}`
             : '';
     }
 
@@ -11224,7 +13010,7 @@ implements OnInit, OnDestroy
         SelectItem[]
     {
         return this.registrationOptions
-            .map(x => ({ label:`${x.Name}${x.HasRates ? '' : '  (no rates today)'}`, value:x.RegistrationTypeId }));
+            .map(x => ({ label:`${x.Name}${x.HasRates ? '' : '  (no rates on the invoice date)'}`, value:x.RegistrationTypeId }));
     }
 
     get regOption():
@@ -11270,7 +13056,34 @@ implements OnInit, OnDestroy
     get regDraftTotal():
         number
     {
-        return roundMoney(this.regDraftAmount * this.regDraftCount);
+        return roundMoney(this.regDraftCharged * this.regDraftCount);
+    }
+
+    // Partial payment per chassis (0 : off)
+    get regDraftPartial():
+        number
+    {
+        return this.regDraftPartialOn
+            ? roundMoney(parseMoney(this.regDraftPartialText))
+            : 0;
+    }
+
+    // What the invoice charges per chassis
+    get regDraftCharged():
+        number
+    {
+        return this.regDraftPartialOn
+            ? this.regDraftPartial
+            : this.regDraftAmount;
+    }
+
+    // Left to collect per chassis (Registration Fees)
+    get regDraftDue():
+        number
+    {
+        return this.regDraftPartialOn
+            ? Math.max(0, roundMoney(this.regDraftAmount - this.regDraftPartial))
+            : 0;
     }
 
     // The rule broken by the draft ('' = fine)
@@ -11315,6 +13128,31 @@ implements OnInit, OnDestroy
         )
         {
             return `The amount must be between ${formatMoney(option.Minimum)} and ${formatMoney(option.Maximum)}.`;
+        }
+
+        if
+        (
+            this.regDraftPartialOn
+        )
+        {
+            const partial =
+                this.regDraftPartial;
+
+            if
+            (
+                !(partial > 0)
+            )
+            {
+                return 'Type the partial payment received now.';
+            }
+
+            if
+            (
+                partial >= option.Minimum
+            )
+            {
+                return `A partial payment must be less than the minimum (${formatMoney(option.Minimum)}). Take the fees in full instead.`;
+            }
         }
 
         if
@@ -11368,6 +13206,14 @@ implements OnInit, OnDestroy
                 : option?.HasRates
                     ? String(option.Maximum)
                     : '';
+
+        this.regDraftPartialOn =
+            !this.regPartialClosed && !!this.registrationTypeId && this.registrationPartial > 0;
+
+        this.regDraftPartialText =
+            this.regDraftPartialOn
+                ? String(this.registrationPartial)
+                : '';
 
         this.regDraftUnitIds =
             this.registrationTypeId
@@ -11426,6 +13272,63 @@ implements OnInit, OnDestroy
         void
     {
         this.regDraftAmountText =
+            String(value ?? '');
+
+        this.regError =
+            '';
+
+        this.refresh();
+    }
+
+    // Partial Payment button : on / off
+    // Credit sale : Partial Payment of the registration is closed
+    // (the fees are in the invoice total in full; the credit limit
+    // counts them)
+    get regPartialClosed():
+        boolean
+    {
+        return this.paymentTerm === 'Credit';
+    }
+
+
+    toggleRegPartial():
+        void
+    {
+        // a credit sale : the fees in full, never in parts
+        if (this.regPartialClosed)
+        {
+            this.regDraftPartialOn = false;
+            this.regDraftPartialText = '';
+            this.refresh();
+            return;
+        }
+
+        this.regDraftPartialOn =
+            !this.regDraftPartialOn;
+
+        if
+        (
+            !this.regDraftPartialOn
+        )
+        {
+            this.regDraftPartialText =
+                '';
+        }
+
+        this.regError =
+            '';
+
+        this.refresh();
+    }
+
+    onRegPartialChange
+    (
+        value:
+            string | number
+    ):
+        void
+    {
+        this.regDraftPartialText =
             String(value ?? '');
 
         this.regError =
@@ -11524,6 +13427,9 @@ implements OnInit, OnDestroy
         this.registrationAmount =
             this.regDraftAmount;
 
+        this.registrationPartial =
+            this.regDraftPartial;
+
         this.registrationUnitIds =
             this.isCorporateSale
                 ? [...this.regDraftUnitIds]
@@ -11538,10 +13444,22 @@ implements OnInit, OnDestroy
     removeRegistration():
         void
     {
+        // In-House EMI in the name of the company : the registration
+        // is fixed on the invoice (owner 2026-11-26)
+        if (this.emiNeedsRegistration)
+        {
+            this.toast.warning('Registration', 'In-House EMI in the name of the company : the registration stays on the invoice. Choose Customer on EMI Terms to remove it.');
+
+            return;
+        }
+
         this.registrationTypeId =
             null;
 
         this.registrationAmount =
+            0;
+
+        this.registrationPartial =
             0;
 
         this.registrationUnitIds =
@@ -11816,23 +13734,27 @@ implements OnInit, OnDestroy
                     this.isEditMode
                 )
                 {
+                    // the bike entry goes, the saved draft comes back
+                    this.clearBikeEntry();
+
                     this.loadEntity();
 
                     return;
                 }
 
+                // everything goes but the master voucher info (invoice
+                // no, date, warehouse, sales person, sale type, term)
                 this.resetEntry();
 
-                if
-                (
-                    this.defaults
-                )
-                {
-                    this.applyDefaults(
-                        this.defaults,
-                        true
-                    );
-                }
+                this.categoryId = null;
+
+                this.subCategoryId = null;
+
+                this.searchActive = -1;
+
+                this.buildSubCategoryItems();
+
+                this.loadProductList();
 
                 this.setInitialState();
             };

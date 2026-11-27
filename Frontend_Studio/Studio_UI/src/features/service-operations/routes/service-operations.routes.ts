@@ -38,6 +38,32 @@ export const serviceOperationsRoutes:
     // Default : the first menu
     //===========================================================
 
+    //===========================================================
+    // Product Setup (hand-written, 2026-11-21) : this module's
+    // products, split out of Inventory Management > Product Setup
+    // (ProductSetup_Split.sql). The page files stay in
+    // features\settings\product-settings. Never run Menu /
+    // Submenu Sync for it.
+    //===========================================================
+
+    {
+        path:'product-setup',
+
+        data:
+        {
+            breadcrumb:'Product Setup'
+        },
+
+        loadChildren:() =>
+            import(
+                '../../settings/product-settings/routes/product-setup.routes'
+            )
+            .then(
+                m =>
+                    m.serviceProductSetupRoutes
+            )
+    },
+
     {
         path:'',
 

@@ -71,9 +71,9 @@
                     </div>
 
                     <nav class="mob-result-links" aria-label="Open the created rows">
-                        <a routerLink="/inventory-management/product-setup/bike-models/list">Bike Models</a>
-                        <a routerLink="/inventory-management/product-setup/product-sub-category/list">Sub Category</a>
-                        <a routerLink="/inventory-management/product-setup/motor-bikes/list">Motor Bikes</a>
+                        <a routerLink="/settings/product-settings/bike-models/list">Bike Models</a>
+                        <a routerLink="/settings/product-settings/product-sub-category/list">Sub Category</a>
+                        <a routerLink="/sales-operations/product-setup/motor-bikes/list">Motor Bikes</a>
                     </nav>
 
                 </section>
@@ -325,8 +325,9 @@
                                 type="button"
                                 class="mob-chip"
                                 [class.is-on]="isPicked(c)"
-                                [class.is-plain]="!swatch(c.ColorName)"
-                                [style.--sw]="swatch(c.ColorName) || '#cbd5e1'"
+                                [class.is-plain]="!chipColor(c)"
+                                [style.--sw]="chipColor(c) || '#cbd5e1'"
+                                [style.--sw2]="chipColor2(c) || null"
                                 [attr.aria-pressed]="isPicked(c)"
                                 [disabled]="isSaving"
                                 (click)="toggleColor(c)">
@@ -357,6 +358,7 @@
                             <article
                                 class="mob-card"
                                 [style.--sw]="p.swatch || '#cbd5e1'"
+                                [style.--sw2]="p.swatch2 || null"
                                 [attr.aria-label]="bikeName(p)">
 
                                 <span class="mob-card-band" aria-hidden="true"></span>

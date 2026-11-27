@@ -1,0 +1,991 @@
+<div class="app-form-page">
+
+    <!-- =====================================================
+         PAGE HEADER
+    ====================================================== -->
+
+    <app-page-header
+        icon="fas fa-file-signature"
+        title="EMI Agreement Paper"
+        subtitle="In-House EMI : the agreement printed on stamp paper, its guarantor, witnesses and checks">
+
+        <app-command-center
+            pageHeaderRight
+            [command1Text]="saveText"
+            command1Icon="fas fa-floppy-disk"
+            command1Title="Save the agreement paper"
+            command1Permission="update"
+            [command1Visible]="canEdit"
+            [command1Disabled]="saving"
+            (command1Click)="save()"
+            command2Text="Clear"
+            command2Icon="fas fa-eraser"
+            command2Title="Drop what is not saved yet and close the pencils"
+            [command2Visible]="canEdit"
+            (command2Click)="onClear()"
+            command3Text="Print Agreement"
+            command3Icon="fas fa-print"
+            command3Title="Print the agreement on the stamp papers"
+            [command3Visible]="canPrint"
+            (command3Click)="printPaper()"
+            command4Text="Print Schedule"
+            command4Icon="fas fa-table-list"
+            command4Title="Print the installment schedule (A4 sheet attached to the agreement)"
+            [command4Visible]="canPrint"
+            (command4Click)="printSchedule()"
+            command5Text="Signed and Received"
+            command5Icon="fas fa-file-circle-check"
+            command5Title="The signed agreement paper, its checks and documents are received"
+            command5Permission="update"
+            [command5Visible]="canSign"
+            (command5Click)="confirmSigned()"
+            rightCommandIcon="fas fa-arrow-left"
+            (rightCommandClick)="onBackToList()">
+        </app-command-center>
+
+    </app-page-header>
+
+    <!-- =====================================================
+         PAGE CANVAS
+    ====================================================== -->
+
+    <app-page-canvas
+        [config]="canvasConfig">
+
+        <div
+            canvasBody
+            class="eap-body">
+
+            @if (loading && !paper)
+            {
+                <div class="eap-loading">
+                    <app-orbit-loader
+                        title="Loading"
+                        message="Loading the agreement paper..."
+                        size="medium"
+                        [overlay]="false">
+                    </app-orbit-loader>
+                </div>
+            }
+            @else if (paper; as p)
+            {
+                <!-- =============================================
+                     LEFT : the sale, and the steps
+                ============================================== -->
+
+                <div class="eap-side">
+
+                    <section class="eap-card eap-sale">
+
+                        <div class="eap-sale-top">
+                            <span class="eap-chip"><i class="fas fa-file-contract"></i> {{ p.AgreementNo }}</span>
+                            <span
+                                class="eap-status"
+                                [class.eap-status-none]="p.PaperStatus === 'Not prepared'"
+                                [class.eap-status-done]="p.PaperStatus === 'Printed' || p.PaperStatus === 'Signed'">
+                                {{ p.PaperStatus }}{{ p.PrintCount > 1 ? ' (' + p.PrintCount + ')' : '' }}
+                            </span>
+                        </div>
+
+                        <b class="eap-sale-name">{{ p.CustomerName }}</b>
+                        <span class="eap-sale-sub">{{ p.CustomerPhone || '-' }} · Invoice {{ p.InvoiceNo }} · {{ date(p.AgreementDate) }}</span>
+
+                        <div class="eap-sale-bike"><i class="fas fa-motorcycle"></i> {{ bikeText }}</div>
+
+                        @if (signNote)
+                        {
+                            <div
+                                class="eap-sign-note"
+                                [class.eap-sign-done]="p.IsSigned">
+                                <i [class]="p.IsSigned ? 'fas fa-circle-check' : 'fas fa-hourglass-half'"></i>
+                                {{ signNote }}
+                            </div>
+                        }
+
+                        <div class="eap-tiles">
+                            <div><small>Financed</small><b>{{ money(p.FinancedAmount) }}</b></div>
+                            <div><small>Installments</small><b>{{ termsText }}</b></div>
+                            <div><small>Total payable</small><b>{{ money(p.TotalPayable) }}</b></div>
+                        </div>
+
+                    </section>
+
+                    <!-- the steps -->
+                    <nav class="eap-card eap-steps">
+
+                        @for (item of steps; track item.id)
+                        {
+                            <button
+                                type="button"
+                                class="eap-step"
+                                [class.eap-step-on]="step === $index"
+                                [class.eap-step-done]="stepDone($index)"
+                                (click)="goStep($index)">
+
+                                <span class="eap-step-no">
+                                    @if (stepDone($index) && step !== $index)
+                                    {
+                                        <i class="fas fa-check"></i>
+                                    }
+                                    @else
+                                    {
+                                        {{ $index + 1 }}
+                                    }
+                                </span>
+
+                                <span class="eap-step-text">
+                                    <b>{{ item.label }}</b>
+                                    <small>{{ stepNote($index) }}</small>
+                                </span>
+
+                            </button>
+                        }
+
+                    </nav>
+
+                    <!-- who signs for the company : by branch -->
+                    <p class="eap-hint eap-signed">
+                        <i class="fas fa-building"></i>
+                        Signed for the company by
+                        <b>{{ p.SignatoryName || 'not set' }}</b>{{ p.SignatoryTitle ? ', ' + p.SignatoryTitle : '' }}
+                        ({{ p.BranchName }}). Change it on EMI Setup > EMI Configuration > Agreement Paper.
+                    </p>
+
+                </div>
+
+                <!-- =============================================
+                     RIGHT : the step
+                ============================================== -->
+
+                <section class="eap-card eap-main">
+
+                    <header class="eap-head">
+                        <span class="eap-head-icon"><i [class]="steps[step].icon"></i></span>
+
+                        <span class="eap-head-text">
+                            <small>Step {{ step + 1 }} of {{ steps.length }}</small>
+                            <b>{{ steps[step].title }}</b>
+                        </span>
+
+                        <!-- how far the paper is -->
+                        <span class="eap-pips">
+                            @for (item of steps; track item.id)
+                            {
+                                <i [class.eap-pip-on]="$index <= step"></i>
+                            }
+                        </span>
+
+                        @if (step === 3)
+                        {
+                            <span class="eap-count">{{ chequeSummary }}</span>
+
+                            @if (canEdit)
+                            {
+                                <span class="eap-head-actions">
+
+                                    <!-- (the pencil shows only while the saved checks are
+                                         read only : once the table is open it has no use) -->
+                                    @if (cheques.length > 0 && !isOpen('cheques'))
+                                    {
+                                        <button
+                                            type="button"
+                                            class="eap-pencil"
+                                            title="Edit the checks"
+                                            (click)="edit('cheques')">
+                                            <i class="fas fa-pen"></i>
+                                        </button>
+                                    }
+
+                                    <!-- this step's own Clear : every check off the list -->
+                                    @if (cheques.length > 0)
+                                    {
+                                        <button
+                                            type="button"
+                                            class="eap-btn eap-btn-add eap-btn-clear"
+                                            title="Take every check off the list (saved only when you press Update)"
+                                            (click)="clearCheques()">
+                                            <i class="fas fa-eraser"></i> Clear
+                                        </button>
+                                    }
+
+                                    <!-- which cheques Add puts in -->
+                                    <app-search-dropdown
+                                        class="eap-add-type"
+                                        [items]="addTypes"
+                                        labelField="label"
+                                        valueField="value"
+                                        [panelMinWidth]="230"
+                                        [value]="addType"
+                                        (valueChange)="onAddType($event)">
+                                    </app-search-dropdown>
+
+                                    <button
+                                        type="button"
+                                        class="eap-btn eap-btn-main eap-btn-add"
+                                        [title]="addTitle"
+                                        (click)="addByType()">
+                                        <i class="fas fa-plus"></i> Add
+                                    </button>
+
+                                </span>
+                            }
+                        }
+                    </header>
+
+                    <div class="eap-step-body appcore-scrollbar">
+
+                        @switch (step)
+                        {
+                            <!-- ============ 1 : the customer ============ -->
+                            @case (0)
+                            {
+                                <div class="eap-form">
+
+                                    <section
+                                        class="eap-slip"
+                                        [class.eap-slip-open]="isOpen('s1')"
+                                        [class.eap-slip-set]="!!(p.CustomerFatherName || p.CustomerMotherName)">
+
+                                        <div class="eap-slip-tag">
+                                            <span class="eap-slip-icon"><i class="fas fa-users"></i></span>
+                                            <span class="eap-slip-name">
+                                                <b>Parents</b>
+                                                <small>As written on the NID</small>
+                                            </span>
+                                        </div>
+
+                                        <div class="eap-slip-fields">
+
+                                            <app-textbox
+                                                label="Father's Name"
+                                                textCase="upper"
+                                                [maxLength]="250"
+                                                [value]="p.CustomerFatherName"
+                                                [disabled]="!isOpen('s1')"
+                                                (valueChange)="set('CustomerFatherName', $event)">
+                                            </app-textbox>
+
+                                            <app-textbox
+                                                label="Mother's Name"
+                                                textCase="upper"
+                                                [maxLength]="250"
+                                                [value]="p.CustomerMotherName"
+                                                [disabled]="!isOpen('s1')"
+                                                (valueChange)="set('CustomerMotherName', $event)">
+                                            </app-textbox>
+
+                                        </div>
+
+                                        <!-- the slip is read only until the pencil is pressed -->
+                                        @if (canEdit)
+                                        {
+                                            <button
+                                                type="button"
+                                                class="eap-pencil"
+                                                [title]="isOpen('s1') ? 'Editing : press Update when done' : 'Edit'"
+                                                (click)="edit('s1')">
+                                                <i class="fas fa-pen"></i>
+                                            </button>
+                                        }
+
+                                    </section>
+
+                                    <section
+                                        class="eap-slip"
+                                        [class.eap-slip-open]="isOpen('s2')"
+                                        [class.eap-slip-set]="!!(p.CustomerNidNo || p.CustomerPhone)">
+
+                                        <div class="eap-slip-tag">
+                                            <span class="eap-slip-icon"><i class="fas fa-id-card"></i></span>
+                                            <span class="eap-slip-name">
+                                                <b>Identity</b>
+                                                <small>The NID is optional</small>
+                                            </span>
+                                        </div>
+
+                                        <div class="eap-slip-fields">
+
+                                            <app-textbox
+                                                label="NID No (optional)"
+                                                textCase="none"
+                                                [maxLength]="50"
+                                                [value]="p.CustomerNidNo"
+                                                [disabled]="!isOpen('s2')"
+                                                (valueChange)="set('CustomerNidNo', $event)">
+                                            </app-textbox>
+
+                                            <app-textbox
+                                                label="Phone"
+                                                [value]="p.CustomerPhone"
+                                                [disabled]="true">
+                                            </app-textbox>
+
+                                        </div>
+
+                                        <!-- the slip is read only until the pencil is pressed -->
+                                        @if (canEdit)
+                                        {
+                                            <button
+                                                type="button"
+                                                class="eap-pencil"
+                                                [title]="isOpen('s2') ? 'Editing : press Update when done' : 'Edit'"
+                                                (click)="edit('s2')">
+                                                <i class="fas fa-pen"></i>
+                                            </button>
+                                        }
+
+                                    </section>
+
+                                    <section
+                                        class="eap-slip"
+                                        [class.eap-slip-open]="isOpen('s3')"
+                                        [class.eap-slip-set]="!!(p.CustomerAddress)">
+
+                                        <div class="eap-slip-tag">
+                                            <span class="eap-slip-icon"><i class="fas fa-location-dot"></i></span>
+                                            <span class="eap-slip-name">
+                                                <b>Address</b>
+                                                <small>Where the customer lives</small>
+                                            </span>
+                                        </div>
+
+                                        <div class="eap-slip-fields eap-slip-one">
+
+                                            <app-textbox
+                                                label="Address"
+                                                textCase="none"
+                                                [maxLength]="500"
+                                                [value]="p.CustomerAddress"
+                                                [disabled]="!isOpen('s3')"
+                                                (valueChange)="set('CustomerAddress', $event)">
+                                            </app-textbox>
+
+                                        </div>
+
+                                        <!-- the slip is read only until the pencil is pressed -->
+                                        @if (canEdit)
+                                        {
+                                            <button
+                                                type="button"
+                                                class="eap-pencil"
+                                                [title]="isOpen('s3') ? 'Editing : press Update when done' : 'Edit'"
+                                                (click)="edit('s3')">
+                                                <i class="fas fa-pen"></i>
+                                            </button>
+                                        }
+
+                                    </section>
+
+                                    <p class="eap-note">
+                                        <i class="fas fa-circle-info"></i>
+                                        <span>Taken from the customer's profile. What the profile does not have yet is saved back to it. Without an NID number the paper leaves the NID out.</span>
+                                    </p>
+
+                                </div>
+                            }
+
+                            <!-- ============ 2 : the guarantor ============ -->
+                            @case (1)
+                            {
+                                <div class="eap-form">
+
+                                    <section
+                                        class="eap-slip"
+                                        [class.eap-slip-open]="isOpen('s4')"
+                                        [class.eap-slip-set]="!!(p.GuarantorName)">
+
+                                        <div class="eap-slip-tag">
+                                            <span class="eap-slip-icon"><i class="fas fa-user-shield"></i></span>
+                                            <span class="eap-slip-name">
+                                                <b>Guarantor</b>
+                                                <small>Who stands for the customer</small>
+                                            </span>
+                                        </div>
+
+                                        <div class="eap-slip-fields">
+
+                                            <app-textbox
+                                                label="Name"
+                                                textCase="upper"
+                                                [maxLength]="250"
+                                                [value]="p.GuarantorName"
+                                                [disabled]="!isOpen('s4')"
+                                                (valueChange)="set('GuarantorName', $event)">
+                                            </app-textbox>
+
+                                            <app-textbox
+                                                label="Relation with the Customer"
+                                                placeholder="Father, brother, friend..."
+                                                textCase="none"
+                                                [maxLength]="100"
+                                                [value]="p.GuarantorRelation"
+                                                [disabled]="!isOpen('s4')"
+                                                (valueChange)="set('GuarantorRelation', $event)">
+                                            </app-textbox>
+
+                                        </div>
+
+                                        <!-- the slip is read only until the pencil is pressed -->
+                                        @if (canEdit)
+                                        {
+                                            <button
+                                                type="button"
+                                                class="eap-pencil"
+                                                [title]="isOpen('s4') ? 'Editing : press Update when done' : 'Edit'"
+                                                (click)="edit('s4')">
+                                                <i class="fas fa-pen"></i>
+                                            </button>
+                                        }
+
+                                    </section>
+
+                                    <section
+                                        class="eap-slip"
+                                        [class.eap-slip-open]="isOpen('s5')"
+                                        [class.eap-slip-set]="!!(p.GuarantorFatherName || p.GuarantorMotherName)">
+
+                                        <div class="eap-slip-tag">
+                                            <span class="eap-slip-icon"><i class="fas fa-users"></i></span>
+                                            <span class="eap-slip-name">
+                                                <b>Parents</b>
+                                                <small>As written on the NID</small>
+                                            </span>
+                                        </div>
+
+                                        <div class="eap-slip-fields">
+
+                                            <app-textbox
+                                                label="Father's Name"
+                                                textCase="upper"
+                                                [maxLength]="250"
+                                                [value]="p.GuarantorFatherName"
+                                                [disabled]="!isOpen('s5')"
+                                                (valueChange)="set('GuarantorFatherName', $event)">
+                                            </app-textbox>
+
+                                            <app-textbox
+                                                label="Mother's Name"
+                                                textCase="upper"
+                                                [maxLength]="250"
+                                                [value]="p.GuarantorMotherName"
+                                                [disabled]="!isOpen('s5')"
+                                                (valueChange)="set('GuarantorMotherName', $event)">
+                                            </app-textbox>
+
+                                        </div>
+
+                                        <!-- the slip is read only until the pencil is pressed -->
+                                        @if (canEdit)
+                                        {
+                                            <button
+                                                type="button"
+                                                class="eap-pencil"
+                                                [title]="isOpen('s5') ? 'Editing : press Update when done' : 'Edit'"
+                                                (click)="edit('s5')">
+                                                <i class="fas fa-pen"></i>
+                                            </button>
+                                        }
+
+                                    </section>
+
+                                    <section
+                                        class="eap-slip"
+                                        [class.eap-slip-open]="isOpen('s6')"
+                                        [class.eap-slip-set]="!!(p.GuarantorNidNo || p.GuarantorPhone)">
+
+                                        <div class="eap-slip-tag">
+                                            <span class="eap-slip-icon"><i class="fas fa-id-card"></i></span>
+                                            <span class="eap-slip-name">
+                                                <b>Identity</b>
+                                                <small>The NID is optional</small>
+                                            </span>
+                                        </div>
+
+                                        <div class="eap-slip-fields">
+
+                                            <app-textbox
+                                                label="NID No (optional)"
+                                                textCase="none"
+                                                [maxLength]="50"
+                                                [value]="p.GuarantorNidNo"
+                                                [disabled]="!isOpen('s6')"
+                                                (valueChange)="set('GuarantorNidNo', $event)">
+                                            </app-textbox>
+
+                                            <app-textbox
+                                                label="Phone"
+                                                textCase="none"
+                                                [maxLength]="50"
+                                                [value]="p.GuarantorPhone"
+                                                [disabled]="!isOpen('s6')"
+                                                (valueChange)="set('GuarantorPhone', $event)">
+                                            </app-textbox>
+
+                                        </div>
+
+                                        <!-- the slip is read only until the pencil is pressed -->
+                                        @if (canEdit)
+                                        {
+                                            <button
+                                                type="button"
+                                                class="eap-pencil"
+                                                [title]="isOpen('s6') ? 'Editing : press Update when done' : 'Edit'"
+                                                (click)="edit('s6')">
+                                                <i class="fas fa-pen"></i>
+                                            </button>
+                                        }
+
+                                    </section>
+
+                                    <section
+                                        class="eap-slip"
+                                        [class.eap-slip-open]="isOpen('s7')"
+                                        [class.eap-slip-set]="!!(p.GuarantorAddress)">
+
+                                        <div class="eap-slip-tag">
+                                            <span class="eap-slip-icon"><i class="fas fa-location-dot"></i></span>
+                                            <span class="eap-slip-name">
+                                                <b>Address</b>
+                                                <small>Where the guarantor lives</small>
+                                            </span>
+                                        </div>
+
+                                        <div class="eap-slip-fields eap-slip-one">
+
+                                            <app-textbox
+                                                label="Address"
+                                                textCase="none"
+                                                [maxLength]="500"
+                                                [value]="p.GuarantorAddress"
+                                                [disabled]="!isOpen('s7')"
+                                                (valueChange)="set('GuarantorAddress', $event)">
+                                            </app-textbox>
+
+                                        </div>
+
+                                        <!-- the slip is read only until the pencil is pressed -->
+                                        @if (canEdit)
+                                        {
+                                            <button
+                                                type="button"
+                                                class="eap-pencil"
+                                                [title]="isOpen('s7') ? 'Editing : press Update when done' : 'Edit'"
+                                                (click)="edit('s7')">
+                                                <i class="fas fa-pen"></i>
+                                            </button>
+                                        }
+
+                                    </section>
+
+                                    <p class="eap-note">
+                                        <i class="fas fa-circle-info"></i>
+                                        <span>Leave the name empty when there is no guarantor : the paper is then printed without one.</span>
+                                    </p>
+
+                                </div>
+                            }
+
+                            <!-- ============ 3 : the witnesses ============ -->
+                            @case (2)
+                            {
+                                <div class="eap-form">
+
+                                    <section
+                                        class="eap-slip"
+                                        [class.eap-slip-open]="isOpen('s8')"
+                                        [class.eap-slip-set]="!!(p.Witness1Name)">
+
+                                        <div class="eap-slip-tag">
+                                            <span class="eap-slip-icon">1</span>
+                                            <span class="eap-slip-name">
+                                                <b>Witness 1</b>
+                                                <small>Signs at the foot of the paper</small>
+                                            </span>
+                                        </div>
+
+                                        <div class="eap-slip-fields eap-slip-wide">
+
+                                            <app-textbox
+                                                label="Name"
+                                                textCase="upper"
+                                                [maxLength]="250"
+                                                [value]="p.Witness1Name"
+                                                [disabled]="!isOpen('s8')"
+                                                (valueChange)="set('Witness1Name', $event)">
+                                            </app-textbox>
+
+                                            <app-textbox
+                                                label="Address"
+                                                textCase="none"
+                                                [maxLength]="500"
+                                                [value]="p.Witness1Address"
+                                                [disabled]="!isOpen('s8')"
+                                                (valueChange)="set('Witness1Address', $event)">
+                                            </app-textbox>
+
+                                            <app-textbox
+                                                label="Phone"
+                                                textCase="none"
+                                                inputMode="tel"
+                                                [maxLength]="50"
+                                                [value]="p.Witness1Phone"
+                                                [disabled]="!isOpen('s8')"
+                                                (valueChange)="set('Witness1Phone', $event)">
+                                            </app-textbox>
+
+                                        </div>
+
+                                        <!-- the slip is read only until the pencil is pressed -->
+                                        @if (canEdit)
+                                        {
+                                            <button
+                                                type="button"
+                                                class="eap-pencil"
+                                                [title]="isOpen('s8') ? 'Editing : press Update when done' : 'Edit'"
+                                                (click)="edit('s8')">
+                                                <i class="fas fa-pen"></i>
+                                            </button>
+                                        }
+
+                                    </section>
+
+                                    <section
+                                        class="eap-slip"
+                                        [class.eap-slip-open]="isOpen('s9')"
+                                        [class.eap-slip-set]="!!(p.Witness2Name)">
+
+                                        <div class="eap-slip-tag">
+                                            <span class="eap-slip-icon">2</span>
+                                            <span class="eap-slip-name">
+                                                <b>Witness 2</b>
+                                                <small>Signs at the foot of the paper</small>
+                                            </span>
+                                        </div>
+
+                                        <div class="eap-slip-fields eap-slip-wide">
+
+                                            <app-textbox
+                                                label="Name"
+                                                textCase="upper"
+                                                [maxLength]="250"
+                                                [value]="p.Witness2Name"
+                                                [disabled]="!isOpen('s9')"
+                                                (valueChange)="set('Witness2Name', $event)">
+                                            </app-textbox>
+
+                                            <app-textbox
+                                                label="Address"
+                                                textCase="none"
+                                                [maxLength]="500"
+                                                [value]="p.Witness2Address"
+                                                [disabled]="!isOpen('s9')"
+                                                (valueChange)="set('Witness2Address', $event)">
+                                            </app-textbox>
+
+                                            <app-textbox
+                                                label="Phone"
+                                                textCase="none"
+                                                inputMode="tel"
+                                                [maxLength]="50"
+                                                [value]="p.Witness2Phone"
+                                                [disabled]="!isOpen('s9')"
+                                                (valueChange)="set('Witness2Phone', $event)">
+                                            </app-textbox>
+
+                                        </div>
+
+                                        <!-- the slip is read only until the pencil is pressed -->
+                                        @if (canEdit)
+                                        {
+                                            <button
+                                                type="button"
+                                                class="eap-pencil"
+                                                [title]="isOpen('s9') ? 'Editing : press Update when done' : 'Edit'"
+                                                (click)="edit('s9')">
+                                                <i class="fas fa-pen"></i>
+                                            </button>
+                                        }
+
+                                    </section>
+
+                                    <section
+                                        class="eap-slip"
+                                        [class.eap-slip-open]="isOpen('s10')"
+                                        [class.eap-slip-set]="!!(p.Witness3Name)">
+
+                                        <div class="eap-slip-tag">
+                                            <span class="eap-slip-icon">3</span>
+                                            <span class="eap-slip-name">
+                                                <b>Witness 3</b>
+                                                <small>Signs at the foot of the paper</small>
+                                            </span>
+                                        </div>
+
+                                        <div class="eap-slip-fields eap-slip-wide">
+
+                                            <app-textbox
+                                                label="Name"
+                                                textCase="upper"
+                                                [maxLength]="250"
+                                                [value]="p.Witness3Name"
+                                                [disabled]="!isOpen('s10')"
+                                                (valueChange)="set('Witness3Name', $event)">
+                                            </app-textbox>
+
+                                            <app-textbox
+                                                label="Address"
+                                                textCase="none"
+                                                [maxLength]="500"
+                                                [value]="p.Witness3Address"
+                                                [disabled]="!isOpen('s10')"
+                                                (valueChange)="set('Witness3Address', $event)">
+                                            </app-textbox>
+
+                                            <app-textbox
+                                                label="Phone"
+                                                textCase="none"
+                                                inputMode="tel"
+                                                [maxLength]="50"
+                                                [value]="p.Witness3Phone"
+                                                [disabled]="!isOpen('s10')"
+                                                (valueChange)="set('Witness3Phone', $event)">
+                                            </app-textbox>
+
+                                        </div>
+
+                                        <!-- the slip is read only until the pencil is pressed -->
+                                        @if (canEdit)
+                                        {
+                                            <button
+                                                type="button"
+                                                class="eap-pencil"
+                                                [title]="isOpen('s10') ? 'Editing : press Update when done' : 'Edit'"
+                                                (click)="edit('s10')">
+                                                <i class="fas fa-pen"></i>
+                                            </button>
+                                        }
+
+                                    </section>
+
+                                    <p class="eap-note">
+                                        <i class="fas fa-circle-info"></i>
+                                        <span>A new paper starts with the witnesses of the last paper of this branch.</span>
+                                    </p>
+
+                                </div>
+                            }
+
+                            <!-- ============ 4 : the cheques ============ -->
+                            @case (3)
+                            {
+                                @if (closedReminder)
+                                {
+                                    <div class="eap-alert">
+                                        <i class="fas fa-triangle-exclamation"></i>
+                                        The agreement is {{ endedWord }} and {{ inHand }} check{{ inHand === 1 ? ' is' : 's are' }} still in hand : return {{ inHand === 1 ? 'it' : 'them' }} to the customer and set the status.
+                                    </div>
+                                }
+
+                                @if (cheques.length === 0)
+                                {
+                                    <div class="eap-empty">
+                                        <!-- a cheque, signed -->
+                                        <svg
+                                            class="eap-empty-art"
+                                            viewBox="0 0 240 120"
+                                            aria-hidden="true">
+
+                                            <rect x="22" y="20" width="200" height="88" rx="10" fill="#e0e9fb" transform="rotate(-4 122 64)"></rect>
+                                            <rect x="18" y="16" width="200" height="88" rx="10" fill="#ffffff" stroke="#c7d6f3" stroke-width="1.5"></rect>
+                                            <rect x="30" y="28" width="62" height="7" rx="3.5" fill="#bfd3fb"></rect>
+                                            <rect x="158" y="26" width="48" height="16" rx="5" fill="#eef4ff" stroke="#c7d6f3" stroke-dasharray="4 3"></rect>
+                                            <rect x="30" y="50" width="120" height="5" rx="2.5" fill="#e6edf9"></rect>
+                                            <rect x="30" y="62" width="92" height="5" rx="2.5" fill="#e6edf9"></rect>
+                                            <path d="M138 88 C 146 72, 152 100, 160 84 S 172 74, 178 88 S 190 94, 198 80" fill="none" stroke="#2563eb" stroke-width="2.4" stroke-linecap="round"></path>
+                                            <rect x="30" y="86" width="70" height="8" rx="4" fill="#dbe5f6"></rect>
+
+                                        </svg>
+                                        <b>No check entered</b>
+                                        <span>Add the checks the customer gave : one per installment, one for the total amount, or a blank signed check.</span>
+                                    </div>
+                                }
+                                @else
+                                {
+                                    <table
+                                        class="eap-table"
+                                        [class.eap-table-closed]="!isOpen('cheques')">
+
+                                        <thead>
+                                            <tr>
+                                                <th class="eap-c-no">#</th>
+                                                <th class="eap-c-type">Type</th>
+                                                <th>Bank</th>
+                                                <th class="eap-c-chq">Check No</th>
+                                                <th class="eap-c-date">Date</th>
+                                                <th class="eap-c-amt">Amount (Tk)</th>
+                                                <th class="eap-c-st">Status</th>
+                                                <th class="eap-c-del"></th>
+                                            </tr>
+                                        </thead>
+
+                                        <tbody>
+
+                                            @for (row of cheques; track $index)
+                                            {
+                                                <tr [class]="'eap-row-' + row.Status">
+
+                                                    <td class="eap-c-no"><span class="eap-no">{{ $index + 1 }}</span></td>
+
+                                                    <!-- (the type is fixed : it comes from the Add button) -->
+                                                    <td class="eap-c-type">
+                                                        <span [class]="'eap-type eap-type-' + row.ChequeType">{{ typeText(row.ChequeType) }}</span>
+                                                    </td>
+
+                                                    <td>
+                                                        <!-- (the banks of Settings > Account Settings > Bank Setup) -->
+                                                        <app-search-dropdown
+                                                            [items]="bankItems"
+                                                            labelField="label"
+                                                            valueField="value"
+                                                            placeholder="Select bank"
+                                                            [panelMinWidth]="280"
+                                                            [value]="row.BankName"
+                                                            [disabled]="!isOpen('cheques')"
+                                                            (valueChange)="onChequeBank(row, $event)">
+                                                        </app-search-dropdown>
+                                                    </td>
+
+                                                    <td class="eap-c-chq">
+                                                        <app-textbox
+                                                            placeholder="Number"
+                                                            textCase="none"
+                                                            [maxLength]="50"
+                                                            [value]="row.ChequeNo"
+                                                            [disabled]="!isOpen('cheques')"
+                                                            (valueChange)="onChequeNo(row, $event)">
+                                                        </app-textbox>
+                                                    </td>
+
+                                                    <td class="eap-c-date">
+                                                        @if (row.ChequeType !== 'Blank')
+                                                        {
+                                                            <app-datepicker
+                                                                placeholder="Date"
+                                                                [value]="$any(asDate(row.ChequeDate))"
+                                                                (valueChange)="onChequeDate(row, $event)">
+                                                            </app-datepicker>
+                                                        }
+                                                        @else
+                                                        {
+                                                            <span class="eap-blank">blank</span>
+                                                        }
+                                                    </td>
+
+                                                    <td class="eap-c-amt">
+                                                        @if (row.ChequeType !== 'Blank')
+                                                        {
+                                                            <app-textbox
+                                                                placeholder="0.00"
+                                                                inputMode="decimal"
+                                                                [maxLength]="18"
+                                                                [value]="row.AmountText"
+                                                                [disabled]="!isOpen('cheques')"
+                                                                (valueChange)="onChequeAmount(row, $event)">
+                                                            </app-textbox>
+                                                        }
+                                                        @else
+                                                        {
+                                                            <span class="eap-blank">blank</span>
+                                                        }
+                                                    </td>
+
+                                                    <td class="eap-c-st">
+                                                        <app-search-dropdown
+                                                            [items]="chequeStatuses"
+                                                            labelField="label"
+                                                            valueField="value"
+                                                            [panelMinWidth]="150"
+                                                            [value]="row.Status"
+                                                            [disabled]="!isOpen('cheques')"
+                                                            (valueChange)="onChequeStatus(row, $event)">
+                                                        </app-search-dropdown>
+                                                    </td>
+
+                                                    <td class="eap-c-del">
+                                                        @if (isOpen('cheques'))
+                                                        {
+                                                            <button
+                                                                type="button"
+                                                                class="eap-del"
+                                                                title="Remove this check"
+                                                                (click)="removeCheque($index)">
+                                                                <i class="fas fa-xmark"></i>
+                                                            </button>
+                                                        }
+                                                    </td>
+
+                                                </tr>
+                                            }
+
+                                        </tbody>
+
+                                    </table>
+                                }
+                            }
+                        }
+
+                    </div>
+
+                    <!-- Back / Next -->
+                    <footer class="eap-foot">
+
+                        <span class="eap-hint">
+                            @if (step === 3)
+                            {
+                                <i class="fas fa-circle-info"></i>
+                                A status changes nothing in accounts. The money of a deposited check is collected on EMI Collections.
+                            }
+                            @else if (dirty)
+                            {
+                                <i class="fas fa-pen"></i> Not saved yet
+                            }
+                        </span>
+
+                        <span class="eap-foot-actions">
+
+                            <button
+                                type="button"
+                                class="eap-btn eap-btn-lg"
+                                [disabled]="step === 0"
+                                (click)="back()">
+                                <i class="fas fa-arrow-left"></i> Back
+                            </button>
+
+                            @if (step < steps.length - 1)
+                            {
+                                <button
+                                    type="button"
+                                    class="eap-btn eap-btn-lg eap-btn-main"
+                                    (click)="next()">
+                                    Next <i class="fas fa-arrow-right"></i>
+                                </button>
+                            }
+
+                        </span>
+
+                    </footer>
+
+                </section>
+            }
+
+        </div>
+
+    </app-page-canvas>
+
+    <app-toast></app-toast>
+
+    <app-confirm-dialog></app-confirm-dialog>
+
+    <app-progress-dialog></app-progress-dialog>
+
+</div>

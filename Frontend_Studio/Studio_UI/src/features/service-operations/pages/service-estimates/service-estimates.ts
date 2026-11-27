@@ -8,6 +8,7 @@ import
     OnInit,
     ChangeDetectorRef,
     DestroyRef,
+    ViewChild,
     inject
 }
 from '@angular/core';
@@ -36,9 +37,16 @@ import
     Observable,
     catchError,
     forkJoin,
-    of
+    of,
+    switchMap
 }
 from 'rxjs';
+
+import
+{
+    DocumentTermsComponent
+}
+from '../../../../shared/components/utilities/document-terms/document-terms';
 
 import { PageHeaderComponent } from '../../../../shared/components/layout/page-header/page-header';
 import { PageToolbarComponent } from '../../../../shared/components/layout/page-toolbar/page-toolbar';
@@ -204,6 +212,7 @@ interface CustomerHit
     imports:
     [
         CommonModule,
+        DocumentTermsComponent,
         PageHeaderComponent,
         PageToolbarComponent,
         PageCanvasComponent,
@@ -258,6 +267,27 @@ implements OnInit
 
     isSaving =
         false;
+
+    // Terms & Conditions button (2026-11-21) : the lines the estimate
+    // prints. Its choice is saved right after the estimate.
+    @ViewChild('documentTerms')
+    documentTerms?:
+        DocumentTermsComponent;
+
+    // Saved even when the terms choice is not (it then prints the
+    // full set)
+    private async saveTerms(publicId: string): Promise<void>
+    {
+        const saved =
+            await (this.documentTerms?.saveFor(publicId) ?? Promise.resolve(true));
+
+        if (!saved)
+        {
+            this.toast.warning(
+                'Terms & Conditions',
+                'The estimate is saved, but its terms choice could not be saved : it prints the full set.');
+        }
+    }
 
     // The fields can be changed : a new estimate, or a Draft
     get canEdit(): boolean
@@ -2394,7 +2424,13 @@ implements OnInit
 
         this.progress.show(this.mode === 'edit' ? 'Updating' : 'Saving', 'Saving the estimate...');
 
-        this.ws.saveEstimate(this.mode === 'edit' ? this.entityId : '', body).subscribe(
+        this.ws.saveEstimate(this.mode === 'edit' ? this.entityId : '', body)
+            .pipe(
+                // then the terms choice of the estimate
+                switchMap(
+                    saved =>
+                        this.saveTerms(saved?.PublicId ?? '').then(() => saved)))
+            .subscribe(
         {
             next:saved =>
                 // the bar fills, then the page carries on

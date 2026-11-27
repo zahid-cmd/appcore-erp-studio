@@ -74,6 +74,7 @@ export function normalizeTermsSet
         OperationCode:text(x, 'OperationCode'),
         OperationName:text(x, 'OperationName'),
         IsDefault:!!pick(x, 'IsDefault'),
+        PrintLanguage:text(x, 'PrintLanguage') === 'En' ? 'En' : 'Bn',
         Note:text(x, 'Note'),
         IsActive:pick(x, 'IsActive') !== false,
         Lines:list(x, 'Lines').map(l => ({
@@ -164,6 +165,7 @@ export class TermsConditionsService
         return {
             OperationCode:t.OperationCode,
             IsDefault:t.IsDefault,
+            PrintLanguage:t.PrintLanguage === 'En' ? 'En' : 'Bn',
             Note:t.Note,
             IsActive:t.IsActive,
             Lines:t.Lines

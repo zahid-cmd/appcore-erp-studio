@@ -141,6 +141,26 @@ public class CustomerProfilesController : ControllerBase
 
 
     //===========================================================
+    // Bike sale check (2026-11-24) : may this customer be quoted,
+    // booked or sold a motor bike (Inbound + every Form-17 detail)
+    //===========================================================
+
+    [HttpGet("bike-sale-check/{customerId:long}")]
+    public async Task<ActionResult<BikeSaleCustomerCheckDto>> GetBikeSaleCheck(
+        long customerId)
+    {
+        BikeSaleCustomerCheckDto? check =
+            await _repository.GetBikeSaleCheckAsync(customerId);
+
+        if (check == null)
+        {
+            return NotFound();
+        }
+
+        return Ok(check);
+    }
+
+    //===========================================================
     // Get By Public Id
     //===========================================================
 

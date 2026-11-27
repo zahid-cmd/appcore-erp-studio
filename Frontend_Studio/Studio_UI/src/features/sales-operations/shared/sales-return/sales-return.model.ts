@@ -93,6 +93,35 @@ export interface SalesReturnInvoice
     InvoiceTotal:number;
     PaidAmount:number;
     DueAmount:number;
+
+    // The bill : goods before discounts, the discounts, the
+    // registration collected with the bikes (MB)
+    GrossAmount:number;
+    DiscountAmount:number;
+    RegistrationAmount:number;
+
+    // EMI : 'CreditCard' / 'InHouse' ('' = not an EMI sale)
+    EmiType:string;
+    EmiAccountName:string;
+    EmiPlanCode:string;
+    EmiMonths:number;
+
+    // In-House EMI : the agreement of the invoice ('' = none)
+    AgreementNo:string;
+    AgreementStatus:string;
+    FinancedAmount:number;
+    InstalmentAmount:number;
+    InstalmentsPaid:number;
+    InstalmentsLeft:number;
+    EmiCollected:number;
+    EmiBalance:number;
+
+    // Take-back (a bike registered in the name of the company) : the
+    // page asks the take-back value; TakeBackDue = what the customer
+    // still owes (its most)
+    TakeBack:boolean;
+    TakeBackDue:number;
+
     AgeDays:number;
     Blocked:string;
     Lines:SalesReturnInvoiceLine[];
@@ -112,6 +141,14 @@ export interface SaveSalesReturn
     InvoicePublicId:string;
     Reason:string;
     Narration:string;
+
+    // Kept back from the customer's credit (0 = nothing)
+    DeductionAmount:number;
+    DeductionReason:string;
+
+    // Take-back value of a registered bike (0 = a plain return)
+    TakeBackValue:number;
+
     Lines:SaveSalesReturnLine[];
 }
 
@@ -142,6 +179,9 @@ export interface SalesReturnListItem
     ItemsText:string;
     TotalQuantity:number;
     ReturnTotal:number;
+
+    // Kept back from the customer's credit
+    DeductionAmount:number;
     Reason:string;
     Status:SalesReturnStatus;
 }
@@ -204,6 +244,17 @@ export interface SalesReturn
     ItemsAmount:number;
     RegistrationRefund:number;
     ReturnTotal:number;
+
+    // Kept back from the customer's credit : the customer gets
+    // ReturnTotal - DeductionAmount
+    DeductionAmount:number;
+    DeductionReason:string;
+
+    // Take-back of a registered In-House EMI bike (ReturnTotal is
+    // then the take-back value)
+    IsTakeBack:boolean;
+    TakeBackValue:number;
+
     TotalVatInside:number;
     TotalBaseVat:number;
     CostAmount:number;

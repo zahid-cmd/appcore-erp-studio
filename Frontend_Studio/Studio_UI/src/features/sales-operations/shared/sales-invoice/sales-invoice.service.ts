@@ -60,6 +60,7 @@ import
     SalesInvoiceProduct,
     SalesInvoiceCategory,
     SalesInvoiceQuote,
+    SalesInvoiceEmiScheme,
     SalesInvoiceSaved,
     SalesInvoiceWalkIn,
     SalesInvoiceSpecialType,
@@ -423,6 +424,15 @@ export abstract class SalesInvoiceService
             InterestPercent:this.num(item, 'InterestPercent'),
             InterestAmount:this.num(item, 'InterestAmount'),
             TotalCharged:this.num(item, 'TotalCharged'),
+            CustomerChargeAmount:this.num(item, 'CustomerChargeAmount'),
+            CustomerInterestAmount:this.num(item, 'CustomerInterestAmount'),
+            EmiSchemeCode:this.text(item, 'EmiSchemeCode'),
+            EmiClaimChargeAmount:this.num(item, 'EmiClaimChargeAmount'),
+            EmiClaimInterestAmount:this.num(item, 'EmiClaimInterestAmount'),
+            EmiClaimLedgerCode:this.text(item, 'EmiClaimLedgerCode'),
+            EmiDeductionAmount:this.num(item, 'EmiDeductionAmount'),
+            EmiSchemeTenureMonths:this.num(item, 'EmiSchemeTenureMonths'),
+            EmiSchemeInterestAmount:this.num(item, 'EmiSchemeInterestAmount'),
             CheckNo:this.text(item, 'CheckNo'),
             CheckDate:this.date(item, 'CheckDate'),
             CheckBank:this.text(item, 'CheckBank'),
@@ -468,6 +478,11 @@ export abstract class SalesInvoiceService
             PaymentTerm:this.text(item, 'PaymentTerm'),
             EmiAccountCode:this.text(item, 'EmiAccountCode'),
             EmiAccountName:this.text(item, 'EmiAccountName'),
+            EmiType:this.text(item, 'EmiType'),
+            EmiPlanCode:this.text(item, 'EmiPlanCode'),
+            EmiMonths:this.num(item, 'EmiMonths'),
+            EmiRegistrationIn:this.text(item, 'EmiRegistrationIn'),
+            CreditAmount:this.num(item, 'CreditAmount'),
             ReceivableLedgerCode:this.text(item, 'ReceivableLedgerCode'),
             MembershipId:this.optionalId(item, 'MembershipId'),
             MembershipNo:this.text(item, 'MembershipNo'),
@@ -514,6 +529,7 @@ export abstract class SalesInvoiceService
             RegistrationTypeId:this.optionalId(item, 'RegistrationTypeId'),
             RegistrationTypeName:this.text(item, 'RegistrationTypeName'),
             RegistrationAmount:this.num(item, 'RegistrationAmount'),
+            RegistrationPartialAmount:this.num(item, 'RegistrationPartialAmount'),
             RegistrationCount:this.num(item, 'RegistrationCount'),
             RegistrationTotal:this.num(item, 'RegistrationTotal'),
             RegistrationCommission:this.num(item, 'RegistrationCommission'),
@@ -522,6 +538,10 @@ export abstract class SalesInvoiceService
             RegistrationReversedDate:this.text(item, 'RegistrationReversedDate'),
             RegistrationReverseReason:this.text(item, 'RegistrationReverseReason'),
             BookingId:this.optionalId(item, 'BookingId'),
+            BookingIds:
+                ((item?.BookingIds ?? item?.bookingIds ?? []) as any[])
+                    .map(x => Number(x))
+                    .filter(x => x > 0),
             BookingNo:this.text(item, 'BookingNo'),
             BookingAdvance:this.num(item, 'BookingAdvance'),
             QuotationId:this.optionalId(item, 'QuotationId'),
@@ -555,6 +575,9 @@ export abstract class SalesInvoiceService
             PaidAmount:this.num(item, 'PaidAmount'),
             DueAmount:this.num(item, 'DueAmount'),
             Status:this.text(item, 'Status') || 'Draft',
+            RegistrationCollection:this.text(item, 'RegistrationCollection'),
+            RegistrationDue:this.num(item, 'RegistrationDue'),
+            RegistrationNote:this.text(item, 'RegistrationNote'),
             CreatedDate:this.text(item, 'CreatedDate')
         };
     }
@@ -572,6 +595,8 @@ export abstract class SalesInvoiceService
             PostOnApproval:this.bool(item, 'PostOnApproval', false),
             AllowCreditSale:this.bool(item, 'AllowCreditSale', false),
             EnforceCreditLimit:this.bool(item, 'EnforceCreditLimit', true),
+            AllowEditCreditLimit:this.bool(item, 'AllowEditCreditLimit'),
+            MaxCreditLimit:this.num(item, 'MaxCreditLimit') > 0 ? this.num(item, 'MaxCreditLimit') : null,
             AllowPriceEdit:this.bool(item, 'AllowPriceEdit', false),
             MaxPriceEditPercent:this.optionalNum(item, 'MaxPriceEditPercent'),
             AllowDiscount:this.bool(item, 'AllowDiscount', false),
@@ -665,6 +690,7 @@ export abstract class SalesInvoiceService
             CanCancel:this.bool(item, 'CanCancel'),
             CanPrint:this.bool(item, 'CanPrint'),
             CanCreditSale:this.bool(item, 'CanCreditSale'),
+            CanEditCreditLimit:this.bool(item, 'CanEditCreditLimit'),
             CanEmiSale:this.bool(item, 'CanEmiSale'),
             EmiAvailable:this.bool(item, 'EmiAvailable'),
             VatApplicable:this.bool(item, 'VatApplicable', true),
@@ -758,6 +784,52 @@ export abstract class SalesInvoiceService
     }
 
 
+    private normalizeEmi
+    (
+        item:
+            any
+    ):
+        SalesInvoiceEmiScheme | null
+    {
+        if (!item)
+        {
+            return null;
+        }
+
+        return {
+            DeductionAmount:this.num(item, 'DeductionAmount'),
+            CustomerAmount:this.num(item, 'CustomerAmount'),
+            CompanyAmount:this.num(item, 'CompanyAmount'),
+            SchemeCode:this.text(item, 'SchemeCode'),
+            BrandName:this.text(item, 'BrandName'),
+            ClaimChargeAmount:this.num(item, 'ClaimChargeAmount'),
+            ClaimInterestAmount:this.num(item, 'ClaimInterestAmount'),
+            ClaimAmount:this.num(item, 'ClaimAmount'),
+            BankAmount:this.num(item, 'BankAmount'),
+            Note:this.text(item, 'Note'),
+            SchemeTenureMonths:this.num(item, 'SchemeTenureMonths'),
+            SchemeInterestAmount:this.num(item, 'SchemeInterestAmount'),
+            ExtraInterestAmount:this.num(item, 'ExtraInterestAmount'),
+            Schemes:
+                (this.pick(item, 'Schemes') as any[] ?? []).map(
+                    (scheme: any) =>
+                    ({
+                        SchemeCode:this.text(scheme, 'SchemeCode'),
+                        TenureMonths:this.num(scheme, 'TenureMonths'),
+                        BankInterestPercent:this.num(scheme, 'BankInterestPercent'),
+                        Label:this.text(scheme, 'Label'),
+                        SwapBasis:this.text(scheme, 'SwapBasis'),
+                        SwapValue:this.num(scheme, 'SwapValue'),
+                        SwapCap:this.pick(scheme, 'SwapCap') == null ? null : this.num(scheme, 'SwapCap'),
+                        EmiBasis:this.text(scheme, 'EmiBasis'),
+                        EmiValue:this.num(scheme, 'EmiValue'),
+                        EmiCap:this.pick(scheme, 'EmiCap') == null ? null : this.num(scheme, 'EmiCap'),
+                        TotalCap:this.pick(scheme, 'TotalCap') == null ? null : this.num(scheme, 'TotalCap')
+                    }))
+        };
+    }
+
+
     private normalizeQuote
     (
         item:
@@ -787,12 +859,14 @@ export abstract class SalesInvoiceService
             Membership:this.normalizeMembership(this.pick(item, 'Membership')),
             CustomerBalance:this.num(item, 'CustomerBalance'),
             CreditLimit:this.num(item, 'CreditLimit'),
+            Emi:this.normalizeEmi(this.pick(item, 'Emi')),
             Warnings:this.strings(item, 'Warnings'),
             Errors:errors,
             CanSave:this.bool(item, 'CanSave', errors.length === 0),
             BikePowers:this.list(item, 'BikePowers').map(x => String(x ?? '')),
             RegistrationTypeName:this.text(item, 'RegistrationTypeName'),
             RegistrationAmount:this.num(item, 'RegistrationAmount'),
+            RegistrationPartialAmount:this.num(item, 'RegistrationPartialAmount'),
             RegistrationCount:this.num(item, 'RegistrationCount'),
             RegistrationTotal:this.num(item, 'RegistrationTotal'),
             BookingNo:this.text(item, 'BookingNo'),
@@ -1222,6 +1296,24 @@ export abstract class SalesInvoiceService
     }
 
 
+    // Credit Sale pop-up : the customer's credit limit
+    setCreditLimit
+    (
+        customerId:
+            number,
+        creditLimit:
+            number
+    ):
+        Observable<SalesInvoiceCustomer>
+    {
+        return this.http
+            .put<any>(
+                `${this.apiUrl}/customer-credit-limit`,
+                { CustomerId:customerId, CreditLimit:creditLimit })
+            .pipe(
+                map(item => this.normalizeCustomer(item))
+            );
+    }
     // Add Customer : an Outside customer tagged Walk-in
     createWalkIn
     (

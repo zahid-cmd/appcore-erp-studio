@@ -1,0 +1,362 @@
+@import '../../../../../shared/styles/app-list-page.css';
+
+.ub-list-count
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    color: #334155;
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.ub-list-count i
+{
+    color: #1e3a8a;
+}
+
+.ub-bad
+{
+    color: #be123c;
+}
+
+/*---------------------------------------------------------------
+  The bike's panel : make-ready cost and resale price
+---------------------------------------------------------------*/
+
+.ub-backdrop
+{
+    position: fixed;
+    inset: 0;
+    z-index: 1200;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(15, 23, 42, .45);
+}
+
+.ub-modal
+{
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 760px;
+    max-height: calc(100vh - 32px);
+    border-radius: 14px;
+    background: #ffffff;
+    box-shadow: 0 30px 60px -20px rgba(15, 23, 42, .45);
+    overflow: hidden;
+}
+
+.ub-modal-head
+{
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 18px;
+    background: linear-gradient(90deg, #e8f0fe 0%, #f3f7ff 100%);
+    border-bottom: 1px solid #dbe6fb;
+    color: #1e3a8a;
+}
+
+.ub-modal-head > div
+{
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+    color: #0f172a;
+}
+
+.ub-modal-head span
+{
+    color: #475569;
+    font-size: 12.5px;
+}
+
+.ub-x
+{
+    border: 0;
+    background: transparent;
+    color: #64748b;
+    font-size: 16px;
+    cursor: pointer;
+}
+
+.ub-modal-body
+{
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px 18px;
+}
+
+.ub-facts
+{
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.ub-fact
+{
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 9px 11px;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background: #f8fafc;
+}
+
+.ub-fact span
+{
+    color: #64748b;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+}
+
+.ub-fact b
+{
+    color: #0f172a;
+    font-size: 16px;
+    font-variant-numeric: tabular-nums;
+}
+
+.ub-fact-total
+{
+    border-color: #c7d7fe;
+    background: #f3f7ff;
+}
+
+.ub-fact-total b
+{
+    color: #1e3a8a;
+}
+
+.ub-fact-good
+{
+    border-color: #a7f3d0;
+    background: #ecfdf5;
+}
+
+.ub-fact-good b
+{
+    color: #047857;
+}
+
+.ub-fact-bad
+{
+    border-color: #fecdd3;
+    background: #fff1f2;
+}
+
+.ub-fact-bad b
+{
+    color: #be123c;
+}
+
+.ub-modal-foot
+{
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 18px;
+    border-top: 1px solid #eef2f7;
+}
+
+.ub-note
+{
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 6px;
+    color: #64748b;
+    font-size: 12.5px;
+}
+
+.ub-btn
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 34px;
+    padding: 0 14px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.ub-btn:disabled
+{
+    opacity: .6;
+    cursor: not-allowed;
+}
+
+.ub-btn-light
+{
+    border-color: #d6e0ef;
+    background: #ffffff;
+    color: #334155;
+}
+
+.ub-btn-primary
+{
+    background: #1e3a8a;
+    color: #ffffff;
+}
+
+.ub-section
+{
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 12px;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background: #ffffff;
+}
+
+.ub-section-title
+{
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #1e3a8a;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.ub-section-title small
+{
+    color: #64748b;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.ub-costs
+{
+    display: flex;
+    flex-direction: column;
+    max-height: 132px;
+    border: 1px solid #eef2f7;
+    border-radius: 8px;
+    background: #f8fafc;
+    overflow-y: auto;
+}
+
+.ub-costs-empty
+{
+    padding: 10px 12px;
+    color: #64748b;
+    font-size: 12.5px;
+}
+
+.ub-cost
+{
+    display: grid;
+    grid-template-columns: 26px minmax(0, 1fr) 110px 30px;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    border-bottom: 1px solid #eef2f7;
+}
+
+.ub-cost:last-child
+{
+    border-bottom: 0;
+}
+
+.ub-cost-no
+{
+    color: #64748b;
+    font-size: 12px;
+    text-align: center;
+}
+
+.ub-cost-what
+{
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.ub-cost-what b
+{
+    overflow: hidden;
+    color: #0f172a;
+    font-size: 13px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ub-cost-what small
+{
+    overflow: hidden;
+    color: #64748b;
+    font-size: 11.5px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ub-cost-amount
+{
+    color: #0f172a;
+    font-size: 13.5px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+
+.ub-cost-x
+{
+    width: 28px;
+    height: 28px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: #be123c;
+    cursor: pointer;
+}
+
+button.ub-cost-x:hover
+{
+    background: #fff1f2;
+}
+
+.ub-add
+{
+    display: grid;
+    grid-template-columns: 130px minmax(0, 1fr) 200px auto;
+    align-items: end;
+    gap: 10px;
+}
+
+.ub-price
+{
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 10px;
+}
+
+@media (max-width: 640px)
+{
+    .ub-facts
+    {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .ub-add,
+    .ub-price
+    {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

@@ -601,6 +601,11 @@ implements OnInit
                             null;
                     }
 
+                    if (this.autoPick())
+                    {
+                        this.buildFilters();
+                    }
+
                     this.cdr.detectChanges();
                 },
 
@@ -659,6 +664,8 @@ implements OnInit
                         this.selected
                             .map(line => ({ ...line, txn:byId.get(line.txn.PaymentId) as CenterTxn }))
                             .filter(line => !!line.txn && this.fits(line.txn));
+
+                    this.autoPick();
 
                     this.buildFilters();
 
@@ -796,6 +803,45 @@ implements OnInit
                     label:wallet.WalletName,
                     value:wallet.WalletCode
                 }));
+    }
+
+    // MFS Wallet : picked by itself when every pending receipt is of
+    // the same one (2026-11-23). Left empty when the receipts are
+    // of more than one : the user picks.
+    private autoPick():
+        boolean
+    {
+        if
+        (
+            this.walletCode
+            ||
+            this.selected.length > 0
+            ||
+            this.walletItems.length === 0
+        )
+        {
+            return false;
+        }
+
+        const codes =
+            [...new Set(
+                this.txns
+                    .filter(txn => txn.Status === 'Pending' && !!txn.WalletCode)
+                    .map(txn => txn.WalletCode))]
+                .filter(code => this.walletItems.some(item => item.value === code));
+
+        if
+        (
+            codes.length !== 1
+        )
+        {
+            return false;
+        }
+
+        this.walletCode =
+            codes[0];
+
+        return true;
     }
 
     get wallet():

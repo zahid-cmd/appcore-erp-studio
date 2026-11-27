@@ -25,4 +25,10 @@ public class CreateJournalVoucherDto
 
     // Debits and credits, group by group
     public List<JournalVoucherLineDto> Lines { get; set; } = new();
+
+    // The journal of a module that owns an auto-generated ledger
+    // (EMI Claim Collections : Cr the brand's EMI Claim Receivable).
+    // Set by the server; never read from a page's request.
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool AllowAutoLedgers { get; set; }
 }

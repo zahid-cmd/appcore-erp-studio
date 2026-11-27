@@ -1,9 +1,13 @@
-<div class="app-list-page sc-page">
+<div
+    class="app-list-page sc-page"
+    [class.sc-embedded]="embedded">
 
     <!-- =====================================================
-         PAGE HEADER
+         PAGE HEADER (not when shown inside another page)
     ====================================================== -->
 
+    @if (!embedded)
+    {
     <app-page-header
         [title]="pageTitle"
         [subtitle]="subtitle"
@@ -36,6 +40,7 @@
             </app-command-center>
         </div>
     </app-page-header>
+    }
 
 
     <!-- =====================================================

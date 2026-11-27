@@ -1,0 +1,692 @@
+<div class="app-list-page">
+
+    @if (mode === 'list')
+    {
+        <!-- =====================================================
+             THE SHEETS
+        ====================================================== -->
+
+        <app-page-header
+            [title]="title"
+            [subtitle]="subtitle"
+            [icon]="icon">
+
+            <div pageHeaderCenter>
+
+                <app-search-box
+                    [value]="searchText"
+                    placeholder="Search sheet no, brand, status..."
+                    (valueChange)="onSearch($event)">
+                </app-search-box>
+
+            </div>
+
+            <div pageHeaderRight>
+
+                <app-command-center
+                    command1Text="Add Claim Sheet"
+                    command1Icon="fas fa-plus"
+                    command1Permission="add"
+                    (command1Click)="add()"
+                    command2Text="Refresh"
+                    command2Icon="fas fa-rotate-right"
+                    (command2Click)="loadList()"
+                    rightCommandIcon="fas fa-clock-rotate-left"
+                    rightCommandTitle="History"
+                    (rightCommandClick)="openHistory()">
+                </app-command-center>
+
+            </div>
+
+        </app-page-header>
+
+        <app-page-toolbar>
+
+            <app-control-tabs
+                pageToolbarLeft
+                [tabs]="listTabs"
+                [selectedTab]="listTab"
+                (selectedTabChange)="onListTab($event)">
+            </app-control-tabs>
+
+        </app-page-toolbar>
+
+        <app-page-canvas
+            [config]="listConfig">
+
+            <div canvasBody>
+
+                <app-list-table
+                    [columns]="columns"
+                    [rows]="rows"
+                    [serialOffset]="(currentPage - 1) * pageSize"
+                    [loading]="loading"
+                    [error]="loadFailed"
+                    [actions]="actions"
+                    [rowActions]="rowActions"
+                    (rowAction)="onRowAction($event)"
+                    (sortChange)="onSort($event)">
+                </app-list-table>
+
+            </div>
+
+            <app-pagination
+                canvasFooter
+                [totalRecords]="totalRecords"
+                [currentPage]="currentPage"
+                [pageSize]="pageSize"
+                (pageChange)="onPageChange($event)"
+                (pageSizeChange)="onPageSizeChange($event)">
+            </app-pagination>
+
+        </app-page-canvas>
+
+        <div class="ecs-summary">
+
+            @for (item of summaryItems; track item.label)
+            {
+                <span class="ecs-summary-item">
+                    <span class="ecs-summary-label">{{ item.label }}</span>
+                    <b class="ecs-summary-value">{{ item.value }}</b>
+                </span>
+            }
+
+        </div>
+    }
+    @else
+    {
+        <!-- =====================================================
+             A SHEET : new, Draft, Submitted (approve), view
+        ====================================================== -->
+
+        <app-page-header
+            [title]="formTitle"
+            [subtitle]="subtitle"
+            [icon]="icon">
+
+            <div pageHeaderRight>
+
+                <app-command-center
+                    command1Text="Save"
+                    command1Icon="fas fa-floppy-disk"
+                    command1Title="Save as a Draft"
+                    [command1Visible]="canEdit"
+                    [command1Permission]="sheet ? 'update' : 'add'"
+                    (command1Click)="onSave(false)"
+                    command2Text="Save and Submit"
+                    command2Icon="fas fa-paper-plane"
+                    command2Title="Save and lock the sheet : it is sent to the supplier"
+                    [command2Visible]="canEdit"
+                    [command2Permission]="sheet ? 'update' : 'add'"
+                    (command2Click)="onSave(true)"
+                    command3Text="Approve"
+                    command3Icon="fas fa-circle-check"
+                    command3Title="Confirm the approved amounts of the supplier"
+                    [command3Visible]="canApprove"
+                    command3Permission="update"
+                    (command3Click)="onApprove()"
+                    command4Text="Print"
+                    command4Icon="fas fa-print"
+                    [command4Visible]="!!sheet && status !== 'Cancelled'"
+                    (command4Click)="printSheet()"
+                    rightCommandIcon="fas fa-arrow-left"
+                    rightCommandTitle="Back to the list"
+                    (rightCommandClick)="goToList()">
+                </app-command-center>
+
+            </div>
+
+        </app-page-header>
+
+        <app-page-toolbar>
+
+            <app-control-tabs
+                pageToolbarLeft
+                [tabs]="formTabs"
+                [selectedTab]="formTab"
+                (selectedTabChange)="onFormTab($event)">
+            </app-control-tabs>
+
+            <div
+                pageToolbarRight
+                class="ecs-tools">
+
+                <span
+                    class="ecs-chip"
+                    [style.--ecs-chip]="statusColor">
+                    <i></i>
+                    {{ status }}
+                </span>
+
+                @if (canCancel)
+                {
+                    <button
+                        type="button"
+                        class="ecs-btn ecs-danger"
+                        title="Cancel the sheet : its sales are free for another sheet"
+                        [disabled]="isSaving"
+                        (click)="askCancel(sheet)">
+                        <i class="fas fa-ban"></i>
+                        Cancel Sheet
+                    </button>
+                }
+
+                @if (canClose)
+                {
+                    <button
+                        type="button"
+                        class="ecs-btn ecs-danger"
+                        title="The supplier will not pay the rest : the balance is written off"
+                        [disabled]="isSaving"
+                        (click)="askClose()">
+                        <i class="fas fa-lock"></i>
+                        Close Balance
+                    </button>
+                }
+
+            </div>
+
+        </app-page-toolbar>
+
+        <app-page-canvas
+            [config]="formConfig">
+
+            <div
+                canvasBody
+                class="ecs-form">
+
+                <!-- ============ the sheet : brand, dates ============ -->
+
+                @if (formTab === 'sales')
+                {
+
+                <section class="ecs-card ecs-sheet">
+
+                    <header class="ecs-card-head">
+                        <i class="fas fa-file-lines"></i>
+                        <span>{{ sheet ? 'Claim Sheet' : 'New Claim Sheet' }}</span>
+                        <small [title]="formNote">{{ formNote }}</small>
+                    </header>
+
+                    <div class="ecs-head">
+
+                    <app-textbox
+                        label="Sheet No"
+                        placeholder="Auto on save"
+                        textCase="none"
+                        [value]="sheet?.SheetNo ?? ''"
+                        [disabled]="true">
+                    </app-textbox>
+
+                    <app-search-dropdown
+                        label="Brand"
+                        placeholder="Choose the brand"
+                        [items]="brandItems"
+                        labelField="label"
+                        valueField="value"
+                        [value]="brandId"
+                        [disabled]="!!sheet"
+                        (valueChange)="onBrand($event)"
+                        [required]="true">
+                    </app-search-dropdown>
+
+                    <app-datepicker
+                        label="Sheet Date"
+                        [required]="true"
+                        [disabled]="!canEdit"
+                        [value]="$any(asDate(sheetDate))"
+                        (valueChange)="onSheetDate($event)">
+                    </app-datepicker>
+
+                    <app-datepicker
+                        label="Sales From"
+                        [required]="true"
+                        [disabled]="!canEdit"
+                        [value]="$any(asDate(periodFrom))"
+                        (valueChange)="onFrom($event)">
+                    </app-datepicker>
+
+                    <app-datepicker
+                        label="Sales To"
+                        [required]="true"
+                        [disabled]="!canEdit"
+                        [value]="$any(asDate(periodTo))"
+                        (valueChange)="onTo($event)">
+                    </app-datepicker>
+
+                    @if (canEdit)
+                    {
+                        <button
+                            type="button"
+                            class="ecs-btn ecs-primary ecs-load"
+                            title="List the EMI sales of the brand in the period that wait for a sheet"
+                            [disabled]="salesLoading"
+                            (click)="loadSales()">
+                            <i class="fas fa-magnifying-glass"></i>
+                            {{ salesLoading ? 'Loading...' : 'Load Sales' }}
+                        </button>
+                    }
+                    @else if (showApproved)
+                    {
+                        <app-datepicker
+                            label="Approval Date"
+                            [required]="canApprove"
+                            [disabled]="!canApprove"
+                            [value]="$any(asDate(approvalDate))"
+                            (valueChange)="onApprovalDate($event)">
+                        </app-datepicker>
+                    }
+
+                    <app-textbox
+                        class="ecs-remarks"
+                        label="Remarks"
+                        placeholder="Optional"
+                        textCase="none"
+                        [value]="remarks"
+                        [maxLength]="500"
+                        [disabled]="!canEdit"
+                        (valueChange)="onRemarks($event)">
+                    </app-textbox>
+
+                    </div>
+
+                    <div class="ecs-ledger">
+                        <i class="fas fa-book"></i>
+                        <span>EMI Claim Receivable</span>
+                        <b>{{ ledgerText || 'Choose the brand' }}</b>
+                    </div>
+
+                </section>
+
+                <!-- ============ the sales ============ -->
+
+                <section class="ecs-card ecs-sales">
+
+                    <header class="ecs-card-head ecs-card-head-bar">
+                        <i class="fas fa-motorcycle"></i>
+                        <span>EMI Sales</span>
+                        <small>{{ canEdit ? 'Tick the sales that go on this sheet' : sales.length + ' sale(s) on this sheet' }}</small>
+                    </header>
+
+                    <div class="ecs-table-wrap appcore-scrollbar">
+
+                        <table class="ecs-table">
+
+                            <thead>
+                                <tr>
+                                    @if (canEdit)
+                                    {
+                                        <th class="ecs-tick">
+                                            <app-checkbox
+                                                [value]="allTicked"
+                                                [disabled]="sales.length === 0"
+                                                (valueChange)="onTickAll($event)">
+                                            </app-checkbox>
+                                        </th>
+                                    }
+                                    <th class="ecs-no">#</th>
+                                    <th>Invoice No / Date</th>
+                                    <th>Customer</th>
+                                    <th>Model / Chassis</th>
+                                    <th>Card / Tenure</th>
+                                    <th>Scheme</th>
+                                    <th class="ecs-num">Card Charge</th>
+                                    <th class="ecs-num">Interest</th>
+                                    <th class="ecs-num">Claim</th>
+                                    @if (showApproved)
+                                    {
+                                        <th class="ecs-num ecs-approved">Approved</th>
+                                        <th class="ecs-num">Cut</th>
+                                        <th class="ecs-reason">Reason of the Cut</th>
+                                    }
+                                </tr>
+                            </thead>
+
+                            <tbody>
+
+                                @for (row of sales; track row.Source + ':' + row.PaymentId; let i = $index)
+                                {
+                                    <tr [class.ecs-off]="!row.Ticked">
+
+                                        @if (canEdit)
+                                        {
+                                            <td class="ecs-tick">
+                                                <app-checkbox
+                                                    [value]="row.Ticked"
+                                                    (valueChange)="onTick(row, $event)">
+                                                </app-checkbox>
+                                            </td>
+                                        }
+
+                                        <td class="ecs-no">{{ i + 1 }}</td>
+
+                                        <td>
+                                            <b>{{ row.InvoiceNo }}</b>
+                                            <small>{{ row.DateText }}{{ row.BranchName ? ' · ' + row.BranchName : '' }}</small>
+                                        </td>
+
+                                        <td>
+                                            <b>{{ row.CustomerName }}</b>
+                                            <small>{{ row.CustomerPhone }}</small>
+                                        </td>
+
+                                        <td class="ecs-item" [title]="row.ItemText">{{ row.ItemText }}</td>
+
+                                        <td>
+                                            <b>{{ row.CardName || '-' }}</b>
+                                            <small>{{ row.TenureMonths ? row.TenureMonths + ' months' : '' }}</small>
+                                        </td>
+
+                                        <td>{{ row.SchemeCode || '-' }}</td>
+
+                                        <td class="ecs-num">{{ money(row.ClaimCharge) }}</td>
+
+                                        <td class="ecs-num">{{ money(row.ClaimInterest) }}</td>
+
+                                        <td class="ecs-num"><b>{{ money(row.ClaimAmount) }}</b></td>
+
+                                        @if (showApproved)
+                                        {
+                                            <td class="ecs-num ecs-approved">
+                                                @if (canApprove)
+                                                {
+                                                    <input
+                                                        type="text"
+                                                        class="ecs-in ecs-in-num"
+                                                        inputmode="decimal"
+                                                        maxlength="15"
+                                                        [attr.aria-label]="'Approved amount of ' + row.InvoiceNo"
+                                                        [value]="row.ApprovedInput"
+                                                        [disabled]="isSaving"
+                                                        (input)="onApproved(row, $event)"
+                                                        (blur)="onApprovedBlur(row)">
+                                                }
+                                                @else
+                                                {
+                                                    <b>{{ money(row.ApprovedAmount) }}</b>
+                                                }
+                                            </td>
+
+                                            <td class="ecs-num" [class.ecs-cut]="cutOf(row) > 0">{{ cutOf(row) > 0 ? money(cutOf(row)) : '-' }}</td>
+
+                                            <td class="ecs-reason">
+                                                @if (canApprove)
+                                                {
+                                                    <input
+                                                        type="text"
+                                                        class="ecs-in"
+                                                        maxlength="200"
+                                                        [attr.aria-label]="'Reason of the cut of ' + row.InvoiceNo"
+                                                        [placeholder]="cutOf(row) > 0 ? 'Why the supplier cut it (required)' : ''"
+                                                        [value]="row.CutReason"
+                                                        [disabled]="isSaving || cutOf(row) <= 0"
+                                                        (input)="onCutReason(row, $event)">
+                                                }
+                                                @else
+                                                {
+                                                    {{ row.CutReason }}
+                                                }
+                                            </td>
+                                        }
+
+                                    </tr>
+                                }
+
+                                @if (sales.length === 0)
+                                {
+                                    <tr>
+                                        <td class="ecs-empty" colspan="13">{{ emptyText }}</td>
+                                    </tr>
+                                }
+
+                            </tbody>
+
+                        </table>
+
+                    </div>
+
+                    <!-- the totals of what is ticked -->
+
+                    <div class="ecs-totals">
+
+                        <span>{{ canEdit ? 'Ticked' : 'Sales' }} <b>{{ ticked.length }}</b>{{ canEdit ? ' of ' + sales.length : '' }}</span>
+
+                        <span>Claim <b>Tk {{ money(claimTotal) }}</b></span>
+
+                        @if (showApproved)
+                        {
+                            <span>Approved <b class="ecs-ok">Tk {{ money(approvedTotal) }}</b></span>
+
+                            <span>Cut <b [class.ecs-cut]="cutTotal > 0">Tk {{ money(cutTotal) }}</b></span>
+                        }
+
+                        @if (sheet && showMoney)
+                        {
+                            <span>Collected <b>Tk {{ money(sheet.CollectedTotal) }}</b></span>
+
+                            @if (sheet.WrittenOffTotal > 0)
+                            {
+                                <span>Written Off <b class="ecs-cut">Tk {{ money(sheet.WrittenOffTotal) }}</b></span>
+                            }
+
+                            <span>Balance <b>Tk {{ money(sheet.Balance) }}</b></span>
+                        }
+
+                        @if (canApprove)
+                        {
+                            <span class="ecs-totals-note"><i class="fas fa-circle-info"></i> A cut goes back to EMI Charges when the sheet is approved.</span>
+                        }
+
+                    </div>
+
+                </section>
+
+                }
+                @else
+                {
+                    <!-- ============ the summary of the sheet ============ -->
+
+                    <section class="ecs-card ecs-sum appcore-scrollbar">
+
+                        <header class="ecs-card-head">
+                            <i class="fas fa-chart-simple"></i>
+                            <span>Summary</span>
+                            <small [title]="formNote">{{ formNote }}</small>
+                        </header>
+
+                        <div class="ecs-tiles">
+
+                            @for (tile of summaryTiles; track tile.label)
+                            {
+                                <div
+                                    class="ecs-tile"
+                                    [attr.data-tone]="tile.tone">
+                                    <span>{{ tile.label }}</span>
+                                    <b>{{ tile.value }}</b>
+                                    <small>{{ tile.note }}</small>
+                                </div>
+                            }
+
+                        </div>
+
+                        <div class="ecs-facts">
+
+                            @for (fact of summaryFacts; track fact.label)
+                            {
+                                <div [class.ecs-fact-wide]="fact.wide">
+                                    <span>{{ fact.label }}</span>
+                                    <b>{{ fact.value || '-' }}</b>
+                                </div>
+                            }
+
+                        </div>
+
+                    </section>
+                }
+
+            </div>
+
+        </app-page-canvas>
+    }
+
+    <!-- =====================================================
+         CANCEL A SHEET (pop-up) : the reason
+    ====================================================== -->
+
+    @if (cancelRow)
+    {
+        <div class="ecs-backdrop">
+
+            <div
+                class="ecs-modal"
+                role="dialog"
+                aria-modal="true">
+
+                <header class="ecs-modal-head">
+
+                    <span class="ecs-modal-icon"><i class="fas fa-ban"></i></span>
+
+                    <span class="ecs-modal-title">
+                        <b>Cancel {{ cancelRow.SheetNo }}</b>
+                        <small>{{ cancelRow.BrandName }} : {{ cancelRow.SaleCount }} sale(s), claim Tk {{ money(cancelRow.ClaimTotal) }}. Its sales are free for another sheet.</small>
+                    </span>
+
+                    <button
+                        type="button"
+                        class="ecs-x"
+                        title="Close"
+                        aria-label="Close"
+                        (click)="keepSheet()">
+                        <i class="fas fa-xmark"></i>
+                    </button>
+
+                </header>
+
+                <div class="ecs-modal-body">
+
+                    <app-textbox
+                        label="Reason"
+                        placeholder="Why the sheet is cancelled"
+                        textCase="none"
+                        [value]="cancelReason"
+                        [maxLength]="300"
+                        (valueChange)="onCancelReason($event)"
+                        (enterPressed)="confirmCancel()"
+                        [required]="true">
+                    </app-textbox>
+
+                </div>
+
+                <footer class="ecs-modal-foot">
+
+                    <span class="ecs-note">A cancelled sheet stays in the list, marked Cancelled.</span>
+
+                    <button
+                        type="button"
+                        class="ecs-btn"
+                        (click)="keepSheet()">Keep it</button>
+
+                    <button
+                        type="button"
+                        class="ecs-btn ecs-danger-fill"
+                        [disabled]="isSaving"
+                        (click)="confirmCancel()">Cancel the sheet</button>
+
+                </footer>
+
+            </div>
+
+        </div>
+    }
+
+    <!-- =====================================================
+         CLOSE BALANCE (pop-up) : the date and the reason
+    ====================================================== -->
+
+    @if (closeOpen && sheet)
+    {
+        <div class="ecs-backdrop">
+
+            <div
+                class="ecs-modal ecs-modal-free"
+                role="dialog"
+                aria-modal="true">
+
+                <header class="ecs-modal-head">
+
+                    <span class="ecs-modal-icon"><i class="fas fa-lock"></i></span>
+
+                    <span class="ecs-modal-title">
+                        <b>Close the balance of {{ sheet.SheetNo }}</b>
+                        <small>{{ sheet.BrandName }} : approved Tk {{ money(sheet.ApprovedTotal) }}, collected Tk {{ money(sheet.CollectedTotal) }}. Tk {{ money(sheet.Balance) }} is written off to EMI Charges.</small>
+                    </span>
+
+                    <button
+                        type="button"
+                        class="ecs-x"
+                        title="Close"
+                        aria-label="Close"
+                        (click)="keepOpen()">
+                        <i class="fas fa-xmark"></i>
+                    </button>
+
+                </header>
+
+                <div class="ecs-modal-body ecs-close-body">
+
+                    <app-datepicker
+                        label="Date"
+                        [required]="true"
+                        [value]="$any(asDate(closeDate))"
+                        (valueChange)="onCloseDate($event)">
+                    </app-datepicker>
+
+                    <app-textbox
+                        label="Reason"
+                        placeholder="Why the supplier will not pay the rest"
+                        textCase="none"
+                        [value]="closeReason"
+                        [maxLength]="300"
+                        (valueChange)="onCloseReason($event)"
+                        (enterPressed)="confirmClose()"
+                        [required]="true">
+                    </app-textbox>
+
+                </div>
+
+                <footer class="ecs-modal-foot">
+
+                    <span class="ecs-note">A journal is posted. This is not taken back.</span>
+
+                    <button
+                        type="button"
+                        class="ecs-btn"
+                        (click)="keepOpen()">Keep it open</button>
+
+                    <button
+                        type="button"
+                        class="ecs-btn ecs-danger-fill"
+                        [disabled]="isSaving"
+                        (click)="confirmClose()">Close the balance</button>
+
+                </footer>
+
+            </div>
+
+        </div>
+    }
+
+    <app-history-drawer
+        [opened]="historyOpened"
+        title="EMI Claim Sheets History"
+        [items]="historyItems"
+        (closed)="closeHistory()">
+    </app-history-drawer>
+
+    <app-toast></app-toast>
+
+    <app-confirm-dialog></app-confirm-dialog>
+
+    <app-progress-dialog></app-progress-dialog>
+
+</div>

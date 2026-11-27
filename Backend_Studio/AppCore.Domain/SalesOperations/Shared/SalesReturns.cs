@@ -65,6 +65,23 @@ public class SalesReturns
 
     public decimal ReturnTotal { get; set; }
 
+    // Kept back from the customer's credit (use, depreciation,
+    // damage; owner 2026-11-26; SalesReturns_Deduction.sql) : the
+    // customer is credited ReturnTotal - DeductionAmount, the
+    // deduction is income (Posting Setup : SALES-RETURN-DEDUCTION)
+    public decimal DeductionAmount { get; set; }
+
+    public string DeductionReason { get; set; } = string.Empty;
+
+    // Take-back (owner 2026-11-26; UsedBikes_Engine.sql) : a
+    // registered In-House EMI bike is taken back at a typed value.
+    // The customer is credited TakeBackValue (ReturnTotal is that
+    // value, no deduction), the bike goes to the Used Bikes stock
+    // at that value, and the old sale stays a sale.
+    public bool IsTakeBack { get; set; }
+
+    public decimal TakeBackValue { get; set; }
+
     public decimal TotalVatInside { get; set; }
 
     public decimal TotalBaseVat { get; set; }

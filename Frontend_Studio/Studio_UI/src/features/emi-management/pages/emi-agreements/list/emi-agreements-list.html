@@ -1,0 +1,179 @@
+<div class="app-list-page">
+
+    <!-- =====================================================
+         PAGE HEADER
+    ====================================================== -->
+
+    <app-page-header
+        title="EMI Agreements"
+        subtitle="In-House EMI : made when an In-House EMI Sales Invoice is posted"
+        icon="fas fa-file-contract">
+
+        <div pageHeaderCenter>
+
+            <app-search-box
+                [value]="searchText"
+                placeholder="Search agreement, customer, invoice..."
+                (valueChange)="onSearch($event)">
+            </app-search-box>
+
+        </div>
+
+        <div pageHeaderRight>
+
+            <app-command-center
+                command1Text="Refresh"
+                command1Icon="fas fa-rotate-right"
+                (command1Click)="refresh()"
+                rightCommandIcon="fas fa-clock-rotate-left"
+                rightCommandTitle="Activity history"
+                (rightCommandClick)="openHistory()">
+            </app-command-center>
+
+        </div>
+
+    </app-page-header>
+
+    <!-- =====================================================
+         PAGE TOOLBAR
+    ====================================================== -->
+
+    <app-page-toolbar>
+
+        <!-- EMI Amortization : the schedules of the In-House EMI
+             sales. Agreement : the paper the customer signs, on
+             stamp papers (2026-11-26). -->
+        <app-control-tabs
+            pageToolbarLeft
+            [tabs]="pageTabs"
+            [selectedTab]="pageTab"
+            (selectedTabChange)="onPageTab($event)">
+        </app-control-tabs>
+
+        @if (pageTab === 'amortization')
+        {
+            <div
+                pageToolbarRight
+                class="hrs-filters">
+
+                <app-search-dropdown
+                    placeholder="All Status"
+                    [items]="statusItems"
+                    labelField="label"
+                    valueField="value"
+                    [value]="selectedTab"
+                    (valueChange)="onTabChange($event)">
+                </app-search-dropdown>
+
+            </div>
+        }
+        @else
+        {
+            <div
+                pageToolbarRight
+                class="hrs-filters">
+
+                <app-search-dropdown
+                    placeholder="All Papers"
+                    [items]="paperStatusItems"
+                    labelField="label"
+                    valueField="value"
+                    [value]="paperStatus"
+                    (valueChange)="onPaperStatus($event)">
+                </app-search-dropdown>
+
+            </div>
+        }
+
+    </app-page-toolbar>
+
+    <!-- =====================================================
+         PAGE CANVAS
+    ====================================================== -->
+
+    <app-page-canvas
+        [config]="canvasConfig">
+
+        @if (pageTab === 'amortization')
+        {
+            <div canvasBody>
+
+                <app-list-table
+                    [columns]="columns"
+                    [rows]="rows"
+                    [actions]="tableActions"
+                    [serialOffset]="(currentPage - 1) * pageSize"
+                    [loading]="loading"
+                    [error]="loadFailed"
+                    (view)="view($event)"
+                    (sortChange)="onSort($event)">
+                </app-list-table>
+
+            </div>
+        }
+        @else
+        {
+            <div canvasBody>
+
+                <!-- View opens the agreement paper -->
+                <app-list-table
+                    [columns]="paperColumns"
+                    [rows]="paperRows"
+                    [actions]="tableActions"
+                    [serialOffset]="(currentPage - 1) * pageSize"
+                    [loading]="loading"
+                    [error]="loadFailed"
+                    (view)="openPaper($event)"
+                    (sortChange)="onSort($event)">
+                </app-list-table>
+
+            </div>
+        }
+
+        <app-pagination
+            canvasFooter
+            [totalRecords]="totalRecords"
+            [currentPage]="currentPage"
+            [pageSize]="pageSize"
+            (pageChange)="onPageChange($event)"
+            (pageSizeChange)="onPageSizeChange($event)">
+        </app-pagination>
+
+    </app-page-canvas>
+
+    <!-- =====================================================
+         SUMMARY (search applied, all statuses)
+    ====================================================== -->
+
+    @if (pageTab === 'amortization' && summaryItems.length > 0)
+    {
+        <app-summary-line
+            [items]="summaryItems"
+            noun="agreements"
+            art="card"
+            note="Search applied"
+            [noteDetail]="'Overdue : an installment is past its due date and not fully paid'">
+        </app-summary-line>
+    }
+
+    @if (pageTab === 'agreement' && paperSummary.length > 0)
+    {
+        <app-summary-line
+            [items]="paperSummary"
+            noun="agreements"
+            art="card"
+            note="Search applied"
+            [noteDetail]="'Not prepared : the agreement paper is not saved yet. View opens it.'">
+        </app-summary-line>
+    }
+
+    <app-history-drawer
+        [opened]="historyOpened"
+        title="EMI Agreement History"
+        [items]="historyItems"
+        (closed)="closeHistory()">
+    </app-history-drawer>
+
+    <app-toast></app-toast>
+
+</div>

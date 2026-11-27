@@ -1,0 +1,456 @@
+/* =====================================================
+   EMI Terms (pop-up of the Sales Invoice, In-House EMI)
+   left : the choices and the figures; right : the schedule.
+   The schedule shows every month without scrolling while
+   the screen has the room (12 months always fit); only a
+   long plan on a short screen scrolls, with no bar shown.
+===================================================== */
+
+.etd
+{
+    display: grid;
+    grid-template-columns: minmax(0, 390px) minmax(0, 1fr);
+    gap: 18px;
+    align-items: stretch;
+}
+
+/* =====================================================
+   The two panels
+===================================================== */
+
+.etd-panel
+{
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    background: #ffffff;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
+}
+
+.etd-head
+{
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 10px 14px;
+    border-bottom: 1px solid #eef2f7;
+    color: #1e3a8a;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: .02em;
+}
+
+.etd-head > i
+{
+    color: #2563eb;
+    font-size: 13px;
+}
+
+.etd-head > small
+{
+    margin-left: auto;
+    color: #94a3b8;
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0;
+}
+
+/* =====================================================
+   Left : the terms
+===================================================== */
+
+.etd-left
+{
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    gap: 10px;
+    padding: 12px 14px 12px;
+}
+
+.etd-two
+{
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 12px;
+    align-items: end;
+}
+
+/* the instalment */
+
+.etd-hero
+{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 16px;
+    border: 1px solid #bfdbfe;
+    border-radius: 12px;
+    background: linear-gradient(120deg, #f5f9ff 0%, #e8f1ff 100%);
+    color: #1e3a8a;
+}
+
+.etd-hero > span
+{
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: #64748b;
+}
+
+.etd-hero > span > small
+{
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+    color: #64748b;
+}
+
+.etd-hero > b
+{
+    font-size: 24px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.15;
+    white-space: nowrap;
+}
+
+.etd-problem
+{
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 12px 14px;
+    border: 1px solid #fde68a;
+    border-radius: 12px;
+    background: #fffbeb;
+    color: #92400e;
+    font-size: 13px;
+    line-height: 1.35;
+}
+
+.etd-problem.etd-info
+{
+    border-color: #bfdbfe;
+    background: #eff6ff;
+    color: #1e3a8a;
+}
+
+/* the lines */
+
+.etd-lines
+{
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    justify-content: space-evenly;
+}
+
+.etd-line
+{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 7px 4px;
+    border-bottom: 1px dashed #e2e8f0;
+    color: #334155;
+    font-size: 14px;
+}
+
+.etd-line > span
+{
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+}
+
+.etd-line > span > small
+{
+    color: #94a3b8;
+    font-size: 11.5px;
+    line-height: 1.25;
+}
+
+.etd-line > b
+{
+    color: #0f172a;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.etd-line-sum > span,
+.etd-line-sum > b
+{
+    color: #1e3a8a;
+    font-weight: 700;
+}
+
+.etd-line-total
+{
+    margin-top: 2px;
+    padding: 10px 12px;
+    border: 0;
+    border-radius: 10px;
+    background: #f1f5f9;
+}
+
+.etd-line-total > span,
+.etd-line-total > b
+{
+    color: #0f2a44;
+    font-size: 15px;
+    font-weight: 800;
+}
+
+.etd-note
+{
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 0 4px;
+    color: #64748b;
+    font-size: 12.5px;
+}
+
+.etd-note > i
+{
+    color: #f59e0b;
+}
+
+/* =====================================================
+   Right : the schedule
+===================================================== */
+
+.etd-scroll
+{
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: calc(100vh - 300px);
+    border-radius: 0 0 14px 14px;
+    overflow-y: auto;
+    scrollbar-width: none;
+}
+
+.etd-scroll::-webkit-scrollbar
+{
+    display: none;
+}
+
+.etd-table
+{
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+}
+
+.etd-table th
+{
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: 9px 14px;
+    border-bottom: 1px solid #e2e8f0;
+    background: #f1f5f9;
+    color: #475569;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .05em;
+    text-align: right;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.etd-table td
+{
+    padding: 6.5px 14px;
+    border-bottom: 1px solid #f1f5f9;
+    color: #334155;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.etd-table tbody tr:nth-child(even) td
+{
+    background: #fafcff;
+}
+
+.etd-table tbody tr:hover td
+{
+    background: #eff6ff;
+}
+
+.etd-table td > b
+{
+    color: #0f172a;
+    font-weight: 700;
+}
+
+.etd-table .etd-no
+{
+    width: 46px;
+    color: #94a3b8;
+    text-align: center;
+}
+
+.etd-table tfoot td
+{
+    position: sticky;
+    bottom: 0;
+    padding: 9px 14px;
+    border-top: 1px solid #cbd5e1;
+    border-bottom: 0;
+    background: #f1f5f9;
+    color: #0f2a44;
+    font-weight: 800;
+}
+
+.etd-table tfoot td.etd-total-label
+{
+    text-align: left;
+    font-size: 11px;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    color: #475569;
+}
+
+.etd-table .etd-empty
+{
+    padding: 60px 12px;
+    background: #ffffff !important;
+    color: #94a3b8;
+    text-align: center;
+    white-space: normal;
+}
+
+/* =====================================================
+   The foot
+===================================================== */
+
+.etd-print
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 40px;
+    padding: 0 16px;
+    border: 1px solid #d8e3f1;
+    border-radius: 11px;
+    background: linear-gradient(180deg, #ffffff 0%, #eef4fc 100%);
+    color: #475569;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, .95),
+        0 3px 8px rgba(15, 23, 42, .05);
+}
+
+.etd-print > i
+{
+    color: #2563eb;
+}
+
+.etd-print:hover:not(:disabled)
+{
+    border-color: #bfd4f5;
+    color: #1e3a8a;
+    background: linear-gradient(180deg, #ffffff 0%, #eaf3ff 100%);
+}
+
+.etd-print:disabled
+{
+    opacity: .5;
+    cursor: default;
+}
+
+@media (max-width: 900px)
+{
+    .etd
+    {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .etd-scroll
+    {
+        max-height: 260px;
+    }
+}
+
+/* Registration in the name of (Customer / Company) */
+.etd-reg-note
+{
+    align-items: flex-start;
+    line-height: 1.45;
+}
+
+.etd-reg-note > i
+{
+    margin-top: 3px;
+    color: #4f6bd8;
+}
+
+.etd-reg-warn
+{
+    color: #b45309;
+}
+
+.etd-reg-warn > i
+{
+    color: #b45309;
+}
+
+/* =====================================================
+   Top : the terms in one row (owner 2026-11-26); under
+   it the summary (left) and the schedule (right)
+===================================================== */
+
+.etd-top
+{
+    grid-column: 1 / -1;
+}
+
+.etd-fields
+{
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.5fr);
+    gap: 14px;
+    align-items: end;
+    padding: 12px 14px 14px;
+}
+
+.etd-fields > .etd-two
+{
+    display: contents;
+}
+
+.etd-left
+{
+    gap: 14px;
+    padding: 14px 16px 16px;
+}
+
+.etd-hero
+{
+    padding: 16px 18px;
+}
+
+@media (max-width: 900px)
+{
+    .etd-fields
+    {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+}

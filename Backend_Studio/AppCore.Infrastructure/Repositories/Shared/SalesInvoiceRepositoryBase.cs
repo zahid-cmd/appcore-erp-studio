@@ -57,6 +57,10 @@ using AccessoriesEntity =
 
 using ProductCategoryEntity =
     AppCore.Domain.Entities.Settings.ProductSettings.ProductCategory;
+using EmiReimbursementSchemesEntity =
+    AppCore.Domain.Entities.Settings.AccountSettings.EmiReimbursementSchemes;
+using BrandManagementEntity =
+    AppCore.Domain.Entities.Settings.ProductSettings.BrandManagement;
 
 using ProductSubCategoryEntity =
     AppCore.Domain.Entities.Settings.ProductSettings.ProductSubCategory;
@@ -164,7 +168,8 @@ namespace AppCore.Infrastructure.Repositories.SalesOperations.Shared;
 //            Restore. Number SISP / SIAC / SIMB taken on the first
 //            save; renumbered when branch, year or month changes.
 //            Post on Approval OFF : Create / Update post at once.
-// Approve  : Draft -> Approved (priced again; must not change)
+// Approve  : Draft -> Approved (priced again; must not change);
+//            Post on Approval ON : posted at once (2026-11-23)
 // Return   : Approved -> Draft
 // Post     : Approved -> Posted, one journal under the invoice
 //            number :
@@ -344,6 +349,18 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
     private const string TermCash = "Cash";
     private const string TermCredit = "Credit";
     private const string TermEmi = "EMI";
+
+    // EMI types (In-House EMI comes later)
+    private const string EmiTypeCreditCard = "CreditCard";
+
+    // In-House EMI (2026-11-24) : the company finances the balance
+    // on an EMI Plan; posting makes the EMI Agreement
+    private const string EmiTypeInHouse = "InHouse";
+
+    // In-House EMI : registration in the name of
+    private const string EmiRegistrationCustomer = "Customer";
+
+    private const string EmiRegistrationCompany = "Company";
 
     // Receipt modes taken on a sales invoice (EMI : not on SP / AC)
     private static readonly string[] PaymentModes =
@@ -539,6 +556,11 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
 
         // Effective only with Allow Credit Sale
         public bool EnforceCreditLimit { get; set; } = true;
+
+        // Edit Credit Limit on Sales Invoice (Value = max Tk)
+        public bool AllowEditCreditLimit { get; set; }
+
+        public decimal? MaxCreditLimit { get; set; }
 
         public bool AllowPriceEdit { get; set; }
 
@@ -868,9 +890,25 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
 
         public string EmiAccountName { get; set; } = string.Empty;
 
+        public string EmiType { get; set; } = string.Empty;
+
+        // In-House EMI : the plan and the instalments
+        public string EmiPlanCode { get; set; } = string.Empty;
+
+        public int EmiMonths { get; set; }
+
+        // In-House EMI : registration in the name of
+        public string EmiRegistrationIn { get; set; } = string.Empty;
+
+        // Credit : the amount left on credit (0 = the whole balance)
+        public decimal CreditAmount { get; set; }
+
         public List<PricedLine> Lines { get; set; } = new();
 
         public List<TPayment> Payments { get; set; } = new();
+
+        // The EMI row : deduction, parts and scheme (2026-11-22)
+        public SalesInvoiceEmiSchemeDto? Emi { get; set; }
 
         public decimal TotalQuantity { get; set; }
 
@@ -901,6 +939,9 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
 
         // MB : the booking taken (its advance counts as paid)
         public long? BookingId { get; set; }
+
+        // Every booking taken (BookingId = the first)
+        public List<long> BookingIds { get; set; } = new();
 
         public string BookingNo { get; set; } = string.Empty;
 
@@ -1198,6 +1239,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 Page.SwitchPostOnApproval,
                 Page.SwitchAllowCreditSale,
                 Page.SwitchEnforceCreditLimit,
+                Page.SwitchEditCreditLimit,
                 Page.SwitchAllowPriceEdit,
                 Page.SwitchAllowDiscount,
                 Page.SwitchBlockBelowCost,
@@ -1322,6 +1364,8 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             PostOnApproval = On(Page.SwitchPostOnApproval, false),
             AllowCreditSale = credit,
             EnforceCreditLimit = credit && On(Page.SwitchEnforceCreditLimit, true),
+            AllowEditCreditLimit = credit && On(Page.SwitchEditCreditLimit, false),
+            MaxCreditLimit = credit ? TkLimit(Page.SwitchEditCreditLimit) : null,
             AllowPriceEdit = On(Page.SwitchAllowPriceEdit, false),
             MaxPriceEditPercent = Percent(Page.SwitchAllowPriceEdit),
             AllowDiscount = On(Page.SwitchAllowDiscount, false),
@@ -1360,6 +1404,8 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             PostOnApproval = x.PostOnApproval,
             AllowCreditSale = x.AllowCreditSale,
             EnforceCreditLimit = x.EnforceCreditLimit,
+            AllowEditCreditLimit = x.AllowEditCreditLimit,
+            MaxCreditLimit = x.AllowEditCreditLimit ? x.MaxCreditLimit : null,
             AllowPriceEdit = x.AllowPriceEdit,
             MaxPriceEditPercent = x.MaxPriceEditPercent,
             AllowDiscount = x.AllowDiscount,
@@ -2982,6 +3028,403 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
         return result;
     }
 
+    //===========================================================
+    // EMI row : EMI Reimbursement Scheme (2026-11-22)
+    //
+    // The bank's deduction of an EMI sale = card charge + interest.
+    // The customer pays a part on top (0 to all); the rest is the
+    // company's. The scheme is PICKED on the EMI row : one of the
+    // schemes of the bike's brand, valid on the invoice date. It
+    // pays back a part of the COMPANY's part :
+    //   swap = Percent of the company's card charge, or Fixed, up to
+    //          Swap Cap and the company's card charge
+    //   emi  = Percent of the company's interest, or Fixed, up to
+    //          EMI Cap and the company's interest
+    //   claim = swap + emi, up to Total Cap
+    // Longer tenure : the EMI tenure may be longer than the
+    // scheme's, never shorter. The supplier pays for the scheme's
+    // tenure only : the interest claim is worked on no more than
+    // the SCHEME INTEREST (typed on the row, or amount x the
+    // scheme's Bank interest %); the rest is the extra the
+    // customer is asked to pay on top.
+    // The figures are saved on the payment row : a later change of
+    // the scheme does not change the sale.
+    //===========================================================
+
+    private async Task PriceEmiSchemeAsync
+    (
+        PricedInvoice result,
+        DateOnly date
+    )
+    {
+        TPayment? emi =
+            result.Payments.FirstOrDefault(x => x.Mode == "EMI");
+
+        if (emi == null)
+        {
+            return;
+        }
+
+        // What the page sent : the picked scheme, the typed scheme
+        // interest
+        string picked =
+            (emi.EmiSchemeCode ?? string.Empty).Trim();
+
+        decimal typedSchemeInterest =
+            Math.Max(emi.EmiSchemeInterestAmount, 0m);
+
+        decimal realInterest =
+            Math.Max(emi.InterestAmount, 0m);
+
+        decimal customerCharge =
+            Math.Min(Math.Max(emi.CustomerChargeAmount, 0m), Math.Max(emi.ChargeAmount, 0m));
+
+        decimal customerInterest =
+            Math.Min(Math.Max(emi.CustomerInterestAmount, 0m), realInterest);
+
+        decimal companyCharge =
+            Math.Max(emi.ChargeAmount, 0m) - customerCharge;
+
+        decimal companyInterest =
+            realInterest - customerInterest;
+
+        emi.EmiSchemeCode = string.Empty;
+        emi.EmiSchemeTenureMonths = 0;
+        emi.EmiSchemeInterestAmount = 0m;
+        emi.EmiClaimChargeAmount = 0m;
+        emi.EmiClaimInterestAmount = 0m;
+        emi.EmiClaimLedgerCode = string.Empty;
+        emi.EmiDeductionAmount = Math.Max(emi.ChargeAmount, 0m) + realInterest;
+
+        SalesInvoiceEmiSchemeDto info =
+            new()
+            {
+                DeductionAmount = emi.EmiDeductionAmount,
+                CustomerAmount = customerCharge + customerInterest,
+                CompanyAmount = companyCharge + companyInterest,
+                BankAmount = emi.Amount + customerCharge + customerInterest - emi.EmiDeductionAmount
+            };
+
+        result.Emi = info;
+
+        if (result.Payments.Count(x => x.Mode == "EMI") > 1)
+        {
+            result.Errors.Add("Payment : only one EMI row on an invoice.");
+
+            return;
+        }
+
+        // The brand of the bikes
+        List<long> productIds =
+            result.Lines
+                .Where(x => x.Bike != null)
+                .Select(x => x.Product.ProductId)
+                .Distinct()
+                .ToList();
+
+        var places =
+            productIds.Count > 0
+                ? await ProductPlacesAsync(productIds)
+                : new();
+
+        List<long> brandIds =
+            places.Values
+                .Where(x => x.BrandId.HasValue)
+                .Select(x => x.BrandId!.Value)
+                .Distinct()
+                .ToList();
+
+        if (brandIds.Count != 1)
+        {
+            if (picked.Length > 0)
+            {
+                result.Errors.Add(
+                    $"EMI : scheme {picked} cannot be used : the invoice needs bikes of one brand.");
+            }
+
+            if (info.CompanyAmount > 0m)
+            {
+                info.Note =
+                    brandIds.Count == 0
+                        ? $"No brand on the bike : the company bears {Amount(info.CompanyAmount)}, nothing is claimed."
+                        : $"Bikes of more than one brand : the company bears {Amount(info.CompanyAmount)}, nothing is claimed.";
+
+                result.Warnings.Add($"EMI : {info.Note}");
+            }
+
+            return;
+        }
+
+        long brandId =
+            brandIds[0];
+
+        var brand =
+            await _context
+                .Set<BrandManagementEntity>()
+                .AsNoTracking()
+                .Where(x => x.BrandManagementId == brandId)
+                .Select(x => new { x.BrandCode, x.BrandName, x.EmiClaimLedgerCode })
+                .FirstOrDefaultAsync();
+
+        if (brand == null)
+        {
+            return;
+        }
+
+        info.BrandName = brand.BrandName ?? string.Empty;
+
+        int tenure =
+            emi.TenureMonths;
+
+        // The schemes of the brand, valid on the invoice date : the
+        // picker of the EMI row
+        List<EmiReimbursementSchemesEntity> schemes =
+            await _context
+                .Set<EmiReimbursementSchemesEntity>()
+                .AsNoTracking()
+                .Where(x => !x.IsDeleted
+                            && x.Status
+                            && x.BrandCode == brand.BrandCode
+                            && x.ValidFrom <= date
+                            && (x.ValidTo == null || x.ValidTo >= date))
+                .OrderBy(x => x.TenureMonths)
+                .ThenBy(x => x.SchemeCode)
+                .ToListAsync();
+
+        info.Schemes =
+            schemes
+                .Select(x => new SalesInvoiceEmiSchemeOptionDto
+                {
+                    SchemeCode = x.SchemeCode,
+                    TenureMonths = x.TenureMonths,
+                    BankInterestPercent = x.BankInterestPercent,
+                    SwapBasis = x.SwapBasis,
+                    SwapValue = x.SwapValue,
+                    SwapCap = x.SwapCap,
+                    EmiBasis = x.EmiBasis,
+                    EmiValue = x.EmiValue,
+                    EmiCap = x.EmiCap,
+                    TotalCap = x.TotalCap,
+                    Label = x.TenureMonths > 0
+                        ? $"{x.SchemeCode} - {x.TenureMonths} months"
+                        : $"{x.SchemeCode} - all tenures"
+                })
+                .ToList();
+
+        if (picked.Length == 0)
+        {
+            if (info.CompanyAmount > 0m)
+            {
+                info.Note =
+                    schemes.Count > 0
+                        ? $"No scheme picked ({info.BrandName} has {schemes.Count}) : the company bears {Amount(info.CompanyAmount)}, nothing is claimed."
+                        : $"No reimbursement scheme for {info.BrandName} : the company bears {Amount(info.CompanyAmount)}.";
+
+                result.Warnings.Add($"EMI : {info.Note}");
+            }
+            else if (info.DeductionAmount > 0m)
+            {
+                info.Note =
+                    "The customer pays all the EMI charges on top : nothing to claim from the supplier.";
+            }
+
+            return;
+        }
+
+        EmiReimbursementSchemesEntity? scheme =
+            schemes.FirstOrDefault(
+                x => string.Equals(x.SchemeCode, picked, StringComparison.OrdinalIgnoreCase));
+
+        if (scheme == null)
+        {
+            info.Note =
+                $"Scheme {picked} is not a running scheme of {info.BrandName} on the invoice date. Pick another, or No scheme.";
+
+            result.Errors.Add($"EMI : {info.Note}");
+
+            return;
+        }
+
+        info.SchemeCode = scheme.SchemeCode;
+        info.SchemeTenureMonths = scheme.TenureMonths;
+
+        // The tenure : the scheme's or longer, never shorter
+        if (scheme.TenureMonths > 0 && tenure < scheme.TenureMonths)
+        {
+            info.Note =
+                $"Scheme {scheme.SchemeCode} is for {scheme.TenureMonths} months : the tenure cannot be less. Pick a shorter scheme, or No scheme.";
+
+            result.Errors.Add($"EMI : {info.Note}");
+
+            return;
+        }
+
+        // The interest of the scheme's tenure. Same tenure (or a
+        // scheme for all tenures) : the whole interest. Longer
+        // tenure : typed, else amount x the scheme's Bank interest
+        // %, else (not set) the whole interest - no extra.
+        bool longer =
+            scheme.TenureMonths > 0 && tenure > scheme.TenureMonths;
+
+        decimal schemeInterest =
+            realInterest;
+
+        if (longer)
+        {
+            if (typedSchemeInterest > 0m)
+            {
+                schemeInterest = typedSchemeInterest;
+            }
+            else if (scheme.BankInterestPercent > 0m)
+            {
+                schemeInterest =
+                    decimal.Round(emi.Amount * scheme.BankInterestPercent / 100m, 2);
+            }
+
+            schemeInterest =
+                Math.Min(schemeInterest, realInterest);
+        }
+
+        decimal extra =
+            realInterest - schemeInterest;
+
+        info.SchemeInterestAmount = schemeInterest;
+        info.ExtraInterestAmount = extra;
+
+        emi.EmiSchemeCode = scheme.SchemeCode;
+        emi.EmiSchemeTenureMonths = scheme.TenureMonths;
+        emi.EmiSchemeInterestAmount = schemeInterest;
+
+        string on =
+            longer
+                ? $"Scheme {scheme.SchemeCode} ({scheme.TenureMonths} months) on {tenure} months"
+                : $"Scheme {scheme.SchemeCode} ({info.BrandName})";
+
+        string extraText =
+            extra > 0m
+                ? customerInterest >= extra
+                    ? $" the customer pays the extra interest {Amount(extra)};"
+                    : $" extra interest {Amount(extra)}, the customer pays {Amount(customerInterest)} of it;"
+                : string.Empty;
+
+        if (extra > 0m && customerInterest < extra)
+        {
+            result.Warnings.Add(
+                $"EMI : the longer tenure costs {Amount(extra)} more interest; the customer pays {Amount(customerInterest)} of it, the company bears the rest.");
+        }
+
+        // The claim : on the company's part, the interest never more
+        // than the scheme interest
+        decimal swap =
+            EmiClaimPart(scheme.SwapBasis, scheme.SwapValue, scheme.SwapCap, companyCharge);
+
+        decimal interest =
+            EmiClaimPart(scheme.EmiBasis, scheme.EmiValue, scheme.EmiCap, Math.Min(companyInterest, schemeInterest));
+
+        // Total Cap : the interest part gives way first
+        if (scheme.TotalCap.HasValue && swap + interest > scheme.TotalCap.Value)
+        {
+            decimal cap =
+                Math.Max(scheme.TotalCap.Value, 0m);
+
+            swap = Math.Min(swap, cap);
+
+            interest = cap - swap;
+        }
+
+        info.ClaimChargeAmount = swap;
+        info.ClaimInterestAmount = interest;
+        info.ClaimAmount = swap + interest;
+
+        if (info.ClaimAmount <= 0m)
+        {
+            info.Note =
+                info.CompanyAmount > 0m
+                    ? $"{on} :{extraText} no claim on this sale; the company bears {Amount(info.CompanyAmount)}."
+                    : info.DeductionAmount > 0m
+                        ? $"{on} :{extraText} the customer pays all the EMI charges, nothing to claim."
+                        : $"{on} : type the interest and the card charge to see the claim.";
+
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(brand.EmiClaimLedgerCode))
+        {
+            info.ClaimChargeAmount = 0m;
+            info.ClaimInterestAmount = 0m;
+            info.ClaimAmount = 0m;
+
+            result.Errors.Add(
+                $"EMI : brand {info.BrandName} has no EMI Claim Receivable ledger (Brand Management), needed for scheme {scheme.SchemeCode}.");
+
+            return;
+        }
+
+        emi.EmiClaimChargeAmount = swap;
+        emi.EmiClaimInterestAmount = interest;
+        emi.EmiClaimLedgerCode = brand.EmiClaimLedgerCode.Trim();
+
+        info.Note =
+            $"{on} :{extraText} claim from the supplier {Amount(info.ClaimAmount)}; the company's cost {Amount(info.CompanyAmount - info.ClaimAmount)}.";
+    }
+
+
+    // The invoice's own journal credited the Registration Commission
+    // Account (invoices posted before 2026-11-23). Later invoices
+    // put all the registration in the Collection Account.
+    protected async Task<bool> RegistrationCommissionAtSaleAsync
+    (
+        string invoiceNo
+    )
+    {
+        List<string> commissionLedgers =
+            RegistrationOnInvoice.CommissionLedgers(_context);
+
+        return await _context
+            .Set<AppCore.Domain.Platform.Accounting.VoucherEntries>()
+            .AsNoTracking()
+            .AnyAsync
+            (
+                x =>
+                    x.VoucherNo == invoiceNo
+                    &&
+                    !x.IsReversal
+                    &&
+                    commissionLedgers.Contains(x.LedgerCode)
+                    &&
+                    x.Credit > 0m
+            );
+    }
+
+    // One part of the claim : Percent of the company's part, or a
+    // fixed amount, up to the cap and never more than the company's
+    // part
+    private static decimal EmiClaimPart
+    (
+        string basis,
+        decimal value,
+        decimal? cap,
+        decimal companyPart
+    )
+    {
+        if (companyPart <= 0m || value <= 0m)
+        {
+            return 0m;
+        }
+
+        decimal part =
+            string.Equals((basis ?? string.Empty).Trim(), "Fixed", StringComparison.OrdinalIgnoreCase)
+                ? value
+                : companyPart * value / 100m;
+
+        if (cap.HasValue)
+        {
+            part = Math.Min(part, Math.Max(cap.Value, 0m));
+        }
+
+        return decimal.Round(Math.Min(part, companyPart), 2);
+    }
+
     // Category / sub category / brand / category type (Spare Parts /
     // Lubricants ...) of the lines' products
     private async Task<Dictionary<long, (long CategoryId, long SubCategoryId, long? BrandId, string CategoryType)>>
@@ -3122,6 +3565,15 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             InterestPercent = x.InterestPercent,
             InterestAmount = x.InterestAmount,
             TotalCharged = x.TotalCharged,
+            CustomerChargeAmount = x.CustomerChargeAmount,
+            CustomerInterestAmount = x.CustomerInterestAmount,
+            EmiSchemeCode = x.EmiSchemeCode,
+            EmiClaimChargeAmount = x.EmiClaimChargeAmount,
+            EmiClaimInterestAmount = x.EmiClaimInterestAmount,
+            EmiClaimLedgerCode = x.EmiClaimLedgerCode,
+            EmiDeductionAmount = x.EmiDeductionAmount,
+            EmiSchemeTenureMonths = x.EmiSchemeTenureMonths,
+            EmiSchemeInterestAmount = x.EmiSchemeInterestAmount,
             CheckNo = x.CheckNo,
             CheckDate = x.CheckDate.HasValue ? DateText(x.CheckDate.Value) : string.Empty,
             CheckBank = x.CheckBank,
@@ -3154,6 +3606,8 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             VoucherDate = DateText(date),
             BranchId = branchId,
             Narration = Limit($"{against} ({customerName})", 500),
+            // the invoice's own receipt : the only one that takes EMI
+            FromSalesInvoice = true,
             Debits = payments.Select(p => ToDebitDto(p)).ToList(),
             Credits =
                 new List<ReceiptVoucherCreditDto>
@@ -3393,6 +3847,20 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 if (!customer.IsActive)
                 {
                     result.Errors.Add($"Customer '{customer.DisplayName}' is inactive.");
+                }
+
+                // Motor bikes (owner 2026-11-24) : an Inbound customer
+                // with every Form-17 detail (BikeSaleCustomerRules) ;
+                // invoices and quotations alike
+                if (Page.PageType == "MB")
+                {
+                    string bikeCustomer =
+                        AppCore.Infrastructure.Platform.Sales.BikeSaleCustomerRules.Message(customer);
+
+                    if (bikeCustomer.Length > 0)
+                    {
+                        result.Errors.Add(bikeCustomer);
+                    }
                 }
 
                 if (string.IsNullOrWhiteSpace(customer.ReceivableLedgerCode))
@@ -4386,6 +4854,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                     _context,
                     dto.RegistrationTypeId,
                     dto.RegistrationAmount,
+                    dto.RegistrationPartialAmount,
                     dto.RegistrationUnitIds,
                     result.Lines
                         .Where(x => x.Bike != null)
@@ -4415,6 +4884,15 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
         List<ReceiptVoucherDebitDto> rows =
             dto.Payments ?? new List<ReceiptVoucherDebitDto>();
 
+        // EMI row (2026-11-22) : taken here, on a motor bike invoice
+        // with payment term EMI (the single source of EMI)
+        bool emiAsked =
+            !options.Quotation
+            &&
+            Page.PageType == "MB"
+            &&
+            string.Equals((dto.PaymentTerm ?? string.Empty).Trim(), TermEmi, StringComparison.OrdinalIgnoreCase);
+
         for (int i = 0; i < rows.Count; i++)
         {
             ReceiptVoucherDebitDto row =
@@ -4423,15 +4901,20 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             int no =
                 i + 1;
 
+            bool emiRow =
+                string.Equals((row.Mode ?? string.Empty).Trim(), "EMI", StringComparison.OrdinalIgnoreCase);
+
             string mode =
-                PaymentModes.FirstOrDefault(x => string.Equals(x, (row.Mode ?? string.Empty).Trim(), StringComparison.OrdinalIgnoreCase))
-                ?? string.Empty;
+                emiRow
+                    ? (emiAsked ? "EMI" : string.Empty)
+                    : PaymentModes.FirstOrDefault(x => string.Equals(x, (row.Mode ?? string.Empty).Trim(), StringComparison.OrdinalIgnoreCase))
+                      ?? string.Empty;
 
             if (mode.Length == 0)
             {
                 result.Errors.Add(
-                    string.Equals((row.Mode ?? string.Empty).Trim(), "EMI", StringComparison.OrdinalIgnoreCase)
-                        ? $"Payment {no} : EMI is not taken on this page."
+                    emiRow
+                        ? $"Payment {no} : EMI is taken only on a motor bike invoice with payment term EMI."
                         : $"Payment {no} : unknown receipt mode '{row.Mode}'.");
 
                 continue;
@@ -4478,15 +4961,26 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                     CardSetupId = row.CardSetupId,
                     CardName = Limit(row.CardName, 200),
                     TransactionRef = Limit(row.TransactionRef, 100),
-                    TenureMonths = 0,
-                    InterestPercent = 0m,
-                    InterestAmount = 0m,
-                    TotalCharged = 0m,
+                    TenureMonths = emiRow ? row.TenureMonths : 0,
+                    InterestPercent = emiRow ? row.InterestPercent : 0m,
+                    InterestAmount = emiRow ? row.InterestAmount : 0m,
+                    TotalCharged = emiRow ? row.TotalCharged : 0m,
+                    // the customer's part, on top (the scheme and
+                    // its claim are set below by the server)
+                    CustomerChargeAmount = emiRow ? decimal.Round(row.CustomerChargeAmount, 2) : 0m,
+                    CustomerInterestAmount = emiRow ? decimal.Round(row.CustomerInterestAmount, 2) : 0m,
+                    // the PICKED scheme and the typed interest of its
+                    // tenure (checked below)
+                    EmiSchemeCode = emiRow ? Limit(row.EmiSchemeCode, 20) : string.Empty,
+                    EmiSchemeInterestAmount = emiRow ? decimal.Round(row.EmiSchemeInterestAmount, 2) : 0m,
                     CheckNo = Limit(row.CheckNo, 50),
                     CheckDate = checkDate,
                     CheckBank = Limit(row.CheckBank, 200)
                 });
         }
+
+        // EMI row : the EMI Reimbursement Scheme and its claim
+        await PriceEmiSchemeAsync(result, date);
 
         result.Paid =
             result.Payments.Sum(x => x.Amount);
@@ -4509,9 +5003,22 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
 
         // MB : a booking's advance (already on the customer's ledger)
         // counts as paid
-        if (dto.BookingId is > 0)
+        // (several bookings of the customer : their advances add up)
+        List<long> bookingIds =
+            dto.BookingIds is { Count: > 0 }
+                ? dto.BookingIds.Where(x => x > 0).Distinct().ToList()
+                : BookingIdList(dto.BookingId, null);
+
+        if (bookingIds.Count > MaxBookingsPerInvoice)
         {
-            await PriceBookingAsync(dto.BookingId.Value, result, options);
+            result.Errors.Add($"Booking : at most {MaxBookingsPerInvoice} bookings on one invoice.");
+        }
+        else
+        {
+            foreach (long bookingId in bookingIds)
+            {
+                await PriceBookingAsync(bookingId, result, options);
+            }
         }
 
         result.Due =
@@ -4559,9 +5066,11 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
         //   Cash   : fully paid on the invoice
         //   Credit : the balance goes to the receivable (rules
         //            below)
-        //   EMI    : MB; the balance is collected through the EMI
-        //            account (Receipt Voucher, EMI row) : no credit
-        //            rule, but a named customer
+        //   EMI    : MB; fully paid on the invoice : the down
+        //            payment (if any) + the EMI row on Checkout,
+        //            through the EMI account (2026-11-22; before,
+        //            the balance was left for a Receipt Voucher);
+        //            a named customer
         //   ''     : saved before the terms : the old rule
         //=======================================================
 
@@ -4577,6 +5086,30 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
         result.PaymentTerm =
             term;
 
+        // Credit sale : the amount left on credit is chosen on the
+        // Credit Sale pop-up; the rest is collected on Checkout
+        // (0 = the whole balance : the old rule)
+        if (term == TermCredit)
+        {
+            decimal creditAmount =
+                decimal.Round(Math.Max(0m, dto.CreditAmount), 2, MidpointRounding.AwayFromZero);
+
+            result.CreditAmount =
+                creditAmount;
+
+            // A credit sale never takes the registration in parts :
+            // the fees are in the invoice total in full (the credit
+            // limit counts them)
+            if (result.Registration != null && result.Registration.Partial > 0m)
+            {
+                result.Errors.Add("Credit sale : the registration fees are taken in full - turn Partial Payment off on Registration.");
+            }
+
+            if (creditAmount > 0m && result.Due > creditAmount)
+            {
+                result.Errors.Add($"Credit sale : {Amount(creditAmount)} is on credit - collect {Amount(result.InvoiceTotal - creditAmount)} on Checkout ({Amount(result.Due - creditAmount)} more).");
+            }
+        }
         bool emiTerm =
             term == TermEmi;
 
@@ -4599,34 +5132,160 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 result.Errors.Add("EMI : EMI sales are not part of this company's package. Choose Cash or Credit.");
             }
 
-            string emiCode =
-                (dto.EmiAccountCode ?? string.Empty).Trim();
+            // EMI type : Credit Card EMI (the bank pays, the EMI row
+            // on Checkout) or In-House EMI (2026-11-24 : the company
+            // finances the balance on an EMI Plan)
+            string emiType =
+                (dto.EmiType ?? string.Empty).Trim();
 
-            EmiAccountsEntity? emi =
-                emiCode.Length == 0
-                    ? null
-                    : await _context
-                        .Set<EmiAccountsEntity>()
-                        .AsNoTracking()
-                        .FirstOrDefaultAsync(x => !x.IsDeleted && x.EmiAccountCode == emiCode);
+            bool inHouse =
+                string.Equals(emiType, EmiTypeInHouse, StringComparison.OrdinalIgnoreCase);
 
-            if (emi == null)
+            if (inHouse)
             {
-                result.Errors.Add("EMI sale : choose the EMI account (EMI Setup › EMI Accounts) the balance is collected through.");
+                result.EmiType = EmiTypeInHouse;
+
+                string planCode =
+                    (dto.EmiPlanCode ?? string.Empty).Trim();
+
+                AppCore.Domain.Entities.EmiManagement.EmiSetup.EmiPlans? plan =
+                    planCode.Length == 0
+                        ? null
+                        : await _context
+                            .Set<AppCore.Domain.Entities.EmiManagement.EmiSetup.EmiPlans>()
+                            .AsNoTracking()
+                            .FirstOrDefaultAsync(x => !x.IsDeleted && x.Code == planCode);
+
+                if (result.Payments.Any(x => x.Mode == "EMI"))
+                {
+                    result.Errors.Add("In-House EMI : remove the EMI row on Checkout (that row is for Credit Card EMI).");
+                }
+
+                if (plan == null)
+                {
+                    result.Errors.Add("In-House EMI : choose the EMI plan.");
+                }
+                else if (!plan.IsActive)
+                {
+                    result.Errors.Add($"EMI plan {plan.Code} {plan.Name} is inactive.");
+                }
+                else
+                {
+                    result.EmiPlanCode = plan.Code;
+                    result.EmiMonths = dto.EmiMonths;
+
+                    // Registration in the name of (owner 2026-11-26) :
+                    // Customer - it waits until the EMI is paid (the
+                    // registration hold); Company - it starts at once,
+                    // so the registration is mandatory on the invoice
+                    // (charged to the customer as always)
+                    bool inCompanyName =
+                        Page.PageType == "MB"
+                        && string.Equals((dto.EmiRegistrationIn ?? string.Empty).Trim(), EmiRegistrationCompany, StringComparison.OrdinalIgnoreCase);
+
+                    result.EmiRegistrationIn =
+                        inCompanyName ? EmiRegistrationCompany : EmiRegistrationCustomer;
+
+                    if (inCompanyName && result.Registration == null)
+                    {
+                        result.Errors.Add("In-House EMI : the registration is in the name of the company - add the registration on the invoice (Registration button), or choose Customer on EMI Terms.");
+                    }
+
+                    if (dto.EmiMonths < plan.MinMonths || dto.EmiMonths > plan.MaxMonths)
+                    {
+                        result.Errors.Add(
+                            plan.MinMonths == plan.MaxMonths
+                                ? $"In-House EMI : {plan.Code} {plan.Name} takes {plan.MinMonths} months."
+                                : $"In-House EMI : {plan.Code} {plan.Name} takes {plan.MinMonths} to {plan.MaxMonths} months.");
+                    }
+
+                    bool fixedDown =
+                        plan.DownPaymentType == AppCore.Application.EmiManagement.EmiSetup.EmiPlanMath.DownFixed;
+
+                    decimal leastDown =
+                        AppCore.Application.EmiManagement.EmiSetup.EmiPlanMath.LeastDown(
+                            plan.DownPaymentType,
+                            plan.MinDownPaymentPercent,
+                            plan.MinDownPaymentAmount,
+                            result.InvoiceTotal);
+
+                    // The down payment : what Checkout takes AND the
+                    // booking's advance (already the customer's money,
+                    // 2026-11-25) - the same figure the page shows
+                    decimal downPaid =
+                        result.Paid + result.BookingAdvance;
+
+                    if (downPaid < leastDown)
+                    {
+                        result.Errors.Add($"In-House EMI : the down payment is {Amount(leastDown)} or more ({(fixedDown ? "fixed by the EMI plan" : $"{plan.MinDownPaymentPercent:0.##}% of the invoice")}) - collect {Amount(leastDown - downPaid)} more on Checkout.");
+                    }
+
+                    if (result.Due <= 0m && result.InvoiceTotal > 0m)
+                    {
+                        result.Errors.Add("In-House EMI : nothing is left to finance - leave the financed amount unpaid on Checkout, or choose Cash.");
+                    }
+                }
             }
-            else if (!emi.Status)
+            else if (emiType.Length == 0
+                || string.Equals(emiType, EmiTypeCreditCard, StringComparison.OrdinalIgnoreCase))
             {
-                result.Errors.Add($"EMI account '{emi.EmiAccountName}' is inactive.");
+                result.EmiType = EmiTypeCreditCard;
             }
             else
             {
-                result.EmiAccountCode = emi.EmiAccountCode;
-                result.EmiAccountName = Limit(emi.EmiAccountName, 250);
+                result.Errors.Add($"EMI sale : unknown EMI type '{emiType}'.");
             }
 
-            if (result.Due <= 0m)
+            // (Credit Card EMI only)
+            if (!inHouse)
             {
-                result.Errors.Add("EMI sale : nothing is left for EMI (the invoice is fully paid). Choose Cash, or take less on Checkout.");
+                // The EMI account : the one of the EMI row(s) on Checkout
+                // (not chosen on the invoice any more) - one per invoice
+                List<string> emiCodes =
+                    result.Payments
+                        .Where(x => x.Mode == "EMI")
+                        .Select(x => (x.LedgerCode ?? string.Empty).Trim())
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .ToList();
+
+                if (emiCodes.Count == 0)
+                {
+                    result.Errors.Add("EMI sale : add the EMI row on Checkout (mode EMI) for the amount the bank pays, or choose Cash / Credit.");
+                }
+                else if (emiCodes.Count > 1)
+                {
+                    result.Errors.Add("EMI sale : every EMI row on Checkout must use the same EMI account.");
+                }
+                else
+                {
+                    string emiCode =
+                        emiCodes[0];
+
+                    EmiAccountsEntity? emi =
+                        await _context
+                            .Set<EmiAccountsEntity>()
+                            .AsNoTracking()
+                            .FirstOrDefaultAsync(x => !x.IsDeleted && x.EmiAccountCode == emiCode);
+
+                    if (emi == null)
+                    {
+                        result.Errors.Add("EMI sale : the EMI row's account is not an EMI account (EMI Setup › EMI Accounts).");
+                    }
+                    else if (!emi.Status)
+                    {
+                        result.Errors.Add($"EMI account '{emi.EmiAccountName}' is inactive.");
+                    }
+                    else
+                    {
+                        result.EmiAccountCode = emi.EmiAccountCode;
+                        result.EmiAccountName = Limit(emi.EmiAccountName, 250);
+                    }
+                }
+
+                if (result.Due > 0m)
+                {
+                    result.Errors.Add($"EMI sale : collect the full {Amount(result.InvoiceTotal)} on Checkout - down payment + EMI ({Amount(result.Due)} left).");
+                }
             }
 
             if (result.Customer != null && result.Customer.IsWalkIn)
@@ -4965,9 +5624,40 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                     .Select(g => new { Id = g.Key, Count = g.Count() })
                     .ToDictionaryAsync(x => x.Id, x => x.Count);
 
-        return rows
-            .Select(x => ToListDto(x, counts.GetValueOrDefault(x.SalesInvoiceId)))
-            .ToList();
+        List<SalesInvoiceListItemDto> items =
+            rows
+                .Select(x => ToListDto(x, counts.GetValueOrDefault(x.SalesInvoiceId)))
+                .ToList();
+
+        await FillRegistrationAsync(items);
+
+        return items;
+    }
+
+
+    // MB : where the registration fees of each invoice stand
+    // (owner 2026-11-23)
+    private async Task FillRegistrationAsync(List<SalesInvoiceListItemDto> items)
+    {
+        if (items.Count == 0 || !typeof(IMotorBikeSaleHeader).IsAssignableFrom(typeof(THeader)))
+        {
+            return;
+        }
+
+        Dictionary<long, AppCore.Infrastructure.Platform.Sales.RegistrationHold.InvoiceSummary> registration =
+            await AppCore.Infrastructure.Platform.Sales.RegistrationHold.OfInvoicesAsync(
+                _context,
+                items.Select(x => x.SalesInvoiceId).ToList());
+
+        foreach (SalesInvoiceListItemDto item in items)
+        {
+            if (registration.TryGetValue(item.SalesInvoiceId, out var found))
+            {
+                item.RegistrationCollection = found.State;
+                item.RegistrationDue = found.Due;
+                item.RegistrationNote = found.Note;
+            }
+        }
     }
 
 
@@ -5029,6 +5719,11 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 PaymentTerm = x.PaymentTerm,
                 EmiAccountCode = x.EmiAccountCode,
                 EmiAccountName = x.EmiAccountName,
+                EmiType = x.EmiType,
+                EmiPlanCode = x.EmiPlanCode,
+                EmiMonths = x.EmiMonths,
+                EmiRegistrationIn = x.EmiRegistrationIn,
+                CreditAmount = x.CreditAmount,
                 ReceivableLedgerCode = x.ReceivableLedgerCode,
                 MembershipId = x.MembershipId,
                 MembershipNo = x.MembershipNo,
@@ -5143,6 +5838,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             dto.RegistrationTypeId = bike.RegistrationTypeId;
             dto.RegistrationTypeName = bike.RegistrationTypeName ?? string.Empty;
             dto.RegistrationAmount = bike.RegistrationAmount;
+            dto.RegistrationPartialAmount = bike.RegistrationPartialAmount;
             dto.RegistrationCount = bike.RegistrationCount;
             dto.RegistrationTotal = bike.RegistrationTotal;
             dto.RegistrationCommission = bike.RegistrationCommission;
@@ -5154,6 +5850,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
 
         // Booking taken (MB / SP / AC)
         dto.BookingId = x.BookingId;
+        dto.BookingIds = BookingIdList(x.BookingId, x.BookingIds);
         dto.BookingNo = x.BookingNo ?? string.Empty;
         dto.BookingAdvance = x.BookingAdvance;
 
@@ -6103,6 +6800,95 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
 
 
     //===========================================================
+    // Credit Sale pop-up : the customer's credit limit. Switch
+    // Edit Credit Limit on Sales Invoice ON, at most its Max
+    // Limit, never under what the customer owes.
+    //===========================================================
+    public async Task<SalesInvoiceCustomerDto>
+        SetCreditLimitAsync
+        (
+            string pageType,
+            long customerId,
+            decimal creditLimit,
+            long userId
+        )
+    {
+        PageOf(pageType);
+
+        SwitchSet switches =
+            await SwitchesAsync();
+
+        if (!switches.AllowCreditSale)
+        {
+            throw new InvalidOperationException(
+                "Credit sale is not allowed (System Configuration \u203a Allow Credit Sale is OFF).");
+        }
+
+        if (!switches.AllowEditCreditLimit)
+        {
+            throw new InvalidOperationException(
+                "The credit limit is not changed here (System Configuration \u203a Edit Credit Limit on Sales Invoice is OFF). Change it on Customer Profiles.");
+        }
+
+        if (switches.MaxCreditLimit is not decimal max)
+        {
+            throw new InvalidOperationException(
+                "System Configuration \u203a Edit Credit Limit on Sales Invoice has no Max Limit : the admin sets it first.");
+        }
+
+        CustomerProfilesEntity customer =
+            await _context
+                .Set<CustomerProfilesEntity>()
+                .FirstOrDefaultAsync(x => x.CustomerId == customerId && !x.IsDeleted)
+            ?? throw new InvalidOperationException("Customer not found.");
+
+        if (customer.IsWalkIn)
+        {
+            throw new InvalidOperationException(
+                $"'{customer.DisplayName}' is a walk-in customer : cash only, no credit limit.");
+        }
+
+        if (!customer.IsActive)
+        {
+            throw new InvalidOperationException(
+                $"Customer '{customer.DisplayName}' is inactive.");
+        }
+
+        decimal limit =
+            decimal.Round(creditLimit, 2, MidpointRounding.AwayFromZero);
+
+        decimal used =
+            Math.Max(0m, await BalanceAsync(customer.ReceivableLedgerCode));
+
+        if (limit < 0m)
+        {
+            throw new InvalidOperationException(
+                "The credit limit cannot be negative.");
+        }
+
+        if (limit < used)
+        {
+            throw new InvalidOperationException(
+                $"'{customer.DisplayName}' already owes {Amount(used)} : the credit limit cannot be less.");
+        }
+
+        if (limit > max)
+        {
+            throw new InvalidOperationException(
+                $"The credit limit cannot be above {Amount(max)} (System Configuration \u203a Edit Credit Limit on Sales Invoice, Max Limit).");
+        }
+
+        customer.CreditLimit = limit;
+        customer.ModifiedBy = userId;
+        customer.ModifiedDate = DateTime.UtcNow;
+
+        await _context.SaveChangesAsync();
+
+        return await CustomerDtoAsync(
+            customer,
+            BusinessToday());
+    }
+    //===========================================================
     // Add Customer (walk-in) : an Outside customer tagged Walk-in,
     // made by Customer Profiles (COS code, receivable ledger).
     // Only by this button, never on invoice save.
@@ -6216,6 +7002,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
 
         return new SalesInvoiceQuoteDto
         {
+            Emi = priced.Emi,
             BikePowers = bikePowers,
             Lines = priced.Lines.Select(l => ToLineDto(l)).ToList(),
             TotalQuantity = priced.TotalQuantity,
@@ -6240,6 +7027,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             CanSave = priced.Errors.Count == 0,
             RegistrationTypeName = priced.Registration?.Type.Name ?? string.Empty,
             RegistrationAmount = priced.Registration?.Amount ?? 0m,
+            RegistrationPartialAmount = priced.Registration?.Partial ?? 0m,
             RegistrationCount = priced.Registration?.Count ?? 0,
             RegistrationTotal = priced.Registration?.Total ?? 0m,
             BookingNo = priced.BookingNo,
@@ -6307,6 +7095,11 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
         entity.PaymentTerm = priced.PaymentTerm;
         entity.EmiAccountCode = priced.EmiAccountCode;
         entity.EmiAccountName = priced.EmiAccountName;
+        entity.EmiType = priced.EmiType;
+        entity.EmiPlanCode = priced.EmiPlanCode;
+        entity.EmiMonths = priced.EmiMonths;
+        entity.EmiRegistrationIn = priced.EmiRegistrationIn;
+        entity.CreditAmount = priced.CreditAmount;
 
         if (entity is IMotorBikeSaleHeader bikeHeader)
         {
@@ -6319,6 +7112,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             bikeHeader.RegistrationTypeId = registration?.Type.RegistrationTypeId;
             bikeHeader.RegistrationTypeName = Limit(registration?.Type.Name, 150);
             bikeHeader.RegistrationAmount = registration?.Amount ?? 0m;
+            bikeHeader.RegistrationPartialAmount = registration?.Partial ?? 0m;
             bikeHeader.RegistrationCount = registration?.Count ?? 0;
             bikeHeader.RegistrationTotal = registration?.Total ?? 0m;
             bikeHeader.RegistrationCommission = registration?.Commission ?? 0m;
@@ -6327,7 +7121,8 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
 
         // Booking (MB / SP / AC; its advance counts as paid)
         entity.BookingId = priced.BookingId;
-        entity.BookingNo = Limit(priced.BookingNo, 40);
+        entity.BookingIds = Limit(string.Join(",", priced.BookingIds), 200);
+        entity.BookingNo = Limit(priced.BookingNo, 250);
         entity.BookingAdvance = priced.BookingAdvance;
 
         // Quotation it was made from
@@ -6506,11 +7301,17 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             SaleType = (entity as IMotorBikeSaleHeader)?.SaleType ?? string.Empty,
             PaymentTerm = entity.PaymentTerm,
             EmiAccountCode = entity.EmiAccountCode,
+            EmiType = entity.EmiType,
+            EmiPlanCode = entity.EmiPlanCode,
+            EmiMonths = entity.EmiMonths,
+            EmiRegistrationIn = entity.EmiRegistrationIn,
+            CreditAmount = entity.CreditAmount,
             RegistrationTypeId =
                 entity is IMotorBikeSaleHeader { RegistrationStatus: RegistrationOnInvoice.StatusActive } registered
                     ? registered.RegistrationTypeId
                     : null,
             RegistrationAmount = (entity as IMotorBikeSaleHeader)?.RegistrationAmount ?? 0m,
+            RegistrationPartialAmount = (entity as IMotorBikeSaleHeader)?.RegistrationPartialAmount ?? 0m,
             RegistrationUnitIds =
                 lines
                     .OfType<IMotorBikeSaleLine>()
@@ -6518,6 +7319,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                     .Select(x => x.MotorBikeUnitId!.Value)
                     .ToList(),
             BookingId = entity.BookingId,
+            BookingIds = BookingIdList(entity.BookingId, entity.BookingIds),
             QuotationId = entity.QuotationId
         };
     }
@@ -6813,7 +7615,17 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
 
                 await _context.SaveChangesAsync();
 
-                if (postNow)
+                // In-House EMI : the draft agreement; the invoice
+                // waits as a draft for its signed agreement paper
+                string? emiHold =
+                    await AppCore.Infrastructure.Repositories.EmiManagement.InHouseEmi.EmiAgreementWriter.SyncDraftForInvoiceAsync(_context, entity, userId, now);
+
+                if (emiHold != null)
+                {
+                    warnings.Add(emiHold);
+                }
+
+                if (postNow && emiHold == null)
                 {
                     entity.Status = StatusApproved;
                     entity.ApprovedBy = userId;
@@ -6918,7 +7730,17 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
 
                 await _context.SaveChangesAsync();
 
-                if (postNow)
+                // In-House EMI : the draft agreement follows the
+                // invoice; it waits for the signed agreement paper
+                string? emiHold =
+                    await AppCore.Infrastructure.Repositories.EmiManagement.InHouseEmi.EmiAgreementWriter.SyncDraftForInvoiceAsync(_context, entity, userId, now);
+
+                if (emiHold != null)
+                {
+                    warnings.Add(emiHold);
+                }
+
+                if (postNow && emiHold == null)
                 {
                     entity.Status = StatusApproved;
                     entity.ApprovedBy = userId;
@@ -6970,6 +7792,9 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 AddHistory(entity, "Delete", "Deleted", userId, now);
 
                 await _context.SaveChangesAsync();
+
+                // In-House EMI : its draft agreement goes too
+                await AppCore.Infrastructure.Repositories.EmiManagement.InHouseEmi.EmiAgreementWriter.RemoveDraftForInvoiceAsync(_context, entity, userId, now);
             });
     }
 
@@ -7018,7 +7843,9 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
 
 
     //===========================================================
-    // Approve (Draft -> Approved; priced again, must not change)
+    // Approve (Draft -> Approved; priced again, must not change).
+    // Post on Approval ON (2026-11-23) : approving posts at once,
+    // in the same transaction : no separate Post step.
     //===========================================================
 
     public async Task
@@ -7036,16 +7863,22 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
 
                 RequireStatus(entity, "approved", StatusDraft);
 
+                // In-House EMI : the agreement paper is signed first
+                await AppCore.Infrastructure.Repositories.EmiManagement.InHouseEmi.EmiAgreementWriter.RequireSignedAsync(_context, entity);
+
                 List<TLine> lines =
                     await LinesOfAsync(id);
 
                 List<TPayment> payments =
                     await PaymentsOfAsync(id);
 
+                SwitchSet switches =
+                    await SwitchesAsync();
+
                 PricedInvoice priced =
                     await PriceAsync(
                         AsInput(entity, lines, payments),
-                        await SwitchesAsync(),
+                        switches,
                         new PriceOptions
                         {
                             // Given by the user who saved it
@@ -7068,6 +7901,11 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 AddHistory(entity, "Approve", "Approved", userId, now);
 
                 await _context.SaveChangesAsync();
+
+                if (switches.PostOnApproval)
+                {
+                    await PostApprovedAsync(entity, lines, payments, userId, "Posted (on approval)");
+                }
             });
     }
 
@@ -7138,51 +7976,69 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 List<TPayment> payments =
                     await PaymentsOfAsync(id);
 
-                PricedInvoice priced =
-                    await PriceAsync(
-                        AsInput(entity, lines, payments),
-                        await SwitchesAsync(),
-                        new PriceOptions
-                        {
-                            CanSpecial = true,
-                            SavedDate = entity.InvoiceDate,
-                            Posting = true,
-                            UserId = userId,
-                            InvoiceNo = entity.InvoiceNo
-                        });
-
-                RequireSameFigures(entity, lines, priced);
-
-                warnings = priced.Warnings;
-
-                // The batches taken now (costs may have moved)
-                foreach (TLine line in lines)
-                {
-                    PricedLine now =
-                        priced.Lines.First(x => x.LineNo == line.LineNo);
-
-                    line.CostAmount = now.Cost;
-                    line.PriceAdjustmentShare = now.PaShare;
-                    line.BelowCost = now.BelowCost;
-                    line.UnallocatedQuantity = now.Unallocated;
-                    line.PlannedAllocations = JsonSerializer.Serialize(AllocationsOf(now));
-                }
-
-                entity.CostAmount = priced.Cost;
-
-                await PostCoreAsync(
-                    entity,
-                    lines,
-                    payments,
-                    priced,
-                    userId,
-                    DateTime.UtcNow,
-                    "Posted");
+                warnings =
+                    await PostApprovedAsync(entity, lines, payments, userId, "Posted");
 
                 posted = entity;
             });
 
         return Saved(posted!, warnings);
+    }
+
+
+    // An Approved invoice is posted : priced again (must not
+    // change), then Post core. Inside the caller's transaction.
+    // Returns the warnings of the pricing.
+    private async Task<List<string>>
+        PostApprovedAsync
+        (
+            THeader entity,
+            List<TLine> lines,
+            List<TPayment> payments,
+            long userId,
+            string verb
+        )
+    {
+        PricedInvoice priced =
+            await PriceAsync(
+                AsInput(entity, lines, payments),
+                await SwitchesAsync(),
+                new PriceOptions
+                {
+                    CanSpecial = true,
+                    SavedDate = entity.InvoiceDate,
+                    Posting = true,
+                    UserId = userId,
+                    InvoiceNo = entity.InvoiceNo
+                });
+
+        RequireSameFigures(entity, lines, priced);
+
+        // The batches taken now (costs may have moved)
+        foreach (TLine line in lines)
+        {
+            PricedLine now =
+                priced.Lines.First(x => x.LineNo == line.LineNo);
+
+            line.CostAmount = now.Cost;
+            line.PriceAdjustmentShare = now.PaShare;
+            line.BelowCost = now.BelowCost;
+            line.UnallocatedQuantity = now.Unallocated;
+            line.PlannedAllocations = JsonSerializer.Serialize(AllocationsOf(now));
+        }
+
+        entity.CostAmount = priced.Cost;
+
+        await PostCoreAsync(
+            entity,
+            lines,
+            payments,
+            priced,
+            userId,
+            DateTime.UtcNow,
+            verb);
+
+        return priced.Warnings;
     }
 
 
@@ -7224,6 +8080,15 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
         List<VoucherPostingLine> journal =
             new();
 
+        // The journal's groups (2026-11-23), each balanced by itself
+        // and read as one entry on the registers :
+        //   1 the sale (customer, discounts, sales, VAT)
+        //   2 the registration (customer / the two registration
+        //     accounts)
+        //   3 the cost of sales
+        //   4 the EMI charges and their claim
+        int group = 1;
+
         void Debit(string ledger, decimal amount, string text, bool party = false)
         {
             if (amount > 0m)
@@ -7231,7 +8096,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 journal.Add(
                     new VoucherPostingLine
                     {
-                        GroupNo = 1,
+                        GroupNo = group,
                         LedgerCode = ledger,
                         Debit = amount,
                         Credit = 0m,
@@ -7249,7 +8114,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 journal.Add(
                     new VoucherPostingLine
                     {
-                        GroupNo = 1,
+                        GroupNo = group,
                         LedgerCode = ledger,
                         Debit = 0m,
                         Credit = amount,
@@ -7262,7 +8127,15 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
         // Customer and discounts
         //=======================================================
 
-        Debit(receivable, priced.InvoiceTotal, narration, true);
+        // MB : the registration is an entry of its own (group 2),
+        // with its own debit of the customer
+        decimal registrationPart =
+            entity is IMotorBikeSaleHeader { RegistrationStatus: RegistrationOnInvoice.StatusActive } withRegistration
+            && withRegistration.RegistrationTotal > 0m
+                ? Math.Min(withRegistration.RegistrationTotal, priced.InvoiceTotal)
+                : 0m;
+
+        Debit(receivable, priced.InvoiceTotal - registrationPart, narration, true);
 
         // Offers (Business Promotions) : Company funded to the
         // Campaign Discount ledger, Distributor funded to the
@@ -7427,26 +8300,35 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
         }
 
         //=======================================================
-        // MB : registration (2026-11-11) : the commission share to
-        // the Registration Commission Account, the rest to the
-        // Registration Fees Collection Account (ledgers by code)
+        // MB : registration : ALL of it to the Registration Fees
+        // Collection Account (Posting Setup, REG-COLLECTION). The
+        // commission is NOT posted with the sale any more (owner
+        // 2026-11-23) : Registration Completed posts it. The header
+        // keeps RegistrationCommission for that.
         //=======================================================
 
         if (entity is IMotorBikeSaleHeader { RegistrationStatus: RegistrationOnInvoice.StatusActive } registration
             && registration.RegistrationTotal > 0m)
         {
-            decimal commission =
-                Math.Min(registration.RegistrationCommission, registration.RegistrationTotal);
+            group = 2;
+
+            Debit(
+                receivable,
+                registrationPart,
+                $"Registration of {entity.CustomerName} : {registration.RegistrationTypeName} x {registration.RegistrationCount}",
+                true);
+
+            // (registration above the invoice total : cannot be;
+            // the sale's group takes the rest so the journal balances)
+            if (registration.RegistrationTotal > registrationPart)
+            {
+                group = 1;
+            }
 
             Credit(
-                RegistrationOnInvoice.LedgerCollection,
-                registration.RegistrationTotal - commission,
+                RegistrationOnInvoice.CollectionLedger(_context),
+                registration.RegistrationTotal,
                 $"Registration fees : {registration.RegistrationTypeName} x {registration.RegistrationCount}");
-
-            Credit(
-                RegistrationOnInvoice.LedgerCommission,
-                commission,
-                $"Registration commission : {registration.RegistrationTypeName} x {registration.RegistrationCount}");
         }
 
         //=======================================================
@@ -7484,6 +8366,8 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             }
         }
 
+        group = 3;
+
         foreach (KeyValuePair<string, decimal> row in cogs)
         {
             Debit(row.Key, row.Value, $"Cost of sales");
@@ -7515,6 +8399,59 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                         entity.InvoiceNo,
                         entity.InvoiceDate,
                         userId));
+            }
+        }
+
+        //=======================================================
+        // EMI settled at the sale (2026-11-23 : posted HERE, with
+        // the sale, not with the Receipt Voucher)
+        //   Dr EMI Charges / Cr EMI account : the bank's whole
+        //      deduction (card charge + interest), so the EMI
+        //      account shows what the bank sends
+        //   Dr the brand's EMI Claim Receivable / Cr EMI Charges :
+        //      the claim of the EMI Reimbursement Scheme
+        // The Receipt Voucher keeps the money : Dr EMI account
+        // (amount + the customer's part) / Cr customer, Cr EMI
+        // Charges Recovery.
+        //=======================================================
+
+        group = 4;
+
+        foreach (TPayment payment in payments
+                     .Where(x => x.Mode == "EMI" && x.EmiDeductionAmount > 0m))
+        {
+            string emiCharges =
+                PostingLedgerCodes.Get(
+                    _context,
+                    AppCore.Application.Platform.Accounting.PostingPurposes.EmiCharges);
+
+            string detail =
+                $"{payment.CardName} {payment.TenureMonths} months : card charge {payment.ChargeAmount:N2}, interest {payment.InterestAmount:N2}";
+
+            Debit(emiCharges, payment.EmiDeductionAmount, $"EMI charges of the bank ({detail})");
+
+            Credit(payment.LedgerCode, payment.EmiDeductionAmount, $"EMI charges kept by the bank ({detail})");
+
+            decimal claim =
+                payment.EmiClaimChargeAmount + payment.EmiClaimInterestAmount;
+
+            if (claim > 0m)
+            {
+                if (string.IsNullOrWhiteSpace(payment.EmiClaimLedgerCode))
+                {
+                    throw new InvalidOperationException(
+                        $"EMI : the brand has no EMI Claim Receivable ledger (Brand Management) for scheme {payment.EmiSchemeCode}.");
+                }
+
+                Debit(
+                    payment.EmiClaimLedgerCode,
+                    claim,
+                    $"EMI reimbursement claim, scheme {payment.EmiSchemeCode} (card charge {payment.EmiClaimChargeAmount:N2}, interest {payment.EmiClaimInterestAmount:N2})");
+
+                Credit(
+                    emiCharges,
+                    claim,
+                    $"EMI charges claimed from the supplier, scheme {payment.EmiSchemeCode}");
             }
         }
 
@@ -7766,6 +8703,14 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
 
         // The quotation it was made from is converted
         await ConvertQuotationAsync(entity, userId, now);
+
+        // In-House EMI (2026-11-24) : the EMI Agreement and its
+        // instalments (nothing for any other invoice)
+        await AppCore.Infrastructure.Repositories.EmiManagement.InHouseEmi.EmiAgreementWriter.CreateForInvoiceAsync(
+            _context,
+            entity,
+            userId,
+            now);
     }
 
 
@@ -7827,15 +8772,18 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             (options.InvoiceNo ?? string.Empty).Trim();
 
         string? other =
-            await _context
+            (await _context
                 .Set<THeader>()
                 .AsNoTracking()
                 .Where(x => !x.IsDeleted
-                            && x.BookingId == bookingId
+                            && x.BookingId != null
                             && (x.Status == StatusDraft || x.Status == StatusApproved)
                             && x.InvoiceNo != current)
-                .Select(x => x.InvoiceNo)
-                .FirstOrDefaultAsync();
+                .Select(x => new { x.InvoiceNo, x.BookingId, x.BookingIds })
+                .ToListAsync())
+            .Where(x => BookingIdList(x.BookingId, x.BookingIds).Contains(bookingId))
+            .Select(x => x.InvoiceNo)
+            .FirstOrDefault();
 
         if (!string.IsNullOrEmpty(other))
         {
@@ -7844,17 +8792,14 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             return;
         }
 
-        if (booking.ValidUntil.HasValue && booking.ValidUntil.Value < BusinessToday())
-        {
-            result.Warnings.Add($"Booking {booking.BookingNo} expired on {booking.ValidUntil.Value:dd-MMM-yyyy}.");
-        }
+        // No validity (owner, 2026-11-22) : a booking never expires
 
         if (Page.PageType == "MB")
         {
-            if (!result.Lines.Any(x => x.Bike != null && x.Product.ProductId == booking.MotorBikeId))
-            {
-                result.Warnings.Add($"Booking {booking.BookingNo} is for {booking.ModelName} : no such bike on the invoice yet.");
-            }
+            // Free (owner, 2026-11-22) : a bike booking is the
+            // customer's advance - it is used on any bike invoice of
+            // the customer, whatever model was booked (the model on
+            // a booking is optional). No warning.
         }
         else
         {
@@ -7887,9 +8832,43 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             }
         }
 
-        result.BookingId = booking.BookingId;
-        result.BookingNo = booking.BookingNo;
-        result.BookingAdvance = booking.AdvanceAmount;
+        // One of several : the numbers are listed, the advances add up
+        result.BookingId ??= booking.BookingId;
+        result.BookingIds.Add(booking.BookingId);
+        result.BookingNo =
+            result.BookingNo.Length == 0
+                ? booking.BookingNo
+                : $"{result.BookingNo}, {booking.BookingNo}";
+        result.BookingAdvance += booking.AdvanceAmount;
+    }
+
+
+    // At most this many bookings on one invoice (their numbers must
+    // fit the BookingNo column)
+    private const int MaxBookingsPerInvoice = 8;
+
+    // The bookings of an invoice : BookingIds ("12,15"); an invoice
+    // saved before has only BookingId
+    private static List<long> BookingIdList
+    (
+        long? first,
+        string? list
+    )
+    {
+        List<long> ids =
+            (list ?? string.Empty)
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(x => long.TryParse(x, out long id) ? id : 0L)
+                .Where(x => x > 0)
+                .Distinct()
+                .ToList();
+
+        if (ids.Count == 0 && first is > 0)
+        {
+            ids.Add(first.Value);
+        }
+
+        return ids;
     }
 
 
@@ -7909,43 +8888,60 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
         THeader header =
             entity;
 
-        BookingsEntity booking =
+        List<long> ids =
+            BookingIdList(header.BookingId, header.BookingIds);
+
+        List<BookingsEntity> bookings =
             await _context
                 .Set<BookingsEntity>()
-                .FirstOrDefaultAsync(x => x.BookingId == header.BookingId!.Value && !x.IsDeleted)
-            ?? throw new InvalidOperationException($"Booking {header.BookingNo} was not found.");
+                .Where(x => ids.Contains(x.BookingId) && !x.IsDeleted)
+                .ToListAsync();
 
-        if (booking.Status != "Open")
+        if (bookings.Count != ids.Count)
         {
-            throw new InvalidOperationException($"Booking {booking.BookingNo} is {booking.Status} : take it off the invoice first.");
+            throw new InvalidOperationException($"Booking {header.BookingNo} was not found.");
         }
 
-        if (booking.AdvanceAmount != header.BookingAdvance)
+        foreach (BookingsEntity booking in bookings)
+        {
+            if (booking.Status != "Open")
+            {
+                throw new InvalidOperationException($"Booking {booking.BookingNo} is {booking.Status} : take it off the invoice first.");
+            }
+        }
+
+        decimal advance =
+            bookings.Sum(x => x.AdvanceAmount);
+
+        if (advance != header.BookingAdvance)
         {
             throw new InvalidOperationException(
-                $"Booking {booking.BookingNo} advance changed ({booking.AdvanceAmount:N2}, invoice {header.BookingAdvance:N2}) : open the invoice and save it again.");
+                $"Booking {header.BookingNo} advance changed ({advance:N2}, invoice {header.BookingAdvance:N2}) : open the invoice and save it again.");
         }
 
-        booking.Status = "Converted";
-        booking.SalesInvoiceId = entity.SalesInvoiceId;
-        booking.SalesInvoiceNo = Limit(entity.InvoiceNo, 50);
-        booking.ConvertedDate = entity.InvoiceDate;
-        booking.ModifiedBy = userId;
-        booking.ModifiedDate = now;
+        foreach (BookingsEntity booking in bookings)
+        {
+            booking.Status = "Converted";
+            booking.SalesInvoiceId = entity.SalesInvoiceId;
+            booking.SalesInvoiceNo = Limit(entity.InvoiceNo, 50);
+            booking.ConvertedDate = entity.InvoiceDate;
+            booking.ModifiedBy = userId;
+            booking.ModifiedDate = now;
 
-        _context.ActivityHistories.Add(
-            new ActivityHistory
-            {
-                Module = "Sales Operations",
-                EntityName = "Booking",
-                EntityId = booking.BookingId,
-                ActivityType = "Update",
-                ActivityTitle = "Booking Converted",
-                ActivityDescription = $"{booking.BookingNo} sold on Sales Invoice - {Page.PageType} {entity.InvoiceNo} (advance {booking.AdvanceAmount:N2} taken as paid).",
-                PerformedBy = userId,
-                PerformedByName = "System",
-                PerformedDate = now
-            });
+            _context.ActivityHistories.Add(
+                new ActivityHistory
+                {
+                    Module = "Sales Operations",
+                    EntityName = "Booking",
+                    EntityId = booking.BookingId,
+                    ActivityType = "Update",
+                    ActivityTitle = "Booking Converted",
+                    ActivityDescription = $"{booking.BookingNo} sold on Sales Invoice - {Page.PageType} {entity.InvoiceNo} (advance {booking.AdvanceAmount:N2} taken as paid).",
+                    PerformedBy = userId,
+                    PerformedByName = "System",
+                    PerformedDate = now
+                });
+        }
 
         await _context.SaveChangesAsync();
     }
@@ -7967,36 +8963,43 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
         THeader header =
             entity;
 
-        BookingsEntity? booking =
+        List<long> ids =
+            BookingIdList(header.BookingId, header.BookingIds);
+
+        List<BookingsEntity> bookings =
             await _context
                 .Set<BookingsEntity>()
-                .FirstOrDefaultAsync(x => x.BookingId == header.BookingId!.Value && !x.IsDeleted);
+                .Where(x => ids.Contains(x.BookingId) && !x.IsDeleted)
+                .ToListAsync();
 
-        if (booking == null || booking.Status != "Converted" || booking.SalesInvoiceId != entity.SalesInvoiceId)
+        foreach (BookingsEntity booking in bookings)
         {
-            return;
-        }
-
-        booking.Status = "Open";
-        booking.SalesInvoiceId = null;
-        booking.SalesInvoiceNo = string.Empty;
-        booking.ConvertedDate = null;
-        booking.ModifiedBy = userId;
-        booking.ModifiedDate = now;
-
-        _context.ActivityHistories.Add(
-            new ActivityHistory
+            if (booking.Status != "Converted" || booking.SalesInvoiceId != entity.SalesInvoiceId)
             {
-                Module = "Sales Operations",
-                EntityName = "Booking",
-                EntityId = booking.BookingId,
-                ActivityType = "Update",
-                ActivityTitle = "Booking Re-opened",
-                ActivityDescription = $"{booking.BookingNo} open again : Sales Invoice - {Page.PageType} {entity.InvoiceNo} was cancelled.",
-                PerformedBy = userId,
-                PerformedByName = "System",
-                PerformedDate = now
-            });
+                continue;
+            }
+
+            booking.Status = "Open";
+            booking.SalesInvoiceId = null;
+            booking.SalesInvoiceNo = string.Empty;
+            booking.ConvertedDate = null;
+            booking.ModifiedBy = userId;
+            booking.ModifiedDate = now;
+
+            _context.ActivityHistories.Add(
+                new ActivityHistory
+                {
+                    Module = "Sales Operations",
+                    EntityName = "Booking",
+                    EntityId = booking.BookingId,
+                    ActivityType = "Update",
+                    ActivityTitle = "Booking Re-opened",
+                    ActivityDescription = $"{booking.BookingNo} open again : Sales Invoice - {Page.PageType} {entity.InvoiceNo} was cancelled.",
+                    PerformedBy = userId,
+                    PerformedByName = "System",
+                    PerformedDate = now
+                });
+        }
     }
 
 
@@ -8258,6 +9261,15 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                         throw new InvalidOperationException(
                             $"Sales invoice {entity.InvoiceNo} released a Price Adjustment, which cannot be taken back yet; it cannot be cancelled. Use Sales Returns.");
                     }
+
+                    // In-House EMI : its EMI Agreement is cancelled
+                    // (refused once an instalment was collected)
+                    await AppCore.Infrastructure.Repositories.EmiManagement.InHouseEmi.EmiAgreementWriter.CancelForInvoiceAsync(
+                        _context,
+                        entity,
+                        reason,
+                        userId,
+                        now);
 
                     await _postingService.ReverseAsync(
                         entity.VoucherNo.Length > 0 ? entity.VoucherNo : entity.InvoiceNo,
@@ -8548,8 +9560,12 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 decimal total =
                     bike.RegistrationTotal;
 
+                // (an invoice posted before 2026-11-23 credited the
+                // commission with the sale; a later one did not)
                 decimal commission =
-                    Math.Min(bike.RegistrationCommission, total);
+                    await RegistrationCommissionAtSaleAsync(entity.InvoiceNo)
+                        ? Math.Min(bike.RegistrationCommission, total)
+                        : 0m;
 
                 string note =
                     Limit($"{entity.InvoiceNo} registration reversed ({bike.RegistrationTypeName} x {bike.RegistrationCount})", 250);
@@ -8565,7 +9581,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                             Side = "Debit",
                             GroupNo = 1,
                             LedgerType = "General Ledger",
-                            LedgerCode = RegistrationOnInvoice.LedgerCollection,
+                            LedgerCode = RegistrationOnInvoice.CollectionLedger(_context),
                             Amount = total - commission,
                             ShortNotes = note
                         });
@@ -8579,7 +9595,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                             Side = "Debit",
                             GroupNo = 1,
                             LedgerType = "General Ledger",
-                            LedgerCode = RegistrationOnInvoice.LedgerCommission,
+                            LedgerCode = RegistrationOnInvoice.CommissionLedger(_context),
                             Amount = commission,
                             ShortNotes = note
                         });
@@ -8811,9 +9827,14 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             counts[row.Key] = row.Count;
         }
 
+        List<SalesInvoiceListItemDto> pageItems =
+            rows.Select(x => ToListDto(x, lineCounts.GetValueOrDefault(x.SalesInvoiceId))).ToList();
+
+        await FillRegistrationAsync(pageItems);
+
         return new SalesInvoicePagedResult
         {
-            Items = rows.Select(x => ToListDto(x, lineCounts.GetValueOrDefault(x.SalesInvoiceId))).ToList(),
+            Items = pageItems,
             TotalCount = total,
             Page = request.SafePage,
             PageSize = request.SafePageSize,

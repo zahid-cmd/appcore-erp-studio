@@ -80,9 +80,40 @@ from '../../../../../../shared/components/controls/control-tabs/control-tabs';
 
 import
 {
-    PageCanvasComponent
+    PageCanvasComponent,
+    PageCanvasConfig
 }
 from '../../../../../../shared/components/layout/page-canvas/page-canvas';
+
+import
+{
+    WorkspaceArtComponent
+}
+from '../../../../../../shared/components/layout/workspace-art/workspace-art';
+
+import
+{
+    StepTabsComponent
+}
+from '../../../../../../shared/components/layout/step-tabs/step-tabs';
+
+import
+{
+    StepNavComponent
+}
+from '../../../../../../shared/components/layout/step-nav/step-nav';
+
+import
+{
+    ToggleSwitchComponent
+}
+from '../../../../../../shared/components/controls/toggle-switch/toggle-switch';
+
+import
+{
+    NotePadComponent
+}
+from '../../../../../../shared/components/controls/note-pad/note-pad';
 
 import
 {
@@ -221,10 +252,12 @@ from '../../../../../../shared/components/accounting/accounting.models';
         PageHeaderComponent,
         PageToolbarComponent,
         CommandCenterComponent,
-        ControlTabsComponent,
         PageCanvasComponent,
-        FormGridComponent,
-        FormSectionComponent,
+        WorkspaceArtComponent,
+        StepTabsComponent,
+        StepNavComponent,
+        ToggleSwitchComponent,
+        NotePadComponent,
 
         //=======================================================
         // Form Controls
@@ -232,7 +265,6 @@ from '../../../../../../shared/components/accounting/accounting.models';
 
         TextboxComponent,
         SearchDropdownComponent,
-        TextareaComponent,
         DropdownComponent,
         DatepickerComponent,
 
@@ -351,6 +383,26 @@ implements OnInit, OnDestroy
         string =
         'general';
 
+    // Workspace layout : the canvas body scrolls inside, never the page
+    readonly formConfig:
+        PageCanvasConfig =
+    {
+        mode:'list',
+        showHeader:false,
+        showFooter:false,
+        reserveFooterSpace:false,
+        bodyScrollable:true,
+        fixedHeight:true
+    };
+
+    // More than one screen, no scrolling
+    readonly formSteps =
+    [
+        { id:'general', label:'Scheme' },
+        { id:'sharing', label:'Charge Sharing' }
+    ];
+
+
     get tabs():
         ControlTab[]
     {
@@ -447,6 +499,11 @@ implements OnInit, OnDestroy
         string =
         '';
 
+    // The bank's interest % for the scheme's tenure (2026-11-22)
+    bankInterestText:
+        string =
+        '';
+
     // Datepicker values (fields : a getter would make a new Date
     // on every check)
     validFromDate:
@@ -526,6 +583,7 @@ implements OnInit, OnDestroy
             EmiValue:0,
             EmiCap:null,
             TotalCap:null,
+            BankInterestPercent:0,
             Remarks:'',
             Status:true
         };
@@ -797,6 +855,9 @@ implements OnInit, OnDestroy
         this.emiCapText =
             money(this.entity.EmiCap);
 
+        this.bankInterestText =
+            money(this.entity.BankInterestPercent);
+
         this.validFromDate =
             fromIsoDate(this.entity.ValidFrom);
 
@@ -1041,7 +1102,7 @@ implements OnInit, OnDestroy
     onText
     (
         field:
-            'swapValueText' | 'swapCapText' | 'emiValueText' | 'emiCapText',
+            'swapValueText' | 'swapCapText' | 'emiValueText' | 'emiCapText' | 'bankInterestText',
         value:
             string | number
     ):
@@ -1123,7 +1184,8 @@ implements OnInit, OnDestroy
                 this.swapValueText,
                 this.swapCapText,
                 this.emiValueText,
-                this.emiCapText
+                this.emiCapText,
+                this.bankInterestText
             ]
         });
     }
@@ -1146,6 +1208,89 @@ implements OnInit, OnDestroy
         this.hasChanges =
             this.snapshot() !==
             this.originalState;
+    }
+
+    //===========================================================
+    // The scheme in words (right panel; live as it is typed)
+    //===========================================================
+
+    get validitySummary():
+        string
+    {
+        const text =
+            (value:any):string =>
+            {
+                if (!value)
+                {
+                    return '';
+                }
+
+                const date =
+                    value instanceof Date ? value : new Date(value);
+
+                return isNaN(date.getTime())
+                    ? ''
+                    : date.toLocaleDateString('en-GB', { day:'2-digit', month:'short', year:'numeric' });
+            };
+
+        const from =
+            text(this.validFromDate);
+
+        const to =
+            text(this.validToDate);
+
+        if (!from)
+        {
+            return 'Valid From not set';
+        }
+
+        return to
+            ? `${from} to ${to}`
+            : `From ${from}, open ended`;
+    }
+
+    get tenureSummary():
+        string
+    {
+        const months =
+            Number(this.entity.TenureMonths ?? 0);
+
+        return months > 0
+            ? `${months} months only`
+            : 'All tenures';
+    }
+
+    // "50% of the showroom share, max Tk 500" / "Tk 300 per sale";
+    // '' = no share for this charge
+    shareSummary
+    (
+        charge:
+            'swap' | 'emi'
+    ):
+        string
+    {
+        const value =
+            this.readNumber(charge === 'swap' ? this.swapValueText : this.emiValueText) ?? 0;
+
+        if (!(value > 0))
+        {
+            return '';
+        }
+
+        const basis =
+            charge === 'swap' ? this.entity.SwapBasis : this.entity.EmiBasis;
+
+        const cap =
+            this.readNumber(charge === 'swap' ? this.swapCapText : this.emiCapText) ?? 0;
+
+        const share =
+            basis === 'Fixed'
+                ? `Tk ${value} per sale`
+                : `${value}% of the showroom share`;
+
+        return cap > 0
+            ? `${share}, max Tk ${cap}`
+            : share;
     }
 
     onTabChange
@@ -1233,7 +1378,8 @@ implements OnInit, OnDestroy
             [this.swapValueText, this.valueLabel('swap'), this.entity.SwapBasis === 'Percent'],
             [this.emiValueText, this.valueLabel('emi'), this.entity.EmiBasis === 'Percent'],
             [this.swapCapText, 'Swap Cap', false],
-            [this.emiCapText, 'EMI Cap', false]
+            [this.emiCapText, 'EMI Cap', false],
+            [this.bankInterestText, 'Bank interest %', true]
         ];
 
         for
@@ -1519,10 +1665,18 @@ implements OnInit, OnDestroy
             issue
         )
         {
+            // the step that holds the field (2026-11-22)
+            this.selectedTab =
+                /brand|valid from|valid to/i.test(issue)
+                    ? 'general'
+                    : 'sharing';
+
             this.toast.error(
                 'Validation',
                 issue
             );
+
+            this.cdr.detectChanges();
 
             return;
         }
@@ -1593,6 +1747,9 @@ implements OnInit, OnDestroy
             // out the same way)
             TotalCap:
                 this.totalCapValue,
+
+            BankInterestPercent:
+                this.readNumber(this.bankInterestText) ?? 0,
 
             Remarks:
                 this.entity.Remarks?.trim() ?? '',
@@ -1815,22 +1972,17 @@ model
             return;
         }
 
+        // the list beside this form, under whichever menu it was
+        // opened from (Accounts Setup or EMI Setup)
         const listRoute =
-        [
-            '/accounts-finance',
-            'accounts-setup',
-            'emi-reimbursement-schemes',
-            'list'
-        ];
+            this.router.createUrlTree(['list'], { relativeTo:this.route.parent });
 
         if
         (
             !this.hasChanges
         )
         {
-            void this.router.navigate(
-                listRoute
-            );
+            void this.router.navigateByUrl(listRoute);
 
             return;
         }
@@ -1840,9 +1992,7 @@ model
             'Any unsaved changes will be lost. Do you want to leave this page?',
             () =>
             {
-                void this.router.navigate(
-                    listRoute
-                );
+                void this.router.navigateByUrl(listRoute);
             },
             'Leave',
             'Stay',

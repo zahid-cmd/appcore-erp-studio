@@ -216,6 +216,15 @@ export class UserProfileService
                                 //================================
                                 // Active Status
                                 //================================
+                                IsDocumentSigningAuthority:
+                                    Boolean
+                                    (
+                                        profile.IsDocumentSigningAuthority
+                                        ??
+                                        profile.isDocumentSigningAuthority
+                                        ??
+                                        false
+                                    ),
                                 IsActive:
                                     Boolean
                                     (
@@ -489,6 +498,15 @@ export class UserProfileService
                                 userPhotoPath,
                             UserPhotoData:
                                 userPhotoData,
+                            IsDocumentSigningAuthority:
+                                Boolean
+                                (
+                                    response?.isDocumentSigningAuthority
+                                    ??
+                                    response?.IsDocumentSigningAuthority
+                                    ??
+                                    false
+                                ),
                             IsActive:
                                 Boolean
                                 (

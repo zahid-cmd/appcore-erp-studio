@@ -379,7 +379,7 @@
     border-radius: 50%;
     background:
         radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.65) 0%, rgba(255, 255, 255, 0) 45%),
-        var(--sw);
+        linear-gradient(90deg, var(--sw) 50%, var(--sw2, var(--sw)) 50%);
     color: #ffffff;
     font-size: 11px;
     text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
@@ -482,7 +482,7 @@
     border-radius: 50%;
     background:
         radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.7) 0%, rgba(255, 255, 255, 0) 45%),
-        var(--sw);
+        linear-gradient(90deg, var(--sw) 50%, var(--sw2, var(--sw)) 50%);
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--sw) 20%, transparent);
 }
 

@@ -69,6 +69,26 @@ public class CreateSalesInvoiceDto
 
     public string EmiAccountCode { get; set; } = string.Empty;
 
+    // EMI : CreditCard (the only type for now). The EMI account is
+    // the one of the EMI row in Payments (EmiAccountCode above is
+    // no longer read).
+    public string EmiType { get; set; } = string.Empty;
+
+    // In-House EMI (EmiType InHouse) : the EMI Plan (EPL-001) and
+    // the instalments; the balance left on the invoice is financed
+    public string EmiPlanCode { get; set; } = string.Empty;
+
+    public int EmiMonths { get; set; }
+
+    // In-House EMI : registration in the name of - 'Customer' (it
+    // waits until the EMI is paid) / 'Company' (it starts at once;
+    // the registration is mandatory on the invoice)
+    public string EmiRegistrationIn { get; set; } = string.Empty;
+
+    // Credit : the amount left on credit (the Credit Sale pop-up);
+    // 0 = the whole balance (the old rule)
+    public decimal CreditAmount { get; set; }
+
     // MB : registration on the invoice (null = none). Amount per
     // chassis (between the type's minimum and maximum); the
     // chassis registered (MotorBikeUnitId; Regular : its one
@@ -77,11 +97,20 @@ public class CreateSalesInvoiceDto
 
     public decimal RegistrationAmount { get; set; }
 
+    // MB : partial payment per chassis (0 = the fees in full);
+    // less than the type's minimum. The invoice charges it instead
+    // of the fees; the due is collected on Registration Fees.
+    public decimal RegistrationPartialAmount { get; set; }
+
     public List<long> RegistrationUnitIds { get; set; } = new();
 
     // MB : the booking taken on the invoice (Bookings; its advance
     // counts as paid)
     public long? BookingId { get; set; }
+
+    // Several bookings of the customer on one invoice (their
+    // advances are added). When given, BookingId is not read.
+    public List<long>? BookingIds { get; set; }
 
     // The Sales Quotation it is made from (Convert to Invoice)
     public long? QuotationId { get; set; }
@@ -205,6 +234,17 @@ public class SalesInvoiceListItemDto
     public decimal DueAmount { get; set; }
 
     public string Status { get; set; } = string.Empty;
+
+    // MB (owner 2026-11-23) : where the registration fees of the
+    // sale stand. '' (no registration) / Collected / Partial /
+    // Locked / Cancelled; several chassis : the worst one.
+    public string RegistrationCollection { get; set; } = string.Empty;
+
+    // Partial : what is left to collect (all its chassis)
+    public decimal RegistrationDue { get; set; }
+
+    // Several chassis that differ : "2 collected, 1 partial"
+    public string RegistrationNote { get; set; } = string.Empty;
 
     public DateTime CreatedDate { get; set; }
 }
@@ -527,6 +567,12 @@ public class SalesInvoiceSwitchesDto
 
     public bool EnforceCreditLimit { get; set; }
 
+    // Edit Credit Limit on Sales Invoice (ON) and its Max Limit
+    // (Tk; null = not set : no edit)
+    public bool AllowEditCreditLimit { get; set; }
+
+    public decimal? MaxCreditLimit { get; set; }
+
     public bool AllowPriceEdit { get; set; }
 
     // null = no limit
@@ -743,6 +789,9 @@ public class SalesInvoiceDefaultsDto
     // Page activities of the user (set by the controller)
     public bool CanGiveSpecialDiscount { get; set; }
 
+    // Page action "Edit Credit Limit"
+    public bool CanEditCreditLimit { get; set; }
+
     public bool CanApprove { get; set; }
 
     public bool CanReturn { get; set; }
@@ -783,8 +832,87 @@ public class SalesInvoiceDefaultsDto
 // Quote : the priced invoice (nothing saved)
 //===============================================================
 
+// EMI row of the invoice (2026-11-22) : the bank's deduction, who
+// pays it and the EMI Reimbursement Scheme found for it
+public class SalesInvoiceEmiSchemeDto
+{
+    // Card charge + interest : the bank keeps it
+    public decimal DeductionAmount { get; set; }
+
+    // The customer's part (on top) / the company's part
+    public decimal CustomerAmount { get; set; }
+
+    public decimal CompanyAmount { get; set; }
+
+    // ERS-0001 ('' = no scheme)
+    public string SchemeCode { get; set; } = string.Empty;
+
+    public string BrandName { get; set; } = string.Empty;
+
+    public decimal ClaimChargeAmount { get; set; }
+
+    public decimal ClaimInterestAmount { get; set; }
+
+    public decimal ClaimAmount { get; set; }
+
+    // What the bank sends = amount + customer's part - deduction
+    public decimal BankAmount { get; set; }
+
+    // One line for the page
+    public string Note { get; set; } = string.Empty;
+
+    // The picked scheme (2026-11-22) : its tenure (0 = all), the
+    // interest of that tenure and the extra interest of the longer
+    // tenure the customer took
+    public int SchemeTenureMonths { get; set; }
+
+    public decimal SchemeInterestAmount { get; set; }
+
+    public decimal ExtraInterestAmount { get; set; }
+
+    // The schemes of the bike's brand, valid on the invoice date :
+    // the picker of the EMI row
+    public List<SalesInvoiceEmiSchemeOptionDto> Schemes { get; set; } = new();
+}
+
+
+public class SalesInvoiceEmiSchemeOptionDto
+{
+    public string SchemeCode { get; set; } = string.Empty;
+
+    // 0 = all tenures
+    public int TenureMonths { get; set; }
+
+    // 0 = not set
+    public decimal BankInterestPercent { get; set; }
+
+    // ERS-0001 - 6 months
+    public string Label { get; set; } = string.Empty;
+
+    // What the supplier pays back (2026-11-23 : the Payment Desk
+    // fills the customer's part from it). Basis : Percent (of the
+    // company's part) / Fixed. Cap null = no limit.
+    public string SwapBasis { get; set; } = string.Empty;
+
+    public decimal SwapValue { get; set; }
+
+    public decimal? SwapCap { get; set; }
+
+    public string EmiBasis { get; set; } = string.Empty;
+
+    public decimal EmiValue { get; set; }
+
+    public decimal? EmiCap { get; set; }
+
+    public decimal? TotalCap { get; set; }
+}
+
+
 public class SalesInvoiceQuoteDto
 {
+    // The EMI row (null = no EMI row)
+    public SalesInvoiceEmiSchemeDto? Emi { get; set; }
+
     public List<SalesInvoiceLineDto> Lines { get; set; } = new();
 
     public decimal TotalQuantity { get; set; }
@@ -838,6 +966,11 @@ public class SalesInvoiceQuoteDto
     public string RegistrationTypeName { get; set; } = string.Empty;
 
     public decimal RegistrationAmount { get; set; }
+
+    // MB : partial payment per chassis (0 = the fees in full);
+    // less than the type's minimum. The invoice charges it instead
+    // of the fees; the due is collected on Registration Fees.
+    public decimal RegistrationPartialAmount { get; set; }
 
     public int RegistrationCount { get; set; }
 
@@ -909,6 +1042,24 @@ public class SalesInvoiceDto
     public string EmiAccountCode { get; set; } = string.Empty;
 
     public string EmiAccountName { get; set; } = string.Empty;
+
+    // CreditCard ('' = not an EMI sale)
+    public string EmiType { get; set; } = string.Empty;
+
+    // In-House EMI (EmiType InHouse) : the EMI Plan (EPL-001) and
+    // the instalments; the balance left on the invoice is financed
+    public string EmiPlanCode { get; set; } = string.Empty;
+
+    public int EmiMonths { get; set; }
+
+    // In-House EMI : registration in the name of - 'Customer' (it
+    // waits until the EMI is paid) / 'Company' (it starts at once;
+    // the registration is mandatory on the invoice)
+    public string EmiRegistrationIn { get; set; } = string.Empty;
+
+    // Credit : the amount left on credit (the Credit Sale pop-up);
+    // 0 = the whole balance (the old rule)
+    public decimal CreditAmount { get; set; }
 
     public string ReceivableLedgerCode { get; set; } = string.Empty;
 
@@ -1007,6 +1158,11 @@ public class SalesInvoiceDto
 
     public decimal RegistrationAmount { get; set; }
 
+    // MB : partial payment per chassis (0 = the fees in full);
+    // less than the type's minimum. The invoice charges it instead
+    // of the fees; the due is collected on Registration Fees.
+    public decimal RegistrationPartialAmount { get; set; }
+
     public int RegistrationCount { get; set; }
 
     public decimal RegistrationTotal { get; set; }
@@ -1025,6 +1181,10 @@ public class SalesInvoiceDto
     // MB : the booking taken on the invoice (its advance counts as
     // paid)
     public long? BookingId { get; set; }
+
+    // Every booking taken (BookingNo = their numbers, BookingAdvance
+    // = their total)
+    public List<long> BookingIds { get; set; } = new();
 
     public string BookingNo { get; set; } = string.Empty;
 
@@ -1165,4 +1325,15 @@ public class SalesInvoiceWarrantyPartDto
     public int? KmLimit { get; set; }
 
     public string Notes { get; set; } = string.Empty;
+}
+
+//===============================================================
+// Credit Sale pop-up : the customer's credit limit, changed from
+// the Sales Invoices page
+//===============================================================
+public class SalesInvoiceCreditLimitDto
+{
+    public long CustomerId { get; set; }
+
+    public decimal CreditLimit { get; set; }
 }

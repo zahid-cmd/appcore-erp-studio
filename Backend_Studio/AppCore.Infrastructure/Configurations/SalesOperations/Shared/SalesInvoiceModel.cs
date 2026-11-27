@@ -152,10 +152,28 @@ public static class SalesInvoiceModel
         builder.Property(x => x.EmiAccountName)
                .IsRequired()
                .HasMaxLength(250);
+        builder.Property(x => x.CreditAmount)
+               .HasPrecision(18, 2);
+        builder.Property(x => x.EmiType)
+               .IsRequired()
+               .HasMaxLength(20);
+        // In-House EMI (EmiAgreements_Engine.sql)
+        builder.Property(x => x.EmiPlanCode)
+               .IsRequired()
+               .HasMaxLength(20);
+
+        // In-House EMI : registration in the name of
+        // (EmiRegistrationIn_Engine.sql)
+        builder.Property(x => x.EmiRegistrationIn)
+               .IsRequired()
+               .HasMaxLength(10);
         // Booking taken on the invoice (Bookings_Engine.sql)
         builder.Property(x => x.BookingNo)
                .IsRequired()
-               .HasMaxLength(40);
+               .HasMaxLength(250);
+        builder.Property(x => x.BookingIds)
+               .IsRequired()
+               .HasMaxLength(200);
         builder.Property(x => x.BookingAdvance)
                .HasPrecision(18, 2);
         // Quotation it was made from (SalesQuotations_Engine.sql)
@@ -344,6 +362,26 @@ public static class SalesInvoiceModel
         builder.Property(x => x.InterestAmount)
                .HasPrecision(18, 2);
         builder.Property(x => x.TotalCharged)
+               .HasPrecision(18, 2);
+        // EMI settled at the sale (2026-11-22)
+        builder.Property(x => x.CustomerChargeAmount)
+               .HasPrecision(18, 2);
+        builder.Property(x => x.CustomerInterestAmount)
+               .HasPrecision(18, 2);
+        builder.Property(x => x.EmiSchemeCode)
+               .IsRequired()
+               .HasMaxLength(20);
+        builder.Property(x => x.EmiClaimChargeAmount)
+               .HasPrecision(18, 2);
+        builder.Property(x => x.EmiClaimInterestAmount)
+               .HasPrecision(18, 2);
+        builder.Property(x => x.EmiClaimLedgerCode)
+               .IsRequired()
+               .HasMaxLength(40);
+        builder.Property(x => x.EmiDeductionAmount)
+               .HasPrecision(18, 2);
+        builder.Property(x => x.EmiSchemeTenureMonths);
+        builder.Property(x => x.EmiSchemeInterestAmount)
                .HasPrecision(18, 2);
         builder.Property(x => x.CheckNo)
                .IsRequired()

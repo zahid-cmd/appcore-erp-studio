@@ -136,6 +136,15 @@
                                 class="jc-status"
                                 [style.background]="statusColor">{{ doc.Status }}</span>
                         }
+
+                        <!-- the Terms & Conditions the invoice prints -->
+                        <app-document-terms
+                            #documentTerms
+                            class="si-doc-terms"
+                            operation="SVIN"
+                            [publicId]="mode === 'view' ? (doc?.PublicId ?? '') : ''"
+                            [readonly]="mode === 'view'">
+                        </app-document-terms>
                     </header>
 
                     <div class="jc-two">

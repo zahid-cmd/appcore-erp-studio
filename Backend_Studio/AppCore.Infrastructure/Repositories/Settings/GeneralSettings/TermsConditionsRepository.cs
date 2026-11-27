@@ -59,8 +59,20 @@ public class TermsConditionsRepository
         ("BKAC", "Booking - AC", "Sales"),
         ("POMB", "Purchase Order - MB", "Procurement"),
         ("POSP", "Purchase Order - SP", "Procurement"),
-        ("POAC", "Purchase Order - AC", "Procurement")
+        ("POAC", "Purchase Order - AC", "Procurement"),
+        // Service Operations (2026-11-21)
+        ("SVES", "Service Estimate", "Service"),
+        ("SVIN", "Service Invoice", "Service"),
+
+        // EMI Management (2026-11-26) : the clauses of the In-House
+        // EMI agreement paper (EmiConfiguration_Setup.sql)
+        ("EMAG", "EMI Agreement", "EMI")
     };
+
+    // Page switch "Print Terms & Conditions" of an operation :
+    // CFG-TERMS-SIMB ... (TermsConditions_PrintSwitches.sql).
+    // OFF = the document prints no terms. Missing = ON.
+    private const string PrintSwitchPrefix = "CFG-TERMS-";
 
     private readonly AppDbContext _context;
 
@@ -182,6 +194,7 @@ public class TermsConditionsRepository
             OperationCode = s.OperationCode,
             OperationName = OperationName(s.OperationCode),
             IsDefault = s.IsDefault,
+            PrintLanguage = CleanLanguage(s.PrintLanguage),
             Note = s.Note,
             IsActive = s.IsActive,
             Lines = lines.Select(l => new TermsConditionLineDto { TextEn = l.TextEn, TextBn = l.TextBn }).ToList()
@@ -289,6 +302,272 @@ public class TermsConditionsRepository
                 .FirstOrDefaultAsync();
 
         return s == null ? null : await ReadAsync(s);
+    }
+
+
+    //===========================================================
+    // Document terms (2026-11-21) : the copy a document keeps
+    //===========================================================
+
+    private DbSet<DocumentTerms> Kept => _context.Set<DocumentTerms>();
+
+    public async Task KeepForDocumentAsync(string operationCode, Guid documentPublicId, long userId)
+    {
+        string code = (operationCode ?? string.Empty).Trim().ToUpperInvariant();
+
+        if (code.Length == 0 || documentPublicId == Guid.Empty)
+        {
+            return;
+        }
+
+        // its own copy never changes
+        if (await Kept.AsNoTracking().AnyAsync(x => x.OperationCode == code && x.DocumentPublicId == documentPublicId))
+        {
+            return;
+        }
+
+        TermsConditionSetDto? set = await GetDefaultForAsync(code);
+
+        if (set == null || set.Lines.Count == 0)
+        {
+            return;
+        }
+
+        Kept.Add(
+            new DocumentTerms
+            {
+                OperationCode = code,
+                DocumentPublicId = documentPublicId,
+                SetCode = set.Code,
+                SetTitle = set.Title,
+                PrintLanguage = CleanLanguage(set.PrintLanguage),
+                LinesJson = System.Text.Json.JsonSerializer.Serialize(
+                    set.Lines.Select(l => new KeptLine { En = l.TextEn, Bn = l.TextBn }).ToList()),
+                CreatedBy = userId,
+                CreatedDate = DateTime.UtcNow
+            });
+
+        await _context.SaveChangesAsync();
+    }
+
+    public async Task<DocumentTermsDto> GetForDocumentAsync(string operationCode, Guid documentPublicId)
+    {
+        string code = (operationCode ?? string.Empty).Trim().ToUpperInvariant();
+
+        // The page switch is OFF : no terms on the print (the
+        // document keeps its copy all the same)
+        string switchCode = PrintSwitchPrefix + code;
+
+        bool printOff =
+            await _context.Set<SystemConfigurations>()
+                .AsNoTracking()
+                .AnyAsync(x => x.ConfigurationCode == switchCode && !x.IsDeleted && !x.IsEnabled);
+
+        if (printOff)
+        {
+            return new DocumentTermsDto();
+        }
+
+        DocumentTerms? kept =
+            await Kept.AsNoTracking()
+                .FirstOrDefaultAsync(x => x.OperationCode == code && x.DocumentPublicId == documentPublicId);
+
+        if (kept != null)
+        {
+            List<KeptLine> lines =
+                System.Text.Json.JsonSerializer.Deserialize<List<KeptLine>>(kept.LinesJson) ?? new();
+
+            return new DocumentTermsDto
+            {
+                SetCode = kept.SetCode,
+                SetTitle = kept.SetTitle,
+                Kept = true,
+                PrintLanguage = CleanLanguage(kept.PrintLanguage),
+                Lines = lines.Where(l => !l.Off).Select(l => new TermsConditionLineDto { TextEn = l.En, TextBn = l.Bn }).ToList()
+            };
+        }
+
+        // a document made before 2026-11-21 (not updated since) :
+        // today's Default set
+        TermsConditionSetDto? set = await GetDefaultForAsync(code);
+
+        return set == null
+            ? new DocumentTermsDto()
+            : new DocumentTermsDto { SetCode = set.Code, SetTitle = set.Title, Kept = false, PrintLanguage = CleanLanguage(set.PrintLanguage), Lines = set.Lines };
+    }
+
+    // "En" = English, anything else = Bangla (the default)
+    private static string CleanLanguage(string? value) =>
+        string.Equals((value ?? string.Empty).Trim(), "En", StringComparison.OrdinalIgnoreCase) ? "En" : "Bn";
+
+    private sealed class KeptLine
+    {
+        public string En { get; set; } = string.Empty;
+
+        public string Bn { get; set; } = string.Empty;
+
+        // true = removed on this document (not printed); it stays
+        // in the copy so the form can bring it back
+        public bool Off { get; set; }
+    }
+
+
+    //===========================================================
+    // Document terms : the choice made on the document's form
+    //===========================================================
+
+    private static string LineKey(string? en, string? bn) =>
+        (en ?? string.Empty).Trim() + "\u0001" + (bn ?? string.Empty).Trim();
+
+    private Task<bool> PrintOffAsync(string code)
+    {
+        string switchCode = PrintSwitchPrefix + code;
+
+        return _context.Set<SystemConfigurations>()
+            .AsNoTracking()
+            .AnyAsync(x => x.ConfigurationCode == switchCode && !x.IsDeleted && !x.IsEnabled);
+    }
+
+    public async Task<DocumentTermsChoiceDto> GetChoiceAsync(string operationCode, Guid? documentPublicId)
+    {
+        string code = (operationCode ?? string.Empty).Trim().ToUpperInvariant();
+
+        bool printOn = !await PrintOffAsync(code);
+
+        if (documentPublicId.HasValue && documentPublicId.Value != Guid.Empty)
+        {
+            Guid id = documentPublicId.Value;
+
+            DocumentTerms? kept =
+                await Kept.AsNoTracking()
+                    .FirstOrDefaultAsync(x => x.OperationCode == code && x.DocumentPublicId == id);
+
+            if (kept != null)
+            {
+                List<KeptLine> lines =
+                    System.Text.Json.JsonSerializer.Deserialize<List<KeptLine>>(kept.LinesJson) ?? new();
+
+                return new DocumentTermsChoiceDto
+                {
+                    SetCode = kept.SetCode,
+                    SetTitle = kept.SetTitle,
+                    Kept = true,
+                    PrintLanguage = CleanLanguage(kept.PrintLanguage),
+                    PrintOn = printOn,
+                    Lines = lines.Select(l => new DocumentTermsChoiceLineDto { TextEn = l.En, TextBn = l.Bn, Removed = l.Off }).ToList()
+                };
+            }
+        }
+
+        TermsConditionSetDto? set = await GetDefaultForAsync(code);
+
+        return set == null
+            ? new DocumentTermsChoiceDto { PrintOn = printOn }
+            : new DocumentTermsChoiceDto
+              {
+                  SetCode = set.Code,
+                  SetTitle = set.Title,
+                  Kept = false,
+                  PrintLanguage = CleanLanguage(set.PrintLanguage),
+                  PrintOn = printOn,
+                  Lines = set.Lines.Select(l => new DocumentTermsChoiceLineDto { TextEn = l.TextEn, TextBn = l.TextBn }).ToList()
+              };
+    }
+
+    public async Task SaveChoiceAsync(string operationCode, Guid documentPublicId, SaveDocumentTermsChoiceDto dto, long userId)
+    {
+        string code = (operationCode ?? string.Empty).Trim().ToUpperInvariant();
+
+        if (code.Length == 0 || documentPublicId == Guid.Empty)
+        {
+            throw new InvalidOperationException("The document of the terms is missing.");
+        }
+
+        if (!TermsOperations.Any(x => x.Code == code))
+        {
+            throw new InvalidOperationException($"'{code}' is not a document that prints terms.");
+        }
+
+        DocumentTerms? kept =
+            await Kept.FirstOrDefaultAsync(x => x.OperationCode == code && x.DocumentPublicId == documentPublicId);
+
+        // The lines to choose from : its own copy, else the Default
+        List<KeptLine> pool;
+
+        TermsConditionSetDto? set = null;
+
+        if (kept != null)
+        {
+            pool = System.Text.Json.JsonSerializer.Deserialize<List<KeptLine>>(kept.LinesJson) ?? new();
+        }
+        else
+        {
+            set = await GetDefaultForAsync(code);
+
+            if (set == null || set.Lines.Count == 0)
+            {
+                // nothing to choose from : the document has no terms
+                return;
+            }
+
+            pool = set.Lines.Select(l => new KeptLine { En = l.TextEn, Bn = l.TextBn }).ToList();
+        }
+
+        Dictionary<string, KeptLine> byKey = new();
+
+        foreach (KeptLine line in pool)
+        {
+            byKey.TryAdd(LineKey(line.En, line.Bn), line);
+        }
+
+        // The order of the form; a line the form does not know is
+        // not taken (no new wording here)
+        List<KeptLine> result = new();
+
+        HashSet<string> taken = new();
+
+        foreach (DocumentTermsChoiceLineDto line in dto?.Lines ?? new())
+        {
+            string key = LineKey(line.TextEn, line.TextBn);
+
+            if (byKey.TryGetValue(key, out KeptLine? found) && taken.Add(key))
+            {
+                result.Add(new KeptLine { En = found.En, Bn = found.Bn, Off = line.Removed });
+            }
+        }
+
+        // A line the form did not send stays, as removed
+        foreach (KeptLine line in pool)
+        {
+            if (taken.Add(LineKey(line.En, line.Bn)))
+            {
+                result.Add(new KeptLine { En = line.En, Bn = line.Bn, Off = true });
+            }
+        }
+
+        string json = System.Text.Json.JsonSerializer.Serialize(result);
+
+        if (kept != null)
+        {
+            kept.LinesJson = json;
+        }
+        else
+        {
+            Kept.Add(
+                new DocumentTerms
+                {
+                    OperationCode = code,
+                    DocumentPublicId = documentPublicId,
+                    SetCode = set!.Code,
+                    SetTitle = set.Title,
+                    PrintLanguage = CleanLanguage(set.PrintLanguage),
+                    LinesJson = json,
+                    CreatedBy = userId,
+                    CreatedDate = DateTime.UtcNow
+                });
+        }
+
+        await _context.SaveChangesAsync();
     }
 
 
@@ -434,6 +713,7 @@ public class TermsConditionsRepository
                 Title = NextTitle(c.OperationCode, await TitlesOfAsync(c.OperationCode)),
                 OperationCode = c.OperationCode,
                 IsDefault = isDefault,
+                PrintLanguage = CleanLanguage(dto.PrintLanguage),
                 Note = c.Note,
                 IsActive = dto.IsActive,
                 IsDeleted = false,
@@ -472,6 +752,7 @@ public class TermsConditionsRepository
         }
 
         entity.IsDefault = isDefault;
+        entity.PrintLanguage = CleanLanguage(dto.PrintLanguage);
         entity.Note = c.Note;
         entity.IsActive = dto.IsActive;
         entity.ModifiedBy = userId;

@@ -28,4 +28,8 @@ public class ColorManagementPageRequest
 {
     // true = Active, false = Inactive, empty = all
     public bool? Status { get; set; }
+
+    // "single" = single colours, "two" = two-colours, empty = all
+    // (the list's palette filter, 2026-11-21)
+    public string? Palette { get; set; }
 }

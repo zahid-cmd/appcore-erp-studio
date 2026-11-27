@@ -61,6 +61,13 @@
     flex: none;
 }
 
+/* Shown inside another page : the room the host gives */
+.sc-page.sc-embedded
+{
+    height: 100%;
+    min-height: 0;
+}
+
 
 /* =====================================================
    TOOLBAR FILTERS (module / menu)
@@ -647,9 +654,16 @@
     justify-content: center;
 }
 
+/* (room for the orbit loader, which centres itself in this box :
+   without a height it sat over the lines above) */
 .sc-loading-inline
 {
-    padding: 36px 0;
+    /* takes what is left of the scroll box (a column on the
+       Pending tab), so the loader sits in the middle of it and
+       nothing scrolls (2026-11-26) */
+    flex: 1 1 auto;
+    min-height: 180px;
+    padding: 0;
 }
 
 .sc-card-top

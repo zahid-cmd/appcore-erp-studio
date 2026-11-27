@@ -1,0 +1,256 @@
+<div class="app-list-page rdb">
+
+    <app-page-header
+        [title]="title"
+        [subtitle]="subtitle"
+        [icon]="icon">
+
+        <div
+            pageHeaderRight
+            class="rdb-filters">
+
+            <app-search-dropdown
+                placeholder="All Branches"
+                [items]="branchItems"
+                labelField="label"
+                valueField="value"
+                [value]="branchId"
+                (valueChange)="onBranch($event)">
+            </app-search-dropdown>
+
+            <app-search-dropdown
+                placeholder="This month"
+                [items]="periodItems"
+                labelField="label"
+                valueField="value"
+                [value]="period"
+                (valueChange)="onPeriod($event)">
+            </app-search-dropdown>
+
+            <button
+                type="button"
+                class="rdb-refresh"
+                [disabled]="loading"
+                (click)="load()">
+                <i class="fas fa-rotate-right"></i>
+                Refresh
+            </button>
+
+        </div>
+
+    </app-page-header>
+
+    <div class="rdb-body appcore-scrollbar">
+
+        @if (loading && !data)
+        {
+            <div class="rdb-empty"><i class="fas fa-spinner fa-spin"></i> Loading the dashboard...</div>
+        }
+
+        @if (loadFailed && !data)
+        {
+            <div class="rdb-empty rdb-error">
+                The dashboard could not be loaded.
+                <button type="button" class="rdb-link-btn" (click)="load()">Try again</button>
+            </div>
+        }
+
+        @if (data)
+        {
+            <!-- 1. Where the files stand -->
+            <section class="rdb-card">
+
+                <div class="rdb-head">
+                    <h2>Where the customer files stand</h2>
+                    <span>one file per chassis sold · a tile opens Customer Files on its tab</span>
+                </div>
+
+                <div class="rdb-stages">
+                    @for (s of tiles; track s.Key)
+                    {
+                        <button
+                            type="button"
+                            class="rdb-stage"
+                            [style.background]="s.Bg"
+                            [style.border-color]="s.Border"
+                            (click)="open(s.Link)">
+                            <span class="rdb-stage-step" [style.color]="s.Ink">{{ s.Step }}</span>
+                            <span class="rdb-stage-name">{{ s.Name }}</span>
+                            <span class="rdb-stage-count">{{ s.Count }}</span>
+                            <span class="rdb-stage-note">{{ s.Note }}</span>
+                        </button>
+                    }
+                </div>
+
+            </section>
+
+            <!-- 2. To do | 3. File fees -->
+            <div class="rdb-row">
+
+                <section class="rdb-card rdb-wide">
+
+                    <div class="rdb-head">
+                        <h2>To do</h2>
+                        <span>what waits on someone · the button opens the tab</span>
+                    </div>
+
+                    <div class="rdb-todos">
+                        @for (t of todos; track t.Key)
+                        {
+                            <div class="rdb-todo" [class.rdb-idle]="t.Idle">
+                                <span class="rdb-dot" [style.background]="t.Dot"></span>
+                                <div class="rdb-todo-text">
+                                    <b>{{ t.Title }}</b>
+                                    <small>{{ t.Note }}</small>
+                                </div>
+                                <span class="rdb-todo-count">{{ t.Count }} file(s)</span>
+                                <span class="rdb-todo-amount">{{ t.Amount > 0 ? 'Tk ' + money(t.Amount) : '' }}</span>
+                                <button
+                                    type="button"
+                                    class="rdb-go"
+                                    (click)="open(t.Link)">{{ t.PageName }}</button>
+                            </div>
+                        }
+                    </div>
+
+                </section>
+
+                <section class="rdb-card rdb-side">
+
+                    <div class="rdb-head rdb-head-col">
+                        <h2>File fees</h2>
+                        <span>name transfer fees and custody charges · Customer File Income</span>
+                    </div>
+
+                    <div class="rdb-held cfd-collected">
+                        <span>Collected · {{ data.PeriodText }}</span>
+                        <b>Tk {{ money(data.Money.Collected) }}</b>
+                        <small>Receipt Vouchers of the Fees Collection tab</small>
+                    </div>
+
+                    @for (m of moneyBars; track m.Label)
+                    {
+                        <button
+                            type="button"
+                            class="rdb-bar"
+                            (click)="open(m.Link)">
+                            <span class="rdb-bar-line">
+                                <span>{{ m.Label }}</span>
+                                <b>Tk {{ money(m.Value) }}</b>
+                            </span>
+                            <span class="rdb-bar-track">
+                                <span class="rdb-bar-fill" [style.width.%]="m.Percent" [style.background]="m.Color"></span>
+                            </span>
+                        </button>
+                    }
+
+                </section>
+
+            </div>
+
+            <!-- 4. Oldest open files | 5. Trend -->
+            <div class="rdb-row">
+
+                <section class="rdb-card rdb-wide">
+
+                    <div class="rdb-head">
+                        <h2>Oldest open files</h2>
+                        <span>Open or Ready for Delivery, oldest first (top 10)</span>
+                    </div>
+
+                    @if (oldest.length === 0)
+                    {
+                        <div class="rdb-none"><i class="fas fa-circle-check"></i> No open file.</div>
+                    }
+                    @else
+                    {
+                        <div class="rdb-table-box">
+                            <table class="rdb-table">
+                                <thead>
+                                    <tr>
+                                        <th>File No</th>
+                                        <th>Chassis</th>
+                                        <th>Customer</th>
+                                        <th>Branch</th>
+                                        <th>Status</th>
+                                        <th class="rdb-num">Days</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @for (r of oldest; track r.PublicId)
+                                    {
+                                        <tr class="cfd-row" (click)="open(r.Link)">
+                                            <td>
+                                                <b class="cfd-no">{{ r.CustomerFileNo }}</b>
+                                                <small class="cfd-sub">{{ day(r.FileDate) }}</small>
+                                            </td>
+                                            <td>
+                                                <span class="rdb-mono">{{ r.ChassisNo }}</span>
+                                                <small class="cfd-sub">{{ r.BikeName }}</small>
+                                            </td>
+                                            <td>
+                                                {{ r.CustomerName }}
+                                                <small class="cfd-sub">{{ r.CustomerPhone }}</small>
+                                            </td>
+                                            <td>{{ r.BranchName }}</td>
+                                            <td>
+                                                <span class="cfd-pill" [class.cfd-pill-ready]="r.Status === 'ReadyForDelivery'">{{ r.StatusText }}</span>
+                                            </td>
+                                            <td class="rdb-num" [class.rdb-red]="r.Days > 90">{{ r.Days }}</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+
+                </section>
+
+                <section class="rdb-card rdb-side">
+
+                    <div class="rdb-head rdb-head-col">
+                        <h2>New files per month</h2>
+                        <span>last 6 months · {{ monthTotal }} new, {{ monthDelivered }} delivered</span>
+                    </div>
+
+                    <div class="rdb-legend">
+                        <span><i class="rdb-key rdb-key-dealer"></i>Sales invoice</span>
+                        <span><i class="rdb-key rdb-key-cust"></i>Opening</span>
+                    </div>
+
+                    <div class="rdb-chart">
+                        @for (mo of months; track mo.Label)
+                        {
+                            <div class="rdb-col" [title]="mo.Label + ' : ' + mo.Total + ' new, ' + mo.Delivered + ' delivered'">
+                                <span class="rdb-col-total">{{ mo.Total }}</span>
+                                <span class="rdb-col-cust" [style.height.%]="mo.OpeningPercent"></span>
+                                <span class="rdb-col-dealer" [style.height.%]="mo.InvoicePercent"></span>
+                            </div>
+                        }
+                    </div>
+
+                    <div class="rdb-chart-labels">
+                        @for (mo of months; track mo.Label)
+                        {
+                            <span>{{ mo.Label }}</span>
+                        }
+                    </div>
+
+                    <div class="rdb-types">
+                        <b>Delivered per month</b>
+                        @for (mo of months; track mo.Label)
+                        {
+                            <div class="rdb-type"><span>{{ mo.Label }}</span><b>{{ mo.Delivered }}</b></div>
+                        }
+                    </div>
+
+                </section>
+
+            </div>
+        }
+
+    </div>
+
+</div>
+
+<app-toast></app-toast>

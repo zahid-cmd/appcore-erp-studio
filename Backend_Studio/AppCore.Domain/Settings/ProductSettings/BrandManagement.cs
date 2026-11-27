@@ -6,6 +6,23 @@ namespace AppCore.Domain.Entities.Settings.ProductSettings;
 
 
 //===============================================================
+// Brand kinds (BrandManagement.BrandKind)
+//===============================================================
+
+public static class BrandKinds
+{
+    public const string MotorBike = "MotorBike";
+
+    public const string PartsAccessories = "PartsAccessories";
+
+    // anything else (old callers send nothing) = a motor bike brand
+    public static string Clean(string? value)
+        => string.Equals((value ?? string.Empty).Trim(), PartsAccessories, StringComparison.OrdinalIgnoreCase)
+            ? PartsAccessories
+            : MotorBike;
+}
+
+//===============================================================
 // Brand Management
 //===============================================================
 
@@ -28,6 +45,20 @@ public class BrandManagement
 
     public string BrandCode { get; set; } = string.Empty;
 
+
+    //===========================================================
+    // Brand Kind (2026-11-21; never changes after the brand is made)
+    //   MotorBike        : a motor bike brand. Bikes, spare parts
+    //                      and accessories can all use it. It has
+    //                      the maker's name, the bike supplier and
+    //                      the two brand ledgers.
+    //   PartsAccessories : a brand of spare parts / accessories
+    //                      only (an oil, a helmet maker). NEVER
+    //                      offered where a motor bike is meant. No
+    //                      maker's name, no supplier, no ledgers.
+    //===========================================================
+
+    public string BrandKind { get; set; } = BrandKinds.MotorBike;
 
     //===========================================================
     // Brand Name
@@ -57,6 +88,14 @@ public class BrandManagement
     //===========================================================
 
     public string MakerName { get; set; } = string.Empty;
+
+
+    //===========================================================
+    // HS code (optional, 2026-11-23) : printed on our Mushak 6.3
+    // for this brand's bikes whose model has no HS code
+    //===========================================================
+
+    public string HsCode { get; set; } = string.Empty;
 
 
     //===========================================================

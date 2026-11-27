@@ -1,0 +1,585 @@
+<div class="app-form-page">
+
+    <!-- =====================================================
+         PAGE HEADER
+    ====================================================== -->
+
+    <app-page-header
+        icon="fas fa-calculator"
+        [title]="scheduleOpen ? 'Amortization Schedule' : pageTitle"
+        [subtitle]="scheduleOpen ? scheduleNote : 'In-House EMI : interest, months, down payment and late penalty'">
+
+        <app-command-center
+            pageHeaderRight
+            [command1Text]="saveButtonText"
+            command1Icon="fas fa-floppy-disk"
+            (command1Click)="onSave()"
+            [command1Visible]="!isViewMode && !scheduleOpen"
+            command2Text="Clear"
+            command2Icon="fas fa-broom"
+            (command2Click)="onClear()"
+            [command2Visible]="!isViewMode && !scheduleOpen"
+            rightCommandIcon="fas fa-arrow-left"
+            (rightCommandClick)="scheduleOpen ? closeSchedule() : onBackToList()">
+        </app-command-center>
+
+    </app-page-header>
+
+    <!-- =====================================================
+         PAGE CANVAS
+    ====================================================== -->
+
+    <app-page-canvas
+        [config]="canvasConfig">
+
+        @if (!scheduleOpen)
+        {
+        <div
+            canvasBody
+            class="hrf-body epl-body appcore-scrollbar">
+
+            <!-- =================================================
+                 TOP : the plan, in one row
+            ================================================== -->
+
+            <section class="hrf-card epl-details">
+
+                <header class="hrf-card-head">
+                    <i class="fas fa-calculator"></i>
+                    <span>EMI Plan Details</span>
+                </header>
+
+                <div class="epl-details-grid">
+
+                    <app-dropdown
+                        label="Interest Method"
+                        [items]="methodItems"
+                        [value]="entity.InterestMethod"
+                        (valueChange)="onSelect('InterestMethod', $event)"
+                        [disabled]="isMethodLocked"
+                        [required]="true">
+                    </app-dropdown>
+
+                    <app-textbox
+                        label="Code"
+                        [value]="entity.Code"
+                        placeholder="Auto generated"
+                        [readonly]="true">
+                    </app-textbox>
+
+                    <app-dropdown
+                        label="Status"
+                        [items]="statusItems"
+                        [value]="entity.IsActive"
+                        (valueChange)="onStatus($event)"
+                        [disabled]="isViewMode"
+                        [required]="true">
+                    </app-dropdown>
+
+                    <app-textbox
+                        label="Plan Name"
+                        placeholder="Auto generated"
+                        [value]="entity.Name"
+                        textCase="none"
+                        [readonly]="true">
+                    </app-textbox>
+
+                    <app-textbox
+                        label="Remarks"
+                        placeholder="Optional"
+                        [value]="entity.Remarks"
+                        [maxLength]="500"
+                        textCase="none"
+                        (valueChange)="onText('Remarks', $event)"
+                        [disabled]="isViewMode">
+                    </app-textbox>
+
+                </div>
+
+            </section>
+
+            <!-- =================================================
+                 LEFT : the rules
+            ================================================== -->
+
+            <section class="hrf-card epl-rules">
+
+                <header class="hrf-card-head">
+                    <i class="fas fa-sliders"></i>
+                    <span>Plan Rules</span>
+                </header>
+
+                <!-- ---------- interest ---------- -->
+
+                <div class="epl-part">
+                    <span class="epl-title">Interest</span>
+                    <span class="epl-formula">{{ interestFormula }}</span>
+                </div>
+
+                <div
+                    class="epl-grid"
+                    [class.epl-grid4]="isLump">
+
+                    @if (!hasInterest)
+                    {
+                        <span class="epl-none">No interest : the financed amount is only divided into installments.</span>
+                    }
+
+                    @if (isLump)
+                    {
+                        <app-textbox
+                            label="Base Amount (Tk)"
+                            placeholder="100,000"
+                            [value]="lumpBox(entity.LumpBaseAmount)"
+                            inputMode="decimal"
+                            [maxLength]="15"
+                            (valueChange)="onNumber('LumpBaseAmount', $event)"
+                            [disabled]="isViewMode"
+                            [required]="true">
+                        </app-textbox>
+
+                        <app-textbox
+                            label="Interest per Base (Tk a month)"
+                            placeholder="1,000"
+                            [value]="lumpBox(entity.LumpInterestAmount)"
+                            inputMode="decimal"
+                            [maxLength]="15"
+                            (valueChange)="onNumber('LumpInterestAmount', $event)"
+                            [disabled]="isViewMode"
+                            [required]="true">
+                        </app-textbox>
+
+                        <app-dropdown
+                            label="Interest Basis"
+                            [items]="lumpBasisItems"
+                            [value]="entity.LumpBasis"
+                            (valueChange)="onSelect('LumpBasis', $event)"
+                            [disabled]="isViewMode"
+                            [required]="true">
+                        </app-dropdown>
+                    }
+
+                    @if (hasInterest && !isLump)
+                    {
+                        <app-textbox
+                            label="Rate (% a year)"
+                            placeholder="0"
+                            [value]="entity.InterestRate || ''"
+                            inputMode="decimal"
+                            [maxLength]="7"
+                            (valueChange)="onNumber('InterestRate', $event)"
+                            [disabled]="isViewMode"
+                            [required]="true">
+                        </app-textbox>
+                    }
+
+                    @if (hasInterest)
+                    {
+                        <app-textbox
+                            label="Early Closing Rebate (%)"
+                            placeholder="0"
+                            [value]="entity.RebatePercent"
+                            inputMode="decimal"
+                            [maxLength]="6"
+                            (valueChange)="onNumber('RebatePercent', $event)"
+                            [disabled]="isViewMode">
+                        </app-textbox>
+                    }
+
+                </div>
+
+                <!-- ---------- months and down payment ---------- -->
+
+                <div class="epl-part epl-rule">
+                    <span class="epl-title">Months and Down Payment</span>
+                    <span class="epl-formula">What a sale on this plan may take</span>
+                </div>
+
+                <div class="epl-grid epl-grid4">
+
+                    <app-textbox
+                        label="Least Months"
+                        placeholder="3"
+                        [value]="entity.MinMonths || ''"
+                        inputMode="numeric"
+                        [maxLength]="3"
+                        (valueChange)="onNumber('MinMonths', $event)"
+                        [disabled]="isViewMode"
+                        [required]="true">
+                    </app-textbox>
+
+                    <app-textbox
+                        label="Most Months"
+                        placeholder="12"
+                        [value]="entity.MaxMonths || ''"
+                        inputMode="numeric"
+                        [maxLength]="3"
+                        (valueChange)="onNumber('MaxMonths', $event)"
+                        [disabled]="isViewMode"
+                        [required]="true">
+                    </app-textbox>
+
+                    <app-dropdown
+                        label="Down Payment Type"
+                        [items]="downItems"
+                        [value]="entity.DownPaymentType"
+                        (valueChange)="onSelect('DownPaymentType', $event)"
+                        [disabled]="isViewMode">
+                    </app-dropdown>
+
+                    @if (isDownFixed)
+                    {
+                        <app-textbox
+                            label="Least Down Payment (Tk)"
+                            placeholder="0"
+                            [value]="entity.MinDownPaymentAmount || ''"
+                            inputMode="decimal"
+                            [maxLength]="12"
+                            (valueChange)="onNumber('MinDownPaymentAmount', $event)"
+                            [disabled]="isViewMode">
+                        </app-textbox>
+                    }
+                    @else
+                    {
+                        <app-textbox
+                            label="Least Down Payment (%)"
+                            placeholder="0"
+                            [value]="entity.MinDownPaymentPercent || ''"
+                            inputMode="decimal"
+                            [maxLength]="5"
+                            (valueChange)="onNumber('MinDownPaymentPercent', $event)"
+                            [disabled]="isViewMode">
+                        </app-textbox>
+                    }
+
+                </div>
+
+                <!-- ---------- late penalty ---------- -->
+
+                <div class="epl-part epl-rule">
+                    <span class="epl-title">Late Penalty</span>
+                    <span class="epl-formula">Added to an installment that is paid late</span>
+                </div>
+
+                <div class="epl-grid">
+
+                    <app-dropdown
+                        label="Penalty"
+                        [items]="penaltyItems"
+                        [value]="entity.PenaltyType"
+                        (valueChange)="onSelect('PenaltyType', $event)"
+                        [disabled]="isViewMode"
+                        [required]="true">
+                    </app-dropdown>
+
+                    @if (hasPenalty)
+                    {
+                        <app-textbox
+                            [label]="penaltyLabel"
+                            placeholder="0"
+                            [value]="entity.PenaltyValue || ''"
+                            inputMode="decimal"
+                            [maxLength]="10"
+                            (valueChange)="onNumber('PenaltyValue', $event)"
+                            [disabled]="isViewMode"
+                            [required]="true">
+                        </app-textbox>
+
+                        <app-textbox
+                            label="Grace Days"
+                            placeholder="0"
+                            [value]="entity.GraceDays || ''"
+                            inputMode="numeric"
+                            [maxLength]="2"
+                            (valueChange)="onNumber('GraceDays', $event)"
+                            [disabled]="isViewMode">
+                        </app-textbox>
+                    }
+
+                </div>
+
+            </section>
+
+            <!-- =================================================
+                 RIGHT : the calculation preview (nothing of it is
+                 saved)
+            ================================================== -->
+
+            <section class="hrf-card epl-preview">
+
+                <header class="hrf-card-head">
+                    <i class="fas fa-chart-simple"></i>
+                    <span>Calculation Preview</span>
+                    <small class="epl-preview-note">an example, not saved</small>
+                    <button
+                        type="button"
+                        class="epl-schedule-btn"
+                        title="The amortization schedule of this example, month by month"
+                        (click)="openSchedule()">
+                        <i class="fas fa-table-list"></i>
+                        View Schedule
+                    </button>
+                    <button
+                        type="button"
+                        class="epl-schedule-btn epl-print-btn"
+                        title="Print the schedule with the plan's particulars, to show the customer"
+                        (click)="printSchedule()">
+                        <i class="fas fa-print"></i>
+                        Print
+                    </button>
+                </header>
+
+                <div class="epl-try">
+
+                    <label class="epl-try-field">
+                        <span>Price (Tk)</span>
+                        <input
+                            class="epl-try-input"
+                            inputmode="decimal"
+                            maxlength="15"
+                            [value]="examplePriceInput"
+                            (input)="onExample('examplePrice', $event)">
+                    </label>
+
+                    <label class="epl-try-field epl-try-months">
+                        <span>Months</span>
+                        <input
+                            class="epl-try-input"
+                            inputmode="numeric"
+                            maxlength="3"
+                            [value]="exampleMonths || ''"
+                            (change)="onExample('exampleMonthsTyped', $event)">
+                    </label>
+
+                    <div class="epl-hero">
+                        <span>Monthly installment</span>
+                        <b>Tk {{ exampleInstalmentText }}</b>
+                        <small>x {{ exampleMonths }} months</small>
+                    </div>
+
+                </div>
+
+                <div class="epl-lines">
+
+                    <div class="epl-line">
+                        <span>Price</span>
+                        <b>{{ money(examplePrice) }}</b>
+                    </div>
+
+                    <div class="epl-line">
+                        <span>Down payment <small>{{ exampleDownNote }}</small></span>
+                        <b>- {{ exampleDownText }}</b>
+                    </div>
+
+                    <div class="epl-line epl-line-sum">
+                        <span>Financed amount</span>
+                        <b>{{ exampleFinancedText }}</b>
+                    </div>
+
+                    @if (hasInterest)
+                    {
+                        <div class="epl-line">
+                            <span>Interest <small>{{ interestNote }}</small></span>
+                            <b>+ {{ exampleInterestText }}</b>
+                        </div>
+                    }
+
+                    @if (exampleLastDiffers)
+                    {
+                        <div class="epl-line">
+                            <span>Last installment <small>what is left, a little lower</small></span>
+                            <b>{{ exampleLastText }}</b>
+                        </div>
+                    }
+
+                    @if (hasPenalty)
+                    {
+                        <div class="epl-line epl-line-warn">
+                            <span>Penalty of one late installment <small>a month late, not in the total</small></span>
+                            <b>{{ examplePenaltyText }}</b>
+                        </div>
+                    }
+
+                </div>
+
+                <div class="epl-total">
+                    <span>The customer pays in all</span>
+                    <b>Tk {{ exampleTotalText }}</b>
+                </div>
+
+            </section>
+
+            <!-- =================================================
+                 BOTTOM : how it is used
+            ================================================== -->
+
+            <section class="hrf-card hrf-help epl-help">
+
+                <header class="hrf-card-head">
+                    <i class="fas fa-circle-info"></i>
+                    <span>How it is used</span>
+                </header>
+
+                <ul>
+                    <li>The plan is picked on the Sales Invoice when the sale is an In-House EMI. The invoice makes the agreement and its installments from these rules.</li>
+                    <li>Flat rate : interest on the whole financed amount for the whole time. Reducing balance : interest only on what is still unpaid. Fixed interest : a fixed Tk a month for each base amount.</li>
+                    <li>The penalty is added to a late installment after the grace days.</li>
+                    <li>Early closing rebate : how much of the interest that is not yet due is given up when the customer pays everything early.</li>
+                </ul>
+
+            </section>
+
+        </div>
+        }
+        @else
+        {
+        <!-- =================================================
+             AMORTIZATION SCHEDULE : the example of the preview,
+             month by month, as its own page. Nothing of it is
+             saved.
+        ================================================== -->
+
+        <div
+            canvasBody
+            class="hrf-body epl-sch-body appcore-scrollbar">
+
+            <section class="hrf-card epl-sch-summary">
+
+                <header class="hrf-card-head">
+                    <i class="fas fa-chart-simple"></i>
+                    <span>Schedule Summary</span>
+                    <small class="epl-preview-note">an example, not saved</small>
+                    <button
+                        type="button"
+                        class="epl-schedule-btn epl-print-btn"
+                        title="Print the schedule with the plan's particulars, to show the customer"
+                        (click)="printSchedule()">
+                        <i class="fas fa-print"></i>
+                        Print
+                    </button>
+                    <button
+                        type="button"
+                        class="epl-schedule-btn"
+                        title="Back to the EMI plan"
+                        (click)="closeSchedule()">
+                        <i class="fas fa-arrow-left"></i>
+                        Back to Plan
+                    </button>
+                </header>
+
+                <div class="epl-sch-grid">
+
+                    <app-textbox
+                        label="Price (Tk)"
+                        [value]="money(examplePrice)"
+                        [readonly]="true">
+                    </app-textbox>
+
+                    <app-textbox
+                        label="Down Payment"
+                        [value]="exampleDownText"
+                        [readonly]="true">
+                    </app-textbox>
+
+                    <app-textbox
+                        label="Financed Amount"
+                        [value]="exampleFinancedText"
+                        [readonly]="true">
+                    </app-textbox>
+
+                    <app-textbox
+                        label="Months"
+                        [value]="'' + exampleMonths"
+                        [readonly]="true">
+                    </app-textbox>
+
+                    <app-textbox
+                        label="Interest"
+                        [value]="scheduleInterestText"
+                        [readonly]="true">
+                    </app-textbox>
+
+                    <app-textbox
+                        label="Monthly Installment"
+                        [value]="exampleInstalmentText"
+                        [readonly]="true">
+                    </app-textbox>
+
+                    <app-textbox
+                        label="Customer Pays in All"
+                        [value]="exampleTotalText"
+                        [readonly]="true">
+                    </app-textbox>
+
+                </div>
+
+            </section>
+
+            <section class="hrf-card epl-sch-card">
+
+                <header class="hrf-card-head">
+                    <i class="fas fa-table-list"></i>
+                    <span>Amortization Schedule</span>
+                    <small class="epl-sch-hint">The due dates come on the EMI Agreement, after the sale.</small>
+                </header>
+
+                <div class="epl-sch-scroll appcore-scrollbar">
+
+                    <table class="epl-sch">
+
+                        <thead>
+                            <tr>
+                                <th class="epl-sch-no">#</th>
+                                <th>Opening Balance</th>
+                                <th>Principal</th>
+                                <th>Interest</th>
+                                <th>Installment</th>
+                                <th>Closing Balance</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+
+                            @for (row of scheduleRows; track row.No)
+                            {
+                                <tr>
+                                    <td class="epl-sch-no">{{ row.No }}</td>
+                                    <td>{{ money(row.Opening) }}</td>
+                                    <td>{{ money(row.Principal) }}</td>
+                                    <td>{{ money(row.Interest) }}</td>
+                                    <td><b>{{ money(row.Amount) }}</b></td>
+                                    <td>{{ money(row.Closing) }}</td>
+                                </tr>
+                            }
+
+                        </tbody>
+
+                        <tfoot>
+                            <tr>
+                                <td class="epl-sch-no"></td>
+                                <td>Total</td>
+                                <td>{{ money(scheduleTotals.principal) }}</td>
+                                <td>{{ money(scheduleTotals.interest) }}</td>
+                                <td>{{ money(scheduleTotals.amount) }}</td>
+                                <td></td>
+                            </tr>
+                        </tfoot>
+
+                    </table>
+
+                </div>
+
+            </section>
+
+        </div>
+        }
+
+    </app-page-canvas>
+
+    <app-toast></app-toast>
+
+    <app-confirm-dialog></app-confirm-dialog>
+
+    <app-progress-dialog></app-progress-dialog>
+
+</div>

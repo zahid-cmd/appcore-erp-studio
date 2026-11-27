@@ -34,6 +34,30 @@ Routes =
             // SUBMENU ROUTE PLACEHOLDER
 
             //===========================================================
+            // Customer File Dashboard (2026-11-26) : hand-written, read
+            // only, NO Code Sync. Keep this block outside the AUTO
+            // markers.
+            //===========================================================
+
+            {
+                path:'customer-file-dashboard',
+
+                data:
+                {
+                    breadcrumb:'Customer File Dashboard'
+                },
+
+                loadComponent:() =>
+                    import(
+                        '../pages/customer-file-dashboard/customer-file-dashboard'
+                    )
+                    .then(
+                        m =>
+                            m.CustomerFileDashboardPage
+                    )
+            },
+
+            //===========================================================
             // Customer Files
             // Hand-written : one page with three tabs, NO Code Sync.
             // Keep this block outside the AUTO markers.
@@ -58,29 +82,23 @@ Routes =
             },
 
             //===========================================================
-            // Customer File Configuration
-            // Hand-written : one page with two tabs, NO Code Sync.
-            // Keep this block outside the AUTO markers.
+            // Customer File Configuration : moved under Registration
+            // Setup (owner 2026-11-23). An old link comes to the new
+            // address. Keep this block outside the AUTO markers.
             //===========================================================
 
             {
                 path:'customer-file-configuration',
 
-                data:
-                {
-                    breadcrumb:'Customer File Configuration'
-                },
+                children:
+                [
+                    {
+                        path:'**',
 
-                loadChildren:() =>
-                    import(
-                        './customer-file-configuration.routes'
-                    )
-                    .then(
-                        m =>
-                            m.CustomerFileConfigurationRoutes
-                    )
+                        redirectTo:'/registration-management/registration-setup/customer-file-configuration'
+                    }
+                ]
             },
-
         ]
 
     }

@@ -1,0 +1,38 @@
+@import '../../../../../../shared/styles/app-list-page.css';
+
+.uoh-note
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    color: #475569;
+    font-size: 13px;
+}
+
+.uoh-note i
+{
+    color: #1e3a8a;
+}
+
+.uoh-note a
+{
+    color: #1e3a8a;
+    font-weight: 600;
+    text-decoration: underline;
+}
+
+.uoh-count
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    color: #334155;
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.uoh-count i
+{
+    color: #1e3a8a;
+}

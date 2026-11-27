@@ -83,6 +83,10 @@ public class BikeModels
 
     public string Remarks { get; set; } = string.Empty;
 
+    // HS code printed on our Mushak 6.3 (2026-11-23); "" = the
+    // brand's HS code
+    public string HsCode { get; set; } = string.Empty;
+
     public bool Status { get; set; }
 
 

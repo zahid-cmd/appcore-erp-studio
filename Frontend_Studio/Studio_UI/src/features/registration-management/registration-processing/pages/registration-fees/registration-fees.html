@@ -1,0 +1,662 @@
+<div class="app-list-page">
+
+    @if (mode === 'list')
+    {
+        <!-- =====================================================
+             THE ENTRIES : a tab for each type
+        ====================================================== -->
+
+        <app-page-header
+            [title]="title"
+            [subtitle]="subtitle"
+            [icon]="icon">
+
+            <div pageHeaderCenter>
+
+                <app-search-box
+                    [value]="searchText"
+                    placeholder="Search customer, invoice, chassis, voucher..."
+                    (valueChange)="onSearch($event)">
+                </app-search-box>
+
+            </div>
+
+            <div pageHeaderRight>
+
+                <app-command-center
+                    [command1Text]="'Add ' + selectedTab"
+                    command1Icon="fas fa-plus"
+                    command1Permission="add"
+                    (command1Click)="add()"
+                    command2Text="Refresh"
+                    command2Icon="fas fa-rotate-right"
+                    (command2Click)="loadList()">
+                </app-command-center>
+
+            </div>
+
+        </app-page-header>
+
+        <app-page-toolbar>
+
+            <app-control-tabs
+                pageToolbarLeft
+                [tabs]="tabs"
+                [selectedTab]="selectedTab"
+                (selectedTabChange)="onTab($event)">
+            </app-control-tabs>
+
+            <div
+                pageToolbarRight
+                class="hp-tools">
+
+                @if (hasStatusFilter)
+                {
+                    <app-search-dropdown
+                        placeholder="All Status"
+                        [items]="statusItems"
+                        labelField="label"
+                        valueField="value"
+                        [value]="statusFilter"
+                        (valueChange)="onStatusFilter($event)">
+                    </app-search-dropdown>
+                }
+
+            </div>
+
+        </app-page-toolbar>
+
+        <app-page-canvas
+            [config]="listConfig">
+
+            <div canvasBody>
+
+                <app-list-table
+                    [columns]="columns"
+                    [rows]="rows"
+                    [serialOffset]="(currentPage - 1) * pageSize"
+                    [loading]="loading"
+                    [error]="loadFailed"
+                    [actions]="actions"
+                    [rowActions]="rowActions"
+                    (rowAction)="onRowAction($event)"
+                    (sortChange)="onSort($event)">
+                </app-list-table>
+
+            </div>
+
+            <app-pagination
+                canvasFooter
+                [totalRecords]="totalRecords"
+                [currentPage]="currentPage"
+                [pageSize]="pageSize"
+                (pageChange)="onPageChange($event)"
+                (pageSizeChange)="onPageSizeChange($event)">
+            </app-pagination>
+
+        </app-page-canvas>
+
+        <div class="pay-summary">
+
+            @for (item of summaryItems; track item.label)
+            {
+                <span class="pay-summary-item">
+                    <span class="pay-summary-label">{{ item.label }}</span>
+                    <b class="pay-summary-value">{{ item.value }}</b>
+                </span>
+            }
+
+            <span class="pay-summary-note">{{ typeNote }}</span>
+
+        </div>
+
+        <!-- =====================================================
+             CANCEL AN ENTRY (pop-up) : the reason
+        ====================================================== -->
+
+        @if (cancelRow)
+        {
+            <div class="hp-modal-backdrop">
+
+                <div
+                    class="hp-modal rgf-small"
+                    role="dialog"
+                    aria-modal="true">
+
+                    <header class="hp-modal-head">
+
+                        <span class="hp-modal-icon"><i class="fas fa-ban"></i></span>
+
+                        <span class="hp-modal-title">
+                            <b>{{ cancelTitle }}</b>
+                            <small>{{ cancelNote }}</small>
+                        </span>
+
+                        <button
+                            type="button"
+                            class="hp-x"
+                            title="Close"
+                            (click)="keepEntry()">
+                            <i class="fas fa-xmark"></i>
+                        </button>
+
+                    </header>
+
+                    <div class="hp-modal-body">
+
+                        <app-textbox
+                            label="Reason"
+                            [placeholder]="cancelKind === 'registration' ? 'Why the registration is cancelled' : 'Why the entry is cancelled'"
+                            [value]="cancelReason"
+                            [maxLength]="300"
+                            (valueChange)="onCancelReason($event)"
+                            (enterPressed)="confirmCancel()"
+                            [required]="true">
+                        </app-textbox>
+
+                    </div>
+
+                    <footer class="hp-modal-foot">
+
+                        <span class="hp-note">{{ cancelKind === 'registration'
+                            ? 'Not taken back. Refund or forfeit the balance next.'
+                            : 'The entry stays in the list, marked Cancelled.' }}</span>
+
+                        <button
+                            type="button"
+                            class="hp-btn"
+                            (click)="keepEntry()">Keep it</button>
+
+                        <button
+                            type="button"
+                            class="hp-add hp-danger"
+                            [disabled]="isSaving"
+                            (click)="confirmCancel()">{{ cancelKind === 'registration' ? 'Cancel Registration' : 'Cancel the entry' }}</button>
+
+                    </footer>
+
+                </div>
+
+            </div>
+        }
+    }
+    @else
+    {
+        <!-- =====================================================
+             ADD : an entry of the tab's type
+        ====================================================== -->
+
+        <app-page-header
+            [title]="'Registration Fees : ' + selectedTab"
+            [subtitle]="subtitle"
+            [icon]="icon">
+
+            <div pageHeaderRight>
+
+                <app-command-center
+                    [command1Text]="saveText"
+                    command1Icon="fas fa-floppy-disk"
+                    command1Permission="add"
+                    (command1Click)="onSave()"
+                    command2Text="Back"
+                    command2Icon="fas fa-arrow-left"
+                    command2Title="Back to the list"
+                    (command2Click)="goToList()">
+                </app-command-center>
+
+            </div>
+
+        </app-page-header>
+
+        <app-page-toolbar>
+
+            <span
+                pageToolbarLeft
+                class="hp-note">{{ typeNote }}</span>
+
+        </app-page-toolbar>
+
+        <app-page-canvas
+            [config]="formConfig">
+
+            <div
+                canvasBody
+                class="hp-split appcore-scrollbar"
+                [class.rgf-wide]="true">
+
+                <!-- ============ left : the entry ============ -->
+
+                <!-- every tab : the Registration pop-up of the Sales
+                     Invoice. A new registration : all open. One that was
+                     partly paid : what was settled then, read only; only
+                     the amount received now is typed. -->
+                <section class="pf-card rgf-card">
+
+                    <header class="pf-card-head">
+                        <i class="fas fa-id-card"></i>
+                        <span>Registration</span>
+                    </header>
+
+                    <app-search-dropdown
+                        label="Customer / Invoice / Chassis"
+                        [placeholder]="pickPlaceholder"
+                        [items]="pickItems"
+                        labelField="label"
+                        valueField="value"
+                        [value]="pickId"
+                        (valueChange)="onPick($event)"
+                        [required]="true">
+                    </app-search-dropdown>
+
+                    <!-- every field always shows : open or locked by what is
+                         picked (owner 2026-11-23). Rows of two columns. -->
+
+                    <!-- the registration type, the date -->
+                    <div class="rgf-row">
+
+                        @if (picked && !isNew)
+                        {
+                            <app-textbox
+                                label="Registration Type"
+                                [value]="picked.RegistrationTypeName"
+                                [disabled]="true">
+                            </app-textbox>
+                        }
+                        @else
+                        {
+                            <app-search-dropdown
+                                label="Registration Type"
+                                [placeholder]="!isNew ? 'Pick the customer first' : typeItems.length === 0 ? 'No type has a current fee' : 'Choose the registration type'"
+                                [items]="typeItems"
+                                labelField="label"
+                                valueField="value"
+                                [value]="regTypeId"
+                                [disabled]="!isNew"
+                                (valueChange)="onRegType($event)"
+                                [required]="true">
+                            </app-search-dropdown>
+                        }
+
+                        <app-datepicker
+                            label="Date"
+                            [required]="true"
+                            [value]="$any(asDate(entryDate))"
+                            (valueChange)="onDate($event)">
+                        </app-datepicker>
+
+                    </div>
+
+                    <!-- side by side, one height : the Partial Payment switch
+                         and the minimum .. maximum bar; a note under each -->
+                    <div class="rgf-top">
+
+                        <button
+                            type="button"
+                            class="rgf-partial-btn"
+                            [class.is-on]="!!picked && partialShown"
+                            [disabled]="!isNew || !regType"
+                            [title]="isNew ? 'Receive a part of the registration fees now; the rest is collected later' : picked ? 'Partly paid before' : 'Pick the customer first'"
+                            (click)="togglePartial()">
+                            <span class="rgf-partial-text">
+                                <b>Partial Payment</b>
+                                <small>{{ picked && partialShown ? 'On : the fees are received in parts' : 'Off : the fees are received in full' }}</small>
+                            </span>
+                            <span class="rgf-switch" aria-hidden="true"><i></i></span>
+                        </button>
+
+                        <div class="rgf-bar">
+
+                            @if (barType; as type)
+                            {
+                                <div class="rgf-bar-ends">
+                                    <span>Minimum <b>{{ money(type.Minimum) }}</b></span>
+                                    <span>Maximum <b>{{ money(type.Maximum) }}</b></span>
+                                </div>
+
+                                <input
+                                    type="range"
+                                    class="rgf-range"
+                                    [min]="type.Minimum"
+                                    [max]="type.Maximum"
+                                    step="1"
+                                    [disabled]="!isNew"
+                                    [value]="feesShown || type.Maximum"
+                                    [style.--rgf-fill]="barPercent + '%'"
+                                    (input)="onRegSlide($event)">
+                            }
+                            @else
+                            {
+                                <div class="rgf-bar-ends">
+                                    <span>Minimum <b>-</b></span>
+                                    <span>Maximum <b>-</b></span>
+                                </div>
+
+                                <input
+                                    type="range"
+                                    class="rgf-range"
+                                    min="0"
+                                    max="1"
+                                    value="0"
+                                    disabled>
+                            }
+
+                        </div>
+
+                        <div class="rgf-hint"><i class="fas fa-circle-info"></i> Partial payment : a part of the fees is received now, the due is collected here later.</div>
+
+                        <div class="rgf-hint">
+                            @if (powerHint && isNew)
+                            {
+                                <i class="fas fa-bolt"></i> {{ powerHint }}
+                            }
+                        </div>
+
+                    </div>
+
+                    <!-- the registration fees, received now -->
+                    <div class="rgf-row">
+
+                        <app-textbox
+                            label="Registration Fees (Tk)"
+                            placeholder="Amount"
+                            [value]="isNew ? regFeesText : picked ? money(picked.Amount) : ''"
+                            [disabled]="!isNew || !regType"
+                            inputMode="decimal"
+                            [maxLength]="15"
+                            (valueChange)="onRegFees($event)"
+                            [required]="true">
+                        </app-textbox>
+
+                        <app-textbox
+                            [label]="nowLabel"
+                            placeholder="0.00"
+                            [value]="hasMoney ? amountText : picked ? money(picked.Held) : ''"
+                            [disabled]="!hasMoney || !picked || (isNew && (!partialOn || !regType))"
+                            inputMode="decimal"
+                            [maxLength]="15"
+                            (valueChange)="onAmount($event)"
+                            [required]="true">
+                        </app-textbox>
+
+                    </div>
+
+                    <!-- received before, the remarks -->
+                    <div class="rgf-row">
+
+                        <app-textbox
+                            label="Received Before (Tk)"
+                            [value]="picked && !isNew ? money(picked.Collected) : '0.00'"
+                            [disabled]="true">
+                        </app-textbox>
+
+                        <app-textbox
+                            [label]="remarksLabel"
+                            [placeholder]="remarksRequired ? 'At least 5 characters' : 'Optional'"
+                            [value]="remarks"
+                            [maxLength]="500"
+                            (valueChange)="onRemarks($event)"
+                            [required]="remarksRequired">
+                        </app-textbox>
+
+                    </div>
+
+                    <!-- the result, at the bottom of the section -->
+                    <div class="rgf-sum">
+
+                        <div class="rgf-sum-box">
+                            <span><i class="fas fa-hand-holding-dollar"></i> {{ nowBoxLabel }}</span>
+                            <b>Tk {{ money(hasMoney ? amount : (picked?.Held ?? 0)) }}</b>
+                        </div>
+
+                        <div class="rgf-sum-box rgf-sum-due">
+                            <span><i class="fas fa-hourglass-half"></i> {{ afterLabel }}</span>
+                            <b>Tk {{ money(dueAfter) }}</b>
+                        </div>
+
+                    </div>
+
+                </section>
+
+                <!-- ============ right : the money ============ -->
+
+                <section class="pf-card rgf-card">
+
+                    @if (hasDesk)
+                    {
+                        <header class="pf-card-head">
+                            <i class="fas fa-money-bill-wave"></i>
+                            <span>{{ selectedTab === 'Collection' ? 'Received By' : 'Paid By' }}</span>
+                        </header>
+
+                        <div class="hp-mode">
+
+                            <app-dropdown
+                                label="Mode"
+                                [items]="modeItems"
+                                [value]="deskMode"
+                                (valueChange)="onDeskMode($event)">
+                            </app-dropdown>
+
+                            <app-search-dropdown
+                                [label]="selectedTab === 'Collection' ? 'Received In' : 'Paid From'"
+                                placeholder="Select account"
+                                [items]="ledgerItems"
+                                labelField="label"
+                                valueField="value"
+                                [value]="deskLedgerCode"
+                                (valueChange)="onDeskLedger($event)">
+                            </app-search-dropdown>
+
+                            <app-textbox
+                                label="Amount (Tk)"
+                                placeholder="0.00"
+                                [value]="deskAmountText"
+                                inputMode="decimal"
+                                [maxLength]="15"
+                                (valueChange)="onDeskAmount($event)">
+                            </app-textbox>
+
+                            <button
+                                type="button"
+                                class="hp-add"
+                                [disabled]="deskRemaining <= 0"
+                                (click)="addDeskRow()">
+                                <i class="fas fa-plus"></i>
+                                Add
+                            </button>
+
+                        </div>
+
+                        @if (deskRows.length === 0)
+                        {
+                            <div class="pfx-empty">Type the amount on the left, then add how the money moves : cash, bank or MFS. Several modes can share one entry.</div>
+                        }
+                        @else
+                        {
+                            <table class="pfx-table">
+
+                                <thead>
+                                    <tr>
+                                        <th class="pfx-no">#</th>
+                                        <th>Mode</th>
+                                        <th>Account</th>
+                                        <th class="pfx-num">Amount</th>
+                                        <th>Details</th>
+                                        <th class="pfx-no"></th>
+                                    </tr>
+                                </thead>
+
+                                <tbody>
+
+                                    @for (row of deskRows; track $index; let i = $index)
+                                    {
+                                        <tr>
+
+                                            <td class="pfx-no">{{ i + 1 }}</td>
+
+                                            <td>{{ row.Mode }}</td>
+
+                                            <td>{{ row.LedgerName }}</td>
+
+                                            <td class="pfx-num">{{ money(row.Amount) }}</td>
+
+                                            <td>
+
+                                                <span
+                                                    class="hp-state"
+                                                    [class.hp-ok]="rowState(row) === 'Ready' || rowState(row) === 'Verified'">{{ rowState(row) }}</span>
+
+                                                @if (needsDesk(row))
+                                                {
+                                                    <button
+                                                        type="button"
+                                                        class="hp-link hp-gap"
+                                                        (click)="openDesk()">Open the Payment Desk</button>
+                                                }
+
+                                            </td>
+
+                                            <td class="pfx-no">
+
+                                                <button
+                                                    type="button"
+                                                    class="hp-x"
+                                                    title="Remove this mode"
+                                                    (click)="removeDeskRow(i)">
+                                                    <i class="fas fa-xmark"></i>
+                                                </button>
+
+                                            </td>
+
+                                        </tr>
+                                    }
+
+                                </tbody>
+
+                                <tfoot>
+                                    <tr>
+                                        <td colspan="3">Total</td>
+                                        <td class="pfx-num">{{ money(deskTotal) }}</td>
+                                        <td colspan="2">{{ deskRemaining > 0 ? 'Left : Tk ' + money(deskRemaining) : '' }}</td>
+                                    </tr>
+                                </tfoot>
+
+                            </table>
+                        }
+                    }
+                    @else
+                    {
+                        <header class="pf-card-head">
+                            <i class="fas fa-money-bill-wave"></i>
+                            <span>Payment</span>
+                        </header>
+
+                        <div class="pfx-empty">
+                            {{ selectedTab === 'Cancellation'
+                                ? 'A cancellation moves no money : no payment mode, no voucher.'
+                                : 'A forfeiture moves no cash : a Journal Voucher is written, no payment mode.' }}
+                        </div>
+                    }
+
+                    <!-- the rules of the tab, at the bottom of the section -->
+                    <div class="rgf-rules">
+
+                        <div class="rgf-rules-head">
+                            <i class="fas fa-scale-balanced"></i>
+                            {{ selectedTab }} rules
+                        </div>
+
+                        <ul>
+                            @for (rule of rules; track rule)
+                            {
+                                <li>{{ rule }}</li>
+                            }
+                        </ul>
+
+                    </div>
+
+                </section>
+
+            </div>
+
+        </app-page-canvas>
+
+        <!-- =====================================================
+             PAYMENT DESK (pop-up) : the details of the MFS rows
+               Okay  : keeps the details
+               Close : leaves without what was changed here
+        ====================================================== -->
+
+        @if (deskOpen)
+        {
+            <div class="hp-modal-backdrop">
+
+                <div
+                    class="hp-modal"
+                    role="dialog"
+                    aria-modal="true">
+
+                    <header class="hp-modal-head">
+
+                        <span class="hp-modal-icon"><i class="fas fa-clipboard-check"></i></span>
+
+                        <span class="hp-modal-title">
+                            <b>Payment Desk</b>
+                            <small>The details of the payment rows : verify each one</small>
+                        </span>
+
+                        <span
+                            class="hp-state"
+                            [class.hp-ok]="deskAllReady">{{ deskVerified }} of {{ deskDetailCount }} verified</span>
+
+                        <button
+                            type="button"
+                            class="hp-x"
+                            title="Close"
+                            (click)="closeDesk()">
+                            <i class="fas fa-xmark"></i>
+                        </button>
+
+                    </header>
+
+                    <div class="hp-modal-body appcore-scrollbar">
+
+                        <app-payment-desk
+                            [kind]="selectedTab === 'Collection' ? 'receipt' : 'payment'"
+                            [readonly]="isSaving"
+                            [lines]="deskInput"
+                            (linesChange)="onDeskChange($event)"
+                            (validChange)="onDeskValidChange($event)">
+                        </app-payment-desk>
+
+                    </div>
+
+                    <footer class="hp-modal-foot">
+
+                        <span class="hp-note">{{ deskAllReady ? 'Every row is verified.' : 'Fill the details of each row and tick Verify Row.' }}</span>
+
+                        <button
+                            type="button"
+                            class="hp-btn"
+                            (click)="closeDesk()">Close</button>
+
+                        <button
+                            type="button"
+                            class="hp-add"
+                            (click)="okDesk()">Okay</button>
+
+                    </footer>
+
+                </div>
+
+            </div>
+        }
+    }
+
+    <app-toast></app-toast>
+
+    <app-confirm-dialog></app-confirm-dialog>
+
+    <app-progress-dialog></app-progress-dialog>
+
+</div>

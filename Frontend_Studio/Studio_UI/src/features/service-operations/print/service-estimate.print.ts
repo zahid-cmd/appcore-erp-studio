@@ -34,6 +34,14 @@ import
 }
 from '../../../shared/print/print.models';
 
+import
+{
+    DOCUMENT_TERMS_CSS,
+    documentTermsHtml,
+    loadDocumentTerms
+}
+from '../../../shared/print/document-terms';
+
 import { WsService } from '../shared/ws.service';
 
 import
@@ -201,6 +209,7 @@ ${estimate.Status === 'Rejected' && estimate.StatusNote ? `<br>Rejected : ${e(es
 </div>
 </div>
 
+${documentTermsHtml((estimate as any).printTerms)}
 <div class="sep-sign">${kit.signatures(['Customer (approved)', 'Service Advisor', 'Authorized By'])}</div>
 
 </div>
@@ -225,7 +234,15 @@ export const SERVICE_ESTIMATE_PRINT:
     {
         try
         {
-            return await firstValueFrom(injector.get(WsService).getEstimate(String(id)));
+            const estimate =
+                await firstValueFrom(injector.get(WsService).getEstimate(String(id)));
+
+            // Terms & Conditions of the estimate (its kept copy;
+            // [] = none, or the page switch is OFF)
+            (estimate as any).printTerms =
+                await loadDocumentTerms(injector, 'SVES', id);
+
+            return estimate;
         }
         catch
         {
@@ -259,7 +276,7 @@ export const SERVICE_ESTIMATE_PRINT:
             render:
                 (data: ServiceEstimate | null, kit: PrintKit) =>
                     data ? serviceEstimateHtml(data, kit) : '',
-            css:SERVICE_ESTIMATE_CSS
+            css:SERVICE_ESTIMATE_CSS + DOCUMENT_TERMS_CSS
         }
     ]
 };

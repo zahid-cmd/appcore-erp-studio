@@ -77,6 +77,10 @@ export interface EmiReimbursementSchemes
     TotalCap:
         number | null;
 
+    // The bank's interest % for the scheme's tenure (0 = not set)
+    BankInterestPercent:
+        number;
+
     Remarks:
         string;
 
@@ -124,6 +128,10 @@ export interface CreateEmiReimbursementSchemes
 
     TotalCap:
         number | null;
+
+    // The bank's interest % for the scheme's tenure (0 = not set)
+    BankInterestPercent:
+        number;
 
     Remarks:
         string;

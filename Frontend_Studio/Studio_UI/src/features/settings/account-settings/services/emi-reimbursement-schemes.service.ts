@@ -188,6 +188,9 @@ export class EmiReimbursementSchemesService
             TotalCap:
                 cap('TotalCap'),
 
+            BankInterestPercent:
+                num('BankInterestPercent'),
+
             Remarks:
                 text('Remarks'),
 

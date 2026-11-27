@@ -131,6 +131,8 @@ public abstract class SalesQuotationControllerBase
 
         dto.BookingId = null;
 
+        dto.BookingIds = null;
+
         dto.QuotationId = null;
 
         dto.RegistrationTypeId = null;
@@ -210,7 +212,12 @@ public abstract class SalesQuotationControllerBase
 
                 SalesInvoiceQuoteDto priced = await PriceAsync(body);
 
-                return Ok(await _repository.CreateAsync(PageType, body, priced, body.BranchId, userId));
+                var saved = await _repository.CreateAsync(PageType, body, priced, body.BranchId, userId);
+
+                // the quotation keeps today's Default terms
+                await this.KeepTermsAsync("SQ", PageType, saved.PublicId);
+
+                return Ok(saved);
             },
             "The quotation could not be saved.");
     }
@@ -235,7 +242,12 @@ public abstract class SalesQuotationControllerBase
 
                 SalesInvoiceQuoteDto priced = await PriceAsync(body);
 
-                return Ok(await _repository.UpdateAsync(PageType, publicId, body, priced, userId));
+                var saved = await _repository.UpdateAsync(PageType, publicId, body, priced, userId);
+
+                // a quotation without its own terms yet takes today's Default
+                await this.KeepTermsAsync("SQ", PageType, publicId);
+
+                return Ok(saved);
             },
             "The quotation could not be saved.");
     }

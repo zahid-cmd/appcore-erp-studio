@@ -1370,3 +1370,15 @@
 
     background: #fffbeb;
 }
+
+/* Voucher Information in two rows (2026-11-23) :
+   Voucher No | Date, then MFS Wallet on the full width */
+.ccc-info-grid
+{
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+:host ::ng-deep .ccc-info-grid > app-search-dropdown
+{
+    grid-column: 1 / -1;
+}

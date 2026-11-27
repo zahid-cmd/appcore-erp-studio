@@ -5,15 +5,18 @@
      Body     Product details · Contact
      Footer   copyright · Okay
      No blur behind the dialog (plain dim only).
+     Text and logo : public\assets\about\about.json. Dev mode
+     shows Edit (saved through the dev agent).
 ===================================================== -->
 
 <div
     class="about-overlay"
     *ngIf="visible"
-    (click)="closeDialog()">
+    (click)="editing ? null : closeDialog()">
 
     <div
         class="about-dialog"
+        [class.about-editing]="editing"
         role="dialog"
         aria-modal="true"
         aria-labelledby="about-title"
@@ -32,13 +35,22 @@
             <span class="hero-grid" aria-hidden="true"></span>
 
             <button
+                *ngIf="canEdit() && !editing"
+                type="button"
+                class="edit-button"
+                title="Edit the About (dev mode)"
+                (click)="startEdit()">
+                <i class="fas fa-pen"></i>
+                Edit
+            </button>
+
+            <button
                 type="button"
                 class="close-button"
                 aria-label="Close"
+                [disabled]="saving"
                 (click)="closeDialog()">
-
                 <i class="fas fa-xmark"></i>
-
             </button>
 
             <div class="hero-logo">
@@ -46,50 +58,93 @@
                 <span class="logo-ring" aria-hidden="true"></span>
 
                 <img
-                    src="assets/logo-light.png"
-                    alt="AppCore Technologies"
+                    [src]="editing ? draftLogoSrc : logoSrc"
+                    [alt]="info.developer"
                     class="about-logo">
 
             </div>
 
-            <h2
-                id="about-title"
-                class="hero-title">
+            <div
+                *ngIf="editing"
+                class="logo-tools">
 
-                AppCore ERP
+                <label class="edit-chip" [class.edit-chip-off]="saving">
+                    <i class="fas fa-image"></i>
+                    Change logo
+                    <input
+                        type="file"
+                        class="logo-input"
+                        accept=".png,.jpg,.jpeg,.webp,.svg,image/png,image/jpeg,image/webp,image/svg+xml"
+                        [disabled]="saving"
+                        (change)="onLogoPick($event)">
+                </label>
 
-            </h2>
+                <button
+                    *ngIf="hasCustomLogo"
+                    type="button"
+                    class="edit-chip"
+                    [disabled]="saving"
+                    (click)="useDefaultLogo()">
+                    <i class="fas fa-rotate-left"></i>
+                    Default logo
+                </button>
 
-            <p class="hero-tagline">
+                <span class="logo-hint">PNG, JPG, WEBP or SVG · 2 MB</span>
 
-                Enterprise Resource Planner
+            </div>
 
-            </p>
+            <ng-container *ngIf="!editing; else heroEdit">
+
+                <h2
+                    id="about-title"
+                    class="hero-title">
+                    {{ info.productName }}
+                </h2>
+
+                <p class="hero-tagline">
+                    {{ info.tagline }}
+                </p>
+
+            </ng-container>
+
+            <ng-template #heroEdit>
+
+                <input
+                    id="about-title"
+                    class="edit-input edit-title"
+                    maxlength="400"
+                    placeholder="Product name"
+                    aria-label="Product name"
+                    [value]="draft.productName"
+                    [disabled]="saving"
+                    (input)="setDraft('productName', $event)">
+
+                <input
+                    class="edit-input edit-tagline"
+                    maxlength="400"
+                    placeholder="Tagline"
+                    aria-label="Tagline"
+                    [value]="draft.tagline"
+                    [disabled]="saving"
+                    (input)="setDraft('tagline', $event)">
+
+            </ng-template>
 
             <div class="hero-chips">
 
                 <span class="chip chip-version">
-
                     <i class="fas fa-code-branch"></i>
-
                     Version {{ versionText }}
-
                 </span>
 
                 <span class="chip chip-live">
-
                     <span class="live-dot"></span>
-
                     {{ releaseText }}
-
                 </span>
 
                 <span class="chip">
-
                     <i class="fas fa-cube"></i>
-
                     Build {{ buildText }}
-
                 </span>
 
             </div>
@@ -109,18 +164,15 @@
             <section class="about-card">
 
                 <h3 class="card-title">
-
                     <i class="fas fa-layer-group"></i>
-
                     Product
-
                 </h3>
 
                 <dl class="spec-list">
 
                     <div class="spec-row">
                         <dt>Product</dt>
-                        <dd>AppCore ERP</dd>
+                        <dd>{{ editing ? draft.productName : info.productName }}</dd>
                     </div>
 
                     <div class="spec-row">
@@ -140,7 +192,16 @@
 
                     <div class="spec-row">
                         <dt>Developer</dt>
-                        <dd>AppCore Technologies Limited</dd>
+                        <dd *ngIf="!editing">{{ info.developer }}</dd>
+                        <dd *ngIf="editing">
+                            <input
+                                class="edit-input"
+                                maxlength="400"
+                                aria-label="Developer"
+                                [value]="draft.developer"
+                                [disabled]="saving"
+                                (input)="setDraft('developer', $event)">
+                        </dd>
                     </div>
 
                 </dl>
@@ -154,95 +215,101 @@
             <section class="about-card">
 
                 <h3 class="card-title">
-
                     <i class="fas fa-address-card"></i>
-
                     Contact
-
                 </h3>
 
                 <div class="contact-list">
 
                     <div class="contact-row">
-
                         <span class="contact-icon">
                             <i class="fas fa-location-dot"></i>
                         </span>
-
                         <div class="contact-text">
-
                             <span class="contact-label">Address</span>
-
-                            <span class="contact-value">
-                                Suite # 3C, Aungon Center, 2nd Floor,
-                                108 North Kalshi, New Shagufta Main Road,
-                                Mirpur DOHS, Dhaka-1216, Bangladesh
-                            </span>
-
+                            <span *ngIf="!editing" class="contact-value">{{ info.address }}</span>
+                            <textarea
+                                *ngIf="editing"
+                                class="edit-input edit-area"
+                                rows="3"
+                                maxlength="400"
+                                aria-label="Address"
+                                [value]="draft.address"
+                                [disabled]="saving"
+                                (input)="setDraft('address', $event)"></textarea>
                         </div>
-
                     </div>
 
                     <div class="contact-row">
-
                         <span class="contact-icon">
                             <i class="fas fa-phone"></i>
                         </span>
-
                         <div class="contact-text">
-
                             <span class="contact-label">Phone</span>
-
                             <a
+                                *ngIf="!editing"
                                 class="contact-value contact-link"
-                                href="tel:+8801812114911">
-                                +880-1812 114911
+                                [href]="about.phoneHref(info.phone)">
+                                {{ info.phone }}
                             </a>
-
+                            <input
+                                *ngIf="editing"
+                                class="edit-input"
+                                maxlength="400"
+                                aria-label="Phone"
+                                [value]="draft.phone"
+                                [disabled]="saving"
+                                (input)="setDraft('phone', $event)">
                         </div>
-
                     </div>
 
                     <div class="contact-row">
-
                         <span class="contact-icon">
                             <i class="fas fa-envelope"></i>
                         </span>
-
                         <div class="contact-text">
-
                             <span class="contact-label">Email</span>
-
                             <a
+                                *ngIf="!editing"
                                 class="contact-value contact-link"
-                                href="mailto:info@appcoretechnologies.com">
-                                info@appcoretechnologies.com
+                                [href]="'mailto:' + info.email">
+                                {{ info.email }}
                             </a>
-
+                            <input
+                                *ngIf="editing"
+                                class="edit-input"
+                                type="email"
+                                maxlength="400"
+                                aria-label="Email"
+                                [value]="draft.email"
+                                [disabled]="saving"
+                                (input)="setDraft('email', $event)">
                         </div>
-
                     </div>
 
                     <div class="contact-row">
-
                         <span class="contact-icon">
                             <i class="fas fa-globe"></i>
                         </span>
-
                         <div class="contact-text">
-
                             <span class="contact-label">Website</span>
-
                             <a
+                                *ngIf="!editing"
                                 class="contact-value contact-link"
-                                href="https://www.appcoretechnologies.com"
+                                [href]="about.websiteHref(info.website)"
                                 target="_blank"
                                 rel="noopener">
-                                www.appcoretechnologies.com
+                                {{ info.website }}
                             </a>
-
+                            <input
+                                *ngIf="editing"
+                                class="edit-input"
+                                maxlength="400"
+                                aria-label="Website"
+                                [value]="draft.website"
+                                [disabled]="saving"
+                                (input)="setDraft('website', $event)">
                         </div>
-
                     </div>
 
                 </div>
@@ -257,20 +324,59 @@
 
         <footer class="about-footer">
 
-            <span class="footer-copyright">
+            <ng-container *ngIf="!editing">
 
-                © 2026 AppCore Technologies Limited. All rights reserved.
+                <span class="footer-copyright">
+                    {{ info.copyright }}
+                </span>
 
-            </span>
+                <button
+                    type="button"
+                    class="ok-button"
+                    (click)="closeDialog()">
+                    Okay
+                </button>
 
-            <button
-                type="button"
-                class="ok-button"
-                (click)="closeDialog()">
+            </ng-container>
 
-                Okay
+            <ng-container *ngIf="editing">
 
-            </button>
+                <div class="edit-foot">
+
+                    <input
+                        class="edit-input"
+                        maxlength="400"
+                        placeholder="Copyright line"
+                        aria-label="Copyright line"
+                        [value]="draft.copyright"
+                        [disabled]="saving"
+                        (input)="setDraft('copyright', $event)">
+
+                    <span class="edit-note" [class.edit-bad]="!!editError">
+                        <i [class]="editError ? 'fas fa-circle-exclamation' : 'fas fa-circle-info'"></i>
+                        {{ editError || 'Saved to public\\assets\\about on this PC : it ships with the next release.' }}
+                    </span>
+
+                </div>
+
+                <button
+                    type="button"
+                    class="cancel-button"
+                    [disabled]="saving"
+                    (click)="cancelEdit()">
+                    Cancel
+                </button>
+
+                <button
+                    type="button"
+                    class="ok-button"
+                    [disabled]="saving"
+                    (click)="saveEdit()">
+                    <i [class]="saving ? 'fas fa-circle-notch fa-spin' : 'fas fa-floppy-disk'"></i>
+                    {{ saving ? 'Saving...' : 'Save' }}
+                </button>
+
+            </ng-container>
 
         </footer>
 

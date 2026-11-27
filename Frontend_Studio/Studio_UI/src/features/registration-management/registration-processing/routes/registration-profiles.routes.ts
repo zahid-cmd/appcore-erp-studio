@@ -12,9 +12,9 @@ from '@angular/router';
 //===============================================================
 // Registration Profiles Routes
 //
-// Hand-written page, NO Code Synchronization : one list page with
-// a view panel on the right, so there are no add / edit / view
-// routes.
+// Hand-written pages, NO Code Synchronization : the list, and the
+// full page view of one profile (2026-11-23). No add / edit : the
+// profiles are made by Sales Invoices - MB.
 //===============================================================
 
 export const RegistrationProfilesRoutes:
@@ -43,6 +43,24 @@ Routes =
             .then(
                 m =>
                     m.RegistrationProfilesList
+            )
+    },
+
+    {
+        path:'view/:id',
+
+        data:
+        {
+            breadcrumb:'View Registration Profile'
+        },
+
+        loadComponent:() =>
+            import(
+                '../pages/registration-profiles/view/registration-profile-view'
+            )
+            .then(
+                m =>
+                    m.RegistrationProfileView
             )
     }
 ];

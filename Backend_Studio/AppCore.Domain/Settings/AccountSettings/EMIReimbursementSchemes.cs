@@ -82,6 +82,11 @@ public class EmiReimbursementSchemes
     // Swap + EMI claim together, per sale
     public decimal? TotalCap { get; set; }
 
+    // The bank's interest % for the scheme's tenure (2026-11-22).
+    // A sale on a longer tenure : the supplier pays for this much,
+    // the customer pays the rest on top. 0 = not set.
+    public decimal BankInterestPercent { get; set; }
+
 
     //===========================================================
     // Status & Description

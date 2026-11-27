@@ -147,6 +147,9 @@ export class CustomerProfilesService
             MotherName:
                 text('MotherName'),
 
+            Gender:
+                text('Gender'),
+
             DateOfBirth:
                 text('DateOfBirth'),
 

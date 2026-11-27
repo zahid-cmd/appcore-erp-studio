@@ -11,6 +11,9 @@ using AppCore.Application.Settings.ProductSettings.BrandManagement.DTOs;
 using BrandManagementEntity =
     AppCore.Domain.Entities.Settings.ProductSettings.BrandManagement;
 
+using BrandKinds =
+    AppCore.Domain.Entities.Settings.ProductSettings.BrandKinds;
+
 using ProductCategoryEntity =
     AppCore.Domain.Entities.Settings.ProductSettings.ProductCategory;
 
@@ -51,9 +54,13 @@ namespace AppCore.Infrastructure.Repositories.Settings.ProductSettings;
 //===============================================================
 // Brand Management Repository
 //
-// Code      : BRAND-nnn, always generated here (the form's code
-//             is only a preview). Deleted rows are counted, so a
-//             number is never reused.
+// Code      : per brand kind (2026-11-21), always generated here
+//             (the form's code is only a preview) :
+//               BRAND-01-nnn  motor bike brand
+//               BRAND-02-nnn  parts & accessories brand
+//             Each kind counts on its own. Deleted rows are counted,
+//             so a number is never reused. Old BRAND-nnn codes are
+//             renamed by Database\BrandManagements_CodeByKind.sql.
 // Name      : required, unique among non-deleted brands.
 // Remarks   : optional.
 // Image     : path only; the file is saved / removed by the
@@ -160,8 +167,14 @@ public class BrandManagementRepository : IBrandManagementRepository
                         Remarks =
                             x.Remarks,
 
+                        HsCode =
+                            x.HsCode,
+
                         MakerName =
                             x.MakerName,
+
+                        BrandKind =
+                            x.BrandKind,
 
                         Status =
                             x.Status,
@@ -271,6 +284,19 @@ public class BrandManagementRepository : IBrandManagementRepository
 
         IQueryable<BrandManagementDto> query =
             BrandManagementQuery();
+
+        //-------------------------------------------------------
+        // The tab : Motor Bike Brands / Parts & Accessories Brands
+        //-------------------------------------------------------
+
+        if (!string.IsNullOrWhiteSpace(request.BrandKind))
+        {
+            string kind =
+                BrandKinds.Clean(request.BrandKind);
+
+            query =
+                query.Where(x => x.BrandKind == kind);
+        }
 
         //-------------------------------------------------------
         // Search (case-insensitive "contains")
@@ -416,8 +442,15 @@ public class BrandManagementRepository : IBrandManagementRepository
     //===========================================================
 
     public async Task<string>
-        GetNextCodeAsync()
+        GetNextCodeAsync
+        (
+            string? brandKind = null
+        )
     {
+        // 01 = motor bike, 02 = parts & accessories
+        string segment =
+            KindSegment(
+                BrandKinds.Clean(brandKind));
         List<string> codes =
             await _context
                 .Set<BrandManagementEntity>()
@@ -447,15 +480,30 @@ public class BrandManagementRepository : IBrandManagementRepository
 
             if
             (
-                parts.Length == 2
-                &&
-                string.Equals(
+                parts.Length < 2
+                ||
+                !string.Equals(
                     parts[0].Trim(),
                     CodePrefix,
                     StringComparison.OrdinalIgnoreCase)
+            )
+            {
+                continue;
+            }
+
+            // BRAND-<kind>-nnn of this kind; an old BRAND-nnn code
+            // (not renamed yet) is a motor bike brand
+            bool own =
+                parts.Length == 3
+                    ? parts[1].Trim() == segment
+                    : parts.Length == 2 && segment == MotorBikeSegment;
+
+            if
+            (
+                own
                 &&
                 int.TryParse(
-                    parts[1].Trim(),
+                    parts[^1].Trim(),
                     out int number)
                 &&
                 number > highest
@@ -466,7 +514,23 @@ public class BrandManagementRepository : IBrandManagementRepository
             }
         }
 
-        return $"{CodePrefix}-{highest + 1:D3}";
+        return $"{CodePrefix}-{segment}-{highest + 1:D3}";
+    }
+
+    private const string MotorBikeSegment =
+        "01";
+
+    private const string PartsAccessoriesSegment =
+        "02";
+
+    private static string KindSegment
+    (
+        string brandKind
+    )
+    {
+        return brandKind == BrandKinds.PartsAccessories
+            ? PartsAccessoriesSegment
+            : MotorBikeSegment;
     }
 
 
@@ -475,13 +539,16 @@ public class BrandManagementRepository : IBrandManagementRepository
     //===========================================================
 
     public async Task<BrandManagementDefaultsDto>
-        GetDefaultsAsync()
+        GetDefaultsAsync
+        (
+            string? brandKind = null
+        )
     {
         BrandManagementDefaultsDto dto =
             new BrandManagementDefaultsDto
             {
                 Code =
-                    await GetNextCodeAsync(),
+                    await GetNextCodeAsync(brandKind),
 
                 OfferAdjustmentSubGroupCode =
                     OfferAdjustmentSubGroupCode,
@@ -766,17 +833,29 @@ public class BrandManagementRepository : IBrandManagementRepository
             NormalizeName(
                 dto.BrandName);
 
+        // A parts & accessories brand has no maker's name, no bike
+        // supplier and no ledgers (owner's rule 2026-11-21)
+        string brandKind =
+            BrandKinds.Clean(dto.BrandKind);
+
+        bool forBikes =
+            brandKind == BrandKinds.MotorBike;
+
         string supplierCode =
-            await CheckMotorBikesSupplierAsync(
-                dto.MotorBikesSupplierCode,
-                null);
+            forBikes
+                ? await CheckMotorBikesSupplierAsync(
+                    dto.MotorBikesSupplierCode,
+                    null)
+                : string.Empty;
 
         string makerName =
-            CleanMakerName(
-                dto.MakerName);
+            forBikes
+                ? CleanMakerName(
+                    dto.MakerName)
+                : string.Empty;
 
         string brandCode =
-            await GetNextCodeAsync();
+            await GetNextCodeAsync(brandKind);
 
         await EnsureUniqueAsync(
             brandCode,
@@ -803,8 +882,14 @@ public class BrandManagementRepository : IBrandManagementRepository
                     ??
                     string.Empty,
 
+                HsCode =
+                    AppCore.Domain.Common.HsCodes.Clean(dto.HsCode),
+
                 MakerName =
                     makerName,
+
+                BrandKind =
+                    brandKind,
 
                 Status =
                     dto.Status,
@@ -885,14 +970,22 @@ public class BrandManagementRepository : IBrandManagementRepository
             NormalizeName(
                 dto.BrandName);
 
+        // the kind of a saved brand never changes
+        bool forBikes =
+            entity.BrandKind != BrandKinds.PartsAccessories;
+
         string supplierCode =
-            await CheckMotorBikesSupplierAsync(
-                dto.MotorBikesSupplierCode,
-                entity.MotorBikesSupplierCode);
+            forBikes
+                ? await CheckMotorBikesSupplierAsync(
+                    dto.MotorBikesSupplierCode,
+                    entity.MotorBikesSupplierCode)
+                : string.Empty;
 
         string makerName =
-            CleanMakerName(
-                dto.MakerName);
+            forBikes
+                ? CleanMakerName(
+                    dto.MakerName)
+                : string.Empty;
 
         await EnsureUniqueAsync(
             entity.BrandCode,
@@ -912,6 +1005,9 @@ public class BrandManagementRepository : IBrandManagementRepository
             dto.Remarks?.Trim()
             ??
             string.Empty;
+
+        entity.HsCode =
+            AppCore.Domain.Common.HsCodes.Clean(dto.HsCode);
 
         entity.MakerName =
             makerName;
@@ -1599,6 +1695,13 @@ public class BrandManagementRepository : IBrandManagementRepository
             long userId
         )
     {
+        // Only a motor bike brand has ledgers (owner's rule
+        // 2026-11-21) : offers on bikes and EMI claims.
+        if (entity.BrandKind == BrandKinds.PartsAccessories)
+        {
+            return;
+        }
+
         (string offerCode, string offerName) =
             await EnsureOneLedgerAsync(
                 OfferAdjustmentSubGroupCode,

@@ -141,6 +141,11 @@ public class UserProfileConfiguration
                .IsRequired()
                .HasDefaultValue(true);
 
+        // Document Signing Authority (OurMushak63_Engine.sql)
+        builder.Property(x => x.IsDocumentSigningAuthority)
+               .IsRequired()
+               .HasDefaultValue(false);
+
 
         //===========================================================
         // Soft Delete

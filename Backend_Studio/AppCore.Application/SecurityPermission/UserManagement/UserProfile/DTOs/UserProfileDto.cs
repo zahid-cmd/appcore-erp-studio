@@ -165,6 +165,14 @@ public class UserProfileDto
     } = true;
 
 
+    // Document Signing Authority (Mushak 6.3 signer)
+    public bool IsDocumentSigningAuthority
+    {
+        get;
+        set;
+    }
+
+
     //===========================================================
     // Soft Delete
     //===========================================================

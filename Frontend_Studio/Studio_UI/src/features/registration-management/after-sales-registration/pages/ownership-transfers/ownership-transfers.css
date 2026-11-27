@@ -1,0 +1,573 @@
+/* Ownership Transfers (2026-11-25) : the look of the Registration
+   Fees page (list, form with the Payment Desk), the steps of the
+   Tax Token page, plus the documents checklist */
+
+@import '../../../registration-processing/pages/registration-fees/registration-fees.css';
+
+
+.ttr-tools app-search-dropdown
+{
+    min-width: 170px;
+}
+
+.ttr-mono
+{
+    font-family: ui-monospace, Consolas, monospace;
+}
+
+/* the bike on the Renew form */
+
+.ttr-facts
+{
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px 14px;
+    padding: 12px;
+    border: 1px solid #e6ebf4;
+    border-radius: 12px;
+    background: #f6f8fc;
+}
+
+.ttr-facts > div
+{
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+}
+
+.ttr-facts span
+{
+    color: #55607e;
+    font-size: 12px;
+}
+
+.ttr-facts b
+{
+    color: #17204a;
+    font-size: 13.5px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ttr-facts small
+{
+    color: #55607e;
+    font-size: 12px;
+}
+
+.ttr-late
+{
+    color: #b4232c !important;
+}
+
+/* one bike */
+
+.ttr-head-btns
+{
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+}
+
+.ttr-head-btns .hp-btn,
+.ttr-head-btns .hp-add
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.ttr-danger
+{
+    color: #a3202a !important;
+    border-color: #f2c9ce !important;
+    background: #fff5f6 !important;
+}
+
+.ttr-view
+{
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding-bottom: 12px;
+}
+
+.ttr-steps-head
+{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 12px 16px;
+    border: 1px solid #e2e8f3;
+    border-radius: 14px;
+    background: #ffffff;
+    font-size: 13px;
+    color: #334066;
+}
+
+.ttr-steps-head b
+{
+    color: #17204a;
+    font-size: 15px;
+}
+
+.ttr-grow
+{
+    flex: 1 1 auto;
+}
+
+.ttr-pill
+{
+    padding: 3px 12px;
+    border: 1px solid #d5ddfb;
+    border-radius: 999px;
+    background: #eef2ff;
+    color: #2b3f9e;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.ttr-pill-red
+{
+    border-color: #f2c9ce;
+    background: #fff5f6;
+    color: #a3202a;
+}
+
+.ttr-steps
+{
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.ttr-step
+{
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    padding: 14px;
+    border-radius: 14px;
+    border: 1px dashed #cfd7e6;
+    background: #f7f8fb;
+    min-width: 0;
+}
+
+.ttr-step b
+{
+    color: #17204a;
+    font-size: 16px;
+}
+
+.ttr-step small
+{
+    color: #55607e;
+    font-size: 12px;
+}
+
+.ttr-step .hp-add
+{
+    margin-top: 6px;
+}
+
+.ttr-step-n
+{
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: #55607e;
+}
+
+.ttr-done
+{
+    border: 1px solid #cdeedb;
+    background: #eefaf3;
+}
+
+.ttr-done .ttr-step-n
+{
+    color: #1f6b43;
+}
+
+.ttr-now
+{
+    border: 2px solid #3550c9;
+    background: #f1f5ff;
+}
+
+.ttr-now .ttr-step-n
+{
+    color: #2b3f9e;
+}
+
+.ttr-cancelled
+{
+    padding: 14px 16px;
+    border: 1px solid #f2c9ce;
+    border-radius: 14px;
+    background: #fff5f6;
+    color: #a3202a;
+    font-size: 13.5px;
+    font-weight: 600;
+}
+
+.ttr-calm
+{
+    border-color: #e2e8f3;
+    background: #ffffff;
+    color: #55607e;
+}
+
+.ttr-two
+{
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    gap: 12px;
+    align-items: start;
+}
+
+.ttr-call
+{
+    padding: 9px 12px;
+    border: 1px solid #eef2f8;
+    border-radius: 10px;
+    background: #fbfcfe;
+    color: #334066;
+    font-size: 13px;
+}
+
+.ttr-call + .ttr-call
+{
+    margin-top: 6px;
+}
+
+.ttr-call-result
+{
+    font-weight: 700;
+    color: #2b3f9e;
+}
+
+.ttr-call-notes
+{
+    margin-top: 2px;
+    color: #55607e;
+}
+
+/* dialogs */
+
+.hp-modal.ttr-modal
+{
+    width: min(860px, 96vw);
+    height: auto !important;
+    max-height: calc(100vh - 60px);
+}
+
+.ttr-modal-body
+{
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    flex: 0 1 auto !important;
+}
+
+.hp-modal.ttr-small
+{
+    width: min(640px, 94vw);
+}
+
+.ttr-step-body
+{
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.ttr-hint
+{
+    color: #55607e;
+    font-size: 12px;
+}
+
+.ttr-top
+{
+    z-index: 1200;
+}
+
+@media (max-width: 1100px)
+{
+    .ttr-steps
+    {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .ttr-two,
+    .ttr-facts
+    {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* the documents checklist */
+
+.otr-docs-head
+{
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.otr-docs-title
+{
+    color: #17204a;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.otr-docs-count
+{
+    padding: 1px 9px;
+    border: 1px solid #fed7aa;
+    border-radius: 999px;
+    background: #fff7ed;
+    color: #9a3412;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.otr-docs-count.otr-docs-ok
+{
+    border-color: #a7f3d0;
+    background: #ecfdf5;
+    color: #047857;
+}
+
+.otr-docs-note
+{
+    margin-left: auto;
+    color: #64748b;
+    font-size: 12px;
+}
+
+.otr-docs
+{
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 8px;
+}
+
+.otr-doc
+{
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    height: 36px;
+    padding: 0 10px;
+    border: 1px solid #e2e8f0;
+    border-radius: 9px;
+    background: #ffffff;
+    color: #33405f;
+    font-size: 12.5px;
+    cursor: pointer;
+    transition: border-color .15s, background .15s;
+}
+
+.otr-doc span
+{
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.otr-doc input
+{
+    flex: 0 0 auto;
+    width: 15px;
+    height: 15px;
+    margin: 0;
+    accent-color: #047857;
+}
+
+.otr-doc:hover:not(.otr-doc-locked)
+{
+    border-color: #93c5fd;
+}
+
+.otr-doc-on
+{
+    border-color: #a7f3d0;
+    background: #ecfdf5;
+    color: #065f46;
+    font-weight: 600;
+}
+
+.otr-doc-locked
+{
+    cursor: default;
+}
+
+.otr-facts
+{
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+
+/* (2026-11-26) the New form : one screen, no scrolling */
+
+.otr-grid
+{
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: start;
+    gap: 10px 14px;
+}
+
+.otr-grid > *
+{
+    display: block;
+    min-width: 0;
+}
+
+.otr-grid > .otr-span2
+{
+    grid-column: span 2;
+}
+
+.otr-grid > .otr-span3
+{
+    grid-column: span 3;
+}
+
+/* the bike picked : one line */
+
+.otr-strip
+{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 18px;
+    margin-top: -4px;
+    padding: 8px 12px;
+    border: 1px solid #dbe4f3;
+    border-radius: 10px;
+    background: #f5f8fd;
+    color: #475569;
+    font-size: 12.5px;
+}
+
+.otr-strip i
+{
+    margin-right: 4px;
+    color: #64748b;
+}
+
+.otr-strip b
+{
+    color: #17204a;
+}
+
+.otr-strip-tag
+{
+    margin-left: auto;
+    padding: 1px 9px;
+    border-radius: 999px;
+    background: #e0e7ff;
+    color: #3730a3;
+    font-size: 11.5px;
+    font-weight: 700;
+}
+
+/* the documents : a soft panel, 4 across */
+
+.otr-docs-box
+{
+    padding: 10px 12px 12px;
+    border: 1px solid #e6ebf4;
+    border-radius: 12px;
+    background: #f8fafc;
+}
+
+.otr-add .otr-docs
+{
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.otr-add .otr-doc
+{
+    height: 32px;
+}
+
+/* the totals : one slim row at the bottom */
+
+.otr-sum
+{
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 12px;
+    margin-top: 4px;
+}
+
+.otr-sum-box
+{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 16px;
+    border: 1px solid #bfdbfe;
+    border-radius: 12px;
+    background: #eff6ff;
+    color: #1e3a8a;
+}
+
+.otr-sum-box span
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: .4px;
+    text-transform: uppercase;
+}
+
+.otr-sum-box b
+{
+    font-size: 19px;
+    font-weight: 800;
+}
+
+.otr-sum-box.otr-sum-due
+{
+    border-color: #fed7aa;
+    background: #fff7ed;
+    color: #9a3412;
+}
+
+/* the rules : a little smaller, so the right side fits too */
+
+.otr-fit .rgf-rules
+{
+    padding: 12px 16px 14px;
+}
+
+.otr-fit .rgf-rules ul
+{
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.otr-fit > .pf-card.rgf-card
+{
+    gap: 12px;
+}

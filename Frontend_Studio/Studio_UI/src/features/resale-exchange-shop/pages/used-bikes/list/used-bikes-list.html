@@ -1,0 +1,397 @@
+<div class="app-list-page ub-page">
+
+    <app-page-header
+
+        title="Used Bikes"
+
+        subtitle="Registered bikes taken back from In-House EMI customers : kept apart from the regular stock"
+
+        icon="fas fa-motorcycle"
+
+        art="bike">
+
+        <div pageHeaderCenter>
+
+            <app-search-box
+
+                [value]="searchText"
+
+                placeholder="Search chassis, engine, model, customer, return no..."
+
+                (valueChange)="onSearch($event)">
+
+            </app-search-box>
+
+        </div>
+
+        <div pageHeaderRight>
+
+            <app-command-center
+
+                command1Text="Refresh"
+
+                command1Icon="fas fa-rotate-right"
+
+                (command1Click)="refresh()"
+
+                [command2Visible]="false"
+
+                [command3Visible]="false">
+
+            </app-command-center>
+
+        </div>
+
+    </app-page-header>
+
+    <app-page-toolbar>
+
+        <app-control-tabs
+
+            pageToolbarLeft
+
+            [tabs]="tabs"
+
+            [(selectedTab)]="priceFilter"
+
+            (selectedTabChange)="onTabChange($event)">
+
+        </app-control-tabs>
+
+        <span
+
+            pageToolbarRight
+
+            class="ub-list-count">
+
+            <i class="fas fa-motorcycle"></i>
+
+            {{ totalRecords }} bike{{ totalRecords === 1 ? '' : 's' }}
+
+        </span>
+
+    </app-page-toolbar>
+
+    <app-page-canvas
+
+        [config]="canvasConfig">
+
+        <div canvasBody>
+
+            <app-list-table
+
+                [columns]="columns"
+
+                emptyArt="bike"
+
+                emptyTitle="No used bikes"
+
+                emptySubtitle="A registered bike taken back on a Sales Return - MB will appear here"
+
+                [rows]="pagedRows"
+
+                [serialOffset]="(currentPage - 1) * pageSize"
+
+                [loading]="loading"
+
+                [error]="loadFailed"
+
+                [actions]="tableActions"
+
+                [rowActions]="rowActions"
+
+                (rowAction)="onRowAction($event)"
+
+                (sortChange)="onSort($event)">
+
+            </app-list-table>
+
+        </div>
+
+        <app-pagination
+
+            canvasFooter
+
+            [totalRecords]="totalRecords"
+
+            [currentPage]="currentPage"
+
+            [pageSize]="pageSize"
+
+            (pageChange)="onPageChange($event)"
+
+            (pageSizeChange)="onPageSizeChange($event)">
+
+        </app-pagination>
+
+    </app-page-canvas>
+
+    <app-summary-line
+
+        [items]="summaryItems"
+
+        noun="bikes"
+
+        art="bike"
+
+        note="Total cost = take-back value + make-ready cost; the model's MRP is not used">
+
+    </app-summary-line>
+
+    @if (editRow)
+    {
+        <div class="ub-backdrop">
+
+            <div
+
+                class="ub-modal"
+
+                role="dialog"
+
+                aria-modal="true">
+
+                <div class="ub-modal-head">
+
+                    <i class="fas fa-motorcycle"></i>
+
+                    <div>
+
+                        <strong>{{ editRow.ProductName }}</strong>
+
+                        <span>Chassis {{ editRow.ChassisNo }} · taken back from {{ editRow.CustomerName || '-' }}</span>
+
+                    </div>
+
+                    <button type="button" class="ub-x" title="Close" aria-label="Close" (click)="closeEdit()">
+
+                        <i class="fas fa-xmark"></i>
+
+                    </button>
+
+                </div>
+
+                <div class="ub-modal-body">
+
+                    <div class="ub-facts">
+
+                        <div class="ub-fact"><span>Take-back value</span><b>{{ money(editRow.TakeBackValue) }}</b></div>
+
+                        <div class="ub-fact"><span>Make-ready cost</span><b>{{ money(editCost) }}</b></div>
+
+                        <div class="ub-fact ub-fact-total"><span>Total cost</span><b>{{ money(editTotal) }}</b></div>
+
+                        <div class="ub-fact" [class.ub-fact-good]="editPrice > 0 && editProfit >= 0" [class.ub-fact-bad]="editPrice > 0 && editProfit < 0">
+
+                            <span>{{ editProfit < 0 ? 'Loss at this price' : 'Profit at this price' }}</span>
+
+                            <b>{{ editPrice > 0 ? money(editProfit < 0 ? -editProfit : editProfit) : '-' }}</b>
+
+                        </div>
+
+                    </div>
+
+                    <div class="ub-section">
+
+                        <div class="ub-section-title">
+
+                            <i class="fas fa-screwdriver-wrench"></i>
+
+                            Make-ready costs
+
+                            <small>each one is posted at once</small>
+
+                        </div>
+
+                        <div class="ub-costs">
+
+                            @if (costsLoading)
+                            {
+                                <div class="ub-costs-empty">Loading...</div>
+                            }
+                            @else if (costs.length === 0)
+                            {
+                                <div class="ub-costs-empty">No make-ready cost yet.</div>
+                            }
+                            @else
+                            {
+                                @for (cost of costs; track cost.UsedBikeCostId; let i = $index)
+                                {
+                                    <div class="ub-cost">
+
+                                        <span class="ub-cost-no">{{ i + 1 }}</span>
+
+                                        <span class="ub-cost-what">
+
+                                            <b>{{ cost.Note }}</b>
+
+                                            <small>{{ cost.CostNo }} · {{ costDate(cost.CostDate) }} · {{ cost.PaidFromLedgerName || cost.Source }}</small>
+
+                                        </span>
+
+                                        <span class="ub-cost-amount">{{ money(cost.Amount) }}</span>
+
+                                        @if (cost.Source === 'Manual')
+                                        {
+                                            <button type="button" class="ub-cost-x" title="Remove this cost (wrong entry)" aria-label="Remove this cost" [disabled]="progress.busy" (click)="removeCost(cost)">
+
+                                                <i class="fa-regular fa-trash-can"></i>
+
+                                            </button>
+                                        }
+                                        @else
+                                        {
+                                            <span class="ub-cost-x"></span>
+                                        }
+
+                                    </div>
+                                }
+                            }
+
+                        </div>
+
+                        <div class="ub-add">
+
+                            <app-textbox
+
+                                label="Amount (Tk)"
+
+                                placeholder="Whole taka"
+
+                                textCase="none"
+
+                                [maxLength]="12"
+
+                                [value]="costAmountText"
+
+                                (valueChange)="onCostAmount($event)">
+
+                            </app-textbox>
+
+                            <app-textbox
+
+                                label="Spent On"
+
+                                placeholder="Repair, parts, servicing..."
+
+                                textCase="none"
+
+                                [maxLength]="300"
+
+                                [value]="costNote"
+
+                                (valueChange)="onCostNote($event)">
+
+                            </app-textbox>
+
+                            <app-dropdown
+
+                                label="Paid From"
+
+                                placeholder="Cash / bank account"
+
+                                [items]="accounts"
+
+                                labelField="LedgerName"
+
+                                valueField="LedgerCode"
+
+                                [value]="costAccount"
+
+                                (valueChange)="onCostAccount($event)">
+
+                            </app-dropdown>
+
+                            <button type="button" class="ub-btn ub-btn-primary" [disabled]="progress.busy" (click)="addCost()">
+
+                                <i class="fas fa-plus"></i>
+
+                                Add Cost
+
+                            </button>
+
+                        </div>
+
+                    </div>
+
+                    <div class="ub-section">
+
+                        <div class="ub-section-title">
+
+                            <i class="fas fa-tag"></i>
+
+                            Resale price
+
+                            <small>kept on this bike only; the model's MRP is not changed</small>
+
+                        </div>
+
+                        <div class="ub-price">
+
+                            <app-textbox
+
+                                label="Resale Price (Tk)"
+
+                                placeholder="Asking price of this bike (whole taka)"
+
+                                textCase="none"
+
+                                [maxLength]="12"
+
+                                [value]="editPriceText"
+
+                                (valueChange)="onEditPrice($event)">
+
+                            </app-textbox>
+
+                            <button type="button" class="ub-btn ub-btn-primary" [disabled]="progress.busy" (click)="savePrice()">
+
+                                <i class="fas fa-floppy-disk"></i>
+
+                                Save Price
+
+                            </button>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+                <div class="ub-modal-foot">
+
+                    <span class="ub-note" [class.ub-bad]="!!editError">
+
+                        <i [class]="editError ? 'fas fa-circle-exclamation' : 'fas fa-circle-info'"></i>
+
+                        {{ editError || 'Total cost = take-back value + make-ready costs.' }}
+
+                    </span>
+
+                    <button type="button" class="ub-btn ub-btn-light" [disabled]="progress.busy" (click)="closeEdit()">Close</button>
+
+                </div>
+
+            </div>
+
+        </div>
+    }
+
+    <app-history-drawer
+
+        [opened]="historyOpened"
+
+        [title]="historyTitle"
+
+        [items]="historyItems"
+
+        (closed)="closeHistory()">
+
+    </app-history-drawer>
+
+    <app-toast></app-toast>
+
+    <app-confirm-dialog></app-confirm-dialog>
+
+    <app-progress-dialog></app-progress-dialog>
+
+</div>

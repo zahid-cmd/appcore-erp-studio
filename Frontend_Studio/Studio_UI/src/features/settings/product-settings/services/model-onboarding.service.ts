@@ -92,7 +92,9 @@ export class ModelOnboardingService
                                     c =>
                                     ({
                                         ColorManagementId: Number(pick(c, 'ColorManagementId') ?? 0),
-                                        ColorName: String(pick(c, 'ColorName') ?? '')
+                                        ColorName: String(pick(c, 'ColorName') ?? ''),
+                                        FirstColorName: String(pick(c, 'FirstColorName') ?? ''),
+                                        SecondColorName: String(pick(c, 'SecondColorName') ?? '')
                                     })
                                 ),
 

@@ -1054,6 +1054,22 @@ public class ProductCategoryRepository :
                 $"Brand '{brand.BrandName}' is inactive.");
         }
 
+        // A Parts & Accessories brand is never used for motor bikes
+        // (owner's rule 2026-11-21, Brand Management tabs)
+        if
+        (
+            brand.BrandKind == AppCore.Domain.Entities.Settings.ProductSettings.BrandKinds.PartsAccessories
+            &&
+            string.Equals(
+                type,
+                "Motor Bikes",
+                StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            throw new InvalidOperationException(
+                $"Brand '{brand.BrandName}' is a Parts & Accessories brand. Pick a Motor Bike brand for a Motor Bikes category.");
+        }
+
         // Accessories : typed name (required, same length rule)
         if
         (

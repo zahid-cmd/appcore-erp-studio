@@ -87,6 +87,10 @@
                 [loading]="loading"
                 [error]="loadFailed"
                 [actions]="{ view:true, edit:false, delete:false }"
+                [rowActions]="rowActions"
+                (rowAction)="onRowAction($event)"
+
+                (cellClick)="onCellClick($event)"
                 (view)="openView($event)"
                 (sortChange)="onSort($event)">
 
@@ -106,120 +110,198 @@
 
     </app-page-canvas>
 
+
     <!-- =====================================================
-         VIEW (right panel)
+         SUMMARY LINE (same full-height layout as other lists)
     ====================================================== -->
 
-    @if (viewRow)
+    <app-summary-line
+
+        [items]="summaryItems"
+
+        noun="profile"
+
+        art="bike"
+
+        note="Amount leaves out cancelled profiles">
+
+    </app-summary-line>
+
+    <!-- =====================================================
+         REGISTRATION COMPLETED (small pop-up, from the row button)
+    ====================================================== -->
+
+    @if (doneRow)
     {
-        <div
-            class="rp-backdrop"
-            (click)="closeView()">
-        </div>
+        <div class="rp-done-back">
 
-        <aside class="rp-panel">
+            <div
+                class="rp-done"
+                role="dialog"
+                aria-modal="true">
 
-            <div class="rp-panel-head">
+                <header class="rp-done-head">
+                    <span class="rp-done-icon"><i class="fas fa-circle-check"></i></span>
+                    <span class="rp-done-title">
+                        <b>Registration Completed</b>
+                        <small>{{ doneRow.ProfileNo }} · {{ doneRow.CustomerName }}</small>
+                    </span>
+                    <button
+                        type="button"
+                        class="rp-x"
+                        title="Close"
+                        (click)="closeDone()">
+                        <i class="fas fa-xmark"></i>
+                    </button>
+                </header>
 
-                <span class="rp-panel-icon"><i class="fa-solid fa-folder-tree"></i></span>
+                <div class="rp-done-body">
 
-                <div class="rp-panel-title">
-                    <strong>{{ viewRow.ProfileNo }}</strong>
-                    <span>{{ dateText(viewRow.ProfileDate) }} · {{ viewRow.BranchName }}</span>
+                    <app-textbox
+                        label="Registration No"
+                        placeholder="The number BRTA gave"
+                        [value]="doneNo"
+                        [maxLength]="60"
+                        (valueChange)="onDoneNo($event)"
+                        [required]="true">
+                    </app-textbox>
+
+                    <app-datepicker
+                        label="Registration Date"
+                        [required]="true"
+                        [value]="$any(asDate(doneDate))"
+                        (valueChange)="onDoneDate($event)">
+                    </app-datepicker>
+
                 </div>
 
-                <span
-                    class="rp-pill"
-                    [class.rp-pill-off]="viewRow.Status === 'Cancelled'"
-                    [class.rp-pill-late]="viewRow.Overdue">
-                    {{ viewRow.StatusText }}
-                </span>
-
-                <button
-                    type="button"
-                    class="rp-x"
-                    title="Close"
-                    (click)="closeView()">
-                    <i class="fas fa-xmark"></i>
-                </button>
-
-            </div>
-
-            <div class="rp-panel-body appcore-scrollbar">
-
-                <section class="rp-sec">
-                    <h4>Customer</h4>
-                    <div class="rp-grid">
-                        <div><span>Name</span><b>{{ viewRow.CustomerName || '-' }}</b></div>
-                        <div><span>Code</span><b>{{ viewRow.CustomerCode || '-' }}</b></div>
-                        <div><span>Phone</span><b>{{ viewRow.CustomerPhone || '-' }}</b></div>
-                        <div><span>Salesman</span><b>{{ viewRow.SalesmanName || '-' }}</b></div>
-                    </div>
-                </section>
-
-                <section class="rp-sec">
-                    <h4>Bike</h4>
-                    <div class="rp-grid">
-                        <div class="rp-wide"><span>Model</span><b>{{ viewRow.ModelName || '-' }}</b></div>
-                        <div><span>Chassis No</span><b>{{ viewRow.ChassisNo || '-' }}</b></div>
-                        <div><span>{{ viewRow.VehiclePower === 'Electric' ? 'Motor No' : 'Engine No' }}</span><b>{{ viewRow.EngineNo || '-' }}</b></div>
-                        <div><span>Colour</span><b>{{ viewRow.ColorName || '-' }}</b></div>
-                        <div><span>Power</span><b>{{ viewRow.VehiclePower || '-' }}</b></div>
-                    </div>
-                </section>
-
-                <section class="rp-sec">
-                    <h4>Sale</h4>
-                    <div class="rp-grid">
-                        <div><span>Sales Invoice</span><b>{{ viewRow.SalesInvoiceNo || '-' }}</b></div>
-                        <div><span>Invoice Date</span><b>{{ dateText(viewRow.SalesInvoiceDate) }}</b></div>
-                        <div class="rp-wide"><span>Customer File</span><b>{{ viewRow.CustomerFileNo || '-' }}</b></div>
-                    </div>
-                </section>
-
-                <section class="rp-sec">
-                    <h4>Registration</h4>
-                    <div class="rp-grid">
-                        <div class="rp-wide"><span>Type</span><b>{{ viewRow.RegistrationTypeName }}</b></div>
-                        <div><span>Validity</span><b>{{ viewRow.ValidityYears }} years</b></div>
-                        <div><span>Mode</span><b>{{ viewRow.RegistrationMode || '-' }}</b></div>
-                    </div>
-
-                    <table class="rp-money">
-                        <tbody>
-                            <tr><td>Charged to the customer</td><td>{{ money(viewRow.Amount) }}</td></tr>
-                            <tr><td>Collected</td><td [class.rp-due]="viewRow.CollectedAmount < viewRow.Amount">{{ money(viewRow.CollectedAmount) }}</td></tr>
-                            <tr class="rp-sub"><td>BRTA Registration Fees</td><td>{{ money(viewRow.BrtaFees) }}</td></tr>
-                            <tr class="rp-sub"><td>Submission Charges</td><td>{{ money(viewRow.SubmissionCharges) }}</td></tr>
-                            <tr class="rp-sub"><td>BRTA Tips</td><td>{{ money(viewRow.BrtaTips) }}</td></tr>
-                            <tr class="rp-sub"><td>Registration Commission</td><td>{{ money(viewRow.RegistrationCommission) }}</td></tr>
-                            <tr><td>Total Cost</td><td>{{ money(viewRow.TotalCost) }}</td></tr>
-                            <tr class="rp-total"><td>Surplus</td><td>{{ money(viewRow.Surplus) }}</td></tr>
-                        </tbody>
-                    </table>
-                </section>
-
-                <section class="rp-sec">
-                    <h4>Status</h4>
-                    <div class="rp-grid">
-                        <div><span>Status</span><b>{{ viewRow.StatusText }}</b></div>
-                        <div><span>Since</span><b>{{ dateText(viewRow.StatusDate) }} ({{ viewRow.DaysInStatus }} days)</b></div>
-                        @if (viewRow.CancelReason)
-                        {
-                            <div class="rp-wide"><span>Reason</span><b>{{ viewRow.CancelReason }}</b></div>
-                        }
-                    </div>
-                    <p class="rp-note">
-                        <i class="fas fa-circle-info"></i>
-                        Collection, BRTA payment and the next stages are done on the Registration pages (coming next).
-                    </p>
-                </section>
+                <footer class="rp-done-foot">
+                    <button
+                        type="button"
+                        class="rp-btn rp-btn-soft"
+                        (click)="closeDone()">Close</button>
+                    <button
+                        type="button"
+                        class="rp-btn"
+                        [disabled]="stepSaving"
+                        (click)="markCompleted()">
+                        <i class="fas fa-circle-check"></i>
+                        Save
+                    </button>
+                </footer>
 
             </div>
 
-        </aside>
+        </div>
+    }
+
+    <!-- =====================================================
+         DELIVER (small pop-up, from the row button)
+    ====================================================== -->
+
+    @if (giveRow)
+    {
+        <div class="rp-done-back">
+
+            <div
+                class="rp-done"
+                role="dialog"
+                aria-modal="true">
+
+                <header class="rp-done-head">
+                    <span class="rp-done-icon"><i class="fas fa-handshake"></i></span>
+                    <span class="rp-done-title">
+                        <b>Deliver : Registration Acknowledgement Slip</b>
+                        <small>{{ giveRow.ProfileNo }} · {{ giveRow.RegistrationNo }}</small>
+                    </span>
+                    <button
+                        type="button"
+                        class="rp-x"
+                        title="Close"
+                        (click)="closeGive()">
+                        <i class="fas fa-xmark"></i>
+                    </button>
+                </header>
+
+                <div class="rp-done-body">
+
+                    <app-datepicker
+                        label="Delivery Date"
+                        [required]="true"
+                        [value]="$any(asDate(giveDate))"
+                        (valueChange)="onGiveDate($event)">
+                    </app-datepicker>
+
+                    <div class="rp-field">
+                        <label>Received by</label>
+                        <div class="rp-seg">
+                            <button type="button" [class.on]="giveBy === 'Customer'" (click)="setGiveBy('Customer')">Customer</button>
+                            <button type="button" [class.on]="giveBy === 'Nominee'" (click)="setGiveBy('Nominee')">Nominee</button>
+                        </div>
+                    </div>
+
+                    <app-textbox
+                        label="Receiver's Name"
+                        [placeholder]="giveBy === 'Nominee' ? 'The nominee\'s name' : ''"
+                        [value]="giveName"
+                        [maxLength]="150"
+                        [readonly]="giveBy === 'Customer'"
+                        (valueChange)="onGiveName($event)"
+                        [required]="giveBy === 'Nominee'">
+                    </app-textbox>
+
+                    <app-textbox
+                        label="Receiver's Phone"
+                        [placeholder]="giveBy === 'Nominee' ? '01XXXXXXXXX' : ''"
+                        [value]="givePhone"
+                        inputMode="numeric"
+                        [maxLength]="giveBy === 'Nominee' ? 11 : 30"
+                        [readonly]="giveBy === 'Customer'"
+                        (valueChange)="onGivePhone($event)"
+                        [required]="giveBy === 'Nominee'">
+                    </app-textbox>
+
+                    <app-textbox
+                        label="Remarks"
+                        placeholder="Optional"
+                        [value]="giveRemarks"
+                        [maxLength]="300"
+                        (valueChange)="onGiveRemarks($event)">
+                    </app-textbox>
+
+                </div>
+
+                <footer class="rp-done-foot">
+                    <button
+                        type="button"
+                        class="rp-btn rp-btn-soft"
+                        (click)="closeGive()">Close</button>
+                    <button
+                        type="button"
+                        class="rp-btn"
+                        [disabled]="stepSaving"
+                        (click)="saveDelivery()">
+                        <i class="fas fa-handshake"></i>
+                        Save
+                    </button>
+                </footer>
+
+            </div>
+
+        </div>
     }
 
     <app-toast></app-toast>
+    <!-- CKD documents of the profile's chassis -->
+    <app-ckd-status-dialog
+        [open]="!!ckdRow"
+        endpoint="registration-management/registration-processing/registration-profiles/ckd"
+        [chassisNo]="ckdRow?.ChassisNo ?? ''"
+        [bikeName]="ckdRow?.ModelName ?? ''"
+        [current]="ckdRow?.CkdStatus ?? 'No'"
+        (closed)="closeCkd()"
+        (saved)="onCkdSaved($event)">
+    </app-ckd-status-dialog>
+    <app-confirm-dialog></app-confirm-dialog>
 
 </div>

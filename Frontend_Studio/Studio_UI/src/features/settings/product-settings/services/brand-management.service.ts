@@ -129,6 +129,8 @@ export class BrandManagementService
 
                                 MakerName:
                                     brandManagement.MakerName ?? brandManagement.makerName ?? '',
+                                HsCode:
+                                    brandManagement.HsCode ?? brandManagement.hsCode ?? '',
 
                                 Status:
                                     Boolean(brandManagement.Status ?? brandManagement.status ?? true),
@@ -215,12 +217,22 @@ export class BrandManagementService
     // Get Defaults
     //===========================================================
 
-    getDefaults():
+    // kind : the brand kind of the form (the code is per kind :
+    // BRAND-01-nnn motor bike, BRAND-02-nnn parts & accessories)
+    getDefaults
+    (
+        kind?:
+            string
+    ):
         Observable<BrandManagementDefaults>
     {
         return this.http
             .get<any>(
-                `${this.apiUrl}/defaults`
+                `${this.apiUrl}/defaults`,
+                {
+                    params:
+                        kind ? { kind } : {}
+                }
             )
             .pipe(
                 map(

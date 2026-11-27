@@ -56,9 +56,13 @@ public interface IBrandManagementRepository
     Task<bool> ExistsAsync(
         long id);
 
-    Task<string> GetNextCodeAsync();
+    // the code is per brand kind : BRAND-01-nnn motor bike,
+    // BRAND-02-nnn parts & accessories (2026-11-21)
+    Task<string> GetNextCodeAsync(
+        string? brandKind = null);
 
-    Task<BrandManagementDefaultsDto> GetDefaultsAsync();
+    Task<BrandManagementDefaultsDto> GetDefaultsAsync(
+        string? brandKind = null);
 
 
     //===========================================================

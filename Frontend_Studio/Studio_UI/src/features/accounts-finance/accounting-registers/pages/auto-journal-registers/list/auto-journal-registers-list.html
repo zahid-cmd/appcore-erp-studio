@@ -293,6 +293,8 @@
                         {
                             <article
                                 class="aj-j"
+                                [class.aj-j-has-sub]="hasSub($index)"
+                                [class.aj-j-sub]="isSub($index)"
                                 [class.is-reversed]="journal.IsReversed">
 
                                 <!-- Head : number line + facts line -->
@@ -300,11 +302,18 @@
 
                                     <div class="aj-j-top">
 
-                                        <span class="aj-sl">{{ $index + 1 }}</span>
+                                        <span class="aj-sl">@if (isSub($index)) { <i class="fas fa-link" title="Part of the sale above"></i> } @else { {{ serialOf($index) }} }</span>
 
                                         <b class="aj-no">{{ journal.VoucherNo }}</b>
 
                                         <span class="aj-type">{{ journal.VoucherType }}</span>
+
+                                        @if (journal.AutoFrom)
+                                        {
+                                            <span
+                                                class="aj-src"
+                                                title="Receipt Voucher made by the sale itself">{{ isSub($index) ? 'Receipt of this sale' : 'Auto receipt of ' + journal.AutoFrom }}</span>
+                                        }
 
                                         @if (showSource)
                                         {
@@ -385,7 +394,9 @@
                                         <tbody>
                                             @for (line of journal.Lines; track $index)
                                             {
-                                                <tr [class.is-cr]="isCredit(line)">
+                                                <tr
+                                                    [class.is-cr]="isCredit(line)"
+                                                    [class.aj-grp]="$index > 0 && line.GroupNo !== journal.Lines[$index - 1].GroupNo">
                                                     <td class="aj-part">
                                                         @if (isCredit(line))
                                                         {

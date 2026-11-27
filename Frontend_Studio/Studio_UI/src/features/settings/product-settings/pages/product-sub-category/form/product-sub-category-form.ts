@@ -2342,8 +2342,8 @@ model
 
         const listRoute =
         [
-            '/inventory-management',
-            'product-setup',
+            '/settings',
+            'product-settings',
             'product-sub-category',
             'list'
         ];

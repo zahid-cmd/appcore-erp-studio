@@ -310,7 +310,9 @@ internal static class DataResetGroups
                     "posreconciliations", "posreconciliationvouchers",
                     "posreconciliationvoucherlines", "posreconciliationhistory",
                     "posautosettlementruns",
-                    "emireconciliations"
+                    "emireconciliations", "emireconciliationvouchers",
+                    "emireconciliationvoucherlines", "emireconciliationhistory",
+                    "emiautosettlementruns"
                 }
             },
             new()

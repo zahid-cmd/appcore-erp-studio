@@ -1369,3 +1369,9 @@
     background: #f1f5f9;
     color: #0f172a;
 }
+
+/* Terms & Conditions button, right in the card header */
+.se-doc-terms
+{
+    margin-left: auto;
+}

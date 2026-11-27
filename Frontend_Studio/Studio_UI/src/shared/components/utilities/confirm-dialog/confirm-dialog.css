@@ -697,4 +697,45 @@
     {
         opacity:1;
     }
-}
+}
+
+/* =====================================================
+   Fit the message (2026-11-22) : the box grows with a long
+   message instead of cutting it; a very long one scrolls
+   inside the body. Short messages keep the old size.
+===================================================== */
+
+.dialog-box
+{
+    height:auto;
+
+    min-height:240px;
+
+    max-height:calc(100vh - 48px);
+}
+
+.dialog-header,
+.dialog-footer
+{
+    flex:0 0 auto;
+}
+
+.dialog-body
+{
+    flex:1 1 auto;
+
+    padding-bottom:10px;
+
+    overflow-y:auto;
+}
+
+.action-card,
+.warning-text
+{
+    flex:0 0 auto;
+}
+
+.action-message
+{
+    overflow-wrap:anywhere;
+}

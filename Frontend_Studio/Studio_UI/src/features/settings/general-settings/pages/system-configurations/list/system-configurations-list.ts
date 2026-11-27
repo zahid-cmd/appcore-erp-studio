@@ -5,6 +5,7 @@
 import
 {
     Component,
+    Input,
     OnInit,
     inject,
     ChangeDetectorRef
@@ -400,6 +401,21 @@ implements OnInit
     // Without that route data it is the all-modules page.
     //===========================================================
 
+    // Shown INSIDE another page (2026-11-23 : the System
+    // Configuration tab of Registration Control > Registration
+    // Configuration) : the module's code. The page then has no
+    // header of its own (the host page's Search, Refresh and
+    // History act on it) and fills the room the host gives it.
+    @Input()
+    embedModule =
+        '';
+
+    get embedded():
+        boolean
+    {
+        return !!this.embedModule;
+    }
+
     // '' = all modules
     lockedModuleCode =
         '';
@@ -441,6 +457,9 @@ implements OnInit
             (
                 x =>
                     (x.Code || '').toUpperCase() === this.lockedModuleCode
+                    // (EMI Management, 2026-11-26 : by its name, its
+                    // code is not the same in every database)
+                    || (x.Name || '').trim().toUpperCase() === this.lockedModuleCode
             );
 
         this.lockedModuleId =
@@ -677,7 +696,7 @@ implements OnInit
         void
     {
         this.lockedModuleCode =
-            String(this.route.snapshot.data['configurationModule'] ?? '').trim().toUpperCase();
+            String(this.embedModule || (this.route.snapshot.data['configurationModule'] ?? '')).trim().toUpperCase();
 
         this.lockedTitle =
             String(this.route.snapshot.data['configurationTitle'] ?? '').trim();
@@ -2454,6 +2473,32 @@ implements OnInit
     // Pending approvals (admin)
     //===========================================================
 
+    // Redraws the Pending view now, and once more after the
+    // browser's current turn : the answer of the server could
+    // arrive while Angular was still checking the page, and the
+    // loader then stayed on screen for ever (2026-11-26).
+    private repaintRequests():
+        void
+    {
+        this.cdr.markForCheck();
+
+        try
+        {
+            this.cdr.detectChanges();
+        }
+        catch
+        {
+            // checked again just below
+        }
+
+        setTimeout(
+            () =>
+            {
+                this.cdr.markForCheck();
+                this.cdr.detectChanges();
+            });
+    }
+
     loadRequests():
         void
     {
@@ -2466,7 +2511,7 @@ implements OnInit
         }
 
         this.requestsLoading = true;
-        this.cdr.detectChanges();
+        this.repaintRequests();
 
         this.service
             .getRequests()
@@ -2487,8 +2532,7 @@ implements OnInit
                                     x.NavigationModuleId === this.lockedModuleId)
                             : requests;
                     this.requestsLoading = false;
-                    this.cdr.markForCheck();
-                    this.cdr.detectChanges();
+                    this.repaintRequests();
                 },
 
                 error:
@@ -2505,7 +2549,7 @@ implements OnInit
                         this.errorMessage(error, 'Requests could not be loaded.')
                     );
 
-                    this.cdr.detectChanges();
+                    this.repaintRequests();
                 }
             });
     }

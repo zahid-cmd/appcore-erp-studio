@@ -34,27 +34,233 @@ Routes =
             // SUBMENU ROUTE PLACEHOLDER
 
             //===========================================================
-            // Registration Configuration
-            // Hand-written : one page with four tabs, NO Code Sync.
-            // Keep this block outside the AUTO markers.
+            // Registration Profiles and Registration Payments : moved
+            // here from Registration Processing (owner 2026-11-23). The
+            // files stay in the registration-processing folder. Menu
+            // rows : RegistrationProcessing_MoveToControl.sql.
+            // Hand-written, NO Code Sync. Keep outside the AUTO markers.
+            //===========================================================
+
+            // Registration Dashboard (owner 2026-11-25) : read only,
+            // submenu 1 of Registration Control. Hand-written, NO
+            // Code Sync.
+            {
+                path:'registration-dashboard',
+                data:
+                {
+                    breadcrumb:'Registration Dashboard'
+                },
+                loadComponent:() =>
+                    import(
+                        '../pages/registration-dashboard/registration-dashboard'
+                    )
+                    .then(
+                        m =>
+                            m.RegistrationDashboardPage
+                    )
+            },
+
+            // Document Printing (owner 2026-11-24) : the whole
+            // document set of a chassis printed with one command.
+            // Hand-written, NO Code Sync (DocumentPrinting_Engine.sql).
+            {
+                path:'document-printing',
+                data:
+                {
+                    breadcrumb:'Document Printing'
+                },
+                children:
+                [
+                    {
+                        path:'',
+                        redirectTo:'list',
+                        pathMatch:'full'
+                    },
+                    {
+                        path:'list',
+                        data:
+                        {
+                            breadcrumb:'Document Printing'
+                        },
+                        loadComponent:() =>
+                            import(
+                                '../../registration-processing/pages/document-printing/document-printing'
+                            )
+                            .then(
+                                m =>
+                                    m.DocumentPrintingPage
+                            )
+                    },
+                    {
+                        path:'**',
+                        redirectTo:'list'
+                    }
+                ]
+            },
+            {
+                path:'registration-profiles',
+
+                data:
+                {
+                    breadcrumb:'Registration Profiles'
+                },
+
+                loadChildren:() =>
+                    import(
+                        '../../registration-processing/routes/registration-profiles.routes'
+                    )
+                    .then(
+                        m =>
+                            m.RegistrationProfilesRoutes
+                    )
+            },
+
+            // Registration Fees (owner 2026-11-23) : collection,
+            // cancellation, refund, forfeiture. One page : the list
+            // and its add form.
+            {
+                path:'registration-fees',
+                data:
+                {
+                    breadcrumb:'Registration Fees'
+                },
+                children:
+                [
+                    {
+                        path:'',
+                        redirectTo:'list',
+                        pathMatch:'full'
+                    },
+                    {
+                        path:'list',
+                        data:
+                        {
+                            breadcrumb:'Registration Fees'
+                        },
+                        loadComponent:() =>
+                            import(
+                                '../../registration-processing/pages/registration-fees/registration-fees'
+                            )
+                            .then(
+                                m =>
+                                    m.RegistrationFeesPage
+                            )
+                    },
+                    // add/Collection, add/Cancellation, add/Refund,
+                    // add/Forfeiture
+                    {
+                        path:'add/:type',
+                        data:
+                        {
+                            breadcrumb:'Registration Fees'
+                        },
+                        loadComponent:() =>
+                            import(
+                                '../../registration-processing/pages/registration-fees/registration-fees'
+                            )
+                            .then(
+                                m =>
+                                    m.RegistrationFeesPage
+                            )
+                    },
+                    {
+                        path:'**',
+                        redirectTo:'list'
+                    }
+                ]
+            },
+
+            {
+                path:'registration-payments',
+
+                data:
+                {
+                    breadcrumb:'Registration Payments'
+                },
+
+                children:
+                [
+                    {
+                        path:'',
+
+                        redirectTo:'list',
+
+                        pathMatch:'full'
+                    },
+
+                    {
+                        path:'list',
+
+                        data:
+                        {
+                            breadcrumb:'Registration Payments'
+                        },
+
+                        loadComponent:() =>
+                            import(
+                                '../../registration-processing/pages/registration-payments/registration-payments'
+                            )
+                            .then(
+                                m =>
+                                    m.RegistrationPaymentsPage
+                            )
+                    },
+
+                    {
+                        path:'add',
+
+                        data:
+                        {
+                            breadcrumb:'Registration Payment'
+                        },
+
+                        loadComponent:() =>
+                            import(
+                                '../../registration-processing/pages/registration-payments/registration-payments'
+                            )
+                            .then(
+                                m =>
+                                    m.RegistrationPaymentsPage
+                            )
+                    },
+
+                    {
+                        path:'view/:id',
+
+                        data:
+                        {
+                            breadcrumb:'View Registration Payment'
+                        },
+
+                        loadComponent:() =>
+                            import(
+                                '../../registration-processing/pages/registration-payments/registration-payments'
+                            )
+                            .then(
+                                m =>
+                                    m.RegistrationPaymentsPage
+                            )
+                    }
+                ]
+            },
+
+            //===========================================================
+            // Registration Configuration : moved under Registration
+            // Setup (owner 2026-11-23). An old link comes to the new
+            // address. Keep this block outside the AUTO markers.
             //===========================================================
 
             {
                 path:'registration-configuration',
 
-                data:
-                {
-                    breadcrumb:'Registration Configuration'
-                },
+                children:
+                [
+                    {
+                        path:'**',
 
-                loadChildren:() =>
-                    import(
-                        './registration-configuration.routes'
-                    )
-                    .then(
-                        m =>
-                            m.RegistrationConfigurationRoutes
-                    )
+                        redirectTo:'/registration-management/registration-setup/registration-configuration'
+                    }
+                ]
             },
 
         ]

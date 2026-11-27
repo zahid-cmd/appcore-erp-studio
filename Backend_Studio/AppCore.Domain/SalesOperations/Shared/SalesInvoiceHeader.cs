@@ -82,12 +82,44 @@ public abstract class SalesInvoiceHeader
     public string EmiAccountCode { get; set; } = string.Empty;
     public string EmiAccountName { get; set; } = string.Empty;
 
+    // EMI type (2026-11-22; SalesInvoices_EmiType.sql) : CreditCard
+    // (In-House EMI later); '' = not an EMI sale. The EMI account
+    // above is the one of the EMI row on Checkout.
+    public string EmiType { get; set; } = string.Empty;
+
+    // In-House EMI (2026-11-24; EmiAgreements_Engine.sql) : EmiType
+    // InHouse - the EMI Plan and the instalments of the sale. The
+    // balance left on the invoice is financed : posting makes the
+    // EMI Agreement ('' / 0 = not an In-House EMI sale).
+    public string EmiPlanCode { get; set; } = string.Empty;
+
+    public int EmiMonths { get; set; }
+
+    // In-House EMI (owner 2026-11-26; EmiRegistrationIn_Engine.sql) :
+    // the registration is in the name of the Customer (it waits
+    // until the EMI is paid : the registration hold) or of the
+    // Company (it starts at once; the registration is then
+    // mandatory on the invoice). '' = not an In-House EMI sale.
+    public string EmiRegistrationIn { get; set; } = string.Empty;
+
+    // Credit sale (2026-11-23; SalesInvoices_CreditSale.sql) : the
+    // amount left on credit, chosen on the Credit Sale pop-up
+    // (0 = not a credit sale / saved before). The rest is
+    // collected on Checkout.
+    public decimal CreditAmount { get; set; }
+
     // Booking taken on the invoice (Bookings - MB / SP / AC of the
     // same type; Bookings_Engine.sql) : its advance is counted as
     // paid; Post converts the booking, Cancel re-opens it
     public long? BookingId { get; set; }
     public string BookingNo { get; set; } = string.Empty;
     public decimal BookingAdvance { get; set; }
+
+    // Several bookings on one invoice (2026-11-22;
+    // SalesInvoices_BookingIds.sql) : every booking id, comma
+    // separated ("12,15"). BookingId = the first, BookingNo = every
+    // number ("A, B"), BookingAdvance = their total.
+    public string BookingIds { get; set; } = string.Empty;
 
     // The Sales Quotation it was made from (SalesQuotations_Engine
     // .sql) : Post converts the quotation, Cancel re-opens it

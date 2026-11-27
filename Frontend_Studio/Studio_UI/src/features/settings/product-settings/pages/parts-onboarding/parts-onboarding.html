@@ -10,7 +10,7 @@
 
         icon="fas fa-screwdriver-wrench"
 
-        title="Parts & Accessories Onboarding"
+        [title]="pageTitle"
 
         subtitle="Add many products to one sub category in one go : from Excel or pasted cells">
 
@@ -119,23 +119,31 @@
 
                     <div class="pao-switch" role="group" aria-label="Product type">
 
-                        <button
-                            type="button"
-                            [class.is-on]="productType === 'SpareParts'"
-                            [attr.aria-pressed]="productType === 'SpareParts'"
-                            [disabled]="isBusy"
-                            (click)="setType('SpareParts')">
-                            Parts &amp; Lubricants
-                        </button>
+                        <!-- fixed by the address (2026-11-21) : only its own type is shown -->
 
-                        <button
-                            type="button"
-                            [class.is-on]="productType === 'Accessories'"
-                            [attr.aria-pressed]="productType === 'Accessories'"
-                            [disabled]="isBusy"
-                            (click)="setType('Accessories')">
-                            Accessories
-                        </button>
+                        @if (!typeFixed || productType === 'SpareParts')
+                        {
+                            <button
+                                type="button"
+                                [class.is-on]="productType === 'SpareParts'"
+                                [attr.aria-pressed]="productType === 'SpareParts'"
+                                [disabled]="isBusy || typeFixed"
+                                (click)="setType('SpareParts')">
+                                Parts &amp; Lubricants
+                            </button>
+                        }
+
+                        @if (!typeFixed || productType === 'Accessories')
+                        {
+                            <button
+                                type="button"
+                                [class.is-on]="productType === 'Accessories'"
+                                [attr.aria-pressed]="productType === 'Accessories'"
+                                [disabled]="isBusy || typeFixed"
+                                (click)="setType('Accessories')">
+                                Accessories
+                            </button>
+                        }
 
                     </div>
 

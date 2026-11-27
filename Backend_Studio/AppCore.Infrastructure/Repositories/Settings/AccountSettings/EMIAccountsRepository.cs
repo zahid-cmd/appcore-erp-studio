@@ -1089,10 +1089,27 @@ public class EmiAccountsRepository : IEmiAccountsRepository
         }
 
         //=======================================================
-        // TODO: When receipt vouchers / EMI reconciliation use
-        // EMI accounts, count their non-deleted rows here and
-        // throw InvalidOperationException (returned as HTTP 409).
+        // In use (2026-11-22) : an EMI account that Receipt
+        // Vouchers received money into cannot be deleted (its
+        // receipts are settled in EMI Reconciliation). Returned
+        // as HTTP 409.
         //=======================================================
+
+        int usedBy =
+            await (
+                from p in _context.Set<AppCore.Domain.Entities.AccountsFinance.VoucherManagement.ReceiptVoucherPayments>().AsNoTracking()
+                join v in _context.Set<AppCore.Domain.Entities.AccountsFinance.VoucherManagement.ReceiptVoucher>().AsNoTracking()
+                    on p.ReceiptVoucherId equals v.ReceiptVoucherId
+                where p.LedgerCode == entity.EmiAccountCode
+                      && !v.IsDeleted
+                select p.ReceiptVoucherPaymentId)
+            .CountAsync();
+
+        if (usedBy > 0)
+        {
+            throw new InvalidOperationException(
+                $"EMI Account '{entity.EmiAccountName}' cannot be deleted : {usedBy} receipt row(s) use it. Make it Inactive instead.");
+        }
 
         await using IDbContextTransaction transaction =
             await _context.Database.BeginTransactionAsync();

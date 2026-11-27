@@ -88,7 +88,9 @@ DECLARE
         'posreconciliations', 'posreconciliationvouchers',
         'posreconciliationvoucherlines', 'posreconciliationhistory',
         'posautosettlementruns',
-        'emireconciliations',
+        'emireconciliations', 'emireconciliationvouchers',
+        'emireconciliationvoucherlines', 'emireconciliationhistory',
+        'emiautosettlementruns',
         -- Accounting
         'voucherentries', 'vouchersequences',
         -- Enquiries

@@ -15,7 +15,7 @@
 //   Total, no pricing terms line)
 //   (splits across pages, header repeated, totals with the last
 //   part)
-//   Terms & Narration, notes, workflow line, signatures
+//   Detail Narration, notes, workflow line, signatures
 //
 // Reuses the voucher print styles (vd-*) for the amount bar,
 // table, narration and signatures; po-* adds the supplier
@@ -54,6 +54,14 @@ from '../purchase-order.model';
 //===============================================================
 // Data
 //===============================================================
+
+import
+{
+    DOCUMENT_TERMS_CSS,
+    documentTermsHtml
+}
+from '../../../../../shared/print/document-terms';
+
 
 export interface PurchaseOrderPrintSupplier
 {
@@ -95,6 +103,10 @@ export interface PurchaseOrderPrintData
     // read
     products?:
         PurchaseOrderProductOption[];
+
+    // Terms & Conditions of the order (its kept copy); [] = none
+    terms?:
+        string[];
 }
 
 
@@ -416,8 +428,9 @@ ${mb
   </tfoot>`}
 </table>
 ${options.internal ? stockPositionHtml(data, kit) : ''}
-<div class="vd-narration"><span>Terms &amp; Narration</span><p>${e(order.Narration || '—')}</p></div>
+<div class="vd-narration"><span>Detail Narration</span><p>${e(order.Narration || '—')}</p></div>
 ${notes}
+${options.internal ? '' : documentTermsHtml(data.terms)}
 <div class="vd-after">
 ${kit.workflow(workflow(order, kit))}
 ${kit.signatures(['Prepared By', 'Approved By', 'Authorised Signature', 'Supplier Acceptance'])}
@@ -515,7 +528,7 @@ function stockPositionHtml
 export function PURCHASE_ORDER_DOCUMENT_CSS():
     string
 {
-    return VOUCHER_DOCUMENT_CSS() + `
+    return VOUCHER_DOCUMENT_CSS() + DOCUMENT_TERMS_CSS + `
 /* Supplier : thin heading on top, one compact line of facts */
 .po-sup { margin: 0 0 3.2mm; border: 1px solid #dbe3ef; border-radius: 2mm; overflow: hidden; }
 .po-sup-head { padding: 0.9mm 3.5mm; border-bottom: 1px solid #e2e8f0; background: rgba(37, 99, 235, 0.05);
@@ -632,7 +645,7 @@ export function purchaseOrderDocumentSheet
             [{ v:purchaseOrderTitle(order).toUpperCase(), s:'bold' }],
             [],
             ...infoRows,
-            [label('Terms & Narration'), order.Narration],
+            [label('Detail Narration'), order.Narration],
             [],
             [label('SL'), label('Product'), label('Code'), label('Short Notes'), label('Qty'), label('Unit Price'), label('VAT %'), label('Amount'), label('VAT'), label('Line Total')],
             ...lines.map
@@ -677,7 +690,7 @@ export function purchaseOrderDocumentSheet
         [{ v:purchaseOrderTitle(order).toUpperCase(), s:'bold' }],
         [],
         ...infoRows,
-        [label('Terms & Narration'), order.Narration],
+        [label('Detail Narration'), order.Narration],
         [],
         [label('Invoice Price'), order.InvoicePriceBasis, null, label('Margin % (MRP invoice)'), order.InvoicePriceBasis === 'MRP' ? order.DefaultProfitPercent : ''],
         [null, null, null, label('Additional Discount'), order.AdditionalDiscountType === 'Percent' ? `${order.AdditionalDiscountValue}%` : order.AdditionalDiscountAmount],

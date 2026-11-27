@@ -18,7 +18,7 @@
 
                 [value]="searchText"
 
-                [placeholder]="searchPlaceholder"
+                [placeholder]="systemTab ? 'Search name, code or description...' : searchPlaceholder"
 
                 (valueChange)="onSearch($event)">
 
@@ -37,7 +37,7 @@
 
                 command1Permission="add"
 
-                [command1Visible]="!info.editOnly"
+                [command1Visible]="!info.editOnly && !systemTab"
 
                 [command1Title]="'Add a ' + info.noun.toLowerCase()"
 
@@ -55,7 +55,7 @@
 
                 command3Permission="restore"
 
-                [command3Visible]="!info.editOnly"
+                [command3Visible]="!info.editOnly && !systemTab"
 
                 [command3Title]="'Restore the most recently deleted record of ' + info.tabLabel"
 
@@ -76,12 +76,50 @@
 
 
     <!-- =====================================================
+         SYSTEM CONFIGURATION tab : this module's switches
+    ====================================================== -->
+
+    @if (systemTab)
+    {
+        <div class="rc-system">
+
+            <app-page-toolbar>
+
+                <app-control-tabs
+
+                    pageToolbarLeft
+
+                    [tabs]="tabs"
+
+                    [selectedTab]="openTab"
+
+                    (selectedTabChange)="onTabChange($event)">
+
+                </app-control-tabs>
+
+            </app-page-toolbar>
+
+            <system-configurations-list
+
+                class="rc-system-page"
+
+                [embedModule]="systemModule">
+
+            </system-configurations-list>
+
+        </div>
+    }
+
+
+    <!-- =====================================================
          BODY : list (toolbar + canvas) | form panel
     ====================================================== -->
 
     <div
 
         class="rc-body"
+
+        [class.rc-hidden]="systemTab"
 
         [class.rc-open]="panelOpened">
 
@@ -1073,11 +1111,15 @@
     </app-history-drawer>
 
 
-    <!-- UTILITIES -->
+    <!-- UTILITIES (the System Configuration tab brings its own
+         toast and confirm dialog) -->
 
-    <app-toast></app-toast>
+    @if (!systemTab)
+    {
+        <app-toast></app-toast>
 
-    <app-confirm-dialog></app-confirm-dialog>
+        <app-confirm-dialog></app-confirm-dialog>
+    }
 
     <app-progress-dialog></app-progress-dialog>
 

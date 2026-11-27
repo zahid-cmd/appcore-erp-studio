@@ -71,4 +71,27 @@ export const vatManagementRoutes:
 
     // AUTO-END : MNU-013-001
 
+    //===========================================================
+    // VAT Books & Returns (hand-written, 2026-11-22 : VAT Payment).
+    // NEVER run Menu Sync for this menu.
+    //===========================================================
+
+    {
+        path:'vat-books-returns',
+
+        data:
+        {
+            breadcrumb:'VAT Books & Returns'
+        },
+
+        loadChildren:() =>
+            import(
+                '../vat-books-returns/routes/vat-books-returns.routes'
+            )
+            .then(
+                m =>
+                    m.vatBooksReturnsRoutes
+            )
+    },
+
 ];

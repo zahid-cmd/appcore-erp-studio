@@ -689,3 +689,200 @@
     }
 
 }
+
+
+/* =====================================================
+   EDIT (dev mode, 2026-11-23)
+===================================================== */
+
+.edit-button {
+    position: absolute;
+    top: 16px;
+    left: 16px;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 34px;
+    padding: 0 12px;
+    border: 1px solid rgba(148, 163, 184, .45);
+    border-radius: 10px;
+    background: rgba(255, 255, 255, .85);
+    color: #1e3a8a;
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.edit-button:hover {
+    background: #ffffff;
+    border-color: #93b4f5;
+}
+
+.logo-tools {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.edit-chip {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 12px;
+    border: 1px solid #c7d7f3;
+    border-radius: 999px;
+    background: #eef4ff;
+    color: #1e3a8a;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.edit-chip-off,
+.edit-chip:disabled {
+    opacity: .55;
+    cursor: not-allowed;
+}
+
+.logo-input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.logo-hint {
+    color: var(--a-foot-text, #64748b);
+    font-size: 11.5px;
+}
+
+.edit-input {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    min-width: 0;
+    height: 34px;
+    padding: 0 10px;
+    border: 1px solid #c9d6ea;
+    border-radius: 9px;
+    background: #ffffff;
+    color: #0f172a;
+    font-family: inherit;
+    font-size: 13px;
+    text-align: left;
+}
+
+.edit-input:focus {
+    outline: 0;
+    border-color: #7ea6e8;
+    box-shadow: 0 0 0 3px rgba(91, 143, 220, .16);
+}
+
+.edit-input:disabled {
+    background: #f4f7fb;
+    color: #64748b;
+}
+
+.edit-title {
+    max-width: 420px;
+    height: 40px;
+    margin-top: 12px;
+    font-size: 20px;
+    font-weight: 800;
+    text-align: center;
+}
+
+.edit-tagline {
+    max-width: 420px;
+    margin-top: 8px;
+    text-align: center;
+    letter-spacing: .08em;
+}
+
+.edit-area {
+    height: auto;
+    padding: 8px 10px;
+    line-height: 1.45;
+    resize: vertical;
+}
+
+.spec-row dd .edit-input {
+    max-width: 210px;
+}
+
+.edit-foot {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+}
+
+.edit-note {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--a-foot-text, #64748b);
+    font-size: 11.5px;
+}
+
+.edit-bad {
+    color: #e11d48;
+}
+
+.cancel-button {
+    min-width: 96px;
+    height: 40px;
+    padding: 0 18px;
+    border: 1px solid #c9d6ea;
+    border-radius: 11px;
+    background: #ffffff;
+    color: #334155;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.cancel-button:disabled,
+.ok-button:disabled {
+    opacity: .6;
+    cursor: not-allowed;
+    transform: none;
+}
+
+.about-editing .ok-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+/* Edit mode : a wider dialog, and the Contact boxes take the whole
+   card width (the text column only fits its content otherwise) */
+
+.about-dialog.about-editing {
+    width: 860px;
+}
+
+.about-editing .contact-text {
+    flex: 1 1 auto;
+}
+
+.about-editing .edit-area {
+    min-height: 84px;
+}
+
+.about-editing .spec-row dd .edit-input {
+    max-width: 260px;
+}

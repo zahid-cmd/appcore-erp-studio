@@ -277,6 +277,42 @@ public class ReceiptVoucherConfiguration
                .IsRequired()
                .HasPrecision(18, 2);
 
+        // EMI settled at the sale (2026-11-22)
+        builder.Property(x => x.CustomerChargeAmount)
+               .IsRequired()
+               .HasPrecision(18, 2);
+
+        builder.Property(x => x.CustomerInterestAmount)
+               .IsRequired()
+               .HasPrecision(18, 2);
+
+        builder.Property(x => x.EmiSchemeCode)
+               .IsRequired()
+               .HasMaxLength(20);
+
+        builder.Property(x => x.EmiClaimChargeAmount)
+               .IsRequired()
+               .HasPrecision(18, 2);
+
+        builder.Property(x => x.EmiClaimInterestAmount)
+               .IsRequired()
+               .HasPrecision(18, 2);
+
+        builder.Property(x => x.EmiClaimLedgerCode)
+               .IsRequired()
+               .HasMaxLength(40);
+
+        builder.Property(x => x.EmiDeductionAmount)
+               .IsRequired()
+               .HasPrecision(18, 2);
+
+        builder.Property(x => x.EmiSchemeTenureMonths)
+               .IsRequired();
+
+        builder.Property(x => x.EmiSchemeInterestAmount)
+               .IsRequired()
+               .HasPrecision(18, 2);
+
         builder.Property(x => x.CheckNo)
                .IsRequired()
                .HasMaxLength(50);

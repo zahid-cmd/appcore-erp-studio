@@ -18,6 +18,7 @@ import
     VoucherLedger,
     VoucherDebitLine,
     CHARGE_RECOVERY_LEDGERS,
+    customerOnTop,
     roundMoney
 }
 from '../../../../shared/components/accounting/accounting.models';
@@ -108,9 +109,7 @@ export function customerCharges
     return (voucher.Debits ?? []).filter
     (
         line =>
-            line.ChargeBorneBy === 'Customer'
-            &&
-            (Number(line.ChargeAmount) || 0) > 0
+            customerOnTop(line) > 0
     );
 }
 
@@ -226,7 +225,7 @@ export function modeDetails
             return join([
                 line.CardName,
                 line.TenureMonths && `${line.TenureMonths} months`,
-                line.TotalCharged && `Total charged ${kit.money(line.TotalCharged)}`
+                line.TotalCharged && `Swiped on card ${kit.money(line.TotalCharged)}`
             ]);
 
         default:
@@ -346,9 +345,16 @@ export function voucherLines
         {
             LedgerName: line.LedgerName,
             LedgerCode: line.LedgerCode,
-            Details: `${line.Mode} charge${line.ChargePercent ? ` (${line.ChargePercent}%)` : ''} · paid by customer`,
+            Details:
+                line.Mode === 'EMI'
+                    ? join([
+                        'EMI charges paid by customer',
+                        (line.CustomerChargeAmount ?? 0) > 0 && `card charge ${kit.money(line.CustomerChargeAmount ?? 0)}`,
+                        (line.CustomerInterestAmount ?? 0) > 0 && `interest ${kit.money(line.CustomerInterestAmount ?? 0)}`
+                    ])
+                    : `${line.Mode} charge${line.ChargePercent ? ` (${line.ChargePercent}%)` : ''} · paid by customer`,
             Notes: 'Charge',
-            Debit: roundMoney(line.ChargeAmount),
+            Debit: customerOnTop(line),
             Credit: 0,
             System: true
         });
@@ -382,7 +388,7 @@ export function voucherLines
         byMode.set(
             line.Mode,
             roundMoney(
-                (byMode.get(line.Mode) ?? 0) + (Number(line.ChargeAmount) || 0)
+                (byMode.get(line.Mode) ?? 0) + customerOnTop(line)
             )
         );
     }
@@ -413,6 +419,9 @@ export function voucherLines
             System: true
         });
     }
+
+    // (EMI : the bank's deduction and the scheme's claim are posted
+    // by the Sales Invoice's journal, not by the receipt)
 
     return result;
 }

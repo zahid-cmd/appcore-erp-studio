@@ -188,11 +188,30 @@ export interface VoucherDebitLine
     // MFS : Transaction ID; POS : card number, last four digits
     TransactionRef: string;
 
-    // EMI (information only, not posted)
+    // EMI : tenure and interest of the bank. Total Charged = what
+    // is swiped on the card (amount + the customer's part)
     TenureMonths: number;
     InterestPercent: number;
     InterestAmount: number;
     TotalCharged: number;
+
+    // EMI settled at the sale (2026-11-22) : the customer's part
+    // of the card charge / of the interest (on top); the rest is
+    // the company's. The scheme, its claim and the bank's deduction
+    // are set by the server (Sales Invoice).
+    CustomerChargeAmount?: number;
+    CustomerInterestAmount?: number;
+    EmiSchemeCode?: string;
+    EmiClaimChargeAmount?: number;
+    EmiClaimInterestAmount?: number;
+    EmiClaimLedgerCode?: string;
+    EmiDeductionAmount?: number;
+
+    // The scheme is PICKED on the row (Sales Invoice) : its tenure
+    // (0 = all) and the interest of that tenure - the most that is
+    // claimed when the customer takes a longer tenure
+    EmiSchemeTenureMonths?: number;
+    EmiSchemeInterestAmount?: number;
 
     // Check (the ledger is the deposit bank)
     CheckNo: string;
@@ -268,12 +287,76 @@ export interface VoucherEntryData
 // looked up by CODE (same codes the server posts to)
 //===============================================================
 
+// What the customer pays on top of the amount of a receipt row.
+// EMI : the customer's part of the card charge and of the
+// interest; MFS / POS : the whole charge when the customer bears it
+export function customerOnTop
+(
+    row:
+        {
+            Mode?: string;
+            ChargeAmount?: number;
+            ChargeBorneBy?: string;
+            CustomerChargeAmount?: number;
+            CustomerInterestAmount?: number;
+        }
+        | null
+        | undefined
+):
+    number
+{
+    if (!row)
+    {
+        return 0;
+    }
+
+    if (row.Mode === 'EMI')
+    {
+        return Math.round(((Number(row.CustomerChargeAmount) || 0) + (Number(row.CustomerInterestAmount) || 0)) * 100) / 100;
+    }
+
+    return row.ChargeBorneBy === 'Customer'
+        ? Math.round((Number(row.ChargeAmount) || 0) * 100) / 100
+        : 0;
+}
+
+// The company's part of an EMI row's charges (card charge +
+// interest, less the customer's part)
+export function emiCompanyPart
+(
+    row:
+        {
+            ChargeAmount?: number;
+            InterestAmount?: number;
+            CustomerChargeAmount?: number;
+            CustomerInterestAmount?: number;
+        }
+        | null
+        | undefined
+):
+    number
+{
+    if (!row)
+    {
+        return 0;
+    }
+
+    return Math.round(
+        (
+            (Number(row.ChargeAmount) || 0) + (Number(row.InterestAmount) || 0)
+            - (Number(row.CustomerChargeAmount) || 0) - (Number(row.CustomerInterestAmount) || 0)
+        ) * 100) / 100;
+}
+
 export const CHARGE_RECOVERY_LEDGERS:
     Record<string, string> =
 {
-    MFS:'GLR-011-001-001-00001',
-    POS:'GLR-011-001-001-00002',
-    EMI:'GLR-011-001-001-00003'
+    MFS:'GLR-009-001-001-00001',
+    POS:'GLR-009-001-001-00002',
+    // EMI (2026-11-23) : the customer's part is credited to EMI
+    // Charges itself (the company's net cost shows there), not to
+    // EMI Charges Recovery (GLR-009-001-001-00003)
+    EMI:'GLR-004-001-001-00005'
 };
 
 // Charge expense ledgers (charge the company pays : Payment
@@ -372,7 +455,21 @@ export function debitDetailIssue
 
             if (row.TenureMonths > 120) return 'Tenure can be at most 120 months.';
 
+            if
+            (
+                (row.EmiSchemeCode ?? '')
+                &&
+                (row.EmiSchemeTenureMonths ?? 0) > row.TenureMonths
+            )
+            {
+                return `Tenure cannot be less than the scheme's ${row.EmiSchemeTenureMonths} months.`;
+            }
+
             if (row.InterestPercent < 0 || row.InterestPercent > 100) return 'Interest % must be 0 to 100.';
+
+            if ((row.CustomerInterestAmount ?? 0) < 0 || (row.CustomerInterestAmount ?? 0) > (row.InterestAmount || 0)) return 'Interest paid by the customer cannot be more than the interest.';
+
+            if ((row.CustomerChargeAmount ?? 0) < 0 || (row.CustomerChargeAmount ?? 0) > (row.ChargeAmount || 0)) return 'Charge paid by the customer cannot be more than the charge.';
 
             break;
 
@@ -463,6 +560,31 @@ export function parseMoney
         ? value
         : 0;
 }
+
+// One scheme of the EMI row's picker (Sales Invoice)
+export interface EmiSchemeOption
+{
+    SchemeCode: string;
+
+    // 0 = all tenures
+    TenureMonths: number;
+
+    // 0 = not set
+    BankInterestPercent: number;
+
+    Label: string;
+
+    // What the supplier pays back : Percent (of the company's
+    // part) / Fixed; cap null = no limit
+    SwapBasis?: string;
+    SwapValue?: number;
+    SwapCap?: number | null;
+    EmiBasis?: string;
+    EmiValue?: number;
+    EmiCap?: number | null;
+    TotalCap?: number | null;
+}
+
 
 export function emptyDebitLine
 (

@@ -1,4 +1,4 @@
-<div class="pv-app">
+<div class="pv-app" [class.pv-app-view-only]="viewOnly">
 
 
     <!-- =========================================================
@@ -90,6 +90,10 @@
             {
                 @if (choice === doc.key)
                 {
+                    <!-- (a source of separate documents only has no
+                         voucher documents to go back to : no button) -->
+                    @if (hasSharedDocuments)
+                    {
                     <button
                         type="button"
                         class="pv-btn pv-btn-separate pv-btn-separate-on"
@@ -99,6 +103,7 @@
                         <i class="fas fa-arrow-left"></i>
                         Voucher
                     </button>
+                    }
                 }
                 @else
                 {
@@ -164,20 +169,30 @@
                 <i class="fas fa-rotate-right"></i>
             </button>
 
-            <button type="button" class="pv-btn pv-btn-excel" title="Download Excel" [disabled]="!ready || !canExcel || !!busy" (click)="exportExcel()">
-                <i class="fas fa-file-excel"></i>
-                Excel
-            </button>
+            @if (viewOnly)
+            {
+                <span class="pv-view-only" title="Read only : this document cannot be printed or downloaded here">
+                    <i class="fas fa-eye"></i>
+                    View only
+                </span>
+            }
+            @else
+            {
+                <button type="button" class="pv-btn pv-btn-excel" title="Download Excel" [disabled]="!ready || !canExcel || !!busy" (click)="exportExcel()">
+                    <i class="fas fa-file-excel"></i>
+                    Excel
+                </button>
 
-            <button type="button" class="pv-btn pv-btn-pdf" title="Download PDF" [disabled]="!ready || !!busy" (click)="exportPdf()">
-                <i class="fas fa-file-pdf"></i>
-                PDF
-            </button>
+                <button type="button" class="pv-btn pv-btn-pdf" title="Download PDF" [disabled]="!ready || !!busy" (click)="exportPdf()">
+                    <i class="fas fa-file-pdf"></i>
+                    PDF
+                </button>
 
-            <button type="button" class="pv-btn pv-btn-print" title="Print" [disabled]="!ready || !!busy" (click)="print()">
-                <i class="fas fa-print"></i>
-                Print
-            </button>
+                <button type="button" class="pv-btn pv-btn-print" title="Print" [disabled]="!ready || !!busy" (click)="print()">
+                    <i class="fas fa-print"></i>
+                    Print
+                </button>
+            }
 
             <span class="pv-sep"></span>
 
@@ -412,4 +427,4 @@
 
     </div>
 
-</div>
+</div>

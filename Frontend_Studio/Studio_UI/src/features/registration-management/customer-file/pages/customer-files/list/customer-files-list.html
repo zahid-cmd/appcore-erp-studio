@@ -200,6 +200,8 @@
 
                             (rowAction)="onRowAction($event)"
 
+                            (cellClick)="onCellClick($event)"
+
                             (view)="view($event)"
 
                             (edit)="edit($event)"
@@ -1642,6 +1644,16 @@
 
     <app-toast></app-toast>
 
+    <!-- CKD documents of the file's chassis -->
+    <app-ckd-status-dialog
+        [open]="!!ckdRow"
+        endpoint="registration-management/customer-file/customer-files/ckd"
+        [chassisNo]="ckdRow?.ChassisNo ?? ''"
+        [bikeName]="ckdRow?.BikeName ?? ''"
+        [current]="ckdRow?.CkdStatus ?? 'No'"
+        (closed)="closeCkd()"
+        (saved)="onCkdSaved($event)">
+    </app-ckd-status-dialog>
     <app-confirm-dialog></app-confirm-dialog>
 
     <app-progress-dialog></app-progress-dialog>

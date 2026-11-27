@@ -155,7 +155,8 @@ export function salesReturnHtml
         [
             sum('Goods Returned (net)', r.ItemsAmount, 'si-sum si-sum-first'),
             r.RegistrationRefund > 0 ? sum('Registration Fees Refunded', r.RegistrationRefund) : '',
-            sum('Credit to the Customer', r.ReturnTotal, 'vd-total')
+            r.DeductionAmount > 0 ? sum(`Less Deduction${r.DeductionReason ? ' (' + r.DeductionReason + ')' : ''}`, -r.DeductionAmount) : '',
+            sum('Credit to the Customer', r.ReturnTotal - r.DeductionAmount, 'vd-total')
         ]
         .join('');
 
@@ -203,8 +204,8 @@ ${head}
 <div class="pv-body">
 ${customerBlock}
 <div class="vd-amount">
-  <div class="vd-amount-total"><span>Credit to the Customer</span><b>Tk ${kit.money(r.ReturnTotal)}</b></div>
-  <div class="vd-amount-words"><span>In Words</span><i>${e(kit.words(r.ReturnTotal))}</i></div>
+  <div class="vd-amount-total"><span>Credit to the Customer</span><b>Tk ${kit.money(r.ReturnTotal - r.DeductionAmount)}</b></div>
+  <div class="vd-amount-words"><span>In Words</span><i>${e(kit.words(r.ReturnTotal - r.DeductionAmount))}</i></div>
 </div>
 <table class="pv-split vd-lines si-lines">
   <colgroup><col style="width:9mm"><col><col style="width:16mm"><col style="width:22mm"><col style="width:22mm">${showDisc ? '<col style="width:20mm">' : ''}<col style="width:20mm"><col style="width:25mm"></colgroup>
