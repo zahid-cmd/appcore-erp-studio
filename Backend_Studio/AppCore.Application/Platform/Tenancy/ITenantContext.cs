@@ -54,7 +54,10 @@ public sealed record TenantInfo(
     // (module route keys, comma separated; '' = everything on)
     int? MaxUsers = null,
 
-    string DisabledModules = "")
+    string DisabledModules = "",
+
+    // (2026-11-27) modules set READ-ONLY in the Console
+    string ReadOnlyModules = "")
 {
     // Console status ReadOnly : the company can look, not change
     public bool IsReadOnly =>

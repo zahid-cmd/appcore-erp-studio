@@ -67,7 +67,7 @@ from '../../../../../shared/components/accounting/accounting.models';
 import { AuthenticationStorageService } from '../../../../../core/authentication/authentication-storage.service';
 
 // (the progress bar of the payment pages)
-import { HrProgressService } from '../../../../human-resource-manangement/services/hr-progress.service';
+import { AppProgressService as HrProgressService } from '../../../../../shared/components/utilities/progress-dialog/progress-bar.service';
 
 import
 {

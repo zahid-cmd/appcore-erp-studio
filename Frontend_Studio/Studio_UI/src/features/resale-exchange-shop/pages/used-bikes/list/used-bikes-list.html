@@ -2,11 +2,11 @@
 
     <app-page-header
 
-        title="Used Bikes"
+        [title]="pageTitle"
 
-        subtitle="Registered bikes taken back from In-House EMI customers : kept apart from the regular stock"
+        [subtitle]="pageSubtitle"
 
-        icon="fas fa-motorcycle"
+        [icon]="pageIcon"
 
         art="bike">
 
@@ -86,7 +86,7 @@
 
                 emptyTitle="No used bikes"
 
-                emptySubtitle="A registered bike taken back on a Sales Return - MB will appear here"
+                emptySubtitle="A bike taken back on a Sales Return - MB will appear here"
 
                 [rows]="pagedRows"
 
@@ -140,11 +140,15 @@
 
     @if (editRow)
     {
+        <!-- Resale Bike Cost Center (owner 2026-11-27) : the make-ready
+             costs of the bike, line by line; the price has its own
+             panel -->
+
         <div class="ub-backdrop">
 
             <div
 
-                class="ub-modal"
+                class="ub-modal ub-modal-cost"
 
                 role="dialog"
 
@@ -152,13 +156,13 @@
 
                 <div class="ub-modal-head">
 
-                    <i class="fas fa-motorcycle"></i>
+                    <i class="fas fa-screwdriver-wrench"></i>
 
                     <div>
 
-                        <strong>{{ editRow.ProductName }}</strong>
+                        <strong>Resale Bike Cost Center</strong>
 
-                        <span>Chassis {{ editRow.ChassisNo }} · taken back from {{ editRow.CustomerName || '-' }}</span>
+                        <span>{{ editRow.ProductName }} · Chassis {{ editRow.ChassisNo }} · taken back from {{ editRow.CustomerName || '-' }}</span>
 
                     </div>
 
@@ -172,21 +176,13 @@
 
                 <div class="ub-modal-body">
 
-                    <div class="ub-facts">
+                    <div class="ub-facts ub-facts-3">
 
-                        <div class="ub-fact"><span>Take-back value</span><b>{{ money(editRow.TakeBackValue) }}</b></div>
+                        <div class="ub-fact"><span>Value in</span><b>{{ money(editRow.TakeBackValue) }}</b></div>
 
                         <div class="ub-fact"><span>Make-ready cost</span><b>{{ money(editCost) }}</b></div>
 
                         <div class="ub-fact ub-fact-total"><span>Total cost</span><b>{{ money(editTotal) }}</b></div>
-
-                        <div class="ub-fact" [class.ub-fact-good]="editPrice > 0 && editProfit >= 0" [class.ub-fact-bad]="editPrice > 0 && editProfit < 0">
-
-                            <span>{{ editProfit < 0 ? 'Loss at this price' : 'Profit at this price' }}</span>
-
-                            <b>{{ editPrice > 0 ? money(editProfit < 0 ? -editProfit : editProfit) : '-' }}</b>
-
-                        </div>
 
                     </div>
 
@@ -194,58 +190,11 @@
 
                         <div class="ub-section-title">
 
-                            <i class="fas fa-screwdriver-wrench"></i>
+                            <i class="fas fa-list-check"></i>
 
                             Make-ready costs
 
-                            <small>each one is posted at once</small>
-
-                        </div>
-
-                        <div class="ub-costs">
-
-                            @if (costsLoading)
-                            {
-                                <div class="ub-costs-empty">Loading...</div>
-                            }
-                            @else if (costs.length === 0)
-                            {
-                                <div class="ub-costs-empty">No make-ready cost yet.</div>
-                            }
-                            @else
-                            {
-                                @for (cost of costs; track cost.UsedBikeCostId; let i = $index)
-                                {
-                                    <div class="ub-cost">
-
-                                        <span class="ub-cost-no">{{ i + 1 }}</span>
-
-                                        <span class="ub-cost-what">
-
-                                            <b>{{ cost.Note }}</b>
-
-                                            <small>{{ cost.CostNo }} · {{ costDate(cost.CostDate) }} · {{ cost.PaidFromLedgerName || cost.Source }}</small>
-
-                                        </span>
-
-                                        <span class="ub-cost-amount">{{ money(cost.Amount) }}</span>
-
-                                        @if (cost.Source === 'Manual')
-                                        {
-                                            <button type="button" class="ub-cost-x" title="Remove this cost (wrong entry)" aria-label="Remove this cost" [disabled]="progress.busy" (click)="removeCost(cost)">
-
-                                                <i class="fa-regular fa-trash-can"></i>
-
-                                            </button>
-                                        }
-                                        @else
-                                        {
-                                            <span class="ub-cost-x"></span>
-                                        }
-
-                                    </div>
-                                }
-                            }
+                            <small>typed after the work is done; posted at once, paid later by a payment voucher</small>
 
                         </div>
 
@@ -273,7 +222,7 @@
 
                                 placeholder="Repair, parts, servicing..."
 
-                                textCase="none"
+                                textCase="sentence"
 
                                 [maxLength]="300"
 
@@ -283,73 +232,204 @@
 
                             </app-textbox>
 
-                            <app-dropdown
-
-                                label="Paid From"
-
-                                placeholder="Cash / bank account"
-
-                                [items]="accounts"
-
-                                labelField="LedgerName"
-
-                                valueField="LedgerCode"
-
-                                [value]="costAccount"
-
-                                (valueChange)="onCostAccount($event)">
-
-                            </app-dropdown>
-
-                            <button type="button" class="ub-btn ub-btn-primary" [disabled]="progress.busy" (click)="addCost()">
-
-                                <i class="fas fa-plus"></i>
-
-                                Add Cost
-
-                            </button>
-
-                        </div>
-
-                    </div>
-
-                    <div class="ub-section">
-
-                        <div class="ub-section-title">
-
-                            <i class="fas fa-tag"></i>
-
-                            Resale price
-
-                            <small>kept on this bike only; the model's MRP is not changed</small>
-
-                        </div>
-
-                        <div class="ub-price">
-
                             <app-textbox
 
-                                label="Resale Price (Tk)"
+                                label="Short Note"
 
-                                placeholder="Asking price of this bike (whole taka)"
+                                placeholder="Optional"
 
-                                textCase="none"
+                                textCase="sentence"
 
-                                [maxLength]="12"
+                                [maxLength]="200"
 
-                                [value]="editPriceText"
+                                [value]="costRemarks"
 
-                                (valueChange)="onEditPrice($event)">
+                                (valueChange)="onCostRemarks($event)">
 
                             </app-textbox>
 
-                            <button type="button" class="ub-btn ub-btn-primary" [disabled]="progress.busy" (click)="savePrice()">
+                            <div class="ub-add-btns">
 
-                                <i class="fas fa-floppy-disk"></i>
+                                <button type="button" class="ub-btn ub-btn-primary" [disabled]="progress.busy" (click)="addCost()">
 
-                                Save Price
+                                    <i class="fas" [class.fa-plus]="!costEditing" [class.fa-check]="!!costEditing"></i>
 
-                            </button>
+                                    {{ costEditing ? 'Update Cost' : 'Add Cost' }}
+
+                                </button>
+
+                                @if (costEditing)
+                                {
+                                    <button type="button" class="ub-btn ub-btn-light" [disabled]="progress.busy" (click)="cancelCostEdit()">Cancel</button>
+                                }
+
+                            </div>
+
+                        </div>
+
+                        <div class="ub-cost ub-cost-head">
+
+                            <span>#</span>
+
+                            <span>Spent on</span>
+
+                            <span>Short note</span>
+
+                            <span class="ub-cost-amount">Amount (Tk)</span>
+
+                            <span></span>
+
+                            <span></span>
+
+                        </div>
+
+                        <div class="ub-costs appcore-scrollbar">
+
+                            @if (costsLoading)
+                            {
+                                <div class="ub-costs-empty">Loading...</div>
+                            }
+                            @else if (costs.length === 0 && pending.length === 0)
+                            {
+                                <div class="ub-costs-empty">No make-ready cost yet. Type one below, press Add Cost, then Save.</div>
+                            }
+                            @else
+                            {
+                                @for (cost of costs; track cost.UsedBikeCostId; let i = $index)
+                                {
+                                    <div class="ub-cost" [class.ub-cost-on]="costEditing?.UsedBikeCostId === cost.UsedBikeCostId">
+
+                                        <span class="ub-cost-no">{{ i + 1 }}</span>
+
+                                        <span class="ub-cost-what">
+
+                                            <b>{{ cost.Note }}</b>
+
+                                            <small>{{ cost.CostNo }} · {{ costDate(cost.CostDate) }} · {{ cost.CreatedByName || cost.Source }}</small>
+
+                                        </span>
+
+                                        <input
+
+                                            type="text"
+
+                                            class="ub-cost-note"
+
+                                            (input)="liveCapital($event)"
+
+                                            maxlength="200"
+
+                                            placeholder="Short note"
+
+                                            title="Short note of this line : saved when you leave the box"
+
+                                            [value]="cost.Remarks"
+
+                                            [disabled]="progress.busy"
+
+                                            (change)="saveRemarks(cost, $any($event.target).value)">
+
+                                        <span class="ub-cost-amount">{{ money(cost.Amount) }}</span>
+
+                                        @if (cost.Source === 'Manual')
+                                        {
+                                            <button type="button" class="ub-cost-x ub-cost-e" title="Change this cost" aria-label="Change this cost" [disabled]="progress.busy" (click)="editCostRow(cost)">
+
+                                                <i class="fas fa-pen"></i>
+
+                                            </button>
+
+                                            <button type="button" class="ub-cost-x" title="Remove this cost (wrong entry)" aria-label="Remove this cost" [disabled]="progress.busy" (click)="removeCost(cost)">
+
+                                                <i class="fa-regular fa-trash-can"></i>
+
+                                            </button>
+                                        }
+                                        @else
+                                        {
+                                            <span class="ub-cost-x"></span>
+
+                                            <span class="ub-cost-x"></span>
+                                        }
+
+                                    </div>
+                                }
+
+                                <!-- New lines : in the list only, until Save -->
+
+                                @for (line of pending; track $index; let j = $index)
+                                {
+                                    <div class="ub-cost ub-cost-new">
+
+                                        <span class="ub-cost-no">{{ costs.length + j + 1 }}</span>
+
+                                        <span class="ub-cost-what">
+
+                                            <b>{{ line.Note }}</b>
+
+                                            <small class="ub-cost-tag">Not saved yet</small>
+
+                                        </span>
+
+                                        <input
+
+                                            type="text"
+
+                                            class="ub-cost-note"
+
+                                            (input)="liveCapital($event)"
+
+                                            maxlength="200"
+
+                                            placeholder="Short note"
+
+                                            [value]="line.Remarks"
+
+                                            [disabled]="progress.busy"
+
+                                            (change)="onPendingRemarks(line, $any($event.target).value)">
+
+                                        <span class="ub-cost-amount">{{ money(line.Amount) }}</span>
+
+                                        <span class="ub-cost-x"></span>
+
+                                        <button type="button" class="ub-cost-x" title="Remove this line" aria-label="Remove this line" [disabled]="progress.busy" (click)="removePending(j)">
+
+                                            <i class="fa-regular fa-trash-can"></i>
+
+                                        </button>
+
+                                    </div>
+                                }
+                            }
+
+                        </div>
+
+                        <!-- The total : always in sight under the list (owner
+                             2026-11-27); saved and new lines together -->
+
+                        <div class="ub-cost ub-cost-total">
+
+                            <span></span>
+
+                            <span class="ub-cost-what">
+
+                                <b>Total</b>
+
+                                @if (pending.length > 0)
+                                {
+                                    <small class="ub-cost-tag">Tk {{ money(pendingTotal) }} of it not saved yet</small>
+                                }
+
+                            </span>
+
+                            <span>{{ costs.length + pending.length }} line(s)</span>
+
+                            <span class="ub-cost-amount">{{ money(editCost + pendingTotal) }}</span>
+
+                            <span></span>
+
+                            <span></span>
 
                         </div>
 
@@ -363,11 +443,114 @@
 
                         <i [class]="editError ? 'fas fa-circle-exclamation' : 'fas fa-circle-info'"></i>
 
-                        {{ editError || 'Total cost = take-back value + make-ready costs.' }}
+                        {{ editError || (pending.length > 0 ? pending.length + ' line(s), Tk ' + money(pendingTotal) + ', not saved yet : press Save.' : 'Total cost = take-back value + make-ready costs.') }}
 
                     </span>
 
                     <button type="button" class="ub-btn ub-btn-light" [disabled]="progress.busy" (click)="closeEdit()">Close</button>
+
+                    <button type="button" class="ub-btn ub-btn-primary" [disabled]="progress.busy || pending.length === 0" (click)="saveCosts()">
+
+                        <i class="fas fa-floppy-disk"></i>
+
+                        Save
+
+                    </button>
+
+                </div>
+
+            </div>
+
+        </div>
+    }
+
+    @if (priceRow)
+    {
+        <!-- Pricing : only the resale price of the bike -->
+
+        <div class="ub-backdrop">
+
+            <div
+
+                class="ub-modal ub-modal-price"
+
+                role="dialog"
+
+                aria-modal="true">
+
+                <div class="ub-modal-head">
+
+                    <i class="fas fa-tag"></i>
+
+                    <div>
+
+                        <strong>Pricing</strong>
+
+                        <span>{{ priceRow.ProductName }} · Chassis {{ priceRow.ChassisNo }}</span>
+
+                    </div>
+
+                    <button type="button" class="ub-x" title="Close" aria-label="Close" (click)="closePrice()">
+
+                        <i class="fas fa-xmark"></i>
+
+                    </button>
+
+                </div>
+
+                <div class="ub-modal-body">
+
+                    <div class="ub-facts ub-facts-2">
+
+                        <div class="ub-fact ub-fact-total"><span>Total cost</span><b>{{ money(priceTotal) }}</b></div>
+
+                        <div class="ub-fact" [class.ub-fact-good]="editPrice > 0 && priceProfit >= 0" [class.ub-fact-bad]="editPrice > 0 && priceProfit < 0">
+
+                            <span>{{ priceProfit < 0 ? 'Loss at this price' : 'Profit at this price' }}</span>
+
+                            <b>{{ editPrice > 0 ? money(priceProfit < 0 ? -priceProfit : priceProfit) : '-' }}</b>
+
+                        </div>
+
+                    </div>
+
+                    <app-textbox
+
+                        label="Resale Price (Tk)"
+
+                        placeholder="Asking price of this bike (whole taka)"
+
+                        textCase="none"
+
+                        [maxLength]="12"
+
+                        [value]="editPriceText"
+
+                        (valueChange)="onEditPrice($event)">
+
+                    </app-textbox>
+
+                </div>
+
+                <div class="ub-modal-foot">
+
+                    <span class="ub-note" [class.ub-bad]="!!editError">
+
+                        <i [class]="editError ? 'fas fa-circle-exclamation' : 'fas fa-circle-info'"></i>
+
+                        {{ editError || 'Can be changed until the bike is sold.' }}
+
+                    </span>
+
+                    <button type="button" class="ub-btn ub-btn-light" [disabled]="progress.busy" (click)="closePrice()">Close</button>
+
+                    <button type="button" class="ub-btn ub-btn-primary" [disabled]="progress.busy" (click)="savePrice()">
+
+                        <i class="fas fa-floppy-disk"></i>
+
+                        Save Price
+
+                    </button>
 
                 </div>
 

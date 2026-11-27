@@ -1,0 +1,1477 @@
+<div class="app-form-page">
+
+    <!-- =====================================================
+         SECTION 01 : PAGE HEADER (the same as Sales Invoice - MB)
+         Center : Branch + Financial Year, status
+         Right  : Save, Checkout, Clear + back to the list
+                  (View of a draft : Edit)
+    ====================================================== -->
+    <app-page-header
+        icon="fas fa-file-invoice-dollar"
+        [title]="headerTitle"
+        [subtitle]="headerSubtitle">
+
+        <div
+            pageHeaderCenter
+            class="si-center">
+
+          <div class="si-ribbon">
+
+            <div class="si-chip">
+                <span class="si-chip-icon si-chip-icon-branch">
+                    <i class="fa-regular fa-building"></i>
+                </span>
+                <span class="si-chip-text">
+                    <span class="si-chip-label">Branch</span>
+                    <strong>{{ branchName || 'Not set' }}</strong>
+                </span>
+            </div>
+
+            <span class="si-ribbon-sep"></span>
+
+            <div
+                class="si-chip"
+                [class.si-chip-error]="!!periodError"
+                [title]="periodError">
+                <span class="si-chip-icon si-chip-icon-year">
+                    <i class="fa-regular fa-calendar"></i>
+                </span>
+                <span class="si-chip-text">
+                    <span class="si-chip-label">Financial Year</span>
+                    <strong>{{ financialYearText }}</strong>
+                </span>
+            </div>
+
+            <span class="si-ribbon-sep"></span>
+
+            <div class="si-state">
+                <span [class]="statusClass">
+                    <span class="si-status-dot"></span>
+                    {{ sale ? sale.Status : 'New' }}
+                </span>
+                @if (hasChanges && !isView)
+                {
+                    <span class="si-unsaved">
+                        <i class="fas fa-circle"></i>
+                        Unsaved
+                    </span>
+                }
+            </div>
+
+          </div>
+
+        </div>
+
+        <app-command-center
+            pageHeaderRight
+            [command1Text]="isView ? 'Edit' : (mode === 'edit' ? 'Update' : 'Save')"
+            [command1Icon]="isView ? 'fas fa-pen' : 'fas fa-floppy-disk'"
+            [command1Permission]="mode === 'add' ? 'add' : 'update'"
+            [command1Visible]="ready && (!isView || sale?.Status === 'Draft')"
+            [command1Disabled]="!isView && !!blockMessage"
+            [command1Title]="isView ? 'Edit the draft' : 'Save as a draft (post it from View)'"
+            (command1Click)="isView ? edit() : save()"
+            command2Text="Checkout"
+            command2Icon="fas fa-cash-register"
+            [command2Visible]="ready && (!isView || hasBike)"
+            [command2Title]="isView ? 'How this sale is paid' : 'Take the payment of this sale'"
+            (command2Click)="openCheckout()"
+            [command3Text]="!isView ? 'Clear' : (sale?.Status === 'Posted' ? 'Print' : 'Post')"
+            [command3Icon]="!isView ? 'fas fa-eraser' : (sale?.Status === 'Posted' ? 'fas fa-print' : 'fas fa-circle-check')"
+            [command3Visible]="ready && (!isView || !!sale)"
+            [command3Title]="!isView ? 'Clear the page and start again' : (sale?.Status === 'Posted' ? 'Print Sales Invoice' : 'Post the sale')"
+            (command3Click)="isView ? viewCommand() : clear()"
+            rightCommandIcon="fas fa-arrow-left"
+            rightCommandTitle="Back to the list"
+            (rightCommandClick)="goToList()">
+        </app-command-center>
+
+    </app-page-header>
+
+    <!-- =====================================================
+         SECTION 02 : BODY
+    ====================================================== -->
+    <div class="si-body appcore-scrollbar">
+
+        @if (loading)
+        {
+            <div class="si-loading">
+                <app-orbit-loader
+                    title="Loading Used Bike Sale"
+                    message="Please wait while the sale is being loaded."
+                    size="medium"
+                    [showMessage]="true"
+                    [overlay]="false">
+                </app-orbit-loader>
+            </div>
+        }
+        @else if (loadFailed)
+        {
+            <div class="si-line si-line-error">
+                <i class="fas fa-circle-exclamation"></i>
+                <span>{{ loadFailed }}</span>
+            </div>
+        }
+        @else
+        {
+            @if (sale && sale.Status === 'Posted')
+            {
+                <div class="si-line si-line-ok">
+                    <i class="fa-regular fa-circle-check"></i>
+                    <span>
+                        Posted
+                        @if (sale.SaleNo)
+                        {
+                            · Invoice <strong>{{ sale.SaleNo }}</strong>
+                        }
+                        @if (sale.ReceiptVoucherNo)
+                        {
+                            · Receipt <strong>{{ sale.ReceiptVoucherNo }}</strong>
+                        }
+                    </span>
+                </div>
+            }
+
+            <!-- Core business rule : the branch does not run Resale & Exchange -->
+            @if (blockMessage && !isView)
+            {
+                <div class="si-line si-line-error">
+                    <i class="fas fa-ban"></i>
+                    <span>{{ blockMessage }}</span>
+                </div>
+            }
+
+            @if (formError && formError !== blockMessage)
+            {
+                <div class="si-line si-line-error">
+                    <i class="fas fa-circle-exclamation"></i>
+                    <span>{{ formError }}</span>
+                </div>
+            }
+
+            <div class="si-grid">
+
+                <!-- ===========================================
+                     LEFT : the sale, the customer, the used bike
+                ============================================ -->
+                <div class="si-col si-col-left">
+
+                    <!-- 1. SALE -->
+                    <div class="si-card">
+
+                        <div class="si-card-header">
+                            <i class="fa-regular fa-file-lines"></i>
+                            <span>Sale</span>
+                        </div>
+
+                        <div class="si-fields si-grid-2">
+
+                            <app-textbox
+                                class="si-invoice-no"
+                                label="Invoice No"
+                                placeholder="Assigned on post"
+                                textCase="none"
+                                [readonly]="true"
+                                [title]="sale?.SaleNo ? '' : 'The next number : it is taken when the sale is posted'"
+                                [value]="sale?.SaleNo || nextNo">
+                            </app-textbox>
+
+                            <app-datepicker
+                                label="Date"
+                                [required]="true"
+                                [maxDate]="maxDate"
+                                [readonly]="isView"
+                                [disabled]="isView"
+                                [value]="saleDate"
+                                (valueChange)="onDate($event)">
+                            </app-datepicker>
+
+                        </div>
+
+                    </div>
+
+                    <!-- 2. CUSTOMER -->
+                    <div class="si-card si-cust-card">
+
+                        <div class="si-card-header">
+                            <i class="fa-regular fa-user"></i>
+                            <span>Customer</span>
+                            @if (hasCustomer && !isView)
+                            {
+                                <button
+                                    type="button"
+                                    class="si-link si-head-link"
+                                    (click)="clearCustomer()">
+                                    <i class="fas fa-rotate-left"></i>
+                                    Change
+                                </button>
+                            }
+                        </div>
+
+                        <div
+                            class="si-fields si-cust-search"
+                            [class.si-cust-has-add]="!hasCustomer && !isView"
+                            (keydown)="onCustomerKey($event)">
+
+                            <app-textbox
+                                placeholder="Phone, name or code"
+                                textCase="none"
+                                [prefixIcon]="hasCustomer ? 'fas fa-lock' : 'fas fa-magnifying-glass'"
+                                [readonly]="hasCustomer || isView"
+                                [maxLength]="60"
+                                [required]="true"
+                                [value]="customerBoxText"
+                                (valueChange)="onCustomerQuery($event)"
+                                (enterPressed)="onCustomerEnter()"
+                                (blur)="onCustomerBlur()">
+                            </app-textbox>
+
+                            @if (!hasCustomer && !isView)
+                            {
+                                <!-- New customer : Customer Profiles (Inbound),
+                                     back here with the customer picked -->
+                                <button
+                                    type="button"
+                                    class="si-cust-new"
+                                    title="New customer (Customer Profiles - Inbound) : after saving you come back here with the customer picked"
+                                    (mousedown)="$event.preventDefault()"
+                                    (click)="openNewCustomer()">
+                                    <i class="fas fa-plus"></i>
+                                </button>
+                            }
+
+                            @if (customerOpen)
+                            {
+                                <div class="si-cust-results appcore-scrollbar">
+
+                                    @if (customerResults.length === 0)
+                                    {
+                                        <div class="si-cust-empty">
+                                            No customer matches "{{ customerQuery }}".
+                                        </div>
+
+                                        <div class="si-cust-empty">
+                                            <button
+                                                type="button"
+                                                class="si-btn si-btn-primary si-btn-sm"
+                                                title="Open Customer Profiles (Inbound) : you come back here with the customer picked"
+                                                (mousedown)="$event.preventDefault()"
+                                                (click)="openNewCustomer()">
+                                                <i class="fas fa-user-plus"></i>
+                                                Add Customer
+                                            </button>
+                                        </div>
+                                    }
+
+                                    @for (item of customerResults; track item.CustomerId; let i = $index)
+                                    {
+                                        <button
+                                            type="button"
+                                            class="si-cust-row"
+                                            [class.is-active]="i === customerActive"
+                                            (mouseenter)="customerActive = i"
+                                            (mousedown)="$event.preventDefault(); pickCustomer(item)">
+                                            <span class="si-cust-main">
+                                                <strong>{{ item.CustomerName }}</strong>
+                                                <span>{{ item.CustomerCode }}{{ item.Phone ? ' · ' + item.Phone : '' }}</span>
+                                            </span>
+                                            <span class="si-cust-side">
+                                                <span
+                                                    class="si-cust-tag"
+                                                    [class.is-walkin]="item.IsWalkIn">
+                                                    {{ item.IsWalkIn ? 'Walk-in' : 'Customer' }}
+                                                </span>
+                                            </span>
+                                        </button>
+                                    }
+
+                                    <div class="si-cust-hint">
+                                        <i class="fas fa-keyboard"></i>
+                                        Up / Down to move · Enter to pick · Esc to close
+                                    </div>
+
+                                </div>
+                            }
+
+                        </div>
+
+                        <div class="si-cust-slot">
+
+                            @if (hasCustomer)
+                            {
+                                <div class="si-customer">
+
+                                    <div class="si-customer-head">
+                                        <span class="si-customer-mark">
+                                            <i class="fa-regular fa-user"></i>
+                                        </span>
+                                        <div class="si-customer-title">
+                                            <strong [title]="customerName">{{ customerName }}</strong>
+                                            <span>{{ customerCode }}{{ customerPhone ? ' · ' + customerPhone : '' }}{{ customer?.IsWalkIn ? ' · cash only' : '' }}</span>
+                                        </div>
+                                        <span class="si-cust-tag" [class.is-walkin]="customer?.IsWalkIn">
+                                            {{ customer?.IsWalkIn ? 'Walk-in' : 'Customer' }}
+                                        </span>
+                                    </div>
+
+                                    <div class="si-customer-facts">
+                                        <div class="si-fact">
+                                            <span>Phone</span>
+                                            <b>{{ customerPhone || '-' }}</b>
+                                        </div>
+                                        <div class="si-fact">
+                                            <span>Address</span>
+                                            <b [title]="customer?.Address || ''">{{ customer?.Address || '-' }}</b>
+                                        </div>
+                                    </div>
+
+                                </div>
+                            }
+                            @else
+                            {
+                                <div class="si-cust-state">
+                                    <i class="fa-regular fa-user"></i>
+                                    <strong>No customer selected</strong>
+                                    <span>Search by phone, name or code, then pick from the list.</span>
+                                </div>
+                            }
+
+                        </div>
+
+                    </div>
+
+                    <!-- 3. USED BIKE (no Shelf : one used bike per sale) -->
+                    <div
+                        class="si-card si-add-card"
+                        [class.si-add-locked]="!hasCustomer && !isView"
+                        [class.si-add-view]="isView">
+
+                        <div class="si-card-header">
+
+                            <i class="fa-solid fa-motorcycle"></i>
+                            <span>Used Bike</span>
+
+                            @if (!isView)
+                            {
+                                <button
+                                    type="button"
+                                    class="si-add-clear"
+                                    title="Clear the bike section : the bike picked and the bike on the sale"
+                                    (click)="clearBikes()">
+                                    <i class="fas fa-eraser"></i>
+                                    Clear
+                                </button>
+
+                                <button
+                                    type="button"
+                                    class="si-add"
+                                    [class.si-add-update]="hasBike && !pickedOnSale"
+                                    [title]="hasBike ? 'Put this bike on the sale instead' : 'Add this bike to the sale'"
+                                    [disabled]="!hasCustomer || !picked || pickedOnSale"
+                                    (click)="addBike()">
+                                    <i [class]="hasBike && !pickedOnSale ? 'fas fa-rotate' : 'fas fa-plus'"></i>
+                                    {{ hasBike && !pickedOnSale ? 'Update' : 'Add' }}
+                                </button>
+                            }
+
+                        </div>
+
+                        @if (!isView)
+                        {
+                            <div class="si-fields si-product-field" [attr.inert]="hasCustomer ? null : ''">
+                                <app-search-dropdown
+                                    [placeholder]="bikes.length ? 'Chassis · Model (Used Bikes stock)' : 'No used bike in stock'"
+                                    title="Used bike"
+                                    [items]="bikes"
+                                    labelField="Label"
+                                    valueField="UsedBikeId"
+                                    [value]="$any(pickId)"
+                                    [disabled]="bikes.length === 0"
+                                    (valueChange)="onPick($event)">
+                                </app-search-dropdown>
+                            </div>
+                        }
+
+                        @if (boxShown)
+                        {
+                            <div class="si-picked si-picked-bike ubf-bike" [class.si-picked-in]="pickedOnSale">
+
+                                <div class="si-pb-head">
+                                    <span class="si-picked-name">
+                                        <b>{{ boxName }}</b>
+                                        <i>Used bike</i>
+                                    </span>
+                                    @if (pickedOnSale)
+                                    {
+                                        <span class="si-pb-tag">
+                                            <i class="fas fa-circle-check"></i>
+                                            On this sale · line 1
+                                        </span>
+                                    }
+                                </div>
+
+                                <div class="si-pb-body">
+                                    <div class="si-pb-nos">
+                                        <div class="si-pb-no">
+                                            <span>Chassis No</span>
+                                            <b>{{ boxChassis || '-' }}</b>
+                                        </div>
+                                        <div class="si-pb-no">
+                                            <span>Engine No</span>
+                                            <b>{{ boxEngine || '-' }}</b>
+                                        </div>
+                                    </div>
+                                    <div class="si-pb-price">
+                                        <span>Resale Price</span>
+                                        <b>{{ boxPrice > 0 ? money(boxPrice) : 'Not priced' }}</b>
+                                    </div>
+                                </div>
+
+                            </div>
+
+                            @if (!(boxPrice > 0) && !isView)
+                            {
+                                <div class="si-bike-hint ubf-hint-bad">
+                                    <i class="fas fa-ban"></i>
+                                    This bike has no resale price : set it on Inventory &amp; Pricing &gt; Pricing &amp; Costing - Used Bikes first.
+                                </div>
+                            }
+                        }
+                        @else
+                        {
+                            <div class="si-bike-hint">
+                                <i class="fas fa-circle-info"></i>
+                                {{ !hasCustomer
+                                    ? 'Pick the customer first : the used bikes open after that.'
+                                    : bikes.length === 0
+                                        ? 'There is no used bike in stock to sell.'
+                                        : 'Pick a used bike by chassis or model, then press Add. Its resale price comes from the Used Bikes stock.' }}
+                            </div>
+                        }
+
+                    </div>
+
+                </div>
+
+                <!-- ===========================================
+                     RIGHT : sale type, items, rules, narration,
+                     summary
+                ============================================ -->
+                <div class="si-col si-col-right">
+
+                    <!-- Sale-type tabs and the strip of the chosen sale -->
+                    <div class="si-tabs-bar">
+
+                        <div class="si-tabs" role="tablist">
+                            @for (tab of terms; track tab.key)
+                            {
+                                <button
+                                    type="button"
+                                    role="tab"
+                                    class="si-tab"
+                                    [class.si-tab-on]="tab.key === term"
+                                    [class.si-tab-off]="isView && tab.key !== term"
+                                    [attr.aria-selected]="tab.key === term"
+                                    [attr.aria-disabled]="isView && tab.key !== term"
+                                    [title]="tab.hint"
+                                    (click)="onTerm(tab.key)">
+                                    <i [class]="tab.icon"></i>
+                                    {{ tab.label }}
+                                </button>
+                            }
+                        </div>
+
+                        <div class="si-strip">
+                            @for (fact of stripFacts; track fact.label)
+                            {
+                                <span class="si-strip-fact">
+                                    <small>{{ fact.label }}</small>
+                                    <b>{{ fact.value }}</b>
+                                </span>
+                            }
+                            <span class="si-strip-text" [title]="termHint">
+                                <i class="fas fa-circle-info"></i>
+                                {{ termHint }}
+                            </span>
+                        </div>
+
+                        <button
+                            type="button"
+                            class="si-tr-btn"
+                            [class.si-tr-btn-on]="rulesOpen"
+                            [title]="'Rules of a ' + typeRules.title"
+                            (click)="rulesOpen = !rulesOpen">
+                            <i class="fas fa-scale-balanced"></i>
+                            Rules
+                        </button>
+
+                        @if (rulesOpen)
+                        {
+                            <div class="si-tr-back" (click)="rulesOpen = false"></div>
+                            <div class="si-tr-panel" role="dialog" aria-label="Sale rules">
+                                <div class="si-tr-head">
+                                    <i class="fas fa-scale-balanced"></i>
+                                    <b>{{ typeRules.title }}</b>
+                                    <small>Rules of this sale type</small>
+                                </div>
+                                @for (rule of typeRules.lines; track rule.label)
+                                {
+                                    <div class="si-tr-row">
+                                        <i [class]="rule.icon"></i>
+                                        <b>{{ rule.label }}</b>
+                                        <span>{{ rule.text }}</span>
+                                    </div>
+                                }
+                            </div>
+                        }
+
+                    </div>
+
+                    <!-- 4. ITEMS -->
+                    <div class="si-card si-items">
+
+                        <div class="si-card-header">
+                            <i class="fa-regular fa-rectangle-list"></i>
+                            <span>Items</span>
+                            <span class="si-head-meta">
+                                {{ hasBike ? '1 line · Qty 1' : '0 lines · Qty 0' }}
+                            </span>
+                        </div>
+
+                        <div class="si-table-scroll appcore-scrollbar">
+
+                            <table class="si-table">
+
+                                <colgroup>
+                                    <col class="si-col-sl">
+                                    <col>
+                                    <col class="si-col-qty">
+                                    <col class="si-col-mrp">
+                                    @if (showDiscount)
+                                    {
+                                        <col class="si-col-special">
+                                    }
+                                    <col class="si-col-money">
+                                    <col class="si-col-vat">
+                                    <col class="si-col-money">
+                                    @if (!isView)
+                                    {
+                                        <col class="si-col-action">
+                                    }
+                                </colgroup>
+
+                                <thead>
+                                    <tr>
+                                        <th class="si-c">SL</th>
+                                        <th>Used Bike</th>
+                                        <th class="si-r">Qty</th>
+                                        <th class="si-r">Resale Price</th>
+                                        @if (showDiscount)
+                                        {
+                                            <th class="si-r">Discount</th>
+                                        }
+                                        <th class="si-r">Net</th>
+                                        <th class="si-r">VAT</th>
+                                        <th class="si-r">Line Total</th>
+                                        @if (!isView)
+                                        {
+                                            <th class="si-c"></th>
+                                        }
+                                    </tr>
+                                </thead>
+
+                                <tbody>
+
+                                    @if (hasBike)
+                                    {
+                                        <tr class="si-row-bike">
+                                            <td class="si-c si-sl">1</td>
+                                            <td>
+                                                <div class="si-part">{{ bikeName }}</div>
+                                                <div class="si-sub">Chassis {{ chassisNo || '-' }} · Engine {{ engineNo || '-' }}</div>
+                                            </td>
+                                            <td class="si-r">1</td>
+                                            <td class="si-r">{{ money(listPrice) }}</td>
+                                            @if (showDiscount)
+                                            {
+                                                <td class="si-r">
+                                                    @if (!isView && allowDiscount)
+                                                    {
+                                                        <app-textbox
+                                                            class="si-cell-input"
+                                                            inputMode="numeric"
+                                                            textCase="none"
+                                                            placeholder="0"
+                                                            [maxLength]="12"
+                                                            [value]="discountText"
+                                                            (valueChange)="onDiscount($event)">
+                                                        </app-textbox>
+                                                        <div class="si-sub" [class.si-text-rose]="discount > maxDiscount">
+                                                            max {{ money(maxDiscount) }} ({{ maxDiscountPercent }}%)
+                                                        </div>
+                                                    }
+                                                    @else
+                                                    {
+                                                        {{ discount > 0 ? money(discount) : '-' }}
+                                                    }
+                                                </td>
+                                            }
+                                            <td class="si-r">{{ money(netPrice) }}</td>
+                                            <td class="si-r">-</td>
+                                            <td class="si-r si-line-total">{{ money(netPrice) }}</td>
+                                            @if (!isView)
+                                            {
+                                                <td class="si-c">
+                                                    <button
+                                                        type="button"
+                                                        class="si-remove"
+                                                        title="Remove line"
+                                                        aria-label="Remove line"
+                                                        (click)="removeBike()">
+                                                        <i class="fa-regular fa-trash-can"></i>
+                                                    </button>
+                                                </td>
+                                            }
+                                        </tr>
+                                    }
+                                    @else
+                                    {
+                                        <tr>
+                                            <td
+                                                class="si-empty"
+                                                [attr.colspan]="6 + (showDiscount ? 1 : 0) + (isView ? 0 : 1)">
+                                                <i class="fa-regular fa-folder-open"></i>
+                                                {{ isView ? 'No items.' : 'No items yet : pick the used bike on the left.' }}
+                                            </td>
+                                        </tr>
+                                    }
+
+                                </tbody>
+
+                            </table>
+
+                        </div>
+
+                    </div>
+
+                    <!-- 5. SALE RULES & NARRATION | SUMMARY -->
+                    <div class="si-bottom">
+
+                        <div class="si-bottom-left">
+
+                            <div class="si-card si-rules">
+
+                                <div class="si-card-header">
+                                    <i class="fa-solid fa-sliders"></i>
+                                    <span>Sale Rules</span>
+                                    <span class="si-head-meta">Resale &amp; Exchange Configuration</span>
+                                </div>
+
+                                <div class="si-rules-grid">
+                                    @for (rule of saleRules; track rule.label)
+                                    {
+                                        <div class="si-rule">
+                                            <i [class]="rule.icon"></i>
+                                            <span class="si-rule-label">{{ rule.label }}</span>
+                                            <b [class]="'si-rule-value si-rule-' + rule.tone">{{ rule.value }}</b>
+                                        </div>
+                                    }
+                                </div>
+
+                            </div>
+
+                            <div class="si-card si-extra">
+
+                                <div class="si-card-header">
+                                    <i class="fa-regular fa-pen-to-square"></i>
+                                    <span>Narration</span>
+                                </div>
+
+                                <div class="si-fields">
+                                    <app-textarea
+                                        class="si-narration"
+                                        placeholder="Narration (optional)"
+                                        [rows]="3"
+                                        [maxLength]="300"
+                                        [value]="note"
+                                        [readonly]="isView"
+                                        (valueChange)="onNote($event)">
+                                    </app-textarea>
+                                </div>
+
+                            </div>
+
+                        </div>
+
+                        <div class="si-card si-summary">
+
+                            <div class="si-card-header">
+                                <i class="fa-regular fa-money-bill-1"></i>
+                                <span>Summary</span>
+                                @if (hasBike)
+                                {
+                                    <button
+                                        type="button"
+                                        class="si-link si-head-link"
+                                        (click)="openCheckout()">
+                                        <i class="fas fa-cash-register"></i>
+                                        {{ isView ? 'View payment' : 'Payment' }}
+                                    </button>
+                                }
+                            </div>
+
+                            <div class="si-sum">
+
+                                <div class="si-sum-row">
+                                    <span>Gross (Resale Price)</span>
+                                    <b>{{ money2(hasBike ? listPrice : 0) }}</b>
+                                </div>
+
+                                @if (showDiscount)
+                                {
+                                    <div class="si-sum-row">
+                                        <span>Discount</span>
+                                        <b [class.si-text-rose]="discount > 0">{{ discount > 0 ? '- ' : '' }}{{ money2(hasBike ? discount : 0) }}</b>
+                                    </div>
+                                }
+
+                                <div class="si-sum-row si-sum-total">
+                                    <span>Sale Total</span>
+                                    <b>{{ money2(hasBike ? netPrice : 0) }}</b>
+                                </div>
+
+                                <div class="si-sum-row">
+                                    <span>Paid</span>
+                                    <b [class.si-text-emerald]="hasBike && received > 0">{{ money2(hasBike ? received : 0) }}</b>
+                                </div>
+
+                                <div
+                                    class="si-sum-row si-sum-due"
+                                    [class.si-sum-due-open]="hasBike && due > 0">
+                                    <span>Balance {{ term === 'Credit' && hasBike && due > 0 ? '(credit)' : '' }}</span>
+                                    <b>{{ money2(hasBike ? due : 0) }}</b>
+                                </div>
+
+                                <!-- Outside the sale : charges the customer pays on top
+                                     (posted to the charges recovery ledger) -->
+                                @if (hasBike && onTopTotal > 0)
+                                {
+                                    <div class="si-sum-row si-sum-extra">
+
+                                        <span class="si-chg-label">
+
+                                            Charges paid by customer (on top)
+
+                                            <!-- which payment carries how much : on hover / focus -->
+                                            <span class="si-chg-info" tabindex="0">
+
+                                                <i class="fas fa-circle-info"></i>
+
+                                                <span class="si-chg-tip">
+
+                                                    <strong>Paid on top by the customer</strong>
+
+                                                    @for (c of customerCharges; track $index)
+                                                    {
+                                                        <span class="si-chg-line">
+                                                            <span>{{ c.Mode }} · {{ c.LedgerName }}</span>
+                                                            <b>{{ money2(onTop(c)) }}</b>
+                                                        </span>
+                                                    }
+
+                                                    <small>Not part of the sale total; the receipt posts it to the charges recovery ledger.</small>
+
+                                                </span>
+
+                                            </span>
+
+                                        </span>
+
+                                        <b>{{ money2(onTopTotal) }}</b>
+
+                                    </div>
+                                }
+
+                                <div class="si-sum-vat">No VAT on a used bike sale.</div>
+
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </div>
+        }
+
+    </div>
+
+    <!-- =====================================================
+         CREDIT SALE and the PAYMENT DESK : the pop-ups of the
+         Sales Invoice - MB (owner 2026-11-27). The desk has no
+         EMI Reimbursement Scheme here : the EMI row keeps its
+         card charge, interest and who pays them.
+    ====================================================== -->
+    @if (creditOpen && hasCustomer)
+    {
+        <div class="si-modal-backdrop">
+
+            <div
+                class="si-modal si-reg-modal"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="si-credit-title">
+
+                <div class="si-modal-head">
+
+                    <span class="si-modal-icon">
+                        <i class="fas fa-hand-holding-dollar"></i>
+                    </span>
+
+                    <div class="si-modal-title">
+                        <strong id="si-credit-title">Credit Sale</strong>
+                        <span>{{ customerName }} · the credit limit, what is used, the credit on this sale</span>
+                    </div>
+
+                    <button
+                        type="button"
+                        class="si-modal-x"
+                        title="Close"
+                        aria-label="Close"
+                        (click)="closeCredit()">
+                        <i class="fas fa-xmark"></i>
+                    </button>
+
+                </div>
+
+                <div class="si-modal-body si-reg-body">
+
+                    <!-- Left : the limit, the credit on this invoice -->
+                    <div class="si-reg-col">
+
+                        <div class="si-reg-field">
+
+                            <label>Credit Limit (Tk)</label>
+
+                            <div class="si-credit-limit">
+
+                                <app-textbox
+                                    inputMode="decimal"
+                                    textCase="none"
+                                    placeholder="Credit limit"
+                                    [disabled]="!creditLimitEdit || creditBusy"
+                                    [value]="creditLimitEdit ? creditLimitInput : money2(creditLimit)"
+                                    (valueChange)="onCreditLimitText($event)">
+                                </app-textbox>
+
+                                @if (!creditLimitEdit)
+                                {
+                                    <button
+                                        type="button"
+                                        class="si-btn si-btn-light"
+                                        [disabled]="!canEditCreditLimit"
+                                        [title]="canEditCreditLimit ? 'Set or change the credit limit (at most ' + money2(creditMaxLimit) + ')' : 'The limit is changed on Customer Profiles (switch Edit Credit Limit on Sales Invoice / page action Edit Credit Limit)'"
+                                        (click)="startCreditLimitEdit()">
+                                        <i class="fas fa-pen"></i>
+                                        Edit
+                                    </button>
+                                }
+                                @else
+                                {
+                                    <button
+                                        type="button"
+                                        class="si-btn si-btn-primary"
+                                        [disabled]="creditBusy"
+                                        (click)="saveCreditLimit()">
+                                        <i class="fas fa-check"></i>
+                                        Save
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        class="si-btn si-btn-light"
+                                        [disabled]="creditBusy"
+                                        (click)="cancelCreditLimitEdit()">
+                                        <i class="fas fa-xmark"></i>
+                                    </button>
+                                }
+
+                            </div>
+
+                        </div>
+
+                        <div class="si-reg-hint">
+                            <i class="fas fa-circle-info"></i>
+                            {{ canEditCreditLimit
+                                ? 'The limit can be set here : between ' + money2(creditUsed) + ' and ' + money2(creditMaxLimit) + '.'
+                                : 'The limit is set on Customer Profiles.' }}
+                        </div>
+
+                        <div class="si-reg-field">
+
+                            <label>Credit on this sale (Tk)</label>
+
+                            <app-textbox
+                                [class.si-input-bad]="!!creditError"
+                                inputMode="decimal"
+                                textCase="none"
+                                placeholder="Amount left on credit"
+                                [disabled]="creditLimitEdit"
+                                [value]="creditDraftText"
+                                (valueChange)="onCreditDraft($event)">
+                            </app-textbox>
+
+                        </div>
+
+                        <div class="si-reg-total si-reg-total-due">
+                            <span>To collect now (Checkout)</span>
+                            <b>{{ money2(creditCollectNow) }}</b>
+                        </div>
+
+                    </div>
+
+                    <!-- Right : the figures -->
+                    <div class="si-reg-col">
+
+                        <div class="si-reg-total">
+                            <span>Credit Limit</span>
+                            <b>{{ money2(creditLimit) }}</b>
+                        </div>
+
+                        <div class="si-reg-total">
+                            <span>Already used (receivable)</span>
+                            <b>{{ money2(creditUsed) }}</b>
+                        </div>
+
+                        <div class="si-reg-total si-credit-free">
+                            <span>Available</span>
+                            <b>{{ money2(creditAvailable) }}</b>
+                        </div>
+
+                        <div class="si-reg-total">
+                            <span>Sale Total</span>
+                            <b>{{ money2(netPrice) }}</b>
+                        </div>
+
+                        <div class="si-reg-total">
+                            <span>Credit on this sale</span>
+                            <b>{{ money2(creditDraft) }}</b>
+                        </div>
+
+                    </div>
+
+                </div>
+
+                <div class="si-modal-foot">
+
+                    <span
+                        class="si-modal-note"
+                        [class.si-text-rose]="!!(creditError || creditIssue)">
+                        <i [class]="(creditError || creditIssue) ? 'fas fa-circle-exclamation' : 'fas fa-circle-info'"></i>
+                        {{ creditError || creditIssue || 'The credit goes to the customer receivable · the rest is collected on Checkout.' }}
+                    </span>
+
+                    <button
+                        type="button"
+                        class="si-btn si-btn-light"
+                        (click)="closeCredit()">
+                        <i class="fas fa-xmark"></i>
+                        Cancel
+                    </button>
+
+                    <button
+                        type="button"
+                        class="si-btn si-btn-primary"
+                        [disabled]="!!creditIssue || creditLimitEdit || creditBusy"
+                        (click)="applyCredit()">
+                        <i class="fas fa-check"></i>
+                        Apply Credit
+                    </button>
+
+                </div>
+
+            </div>
+
+        </div>
+    }
+
+
+    @if (checkoutOpen)
+    {
+        <div class="si-modal-backdrop">
+
+            <div
+
+                class="si-modal si-desk-modal"
+
+                role="dialog"
+
+                aria-modal="true"
+
+                aria-labelledby="si-desk-title">
+
+
+                <!-- Header -->
+
+                <div class="si-modal-head">
+
+                    <span class="si-modal-icon">
+
+                        <i class="fas fa-cash-register"></i>
+
+                    </span>
+
+                    <div class="si-modal-title">
+
+                        <strong id="si-desk-title">Payment Desk</strong>
+
+                        <span>
+
+                            Sale Total <b>{{ money2(netPrice) }}</b>
+
+                            · Paid <b class="si-text-emerald">{{ money2(deskTotal) }}</b>
+
+                            · Balance <b [class.si-text-rose]="deskRemaining > 0">{{ money2(deskRemaining) }}</b>
+
+                            @if (creditOnInvoice > 0)
+                            {
+                                · Credit <b>{{ money2(creditOnInvoice) }}</b>
+                                · To collect <b [class.si-text-rose]="deskToCollect > 0">{{ money2(deskToCollect) }}</b>
+                            }
+
+
+                        </span>
+
+                    </div>
+
+                    <!-- EMI : the figures to check before Verify / Save.
+                         Blinks until looked at; opens the big preview -->
+                    @if (deskEmiBell)
+                    {
+                        <button
+
+                            type="button"
+
+                            class="si-modal-bell"
+
+                            [class.si-modal-bell-blink]="deskEmiBlink"
+
+                            title="EMI : card swiped, bank keeps, bank sends, company bears. Check before you verify."
+
+                            aria-label="EMI figures"
+
+                            (click)="onDeskEmiBell()">
+
+                            <i class="fas fa-bell"></i>
+
+                            <span>EMI</span>
+
+                        </button>
+                    }
+
+                    @if (deskRowCount > 0)
+                    {
+                        <div
+
+                            class="si-modal-progress"
+
+                            [class.si-modal-progress-done]="deskAllVerified">
+
+                            <span class="si-modal-progress-text">
+
+                                <i [class]="deskAllVerified ? 'fa-regular fa-circle-check' : 'fas fa-list-check'"></i>
+
+                                {{ deskVerifiedCount }} / {{ deskRowCount }} verified
+
+                            </span>
+
+                            <span class="si-progress-track">
+
+                                <span
+
+                                    class="si-progress-bar"
+
+                                    [style.width.%]="deskProgress">
+
+                                </span>
+
+                            </span>
+
+                        </div>
+                    }
+
+                    <button
+
+                        type="button"
+
+                        class="si-modal-x"
+
+                        title="Close"
+
+                        aria-label="Close"
+
+                        (click)="onDeskClose()">
+
+                        <i class="fas fa-xmark"></i>
+
+                    </button>
+
+                </div>
+
+
+                <!-- Body -->
+
+                <div class="si-modal-body appcore-scrollbar">
+
+                    @if (!isView)
+                    {
+                        <div class="si-desk-entry">
+
+                            <app-dropdown
+
+                                label="Receipt Mode"
+
+                                placeholder="Select mode"
+
+                                [items]="deskModeItems"
+
+                                [value]="deskMode"
+
+                                (valueChange)="onDeskModeChange($event)">
+
+                            </app-dropdown>
+
+                            <app-search-dropdown
+
+                                label="Account"
+
+                                [placeholder]="deskLedgerPlaceholder"
+
+                                [items]="deskLedgerItems"
+
+                                [value]="deskLedgerCode || null"
+
+                                [disabled]="!deskMode || deskLedgerItems.length === 0"
+
+                                (valueChange)="onDeskLedgerChange($event)">
+
+                            </app-search-dropdown>
+
+                            <app-textbox
+
+                                label="Amount"
+
+                                placeholder="0.00"
+
+                                inputMode="decimal"
+
+                                textCase="none"
+
+                                [value]="deskAmountText"
+
+                                (valueChange)="onDeskAmountChange($event)"
+
+                                (enterPressed)="addDeskRow()">
+
+                            </app-textbox>
+
+                            <button
+
+                                type="button"
+
+                                class="si-add si-desk-add"
+
+                                [disabled]="deskRemaining <= 0"
+
+                                (click)="addDeskRow()">
+
+                                <i class="fas fa-plus"></i>
+
+                                Add
+
+                            </button>
+
+                        </div>
+
+                        @if (!multiMode && deskRows.length > 0)
+                        {
+                            <div class="si-note">One receipt mode per sale (Receipt Voucher › Multi Mode is OFF){{ term === 'CardEmi' ? ', beside the EMI row' : '' }}.</div>
+                        }
+                    }
+
+                    <!-- Receipt rows : fixed for three rows, scrolls inside -->
+
+                    <div class="si-desk-scroll appcore-scrollbar">
+
+                        <table class="si-table si-desk-table">
+
+                            <thead>
+
+                                <tr>
+
+                                    <th class="si-c">SL</th>
+
+                                    <th>Mode</th>
+
+                                    <th>Account</th>
+
+                                    <th class="si-r">Amount</th>
+
+                                    <th class="si-r">Charge</th>
+
+                                    <th>State</th>
+
+                                    @if (!isView)
+                                    {
+                                        <th class="si-c"></th>
+                                    }
+
+                                </tr>
+
+                            </thead>
+
+                            <tbody>
+
+                                @for (row of deskRows; track $index; let i = $index)
+                                {
+                                    <tr>
+
+                                        <td class="si-c si-sl">{{ i + 1 }}</td>
+
+                                        <td>{{ row.Mode }}</td>
+
+                                        <td>
+
+                                            <div class="si-part">{{ row.LedgerName }}</div>
+
+                                            <div class="si-sub">{{ row.LedgerCode }}</div>
+
+                                        </td>
+
+                                        <td class="si-r">{{ money2(row.Amount) }}</td>
+
+                                        <td class="si-r">
+
+                                            @if (chargeShown(row) > 0)
+                                            {
+                                                {{ money2(chargeShown(row)) }}
+
+                                                <div class="si-sub">{{ chargeSide(row) }}</div>
+                                            }
+                                            @else
+                                            {
+                                                <span class="si-muted">-</span>
+                                            }
+
+                                        </td>
+
+                                        <td>
+
+                                            <span
+
+                                                [class.si-text-emerald]="deskRowReady(row)"
+
+                                                [class.si-text-amber]="!deskRowReady(row)">
+
+                                                <i [class]="deskRowReady(row) ? 'fa-regular fa-circle-check' : 'fas fa-pen'"></i>
+
+                                                {{ deskRowState(row) }}
+
+                                            </span>
+
+                                        </td>
+
+                                        @if (!isView)
+                                        {
+                                            <td class="si-c">
+
+                                                <button
+
+                                                    type="button"
+
+                                                    class="si-remove"
+
+                                                    title="Remove payment"
+
+                                                    aria-label="Remove payment"
+
+                                                    (click)="removeDeskRow(i)">
+
+                                                    <i class="fa-regular fa-trash-can"></i>
+
+                                                </button>
+
+                                            </td>
+                                        }
+
+                                    </tr>
+                                }
+
+                                @if (deskRows.length === 0)
+                                {
+                                    <tr>
+
+                                        <td
+
+                                            class="si-empty"
+
+                                            [attr.colspan]="!isView ? 7 : 6">
+
+                                            No payment yet.
+
+                                        </td>
+
+                                    </tr>
+                                }
+
+                            </tbody>
+
+                        </table>
+
+                    </div>
+
+                    @if (deskNeedsDetails)
+                    {
+                        <div class="si-desk-details appcore-scrollbar">
+
+                            <app-payment-desk
+
+                                kind="receipt"
+
+                                [readonly]="isView"
+
+                                [lines]="deskInput"
+
+                                [emiNote]="''"
+
+                                [emiSchemes]="null"
+                                [emiCustomerPays]="true"
+
+                                [emiClaim]="null"
+
+                                [emiPreviewTick]="deskEmiTick"
+
+                                (linesChange)="onDeskChange($event)"
+
+                                (validChange)="onDeskValidChange($event)">
+
+                            </app-payment-desk>
+
+                        </div>
+                    }
+
+                </div>
+
+
+                <!-- Footer -->
+
+                <div
+
+                    class="si-modal-foot"
+
+                    [class.si-modal-foot-confirm]="deskConfirmClose">
+
+                    @if (deskConfirmClose)
+                    {
+                        <span class="si-modal-note si-text-amber">
+
+                            <i class="fas fa-triangle-exclamation"></i>
+
+                            Discard the changes made in the Payment Desk?
+
+                        </span>
+
+                        <button
+
+                            type="button"
+
+                            class="si-btn si-btn-light"
+
+                            (click)="onDeskKeepEditing()">
+
+                            <i class="fas fa-pen"></i>
+
+                            Keep Editing
+
+                        </button>
+
+                        <button
+
+                            type="button"
+
+                            class="si-btn si-btn-danger"
+
+                            (click)="onDeskDiscard()">
+
+                            <i class="fa-regular fa-trash-can"></i>
+
+                            Discard
+
+                        </button>
+                    }
+                    @else
+                    {
+                        <span
+
+                            class="si-modal-note"
+
+                            [class.si-text-rose]="!!deskError"
+
+                            [class.si-text-emerald]="!deskError && deskAllVerified && deskRows.length > 0 && !isView">
+
+                            <i [class]="deskError ? 'fas fa-circle-exclamation' : 'fas fa-circle-info'"></i>
+
+                            {{ deskError || deskFooterNote }}
+
+                        </span>
+
+                        <button
+
+                            type="button"
+
+                            class="si-btn si-btn-light"
+
+                            (click)="onDeskClose()">
+
+                            <i class="fas fa-xmark"></i>
+
+                            Close
+
+                        </button>
+
+                        @if (!isView)
+                        {
+                            <button
+
+                                type="button"
+
+                                class="si-btn si-btn-primary"
+
+                                [disabled]="deskOkayLeft > 0"
+
+                                [title]="deskOkayLeft > 0 ? (money2(deskOkayLeft) + ' still to collect : take it first') : ''"
+
+                                (click)="onDeskOkay()">
+
+                                <i class="fas fa-check"></i>
+
+                                Okay
+
+                            </button>
+                        }
+                    }
+
+                </div>
+
+            </div>
+
+        </div>
+    }
+</div>
+
+<app-toast></app-toast>
+
+<app-confirm-dialog></app-confirm-dialog>
+
+<app-progress-dialog></app-progress-dialog>

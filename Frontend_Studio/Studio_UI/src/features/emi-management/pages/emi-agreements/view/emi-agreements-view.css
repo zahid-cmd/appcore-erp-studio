@@ -873,3 +873,40 @@ tr.eag-s-off td
 {
     grid-column: 1 / -1;
 }
+
+/* No scroll (owner 2026-11-27) : the late money in ONE row (two or
+   three boxes side by side), a little less air on the left side */
+.eag-alerts
+{
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+}
+
+.eag-alert
+{
+    gap: 8px;
+    padding: 7px 10px;
+}
+
+.eag-alert b
+{
+    font-size: 14px;
+}
+
+.eag-left
+{
+    gap: 10px;
+}
+
+.eag-money
+{
+    gap: 8px;
+    padding: 12px 14px;
+}
+
+.eag-facts
+{
+    gap: 7px 14px;
+    padding: 10px 14px;
+}

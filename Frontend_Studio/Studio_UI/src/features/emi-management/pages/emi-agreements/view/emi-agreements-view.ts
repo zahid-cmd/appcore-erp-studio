@@ -442,6 +442,6 @@ implements OnInit
     onBackToList():
         void
     {
-        void this.router.navigate(['/emi-management/in-house-emi/emi-agreements/list']);
+        void this.router.navigate(['/emi-management/in-house-emi/emi-agreements/list'], { queryParams:{ tab:'amortization' } });
     }
 }

@@ -122,6 +122,10 @@ public class ShellController : ControllerBase
         row.OffModules =
             AppCore.Application.Platform.Tenancy.ModuleSwitch.OffModules;
 
+        // (2026-11-27) set read-only in the Console
+        row.ReadOnlyModules =
+            AppCore.Application.Platform.Tenancy.ModuleSwitch.ReadOnlyModules;
+
         return Ok(row);
     }
 }

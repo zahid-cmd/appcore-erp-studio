@@ -3,7 +3,7 @@
 // Code Sync for them). Wired by the MANUAL block in
 // human-resource-manangement.routes.ts.
 //
-//   employees            moved to Settings > Employee Setup (2026-11-20)
+//   (Employee Profiles : under Human Resource Setup, 2026-11-27)
 //   employee-movements   list / add / view/:id
 //===============================================================
 
@@ -13,12 +13,6 @@ import
 }
 from '@angular/router';
 
-import
-{
-    moved
-}
-from '../../../../shared/utils/moved-route';
-
 export const EmployeeManagementRoutes:
 Routes =
 [
@@ -26,10 +20,6 @@ Routes =
         path:'',
         children:
         [
-            // Employee Profiles moved to Settings > Employee Setup
-            // (2026-11-20, EmployeeSetup_Navigation.sql) : the old
-            // address opens the new one. The page files stay here.
-            moved('employees', '/settings/employee-setup/employees'),
             {
                 path:'employee-movements',
                 data:{ breadcrumb:'Employee Movements' },

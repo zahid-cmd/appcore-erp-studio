@@ -30,7 +30,8 @@ public class WingsController : ControllerBase
 {
     //===============================================================
     // Wings are fixed (owner 2026-11-20) : every company gets its
-    // three wings (Sales Center, Service Center, Accessory Shop) when
+    // four wings (Sales Center, Service Center, Accessory Shop, Resale
+    // & Exchange Shop : the fourth since 2026-11-27) when
     // it is made. They can only be viewed : never added, edited,
     // deleted or restored from here.
     //===============================================================
@@ -38,7 +39,7 @@ public class WingsController : ControllerBase
     private static readonly bool WingsAreFixed = true;
 
     private const string FixedMessage =
-        "Wings are fixed : every company has Sales Center, Service Center and Accessory Shop. They cannot be added, changed or deleted.";
+        "Wings are fixed : every company has Sales Center, Service Center, Accessory Shop and Resale & Exchange Shop. They cannot be added, changed or deleted.";
 
 
     //===============================================================

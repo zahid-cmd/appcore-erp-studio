@@ -68,6 +68,18 @@ implements OnChanges
     badge =
         'COMPANY LOGO';
 
+    // (2026-11-27) what the picture is called on the picker :
+    // 'logo' (company, brand ...) or 'image' (a customer's
+    // picture : no logo wording, no invoice preview)
+    @Input()
+    noun:
+        'logo' | 'image' = 'logo';
+
+    get isLogo(): boolean
+    {
+        return this.noun !== 'image';
+    }
+
     @Input()
     disabled =
         false;

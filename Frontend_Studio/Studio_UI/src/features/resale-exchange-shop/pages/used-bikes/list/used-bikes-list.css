@@ -34,6 +34,9 @@
     align-items: center;
     justify-content: center;
     padding: 16px;
+    /* centred on the canvas, not the window (the sidebar is left
+       out, like the confirm dialog) */
+    padding-left: calc(var(--sidebar-current-width, 0px) + 16px);
     background: rgba(15, 23, 42, .45);
 }
 
@@ -244,9 +247,11 @@
 {
     display: flex;
     flex-direction: column;
-    max-height: 132px;
+    /* five lines, then the list scrolls (owner 2026-11-27) */
+    height: 240px;
     border: 1px solid #eef2f7;
-    border-radius: 8px;
+    border-top: 0;
+    border-radius: 0;
     background: #f8fafc;
     overflow-y: auto;
 }
@@ -261,7 +266,8 @@
 .ub-cost
 {
     display: grid;
-    grid-template-columns: 26px minmax(0, 1fr) 110px 30px;
+    grid-template-columns: 26px minmax(0, 1.1fr) minmax(0, 1fr) 110px 30px 30px;
+    min-height: 48px;
     align-items: center;
     gap: 8px;
     padding: 6px 10px;
@@ -331,10 +337,32 @@ button.ub-cost-x:hover
     background: #fff1f2;
 }
 
+.ub-cost-x.ub-cost-e
+{
+    color: #1d4ed8;
+}
+
+button.ub-cost-x.ub-cost-e:hover
+{
+    background: #eff6ff;
+}
+
+/* (the entry being changed) */
+.ub-cost.ub-cost-on
+{
+    background: #eff6ff;
+}
+
+.ub-add-btns
+{
+    display: flex;
+    gap: 6px;
+}
+
 .ub-add
 {
     display: grid;
-    grid-template-columns: 130px minmax(0, 1fr) 200px auto;
+    grid-template-columns: 130px minmax(0, 1.1fr) minmax(0, 1fr) auto;
     align-items: end;
     gap: 10px;
 }
@@ -359,4 +387,123 @@ button.ub-cost-x:hover
     {
         grid-template-columns: minmax(0, 1fr);
     }
+}
+
+/* Resale Bike Cost Center and Pricing (owner 2026-11-27) */
+.ub-modal.ub-modal-cost
+{
+    max-width: 960px;
+}
+
+.ub-modal.ub-modal-price
+{
+    max-width: 460px;
+}
+
+.ub-facts.ub-facts-3
+{
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.ub-facts.ub-facts-2
+{
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.ub-cost.ub-cost-head
+{
+    min-height: 0;
+    margin-top: 8px;
+    padding: 7px 10px;
+    border: 1px solid #dbe6fb;
+    border-radius: 8px 8px 0 0;
+    background: #eef4ff;
+    color: #1e3a8a;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+}
+
+.ub-cost.ub-cost-head .ub-cost-amount
+{
+    color: #1e3a8a;
+    font-size: 11px;
+}
+
+.ub-cost-note
+{
+    width: 100%;
+    height: 30px;
+    padding: 0 8px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: #334155;
+    font-size: 12.5px;
+}
+
+.ub-cost-note:hover
+{
+    border-color: #cbd5e1;
+    background: #ffffff;
+}
+
+.ub-cost-note:focus
+{
+    outline: none;
+    border-color: #1d4ed8;
+    background: #ffffff;
+    box-shadow: 0 0 0 2px rgba(29, 78, 216, .15);
+}
+
+.ub-cost-note::placeholder
+{
+    color: #b6c2d2;
+}
+
+.ub-add
+{
+    margin-top: 8px;
+    padding: 10px;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    background: #f8fafc;
+}
+
+/* A line added to the list, not saved yet */
+.ub-cost.ub-cost-new
+{
+    background: #fffbeb;
+}
+
+.ub-cost-what small.ub-cost-tag
+{
+    color: #b45309;
+    font-weight: 600;
+}
+
+.ub-btn:disabled
+{
+    opacity: .55;
+    cursor: not-allowed;
+}
+
+/* The total under the list : always in sight */
+.ub-cost.ub-cost-total
+{
+    min-height: 44px;
+    border: 1px solid #dbe6fb;
+    border-radius: 0 0 8px 8px;
+    background: #eef4ff;
+    color: #475569;
+    font-size: 12.5px;
+}
+
+.ub-cost.ub-cost-total .ub-cost-what b,
+.ub-cost.ub-cost-total .ub-cost-amount
+{
+    color: #1e3a8a;
+    font-size: 15px;
+    font-weight: 700;
 }

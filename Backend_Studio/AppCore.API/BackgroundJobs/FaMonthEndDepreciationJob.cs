@@ -92,9 +92,9 @@ public class FaMonthEndDepreciationJob : BackgroundService
             // company (Tenancy : TenantScopes)
             await _tenants.ForEachAsync("Fixed Assets month-end depreciation", async sp =>
             {
-                // Fixed Assets Management off for this company
-                // (2026-11-20) : nothing is charged
-                if (ModuleSwitch.IsOff(ModuleKeys.FixedAssets))
+                // Fixed Assets Management off (2026-11-20) or read-only
+                // (2026-11-27) for this company : nothing is charged
+                if (!ModuleSwitch.IsWorking(ModuleKeys.FixedAssets))
                 {
                     return;
                 }

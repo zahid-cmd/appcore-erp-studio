@@ -1,0 +1,45 @@
+/*---------------------------------------------------------------
+  Used Bike Sale : the page (owner 2026-11-27).
+
+  The look is the Sales Invoice - MB page itself : this component
+  loads that page's stylesheet (sales-invoice-form.css) and uses
+  its si- classes. Only the few things of a used bike sale are
+  here.
+---------------------------------------------------------------*/
+
+/* The bike has no resale price */
+.si-bike-hint.ubf-hint-bad,
+.si-bike-hint.ubf-hint-bad i
+{
+    color: #b91c1c;
+}
+
+/* Cost and gain : for the company only, small and quiet */
+.si-sum-vat.ubf-own
+{
+    margin-top: 2px;
+}
+
+/* The picked bike : its own height, never stretched down the card
+   (owner 2026-11-27 : the white space stays below the bike box) */
+.si-add-card > .si-picked.si-picked-bike.ubf-bike
+{
+    flex: 0 0 auto;
+    overflow: visible;
+}
+
+.si-add-card > .si-picked.si-picked-bike.ubf-bike > .si-pb-body
+{
+    flex: 0 0 auto;
+}
+
+.si-add-card > .si-picked.si-picked-bike.ubf-bike .si-pb-nos > .si-pb-no
+{
+    flex: 0 0 auto;
+}
+
+/* Summary : what the customer pays on top (EMI / MFS / POS charge) */
+.si-sum-vat.ubf-top
+{
+    color: #b45309;
+}

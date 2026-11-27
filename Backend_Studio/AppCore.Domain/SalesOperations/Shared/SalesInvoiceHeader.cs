@@ -121,6 +121,14 @@ public abstract class SalesInvoiceHeader
     // number ("A, B"), BookingAdvance = their total.
     public string BookingIds { get; set; } = string.Empty;
 
+    // Exchange (MB; UsedBikeExchange_Engine.sql) : the posted
+    // Purchase - Used Bikes of the customer taken on the invoice.
+    // Its value counts as paid (it is on the customer's ledger
+    // already); Post marks the purchase Exchanged, Cancel frees it
+    public long? ExchangePurchaseId { get; set; }
+    public string ExchangePurchaseNo { get; set; } = string.Empty;
+    public decimal ExchangeAmount { get; set; }
+
     // The Sales Quotation it was made from (SalesQuotations_Engine
     // .sql) : Post converts the quotation, Cancel re-opens it
     public long? QuotationId { get; set; }

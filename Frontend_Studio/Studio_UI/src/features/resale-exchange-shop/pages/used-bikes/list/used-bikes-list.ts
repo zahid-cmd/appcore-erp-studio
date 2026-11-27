@@ -22,6 +22,15 @@ from '@angular/core';
 
 import
 {
+    concatMap,
+    from,
+    tap,
+    toArray
+}
+from 'rxjs';
+
+import
+{
     CommonModule
 }
 from '@angular/common';
@@ -34,11 +43,18 @@ from '@angular/common/http';
 
 import
 {
+    AddUsedBikeCost,
     UsedBikeAccount,
     UsedBikeCost,
     UsedBikeRow
 }
 from '../../../models/used-bikes.model';
+
+import
+{
+    ActivatedRoute
+}
+from '@angular/router';
 
 import
 {
@@ -149,12 +165,6 @@ from '../../../../../shared/components/controls/control-tabs/control-tabs';
 
 import
 {
-    DropdownComponent
-}
-from '../../../../../shared/components/controls/dropdown/dropdown';
-
-import
-{
     ConfirmDialogComponent
 }
 from '../../../../../shared/components/utilities/confirm-dialog/confirm-dialog';
@@ -180,6 +190,7 @@ type BikeRow =
         MakeReadyText:string;
         TotalText:string;
         PriceText:string;
+        StatusText:string;
     };
 
 const MONTHS =
@@ -210,7 +221,6 @@ const taka =
         ToastComponent,
         TextboxComponent,
         ControlTabsComponent,
-        DropdownComponent,
         ConfirmDialogComponent
     ],
     templateUrl:'./used-bikes-list.html',
@@ -221,6 +231,28 @@ export class UsedBikesList
 {
     private readonly service =
         inject(UsedBikesService);
+
+    // Owner 2026-11-28 : one list, two pages (the route says which)
+    //   Inventory - Used Bikes          : view only, no money, the
+    //                                     sold bikes too
+    //   Pricing & Costing - Used Bikes  : the same bikes with their
+    //                                     costs and price (Add cost,
+    //                                     Pricing on a bike in stock;
+    //                                     a sold bike is view only)
+    readonly pricing =
+        inject(ActivatedRoute).snapshot.data['ubMode'] === 'pricing'
+        || inject(ActivatedRoute).parent?.snapshot.data['ubMode'] === 'pricing';
+
+    readonly pageTitle =
+        this.pricing ? 'Pricing & Costing - Used Bikes' : 'Inventory - Used Bikes';
+
+    readonly pageSubtitle =
+        this.pricing
+            ? 'Make-ready costs and the resale price of the used bikes'
+            : 'Bikes taken back from customers : kept apart from the regular stock';
+
+    readonly pageIcon =
+        this.pricing ? 'fas fa-tags' : 'fas fa-motorcycle';
 
     private readonly toast =
         inject(ToastService);
@@ -258,11 +290,20 @@ export class UsedBikesList
     pageSize = 10;
 
     readonly tabs: ControlTab[] =
-    [
-        { id:'all', label:'All' },
-        { id:'priced', label:'Priced' },
-        { id:'unpriced', label:'No Price Yet' }
-    ];
+        this.pricing
+            ?
+            [
+                { id:'all', label:'All' },
+                { id:'priced', label:'Priced' },
+                { id:'unpriced', label:'No Price Yet' },
+                { id:'sold', label:'Sold' }
+            ]
+            :
+            [
+                { id:'all', label:'All' },
+                { id:'instock', label:'In Stock' },
+                { id:'sold', label:'Sold' }
+            ];
 
     readonly canvasConfig: PageCanvasConfig =
     {
@@ -279,24 +320,54 @@ export class UsedBikesList
     };
 
     readonly columns: ListTableColumn[] =
-    [
+        this.pricing
+            ? this.pricingColumns()
+            : this.inventoryColumns();
+
+    // Inventory : no money (owner 2026-11-28)
+    private inventoryColumns(): ListTableColumn[]
+    {
+        return [
+            { header:'#', field:'serial', type:'serial', width:'50px', align:'center' },
+            { header:'Chassis No', field:'ChassisNo', subField:'BikeSub', width:'230px', align:'left', sortable:true },
+            { header:'Model', field:'ProductName', width:'250px', align:'left', sortable:true },
+            { header:'Came From', field:'CustomerName', subField:'TakeBackReturnNo', width:'240px', align:'left', sortable:true, priority:2 },
+            { header:'Date', field:'DateText', width:'120px', align:'center', sortable:true, priority:3 },
+            { header:'Branch', field:'BranchName', width:'220px', align:'left', sortable:true, priority:3 },
+            { header:'Status', field:'StatusText', width:'110px', align:'center', sortable:true },
+            { header:'Actions', field:'actions', type:'actions', width:'90px', align:'center' }
+        ];
+    }
+
+    private pricingColumns(): ListTableColumn[]
+    {
+        return [
         { header:'#', field:'serial', type:'serial', width:'50px', align:'center' },
         { header:'Chassis No', field:'ChassisNo', subField:'BikeSub', width:'210px', align:'left', sortable:true },
         { header:'Model', field:'ProductName', width:'220px', align:'left', sortable:true },
-        { header:'Taken Back From', field:'CustomerName', subField:'TakeBackReturnNo', width:'220px', align:'left', sortable:true, priority:2 },
+        { header:'Came From', field:'CustomerName', subField:'TakeBackReturnNo', width:'220px', align:'left', sortable:true, priority:2 },
         { header:'Date', field:'DateText', width:'110px', align:'center', sortable:true, priority:3 },
-        { header:'Take-back (Tk)', field:'TakeBackText', width:'125px', align:'right', sortable:true },
+        { header:'Value In (Tk)', field:'TakeBackText', width:'125px', align:'right', sortable:true },
         { header:'Make-ready (Tk)', field:'MakeReadyText', width:'125px', align:'right', sortable:true },
         { header:'Total Cost (Tk)', field:'TotalText', width:'125px', align:'right', sortable:true },
         { header:'Resale Price (Tk)', field:'PriceText', width:'135px', align:'right', sortable:true },
-        { header:'Actions', field:'actions', type:'actions', width:'110px', align:'center' }
-    ];
+        { header:'Status', field:'StatusText', width:'95px', align:'center', sortable:true },
+        { header:'Actions', field:'actions', type:'actions', width:'140px', align:'center' }
+        ];
+    }
 
     readonly rowActions: ListTableRowAction[] =
-    [
-        { key:'edit', icon:'fas fa-pen', title:'Make-ready costs and resale price', tone:'primary' },
-        { key:'history', icon:'fas fa-clock-rotate-left', title:'History', tone:'default' }
-    ];
+        this.pricing
+            ?
+            [
+                { key:'cost', icon:'fas fa-screwdriver-wrench', title:'Add cost', tone:'primary', visible:(r: BikeRow) => r.Status !== 'Sold' },
+                { key:'price', icon:'fas fa-tag', title:'Pricing', tone:'primary', visible:(r: BikeRow) => r.Status !== 'Sold' },
+                { key:'history', icon:'fas fa-clock-rotate-left', title:'History', tone:'default' }
+            ]
+            :
+            [
+                { key:'history', icon:'fas fa-clock-rotate-left', title:'History', tone:'default' }
+            ];
 
     readonly tableActions =
         { view:false, edit:false, delete:false };
@@ -358,7 +429,7 @@ export class UsedBikesList
         this.cdr.detectChanges();
 
         this.service
-            .getPage()
+            .getPage(true)
             .subscribe
             ({
                 next:
@@ -375,7 +446,8 @@ export class UsedBikesList
                                 ({
                                     ...x,
                                     DateText:this.dateText(x.TakeBackDate),
-                                    BikeSub:[x.EngineNo ? `Engine ${x.EngineNo}` : '', x.BranchName].filter(v => v.length > 0).join(' · '),
+                                    BikeSub:[x.EngineNo ? `Engine ${x.EngineNo}` : '', this.pricing ? x.BranchName : ''].filter(v => v.length > 0).join(' · '),
+                                    StatusText:x.Status === 'Sold' ? 'Sold' : 'In Stock',
                                     TakeBackText:taka(x.TakeBackValue),
                                     MakeReadyText:taka(x.MakeReadyCost),
                                     TotalText:taka(x.TotalCost),
@@ -423,7 +495,10 @@ export class UsedBikesList
                 (
                     x =>
                         this.priceFilter === 'all'
-                        || (this.priceFilter === 'priced' ? x.ResalePrice > 0 : !(x.ResalePrice > 0))
+                        || (this.priceFilter === 'priced' && x.ResalePrice > 0 && x.Status !== 'Sold')
+                        || (this.priceFilter === 'unpriced' && !(x.ResalePrice > 0) && x.Status !== 'Sold')
+                        || (this.priceFilter === 'instock' && x.Status !== 'Sold')
+                        || (this.priceFilter === 'sold' && x.Status === 'Sold')
                 )
                 .filter
                 (
@@ -513,8 +588,12 @@ export class UsedBikesList
 
         switch (event.key)
         {
-            case 'edit':
+            case 'cost':
                 this.openEdit(row);
+                break;
+
+            case 'price':
+                this.openPrice(row);
                 break;
 
             case 'history':
@@ -537,7 +616,10 @@ export class UsedBikesList
 
     costNote = '';
 
-    costAccount = '';
+    costRemarks = '';
+
+    // The entry being changed (null = a new one is typed)
+    costEditing: UsedBikeCost | null = null;
 
     editPriceText = '';
 
@@ -576,10 +658,114 @@ export class UsedBikesList
         this.costs = [];
         this.costAmountText = '';
         this.costNote = '';
-        this.costAccount = this.accounts.length === 1 ? this.accounts[0].LedgerCode : '';
-        this.editPriceText = row.ResalePrice > 0 ? String(Math.round(row.ResalePrice)) : '';
+        this.costRemarks = '';
+        this.costEditing = null;
+        this.pending = [];
         this.editError = '';
         this.loadCosts(row.UsedBikeId);
+    }
+
+    // Pricing : its own small panel (owner 2026-11-27) - the resale
+    // price of the bike, changed until the bike is sold
+    priceRow: BikeRow | null = null;
+
+    get priceTotal(): number
+    {
+        return (this.priceRow?.TakeBackValue ?? 0) + (this.priceRow?.MakeReadyCost ?? 0);
+    }
+
+    get priceProfit(): number
+    {
+        return this.editPrice - this.priceTotal;
+    }
+
+    private openPrice(row: BikeRow): void
+    {
+        this.priceRow = row;
+        this.editPriceText = row.ResalePrice > 0 ? String(Math.round(row.ResalePrice)) : '';
+        this.editError = '';
+        this.cdr.detectChanges();
+    }
+
+    closePrice(): void
+    {
+        this.priceRow = null;
+        this.cdr.detectChanges();
+    }
+
+    // One line, first letter a capital (owner 2026-11-27 : Spent On
+    // and Short Note)
+    private capital(value: string | null | undefined): string
+    {
+        const text = (value ?? '').replace(/\s+/g, ' ').trim();
+
+        return text ? text.charAt(0).toUpperCase() + text.slice(1) : '';
+    }
+
+    // The short note typed on a row : first letter a capital as it
+    // is typed (the cursor stays where it is)
+    liveCapital(event: Event): void
+    {
+        const input = event.target as HTMLInputElement;
+
+        const first = input.value.charAt(0);
+
+        const upper = first.toUpperCase();
+
+        if (first && upper !== first && upper.length === 1)
+        {
+            const start = input.selectionStart;
+
+            const end = input.selectionEnd;
+
+            input.value = upper + input.value.slice(1);
+
+            input.setSelectionRange(start, end);
+        }
+    }
+
+    onCostRemarks(value: string | number): void
+    {
+        this.costRemarks = String(value ?? '');
+        this.editError = '';
+    }
+
+    // The short note of a line, typed on the line itself : kept at
+    // once (nothing is posted - it is not in the journal)
+    saveRemarks(cost: UsedBikeCost, value: string): void
+    {
+        const remarks = this.capital(value);
+
+        if (remarks === cost.Remarks)
+        {
+            return;
+        }
+
+        this.service
+            .updateCost(
+                cost.UsedBikeCostId,
+                {
+                    Amount:cost.Amount,
+                    Note:cost.Note,
+                    Remarks:remarks
+                })
+            .subscribe
+            ({
+                next:
+                    () =>
+                    {
+                        cost.Remarks = remarks;
+                        this.editError = '';
+                        this.toast.success('Used Bikes', `${cost.CostNo} : note saved.`);
+                        this.cdr.detectChanges();
+                    },
+                error:
+                    error =>
+                    {
+                        this.editError = this.errorText(error, 'The note could not be saved.');
+                        this.cdr.detectChanges();
+                    }
+            });
     }
 
     private loadCosts(usedBikeId: number): void
@@ -610,8 +796,32 @@ export class UsedBikesList
 
     closeEdit(): void
     {
-        this.editRow = null;
-        this.cdr.detectChanges();
+        if (this.progress.busy)
+        {
+            return;
+        }
+
+        if (this.pending.length === 0)
+        {
+            this.editRow = null;
+            this.cdr.detectChanges();
+
+            return;
+        }
+
+        this.confirm.open(
+            'Lines Not Saved',
+            `${this.pending.length} cost line(s), Tk ${taka(this.pendingTotal)}, are not saved. Close without saving them?`,
+            () =>
+            {
+                this.pending = [];
+                this.editRow = null;
+                this.cdr.detectChanges();
+            },
+            'Close Without Saving',
+            'Go Back',
+            'danger'
+        );
     }
 
     onCostAmount(value: string | number): void
@@ -626,12 +836,6 @@ export class UsedBikesList
         this.editError = '';
     }
 
-    onCostAccount(value: string | number | null): void
-    {
-        this.costAccount = String(value ?? '');
-        this.editError = '';
-    }
-
     onEditPrice(value: string | number): void
     {
         this.editPriceText = String(value ?? '');
@@ -639,7 +843,35 @@ export class UsedBikesList
         this.cdr.detectChanges();
     }
 
-    // A make-ready cost : posted at once
+    // An entry into the boxes, to be changed (until the bike is sold)
+    editCostRow(cost: UsedBikeCost): void
+    {
+        if (this.progress.busy)
+        {
+            return;
+        }
+
+        this.costEditing = cost;
+        this.costAmountText = String(Math.round(cost.Amount));
+        this.costNote = cost.Note;
+        this.costRemarks = cost.Remarks;
+        this.editError = '';
+        this.cdr.detectChanges();
+    }
+
+    cancelCostEdit(): void
+    {
+        this.costEditing = null;
+        this.costAmountText = '';
+        this.costNote = '';
+        this.costRemarks = '';
+        this.editError = '';
+        this.cdr.detectChanges();
+    }
+
+    // Add Cost : a new line into the list (Save posts it, to
+    // Make-Ready Payable - no payment here, a payment voucher pays it
+    // later). Update Cost : a saved line changed, at once.
     addCost(): void
     {
         const row = this.editRow;
@@ -651,9 +883,9 @@ export class UsedBikesList
 
         const amount = this.amountOf(this.costAmountText);
 
-        const note = this.costNote.replace(/\s+/g, ' ').trim();
+        const note = this.capital(this.costNote);
 
-        const account = this.accounts.find(x => x.LedgerCode === this.costAccount);
+        const remarks = this.capital(this.costRemarks);
 
         if (!(amount > 0))
         {
@@ -663,61 +895,186 @@ export class UsedBikesList
         {
             this.editError = 'Write what the make-ready cost was spent on.';
         }
-        else if (!account)
-        {
-            this.editError = 'Choose the cash / bank account the cost was paid from.';
-        }
         else
         {
             this.editError = '';
         }
 
-        if (this.editError || !account)
+        if (this.editError)
         {
             this.cdr.detectChanges();
 
             return;
         }
 
+        const editing = this.costEditing;
+
+        if (editing)
+        {
+            if (amount === editing.Amount && note === editing.Note)
+            {
+                // (only the short note : kept without a posting)
+                this.saveRemarks(editing, remarks);
+
+                this.cancelCostEdit();
+
+                return;
+            }
+
+            this.confirm.open(
+                'Update Make-ready Cost',
+                `Change ${editing.CostNo} from Tk ${taka(editing.Amount)} (${editing.Note}) to Tk ${taka(amount)} (${note})? The old journal is reversed and the new figure is posted.`,
+                () =>
+                {
+                    setTimeout(
+                        () =>
+                            this.progress
+                                .run<any>(
+                                    'Updating Make-ready Cost',
+                                    `Please wait while the cost of chassis ${row.ChassisNo} is posted again...`,
+                                    'Make-ready cost updated.',
+                                    this.service.updateCost(
+                                        editing.UsedBikeCostId,
+                                        {
+                                            Amount:amount,
+                                            Note:note,
+                                            Remarks:remarks
+                                        }) as any)
+                                .subscribe
+                                ({
+                                    next:
+                                        () =>
+                                        {
+                                            this.costEditing = null;
+                                            this.costAmountText = '';
+                                            this.costNote = '';
+                                            this.costRemarks = '';
+                                            this.toast.success('Used Bikes', `Make-ready cost of chassis ${row.ChassisNo} updated to Tk ${taka(amount)}.`);
+                                            this.loadCosts(row.UsedBikeId);
+                                            this.load();
+                                        },
+                                    error:
+                                        error =>
+                                        {
+                                            this.editError = this.errorText(error, 'The make-ready cost could not be changed.');
+                                            this.cdr.detectChanges();
+                                        }
+                                }));
+                },
+                'Update',
+                'Close',
+                'primary'
+            );
+
+            return;
+        }
+
+        // A new line : only added to the list (owner 2026-11-27).
+        // Nothing is saved or posted until Save is pressed.
+        this.pending.push({ Amount:amount, Note:note, Remarks:remarks });
+
+        this.costAmountText = '';
+        this.costNote = '';
+        this.costRemarks = '';
+        this.editError = '';
+        this.cdr.detectChanges();
+    }
+
+    // Lines added to the list, not saved yet
+    pending: AddUsedBikeCost[] = [];
+
+    get pendingTotal(): number
+    {
+        return this.pending.reduce((sum, x) => sum + x.Amount, 0);
+    }
+
+    removePending(index: number): void
+    {
+        this.pending.splice(index, 1);
+        this.editError = '';
+        this.cdr.detectChanges();
+    }
+
+    onPendingRemarks(line: AddUsedBikeCost, value: string): void
+    {
+        line.Remarks = this.capital(value);
+    }
+
+    // Save : every new line is saved and posted, one after another
+    saveCosts(): void
+    {
+        const row = this.editRow;
+
+        if (!row || this.progress.busy)
+        {
+            return;
+        }
+
+        if (this.pending.length === 0)
+        {
+            this.editError = 'Add a cost line first, then press Save.';
+            this.cdr.detectChanges();
+
+            return;
+        }
+
+        const lines = [...this.pending];
+
+        const total = this.pendingTotal;
+
+        const saved: AddUsedBikeCost[] = [];
+
         this.confirm.open(
-            'Add Make-ready Cost',
-            `Add Tk ${taka(amount)} for "${note}" to chassis ${row.ChassisNo}? It is posted at once : paid from ${account.LedgerName}, added to the cost of the bike.`,
+            'Save Make-ready Costs',
+            `Save ${lines.length} cost line(s), Tk ${taka(total)}, on chassis ${row.ChassisNo}? They are added to the cost of the bike and to Make-Ready Payable. Pay them later by a payment voucher.`,
             () =>
             {
                 setTimeout(
                     () =>
                         this.progress
                             .run<any>(
-                                'Adding Make-ready Cost',
-                                `Please wait while the cost of chassis ${row.ChassisNo} is posted...`,
-                                'Make-ready cost added.',
-                                this.service.addCost(
-                                    row.UsedBikeId,
-                                    {
-                                        Amount:amount,
-                                        Note:note,
-                                        PaidFromLedgerCode:account.LedgerCode
-                                    }) as any)
+                                'Saving Make-ready Costs',
+                                `Please wait while the costs of chassis ${row.ChassisNo} are posted...`,
+                                'Make-ready costs saved.',
+                                from(lines).pipe(
+                                    concatMap(
+                                        line =>
+                                            this.service.addCost(row.UsedBikeId, line).pipe(
+                                                tap(() => saved.push(line)))),
+                                    toArray()) as any)
                             .subscribe
                             ({
                                 next:
                                     () =>
                                     {
-                                        this.costAmountText = '';
-                                        this.costNote = '';
-                                        this.toast.success('Used Bikes', `Tk ${taka(amount)} added to chassis ${row.ChassisNo}.`);
-                                        this.loadCosts(row.UsedBikeId);
+                                        // (saved : the panel closes)
+                                        this.pending = [];
+                                        this.editRow = null;
+                                        this.toast.success('Used Bikes', `${lines.length} cost line(s), Tk ${taka(total)}, saved on chassis ${row.ChassisNo}.`);
                                         this.load();
                                     },
                                 error:
                                     error =>
                                     {
-                                        this.editError = this.errorText(error, 'The make-ready cost could not be saved.');
+                                        // (the lines saved before the failure
+                                        // are not new any more)
+                                        this.pending = this.pending.filter(x => !saved.includes(x));
+                                        this.editError = this.errorText(error, 'The make-ready costs could not be saved.');
+
+                                        // (said aloud : the note at the foot is easy to miss)
+                                        this.toast.error('Not Saved', this.editError);
+
+                                        if (saved.length > 0)
+                                        {
+                                            this.loadCosts(row.UsedBikeId);
+                                            this.load();
+                                        }
+
                                         this.cdr.detectChanges();
                                     }
                             }));
             },
-            'Add Cost',
+            'Save',
             'Close',
             'primary'
         );
@@ -751,6 +1108,13 @@ export class UsedBikesList
                                 next:
                                     () =>
                                     {
+                                        if (this.costEditing?.UsedBikeCostId === cost.UsedBikeCostId)
+                                        {
+                                            this.costEditing = null;
+                                            this.costAmountText = '';
+                                            this.costNote = '';
+                                        }
+
                                         this.toast.success('Used Bikes', `${cost.CostNo} removed.`);
                                         this.loadCosts(row.UsedBikeId);
                                         this.load();
@@ -771,7 +1135,7 @@ export class UsedBikesList
 
     savePrice(): void
     {
-        const row = this.editRow;
+        const row = this.priceRow;
 
         if (!row || this.progress.busy)
         {
@@ -806,6 +1170,7 @@ export class UsedBikesList
                     () =>
                     {
                         this.toast.success('Used Bikes', `Chassis ${row.ChassisNo} : resale price saved.`);
+                        this.priceRow = null;
                         this.load();
                     },
                 error:
@@ -876,12 +1241,39 @@ export class UsedBikesList
     get summaryItems():
         { label:string; value:string; tone:'' | 'ok' | 'bad' | 'warn' }[]
     {
+        // Inventory : the count only, no money
+        if (!this.pricing)
+        {
+            const sold = this.rows.filter(x => x.Status === 'Sold').length;
+
+            const stockKey = `i|${this.rows.length}|${sold}`;
+
+            if (this.summaryCache.key !== stockKey)
+            {
+                this.summaryCache =
+                {
+                    key:stockKey,
+                    items:
+                    [
+                        { label:'Bikes', value:String(this.rows.length), tone:'' },
+                        { label:'In stock', value:String(this.rows.length - sold), tone:'ok' },
+                        { label:'Sold', value:String(sold), tone:'' }
+                    ]
+                };
+            }
+
+            return this.summaryCache.items;
+        }
+
+        // the money of the bikes in stock (a sold bike is history)
+        const stock = this.rows.filter(x => x.Status !== 'Sold');
+
         const v: string[] =
         [
-            String(this.rows.length),
-            String(this.rows.filter(x => !(x.ResalePrice > 0)).length),
-            taka(this.rows.reduce((sum, x) => sum + x.TotalCost, 0)),
-            taka(this.rows.reduce((sum, x) => sum + x.ResalePrice, 0))
+            String(stock.length),
+            String(stock.filter(x => !(x.ResalePrice > 0)).length),
+            taka(stock.reduce((sum, x) => sum + x.TotalCost, 0)),
+            taka(stock.reduce((sum, x) => sum + x.ResalePrice, 0))
         ];
 
         const key = v.join('|');
@@ -893,7 +1285,7 @@ export class UsedBikesList
                 key,
                 items:
                 [
-                    { label:'Bikes', value:v[0], tone:'' },
+                    { label:'In stock', value:v[0], tone:'' },
                     { label:'No price yet', value:v[1], tone:'warn' },
                     { label:'Total cost', value:v[2], tone:'' },
                     { label:'Resale prices', value:v[3], tone:'ok' }

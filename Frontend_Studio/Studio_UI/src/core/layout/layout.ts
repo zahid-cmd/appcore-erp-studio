@@ -109,6 +109,12 @@ from '../shell/shell.service';
 
 import
 {
+    ModuleSwitchService
+}
+from '../shell/module-switch.service';
+
+import
+{
     ScreenService
 }
 from './screen.service';
@@ -198,6 +204,19 @@ implements
 
     private readonly shellService =
         inject(ShellService);
+
+    // (2026-11-27) a module set read-only in the Console : an amber
+    // line above its pages
+    private readonly moduleSwitch =
+        inject(ModuleSwitchService);
+
+    private currentUrl =
+        '';
+
+    get readOnlyModule(): string
+    {
+        return this.moduleSwitch.readOnlyModuleOf(this.currentUrl);
+    }
 
     // Screen tier (page canvas across monitors); the badge shows
     // it in development builds only
@@ -407,6 +426,9 @@ implements
     {
         const currentUrl =
             url.split('?')[0];
+
+        this.currentUrl =
+            currentUrl;
 
         this.isDashboard =
             currentUrl === '/dashboard'

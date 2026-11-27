@@ -71,6 +71,10 @@ export interface SalesReturnInvoiceLine
     VatInside:number;
     RegistrationRefund:number;
     Blocked:string;
+
+    // MB : why it cannot go back to the regular stock ('' = it can);
+    // the Used Bikes stock takes it all the same
+    BlockedRegular:string;
 }
 
 
@@ -114,13 +118,39 @@ export interface SalesReturnInvoice
     InstalmentsPaid:number;
     InstalmentsLeft:number;
     EmiCollected:number;
+    // of it : principal, interest, late penalty
+    EmiPrincipalPaid:number;
+    EmiInterestPaid:number;
+    EmiPenaltyPaid:number;
     EmiBalance:number;
 
     // Take-back (a bike registered in the name of the company) : the
     // page asks the take-back value; TakeBackDue = what the customer
     // still owes (its most)
     TakeBack:boolean;
+
     TakeBackDue:number;
+
+    // Take-back : the branches that run Resale & Exchange today (the
+    // bike lands in the Used Bikes stock of one of them)
+    ResaleBranches:{ BranchId:number; BranchName:string }[];
+
+    // MB : a bike registered in the name of the company (the switch
+    // Take Back to Regular Stock is locked off); BlockedRegular : why
+    // nothing of the invoice can go to the regular stock (the window)
+    CompanyRegistered:boolean;
+    BlockedRegular:string;
+
+    // Paid so far, in its parts
+    BookingAdvance:number;
+    PaidOnInvoice:number;
+    PaidOnEmi:number;
+
+    // Inside TakeBackDue : overdue EMI interest and late penalty
+    TakeBackInterest:number;
+    TakeBackPenalty:number;
+    // the figures kept when the return was posted (view)
+    FromSnapshot:boolean;
 
     AgeDays:number;
     Blocked:string;
@@ -148,6 +178,12 @@ export interface SaveSalesReturn
 
     // Take-back value of a registered bike (0 = a plain return)
     TakeBackValue:number;
+
+    // MB : the switch Take Back to Regular Stock (off = Used Bikes)
+    ToRegularStock:boolean;
+
+    // Take-back : the resale branch the bike lands in (0 = the only one)
+    ResaleBranchId:number;
 
     Lines:SaveSalesReturnLine[];
 }
@@ -253,7 +289,13 @@ export interface SalesReturn
     // Take-back of a registered In-House EMI bike (ReturnTotal is
     // then the take-back value)
     IsTakeBack:boolean;
+
     TakeBackValue:number;
+
+    // Take-back : the resale branch the bike lands in
+    ResaleBranchId:number;
+
+    ResaleBranchName:string;
 
     TotalVatInside:number;
     TotalBaseVat:number;

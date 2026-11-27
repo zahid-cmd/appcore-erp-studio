@@ -1125,7 +1125,7 @@ implements OnInit
     private goToList():
         void
     {
-        void this.router.navigate(['/settings/employee-setup/employees/list']);
+        void this.router.navigate(['/human-resource-manangement/human-resource-setup/employees/list']);
     }
 
     onBackToList():

@@ -110,7 +110,25 @@ export const bookingsPage =
 
                 bookingForm:'edit'
             },
-
+            loadComponent:() =>
+                import(
+                    '../pages/bookings/list/bookings-list'
+                )
+                .then(
+                    m =>
+                        m.BookingsList
+                )
+        },
+        // View (owner 2026-11-27) : the same page as Add / Edit,
+        // read only
+        {
+            path:'view/:id',
+            data:
+            {
+                breadcrumb:`View ${title}`,
+                bookingType:type,
+                bookingForm:'view'
+            },
             loadComponent:() =>
                 import(
                     '../pages/bookings/list/bookings-list'

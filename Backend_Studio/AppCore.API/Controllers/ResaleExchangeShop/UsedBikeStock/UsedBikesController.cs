@@ -24,8 +24,8 @@ namespace AppCore.Api.Controllers.ResaleExchangeShop.UsedBikeStock;
 //   GET    history/{id}       one bike's history
 //   PUT    {id}               { ResalePrice }
 //   GET    {id}/costs         the bike's make-ready costs
-//   POST   {id}/costs         { Amount, Note, PaidFromLedgerCode }
-//                             (posted at once)
+//   POST   {id}/costs         { Amount, Note } (posted at once)
+//   PUT    costs/{costId}     { Amount, Note } (reversed, posted again)
 //   DELETE costs/{costId}     a wrong entry (journal reversed)
 //
 // Every change needs the "Update" activity of the page.
@@ -37,8 +37,12 @@ namespace AppCore.Api.Controllers.ResaleExchangeShop.UsedBikeStock;
 public class UsedBikesController
     : ControllerBase
 {
+    // Owner 2026-11-28 : two pages read these bikes. Inventory -
+    // Used Bikes is view only; the costs and the price are changed
+    // on Pricing & Costing - Used Bikes, so a change needs the
+    // "Update" activity of THAT page.
     private const string PageRoute =
-        "/resale-exchange-shop/%/used-bikes";
+        "/resale-exchange-shop/%/used-bike-pricing";
 
     private readonly IUsedBikesRepository _repository;
 
@@ -122,7 +126,7 @@ public class UsedBikesController
         {
             return Fail(
                 StatusCodes.Status403Forbidden,
-                "You do not have the \"Update\" permission on Used Bikes.");
+                "You do not have the \"Update\" permission on Pricing & Costing - Used Bikes.");
         }
 
         return await Run(
@@ -136,10 +140,10 @@ public class UsedBikesController
     }
 
     [HttpGet]
-    public Task<IActionResult> GetPage()
+    public Task<IActionResult> GetPage([FromQuery] bool all = false)
     {
         return Run(
-            async () => Ok(await _repository.GetPageAsync()),
+            async () => Ok(await _repository.GetPageAsync(all)),
             "The used bikes could not be loaded.");
     }
 
@@ -173,6 +177,14 @@ public class UsedBikesController
         return Change(
             (userId, userName) => _repository.AddCostAsync(id, dto ?? new AddUsedBikeCostDto(), userId, userName),
             "The make-ready cost could not be saved.");
+    }
+
+    [HttpPut("costs/{costId:long}")]
+    public Task<IActionResult> UpdateCost(long costId, [FromBody] AddUsedBikeCostDto? dto)
+    {
+        return Change(
+            (userId, userName) => _repository.UpdateCostAsync(costId, dto ?? new AddUsedBikeCostDto(), userId, userName),
+            "The make-ready cost could not be changed.");
     }
 
     [HttpDelete("costs/{costId:long}")]

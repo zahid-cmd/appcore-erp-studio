@@ -484,6 +484,13 @@ public static class BikeDeliveryWriter
     // Invoice cancelled : its deliveries undone, warranties void
     // (caller saves). salesInvoiceLineId (Sales Returns - MB) : only
     // that line's delivery, with the return as the reason.
+    //
+    // keepDelivered (owner 2026-11-28, Sales Returns - MB) : the
+    // bike WAS delivered and came back later, so the delivery stays
+    // Delivered (its PDI sheet and challan stay valid). Only the
+    // warranty goes void; the return is written in UndoReason /
+    // UndoneDate ("Returned ..." on the page). A delivery that is
+    // Delivered with an UndoReason = returned.
     //===========================================================
 
     public static async Task
@@ -495,7 +502,8 @@ public static class BikeDeliveryWriter
             long userId,
             DateTime now,
             long? salesInvoiceLineId = null,
-            string? reasonText = null
+            string? reasonText = null,
+            bool keepDelivered = false
         )
     {
         List<BikeDeliveries> deliveries =
@@ -514,7 +522,11 @@ public static class BikeDeliveryWriter
 
         foreach (BikeDeliveries delivery in deliveries)
         {
-            delivery.Status = StatusUndone;
+            if (!keepDelivered)
+            {
+                delivery.Status = StatusUndone;
+            }
+
             delivery.UndoneBy = userId;
             delivery.UndoneDate = now;
             delivery.UndoReason = reason;

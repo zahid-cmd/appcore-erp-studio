@@ -8,3 +8,41 @@
 }
 
 /* The summary line is the shared app-summary-line (2026-11-16) */
+
+/* (2026-11-27) employees that need their HR details */
+
+.empl-needs
+{
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 8px;
+    padding: 8px 14px;
+    border: 1px solid #f6e2bd;
+    border-radius: 10px;
+    background: #fff8ec;
+    color: #8a5a08;
+    font-size: 13px;
+}
+
+.empl-needs span
+{
+    flex: 1 1 auto;
+}
+
+.empl-needs button
+{
+    flex: 0 0 auto;
+    padding: 5px 12px;
+    border: 1px solid #e9c88a;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #8a5a08;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.empl-needs button:hover
+{
+    background: #fdf0d8;
+}

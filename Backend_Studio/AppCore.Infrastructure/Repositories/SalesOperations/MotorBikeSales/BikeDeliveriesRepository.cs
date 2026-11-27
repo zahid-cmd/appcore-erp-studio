@@ -918,6 +918,13 @@ public class BikeDeliveriesRepository
             throw new InvalidOperationException($"Delivery {d.DeliveryNo} is already {d.Status}.");
         }
 
+        // Delivered with a reason = the bike came back on a sales
+        // return : the delivery stays as it happened
+        if (!string.IsNullOrWhiteSpace(d.UndoReason))
+        {
+            throw new InvalidOperationException($"Delivery {d.DeliveryNo} : the bike was returned ({d.UndoReason}). It cannot be undone.");
+        }
+
         LineRow row = await LineAsync(d.SalesInvoiceLineId, true);
 
         if (row.Header.Status != InvoicePosted)

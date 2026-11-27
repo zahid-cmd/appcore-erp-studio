@@ -383,6 +383,15 @@ implements OnInit, OnDestroy
                 0));
     }
 
+    // EMI row on a page with no scheme picker (Used Bike Sale) :
+    // true = the customer pays all the interest and all the card
+    // charge by default (the boxes fill themselves; typed
+    // otherwise : it stays)
+    @Input()
+    emiCustomerPays:
+        boolean =
+        false;
+
     // EMI row : the schemes to pick from (Sales Invoice). null =
     // the page has no scheme picker.
     @Input()
@@ -2179,7 +2188,7 @@ implements OnInit, OnDestroy
     ):
         void
     {
-        if (row.Mode !== 'EMI' || this._emiSchemes === null)
+        if (row.Mode !== 'EMI' || (this._emiSchemes === null && !this.emiCustomerPays))
         {
             return;
         }

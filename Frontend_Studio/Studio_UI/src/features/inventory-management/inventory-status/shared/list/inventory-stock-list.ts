@@ -203,6 +203,26 @@ from '../card/inventory-stock-card';
 
 import
 {
+    CkdStatusDialogComponent,
+    CkdStatusChange
+}
+from '../../ckd-documents/ckd-status-dialog/ckd-status-dialog';
+
+import
+{
+    CkdDocumentsStatusService
+}
+from '../../ckd-documents/ckd-documents-status.service';
+
+import
+{
+    CkdDocumentRow
+}
+from '../../ckd-documents/ckd-documents-status.model';
+
+
+import
+{
     saveStockPrintRequest
 }
 from '../print/inventory-stock.print';
@@ -303,7 +323,9 @@ interface PlacesView
         DatepickerComponent,
         ToastComponent,
         HistoryDrawerComponent,
-        InventoryStockCardComponent
+        InventoryStockCardComponent,
+        CkdStatusDialogComponent
+
     ],
 
     templateUrl:'./inventory-stock-list.html',
@@ -341,6 +363,10 @@ implements OnInit
 
     private readonly toast =
         inject(ToastService);
+
+    private readonly ckdService =
+        inject(CkdDocumentsStatusService);
+
 
     private readonly router =
         inject(Router);
@@ -665,16 +691,28 @@ implements OnInit
     ):
         void
     {
+        // Technical Records : the CKD cell opens the CKD pop-up
+        if (this.isBikesTab)
+        {
+            if (event?.field === 'CkdStatus')
+            {
+                this.openCkdDialog(event.row as BikeRow);
+            }
+
+            return;
+        }
+
         const id =
             Number(event?.row?.ProductId) || 0;
 
         if
         (
-            !id || this.isBikesTab
+            !id
         )
         {
             return;
         }
+
 
         if
         (
@@ -1262,6 +1300,115 @@ implements OnInit
         ];
     }
 
+    //-----------------------------------------------------------
+    // CKD status of a chassis (owner 2026-11-27) : the CKD column
+    // opens the pop-up; saved through CKD Documents Status (the
+    // same rule and history).
+    //-----------------------------------------------------------
+
+    ckdDialogOpen = false;
+
+    ckdDialogBusy = false;
+
+    ckdDialogRow:
+        BikeRow | null = null;
+
+    openCkdDialog
+    (
+        row:
+            BikeRow
+    ):
+        void
+    {
+        if (!row?.MotorBikeUnitId || this.ckdDialogBusy)
+        {
+            return;
+        }
+
+        this.ckdDialogRow = row;
+        this.ckdDialogOpen = true;
+
+        this.cdr.detectChanges();
+    }
+
+    closeCkdDialog():
+        void
+    {
+        if (this.ckdDialogBusy)
+        {
+            return;
+        }
+
+        this.ckdDialogOpen = false;
+        this.ckdDialogRow = null;
+
+        this.cdr.detectChanges();
+    }
+
+    onCkdDialogSave
+    (
+        change:
+            CkdStatusChange
+    ):
+        void
+    {
+        const row =
+            this.ckdDialogRow;
+
+        if (!row || this.ckdDialogBusy)
+        {
+            return;
+        }
+
+        this.ckdDialogBusy = true;
+        this.cdr.detectChanges();
+
+        this.ckdService
+            .setStatus(
+                { Kind:'Unit', Id:row.MotorBikeUnitId } as CkdDocumentRow,
+                { CkdStatus:change.status, Remarks:change.remarks })
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe
+            ({
+                next:
+                    () =>
+                    {
+                        this.ckdDialogBusy = false;
+                        this.ckdDialogOpen = false;
+                        this.ckdDialogRow = null;
+
+                        this.bikes =
+                            this.bikes.map(x => x.MotorBikeUnitId === row.MotorBikeUnitId ? { ...x, CkdStatus:change.status } : x);
+
+                        this.applyFilters(true);
+
+                        this.toast.success(
+                            'CKD Status Changed',
+                            `Chassis ${row.ChassisNo} : CKD ${change.status}.`);
+
+                        this.cdr.detectChanges();
+                    },
+                error:
+                    (error: any) =>
+                    {
+                        this.ckdDialogBusy = false;
+
+                        const body =
+                            error?.error;
+
+                        const message =
+                            typeof body === 'string' && body.trim()
+                                ? body.trim()
+                                : body?.message || body?.Message || body?.detail || body?.title
+                                    || `The CKD status of chassis ${row.ChassisNo} could not be changed.`;
+
+                        this.toast.error('CKD Not Changed', message);
+
+                        this.cdr.detectChanges();
+                    }
+            });
+    }
+
     onRowAction
     (
         event:
@@ -1269,6 +1416,7 @@ implements OnInit
     ):
         void
     {
+
         if
         (
             event.key === 'edit-numbers'
@@ -1793,6 +1941,9 @@ implements OnInit
             { header:`${this.power.wordFor((this.bikes ?? []).map(x => x.ProductId))} No`, field:'EngineNo', width:'170px', align:'left', sortable:true },
             { header:'Key No', field:'KeyNo', width:'85px', align:'left', sortable:true },
             { header:'Battery No', field:'BatteryNo', width:'105px', align:'left', sortable:true },
+            // CKD documents : a click opens the CKD status pop-up
+            { header:'CKD', field:'CkdStatus', width:'60px', align:'center', sortable:true, link:true, linkTitle:'Change the CKD documents status' },
+
             ...(this.canViewCost
                 ? [{ header:'Unit Cost', field:'UnitCostText', width:'100px', align:'right', sortable:true } as ListTableColumn]
                 : []),

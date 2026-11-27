@@ -670,7 +670,8 @@ public static class RegistrationOnInvoice
             long userId,
             DateTime now,
             long? motorBikeUnitId = null,
-            bool keepCompanyRegistered = false
+            bool keepCompanyRegistered = false,
+            bool keepRunning = false
         )
     {
         List<RegistrationProfiles> profiles =
@@ -682,15 +683,33 @@ public static class RegistrationOnInvoice
                 .ToListAsync();
 
         // Sales return of a bike registered in the name of the
-        // company (owner 2026-11-26) : once its fees are paid the
-        // registration is the company's own - it stays with the
-        // bike, nothing is refunded and nothing is cancelled
+        // company (owner 2026-11-26) : the registration is the
+        // company's own - it stays with the bike, nothing is
+        // refunded and nothing is cancelled. At any stage, Pending
+        // too (owner 2026-11-27)
         if (keepCompanyRegistered)
         {
-            foreach (RegistrationProfiles kept in profiles.Where(x => x.InCompanyName && x.Status != RegistrationStages.Pending).ToList())
+            foreach (RegistrationProfiles kept in profiles.Where(x => x.InCompanyName).ToList())
             {
                 AddHistory(context, HistoryEntity, kept.RegistrationProfileId, "Update", "Bike Returned",
                     $"{kept.ProfileNo} : {reason}. The registration is in the name of the company : it stays with the bike, its fee is not refunded.",
+                    userId, now);
+
+                profiles.Remove(kept);
+            }
+        }
+
+        // Bike taken back to the Used Bikes stock (owner 2026-11-27) :
+        // a registration that is running or done carries on, in
+        // whoever's name it is - the customer file is in the company's
+        // hand until the bike is paid. Only one that never started
+        // (Pending) is cancelled below
+        if (keepRunning)
+        {
+            foreach (RegistrationProfiles kept in profiles.Where(x => x.Status != RegistrationStages.Pending).ToList())
+            {
+                AddHistory(context, HistoryEntity, kept.RegistrationProfileId, "Update", "Bike Returned",
+                    $"{kept.ProfileNo} : {reason}. The bike was taken back to the Used Bikes stock : the registration carries on, its fee is not refunded.",
                     userId, now);
 
                 profiles.Remove(kept);

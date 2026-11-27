@@ -175,6 +175,12 @@
                         <span class="si-list-due">· Due Tk {{ money(dueTotal) }}</span>
                     }
 
+                    @if (registrationDueTotal > 0)
+                    {
+                        <span class="si-list-regdue" title="Registration fees still to collect : not on the invoices">· Registration due Tk {{ money(registrationDueTotal) }}</span>
+                    }
+
+
                 </span>
             }
 

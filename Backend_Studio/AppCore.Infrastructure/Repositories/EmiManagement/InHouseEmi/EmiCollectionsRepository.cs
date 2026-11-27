@@ -112,6 +112,30 @@ public class EmiCollectionsRepository
 
     private DbSet<EmiAgreements> Agreements => _context.Set<EmiAgreements>();
 
+    // A bike sale's EMI is collected only once the bike is delivered
+    // (owner 2026-11-27) : the invoices with a delivered bike
+    private async Task<HashSet<long>> DeliveredInvoiceIdsAsync(IEnumerable<long> invoiceIds)
+    {
+        List<long> ids = invoiceIds.Distinct().ToList();
+
+        if (ids.Count == 0)
+        {
+            return new HashSet<long>();
+        }
+
+        List<long> delivered =
+            await _context.Set<AppCore.Domain.Entities.SalesOperations.MotorBikeSales.BikeDeliveries>().AsNoTracking()
+                .Where(d => !d.IsDeleted && d.Status == "Delivered" && ids.Contains(d.SalesInvoiceId))
+                .Select(d => d.SalesInvoiceId)
+                .Distinct()
+                .ToListAsync();
+
+        return delivered.ToHashSet();
+    }
+
+    private static bool IsBikeSale(EmiAgreements a) =>
+        string.Equals(a.InvoicePageType, "MB", StringComparison.OrdinalIgnoreCase);
+
     private DbSet<EmiAgreementInstalments> Instalments => _context.Set<EmiAgreementInstalments>();
 
     //===========================================================
@@ -239,6 +263,12 @@ public class EmiCollectionsRepository
                 .Where(x => x.Status == EmiAgreementWriter.StatusActive)
                 .OrderBy(x => x.AgreementNo)
                 .ToListAsync();
+
+        // (a bike not delivered yet : its agreement is not offered)
+        HashSet<long> deliveredInvoices =
+            await DeliveredInvoiceIdsAsync(agreements.Where(IsBikeSale).Select(x => x.InvoiceId));
+
+        agreements = agreements.Where(x => !IsBikeSale(x) || deliveredInvoices.Contains(x.InvoiceId)).ToList();
 
         List<long> agreementIds = agreements.Select(x => x.EmiAgreementId).ToList();
 
@@ -422,6 +452,11 @@ public class EmiCollectionsRepository
         if (agreement.Status != EmiAgreementWriter.StatusActive)
         {
             throw new InvalidOperationException($"{agreement.AgreementNo} is {agreement.Status} : nothing can be collected on it.");
+        }
+
+        if (IsBikeSale(agreement) && !(await DeliveredInvoiceIdsAsync(new[] { agreement.InvoiceId })).Contains(agreement.InvoiceId))
+        {
+            throw new InvalidOperationException($"{agreement.AgreementNo} : the bike of invoice {agreement.InvoiceNo} is not delivered yet. Its EMI is collected after the delivery.");
         }
 
         if (date < agreement.AgreementDate)

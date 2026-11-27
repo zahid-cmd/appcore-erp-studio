@@ -44,8 +44,18 @@ export const MODULE_KEYS =
     warranty: 'warranty-management',
     vat: 'vat-management',
     fixedAssets: 'fixed-assets-management',
-    emi: 'emi-management'
+    emi: 'emi-management',
+    resaleExchange: 'resale-exchange-shop'
 } as const;
+
+
+// The pages a module keeps while it is off or read-only (the same
+// list as ModuleSwitch.KeptPages in the API, 2026-11-27)
+export const KEPT_PAGES:
+    Record<string, string[]> =
+{
+    'human-resource-manangement': ['department', 'designation', 'employees']
+};
 
 
 @Injectable(
@@ -72,6 +82,72 @@ export class ModuleSwitchService
                     (Array.isArray(list) ? list : [])
                         .map(x => String(x).toLowerCase()));
             });
+
+    // (2026-11-27) set READ-ONLY in the Console : seen and printed,
+    // nothing new saved (the API refuses); the layout shows an amber
+    // line on its pages
+    private readonly readOnly =
+        computed(
+            () =>
+            {
+                const row =
+                    this.shell.context() as unknown as Record<string, unknown> | null;
+
+                const list =
+                    (row?.['readOnlyModules'] ?? row?.['ReadOnlyModules'] ?? []) as string[];
+
+                return new Set<string>(
+                    (Array.isArray(list) ? list : [])
+                        .map(x => String(x).toLowerCase()));
+            });
+
+    isReadOnly
+    (
+        routeKey:
+            string
+    ):
+        boolean
+    {
+        return this.readOnly().has(routeKey.toLowerCase());
+    }
+
+    // on and not read-only : new work may be done in it
+    isWorking
+    (
+        routeKey:
+            string
+    ):
+        boolean
+    {
+        return !this.isOff(routeKey) && !this.isReadOnly(routeKey);
+    }
+
+    // The read-only module of a page address, or '' : the pages a
+    // module keeps while it is off or read-only stay normal
+    // (ModuleSwitch.KeptPages in the API)
+    readOnlyModuleOf
+    (
+        url:
+            string
+    ):
+        string
+    {
+        const parts =
+            (url ?? '').split('?')[0].split('#')[0].split('/').filter(x => !!x).map(x => x.toLowerCase());
+
+        const module =
+            parts[0] ?? '';
+
+        if (!module || !this.isReadOnly(module))
+        {
+            return '';
+        }
+
+        const kept =
+            KEPT_PAGES[module] ?? [];
+
+        return parts.some(x => kept.includes(x)) ? '' : module;
+    }
 
     isOff
     (

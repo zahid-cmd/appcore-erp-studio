@@ -1,0 +1,678 @@
+<div class="app-form-page">
+
+    <!-- =====================================================
+         SECTION 01 : PAGE HEADER (the same as Purchase - MB)
+         Center : Branch + Financial Year, status
+         Right  : Add / Edit   : Save (Update), Clear
+                  View Draft   : Edit, Post
+                  View Posted  : Print
+                  + back to the list
+    ====================================================== -->
+
+    <app-page-header
+        icon="fas fa-cart-flatbed"
+        [title]="headerTitle"
+        subtitle="Purchase : Draft → Posted">
+
+        <div
+            pageHeaderCenter
+            class="pof-center">
+
+          <div class="pof-ribbon">
+
+            <div class="pof-chip">
+                <span class="pof-chip-icon pof-chip-icon-branch">
+                    <i class="fas fa-building"></i>
+                </span>
+                <span class="pof-chip-text">
+                    <span class="pof-chip-label">Branch</span>
+                    <strong>{{ branchName || 'Not set' }}</strong>
+                </span>
+            </div>
+
+            <span class="pof-ribbon-sep"></span>
+
+            <div
+                class="pof-chip"
+                [class.pof-chip-error]="!!periodError && !isView"
+                [title]="periodError">
+                <span class="pof-chip-icon pof-chip-icon-year">
+                    <i class="fas fa-calendar-days"></i>
+                </span>
+                <span class="pof-chip-text">
+                    <span class="pof-chip-label">Financial Year</span>
+                    <strong>{{ financialYearText }}</strong>
+                </span>
+            </div>
+
+            <span class="pof-ribbon-sep"></span>
+
+            <div class="pof-state">
+                <span [class]="statusClass">
+                    {{ purchase ? purchase.Status : 'New Draft' }}
+                </span>
+                @if (hasChanges && !isView)
+                {
+                    <span class="pof-unsaved">
+                        <i class="fas fa-circle"></i>
+                        Unsaved
+                    </span>
+                }
+            </div>
+
+          </div>
+
+        </div>
+
+        <app-command-center
+            pageHeaderRight
+            [command1Text]="isView ? 'Edit' : (mode === 'edit' ? 'Update' : 'Save')"
+            [command1Icon]="isView ? 'fas fa-pen' : 'fas fa-floppy-disk'"
+            [command1Permission]="mode === 'add' ? 'add' : 'update'"
+            [command1Visible]="ready && (!isView || purchase?.Status === 'Draft')"
+            [command1Disabled]="!isView && !!blockMessage"
+            [command1Title]="isView ? 'Edit the draft' : 'Save as a draft (post it from View)'"
+            (command1Click)="isView ? edit() : save()"
+            [command2Visible]="false"
+            [command3Text]="!isView ? 'Clear' : (purchase?.Status === 'Posted' ? 'Print' : 'Post')"
+            [command3Icon]="!isView ? 'fas fa-eraser' : (purchase?.Status === 'Posted' ? 'fas fa-print' : 'fas fa-circle-check')"
+            [command3Visible]="ready && (!isView || !!purchase)"
+            [command3Title]="!isView ? 'Clear the page and start again' : (purchase?.Status === 'Posted' ? 'Print Purchase Invoice' : 'Post the purchase')"
+            (command3Click)="isView ? viewCommand() : clear()"
+            rightCommandIcon="fas fa-arrow-left"
+            rightCommandTitle="Back to the list"
+            (rightCommandClick)="goToList()">
+        </app-command-center>
+
+    </app-page-header>
+
+    <!-- =====================================================
+         SECTION 02 : BODY
+    ====================================================== -->
+
+    <div class="pof-body">
+
+        @if (loading)
+        {
+            <div class="pof-loading">
+                <app-orbit-loader
+                    title="Loading Purchase"
+                    message="Please wait while the purchase is being loaded."
+                    size="medium"
+                    [showMessage]="true"
+                    [overlay]="false">
+                </app-orbit-loader>
+            </div>
+        }
+        @else if (loadFailed)
+        {
+            <div class="pof-banner pof-banner-warn">
+                <i class="fas fa-circle-exclamation"></i>
+                <span>{{ loadFailed }}</span>
+            </div>
+        }
+        @else
+        {
+            <!-- Posted : journal made, the bikes are in the stock -->
+            @if (purchase && purchase.Status === 'Posted')
+            {
+                <div class="pof-banner pof-banner-info">
+                    <i class="fas fa-book"></i>
+                    <span>
+                        Posted on {{ dateText(purchase.PostedDate) }}
+                        · Invoice <strong>{{ purchase.PurchaseNo }}</strong>
+                        · The bikes are in the Used Bikes stock.
+                        @if (!purchase.ExchangeInvoiceNo)
+                        {
+                            Tk {{ money(purchase.TotalAmount) }} is on the customer's ledger : pay it by a Payment Voucher, or take it as the exchange value on a Sales Invoice - MB.
+                        }
+                    </span>
+                </div>
+            }
+
+            <!-- Exchanged : used on Sales Invoices - MB as the exchange value -->
+            @if (purchase && purchase.ExchangeInvoiceNo)
+            {
+                <div class="pof-banner pof-banner-info">
+                    <i class="fas fa-right-left"></i>
+                    <span>
+                        Exchange · Used Tk {{ money(purchase.ExchangeAmount) }} :
+                        @for (u of purchase.ExchangeUses; track u.InvoiceNo; let last = $last)
+                        {
+                            Sales Invoice <strong>{{ u.InvoiceNo }}</strong> ({{ dateText(u.Date) }}, Tk {{ money(u.Amount) }}){{ last ? '.' : ';' }}
+                        }
+                        @if (purchase.TotalAmount > purchase.ExchangeAmount)
+                        {
+                            Left Tk {{ money(purchase.TotalAmount - purchase.ExchangeAmount) }} : use it on the customer's next invoice, or refund it by a Payment Voucher.
+                        }
+                    </span>
+                </div>
+            }
+
+            <!-- Core business rule : the branch does not run Resale & Exchange -->
+            @if (blockMessage && !isView)
+            {
+                <div class="pof-banner pof-banner-warn">
+                    <i class="fas fa-ban"></i>
+                    <span>{{ blockMessage }}</span>
+                </div>
+            }
+
+            @if (periodError && !isView)
+            {
+                <div class="pof-banner pof-banner-warn">
+                    <i class="fas fa-triangle-exclamation"></i>
+                    <span>{{ periodError }}</span>
+                </div>
+            }
+
+            @if (formError && formError !== blockMessage)
+            {
+                <div class="pof-banner pof-banner-warn">
+                    <i class="fas fa-circle-exclamation"></i>
+                    <span>{{ formError }}</span>
+                </div>
+            }
+
+            <!-- =================================================
+                 LEFT  : Purchase Information, Add Bike
+                 RIGHT : Narration, Purchase Summary (fills the
+                         rest; its rows scroll)
+            ================================================== -->
+
+            <div class="pof-grid pur-grid ubp-grid">
+
+              <!-- Row 1 : Purchase Information | Narration -->
+              <div class="pof-col pof-col-left pur-top">
+
+                <!-- 1. PURCHASE INFORMATION -->
+                <div class="pof-card">
+
+                    <div class="pof-card-header">
+                        <i class="fas fa-file-invoice-dollar"></i>
+                        <span>Purchase Information</span>
+                    </div>
+
+                    <div class="pof-grid-3 pof-fields">
+
+                        <app-textbox
+                            class="pof-order-no"
+                            label="Invoice No"
+                            placeholder="Assigned on save"
+                            textCase="none"
+                            [title]="purchase?.PurchaseNo ? '' : 'The next number : it is taken when the purchase is saved'"
+                            [value]="purchase?.PurchaseNo || nextNo"
+                            [readonly]="true">
+                        </app-textbox>
+
+                        <app-datepicker
+                            label="Purchase Date"
+                            [required]="true"
+                            [maxDate]="maxDate"
+                            [value]="purchaseDate"
+                            (valueChange)="onDate($event)"
+                            [disabled]="isView">
+                        </app-datepicker>
+
+                        <app-textbox
+                            label="Payment"
+                            textCase="none"
+                            title="No payment on this page : the amount goes on the customer's ledger"
+                            [value]="'By Payment Voucher'"
+                            [readonly]="true">
+                        </app-textbox>
+
+                        <!-- The seller : a Customer profile; + adds a new one -->
+                        <div
+                            class="pof-span-all ubp-seller"
+                            [class.ubp-seller-add]="!isView">
+
+                            <app-search-dropdown
+                                label="Customer (Seller)"
+                                placeholder="Select the customer the bikes are bought from"
+                                [items]="sellerItems"
+                                [value]="customerId"
+                                (valueChange)="onSeller($event)"
+                                [disabled]="isView"
+                                [required]="true">
+                            </app-search-dropdown>
+
+                            @if (!isView)
+                            {
+                                <button
+                                    type="button"
+                                    class="ubp-seller-new"
+                                    title="New customer (Customer Profiles - Inbound) : after saving you come back here with the customer picked"
+                                    (click)="openNewCustomer()">
+                                    <i class="fas fa-plus"></i>
+                                </button>
+                            }
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+              </div>
+
+              <div class="pof-col pof-col-right pur-top">
+
+                <div class="pur-narr-row">
+
+                    <!-- NARRATION : as tall as Purchase Information -->
+                    <div class="pof-card pur-narr-card">
+
+                        <div class="pof-card-header">
+                            <i class="fas fa-align-left"></i>
+                            <span>Narration</span>
+                        </div>
+
+                        <div class="pof-narration pur-narr">
+
+                            <app-textarea
+                                placeholder="Remarks on this purchase (optional; goes to the journal)"
+                                [rows]="1"
+                                [maxLength]="1000"
+                                [value]="narration"
+                                (valueChange)="onNarration($event)"
+                                [readonly]="isView">
+                            </app-textarea>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+              </div>
+
+              <!-- Row 2 : Add Bike | Purchase Summary -->
+              <div class="pof-col pof-col-left">
+
+                <!-- 2. ADD BIKE -->
+                <div class="pof-card pur-add-card">
+
+                    <div class="pof-card-header">
+
+                        <i [class]="isEditingLine ? 'fas fa-pen-to-square' : 'fas fa-motorcycle'"></i>
+
+                        <span>{{ isView ? 'Bike' : (isEditingLine ? 'Edit Bike ' + (editingIndex! + 1) : 'Add Bike') }}</span>
+
+                        <span class="pur-hd-notes">
+                            @if (lineError)
+                            {
+                                <span class="pof-tip-wrap">
+                                    <span class="pur-hd-ico pur-hd-red" [attr.aria-label]="lineError">
+                                        <i class="fas fa-circle-exclamation"></i>
+                                    </span>
+                                    <span class="pof-tip" role="tooltip">{{ lineError }}</span>
+                                </span>
+                            }
+                        </span>
+
+                        @if (!isView)
+                        {
+                            <!-- Editing a line : Cancel goes back to Add -->
+                            @if (isEditingLine)
+                            {
+                                <button
+                                    type="button"
+                                    class="pof-cancel-edit"
+                                    title="Cancel edit"
+                                    aria-label="Cancel edit"
+                                    (click)="cancelEdit()">
+                                    <i class="fas fa-xmark"></i>
+                                </button>
+                            }
+
+                            <button
+                                type="button"
+                                class="pof-add"
+                                [class.pof-add-after]="isEditingLine"
+                                [title]="isEditingLine ? 'Put the changes on the bike' : 'Add this bike to the purchase'"
+                                (click)="addLine()">
+                                <i [class]="isEditingLine ? 'fas fa-check' : 'fas fa-plus'"></i>
+                                {{ isEditingLine ? 'Update' : 'Add' }}
+                            </button>
+                        }
+
+                    </div>
+
+                    <div class="pof-grid-3 pof-fields">
+
+                        <app-textbox
+                            label="Brand"
+                            placeholder="e.g. Honda"
+                            textCase="sentence"
+                            [maxLength]="80"
+                            [value]="brand"
+                            (valueChange)="onBox('brand', $event)"
+                            (enterPressed)="addLine()"
+                            [readonly]="isView"
+                            [required]="true">
+                        </app-textbox>
+
+                        <app-textbox
+                            label="Model"
+                            placeholder="e.g. CB Hornet 160R"
+                            textCase="sentence"
+                            [maxLength]="80"
+                            [value]="model"
+                            (valueChange)="onBox('model', $event)"
+                            (enterPressed)="addLine()"
+                            [readonly]="isView"
+                            [required]="true">
+                        </app-textbox>
+
+                        <app-textbox
+                            label="Color"
+                            placeholder="e.g. Red"
+                            textCase="sentence"
+                            [maxLength]="50"
+                            [value]="color"
+                            (valueChange)="onBox('color', $event)"
+                            (enterPressed)="addLine()"
+                            [readonly]="isView"
+                            [required]="true">
+                        </app-textbox>
+
+                        <!-- Made from Brand + Model + Color -->
+                        <app-textbox
+                            class="pof-span-all"
+                            label="Product Name"
+                            placeholder="Brand + Model + Color"
+                            textCase="none"
+                            title="Made from the brand, the model and the color"
+                            [value]="boxName"
+                            [readonly]="true">
+                        </app-textbox>
+
+                        <!-- Chassis | Engine / Motor : one row, half and half -->
+                        <div class="pof-span-all ubp-two">
+
+                            <app-textbox
+                                label="Chassis No"
+                                placeholder="Chassis no"
+                                textCase="upper"
+                                [maxLength]="50"
+                                [value]="chassisNo"
+                                (valueChange)="onBox('chassisNo', $event)"
+                                (enterPressed)="addLine()"
+                                [readonly]="isView"
+                                [required]="true">
+                            </app-textbox>
+
+                            <app-textbox
+                                label="Engine / Motor No"
+                                placeholder="Engine / motor no"
+                                textCase="upper"
+                                [maxLength]="50"
+                                [value]="engineNo"
+                                (valueChange)="onBox('engineNo', $event)"
+                                (enterPressed)="addLine()"
+                                [readonly]="isView"
+                                [required]="true">
+                            </app-textbox>
+
+                        </div>
+
+                        <!-- Registration No | Registration Date : one row, half and half -->
+                        <div class="pof-span-all ubp-two">
+
+                            <app-textbox
+                                label="Registration No"
+                                placeholder="Optional"
+                                textCase="upper"
+                                [maxLength]="50"
+                                [value]="registrationNo"
+                                (valueChange)="onBox('registrationNo', $event)"
+                                (enterPressed)="addLine()"
+                                [readonly]="isView">
+                            </app-textbox>
+
+                            <app-datepicker
+                                label="Registration Date"
+                                placeholder="Optional"
+                                [allowEmpty]="true"
+                                [maxDate]="maxDate"
+                                [value]="$any(registrationDate)"
+                                (valueChange)="onRegistrationDate($event)"
+                                [disabled]="isView">
+                            </app-datepicker>
+
+                        </div>
+
+                        <!-- Meter Reading | Purchase Price : one row, half and half -->
+                        <div class="pof-span-all ubp-two">
+
+                            <app-textbox
+                                label="Meter Reading (km)"
+                                placeholder="Optional"
+                                inputMode="numeric"
+                                textCase="none"
+                                [maxLength]="7"
+                                [value]="meterText"
+                                (valueChange)="onBox('meterText', $event)"
+                                (enterPressed)="addLine()"
+                                [readonly]="isView">
+                            </app-textbox>
+
+                            <app-textbox
+                                label="Purchase Price (Tk)"
+                                placeholder="0"
+                                inputMode="decimal"
+                                textCase="none"
+                                [maxLength]="12"
+                                [value]="priceText"
+                                (valueChange)="onBox('priceText', $event)"
+                                (enterPressed)="addLine()"
+                                [readonly]="isView"
+                                [required]="true">
+                            </app-textbox>
+
+                        </div>
+
+                    </div>
+
+                    <!-- The papers / things that came with the bike -->
+                    <div class="ubp-papers">
+
+                        <span class="ubp-papers-title">
+                            <i class="fas fa-folder-open"></i>
+                            Papers received with the bike
+                        </span>
+
+                        <div class="ubp-papers-grid">
+
+                            @for (paper of paperList; track paper.code)
+                            {
+                                <button
+                                    type="button"
+                                    class="ubp-paper"
+                                    [class.is-on]="hasPaper(paper.code)"
+                                    [disabled]="isView"
+                                    [attr.aria-pressed]="hasPaper(paper.code)"
+                                    (click)="togglePaper(paper.code)">
+                                    <i [class]="hasPaper(paper.code) ? 'fas fa-square-check' : 'fa-regular fa-square'"></i>
+                                    {{ paper.label }}
+                                </button>
+                            }
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+              </div>
+
+              <div class="pof-col pof-col-right">
+
+                <!-- PURCHASE SUMMARY (fills the rest; rows scroll) -->
+                <div class="pof-summary-slot">
+
+                    <div class="pof-card pof-summary">
+
+                        <div class="pof-card-header">
+                            <i class="fas fa-list-check"></i>
+                            <span>Purchase Summary</span>
+                            <span class="pof-count">
+                                {{ lines.length }} {{ lines.length === 1 ? 'bike' : 'bikes' }}
+                            </span>
+                        </div>
+
+                        <!-- Rows scroll; header and totals stay -->
+                        <div class="pof-table-scroll appcore-scrollbar">
+
+                            <table class="pof-table">
+
+                                <colgroup>
+                                    <col class="pof-col-sl">
+                                    <col>
+                                    <col class="ubp-col-reg">
+                                    <col class="ubp-col-papers">
+                                    <col class="pof-col-money">
+                                    <col class="ubp-col-action">
+                                </colgroup>
+
+                                <thead>
+                                    <tr>
+                                        <th class="pof-sl">SL</th>
+                                        <th>Bike</th>
+                                        <th>Registration</th>
+                                        <th class="pof-num">Papers</th>
+                                        <th class="pof-num">Price (Tk)</th>
+                                        <th class="pof-action">Action</th>
+                                    </tr>
+                                </thead>
+
+                                <tbody>
+
+                                    @for (line of lines; track $index)
+                                    {
+                                        <tr
+                                            [class.pof-row-editable]="true"
+                                            [class.pof-row-editing]="editingIndex === $index"
+                                            (dblclick)="startEdit($index)">
+
+                                            <td class="pof-sl">{{ $index + 1 }}</td>
+
+                                            <td [title]="line.ProductName">
+                                                <div class="pof-ledger">{{ line.ProductName }}</div>
+                                                <div class="pof-sub">
+                                                    Chassis {{ line.ChassisNo }} · Engine {{ line.EngineNo }}
+                                                </div>
+                                            </td>
+
+                                            <td>
+                                                <div class="pof-ledger">{{ line.RegistrationNo || '-' }}</div>
+                                                <div class="pof-sub">
+                                                    {{ line.RegistrationDate ? dateText(line.RegistrationDate) : '' }}{{ line.RegistrationDate && line.MeterReading !== null ? ' · ' : '' }}{{ line.MeterReading !== null ? money(line.MeterReading) + ' km' : '' }}
+                                                </div>
+                                            </td>
+
+                                            <td
+                                                class="pof-num"
+                                                [title]="papersText(line)">
+                                                {{ line.Papers.length }} / {{ paperList.length }}
+                                            </td>
+
+                                            <td class="pof-num">{{ money(line.PurchasePrice) }}</td>
+
+                                            <td class="pof-action">
+
+                                                <button
+                                                    type="button"
+                                                    class="ubp-edit"
+                                                    [title]="isView ? 'Show this bike' : 'Edit'"
+                                                    [attr.aria-label]="(isView ? 'Show ' : 'Edit ') + line.ProductName"
+                                                    (click)="startEdit($index); $event.stopPropagation()">
+                                                    <i [class]="isView ? 'fas fa-eye' : 'fas fa-pen'"></i>
+                                                </button>
+
+                                                @if (!isView)
+                                                {
+                                                    <button
+                                                        type="button"
+                                                        class="pof-remove"
+                                                        title="Remove"
+                                                        [disabled]="editingIndex === $index"
+                                                        [attr.aria-label]="'Remove ' + line.ProductName"
+                                                        (click)="removeLine($index); $event.stopPropagation()"
+                                                        (dblclick)="$event.stopPropagation()">
+                                                        <i class="fas fa-xmark"></i>
+                                                    </button>
+                                                }
+
+                                            </td>
+
+                                        </tr>
+                                    }
+
+                                    @if (lines.length === 0)
+                                    {
+                                        <tr>
+                                            <td
+                                                colspan="6"
+                                                class="pof-empty">
+                                                No bike yet. Fill the bike on the left and press Add. Double-click a line to edit it.
+                                            </td>
+                                        </tr>
+                                    }
+
+                                </tbody>
+
+                            </table>
+
+                        </div>
+
+                        <!-- Total : always visible under the rows -->
+                        <div class="pof-table-foot">
+
+                            <table class="pof-table">
+
+                                <colgroup>
+                                    <col class="pof-col-sl">
+                                    <col>
+                                    <col class="ubp-col-reg">
+                                    <col class="ubp-col-papers">
+                                    <col class="pof-col-money">
+                                    <col class="ubp-col-action">
+                                </colgroup>
+
+                                <tbody>
+                                    <tr class="pof-total">
+                                        <td colspan="4">Total Payable to the Customer</td>
+                                        <td class="pof-num">{{ money(total) }}</td>
+                                        <td></td>
+                                    </tr>
+                                </tbody>
+
+                            </table>
+
+                        </div>
+
+                        <div class="pof-words">
+                            <i class="fas fa-quote-left"></i>
+                            <span>{{ totalInWords }}</span>
+                        </div>
+
+                    </div>
+
+                </div>
+
+              </div>
+
+            </div>
+        }
+
+    </div>
+
+</div>
+
+<app-toast></app-toast>
+
+<app-confirm-dialog></app-confirm-dialog>
+
+<app-progress-dialog></app-progress-dialog>

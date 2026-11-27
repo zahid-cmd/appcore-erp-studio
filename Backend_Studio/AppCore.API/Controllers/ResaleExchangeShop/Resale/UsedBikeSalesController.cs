@@ -29,6 +29,8 @@ namespace AppCore.Api.Controllers.ResaleExchangeShop.Resale;
 //   DELETE {id}                 delete a draft         (Delete)
 //   POST   {id}/post            Draft -> Posted        (Post)
 //   POST   {id}/transfer-done   ownership transferred  (Update)
+//   GET    customer-credit/{id} the customer's credit limit
+//   PUT    customer-credit/{id} change the credit limit (Add)
 //
 // Errors : { message } with 400 / 403 / 404 / 500
 //===============================================================
@@ -52,6 +54,9 @@ public class UsedBikeSalesController
     private long UserId => this.CurrentUserId();
 
     private string UserName => this.CurrentUserName();
+
+    // The working branch of the page (X-Work-Branch), else the login branch
+    private long BranchId => this.CurrentBranchId() ?? 0;
 
     public UsedBikeSalesController(
         IUsedBikeSalesRepository repository,
@@ -135,7 +140,7 @@ public class UsedBikeSalesController
     public Task<IActionResult> GetPage()
     {
         return Run(
-            async () => Ok(await _repository.GetPageAsync()),
+            async () => Ok(await _repository.GetPageAsync(BranchId)),
             "The used bike sales could not be loaded.");
     }
 
@@ -153,7 +158,7 @@ public class UsedBikeSalesController
         return Change(
             "Add",
             async (userId, userName) =>
-                Ok(new { usedBikeSaleId = await _repository.CreateAsync(dto ?? new SaveUsedBikeSaleDto(), userId, userName) }),
+                Ok(new { usedBikeSaleId = await _repository.CreateAsync(dto ?? new SaveUsedBikeSaleDto(), userId, userName, BranchId) }),
             "The used bike sale could not be saved.");
     }
 
@@ -164,7 +169,7 @@ public class UsedBikeSalesController
             "Update",
             async (userId, userName) =>
             {
-                await _repository.UpdateAsync(id, dto ?? new SaveUsedBikeSaleDto(), userId, userName);
+                await _repository.UpdateAsync(id, dto ?? new SaveUsedBikeSaleDto(), userId, userName, BranchId);
 
                 return NoContent();
             },
@@ -197,6 +202,26 @@ public class UsedBikeSalesController
                 return NoContent();
             },
             "The used bike sale could not be posted.");
+    }
+
+    // Credit Sale pop-up : the customer's credit limit and receivable
+    [HttpGet("customer-credit/{customerId:long}")]
+    public Task<IActionResult> GetCustomerCredit(long customerId)
+    {
+        return Run(
+            async () => Ok(await _repository.GetCustomerCreditAsync(customerId)),
+            "The customer's credit could not be loaded.");
+    }
+
+    // ... the limit changed there
+    [HttpPut("customer-credit/{customerId:long}")]
+    public Task<IActionResult> SetCreditLimit(long customerId, [FromBody] SetUsedBikeSaleCreditLimitDto? dto)
+    {
+        return Change(
+            "Add",
+            async (userId, userName) =>
+                Ok(await _repository.SetCreditLimitAsync(customerId, dto?.CreditLimit ?? 0m, userId)),
+            "The credit limit could not be changed.");
     }
 
     [HttpPost("{id:long}/transfer-done")]

@@ -82,6 +82,22 @@
     </app-page-toolbar>
 
     <!-- =====================================================
+         (2026-11-27) employees made while Human Resource was off
+    ====================================================== -->
+
+    @if (needsCount > 0 && selectedTab !== 'needs')
+    {
+        <div class="empl-needs">
+            <i class="fas fa-triangle-exclamation"></i>
+            <span>
+                <b>{{ needsCount }} active employee(s) have no shift or salary</b>
+                (made while Human Resource was off). Give them a shift and a salary before attendance or payroll is run.
+            </span>
+            <button type="button" (click)="showNeeds()">Show them</button>
+        </div>
+    }
+
+    <!-- =====================================================
          PAGE CANVAS
     ====================================================== -->
 

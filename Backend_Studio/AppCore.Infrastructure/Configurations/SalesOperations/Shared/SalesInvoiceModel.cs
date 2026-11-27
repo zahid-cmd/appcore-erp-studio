@@ -176,6 +176,12 @@ public static class SalesInvoiceModel
                .HasMaxLength(200);
         builder.Property(x => x.BookingAdvance)
                .HasPrecision(18, 2);
+        // Exchange (UsedBikeExchange_Engine.sql)
+        builder.Property(x => x.ExchangePurchaseNo)
+               .IsRequired()
+               .HasMaxLength(50);
+        builder.Property(x => x.ExchangeAmount)
+               .HasPrecision(18, 2);
         // Quotation it was made from (SalesQuotations_Engine.sql)
         builder.Property(x => x.QuotationNo)
                .IsRequired()

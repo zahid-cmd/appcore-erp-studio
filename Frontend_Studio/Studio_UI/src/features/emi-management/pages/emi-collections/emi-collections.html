@@ -31,9 +31,6 @@
                     command2Text="Refresh"
                     command2Icon="fas fa-rotate-right"
                     (command2Click)="loadList()"
-                    command3Text="Restore"
-                    command3Icon="fas fa-trash-arrow-up"
-                    (command3Click)="restore()"
                     rightCommandIcon="fas fa-clock-rotate-left"
                     rightCommandTitle="History"
                     (rightCommandClick)="openHistory()">
@@ -187,7 +184,7 @@
 
                             <i class="fas fa-hand-holding-dollar"></i>
 
-                            <span>{{ earlyClose ? 'Close Early' : 'Collect Installment' }}</span>
+                            <span>{{ earlyClose ? 'Early Settlement' : 'Collect Installment' }}</span>
 
                             <!-- the Receipt Voucher's number (made on save) -->
                             <span
@@ -311,6 +308,13 @@
 
                                     <thead>
                                         <tr>
+                                            <th class="emc-pick">
+                                                <app-checkbox
+                                                    [value]="allPicked"
+                                                    [disabled]="!canPick"
+                                                    (valueChange)="onPickAll($event)">
+                                                </app-checkbox>
+                                            </th>
                                             <th class="ecc-no">#</th>
                                             <th>Due Date</th>
                                             <th class="ecc-num">Balance</th>
@@ -328,9 +332,16 @@
 
                                     <tbody>
 
-                                        @for (row of plan; track row.InstalmentNo)
+                                        @for (row of plan; track row.InstalmentNo; let i = $index)
                                         {
                                             <tr [class.emc-off]="row.Now <= 0" [class.emc-row-late]="row.DaysLate > 0">
+                                                <td class="emc-pick">
+                                                    <app-checkbox
+                                                        [value]="isPicked(row)"
+                                                        [disabled]="!canPick"
+                                                        (valueChange)="onPick(i, $event)">
+                                                    </app-checkbox>
+                                                </td>
                                                 <td class="ecc-no"><span class="emc-badge">{{ row.InstalmentNo }}</span></td>
                                                 <td>
                                                     <b>{{ day(row.DueDate) }}</b>
@@ -355,7 +366,7 @@
                                         @if (plan.length === 0)
                                         {
                                             <tr>
-                                                <td class="ecc-empty" colspan="9">Choose the EMI agreement : its unpaid installments come here.</td>
+                                                <td class="ecc-empty" colspan="10">Choose the EMI agreement : its unpaid installments come here.</td>
                                             </tr>
                                         }
 

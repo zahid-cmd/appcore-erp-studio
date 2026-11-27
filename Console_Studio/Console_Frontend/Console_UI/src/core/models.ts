@@ -380,7 +380,24 @@ export interface TenantModules
     PackageCode: string | null;
     MaxUsers: number | null;
     Packages: { PackageCode: string; PackageName: string; Description: string | null; Modules: string[] }[];
-    Modules: { ModuleCode: string; ModuleName: string; IsCore: boolean; Enabled: boolean }[];
+    Modules: { ModuleCode: string; ModuleName: string; IsCore: boolean; Enabled: boolean; State?: ModuleState }[];
+}
+
+// (2026-11-27) On / Read-only (used, then given up : seen, not
+// saved) / Off (never bought)
+export type ModuleState = 'On' | 'ReadOnly' | 'Off';
+
+// what is still open in a module (the client database's
+// vw_ModuleOpenItems), sent back when a used module goes
+// Read-only / Off
+export interface ModuleOpenItem
+{
+    Module: string;
+    ModuleName: string;
+    Item: string;
+    Count: number;
+    Amount: number;
+    Advice: string;
 }
 
 export interface TenantModulesSave
@@ -391,4 +408,9 @@ export interface TenantModulesSave
 
     // "switch every optional module off" was confirmed
     ConfirmAllOff?: boolean;
+
+    // (2026-11-27) the modules set Read-only, and why a used module
+    // goes Read-only / Off while something is still open in it
+    ReadOnlyModules?: string[];
+    Reason?: string | null;
 }

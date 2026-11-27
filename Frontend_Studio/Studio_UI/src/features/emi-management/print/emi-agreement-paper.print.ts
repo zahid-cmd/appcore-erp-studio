@@ -904,6 +904,9 @@ function paperHtml(p: EmiAgreementPaper, kit: PrintKit): string
                 + (index < total - 1 ? signStrip(p) : `<div style="height:${SIGN_STRIP_MM}mm;"></div>`)
                 + sheet.join('')
                 + `</div>`
+                // (a cancelled agreement : marked on every sheet, as a
+                // cancelled voucher is - owner 2026-11-27)
+                + (p.AgreementStatus === 'Cancelled' ? `<div class="pv-watermark">CANCELLED</div>` : '')
                 + `<div class="eapp-no" style="bottom:${Math.max(4, size.bottom - 7)}mm;right:${size.right}mm;font-family:${FONT};">${EN ? 'Page' : 'পাতা'} ${bn(index + 1)} / ${bn(total)}</div>`
                 + `</section>`)
         .join('');
@@ -952,7 +955,7 @@ function scheduleHtmlEn(p: EmiAgreementPaper, kit: PrintKit): string
             .map(x => `<tr><td>${x.InstalmentNo}</td><td>${day(x.DueDate)}</td><td class="eaps-num">${taka(x.Amount)}</td><td></td></tr>`)
             .join('');
 
-    return `<section class="pv-flow">
+    return `<section class="pv-flow" data-watermark="${p.AgreementStatus === 'Cancelled' ? 'CANCELLED' : ''}">
 <div class="pv-body eaps">
 <div class="eaps-title">INSTALLMENT SCHEDULE</div>
 <div class="eaps-sub">Attached to agreement no ${e(p.AgreementNo)}, dated ${day(p.AgreementDate)}</div>
@@ -1005,7 +1008,7 @@ function scheduleHtml(p: EmiAgreementPaper, kit: PrintKit): string
             .map(x => `<tr><td>${bn(x.InstalmentNo)}</td><td>${day(x.DueDate)}</td><td class="eaps-num">${taka(x.Amount)}</td><td></td></tr>`)
             .join('');
 
-    return `<section class="pv-flow">
+    return `<section class="pv-flow" data-watermark="${p.AgreementStatus === 'Cancelled' ? 'CANCELLED' : ''}">
 <div class="pv-body eaps">
 <div class="eaps-title">কিস্তির তফসিল</div>
 <div class="eaps-sub">চুক্তি নং ${e(p.AgreementNo)}, তারিখ ${day(p.AgreementDate)} এর সংযুক্তি</div>

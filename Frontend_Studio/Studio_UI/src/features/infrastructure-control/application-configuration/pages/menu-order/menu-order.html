@@ -28,7 +28,12 @@
 
         @if (loading)
         {
-            <div class="mo-empty"><i class="fas fa-spinner fa-spin"></i> Loading the menu...</div>
+            <app-orbit-loader
+                title="Loading the menu"
+                message="Please wait while the menu is being loaded."
+                size="medium"
+                place="page">
+            </app-orbit-loader>
         }
         @else
         {

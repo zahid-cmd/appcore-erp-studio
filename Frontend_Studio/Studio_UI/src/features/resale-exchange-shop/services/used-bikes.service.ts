@@ -35,10 +35,17 @@ import
     SaveUsedBikeSale,
     UsedBikeAccount,
     UsedBikeCost,
+    UsedBikeSaleCredit,
     UsedBikeSalesPage,
     UsedBikesPage
 }
 from '../models/used-bikes.model';
+
+import
+{
+    VoucherDebitLine
+}
+from '../../../shared/components/accounting/accounting.models';
 
 
 //===============================================================
@@ -60,6 +67,56 @@ const num =
 const list =
     (x: any, name: string): any[] =>
         (pick(x, name) as any[]) ?? [];
+
+// A Payment Desk row of a saved sale (complete : Verified)
+const debitLine =
+    (x: any): VoucherDebitLine =>
+    ({
+        Mode:(text(x, 'Mode') || 'Cash') as any,
+        LedgerType:text(x, 'LedgerType'),
+        SubGroupCode:text(x, 'SubGroupCode'),
+        SubGroupName:text(x, 'SubGroupName'),
+        LedgerCode:text(x, 'LedgerCode'),
+        LedgerName:text(x, 'LedgerName'),
+        AccountId:num(x, 'AccountId'),
+        Amount:num(x, 'Amount'),
+        ShortNotes:text(x, 'ShortNotes'),
+        ChargePercent:num(x, 'ChargePercent'),
+        ChargeAmount:num(x, 'ChargeAmount'),
+        ChargeBorneBy:text(x, 'ChargeBorneBy') as any,
+        CardSetupId:num(x, 'CardSetupId'),
+        CardName:text(x, 'CardName'),
+        TransactionRef:text(x, 'TransactionRef'),
+        TenureMonths:num(x, 'TenureMonths'),
+        InterestPercent:num(x, 'InterestPercent'),
+        InterestAmount:num(x, 'InterestAmount'),
+        TotalCharged:num(x, 'TotalCharged'),
+        CustomerChargeAmount:num(x, 'CustomerChargeAmount'),
+        CustomerInterestAmount:num(x, 'CustomerInterestAmount'),
+        EmiSchemeCode:'',
+        EmiClaimChargeAmount:0,
+        EmiClaimInterestAmount:0,
+        EmiClaimLedgerCode:'',
+        EmiDeductionAmount:num(x, 'EmiDeductionAmount'),
+        EmiSchemeTenureMonths:0,
+        EmiSchemeInterestAmount:0,
+        CheckNo:text(x, 'CheckNo'),
+        CheckDate:text(x, 'CheckDate').slice(0, 10),
+        CheckBank:text(x, 'CheckBank'),
+        PayeeName:'',
+        PayeeAccount:'',
+        CheckStatus:'',
+        ClearedVoucherNo:'',
+        Verified:true
+    });
+
+const credit =
+    (x: any): UsedBikeSaleCredit =>
+    ({
+        CustomerId:num(x, 'CustomerId'),
+        CreditLimit:num(x, 'CreditLimit'),
+        Balance:num(x, 'Balance')
+    });
 
 const accounts =
     (x: any): UsedBikeAccount[] =>
@@ -88,11 +145,12 @@ export class UsedBikesService
     private readonly apiUrl =
         `${environment.apiUrl}/resale-exchange-shop/used-bike-stock/used-bikes`;
 
-    getPage():
+    // all (Inventory - Used Bikes) : the sold bikes too
+    getPage(all = false):
         Observable<UsedBikesPage>
     {
         return this.http
-            .get<any>(this.apiUrl)
+            .get<any>(all ? `${this.apiUrl}?all=true` : this.apiUrl)
             .pipe(
                 map(
                     page =>
@@ -116,7 +174,8 @@ export class UsedBikesService
                                     TakeBackValue:num(r, 'TakeBackValue'),
                                     MakeReadyCost:num(r, 'MakeReadyCost'),
                                     TotalCost:num(r, 'TotalCost'),
-                                    ResalePrice:num(r, 'ResalePrice')
+                                    ResalePrice:num(r, 'ResalePrice'),
+                                    Status:text(r, 'Status') || 'InStock'
                                 })
                             )
                     })
@@ -157,6 +216,7 @@ export class UsedBikesService
                                 Source:text(r, 'Source'),
                                 Amount:num(r, 'Amount'),
                                 Note:text(r, 'Note'),
+                                Remarks:text(r, 'Remarks'),
                                 PaidFromLedgerName:text(r, 'PaidFromLedgerName'),
                                 CreatedByName:text(r, 'CreatedByName')
                             })
@@ -175,6 +235,18 @@ export class UsedBikesService
         Observable<void>
     {
         return this.http.post<void>(`${this.apiUrl}/${usedBikeId}/costs`, model);
+    }
+
+    updateCost
+    (
+        usedBikeCostId:
+            number,
+        model:
+            AddUsedBikeCost
+    ):
+        Observable<void>
+    {
+        return this.http.put<void>(`${this.apiUrl}/costs/${usedBikeCostId}`, model);
     }
 
     removeCost
@@ -225,14 +297,47 @@ export class UsedBikeSalesService
                     page =>
                     ({
                         Today:text(page, 'Today').slice(0, 10),
+                        AllowDiscount:pick(page, 'AllowDiscount') === true,
+                        MaxDiscountPercent:num(page, 'MaxDiscountPercent'),
+                        BranchId:num(page, 'BranchId'),
+                        BranchName:text(page, 'BranchName'),
+                        BlockMessage:text(page, 'BlockMessage'),
+                        AllowCreditSale:pick(page, 'AllowCreditSale') === true,
+                        EnforceCreditLimit:pick(page, 'EnforceCreditLimit') === true,
+                        AllowEditCreditLimit:pick(page, 'AllowEditCreditLimit') === true,
+                        MaxCreditLimit:num(page, 'MaxCreditLimit'),
+                        EmiAccounts:
+                            list(page, 'EmiAccounts').map(
+                                a =>
+                                ({
+                                    LedgerCode:text(a, 'LedgerCode'),
+                                    LedgerName:text(a, 'LedgerName')
+                                })
+                            ),
+                        Cards:
+                            list(page, 'Cards').map(
+                                c =>
+                                ({
+                                    CardSetupId:num(c, 'CardSetupId'),
+                                    CardName:text(c, 'CardName')
+                                })
+                            ),
+
                         Accounts:accounts(page),
                         Customers:
+
                             list(page, 'Customers').map(
                                 c =>
                                 ({
                                     CustomerId:num(c, 'CustomerId'),
                                     Label:text(c, 'Label'),
-                                    IsWalkIn:pick(c, 'IsWalkIn') === true
+                                    CustomerCode:text(c, 'CustomerCode'),
+                                    CustomerName:text(c, 'CustomerName'),
+                                    Phone:text(c, 'Phone'),
+                                    Address:text(c, 'Address'),
+                                    IsWalkIn:pick(c, 'IsWalkIn') === true,
+                                    CreditLimit:num(c, 'CreditLimit')
+
                                 })
                             ),
                         Bikes:
@@ -242,8 +347,10 @@ export class UsedBikeSalesService
                                     UsedBikeId:num(b, 'UsedBikeId'),
                                     Label:text(b, 'Label'),
                                     ChassisNo:text(b, 'ChassisNo'),
+                                    EngineNo:text(b, 'EngineNo'),
                                     ProductName:text(b, 'ProductName'),
                                     TotalCost:num(b, 'TotalCost'),
+
                                     ResalePrice:num(b, 'ResalePrice')
                                 })
                             ),
@@ -261,12 +368,27 @@ export class UsedBikeSalesService
                                     CustomerId:num(s, 'CustomerId'),
                                     CustomerName:text(s, 'CustomerName'),
                                     CustomerPhone:text(s, 'CustomerPhone'),
+                                    CustomerCode:text(s, 'CustomerCode'),
+                                    ListPrice:num(s, 'ListPrice'),
+                                    DiscountAmount:num(s, 'DiscountAmount'),
+                                    PaymentTerm:text(s, 'PaymentTerm') || 'Cash',
+                                    EmiAccountCode:text(s, 'EmiAccountCode'),
+                                    EmiAccountName:text(s, 'EmiAccountName'),
+                                    CardSetupId:num(s, 'CardSetupId'),
+                                    CardName:text(s, 'CardName'),
+                                    EmiMonths:num(s, 'EmiMonths'),
+                                    EmiTransactionRef:text(s, 'EmiTransactionRef'),
+                                    ReceiptVoucherNo:text(s, 'ReceiptVoucherNo'),
+
                                     SalePrice:num(s, 'SalePrice'),
+
                                     CostAmount:num(s, 'CostAmount'),
                                     ReceivedAmount:num(s, 'ReceivedAmount'),
                                     ReceivedLedgerCode:text(s, 'ReceivedLedgerCode'),
                                     ReceivedLedgerName:text(s, 'ReceivedLedgerName'),
                                     DueAmount:num(s, 'DueAmount'),
+                                    CreditAmount:num(s, 'CreditAmount'),
+                                    Payments:list(s, 'Payments').map(debitLine),
                                     Note:text(s, 'Note'),
                                     TransferStatus:text(s, 'TransferStatus'),
                                     TransferDate:text(s, 'TransferDate').slice(0, 10),
@@ -276,6 +398,33 @@ export class UsedBikeSalesService
                     })
                 )
             );
+    }
+
+    // Credit Sale pop-up : the customer's credit limit and receivable
+    getCustomerCredit
+    (
+        customerId:
+            number
+    ):
+        Observable<UsedBikeSaleCredit>
+    {
+        return this.http
+            .get<any>(`${this.apiUrl}/customer-credit/${customerId}`)
+            .pipe(map(credit));
+    }
+
+    setCreditLimit
+    (
+        customerId:
+            number,
+        creditLimit:
+            number
+    ):
+        Observable<UsedBikeSaleCredit>
+    {
+        return this.http
+            .put<any>(`${this.apiUrl}/customer-credit/${customerId}`, { CreditLimit:creditLimit })
+            .pipe(map(credit));
     }
 
     create

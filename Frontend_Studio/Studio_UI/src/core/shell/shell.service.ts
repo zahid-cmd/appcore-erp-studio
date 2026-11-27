@@ -106,6 +106,10 @@ const READ_KEYS_LIMIT =
 const RECENT_STORAGE_KEY =
     'appcore_shell_recent_';
 
+// addresses that no longer exist (moved pages) : left out of Recent
+const RETIRED_ROUTES =
+    ['/settings/employee-setup'];
+
 const READ_STORAGE_KEY =
     'appcore_shell_read_';
 
@@ -531,11 +535,17 @@ export class ShellService
             null
         );
 
+        // (2026-11-27) pages that moved away : their old addresses
+        // are dropped from Recent (Settings > Employee Setup went
+        // back to Human Resource > Human Resource Setup)
         this.recent.set(
             this.readStorage<ShellRecentPage[]>(
                 RECENT_STORAGE_KEY,
                 []
             )
+            .filter(page =>
+                !RETIRED_ROUTES.some(old =>
+                    String(page?.route ?? page?.path ?? '').toLowerCase().startsWith(old)))
         );
 
         this.readKeys.set(

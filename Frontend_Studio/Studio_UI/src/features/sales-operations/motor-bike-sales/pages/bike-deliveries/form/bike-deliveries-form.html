@@ -71,6 +71,15 @@
                         </div>
                     }
 
+                    <!-- Delivered, the bike came back later (sales return) -->
+                    @if (isView && returned)
+                    {
+                        <div class="bdf-banner bdf-banner-error">
+                            <i class="fas fa-rotate-left"></i>
+                            <span>Returned {{ delivery?.UndoneDate }} : {{ delivery?.UndoReason }}</span>
+                        </div>
+                    }
+
                     <!-- PDI : date + technician (the sheet is on the right) -->
                     @if (sections.length > 0)
                     {

@@ -121,6 +121,41 @@ Routes =
                     )
             },
 
+            //===========================================================
+            // Used Bikes On Hand (hand-written : view-only list, no Code
+            // Sync; in the sidebar only while Resale & Exchange Shop is off)
+            //===========================================================
+
+            {
+                path:'used-bikes-on-hand',
+
+                data:
+                {
+                    breadcrumb:'Used Bikes On Hand'
+                },
+
+                children:
+                [
+                    {
+                        path:'',
+                        redirectTo:'list',
+                        pathMatch:'full'
+                    },
+                    {
+                        path:'list',
+
+                        loadComponent:() =>
+                            import(
+                                '../pages/used-bikes-on-hand/list/used-bikes-on-hand-list'
+                            )
+                            .then(
+                                m =>
+                                    m.UsedBikesOnHandList
+                            )
+                    }
+                ]
+            },
+
 
         ]
 

@@ -195,6 +195,10 @@ export function salesInvoiceThermalHtml
             (invoice.BookingAdvance ?? 0) > 0
                 ? row(`Booking advance${invoice.BookingNo ? ` ${invoice.BookingNo}` : ''}`, kit.money(invoice.BookingAdvance ?? 0))
                 : '',
+            // MB : the exchange value (the old bike given)
+            (invoice.ExchangeAmount ?? 0) > 0
+                ? row(`Exchange value${invoice.ExchangePurchaseNo ? ` ${invoice.ExchangePurchaseNo}` : ''}`, kit.money(invoice.ExchangeAmount ?? 0))
+                : '',
             ...(options.customerPayments && !shown.hide ? payments : []).map
             (
                 pay =>

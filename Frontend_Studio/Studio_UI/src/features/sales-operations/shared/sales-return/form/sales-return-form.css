@@ -1675,3 +1675,216 @@
     margin-top: 2px;
     color: #4f46e5;
 }
+
+/* Paid so far, in its parts (smaller rows under it) */
+.sr-rows-part > span
+{
+    padding-left: 16px;
+    color: #64748b;
+    font-size: 12px;
+}
+
+.sr-rows-part > b
+{
+    color: #475569;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+/* MB : where the bike goes (owner 2026-11-27) - radio choice in a
+   soft box, the chosen one lit */
+.sr-goes
+{
+    display:flex;
+
+    flex-direction:column;
+
+    gap:8px;
+
+    padding:10px 12px;
+
+    border:1px solid #dbe4f0;
+
+    border-radius:10px;
+
+    background:#f8fafc;
+}
+
+.sr-goes-label
+{
+    font-size:11px;
+
+    font-weight:700;
+
+    letter-spacing:0.06em;
+
+    text-transform:uppercase;
+
+    color:#64748b;
+}
+
+.sr-goes-label i
+{
+    margin-right:4px;
+
+    color:#1d4ed8;
+}
+
+.sr-goes-pick
+{
+    display:grid;
+
+    grid-template-columns:repeat(2, minmax(0, 1fr));
+
+    gap:8px;
+}
+
+.sr-goes-opt
+{
+    display:flex;
+
+    align-items:center;
+
+    gap:8px;
+
+    padding:7px 10px;
+
+    border:1px solid transparent;
+
+    border-radius:8px;
+
+    font-size:13px;
+
+    font-weight:600;
+
+    color:#475569;
+
+    cursor:pointer;
+
+    transition:background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.sr-goes-opt:hover
+{
+    background:#eef2f7;
+}
+
+.sr-goes-opt.sr-goes-on
+{
+    background:#ffffff;
+
+    border-color:#bfdbfe;
+
+    color:#1d4ed8;
+
+    box-shadow:0 1px 3px rgba(29, 78, 216, 0.12);
+}
+
+/* (the round dot, drawn by hand) */
+.sr-goes-opt input
+{
+    appearance:none;
+
+    -webkit-appearance:none;
+
+    flex:0 0 auto;
+
+    width:16px;
+
+    height:16px;
+
+    margin:0;
+
+    border:2px solid #94a3b8;
+
+    border-radius:50%;
+
+    background:#ffffff;
+
+    cursor:pointer;
+
+    transition:border-color 0.15s, box-shadow 0.15s;
+}
+
+.sr-goes-opt input:checked
+{
+    border-color:#1d4ed8;
+
+    box-shadow:inset 0 0 0 3px #ffffff;
+
+    background:#1d4ed8;
+}
+
+.sr-goes-opt input:focus-visible
+{
+    outline:2px solid rgba(29, 78, 216, 0.35);
+
+    outline-offset:2px;
+}
+
+.sr-goes-opt.sr-goes-off,
+.sr-goes-opt.sr-goes-off input
+{
+    cursor:not-allowed;
+}
+
+.sr-goes-opt.sr-goes-off:hover:not(.sr-goes-on)
+{
+    background:transparent;
+}
+
+.sr-goes-opt.sr-goes-off:not(.sr-goes-on)
+{
+    color:#94a3b8;
+}
+
+.sr-goes-opt.sr-goes-off:not(.sr-goes-on) input
+{
+    border-color:#cbd5e1;
+
+    background:#f1f5f9;
+}
+
+/* Take-back : money still to move after it (either way) */
+.sr-tile-grand.sr-tile-pay
+{
+    border-color:#fde68a;
+
+    background:#fffbeb;
+}
+
+.sr-tile-grand.sr-tile-pay span,
+.sr-tile-grand.sr-tile-pay b
+{
+    color:#b45309;
+}
+
+
+/*---------------------------------------------------------------
+  (owner 2026-11-27 : the bike list is never cut) The card of the
+  returned bike keeps room for one whole line; the footnote under
+  the take-back value is short and small to give that room back
+---------------------------------------------------------------*/
+
+.sr-left > .sr-card.sr-grow:not(:only-child),
+.sr-split-x > .sr-left > .sr-card.sr-grow:not(:only-child)
+{
+    min-height: 136px;
+}
+
+.sr-takeback-note
+{
+    gap: 6px;
+    padding: 5px 9px;
+    font-size: 11px;
+    line-height: 1.3;
+}
+
+/* Take-back : no branch runs Resale & Exchange */
+.sr-takeback-note.sr-takeback-bad,
+.sr-takeback-note.sr-takeback-bad > i
+{
+    border-color: #fecaca;
+    background: #fef2f2;
+    color: #b91c1c;
+}

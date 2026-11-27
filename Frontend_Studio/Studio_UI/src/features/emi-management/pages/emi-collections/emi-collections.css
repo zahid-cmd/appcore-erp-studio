@@ -343,3 +343,16 @@ tr.emc-off .emc-badge
     border-radius: 10px;
     background: #f8fafc;
 }
+
+/* the installment check boxes (2026-11-27) */
+.emc-pick
+{
+    width: 40px;
+    text-align: center;
+}
+
+.emc-pick app-checkbox
+{
+    display: inline-flex;
+    justify-content: center;
+}

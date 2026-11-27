@@ -104,6 +104,10 @@ public class CreateSalesInvoiceDto
 
     public List<long> RegistrationUnitIds { get; set; } = new();
 
+    // MB : Exchange - the posted Purchase - Used Bikes of the
+    // customer taken on the invoice (its value counts as paid)
+    public long? ExchangePurchaseId { get; set; }
+
     // MB : the booking taken on the invoice (Bookings; its advance
     // counts as paid)
     public long? BookingId { get; set; }
@@ -225,6 +229,12 @@ public class SalesInvoiceListItemDto
     // MB : Regular / Corporate; others ''
     public string SaleType { get; set; } = string.Empty;
 
+    // (2026-11-27, the list's invoice type) Cash / Credit / EMI
+    // ('' = before the terms), and CreditCard / InHouse for EMI
+    public string PaymentTerm { get; set; } = string.Empty;
+
+    public string EmiType { get; set; } = string.Empty;
+
     public int LineCount { get; set; }
 
     public decimal InvoiceTotal { get; set; }
@@ -232,6 +242,13 @@ public class SalesInvoiceListItemDto
     public decimal PaidAmount { get; set; }
 
     public decimal DueAmount { get; set; }
+
+    // In-House EMI (owner 2026-11-27) : the principal a posted sales
+    // return settled (DueAmount is the balance left after it) and
+    // the state ('' / Returned for Resale / Returned to Regular Stock)
+    public decimal ReturnAdjusted { get; set; }
+
+    public string ReturnState { get; set; } = string.Empty;
 
     public string Status { get; set; } = string.Empty;
 
@@ -622,6 +639,12 @@ public class SalesInvoiceSwitchesDto
     // MB : 0013 Registration Fees on Invoice (the Registration
     // button)
     public bool AllowRegistration { get; set; }
+
+    // MB : the two EMI sale types (0015 Allow Credit Card EMI, 0014
+    // Allow In-House EMI). False with EMI Management off
+    public bool AllowCreditCardEmi { get; set; }
+
+    public bool AllowInHouseEmi { get; set; }
 }
 
 
@@ -980,6 +1003,11 @@ public class SalesInvoiceQuoteDto
     public string BookingNo { get; set; } = string.Empty;
 
     public decimal BookingAdvance { get; set; }
+
+    // MB : Exchange - the purchase taken, the value counted as paid
+    public string ExchangePurchaseNo { get; set; } = string.Empty;
+
+    public decimal ExchangeAmount { get; set; }
 }
 
 
@@ -1103,6 +1131,25 @@ public class SalesInvoiceDto
 
     public decimal DueAmount { get; set; }
 
+    // In-House EMI (owner 2026-11-27) : the invoice carries its
+    // principal only. A posted sales return settles the principal
+    // still due : ReturnAdjusted = the smaller of the return's
+    // credit (the take-back value, or the return total less the
+    // deduction) and DueAmount. Balance = DueAmount - ReturnAdjusted.
+    // ReturnState : '' / Returned for Resale / Returned to Regular
+    // Stock. Worked out when read : nothing is stored
+    public decimal ReturnAdjusted { get; set; }
+
+    public string ReturnNos { get; set; } = string.Empty;
+
+    public string ReturnState { get; set; } = string.Empty;
+
+    // MB (owner 2026-11-27) : registration fees still to collect
+    // that are NOT on this invoice (a partial payment was taken on
+    // it). Shown beside the balance, on screen only : the invoice
+    // balance and the ledger do not carry it. 0 once collected
+    public decimal RegistrationDue { get; set; }
+
     public string Narration { get; set; } = string.Empty;
 
     // Draft / Approved / Posted / Cancelled
@@ -1178,6 +1225,14 @@ public class SalesInvoiceDto
 
     public string RegistrationReverseReason { get; set; } = string.Empty;
 
+    // MB : Exchange - the purchase taken on the invoice (its value
+    // counts as paid)
+    public long? ExchangePurchaseId { get; set; }
+
+    public string ExchangePurchaseNo { get; set; } = string.Empty;
+
+    public decimal ExchangeAmount { get; set; }
+
     // MB : the booking taken on the invoice (its advance counts as
     // paid)
     public long? BookingId { get; set; }
@@ -1217,6 +1272,11 @@ public class SalesInvoicePageRequest : AppCore.Application.Common.Paging.PagedRe
 public class SalesInvoicePagedResult : AppCore.Application.Common.Paging.PagedResult<SalesInvoiceListItemDto>
 {
     public decimal DueTotal { get; set; }
+
+    // MB : registration fees still to collect on the posted
+    // invoices that match (not part of DueTotal)
+    public decimal RegistrationDueTotal { get; set; }
+
 }
 
 

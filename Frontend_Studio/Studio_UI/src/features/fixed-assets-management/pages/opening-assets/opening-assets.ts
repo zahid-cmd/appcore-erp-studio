@@ -56,8 +56,8 @@ import { ToastService } from '../../../../shared/components/utilities/toast/toas
 import { ConfirmDialogComponent } from '../../../../shared/components/utilities/confirm-dialog/confirm-dialog';
 import { ConfirmDialogService } from '../../../../shared/components/utilities/confirm-dialog/confirm-dialog.service';
 import { ProgressDialogComponent } from '../../../../shared/components/utilities/progress-dialog/progress-dialog';
-import { HrProgressService } from '../../../human-resource-manangement/services/hr-progress.service';
-import { hrToDate, hrToText } from '../../../human-resource-manangement/services/hr-date';
+import { AppProgressService as HrProgressService } from '../../../../shared/components/utilities/progress-dialog/progress-bar.service';
+import { textToDate as hrToDate, dateToText as hrToText } from '../../../../shared/utils/date-text';
 
 import
 {

@@ -340,7 +340,8 @@ public sealed class TenantResolver
                     SELECT (to_jsonb(t) ->> 'MaxCompanies')::int,
                            (to_jsonb(t) ->> 'MaxBranches')::int,
                            (to_jsonb(t) ->> 'MaxUsers')::int,
-                           COALESCE(to_jsonb(t) ->> 'DisabledModules', '')
+                           COALESCE(to_jsonb(t) ->> 'DisabledModules', ''),
+                           COALESCE(to_jsonb(t) ->> 'ReadOnlyModules', '')
                     FROM public."Tenants" t
                     WHERE lower(t."DatabaseName") = lower(@database)
                     ORDER BY t."TenantId"
@@ -359,7 +360,8 @@ public sealed class TenantResolver
                         r.IsDBNull(0) ? 1 : Math.Max(1, r.GetInt32(0)),
                         r.IsDBNull(1) ? null : r.GetInt32(1),
                         r.IsDBNull(2) ? null : r.GetInt32(2),
-                        r.IsDBNull(3) ? string.Empty : r.GetString(3));
+                        r.IsDBNull(3) ? string.Empty : r.GetString(3),
+                        r.IsDBNull(4) ? string.Empty : r.GetString(4));
                 }
 
                 answered = true;
@@ -402,7 +404,8 @@ public sealed class TenantResolver
                COALESCE(to_jsonb(t) ->> 'DisabledModules', '') AS "DisabledModules",
                to_jsonb(t) ->> 'DbUsername' AS "DbUsername",
                to_jsonb(t) ->> 'DbPasswordSealed' AS "DbPasswordSealed",
-               s."CredentialKey" AS "ServerKey"
+               s."CredentialKey" AS "ServerKey",
+               COALESCE(to_jsonb(t) ->> 'ReadOnlyModules', '') AS "ReadOnlyModules"
         FROM public."TenantDomains" d
         JOIN public."Tenants" t ON t."TenantId" = d."TenantId"
         LEFT JOIN public."DatabaseServers" s ON s."DatabaseServerId" = t."DatabaseServerId"
@@ -450,7 +453,8 @@ public sealed class TenantResolver
             DisabledModules = r.IsDBNull(11) ? string.Empty : r.GetString(11),
             DbUsername = r.IsDBNull(12) ? null : r.GetString(12),
             DbPasswordSealed = r.IsDBNull(13) ? null : r.GetString(13),
-            ServerKey = r.IsDBNull(14) ? null : r.GetString(14)
+            ServerKey = r.IsDBNull(14) ? null : r.GetString(14),
+            ReadOnlyModules = r.IsDBNull(15) ? string.Empty : r.GetString(15)
         };
 
         Remember(row);
@@ -477,6 +481,7 @@ public sealed class TenantResolver
         int? maxBranches = row.MaxBranches;
         int? maxUsers = row.MaxUsers;
         string disabledModules = row.DisabledModules ?? string.Empty;
+        string readOnlyModules = row.ReadOnlyModules ?? string.Empty;
 
         if (!OpenStatuses.Contains(status))
         {
@@ -556,7 +561,7 @@ public sealed class TenantResolver
             b.ConnectionIdleLifetime = 60;
         }
 
-        return new TenantLookup(new TenantInfo(code, name, status, host, database, b.ConnectionString, maxCompanies, maxBranches, maxUsers, disabledModules), null);
+        return new TenantLookup(new TenantInfo(code, name, status, host, database, b.ConnectionString, maxCompanies, maxBranches, maxUsers, disabledModules, readOnlyModules), null);
     }
 
 
@@ -578,6 +583,8 @@ public sealed class TenantResolver
         public int? MaxBranches { get; set; }
         public int? MaxUsers { get; set; }
         public string DisabledModules { get; set; } = string.Empty;
+        // (2026-11-27) modules set read-only in the Console
+        public string ReadOnlyModules { get; set; } = string.Empty;
         // sealed login (encrypted : only this server can open it)
         public string? DbUsername { get; set; }
         public string? DbPasswordSealed { get; set; }
@@ -634,7 +641,8 @@ public sealed class TenantResolver
                             MaxCompanies = limits.MaxCompanies,
                             MaxBranches = limits.MaxBranches,
                             MaxUsers = limits.MaxUsers,
-                            DisabledModules = limits.DisabledModules
+                            DisabledModules = limits.DisabledModules,
+                            ReadOnlyModules = limits.ReadOnlyModules
                         },
                         MapJson));
 
@@ -669,7 +677,7 @@ public sealed class TenantResolver
 
                 return saved is null
                     ? null
-                    : new TenantLimits(Math.Max(1, saved.MaxCompanies), saved.MaxBranches, saved.MaxUsers, saved.DisabledModules ?? string.Empty);
+                    : new TenantLimits(Math.Max(1, saved.MaxCompanies), saved.MaxBranches, saved.MaxUsers, saved.DisabledModules ?? string.Empty, saved.ReadOnlyModules ?? string.Empty);
             }
         }
         catch (Exception)
@@ -684,6 +692,7 @@ public sealed class TenantResolver
         public int? MaxBranches { get; set; }
         public int? MaxUsers { get; set; }
         public string? DisabledModules { get; set; }
+        public string? ReadOnlyModules { get; set; }
     }
 
     private void ReadMapFile()

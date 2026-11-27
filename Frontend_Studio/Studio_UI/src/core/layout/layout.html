@@ -64,6 +64,23 @@
 
 
             <!-- =============================================
+                 READ-ONLY MODULE (2026-11-27)
+            ============================================== -->
+
+            @if (readOnlyModule)
+            {
+                <div
+                    class="module-read-only"
+                    role="status">
+                    <i class="fas fa-lock"></i>
+                    <span>
+                        <b>This module is read-only for your company.</b>
+                        Its records can be seen and printed; nothing new can be saved. Contact AppCore to switch it on again.
+                    </span>
+                </div>
+            }
+
+            <!-- =============================================
                  ROUTED PAGE
             ============================================== -->
 

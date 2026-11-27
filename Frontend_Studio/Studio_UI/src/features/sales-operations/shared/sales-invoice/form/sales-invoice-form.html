@@ -500,7 +500,7 @@
                             <!-- Payment term : Cash / Credit / EMI (a closed
                                  tab is greyed out; the reason on hover).
                                  Not on a quotation. -->
-                            @if (!isQuotation)
+                            @if (!isQuotation && !showSaleTabs)
                             {
                                 <div
 
@@ -526,7 +526,7 @@
 
                                 </div>
                             }
-                            @else
+                            @else if (isQuotation)
                             {
                                 <div class="si-quote-valid">
 
@@ -547,7 +547,7 @@
                         </div>
 
                         <!-- EMI : the EMI type (the account is chosen on Checkout) -->
-                        @if (paymentTerm === 'EMI' && isEditable)
+                        @if (paymentTerm === 'EMI' && isEditable && !showSaleTabs)
                         {
                             <div class="si-emi-pick">
 
@@ -599,15 +599,15 @@
                         }
 
                         <!-- One line : the sale type or the term (a problem first) -->
-                        @if (headHint && !(paymentTerm === 'EMI' && isEditable))
+                        @if (cardHint && !(paymentTerm === 'EMI' && isEditable && !showSaleTabs))
                         {
-                            <div class="si-sale-hint" [class.si-sale-hint-bad]="headHintBad">
+                            <div class="si-sale-hint" [class.si-sale-hint-bad]="cardHintBad">
 
-                                <i [class]="headHintBad ? 'fas fa-circle-exclamation' : 'fas fa-circle-info'"></i>
+                                <i [class]="cardHintBad ? 'fas fa-circle-exclamation' : 'fas fa-circle-info'"></i>
 
-                                {{ headHint }}
+                                {{ cardHint }}
 
-                                @if (paymentTerm === 'Credit' && isEditable && !creditBlockText)
+                                @if (paymentTerm === 'Credit' && isEditable && !creditBlockText && !showSaleTabs)
                                 {
                                     <button
                                         type="button"
@@ -719,6 +719,30 @@
                                     Corporate · file per chassis
 
                                 </span>
+                            }
+
+                            <!-- Exchange (owner 2026-11-28) : the customer's old
+                                 bike, bought on Purchase - Used Bikes; its value
+                                 counts as paid -->
+                            @if (canTakeExchange)
+                            {
+                                <button
+
+                                    type="button"
+
+                                    class="si-link si-head-link si-exch-link"
+
+                                    [class.is-set]="!!exchangePurchaseId"
+
+                                    [title]="exchangePurchaseId ? 'Exchange ' + exchangeNo + ' : value ' + money(exchangeAmount) + ' (change it)' : 'Take the old bike bought from this customer as the exchange value'"
+
+                                    (click)="openExchangePicker()">
+
+                                    <i [class]="exchangePurchaseId ? 'fas fa-circle-check' : 'fas fa-right-left'"></i>
+
+                                    Exchange
+
+                                </button>
                             }
 
                             @if (customer && isEditable)
@@ -1335,18 +1359,10 @@
 
                                 <span>Motor Bike</span>
 
-                                <!-- Single click on a line : read only view -->
-                                @if (bikeViewOnly)
-                                {
-                                    <span class="si-view-tag" title="Read only : double click the line, or Edit, to change it">
+                                <!-- (the "Line N - Edit" tag was here : removed,
+                                     owner 2026-11-27. Double click a line to
+                                     edit it) -->
 
-                                        <i class="fas fa-eye"></i>
-                                        Line {{ bikeViewLine }}
-
-                                        <button type="button" class="si-view-edit" (click)="editBikeView()">Edit</button>
-
-                                    </span>
-                                }
 
                                 <!-- Booking (Booking Management) : the customer's
                                      open bookings; the advance is paid already -->
@@ -2031,6 +2047,134 @@
                 <div class="si-col si-col-right">
 
 
+            <!-- MB invoice : the sale-type tabs and, beside them, the
+                 strip of the chosen sale (owner 2026-11-27) -->
+            @if (showSaleTabs)
+            {
+                <div class="si-tabs-bar">
+
+                    <div class="si-tabs" role="tablist">
+
+                        @for (tab of saleTabs; track tab.key)
+                        {
+                            <button
+                                type="button"
+                                role="tab"
+                                class="si-tab"
+                                [class.si-tab-on]="tab.key === saleTab"
+                                [class.si-tab-off]="tab.off"
+                                [attr.aria-selected]="tab.key === saleTab"
+                                [attr.aria-disabled]="tab.off"
+                                [title]="tab.title"
+                                (click)="onSaleTab(tab.key)">
+                                <i [class]="tab.icon"></i>
+                                {{ tab.text }}
+                            </button>
+                        }
+
+                        @if (saleTabsLocked && !isReadonly)
+                        {
+                            <i
+                                class="fas fa-lock si-tabs-lock"
+                                title="The sale type is fixed once a bike is added. Press Clear to start again with another type."></i>
+                        }
+
+                    </div>
+
+                    <div class="si-strip" [class.si-strip-bad]="saleStripBad">
+
+                        @for (fact of saleStripFacts; track fact.label)
+                        {
+                            <span class="si-strip-fact">
+                                <small>{{ fact.label }}</small>
+                                <b>{{ fact.value }}</b>
+                            </span>
+                        }
+
+                        @if (saleStripText)
+                        {
+                            <span class="si-strip-text" [title]="saleStripText">
+                                <i [class]="saleStripBad ? 'fas fa-circle-exclamation' : 'fas fa-circle-info'"></i>
+                                {{ saleStripText }}
+                            </span>
+                        }
+
+                        @if (saleTab === 'Credit' && isEditable && !creditBlockText)
+                        {
+                            <button
+                                type="button"
+                                class="si-strip-btn"
+                                title="Credit Sale : the limit, what is available, the credit on this invoice"
+                                (click)="openCredit()">
+                                <i class="fas fa-pen"></i>
+                                Credit details
+                            </button>
+                        }
+
+                        @if (saleTab === 'InHouse' && isEditable)
+                        {
+                            <button
+                                type="button"
+                                class="si-strip-btn"
+                                [disabled]="lines.length === 0"
+                                [title]="lines.length === 0 ? 'Add the bike first' : 'EMI terms : plan, months, down payment, installment and schedule'"
+                                (click)="openEmiTerms()">
+                                <i class="fas fa-calculator"></i>
+                                {{ emiPlan && emiMonths > 0 ? 'EMI terms' : 'Set EMI terms' }}
+                            </button>
+                        }
+
+                    </div>
+
+                    <!-- the rules of the chosen sale type : a panel
+                         under the button (click outside closes it) -->
+                    <button
+                        type="button"
+                        class="si-tr-btn"
+                        [class.si-tr-btn-on]="rulesOpen"
+                        [title]="'Rules of a ' + saleTypeRules.title"
+                        (click)="toggleRules()">
+                        <i class="fas fa-scale-balanced"></i>
+                        Rules
+                    </button>
+
+                    @if (rulesOpen)
+                    {
+                        <div class="si-tr-back" (click)="closeRules()"></div>
+
+                        <div class="si-tr-panel" role="dialog" aria-label="Sale rules">
+
+                            <div class="si-tr-head">
+                                <i class="fas fa-scale-balanced"></i>
+                                <b>{{ saleTypeRules.title }}</b>
+                                <small>Rules of this sale type</small>
+                            </div>
+
+                            @for (rule of saleTypeRules.lines; track rule.label)
+                            {
+                                <div class="si-tr-row">
+
+                                    <i [class]="rule.icon"></i>
+
+                                    <b>{{ rule.label }}</b>
+
+                                    <span>{{ rule.text }}</span>
+
+                                    @if (rule.badge)
+                                    {
+                                        <em [class.si-tr-off]="!rule.good">{{ rule.badge }}</em>
+                                    }
+
+                                </div>
+                            }
+
+                        </div>
+                    }
+
+                </div>
+            }
+
+
                     <!-- 4. ITEMS (the server's priced lines) -->
 
                     <div class="si-card si-items">
@@ -2256,7 +2400,17 @@
                                                         {
                                                             <span>Year <b>{{ row.entry.ManufactureYear }}</b></span>
                                                         }
-                                                        <span class="si-ckd" [class.si-ckd-no]="row.entry.CkdStatus !== 'Yes'">CKD {{ row.entry.CkdStatus || 'No' }}</span>
+                                                        <button
+                                                            type="button"
+                                                            class="si-ckd si-ckd-btn"
+                                                            [class.si-ckd-no]="row.entry.CkdStatus !== 'Yes'"
+                                                            title="Change the CKD documents status"
+                                                            (click)="openCkdDialog(row.entry, $event)"
+                                                            (dblclick)="$event.stopPropagation()">
+                                                            CKD {{ row.entry.CkdStatus || 'No' }}
+                                                            <i class="fas fa-pen"></i>
+                                                        </button>
+
                                                         @if (row.priced?.DeliveryStatus && !isEditable)
                                                         {
                                                             <span class="si-ckd">{{ row.priced?.DeliveryStatus }}</span>
@@ -2943,6 +3097,44 @@
                                     </div>
                                 }
 
+                                <!-- MB : Exchange value (the old bike bought from
+                                     the customer; on his ledger already) -->
+                                @if (exchangeAmount > 0 || !!exchangePurchaseId)
+                                {
+                                    <div class="si-sum-row si-sum-reg">
+
+                                        <span>
+
+                                            Exchange Value
+
+                                            <i class="si-sum-reg-text">{{ exchangeNo }}</i>
+
+                                        </span>
+
+                                        @if (isEditable && exchangePurchaseId)
+                                        {
+                                            <button
+
+                                                type="button"
+
+                                                class="si-link si-reg-btn si-text-rose"
+
+                                                title="Take the exchange off this invoice"
+
+                                                (click)="removeExchange()">
+
+                                                <i class="fas fa-xmark"></i>
+
+                                                Remove
+
+                                            </button>
+                                        }
+
+                                        <b class="si-text-emerald">- {{ money(exchangeAmount) }}</b>
+
+                                    </div>
+                                }
+
                                 <!-- Invoice made from a quotation -->
                                 @if (!isQuotation && quotationLinkNo)
                                 {
@@ -3013,7 +3205,7 @@
 
                                 <!-- In-House EMI : the financed amount is not
                                      asked on Checkout -->
-                                @if (emiFinancedOnInvoice > 0)
+                                @if (emiFinancedOnInvoice > 0 && isEditable)
                                 {
                                     <div class="si-sum-row si-sum-credit">
                                         <span>Financed (In-House EMI)</span>
@@ -3026,17 +3218,67 @@
                                     </div>
                                 }
 
+                                <!-- In-House EMI : a posted return settles the
+                                     principal still due -->
+                                @if (returnAdjusted > 0)
+                                {
+                                    <div class="si-sum-row si-sum-return">
+
+                                        <span>
+                                            Adjusted by return
+                                            @if (returnNos)
+                                            {
+                                                <small>{{ returnNos }}</small>
+                                            }
+                                        </span>
+
+                                        <b>- {{ money(returnAdjusted) }}</b>
+
+                                    </div>
+                                }
+
                                 <div
 
                                     class="si-sum-row si-sum-due"
 
-                                    [class.si-sum-due-open]="figures.Due > 0">
+                                    [class.si-sum-due-open]="balanceShown > 0">
 
-                                    <span>Balance {{ !(figures.Due > 0) ? '' : emiFinancedOnInvoice > 0 ? (collectNow > 0 ? '(financed + down payment)' : '(financed)') : '(credit)' }}</span>
+                                    <span>
+                                        Balance {{ balanceNote }}
+                                        @if (returnState)
+                                        {
+                                            <i class="si-sum-state">{{ returnState }}</i>
+                                        }
+                                    </span>
 
-                                    <b>{{ money(figures.Due) }}</b>
-
+                                    <b>{{ money(balanceShown) }}</b>
                                 </div>
+
+                                <!-- Registration fees still to collect : not on
+                                     the invoice, so beside the balance, never
+                                     inside it (screen only) -->
+                                @if (registrationDue > 0)
+                                {
+                                    <div class="si-sum-row si-sum-regdue" title="Not on this invoice : collected at registration">
+
+                                        <span>
+                                            Registration still to collect
+                                            <small>not on this invoice : collected at registration</small>
+                                        </span>
+
+                                        <b>{{ money(registrationDue) }}</b>
+
+                                    </div>
+
+                                    <div class="si-sum-row si-sum-inall">
+
+                                        <span>Customer still to pay in all</span>
+
+                                        <b>{{ money(stillToPayInAll) }}</b>
+
+                                    </div>
+                                }
+
 
                                 <!-- In-House EMI : what the instalments come to
                                      (information only : the interest is not on
@@ -3202,17 +3444,18 @@
                     }
                     @else
                     {
-                        @for (b of bookingList; track b.BookingId)
+                        @for (b of bookingListShown; track b.BookingId)
+
                         {
                             <button
 
                                 type="button"
 
                                 class="si-book-row"
-
                                 [class.is-set]="isBookingTicked(b)"
-
                                 (click)="toggleBooking(b)">
+
+
 
                                 <i
                                     class="si-book-tick"
@@ -3228,8 +3471,9 @@
                                 </span>
 
                                 <span class="si-book-meta">
-
                                     {{ bookingDateText(b.BookingDate) }}
+
+
 
                                     @if (b.ValidUntil)
                                     {
@@ -3243,13 +3487,12 @@
                             </button>
                         }
 
-                        @if (bookingList.length === 0)
+                        @if (bookingListShown.length === 0)
                         {
                             <div class="si-book-empty">
-
                                 <i class="fas fa-circle-info"></i>
+                                {{ bookingList.length > 0 ? 'No booking made on or before the invoice date (' + bookingDateText(invoiceDate) + ').' : 'No open booking for this customer.' }}
 
-                                No open booking for this customer.
 
                             </div>
                         }
@@ -3311,6 +3554,195 @@
                         <i class="fas fa-check"></i>
 
                         Use selected{{ bookingTicked.length ? ' (' + bookingTicked.length + ') · ' + money(bookingTickedTotal) : '' }}
+
+                    </button>
+
+                </div>
+
+            </div>
+
+        </div>
+    }
+
+
+    <!-- =====================================================
+         EXCHANGE (MB) : the posted Purchase - Used Bikes of the
+         customer; the one picked counts as paid
+    ====================================================== -->
+
+    @if (exchangePickerOpen)
+    {
+        <div class="si-modal-backdrop si-book-backdrop">
+
+            <div
+
+                class="si-modal si-book-modal si-exch-modal"
+
+                role="dialog"
+
+                aria-modal="true"
+
+                aria-labelledby="si-exch-title">
+
+                <div class="si-modal-head">
+
+                    <span class="si-modal-icon">
+
+                        <i class="fas fa-right-left"></i>
+
+                    </span>
+
+                    <div class="si-modal-title">
+
+                        <strong id="si-exch-title">Exchange : bikes bought from {{ customer?.DisplayName || customer?.Name }}</strong>
+
+                        <span>Select the purchase, then press OK : its value goes to the Payment Summary</span>
+
+                    </div>
+
+                    <button
+
+                        type="button"
+
+                        class="si-modal-x"
+
+                        title="Close"
+
+                        aria-label="Close"
+
+                        (click)="closeExchangePicker()">
+
+                        <i class="fas fa-xmark"></i>
+
+                    </button>
+
+                </div>
+
+                <div class="si-modal-body si-book-body si-exch-body appcore-scrollbar">
+
+                    @if (exchangeLoading)
+                    {
+                        <div class="si-book-empty"><i class="fas fa-spinner fa-spin"></i> Loading purchases...</div>
+                    }
+                    @else if (exchangeListError)
+                    {
+                        <div class="si-book-empty si-text-rose"><i class="fas fa-circle-exclamation"></i> {{ exchangeListError }}</div>
+                    }
+                    @else
+                    {
+                        @for (x of exchangeList; track x.UsedBikePurchaseId)
+                        {
+                            <button
+
+                                type="button"
+
+                                class="si-exch-row"
+
+                                [class.is-set]="x.UsedBikePurchaseId === exchangeTicked"
+
+                                [class.is-late]="exchangeTooNew(x)"
+
+                                [title]="exchangeTooNew(x) ? 'Bought after the invoice date : it cannot be used on this invoice' : 'Select this purchase'"
+
+                                (click)="tickExchange(x)">
+
+                                <i [class]="x.UsedBikePurchaseId === exchangeTicked ? 'si-exch-tick fas fa-circle-check' : 'si-exch-tick fa-regular fa-circle'"></i>
+
+                                <span class="si-exch-main">
+
+                                    <b>{{ x.Bikes || (x.BikeCount + ' bike(s)') }}</b>
+
+                                    <span>
+
+                                        {{ x.PurchaseNo }} · {{ bookingDateText(x.PurchaseDate) }}{{ x.BranchName ? ' · ' + x.BranchName : '' }}
+
+                                    </span>
+
+                                </span>
+
+                                <span class="si-exch-amount">
+
+                                    <small>{{ x.LeftAmount < x.TotalAmount ? 'Left (Tk)' : 'Value (Tk)' }}</small>
+
+                                    <b>{{ money(x.LeftAmount) }}</b>
+
+                                    @if (x.LeftAmount < x.TotalAmount)
+                                    {
+                                        <i>of {{ money(x.TotalAmount) }}</i>
+                                    }
+
+                                </span>
+
+                            </button>
+                        }
+
+                        @if (exchangeList.length === 0)
+                        {
+                            <div class="si-book-empty">
+                                <i class="fas fa-circle-info"></i>
+                                No posted purchase from this customer has value left for exchange. Buy the old bike first : Resale &amp; Exchange &gt; Purchase - Used Bikes, then Post it.
+                            </div>
+                        }
+                    }
+
+                </div>
+
+                <div class="si-exch-note">
+
+                    <i class="fas fa-circle-info"></i>
+
+                    <span>Checkout collects only the balance after the exchange value. If the old bike is worth more than the invoice, the rest stays for the customer's next invoice, or refund it by a Payment Voucher.</span>
+
+                </div>
+
+                <div class="si-modal-foot si-exch-foot">
+
+                    @if (exchangePurchaseId)
+                    {
+                        <button
+
+                            type="button"
+
+                            class="si-btn si-btn-danger"
+
+                            (click)="removeExchange()">
+
+                            <i class="fa-regular fa-trash-can"></i>
+
+                            Remove
+
+                        </button>
+                    }
+
+                    <span class="si-exch-gap"></span>
+
+                    <button
+
+                        type="button"
+
+                        class="si-btn si-btn-light"
+
+                        (click)="closeExchangePicker()">
+
+                        <i class="fas fa-xmark"></i>
+
+                        Cancel
+
+                    </button>
+
+                    <button
+
+                        type="button"
+
+                        class="si-btn si-btn-primary si-exch-ok"
+
+                        [disabled]="!exchangeTicked || exchangeLoading"
+
+                        (click)="confirmExchange()">
+
+                        <i class="fas fa-check"></i>
+
+                        OK
 
                     </button>
 
@@ -4421,6 +4853,18 @@
         (closed)="closeBikeShelf()">
 
     </app-bike-shelf>
+
+    <!-- CKD status of a line's chassis (the CKD chip on the grid) -->
+    <app-ckd-status-dialog
+        [open]="ckdDialogOpen"
+        [chassisNo]="ckdDialogChassis"
+        [productName]="ckdDialogProduct"
+        [status]="ckdDialogStatus"
+        [busy]="!!ckdBusyId"
+        (save)="onCkdDialogSave($event)"
+        (closed)="closeCkdDialog()">
+    </app-ckd-status-dialog>
+
 }
 
 <!-- In-House EMI : the terms, settled with the customer -->

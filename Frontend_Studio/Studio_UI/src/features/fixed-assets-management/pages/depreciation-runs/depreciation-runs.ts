@@ -52,7 +52,7 @@ import { ConfirmDialogComponent } from '../../../../shared/components/utilities/
 import { ConfirmDialogService } from '../../../../shared/components/utilities/confirm-dialog/confirm-dialog.service';
 import { ProgressDialogComponent } from '../../../../shared/components/utilities/progress-dialog/progress-dialog';
 import { HistoryDrawerComponent } from '../../../../shared/components/utilities/history-drawer/history-drawer';
-import { HrProgressService } from '../../../human-resource-manangement/services/hr-progress.service';
+import { AppProgressService as HrProgressService } from '../../../../shared/components/utilities/progress-dialog/progress-bar.service';
 
 import
 {

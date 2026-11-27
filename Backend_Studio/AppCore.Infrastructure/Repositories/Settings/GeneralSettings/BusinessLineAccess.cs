@@ -53,13 +53,17 @@ public static class BusinessLineAccess
 
     public const string Services = "Services";
 
+    // Used bikes : take-back, exchange and resale (owner 2026-11-27)
+    public const string ResaleExchange = "Resale & Exchange";
+
     public static readonly string[] Lines =
         new[]
         {
             MotorBikes,
             SpareParts,
             Accessories,
-            Services
+            Services,
+            ResaleExchange
         };
 
 

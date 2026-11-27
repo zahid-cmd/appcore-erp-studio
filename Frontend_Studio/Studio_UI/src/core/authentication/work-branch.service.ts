@@ -68,7 +68,7 @@ from './branch-switch.service';
 
 
 export type WorkLine =
-    'Motor Bikes' | 'Spare Parts' | 'Accessories';
+    'Motor Bikes' | 'Spare Parts' | 'Accessories' | 'Resale & Exchange';
 
 
 // Short labels for the top bar
@@ -76,7 +76,8 @@ export const WORK_LINE_LABEL: Record<WorkLine, string> =
 {
     'Motor Bikes':'Showroom',
     'Spare Parts':'Service Center',
-    'Accessories':'Accessory Shop'
+    'Accessories':'Accessory Shop',
+    'Resale & Exchange':'Resale Shop'
 };
 
 
@@ -98,6 +99,21 @@ export function workLineOf(path: string): WorkLine | null
     if (/^\/accessories-operations\//.test(p))
     {
         return 'Accessories';
+    }
+
+    // Resale & Exchange Shop > Resale (Used Bike Sales, owner
+    // 2026-11-27) : the resale shop (wing 04), or a branch given
+    // the line as Extra Business
+    if (/^\/resale-exchange-shop\/resale\//.test(p))
+    {
+        return 'Resale & Exchange';
+    }
+
+    // ... and its Sales Invoice in the print viewer (the sale is
+    // read from the resale shop's own list)
+    if (/^\/print-viewer\/resale-/.test(p))
+    {
+        return 'Resale & Exchange';
     }
 
     if (/^\/sales-operations\/sales-setup(\/|$)/.test(p))
@@ -167,7 +183,8 @@ const WING_NO_OF_LINE: Record<WorkLine, number> =
 {
     'Motor Bikes':1,
     'Spare Parts':2,
-    'Accessories':3
+    'Accessories':3,
+    'Resale & Exchange':4
 };
 
 function wingNoOf(b: { wingCode?:string; branchCode?:string }): number

@@ -186,6 +186,28 @@ from '../sales-invoice.config';
 
 
 //===============================================================
+// The invoice type (owner 2026-11-27) : Cash, Credit, Credit Card
+// EMI or In-House EMI ('' for an invoice saved before the terms)
+//===============================================================
+
+function invoiceTypeOf(item: SalesInvoiceListItem): string
+{
+    const term =
+        (item.PaymentTerm ?? '').trim().toLowerCase();
+
+    const emi =
+        (item.EmiType ?? '').trim().toLowerCase();
+
+    return term === 'cash' ? 'Cash'
+        : term === 'credit' ? 'Credit'
+        : term === 'emi' && emi === 'inhouse' ? 'In-House EMI'
+        : term === 'emi' && emi === 'creditcard' ? 'Credit Card EMI'
+        : term === 'emi' ? 'EMI'
+        : '';
+}
+
+
+//===============================================================
 // List Row (adds display values)
 //===============================================================
 
@@ -199,6 +221,11 @@ type SalesInvoiceRow =
 
         // "Display Name" (the phone is in it)
         CustomerText:
+            string;
+
+        // (2026-11-27) the second line of the customer cell : Cash /
+        // Credit / Credit Card EMI / In-House EMI
+        InvoiceTypeText:
             string;
 
         // Walk-in tag on the customer cell
@@ -219,6 +246,10 @@ type SalesInvoiceRow =
             string;
 
         PaidText:
+            string;
+
+        // MB : the principal a posted return settled
+        AdjustedText:
             string;
 
         DueText:
@@ -469,7 +500,7 @@ implements OnInit
         bodyScrollable:true,
         fixedHeight:true,
         visibleRows:10,
-        rowHeight:32,
+        rowHeight:44,
         headerHeight:36,
         footerHeight:56
     };
@@ -489,26 +520,24 @@ implements OnInit
             width:'56px',
             align:'center'
         },
+        // (owner 2026-11-27) two lines : the number over the date
         {
-            header:'Invoice No',
+            header:'Invoice No / Date',
             field:'InvoiceNo',
-            width:'170px',
+            width:'200px',
             align:'left',
+            subField:'InvoiceDateText',
             // MB : a Corporate sale (several chassis)
             flagField:'IsCorporate',
             flagText:'Corporate'
         },
+        // the customer over the invoice type
         {
-            header:'Date',
-            field:'InvoiceDateText',
-            width:'120px',
-            align:'center'
-        },
-        {
-            header:'Customer',
+            header:'Customer / Type',
             field:'CustomerText',
-            width:'240px',
+            width:'260px',
             align:'left',
+            subField:'InvoiceTypeText',
             flagField:'IsWalkIn',
             flagText:'Walk-in',
             flagTitleField:'CustomerTitle'
@@ -516,7 +545,7 @@ implements OnInit
         {
             header:'Items',
             field:'LineCountText',
-            width:'90px',
+            width:'70px',
             align:'center'
         },
         {
@@ -531,10 +560,22 @@ implements OnInit
             width:'130px',
             align:'right'
         },
+        // MB : settled by a sales return (In-House EMI; owner
+        // 2026-11-27). Due is the balance left after it
+        ...(this.page.pageType === 'MB'
+            ? [
+                {
+                    header:'Adjusted',
+                    field:'AdjustedText',
+                    width:'120px',
+                    align:'right'
+                } as ListTableColumn
+            ]
+            : []),
         {
             header:'Due',
             field:'DueText',
-            width:'130px',
+            width:'120px',
             align:'right'
         },
         // MB : where the registration fees stand (owner 2026-11-23)
@@ -800,8 +841,23 @@ implements OnInit
         return formatMoney(value);
     }
 
+    // MB : registration fees still to collect on those invoices
+    // (beside the due, never inside it)
+    private serverRegistrationDueTotal:
+        number =
+        0;
+
+    get registrationDueTotal():
+        number
+    {
+        return roundMoney(
+            this.serverRegistrationDueTotal
+        );
+    }
+
     // Due of the posted invoices on all pages (tab and search applied)
     get dueTotal():
+
         number
     {
         return roundMoney(
@@ -936,6 +992,10 @@ implements OnInit
                         this.serverDueTotal =
                             result.dueTotal;
 
+                        this.serverRegistrationDueTotal =
+                            result.registrationDueTotal ?? 0;
+
+
                         this.loading =
                             false;
 
@@ -1011,6 +1071,9 @@ implements OnInit
                     ||
                     '-',
 
+                InvoiceTypeText:
+                    invoiceTypeOf(item),
+
                 IsWalkIn:
                     item.CustomerTag === 'Walk-in',
 
@@ -1031,6 +1094,11 @@ implements OnInit
                         ? formatMoney(item.PaidAmount)
                         : '-',
 
+                AdjustedText:
+                    item.ReturnAdjusted > 0
+                        ? formatMoney(item.ReturnAdjusted)
+                        : '-',
+
                 DueText:
                     item.DueAmount > 0
                         ? formatMoney(item.DueAmount)
@@ -1039,7 +1107,8 @@ implements OnInit
                 RegistrationText:
                     (
                         item.RegistrationCollection === 'Partial'
-                            ? `Partial \u00b7 due ${formatMoney(item.RegistrationDue)}`
+                            ? `Reg. due ${formatMoney(item.RegistrationDue)}`
+
                             : item.RegistrationCollection || '\u2014'
                     )
                     + (item.RegistrationNote ? ` (${item.RegistrationNote})` : ''),

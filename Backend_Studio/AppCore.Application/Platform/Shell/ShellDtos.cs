@@ -87,4 +87,9 @@ public class ShellContextDto
     // Console (2026-11-20) : the pages of other modules hide what
     // belongs to them (UI : core\shell\module-switch.service.ts)
     public List<string> OffModules { get; set; } = new();
+
+    // Module route keys set READ-ONLY for this company in the
+    // Console (2026-11-27) : the module's pages show an amber line
+    // and the API refuses its saves
+    public List<string> ReadOnlyModules { get; set; } = new();
 }

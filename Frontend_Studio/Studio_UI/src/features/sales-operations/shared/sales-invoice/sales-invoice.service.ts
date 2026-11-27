@@ -60,6 +60,7 @@ import
     SalesInvoiceProduct,
     SalesInvoiceCategory,
     SalesInvoiceQuote,
+    ExchangeChoice,
     SalesInvoiceEmiScheme,
     SalesInvoiceSaved,
     SalesInvoiceWalkIn,
@@ -504,6 +505,11 @@ export abstract class SalesInvoiceService
             CostAmount:this.num(item, 'CostAmount'),
             PaidAmount:this.num(item, 'PaidAmount'),
             DueAmount:this.num(item, 'DueAmount'),
+            ReturnAdjusted:this.num(item, 'ReturnAdjusted'),
+            ReturnNos:this.text(item, 'ReturnNos'),
+            RegistrationDue:this.num(item, 'RegistrationDue'),
+
+            ReturnState:this.text(item, 'ReturnState'),
             Narration:this.text(item, 'Narration'),
             Status:this.text(item, 'Status') || 'Draft',
             JournalNo:this.text(item, 'JournalNo'),
@@ -544,6 +550,9 @@ export abstract class SalesInvoiceService
                     .filter(x => x > 0),
             BookingNo:this.text(item, 'BookingNo'),
             BookingAdvance:this.num(item, 'BookingAdvance'),
+            ExchangePurchaseId:this.optionalId(item, 'ExchangePurchaseId'),
+            ExchangePurchaseNo:this.text(item, 'ExchangePurchaseNo'),
+            ExchangeAmount:this.num(item, 'ExchangeAmount'),
             QuotationId:this.optionalId(item, 'QuotationId'),
             QuotationNo:this.text(item, 'QuotationNo')
         };
@@ -574,6 +583,8 @@ export abstract class SalesInvoiceService
             InvoiceTotal:this.num(item, 'InvoiceTotal'),
             PaidAmount:this.num(item, 'PaidAmount'),
             DueAmount:this.num(item, 'DueAmount'),
+            ReturnAdjusted:this.num(item, 'ReturnAdjusted'),
+            ReturnState:this.text(item, 'ReturnState'),
             Status:this.text(item, 'Status') || 'Draft',
             RegistrationCollection:this.text(item, 'RegistrationCollection'),
             RegistrationDue:this.num(item, 'RegistrationDue'),
@@ -615,7 +626,9 @@ export abstract class SalesInvoiceService
             AllowCorporateSale:this.bool(item, 'AllowCorporateSale', false),
             CorporateSaleFrom:this.text(item, 'CorporateSaleFrom').substring(0, 10),
             CorporateSaleUntil:this.text(item, 'CorporateSaleUntil').substring(0, 10),
-            AllowRegistration:this.bool(item, 'AllowRegistration', false)
+            AllowRegistration:this.bool(item, 'AllowRegistration', false),
+            AllowCreditCardEmi:this.bool(item, 'AllowCreditCardEmi', false),
+            AllowInHouseEmi:this.bool(item, 'AllowInHouseEmi', false)
         };
     }
 
@@ -870,7 +883,9 @@ export abstract class SalesInvoiceService
             RegistrationCount:this.num(item, 'RegistrationCount'),
             RegistrationTotal:this.num(item, 'RegistrationTotal'),
             BookingNo:this.text(item, 'BookingNo'),
-            BookingAdvance:this.num(item, 'BookingAdvance')
+            BookingAdvance:this.num(item, 'BookingAdvance'),
+            ExchangePurchaseNo:this.text(item, 'ExchangePurchaseNo'),
+            ExchangeAmount:this.num(item, 'ExchangeAmount')
         };
     }
 
@@ -939,7 +954,8 @@ export abstract class SalesInvoiceService
         query:
             PagedQuery & { tab?:string }
     ):
-        Observable<PagedResult<SalesInvoiceListItem> & { dueTotal:number }>
+        Observable<PagedResult<SalesInvoiceListItem> & { dueTotal:number; registrationDueTotal:number }>
+
     {
         return this.http
             .get<any>(`${this.apiUrl}/paged`, { params:toPagedParams({ ...query }) })
@@ -950,7 +966,10 @@ export abstract class SalesInvoiceService
                     ({
                         ...toPagedResult(raw, item => this.normalizeListItem(item)),
                         // Due of the posted invoices that match
-                        dueTotal:Number(raw?.DueTotal ?? raw?.dueTotal ?? 0) || 0
+                        dueTotal:Number(raw?.DueTotal ?? raw?.dueTotal ?? 0) || 0,
+                        // MB : registration fees still to collect (not in the due)
+                        registrationDueTotal:Number(raw?.RegistrationDueTotal ?? raw?.registrationDueTotal ?? 0) || 0
+
                     })
                 )
             );
@@ -1312,6 +1331,42 @@ export abstract class SalesInvoiceService
                 { CustomerId:customerId, CreditLimit:creditLimit })
             .pipe(
                 map(item => this.normalizeCustomer(item))
+            );
+    }
+    // Exchange (MB) : the customer's posted Purchase - Used Bikes
+    // free to take on the invoice (every branch; invoiceNo : the
+    // invoice being edited keeps its own)
+    getExchangePurchases
+    (
+        customerId:
+            number,
+        invoiceNo:
+            string
+    ):
+        Observable<ExchangeChoice[]>
+    {
+        return this.http
+            .get<any>(
+                `${environment.apiUrl}/resale-exchange-shop/resale/used-bike-purchases/open-for-exchange`,
+                { params:{ customerId:String(customerId), invoiceNo:invoiceNo || '' } })
+            .pipe(
+                map(
+                    rows =>
+                        ((rows ?? []) as any[]).map
+                        (
+                            x =>
+                            ({
+                                UsedBikePurchaseId:this.num(x, 'UsedBikePurchaseId'),
+                                PurchaseNo:this.text(x, 'PurchaseNo'),
+                                PurchaseDate:this.text(x, 'PurchaseDate').slice(0, 10),
+                                BranchName:this.text(x, 'BranchName'),
+                                BikeCount:this.num(x, 'BikeCount'),
+                                Bikes:this.text(x, 'Bikes'),
+                                TotalAmount:this.num(x, 'TotalAmount'),
+                                UsedAmount:this.num(x, 'UsedAmount'),
+                                LeftAmount:this.num(x, 'LeftAmount')
+                            })
+                        ))
             );
     }
     // Add Customer : an Outside customer tagged Walk-in

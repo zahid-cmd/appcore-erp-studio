@@ -1,0 +1,143 @@
+@if (open)
+{
+    <div class="ckdd-back" (click)="close()">
+
+        <div
+            class="ckdd-box"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="ckdd-title"
+            (click)="$event.stopPropagation()">
+
+            <div class="ckdd-head">
+
+                <span class="ckdd-mark"><i class="fas fa-file-shield"></i></span>
+
+                <div class="ckdd-title">
+                    <strong id="ckdd-title">CKD Documents Status</strong>
+                    <span>Chassis {{ chassisNo || '-' }}{{ productName ? ' · ' + productName : '' }}</span>
+                </div>
+
+                <button
+                    type="button"
+                    class="ckdd-x"
+                    title="Close"
+                    aria-label="Close"
+                    [disabled]="busy"
+                    (click)="close()">
+                    <i class="fas fa-xmark"></i>
+                </button>
+
+            </div>
+
+            <div class="ckdd-body">
+
+                <div class="ckdd-now">
+                    <span>CKD now</span>
+                    <b class="ckdd-pill" [class.ckdd-yes]="now === 'Yes'" [class.ckdd-no]="now !== 'Yes'">{{ now }}</b>
+                </div>
+
+                <div class="ckdd-field">
+
+                    <span class="ckdd-label">Change to</span>
+
+                    <div class="ckdd-seg" role="radiogroup" aria-label="CKD documents">
+
+                        <button
+                            type="button"
+                            role="radio"
+                            class="ckdd-opt ckdd-opt-yes"
+                            [class.is-on]="pick === 'Yes'"
+                            [attr.aria-checked]="pick === 'Yes'"
+                            [disabled]="busy"
+                            (click)="choose('Yes')">
+                            <i class="fas fa-circle-check"></i>
+                            Yes
+                        </button>
+
+                        <button
+                            type="button"
+                            role="radio"
+                            class="ckdd-opt ckdd-opt-no"
+                            [class.is-on]="pick === 'No'"
+                            [attr.aria-checked]="pick === 'No'"
+                            [disabled]="busy"
+                            (click)="choose('No')">
+                            <i class="fas fa-circle-xmark"></i>
+                            No
+                        </button>
+
+                    </div>
+
+                </div>
+
+                <div class="ckdd-field">
+
+                    <label class="ckdd-label" for="ckdd-remarks">
+                        {{ needsReason ? 'Reason (Yes -> No)' : 'Remarks' }}
+                        @if (needsReason)
+                        {
+                            <em>*</em>
+                        }
+                    </label>
+
+                    <input
+                        id="ckdd-remarks"
+                        type="text"
+                        class="ckdd-input"
+                        maxlength="250"
+                        autocomplete="off"
+                        [placeholder]="needsReason ? 'e.g. lost by the customer after delivery : GD no. / date' : 'e.g. downloaded from the portal (optional)'"
+                        [value]="remarks"
+                        [disabled]="busy"
+                        (input)="onRemarks($event)"
+                        (keydown.enter)="onSave()">
+
+                </div>
+
+                <p class="ckdd-note" [class.ckdd-note-warn]="needsReason">
+
+                    <i [class]="needsReason ? 'fas fa-triangle-exclamation' : 'fas fa-circle-info'"></i>
+
+                    @if (pick === now)
+                    {
+                        The status is {{ now }} already : pick the other one to change it.
+                    }
+                    @else if (needsReason)
+                    {
+                        Yes -> No needs the reason. It is kept in the history of this chassis.
+                    }
+                    @else
+                    {
+                        Yes = the documents are in hand or on the distributor's CKD portal.
+                    }
+
+                </p>
+
+            </div>
+
+            <div class="ckdd-foot">
+
+                <button
+                    type="button"
+                    class="ckdd-btn"
+                    [disabled]="busy"
+                    (click)="close()">
+                    Close
+                </button>
+
+                <button
+                    type="button"
+                    class="ckdd-btn ckdd-btn-main"
+                    [disabled]="!canSave"
+                    (click)="onSave()">
+                    <i [class]="busy ? 'fas fa-circle-notch fa-spin' : 'fas fa-floppy-disk'"></i>
+                    {{ busy ? 'Saving...' : 'Save' }}
+                </button>
+
+            </div>
+
+        </div>
+
+    </div>
+}

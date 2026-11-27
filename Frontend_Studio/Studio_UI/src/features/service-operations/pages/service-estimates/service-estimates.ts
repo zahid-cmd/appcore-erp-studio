@@ -67,8 +67,8 @@ import { ConfirmDialogService } from '../../../../shared/components/utilities/co
 import { ProgressDialogComponent } from '../../../../shared/components/utilities/progress-dialog/progress-dialog';
 import { OrbitLoaderComponent } from '../../../../shared/components/utilities/orbit-loader/orbit-loader';
 import { SummaryLineComponent, SummaryLineItem } from '../../../../shared/components/layout/summary-line/summary-line';
-import { HrProgressService } from '../../../human-resource-manangement/services/hr-progress.service';
-import { hrToDate, hrToText } from '../../../human-resource-manangement/services/hr-date';
+import { AppProgressService as HrProgressService } from '../../../../shared/components/utilities/progress-dialog/progress-bar.service';
+import { textToDate as hrToDate, dateToText as hrToText } from '../../../../shared/utils/date-text';
 
 import { WsService } from '../../shared/ws.service';
 import { openServiceEstimatePrint } from '../../print/service-estimate.print';

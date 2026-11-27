@@ -133,3 +133,11 @@
 }
 
 /* The summary line is the shared app-summary-line (2026-11-16) */
+
+
+/* Registration fees still to collect (not in the due) */
+.si-list-regdue
+{
+    color: #b45309;
+    font-weight: 600;
+}

@@ -4,13 +4,6 @@ import
 }
 from '@angular/router';
 
-import
-{
-    moved
-}
-from '../../../../shared/utils/moved-route';
-
-
 //===========================================================
 // MNU-005-001 Routes
 //===========================================================
@@ -40,14 +33,95 @@ Routes =
             // SUBMENU ROUTE PLACEHOLDER
 
             //===========================================================
-            // Department and Designation moved to Settings > Employee
-            // Setup (2026-11-20, EmployeeSetup_Navigation.sql). The old
-            // addresses open the new ones. The page files stay here.
-            // Never run Submenu / Code Sync for SUB-005-001-001 or
-            // SUB-005-001-002 : it would bring the old blocks back.
+            // Department, Designation, Employee Profiles (2026-11-27 :
+            // back here from Settings > Employee Setup,
+            // EmployeeSetup_BackToHR.sql). These three stay ON when
+            // Human Resource is switched off in the Console (the
+            // sidebar shows this menu with them only). Hand-written
+            // routes : NEVER run Submenu / Code Sync for them.
             //===========================================================
-            moved('department', '/settings/employee-setup/department'),
-            moved('designation', '/settings/employee-setup/designation'),
+
+                {
+                    path:'department',
+
+                    data:
+                    {
+                        breadcrumb:'Department'
+                    },
+
+                    loadChildren:() =>
+                        import(
+                            './department.routes'
+                        )
+                        .then(
+                            m =>
+                                m.DepartmentRoutes
+                        )
+                },
+
+                {
+                    path:'designation',
+
+                    data:
+                    {
+                        breadcrumb:'Designation'
+                    },
+
+                    loadChildren:() =>
+                        import(
+                            './designation.routes'
+                        )
+                        .then(
+                            m =>
+                                m.DesignationRoutes
+                        )
+                },
+
+                {
+                    path:'employees',
+
+                    data:
+                    {
+                        breadcrumb:'Employee Profiles'
+                    },
+
+                    children:
+                    [
+                        {
+                            path:'',
+                            redirectTo:'list',
+                            pathMatch:'full'
+                        },
+                        {
+                            path:'list',
+                            data:{ breadcrumb:'Employee Profiles' },
+                            loadComponent:() =>
+                                import('../../employee-management/pages/employees/list/employees-list')
+                                    .then(m => m.EmployeesList)
+                        },
+                        {
+                            path:'add',
+                            data:{ breadcrumb:'Add Employee Profile' },
+                            loadComponent:() =>
+                                import('../../employee-management/pages/employees/form/employees-form')
+                                    .then(m => m.EmployeesForm)
+                        },
+                        {
+                            path:'edit/:id',
+                            data:{ breadcrumb:'Edit Employee Profile' },
+                            loadComponent:() =>
+                                import('../../employee-management/pages/employees/form/employees-form')
+                                    .then(m => m.EmployeesForm)
+                        },
+                        {
+                            path:'view/:id',
+                            data:{ breadcrumb:'View Employee Profile' },
+                            loadComponent:() =>
+                                import('../../employee-management/pages/employees/form/employees-form')
+                                    .then(m => m.EmployeesForm)
+                        }
+                    ]
+                },
 
             // MANUAL : Shifts, Holidays, Leave Types, Salary Structures,
             // Salary Heads

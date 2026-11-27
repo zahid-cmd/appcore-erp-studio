@@ -10,6 +10,13 @@
 //   Resale Price    : the asking price of this chassis (0 = not set)
 //===============================================================
 
+import
+{
+    VoucherDebitLine
+}
+from '../../../shared/components/accounting/accounting.models';
+
+
 export interface UsedBikeRow
 {
     UsedBikeId:number;
@@ -42,6 +49,9 @@ export interface UsedBikeRow
     TotalCost:number;
 
     ResalePrice:number;
+
+    // InStock / Sold
+    Status:string;
 }
 
 // A cash / bank account
@@ -76,6 +86,9 @@ export interface UsedBikeCost
 
     Note:string;
 
+    // The short note of the line
+    Remarks:string;
+
     PaidFromLedgerName:string;
 
     CreatedByName:string;
@@ -92,7 +105,7 @@ export interface AddUsedBikeCost
 
     Note:string;
 
-    PaidFromLedgerCode:string;
+    Remarks:string;
 }
 
 
@@ -126,9 +139,39 @@ export interface UsedBikeSaleRow
 
     CustomerPhone:string;
 
+    CustomerCode:string;
+
+    // The resale price of the bike (Used Bikes page)
+    ListPrice:number;
+
+    DiscountAmount:number;
+
+    // Cash / Credit / CardEmi
+    PaymentTerm:string;
+
+    // Card EMI : the EMI account, the card, the months, the bank's
+    // approval no
+    EmiAccountCode:string;
+
+    EmiAccountName:string;
+
+    CardSetupId:number;
+
+    CardName:string;
+
+    EmiMonths:number;
+
+    EmiTransactionRef:string;
+
+    // Card EMI, posted : the receipt of the sale
+    ReceiptVoucherNo:string;
+
+    // ListPrice - DiscountAmount
+
     SalePrice:number;
 
     CostAmount:number;
+
 
     ReceivedAmount:number;
 
@@ -137,6 +180,12 @@ export interface UsedBikeSaleRow
     ReceivedLedgerName:string;
 
     DueAmount:number;
+
+    // Credit sale : the part left on credit (Credit Sale pop-up)
+    CreditAmount:number;
+
+    // The Payment Desk rows (as on a Sales Invoice; no scheme)
+    Payments:VoucherDebitLine[];
 
     Note:string;
 
@@ -157,6 +206,8 @@ export interface UsedBikeSaleBike
 
     ChassisNo:string;
 
+    EngineNo:string;
+
     ProductName:string;
 
     TotalCost:number;
@@ -164,13 +215,34 @@ export interface UsedBikeSaleBike
     ResalePrice:number;
 }
 
+
 export interface UsedBikeSaleCustomer
 {
     CustomerId:number;
 
     Label:string;
 
+    CustomerCode:string;
+
+    CustomerName:string;
+
+    Phone:string;
+
+    Address:string;
+
     IsWalkIn:boolean;
+
+    CreditLimit:number;
+}
+
+// Credit Sale pop-up : the customer's limit and what is owed now
+export interface UsedBikeSaleCredit
+{
+    CustomerId:number;
+
+    CreditLimit:number;
+
+    Balance:number;
 }
 
 export interface UsedBikeSalesPage
@@ -185,7 +257,46 @@ export interface UsedBikeSalesPage
 
     // yyyy-MM-dd
     Today:string;
+
+    // Resale & Exchange Configuration : Discount on a Used Bike
+    // Sale. OFF : no discount on the page. ON : up to
+    // MaxDiscountPercent of the bike's resale price
+    AllowDiscount:boolean;
+
+    MaxDiscountPercent:number;
+
+    // Card EMI : the EMI accounts that collect, and the cards
+    EmiAccounts:UsedBikeAccount[];
+
+    Cards:UsedBikeSaleCard[];
+
+    // The working branch of the page (core business rule) : the
+    // sales and the bikes are this branch's only. BlockMessage :
+    // why the branch cannot sell ('' = it can)
+    BranchId:number;
+
+    BranchName:string;
+
+    BlockMessage:string;
+
+    // Credit : the rules of the Sales Invoice - MB (its switches)
+    AllowCreditSale:boolean;
+
+    EnforceCreditLimit:boolean;
+
+    AllowEditCreditLimit:boolean;
+
+    MaxCreditLimit:number;
 }
+
+export interface UsedBikeSaleCard
+{
+    CardSetupId:number;
+
+    CardName:string;
+}
+
+
 
 export interface SaveUsedBikeSale
 {
@@ -195,11 +306,40 @@ export interface SaveUsedBikeSale
 
     CustomerId:number;
 
+    // (not read by the server : the price is the bike's resale price)
     SalePrice:number;
+
+    DiscountAmount:number;
+
+    // Cash / Credit / CardEmi
+    PaymentTerm:string;
+
+    // Card EMI : the EMI account, the card, the months, the bank's
+    // approval no
+    EmiAccountCode:string;
+
+    EmiAccountName:string;
+
+    CardSetupId:number;
+
+    CardName:string;
+
+    EmiMonths:number;
+
+    EmiTransactionRef:string;
 
     ReceivedAmount:number;
 
+
     ReceivedLedgerCode:string;
+
+    // The Payment Desk rows (Checkout); the fields above are not
+    // read by the server any more
+    Payments:any[];
+
+    // Credit sale : the part left on credit
+    CreditAmount:number;
 
     Note:string;
 }
+

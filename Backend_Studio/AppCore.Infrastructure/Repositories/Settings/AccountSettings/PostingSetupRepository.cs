@@ -150,6 +150,16 @@ public class PostingSetupRepository : IPostingSetupRepository
                                || x.PurposeCode.StartsWith("PF-", StringComparison.OrdinalIgnoreCase));
         }
 
+        // Resale & Exchange Shop : the sale and its cost. The Used
+        // Bikes Stock ledger stays : a take-back on a Sales Return
+        // posts to it with or without the module (2026-11-27)
+        if (AppCore.Application.Platform.Tenancy.ModuleSwitch.IsOff(AppCore.Application.Platform.Tenancy.ModuleKeys.ResaleExchange))
+        {
+            setups.RemoveAll(x => x.PurposeCode.Equals("USED-BIKE-SALES", StringComparison.OrdinalIgnoreCase)
+                               || x.PurposeCode.Equals("USED-BIKE-COST-OF-SALES", StringComparison.OrdinalIgnoreCase)
+                               || x.PurposeCode.Equals("USED-BIKE-MAKE-READY", StringComparison.OrdinalIgnoreCase));
+        }
+
         // All ledgers (inactive too, to explain a row's status)
         List<VoucherLedgerDto> ledgers =
             await _ledgerRepository.GetAllAsync(false);

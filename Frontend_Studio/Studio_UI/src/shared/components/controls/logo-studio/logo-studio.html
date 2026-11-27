@@ -27,7 +27,7 @@
                 class="ls-img"
                 [class.ls-fill]="fill"
                 [src]="imageUrl"
-                alt="Logo">
+                [alt]="isLogo ? 'Logo' : 'Image'">
 
             @if (busy)
             {
@@ -85,7 +85,7 @@
             @if (disabled)
             {
                 <i class="fas fa-image ls-none"></i>
-                <b>No logo</b>
+                <b>{{ isLogo ? 'No logo' : 'No image' }}</b>
             }
             @else
             {
@@ -93,7 +93,7 @@
                     <i class="fas fa-cloud-arrow-up"></i>
                 </span>
 
-                <b>Drop the logo here</b>
+                <b>{{ isLogo ? 'Drop the logo here' : 'Drop the image here' }}</b>
 
                 <span>or</span>
 
@@ -115,6 +115,8 @@
 
     <div class="ls-side">
 
+        @if (isLogo)
+        {
         <div class="ls-mini">
 
             <span class="ls-mini-title">On the invoice</span>
@@ -142,6 +144,7 @@
             </div>
 
         </div>
+        }
 
         @if (hasImage)
         {
@@ -179,11 +182,22 @@
 
                 <span class="ls-mini-title">Tips</span>
 
-                <ul class="ls-tips">
-                    <li>Square or wide logo</li>
-                    <li>Transparent background</li>
-                    <li>PNG or SVG prints best</li>
-                </ul>
+                @if (isLogo)
+                {
+                    <ul class="ls-tips">
+                        <li>Square or wide logo</li>
+                        <li>Transparent background</li>
+                        <li>PNG or SVG prints best</li>
+                    </ul>
+                }
+                @else
+                {
+                    <ul class="ls-tips">
+                        <li>A clear, front-facing image</li>
+                        <li>Plain, light background</li>
+                        <li>JPG or PNG</li>
+                    </ul>
+                }
 
             </div>
         }

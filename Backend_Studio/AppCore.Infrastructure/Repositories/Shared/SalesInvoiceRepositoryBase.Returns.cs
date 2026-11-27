@@ -345,8 +345,31 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
     // invoice charged, whatever became of it)
     private readonly HashSet<long> _companyRegisteredUnits = new();
 
+    // MB (owner 2026-11-27) : invoice line -> why its bike cannot go
+    // back to the REGULAR stock (its registration, its customer
+    // file). The Used Bikes stock takes it all the same.
+    // BikeBlocksAsync fills the list
+    private readonly Dictionary<long, string> _regularOnlyBlocks = new();
+
+    // MB : this return takes the bikes into the Used Bikes stock
+    // (the switch Take Back to Regular Stock is off). The
+    // registration money is then no part of the return
+    private bool _usedStockReturn;
+
+    private string BlockOf(long invoiceLineId, Dictionary<long, string> blocks, bool regular) =>
+        blocks.TryGetValue(invoiceLineId, out string? always)
+            ? always
+            : regular && _regularOnlyBlocks.TryGetValue(invoiceLineId, out string? regularOnly)
+                ? regularOnly
+                : string.Empty;
+
     private (decimal Refund, decimal Commission) RegistrationShareOf(THeader invoice, TLine line, bool charged = false)
     {
+        if (!charged && _usedStockReturn)
+        {
+            return (0m, 0m);
+        }
+
         if (!charged
             && line is IMotorBikeSaleLine spent
             && spent.MotorBikeUnitId.HasValue
@@ -385,6 +408,8 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
 
         _companyRegisteredUnits.Clear();
 
+        _regularOnlyBlocks.Clear();
+
         if (Page.PageType != "MB")
         {
             return blocked;
@@ -413,13 +438,16 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 .Where(x => !x.IsDeleted
                             && x.SalesInvoiceId == invoice.SalesInvoiceId
                             && x.Status != "Cancelled"
-                            && x.Status != "Pending")
+                            && (x.Status != "Pending" || x.InCompanyName))
                 .Select(x => new { x.MotorBikeUnitId, x.ProfileNo, x.Status, x.InCompanyName })
                 .ToListAsync();
 
-        // Registered in the name of the company, fees paid : the bike
-        // can come back - the registration stays with it and its fee
-        // is not refunded (owner 2026-11-26)
+        // Registration in the name of the company (In-House EMI) : the
+        // bike is taken back - the registration stays with it and its
+        // fee is not refunded (owner 2026-11-26). How far the
+        // registration has come does not matter, a Pending one too
+        // (owner 2026-11-27) : the money is with Registration
+        // Management, which goes on with it
         foreach (var kept in profiles.Where(x => x.InCompanyName && x.MotorBikeUnitId.HasValue).ToList())
         {
             _companyRegisteredUnits.Add(kept.MotorBikeUnitId!.Value);
@@ -468,20 +496,34 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             bool registrationOn =
                 AppCore.Application.Platform.Tenancy.ModuleSwitch.IsOn(AppCore.Application.Platform.Tenancy.ModuleKeys.Registration);
 
-            string reason =
-                profile != null && registrationOn
-                    ? $"Registration Profile {profile.ProfileNo} has its registration fees paid ({profile.Status})."
-                    : file != null && registrationOn && file.TransferCount > 0
-                        ? $"Customer File {file.CustomerFileNo} was name-transferred."
-                        : file != null && registrationOn && file.Status != "Open"
-                            ? $"Customer File {file.CustomerFileNo} is {file.Status}."
-                            : file != null && withFees.Contains(file.CustomerFileId)
-                                ? (registrationOn
-                                    ? $"Customer File {file.CustomerFileNo} has fees : cancel them on Customer Files first."
-                                    : $"Customer File {file.CustomerFileNo} has fees collected, and Registration Management is switched off for this company : ask AppCore to switch it on, cancel the fees on Customer Files, then try again.")
-                                : unit != null && unit.Status != UnitSold && line.ReturnedQuantity < line.Quantity
-                                    ? $"Chassis {bike.ChassisNo} is {unit.Status}, not Sold."
+            // Its registration and its customer file keep the bike
+            // out of the REGULAR stock only (owner 2026-11-27) : a
+            // used bike is taken back to the Used Bikes stock
+            // whatever became of them
+            string regular =
+                _companyRegisteredUnits.Contains(bike.MotorBikeUnitId!.Value)
+                    ? $"Chassis {bike.ChassisNo} is registered in the name of the company : it can only be taken back to the Used Bikes stock."
+                    : profile != null && registrationOn
+                        ? $"Registration Profile {profile.ProfileNo} has its registration fees paid ({profile.Status})."
+                        : file != null && registrationOn && file.TransferCount > 0
+                            ? $"Customer File {file.CustomerFileNo} was name-transferred."
+                            : file != null && registrationOn && file.Status != "Open"
+                                ? $"Customer File {file.CustomerFileNo} is {file.Status}."
+                                : file != null && withFees.Contains(file.CustomerFileId)
+                                    ? (registrationOn
+                                        ? $"Customer File {file.CustomerFileNo} has fees : cancel them on Customer Files first."
+                                        : $"Customer File {file.CustomerFileNo} has fees collected, and Registration Management is switched off for this company : ask AppCore to switch it on, cancel the fees on Customer Files, then try again.")
                                     : string.Empty;
+
+            if (regular.Length > 0)
+            {
+                _regularOnlyBlocks[line.SalesInvoiceLineId] = regular;
+            }
+
+            string reason =
+                unit != null && unit.Status != UnitSold && line.ReturnedQuantity < line.Quantity
+                    ? $"Chassis {bike.ChassisNo} is {unit.Status}, not Sold."
+                    : string.Empty;
 
             if (reason.Length > 0)
             {
@@ -747,12 +789,36 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
 
         if (exceptReturnPublicId.HasValue && exceptReturnPublicId.Value != Guid.Empty)
         {
-            except =
+            var mine =
                 await _context.Set<SalesReturns>()
                     .AsNoTracking()
                     .Where(x => x.PublicId == exceptReturnPublicId.Value)
-                    .Select(x => x.SalesReturnId)
+                    .Select(x => new { x.SalesReturnId, x.Status, x.InvoiceSnapshot })
                     .FirstOrDefaultAsync();
+
+            except = mine?.SalesReturnId ?? 0;
+
+            // A posted return : the figures kept when it was posted
+            if (mine != null && mine.Status == StatusPosted && !string.IsNullOrWhiteSpace(mine.InvoiceSnapshot))
+            {
+                SalesReturnInvoiceDto? kept = null;
+
+                try
+                {
+                    kept = System.Text.Json.JsonSerializer.Deserialize<SalesReturnInvoiceDto>(mine.InvoiceSnapshot);
+                }
+                catch (System.Text.Json.JsonException)
+                {
+                    kept = null;
+                }
+
+                if (kept != null)
+                {
+                    kept.FromSnapshot = true;
+
+                    return kept;
+                }
+            }
         }
 
         List<TLine> lines =
@@ -762,7 +828,23 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 .OrderBy(x => x.LineNo)
                 .ToListAsync();
 
-        Dictionary<long, decimal> pending = await PendingReturnsAsync(invoice.SalesInvoiceId, except);
+        // Snapshot backfill : the quantities before the posted return
+        // (and the returns posted after it) came back
+        BeforeReturnState? before = _beforeReturn;
+
+        if (before != null)
+        {
+            foreach (TLine line in lines)
+            {
+                line.ReturnedQuantity =
+                    Math.Max(0m, line.ReturnedQuantity - before.Taken.GetValueOrDefault(line.SalesInvoiceLineId));
+            }
+        }
+
+        Dictionary<long, decimal> pending =
+            before != null
+                ? new Dictionary<long, decimal>()
+                : await PendingReturnsAsync(invoice.SalesInvoiceId, except);
 
         Dictionary<long, string> blocks = await BikeBlocksAsync(invoice, lines);
 
@@ -775,10 +857,17 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 .Select(x => x.BranchName)
                 .FirstOrDefaultAsync() ?? string.Empty;
 
+        // MB (owner 2026-11-27) : the return window closes the
+        // REGULAR stock only; a used bike is taken back whenever
+        bool usedStockOpen = Page.PageType == "MB";
+
+        string windowIssue =
+            invoice.Status == StatusPosted ? WindowIssue(invoice, days) : string.Empty;
+
         string blocked =
             invoice.Status != StatusPosted
                 ? $"Sales invoice {invoice.InvoiceNo} is {invoice.Status}; only a posted invoice can be returned."
-                : WindowIssue(invoice, days);
+                : usedStockOpen ? string.Empty : windowIssue;
 
         // In-House EMI : the agreement of the invoice
         var agreement =
@@ -789,9 +878,28 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 .Select(x => new
                 {
                     x.EmiAgreementId, x.AgreementNo, x.Status, x.FinancedAmount, x.InstalmentAmount,
-                    x.InterestTotal, x.PrincipalPaid, x.InterestPaid, x.PenaltyPaid
+                    x.InterestTotal, x.PrincipalPaid, x.InterestPaid, x.PenaltyPaid, x.CancelReason
                 })
                 .FirstOrDefaultAsync();
+
+        // Snapshot backfill : the agreement this return cancelled was
+        // running when it was posted (its unpaid instalments were
+        // cancelled with it; what was collected did not change)
+        bool reopened =
+            before != null
+            && agreement != null
+            && agreement.Status == "Cancelled"
+            && string.Equals(
+                (agreement.CancelReason ?? string.Empty).Trim(),
+                $"Bike returned : sales return {before.ReturnNo}.",
+                StringComparison.OrdinalIgnoreCase);
+
+        if (before != null)
+        {
+            before.AgreementReopened = reopened;
+        }
+
+        string agreementStatus = reopened ? "Active" : agreement?.Status ?? string.Empty;
 
         int instalmentsPaid = 0;
         int instalmentsLeft = 0;
@@ -807,8 +915,29 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
 
             instalmentsPaid = states.Count(x => x == "Paid");
 
-            instalmentsLeft = states.Count(x => x != "Paid" && x != "Cancelled" && x != "Rescheduled");
+            instalmentsLeft = states.Count(x => x != "Paid" && x != "Rescheduled" && (reopened || x != "Cancelled"));
         }
+
+        (decimal overdueInterest, decimal overduePenalty) =
+            reopened
+                ? await OverdueBeforeReturnAsync(agreement!.EmiAgreementId, before!.ReturnDate)
+                : await AppCore.Infrastructure.Repositories.EmiManagement.InHouseEmi.EmiAgreementWriter.OverdueChargesAsync(
+                    _context, invoice.PageType, invoice.SalesInvoiceId, before?.ReturnDate ?? BusinessToday());
+
+        // Outstanding : a running In-House EMI agreement decides it
+        // (owner 2026-11-27 : the principal still due - the interest
+        // and the penalty collected do not pay off the bike), worked
+        // out here so an invoice collected before that rule shows it
+        // too. Paid so far = the rest of the total (the booking
+        // advance and the payment on the invoice with it)
+        decimal shownDue =
+            agreement != null && agreementStatus == "Active"
+                ? Math.Max(0m, agreement.FinancedAmount - agreement.PrincipalPaid)
+                : invoice.DueAmount;
+
+        // (the principal collected on the installments so far)
+        decimal paidOnEmi =
+            agreement != null && agreementStatus == "Active" ? agreement.PrincipalPaid : 0m;
 
         return new SalesReturnInvoiceDto
         {
@@ -820,19 +949,27 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             EmiPlanCode = invoice.EmiPlanCode,
             EmiMonths = invoice.EmiMonths,
             AgreementNo = agreement?.AgreementNo ?? string.Empty,
-            AgreementStatus = agreement?.Status ?? string.Empty,
+            AgreementStatus = agreementStatus,
             FinancedAmount = agreement?.FinancedAmount ?? 0m,
             InstalmentAmount = agreement?.InstalmentAmount ?? 0m,
             InstalmentsPaid = instalmentsPaid,
             InstalmentsLeft = instalmentsLeft,
-            TakeBack = lines.Any(x => x is IMotorBikeSaleLine taken && IsTakeBackUnit(taken.MotorBikeUnitId)),
+            TakeBack = usedStockOpen,
+            ResaleBranches = usedStockOpen ? await ResaleBranchesAsync() : new List<SalesReturnResaleBranchDto>(),
+            CompanyRegistered = lines.Any(x => x is IMotorBikeSaleLine taken && IsTakeBackUnit(taken.MotorBikeUnitId)),
+            BlockedRegular = usedStockOpen ? windowIssue : string.Empty,
             TakeBackDue =
-                agreement == null || agreement.Status != "Active"
+                agreement == null || agreementStatus != "Active"
                     ? 0m
-                    : Math.Max(0m, agreement.FinancedAmount - agreement.PrincipalPaid),
+                    : Math.Max(0m, agreement.FinancedAmount - agreement.PrincipalPaid) + overdueInterest + overduePenalty,
+            TakeBackInterest = overdueInterest,
+            TakeBackPenalty = overduePenalty,
             EmiCollected = agreement == null ? 0m : agreement.PrincipalPaid + agreement.InterestPaid + agreement.PenaltyPaid,
+            EmiPrincipalPaid = agreement?.PrincipalPaid ?? 0m,
+            EmiInterestPaid = agreement?.InterestPaid ?? 0m,
+            EmiPenaltyPaid = agreement?.PenaltyPaid ?? 0m,
             EmiBalance =
-                agreement == null || agreement.Status != "Active"
+                agreement == null || agreementStatus != "Active"
                     ? 0m
                     : Math.Max(0m, agreement.FinancedAmount + agreement.InterestTotal - agreement.PrincipalPaid - agreement.InterestPaid),
             SalesInvoiceId = invoice.SalesInvoiceId,
@@ -850,8 +987,13 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             SalesPersonName = invoice.SalesPersonName,
             PaymentTerm = invoice.PaymentTerm,
             InvoiceTotal = invoice.InvoiceTotal,
-            PaidAmount = invoice.PaidAmount,
-            DueAmount = invoice.DueAmount,
+            // (with the booking advance taken as paid on the invoice :
+            // Total = Paid + Booking Advance + Due)
+            PaidAmount = invoice.InvoiceTotal - shownDue,
+            DueAmount = shownDue,
+            BookingAdvance = invoice.BookingAdvance,
+            PaidOnEmi = paidOnEmi,
+            PaidOnInvoice = Math.Max(0m, invoice.InvoiceTotal - shownDue - invoice.BookingAdvance - paidOnEmi),
             AgeDays = AgeOf(invoice.InvoiceDate),
             Blocked = blocked,
             Lines =
@@ -888,12 +1030,286 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                                 NetPerUnit = x.Quantity > 0m ? decimal.Round(x.LineTotal / x.Quantity, 4) : 0m,
                                 VatInside = x.VatInside,
                                 RegistrationRefund = RegistrationShareOf(invoice, x).Refund,
-                                Blocked = blocks.GetValueOrDefault(x.SalesInvoiceLineId, string.Empty)
+                                Blocked = blocks.GetValueOrDefault(x.SalesInvoiceLineId, string.Empty),
+                                BlockedRegular = _regularOnlyBlocks.GetValueOrDefault(x.SalesInvoiceLineId, string.Empty)
                             };
                         }
                     )
                     .ToList()
         };
+    }
+
+
+    //===========================================================
+    // Snapshot backfill (owner 2026-11-27, option A) : the returns
+    // posted before InvoiceSnapshot was added have no snapshot, so
+    // their view cannot show the settlement (Company pays back /
+    // Customer still owes). One time, AppCore Admin : the invoice
+    // figures are worked out again as they stood before the return
+    // was posted -
+    //   - the quantities of this return (and of the returns posted
+    //     after it) are put back on the invoice lines
+    //   - the In-House EMI agreement this return cancelled
+    //     (CancelReason "Bike returned : sales return <no>.") is
+    //     read as running, its cancelled instalments as unpaid
+    //   - the overdue interest and penalty as of the return date
+    // The invoice amounts do not change on a return, the money
+    // collected on the agreement does not change after it is
+    // cancelled : nothing else to put back.
+    // A return whose figures do not add up is listed, not filled.
+    //===========================================================
+
+    private sealed class BeforeReturnState
+    {
+        public string ReturnNo { get; init; } = string.Empty;
+
+        public DateOnly ReturnDate { get; init; }
+
+        // Invoice line id -> quantity to put back
+        public Dictionary<long, decimal> Taken { get; init; } = new();
+
+        public bool AgreementReopened { get; set; }
+    }
+
+    private BeforeReturnState? _beforeReturn;
+
+    // The overdue charges of an agreement a return cancelled, as of
+    // the return date (EmiAgreementWriter.OverdueChargesAsync, with
+    // the instalments the return cancelled read as unpaid)
+    private async Task<(decimal Interest, decimal Penalty)> OverdueBeforeReturnAsync
+    (
+        long emiAgreementId,
+        DateOnly asOf
+    )
+    {
+        var agreement =
+            await _context.Set<AppCore.Domain.Entities.EmiManagement.InHouseEmi.EmiAgreements>()
+                .AsNoTracking()
+                .Where(x => x.EmiAgreementId == emiAgreementId)
+                .Select(x => new { x.PenaltyType, x.PenaltyValue, x.GraceDays })
+                .FirstOrDefaultAsync();
+
+        if (agreement == null)
+        {
+            return (0m, 0m);
+        }
+
+        List<AppCore.Domain.Entities.EmiManagement.InHouseEmi.EmiAgreementInstalments> rows =
+            await _context.Set<AppCore.Domain.Entities.EmiManagement.InHouseEmi.EmiAgreementInstalments>()
+                .AsNoTracking()
+                .Where(x => x.EmiAgreementId == emiAgreementId)
+                .ToListAsync();
+
+        decimal interest = 0m;
+
+        decimal penalty = 0m;
+
+        foreach (var row in rows)
+        {
+            if (row.Status == "Paid" || row.Status == "Rescheduled" || row.DueDate >= asOf)
+            {
+                continue;
+            }
+
+            decimal balance = Math.Max(0m, row.Amount - row.PrincipalPaid - row.InterestPaid);
+
+            if (balance <= 0m)
+            {
+                continue;
+            }
+
+            interest += Math.Max(0m, row.Interest - row.InterestPaid);
+
+            penalty +=
+                Math.Max(
+                    0m,
+                    AppCore.Infrastructure.Repositories.EmiManagement.InHouseEmi.EmiAgreementWriter.Penalty(
+                        agreement.PenaltyType, agreement.PenaltyValue, agreement.GraceDays, row.DueDate, asOf, balance)
+                    - row.PenaltyPaid);
+        }
+
+        return (interest, penalty);
+    }
+
+    public async Task<SalesReturnSnapshotBackfillDto> BackfillReturnSnapshotsAsync(bool preview, long userId)
+    {
+        RequireWiredPage();
+
+        string type = Page.PageType;
+
+        DateTime now = DateTime.UtcNow;
+
+        SalesReturnSnapshotBackfillDto result = new() { Preview = preview };
+
+        List<SalesReturns> rows =
+            await _context.Set<SalesReturns>()
+                .Where(x => !x.IsDeleted
+                            && x.ProductType == type
+                            && x.Status == StatusPosted
+                            && (x.InvoiceSnapshot == null || x.InvoiceSnapshot == ""))
+                .OrderBy(x => x.PostedDate)
+                .ThenBy(x => x.SalesReturnId)
+                .ToListAsync();
+
+        foreach (SalesReturns row in rows)
+        {
+            SalesReturnSnapshotBackfillItemDto item =
+                new()
+                {
+                    ReturnNo = row.ReturnNo,
+                    ReturnDate = DateText(row.ReturnDate),
+                    SalesInvoiceNo = row.SalesInvoiceNo,
+                    CustomerName = row.CustomerName,
+                    IsTakeBack = row.IsTakeBack,
+                    TakeBackValue = row.TakeBackValue,
+                    ReturnTotal = row.ReturnTotal
+                };
+
+            result.Items.Add(item);
+
+            var invoice =
+                await _context.Set<THeader>()
+                    .AsNoTracking()
+                    .Where(x => x.SalesInvoiceId == row.SalesInvoiceId)
+                    .Select(x => new { x.PublicId, x.InvoiceDate, x.PaymentTerm, x.EmiType })
+                    .FirstOrDefaultAsync();
+
+            if (invoice == null)
+            {
+                item.Result = "Skipped";
+                item.Problem = "Its sales invoice was not found.";
+                continue;
+            }
+
+            // This return and the returns of the invoice posted after it
+            List<long> later =
+                await _context.Set<SalesReturns>()
+                    .AsNoTracking()
+                    .Where(x => !x.IsDeleted
+                                && x.SalesInvoiceId == row.SalesInvoiceId
+                                && x.Status == StatusPosted
+                                && (x.SalesReturnId == row.SalesReturnId
+                                    || (x.PostedDate != null && row.PostedDate != null && x.PostedDate > row.PostedDate)))
+                    .Select(x => x.SalesReturnId)
+                    .ToListAsync();
+
+            List<SalesReturnLines> rlines =
+                await _context.Set<SalesReturnLines>()
+                    .AsNoTracking()
+                    .Where(x => later.Contains(x.SalesReturnId))
+                    .ToListAsync();
+
+            BeforeReturnState state =
+                new()
+                {
+                    ReturnNo = row.ReturnNo,
+                    ReturnDate = row.ReturnDate,
+                    Taken =
+                        rlines
+                            .GroupBy(x => x.SalesInvoiceLineId)
+                            .ToDictionary(g => g.Key, g => g.Sum(x => x.Quantity))
+                };
+
+            SalesReturnInvoiceDto dto;
+
+            _beforeReturn = state;
+
+            try
+            {
+                dto = await GetReturnInvoiceAsync(invoice.PublicId, null);
+            }
+            catch (Exception ex)
+            {
+                item.Result = "Skipped";
+                item.Problem = Limit(ex.GetBaseException().Message, 300);
+                continue;
+            }
+            finally
+            {
+                _beforeReturn = null;
+            }
+
+            item.AgreementNo = dto.AgreementNo;
+            item.AgreementStatus = dto.AgreementStatus;
+            item.Outstanding = dto.DueAmount;
+            item.TakeBackDue = dto.TakeBackDue;
+            item.EmiBalance = dto.EmiBalance;
+
+            // Checks : the figures must add up before they are kept
+            bool inHouse =
+                string.Equals(invoice.PaymentTerm, "EMI", StringComparison.OrdinalIgnoreCase)
+                && string.Equals(invoice.EmiType, AppCore.Infrastructure.Repositories.EmiManagement.InHouseEmi.EmiAgreementWriter.TypeInHouse, StringComparison.OrdinalIgnoreCase);
+
+            string problem = string.Empty;
+
+            if (inHouse && dto.AgreementNo.Length > 0 && dto.AgreementStatus == "Cancelled")
+            {
+                problem = $"Agreement {dto.AgreementNo} was cancelled by something else, not by this return.";
+            }
+            else if (row.IsTakeBack && inHouse && dto.AgreementNo.Length > 0 && !state.AgreementReopened && dto.AgreementStatus == "Active")
+            {
+                problem = $"Agreement {dto.AgreementNo} is still running : the return did not cancel it.";
+            }
+            else
+            {
+                foreach (SalesReturnLines rline in rlines.Where(x => x.SalesReturnId == row.SalesReturnId))
+                {
+                    SalesReturnInvoiceLineDto? line =
+                        dto.Lines.FirstOrDefault(x => x.SalesInvoiceLineId == rline.SalesInvoiceLineId);
+
+                    if (line == null || line.SoldQuantity - line.ReturnedQuantity < rline.Quantity)
+                    {
+                        problem = $"{rline.ProductName} : the quantities of the invoice do not add up.";
+                        break;
+                    }
+                }
+            }
+
+            if (problem.Length > 0)
+            {
+                item.Result = "Skipped";
+                item.Problem = problem;
+                continue;
+            }
+
+            // As it stood on the return date (nothing blocked it then :
+            // it was posted)
+            dto.Blocked = string.Empty;
+            dto.BlockedRegular = string.Empty;
+            dto.AgeDays = Math.Max(row.ReturnDate.DayNumber - invoice.InvoiceDate.DayNumber, 0);
+            dto.FromSnapshot = false;
+
+            foreach (SalesReturnInvoiceLineDto line in dto.Lines)
+            {
+                line.Blocked = string.Empty;
+                line.BlockedRegular = string.Empty;
+                line.PendingQuantity = 0m;
+                line.ReturnableQuantity = Math.Max(line.SoldQuantity - line.ReturnedQuantity, 0m);
+            }
+
+            item.Result = preview ? "Ready" : "Filled";
+
+            if (!preview)
+            {
+                row.InvoiceSnapshot = JsonSerializer.Serialize(dto);
+
+                AddReturnHistory(
+                    row, "Update", "Invoice Snapshot Filled",
+                    $"{row.ReturnNo} : the invoice figures before the posting were worked out again and kept for its view (outstanding {dto.DueAmount:#,0.00}, take-back due {dto.TakeBackDue:#,0.00}).",
+                    userId, now);
+            }
+        }
+
+        if (!preview)
+        {
+            await _context.SaveChangesAsync();
+        }
+
+        result.Total = result.Items.Count;
+        result.Ready = result.Items.Count(x => x.Result is "Ready" or "Filled");
+        result.Skipped = result.Items.Count(x => x.Result == "Skipped");
+
+        return result;
     }
 
 
@@ -1045,6 +1461,8 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             DeductionReason = x.DeductionReason,
             IsTakeBack = x.IsTakeBack,
             TakeBackValue = x.TakeBackValue,
+            ResaleBranchId = x.ResaleBranchId,
+            ResaleBranchName = x.ResaleBranchName,
             TotalVatInside = x.TotalVatInside,
             TotalBaseVat = x.TotalBaseVat,
             CostAmount = x.CostAmount,
@@ -1179,32 +1597,98 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 .Select(x => new { x.FinancedAmount, x.PrincipalPaid })
                 .FirstOrDefaultAsync();
 
-        return agreement == null
-            ? 0m
-            : Math.Max(0m, agreement.FinancedAmount - agreement.PrincipalPaid);
+        if (agreement == null)
+        {
+            return 0m;
+        }
+
+        // On top of the principal (owner 2026-11-27) : the interest
+        // of the overdue instalments and their late penalty
+        (decimal interest, decimal penalty) =
+            await AppCore.Infrastructure.Repositories.EmiManagement.InHouseEmi.EmiAgreementWriter.OverdueChargesAsync(
+                _context, invoice.PageType, invoice.SalesInvoiceId, BusinessToday());
+
+        return Math.Max(0m, agreement.FinancedAmount - agreement.PrincipalPaid) + interest + penalty;
     }
 
-    private async Task CheckTakeBackAsync(SalesReturns row, THeader invoice, decimal value)
+    // The take-back value is what the bike is worth now (its age,
+    // condition, the market) - not what the customer owes (owner
+    // 2026-11-27). Below what he owes : he still owes the rest.
+    // Above it : the rest stays on his ledger in his favour, paid
+    // back later by a normal payment. Only the price it was sold at
+    // is a ceiling (a typing mistake).
+    private Task CheckTakeBackAsync(SalesReturns row, THeader invoice, decimal value)
     {
         if (value <= 0m)
         {
             throw new InvalidOperationException(
-                "This bike is registered in the name of the company : type its take-back value.");
+                "Type the take-back value of the bike (what it is worth to the company now).");
         }
 
-        decimal due = await TakeBackDueAsync(invoice);
-
-        if (due > 0m && value > due)
-        {
-            throw new InvalidOperationException(
-                $"The take-back value ({value:N0}) cannot be more than what the customer still owes ({due:N0}).");
-        }
-
-        if (due <= 0m && value > row.ItemsAmount)
+        if (value > row.ItemsAmount)
         {
             throw new InvalidOperationException(
                 $"The take-back value ({value:N0}) cannot be more than the price of the bike ({row.ItemsAmount:N0}).");
         }
+
+        return Task.CompletedTask;
+    }
+
+    //===========================================================
+    // Take-back : the resale branch (owner 2026-11-27)
+    //
+    // A bike taken back never goes to the brand bike showroom : it
+    // lands in the Used Bikes stock of a branch that runs the
+    // Resale & Exchange business line today (the core business of
+    // its wing, or an Extra Business grant).
+    //===========================================================
+
+    private async Task<List<SalesReturnResaleBranchDto>> ResaleBranchesAsync()
+    {
+        Dictionary<long, HashSet<string>> lines =
+            await AppCore.Infrastructure.Repositories.Settings.GeneralSettings.BusinessLineAccess.ActiveLinesByBranchAsync(
+                _context,
+                AppCore.Infrastructure.Repositories.Settings.GeneralSettings.BusinessLineAccess.Today());
+
+        List<long> ids =
+            lines
+                .Where(x => x.Value.Contains(AppCore.Infrastructure.Repositories.Settings.GeneralSettings.BusinessLineAccess.ResaleExchange))
+                .Select(x => x.Key)
+                .ToList();
+
+        return await _context.Set<BranchesEntity>()
+            .AsNoTracking()
+            .Where(x => ids.Contains(x.BranchId) && x.IsActive && !x.IsDeleted)
+            .OrderBy(x => x.BranchName)
+            .Select(x => new SalesReturnResaleBranchDto { BranchId = x.BranchId, BranchName = x.BranchName })
+            .ToListAsync();
+    }
+
+    // The branch chosen (0 = the only one), checked
+    private async Task<(long BranchId, string BranchName)> ResaleBranchAsync(long chosen)
+    {
+        List<SalesReturnResaleBranchDto> branches = await ResaleBranchesAsync();
+
+        if (branches.Count == 0)
+        {
+            throw new InvalidOperationException(
+                "No branch runs the Resale & Exchange business today (Business Configuration) : the bike has no Used Bikes stock to go to. Set up a Resale & Exchange branch first.");
+        }
+
+        SalesReturnResaleBranchDto? branch =
+            chosen > 0
+                ? branches.FirstOrDefault(x => x.BranchId == chosen)
+                : branches.Count == 1 ? branches[0] : null;
+
+        if (branch == null)
+        {
+            throw new InvalidOperationException(
+                chosen > 0
+                    ? "The resale branch chosen does not run the Resale & Exchange business today (Business Configuration). Choose another."
+                    : "Choose the Resale & Exchange branch the bike goes to.");
+        }
+
+        return (branch.BranchId, Limit(branch.BranchName, 200));
     }
 
     // The credit of the return : a take-back value (registered bike)
@@ -1217,21 +1701,24 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
         SaveSalesReturnDto dto
     )
     {
-        if (!lines.Any(x => IsTakeBackUnit(x.MotorBikeUnitId)))
+        // Owner 2026-11-27 : a motor bike that comes back is a used
+        // bike - it goes to the Used Bikes stock at its take-back
+        // value unless the switch Take Back to Regular Stock is on
+        // (BuildReturnLinesAsync refused a bike that cannot go there)
+        if (Page.PageType != "MB" || dto.ToRegularStock)
         {
             row.IsTakeBack = false;
             row.TakeBackValue = 0m;
+            row.ResaleBranchId = 0;
+            row.ResaleBranchName = string.Empty;
 
             SetDeduction(row, dto.DeductionAmount, dto.DeductionReason);
 
             return;
         }
 
-        if (lines.Any(x => !IsTakeBackUnit(x.MotorBikeUnitId)))
-        {
-            throw new InvalidOperationException(
-                "A bike registered in the name of the company is taken back on its own return : it cannot be mixed with other bikes.");
-        }
+        // The bike lands in a resale branch, never in the showroom
+        (row.ResaleBranchId, row.ResaleBranchName) = await ResaleBranchAsync(dto.ResaleBranchId);
 
         // Whole taka (owner : no paisa)
         decimal value = Math.Round(dto.TakeBackValue, 0, MidpointRounding.AwayFromZero);
@@ -1267,6 +1754,83 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
 
         string stockLedger = PostingLedgerCodes.Get(_context, PostingPurposes.UsedBikesStock);
 
+        // The resale branch (checked again : it must still run the
+        // line today). The stock is that branch's; the customer's
+        // credit stays in the invoice's branch - the posting engine
+        // adds the Inter-Branch lines between the two
+        (long resaleBranchId, string resaleBranchName) = await ResaleBranchAsync(row.ResaleBranchId);
+
+        row.ResaleBranchId = resaleBranchId;
+        row.ResaleBranchName = resaleBranchName;
+
+        long? resaleWarehouseId =
+            resaleBranchId == invoice.BranchId
+                ? invoice.WarehouseId
+                : await _context.Set<AppCore.Domain.Entities.Settings.GeneralSettings.Warehouses>()
+                    .AsNoTracking()
+                    .Where(x => x.BranchId == resaleBranchId && x.IsActive && !x.IsDeleted)
+                    .OrderBy(x => x.WarehouseId)
+                    .Select(x => (long?)x.WarehouseId)
+                    .FirstOrDefaultAsync();
+
+        // Before the agreement is cancelled (owner 2026-11-27) : the
+        // interest of the overdue instalments and their late penalty
+        // are the customer's to pay - charged to his ledger on this
+        // voucher (the incomes a collection posts them to)
+        (decimal dueInterest, decimal duePenalty) =
+            await AppCore.Infrastructure.Repositories.EmiManagement.InHouseEmi.EmiAgreementWriter.OverdueChargesAsync(
+                _context, invoice.PageType, invoice.SalesInvoiceId, today);
+
+        List<VoucherPostingLine> chargeLines = new();
+
+        if (dueInterest + duePenalty > 0m)
+        {
+            string chargeNote =
+                Limit($"Overdue EMI interest and late penalty of {invoice.CustomerName} when the bike was taken back (invoice {invoice.InvoiceNo})", 500);
+
+            chargeLines.Add(
+                new VoucherPostingLine
+                {
+                    GroupNo = 3,
+                    LedgerCode = receivable,
+                    Debit = dueInterest + duePenalty,
+                    Credit = 0m,
+                    Narration = chargeNote,
+                    PartyType = PartyCustomer,
+                    PartyCode = invoice.CustomerCode
+                });
+
+            if (dueInterest > 0m)
+            {
+                chargeLines.Add(
+                    new VoucherPostingLine
+                    {
+                        GroupNo = 3,
+                        LedgerCode = PostingLedgerCodes.Get(_context, PostingPurposes.EmiInterestIncome),
+                        Debit = 0m,
+                        Credit = dueInterest,
+                        Narration = Limit($"EMI interest of the overdue installments : {invoice.InvoiceNo}", 500),
+                        PartyType = string.Empty,
+                        PartyCode = string.Empty
+                    });
+            }
+
+            if (duePenalty > 0m)
+            {
+                chargeLines.Add(
+                    new VoucherPostingLine
+                    {
+                        GroupNo = 3,
+                        LedgerCode = PostingLedgerCodes.Get(_context, PostingPurposes.EmiPenaltyIncome),
+                        Debit = 0m,
+                        Credit = duePenalty,
+                        Narration = Limit($"EMI late penalty of the overdue installments : {invoice.InvoiceNo}", 500),
+                        PartyType = string.Empty,
+                        PartyCode = string.Empty
+                    });
+            }
+        }
+
         // In-House EMI : the running agreement is cancelled (only
         // when every item comes back)
         await AppCore.Infrastructure.Repositories.EmiManagement.InHouseEmi.EmiAgreementWriter.ReturnForInvoiceAsync(
@@ -1280,7 +1844,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             now);
 
         string narration =
-            Limit(WithTyped($"Registered bike taken back from {invoice.CustomerName} (invoice {invoice.InvoiceNo})", row.Reason), 500);
+            Limit(WithTyped($"Bike taken back from {invoice.CustomerName} (invoice {invoice.InvoiceNo})", row.Reason), 500);
 
         // The value over the bikes of the return (by their price;
         // the last one takes what is left)
@@ -1319,6 +1883,102 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
 
         await _context.SaveChangesAsync();
 
+        // The registration money is no part of the return (owner
+        // 2026-11-27). A registration that never started (Pending, in
+        // the customer's name) is cancelled below : the money the
+        // sale holds for it is a registration surplus now, like the
+        // surplus of a completed registration
+        List<long> returnedUnits =
+            rlines.Where(x => x.MotorBikeUnitId.HasValue).Select(x => x.MotorBikeUnitId!.Value).ToList();
+
+        HashSet<long> neverStarted =
+            (await _context.Set<RegistrationProfilesEntity>()
+                .AsNoTracking()
+                .Where(x => !x.IsDeleted
+                            && x.SalesInvoiceId == invoice.SalesInvoiceId
+                            && x.Status == "Pending"
+                            && !x.InCompanyName
+                            && x.MotorBikeUnitId.HasValue
+                            && returnedUnits.Contains(x.MotorBikeUnitId.Value))
+                .Select(x => x.MotorBikeUnitId!.Value)
+                .ToListAsync())
+            .ToHashSet();
+
+        decimal heldCollection = 0m;
+
+        decimal heldCommission = 0m;
+
+        foreach (SalesReturnLines rline in rlines.Where(x => x.MotorBikeUnitId.HasValue && neverStarted.Contains(x.MotorBikeUnitId!.Value)))
+        {
+            (decimal held, decimal commission) =
+                RegistrationShareOf(invoice, lines.First(x => x.SalesInvoiceLineId == rline.SalesInvoiceLineId), true);
+
+            heldCollection += held - commission;
+
+            heldCommission += commission;
+        }
+
+        // (the commission sits in its own account only where the sale
+        // posted it there - the same rule as a plain return)
+        if (heldCommission != 0m && !await RegistrationCommissionAtSaleAsync(invoice.InvoiceNo))
+        {
+            heldCollection += heldCommission;
+
+            heldCommission = 0m;
+        }
+
+        decimal surplus = heldCollection + heldCommission;
+
+        List<VoucherPostingLine> surplusLines = new();
+
+        if (surplus > 0m)
+        {
+            string surplusNote =
+                Limit($"Registration not started when the bike was taken back (invoice {invoice.InvoiceNo}) : the money held for it is a registration surplus", 500);
+
+            if (heldCollection != 0m)
+            {
+                surplusLines.Add(
+                    new VoucherPostingLine
+                    {
+                        GroupNo = 2,
+                        LedgerCode = RegistrationOnInvoice.CollectionLedger(_context),
+                        Debit = heldCollection,
+                        Credit = 0m,
+                        Narration = surplusNote,
+                        PartyType = string.Empty,
+                        PartyCode = string.Empty
+                    });
+            }
+
+            if (heldCommission != 0m)
+            {
+                surplusLines.Add(
+                    new VoucherPostingLine
+                    {
+                        GroupNo = 2,
+                        LedgerCode = RegistrationOnInvoice.CommissionLedger(_context),
+                        Debit = heldCommission,
+                        Credit = 0m,
+                        Narration = surplusNote,
+                        PartyType = string.Empty,
+                        PartyCode = string.Empty
+                    });
+            }
+
+            surplusLines.Add(
+                new VoucherPostingLine
+                {
+                    GroupNo = 2,
+                    LedgerCode = PostingLedgerCodes.Get(_context, PostingPurposes.RegistrationSurplus),
+                    Debit = 0m,
+                    Credit = surplus,
+                    Narration = surplusNote,
+                    PartyType = string.Empty,
+                    PartyCode = string.Empty
+                });
+        }
+
         await _postingService.PostAsync(
             new VoucherPostingRequest
             {
@@ -1340,9 +2000,10 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                             LedgerCode = stockLedger,
                             Debit = value,
                             Credit = 0m,
-                            Narration = Limit($"Used bike taken into stock at the take-back value ({ItemsTextOf(rlines)})", 500),
+                            Narration = Limit($"Used bike taken into stock of {resaleBranchName} at the take-back value ({ItemsTextOf(rlines)})", 500),
                             PartyType = string.Empty,
-                            PartyCode = string.Empty
+                            PartyCode = string.Empty,
+                            BranchId = resaleBranchId == invoice.BranchId ? null : resaleBranchId
                         },
                         new()
                         {
@@ -1355,6 +2016,9 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                             PartyCode = invoice.CustomerCode
                         }
                     }
+                    .Concat(surplusLines)
+                    .Concat(chargeLines)
+                    .ToList()
             },
             userId);
 
@@ -1401,8 +2065,8 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                     ChassisNo = Limit(unit.ChassisNo, 50),
                     EngineNo = Limit(unit.EngineNo, 50),
                     ManufactureYear = unit.ManufactureYear,
-                    BranchId = invoice.BranchId,
-                    WarehouseId = invoice.WarehouseId,
+                    BranchId = resaleBranchId,
+                    WarehouseId = resaleWarehouseId,
                     Source = "TakeBack",
                     SourceNo = Limit(row.ReturnNo, 40),
                     SourceDate = today,
@@ -1429,7 +2093,8 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 userId,
                 now,
                 unitId,
-                keepCompanyRegistered: true);
+                keepCompanyRegistered: true,
+                keepRunning: true);
 
             await AppCore.Infrastructure.Platform.Sales.CustomerFileWriter.CancelForInvoiceAsync(
                 _context,
@@ -1437,7 +2102,8 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 invoice.InvoiceNo,
                 userId,
                 now,
-                bike.ChassisNo);
+                bike.ChassisNo,
+                leaveMoved: true);
 
             await AppCore.Infrastructure.Platform.Sales.BikeDeliveryWriter.UndoForInvoiceAsync(
                 _context,
@@ -1446,7 +2112,8 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 userId,
                 now,
                 source.SalesInvoiceLineId,
-                why);
+                why,
+                keepDelivered: true);
         }
 
         row.Status = StatusPosted;
@@ -1457,7 +2124,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
         row.ModifiedDate = now;
 
         AddReturnHistory(row, "Post", $"Sales Return {verb}",
-            $"Sales return {row.ReturnNo} {verb.ToLowerInvariant()} : registered bike taken back at {value:N0}, credited to {row.CustomerName}; the bike is in the Used Bikes stock (the sale stays a sale).",
+            $"Sales return {row.ReturnNo} {verb.ToLowerInvariant()} : bike taken back at {value:N0}, credited to {row.CustomerName}; the bike is in the Used Bikes stock (the sale stays a sale){(surplus > 0m ? $"; registration not started, {surplus:N0} held for it moved to Registration Surplus" : string.Empty)}{(dueInterest + duePenalty > 0m ? $"; overdue EMI interest {dueInterest:N0} and late penalty {duePenalty:N0} charged to the customer" : string.Empty)}.",
             userId, now);
 
         AddInvoiceNote(invoice, "Return", "Sales Invoice Returned",
@@ -1522,7 +2189,14 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 $"Sales invoice {invoice.InvoiceNo} is {invoice.Status}; only a posted invoice can be returned.");
         }
 
-        string window = WindowIssue(invoice, windowDays);
+        // MB : to the regular stock (the switch on), or to the Used
+        // Bikes stock. The return window and the registration only
+        // stand in the way of the regular stock
+        bool regular = Page.PageType != "MB" || dto.ToRegularStock;
+
+        _usedStockReturn = !regular;
+
+        string window = regular ? WindowIssue(invoice, windowDays) : string.Empty;
 
         if (window.Length > 0)
         {
@@ -1589,9 +2263,12 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                         : $"{name} : at most {Qty(left)} can be returned (sold {Qty(source.Quantity)}, returned {Qty(source.ReturnedQuantity)}{(waiting > 0m ? $", {Qty(waiting)} on another return not posted yet" : string.Empty)}).");
             }
 
-            if (blocks.TryGetValue(source.SalesInvoiceLineId, out string? blocked))
+            string blocked = BlockOf(source.SalesInvoiceLineId, blocks, regular);
+
+            if (blocked.Length > 0)
             {
-                throw new InvalidOperationException($"{name} cannot be returned : {blocked}");
+                throw new InvalidOperationException(
+                    $"{name} cannot be {(regular && Page.PageType == "MB" ? "taken back to the regular stock" : "returned")} : {blocked}");
             }
 
             SalesReturnLines line = new() { LineNo = ++lineNo, Reason = OneLine(ask.Reason, 300) };
@@ -1944,6 +2621,12 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 $"Sales invoice {invoice.InvoiceNo} is {invoice.Status}; only a posted invoice can be returned.");
         }
 
+        // The invoice figures as they stand now, before the posting
+        // changes them : kept for the view of this return
+        row.InvoiceSnapshot =
+            System.Text.Json.JsonSerializer.Serialize(
+                await GetReturnInvoiceAsync(invoice.PublicId, row.PublicId));
+
         string receivable = (invoice.ReceivableLedgerCode ?? string.Empty).Trim();
 
         if (receivable.Length == 0)
@@ -1970,6 +2653,9 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
 
         Dictionary<long, string> blocks = await BikeBlocksAsync(invoice, lines);
 
+        // (to the Used Bikes stock : no registration in the figures)
+        _usedStockReturn = row.IsTakeBack;
+
         // Figures again from the invoice lines (another return may
         // have been posted since the draft)
         foreach (SalesReturnLines rline in rlines)
@@ -1986,7 +2672,9 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                     $"{rline.ProductName}{(rline.ChassisNo.Length > 0 ? $" ({rline.ChassisNo})" : string.Empty)} : at most {Qty(Math.Max(left, 0m))} can be returned now (sold {Qty(source.Quantity)}, returned {Qty(source.ReturnedQuantity)}).");
             }
 
-            if (blocks.TryGetValue(source.SalesInvoiceLineId, out string? blocked))
+            string blocked = BlockOf(source.SalesInvoiceLineId, blocks, !row.IsTakeBack);
+
+            if (blocked.Length > 0)
             {
                 throw new InvalidOperationException($"{rline.ProductName} cannot be returned : {blocked}");
             }
@@ -1994,14 +2682,8 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             FillReturnLine(rline, invoice, source, rline.Quantity);
         }
 
-        // Take-back : a bike registered in the name of the company
-        // goes to the Used Bikes stock at its take-back value
-        if (rlines.Any(x => IsTakeBackUnit(x.MotorBikeUnitId)) != row.IsTakeBack)
-        {
-            throw new InvalidOperationException(
-                $"Sales return {row.ReturnNo} : the registration of the bike changed since the return was saved. Return it to draft and save it again.");
-        }
-
+        // Take-back : the bike goes to the Used Bikes stock at its
+        // take-back value (the switch Take Back to Regular Stock off)
         if (row.IsTakeBack)
         {
             await PostTakeBackAsync(row, invoice, rlines, lines, receivable, today, userId, now, verb);
@@ -2594,7 +3276,8 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                     userId,
                     now,
                     source.SalesInvoiceLineId,
-                    why);
+                    why,
+                    keepDelivered: true);
             }
         }
 

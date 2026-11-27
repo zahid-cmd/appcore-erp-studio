@@ -17,8 +17,10 @@ namespace AppCore.Application.ResaleExchangeShop.UsedBikes;
 //   Take-back Value : typed on the sales return (what the bike
 //                     cleared of the customer's dues)
 //   Make-ready Cost : spent to make the bike saleable, entry by
-//                     entry (UsedBikeCosts) : each entry is posted
-//                     Dr Used Bikes Stock / Cr cash / bank
+//                     entry (UsedBikeCosts), typed after the work
+//                     is done : each entry is posted
+//                     Dr Used Bikes Stock / Cr Make-Ready Payable
+//                     (a payment voucher pays it later)
 //   Total Cost      : Take-back Value + Make-ready Cost
 //   Resale Price    : the asking price of this bike (the model's
 //                     MRP is not touched)
@@ -118,6 +120,9 @@ public class UsedBikeCostDto
 
     public string Note { get; set; } = string.Empty;
 
+    // The short note of the line
+    public string Remarks { get; set; } = string.Empty;
+
     public string PaidFromLedgerName { get; set; } = string.Empty;
 
     public string CreatedByName { get; set; } = string.Empty;
@@ -134,13 +139,15 @@ public class AddUsedBikeCostDto
 
     public string Note { get; set; } = string.Empty;
 
-    public string PaidFromLedgerCode { get; set; } = string.Empty;
+    // The short note of the line (optional)
+    public string Remarks { get; set; } = string.Empty;
 }
 
 public interface IUsedBikesRepository
 {
     // Every bike in the Used Bikes stock + the cash / bank accounts
-    Task<UsedBikesPageDto> GetPageAsync();
+    // withSold (Inventory - Used Bikes) : the sold bikes too
+    Task<UsedBikesPageDto> GetPageAsync(bool withSold = false);
 
     // The resale price of a bike
     Task SaveAsync(long usedBikeId, SaveUsedBikeDto dto, long userId, string userName);
@@ -153,4 +160,8 @@ public interface IUsedBikesRepository
 
     // A wrong entry : its journal is reversed
     Task RemoveCostAsync(long usedBikeCostId, long userId, string userName);
+
+    // An entry changed before the bike is sold : reversed and posted
+    // again with the new figures
+    Task UpdateCostAsync(long usedBikeCostId, AddUsedBikeCostDto dto, long userId, string userName);
 }

@@ -99,7 +99,8 @@ function toInvoiceLine(x: any): SalesReturnInvoiceLine
         NetPerUnit:num(x, 'NetPerUnit'),
         VatInside:num(x, 'VatInside'),
         RegistrationRefund:num(x, 'RegistrationRefund'),
-        Blocked:text(x, 'Blocked')
+        Blocked:text(x, 'Blocked'),
+        BlockedRegular:text(x, 'BlockedRegular')
     };
 }
 
@@ -138,9 +139,27 @@ export function toSalesReturnInvoice(x: any): SalesReturnInvoice
         InstalmentsPaid:num(x, 'InstalmentsPaid'),
         InstalmentsLeft:num(x, 'InstalmentsLeft'),
         EmiCollected:num(x, 'EmiCollected'),
+        EmiPrincipalPaid:num(x, 'EmiPrincipalPaid'),
+        EmiInterestPaid:num(x, 'EmiInterestPaid'),
+        EmiPenaltyPaid:num(x, 'EmiPenaltyPaid'),
         EmiBalance:num(x, 'EmiBalance'),
         TakeBack:!!pick(x, 'TakeBack'),
         TakeBackDue:num(x, 'TakeBackDue'),
+        ResaleBranches:
+            (Array.isArray(pick(x, 'ResaleBranches')) ? pick(x, 'ResaleBranches') : []).map(
+                (b: any) =>
+                ({
+                    BranchId:num(b, 'BranchId'),
+                    BranchName:text(b, 'BranchName')
+                })),
+        CompanyRegistered:!!pick(x, 'CompanyRegistered'),
+        BookingAdvance:num(x, 'BookingAdvance'),
+        PaidOnInvoice:num(x, 'PaidOnInvoice'),
+        PaidOnEmi:num(x, 'PaidOnEmi'),
+        TakeBackInterest:num(x, 'TakeBackInterest'),
+        TakeBackPenalty:num(x, 'TakeBackPenalty'),
+        FromSnapshot:x?.FromSnapshot === true,
+        BlockedRegular:text(x, 'BlockedRegular'),
         AgeDays:num(x, 'AgeDays'),
         Blocked:text(x, 'Blocked'),
         Lines:((pick(x, 'Lines') ?? []) as any[]).map(toInvoiceLine)
@@ -212,6 +231,8 @@ export function toSalesReturn(x: any): SalesReturn
         DeductionReason:text(x, 'DeductionReason'),
         IsTakeBack:!!pick(x, 'IsTakeBack'),
         TakeBackValue:num(x, 'TakeBackValue'),
+        ResaleBranchId:num(x, 'ResaleBranchId'),
+        ResaleBranchName:text(x, 'ResaleBranchName'),
         TotalVatInside:num(x, 'TotalVatInside'),
         TotalBaseVat:num(x, 'TotalBaseVat'),
         CostAmount:num(x, 'CostAmount'),

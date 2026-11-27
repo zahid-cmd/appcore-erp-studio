@@ -1198,6 +1198,14 @@ public static class DependencyInjection
             AppCore.Infrastructure.Repositories.ResaleExchangeShop.UsedBikeSales.UsedBikeSalesRepository
         >();
 
+        // Purchase - Used Bikes (MANUAL : hand-written page) :
+        // Resale & Exchange > Sales & Purchase Operation
+        services.AddScoped
+        <
+            AppCore.Application.ResaleExchangeShop.UsedBikePurchases.IUsedBikePurchasesRepository,
+            AppCore.Infrastructure.Repositories.ResaleExchangeShop.UsedBikePurchases.UsedBikePurchasesRepository
+        >();
+
 
         //=======================================================
         // Warranty Configuration Repository (manual, hand-

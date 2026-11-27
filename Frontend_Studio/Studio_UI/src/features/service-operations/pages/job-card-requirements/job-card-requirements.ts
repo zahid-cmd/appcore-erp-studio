@@ -44,7 +44,7 @@ import { ToastService } from '../../../../shared/components/utilities/toast/toas
 import { ConfirmDialogComponent } from '../../../../shared/components/utilities/confirm-dialog/confirm-dialog';
 import { ConfirmDialogService } from '../../../../shared/components/utilities/confirm-dialog/confirm-dialog.service';
 import { ProgressDialogComponent } from '../../../../shared/components/utilities/progress-dialog/progress-dialog';
-import { HrProgressService } from '../../../human-resource-manangement/services/hr-progress.service';
+import { AppProgressService as HrProgressService } from '../../../../shared/components/utilities/progress-dialog/progress-bar.service';
 import { ProductShelfComponent } from '../../../procurement/shared/product-shelf/product-shelf';
 import { ShelfOptions, ShelfPick, ShelfProduct } from '../../../procurement/shared/product-shelf/product-shelf.model';
 import { WsService } from '../../shared/ws.service';

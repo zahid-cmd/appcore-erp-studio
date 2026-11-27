@@ -108,6 +108,10 @@ public class Tenant
     public string? PackageCode { get; set; }
     public int? MaxUsers { get; set; }
     public string DisabledModules { get; set; } = string.Empty;
+    // (16_Module_Read_Only.sql, 2026-11-27) the module route keys
+    // that are READ-ONLY (used, then given up : seen, not saved),
+    // comma separated; never also in DisabledModules
+    public string ReadOnlyModules { get; set; } = string.Empty;
 
     public string? AppVersion { get; set; }
     public string? SchemaVersion { get; set; }

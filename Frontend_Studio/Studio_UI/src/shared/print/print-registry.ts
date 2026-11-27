@@ -558,5 +558,19 @@ export const PRINT_SOURCES:
     'emi-collection':
         () =>
             import('../../features/emi-management/print/emi-collection.print')
-                .then(module => module.EMI_COLLECTION_PRINT)
+                .then(module => module.EMI_COLLECTION_PRINT),
+
+    // Resale & Exchange Shop : the Sales Invoice of a posted sale,
+    // by the sale's id
+    'resale-sales-invoice':
+        () =>
+            import('../../features/resale-exchange-shop/print/resale-sales-invoice.print')
+                .then(module => module.RESALE_SALES_INVOICE_PRINT),
+
+    // Resale & Exchange : the Purchase Invoice of a posted purchase
+    // (Purchase - Used Bikes), by the purchase's id
+    'resale-purchase-invoice':
+        () =>
+            import('../../features/resale-exchange-shop/print/resale-purchase-invoice.print')
+                .then(module => module.RESALE_PURCHASE_INVOICE_PRINT)
 };

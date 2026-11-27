@@ -70,7 +70,23 @@ public class SidebarRepository : ISidebarRepository
         List<string> offPages =
             AppCore.Application.Platform.Tenancy.ModuleSwitch.OffPages(off);
 
-        return await _context.NavigationModules
+        // (2026-11-27) an off module that keeps some pages (Human
+        // Resource : Department, Designation, Employee Profiles) is
+        // shown with those pages only
+        List<string> partlyOn =
+            AppCore.Application.Platform.Tenancy.ModuleSwitch.PartlyOn(off);
+
+        List<string> keptPages =
+            partlyOn
+                .SelectMany(AppCore.Application.Platform.Tenancy.ModuleSwitch.KeptPagesOf)
+                .Distinct()
+                .ToList();
+
+        List<string> fullyOff =
+            off.Where(x => !partlyOn.Contains(x.ToLower())).ToList();
+
+        List<SidebarModuleDto> modules =
+            await _context.NavigationModules
 
             .AsNoTracking()
 
@@ -81,7 +97,7 @@ public class SidebarRepository : ISidebarRepository
                 &&
                 !(companyAddress && module.RouteKey.ToLower() == AppCoreOnlyModule)
                 &&
-                !off.Contains(module.RouteKey.ToLower()))
+                !fullyOff.Contains(module.RouteKey.ToLower()))
 
             .OrderBy(module =>
                 module.DisplayOrder)
@@ -135,7 +151,13 @@ public class SidebarRepository : ISidebarRepository
                                 &&
                                 submenu.IsActive
                                 &&
-                                !offPages.Contains(submenu.RouteKey.ToLower()))
+                                !offPages.Contains(submenu.RouteKey.ToLower())
+                                &&
+                                (
+                                    !partlyOn.Contains(module.RouteKey.ToLower())
+                                    ||
+                                    keptPages.Contains(submenu.RouteKey.ToLower())
+                                ))
 
                             .OrderBy(submenu =>
                                 submenu.DisplayOrder)
@@ -167,5 +189,27 @@ public class SidebarRepository : ISidebarRepository
             })
 
             .ToListAsync();
+
+        // a partly-on module : only the menus that still have a page
+        if (partlyOn.Count > 0)
+        {
+            HashSet<long> partlyOnIds =
+                (await _context.NavigationModules
+                    .AsNoTracking()
+                    .Where(module => partlyOn.Contains(module.RouteKey.ToLower()))
+                    .Select(module => module.Id)
+                    .ToListAsync())
+                .ToHashSet();
+
+            foreach (SidebarModuleDto module in modules.Where(x => partlyOnIds.Contains(x.Id)))
+            {
+                module.Menus =
+                    module.Menus
+                        .Where(menu => menu.Submenus.Count > 0)
+                        .ToList();
+            }
+        }
+
+        return modules;
     }
 }

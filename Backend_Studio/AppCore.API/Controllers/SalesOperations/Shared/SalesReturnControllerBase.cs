@@ -5,6 +5,7 @@
 using Microsoft.AspNetCore.Mvc;
 
 using AppCore.Application.Common.ActivityHistory.Interfaces;
+using AppCore.Application.Platform.DataManagement;
 using AppCore.Application.Platform.EffectiveAccess.Interfaces;
 using AppCore.Application.SalesOperations.Shared;
 using AppCore.Api.Extensions;
@@ -40,6 +41,9 @@ namespace AppCore.Api.Controllers.SalesOperations.Shared;
 //   PUT    {publicId}/post              Approved -> Posted (Post)
 //   PUT    {publicId}/cancel            with a reason    (Cancel)
 //   DELETE {publicId}                   delete a draft   (Delete)
+//   POST   snapshot-backfill?preview=   one time, AppCore Admin :
+//                                        the posted returns without
+//                                        an invoice snapshot get one
 //===============================================================
 
 public abstract class SalesReturnControllerBase
@@ -297,5 +301,29 @@ public abstract class SalesReturnControllerBase
                 return NoContent();
             },
             "The return could not be deleted.");
+    }
+
+
+    //===========================================================
+    // One time : invoice snapshots of the old posted returns
+    // (AppCore Admin only; preview=true saves nothing)
+    //===========================================================
+
+    [HttpPost("snapshot-backfill")]
+    public async Task<IActionResult> BackfillSnapshots([FromQuery] bool preview = true)
+    {
+        long userId = UserId;
+
+        IDataManagementService admin =
+            HttpContext.RequestServices.GetRequiredService<IDataManagementService>();
+
+        if (!await admin.IsAppCoreAdminAsync(userId))
+        {
+            return Fail(StatusCodes.Status403Forbidden, "Only an AppCore Admin can fill the invoice snapshots.");
+        }
+
+        return await Run(
+            async () => Ok(await _repository.BackfillReturnSnapshotsAsync(preview, userId)),
+            "The invoice snapshots could not be filled.");
     }
 }

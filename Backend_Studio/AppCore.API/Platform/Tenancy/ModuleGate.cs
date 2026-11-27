@@ -62,7 +62,8 @@ public sealed class ModuleGateMiddleware
             ["human-resource-manangement"] = ["human-resource-manangement"],
             ["warranty-management"] = ["warranty-management"],
             ["vat-management"] = ["vat-management"],
-            ["fixed-assets-management"] = ["fixed-assets-management"]
+            ["fixed-assets-management"] = ["fixed-assets-management"],
+            ["resale-exchange-shop"] = ["resale-exchange-shop"]
         };
 
     private readonly RequestDelegate _next;
@@ -84,15 +85,36 @@ public sealed class ModuleGateMiddleware
             HashSet<string> off =
                 tenant?.OffModules ?? new HashSet<string>();
 
-            // for every repository and helper of this request
-            ModuleSwitch.Set(off);
+            // (2026-11-27) set read-only in the Console : seen, not
+            // saved
+            HashSet<string> readOnly =
+                tenant?.ReadOnlySet ?? new HashSet<string>();
 
-            if (off.Count > 0 && !IsReading(request))
+            // for every repository and helper of this request
+            ModuleSwitch.Set(off, readOnly);
+
+            if ((off.Count > 0 || readOnly.Count > 0) && !IsReading(request))
             {
                 string[] parts =
                     (rest.Value ?? string.Empty).Trim('/').ToLowerInvariant().Split('/');
 
                 string[]? owners = OwnersOf(parts);
+
+                // every module that saves through this address is
+                // off or read-only, and at least one is read-only
+                if (owners is not null
+                    && readOnly.Count > 0
+                    && owners.All(x => off.Contains(x) || readOnly.Contains(x))
+                    && owners.Any(readOnly.Contains))
+                {
+                    context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                    context.Response.Headers.CacheControl = "no-store";
+
+                    await context.Response.WriteAsJsonAsync(
+                        new { message = "This module is read-only for your company : its records can be seen and printed, nothing new can be saved. Contact AppCore." });
+
+                    return;
+                }
 
                 if (owners is not null && owners.All(off.Contains))
                 {

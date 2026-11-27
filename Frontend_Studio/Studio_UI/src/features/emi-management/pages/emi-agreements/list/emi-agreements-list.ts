@@ -227,17 +227,18 @@ implements OnInit
     readonly pageTabs:
         ControlTab[] =
         [
-            { id:'amortization', label:'EMI Amortization' },
-            { id:'agreement', label:'Agreement' }
+            // Agreement first (owner 2026-11-27 : swap the tabs)
+            { id:'agreement', label:'Agreement' },
+            { id:'amortization', label:'EMI Amortization' }
         ];
 
     pageTab =
-        'amortization';
+        'agreement';
 
     onPageTab(value: string):
         void
     {
-        this.pageTab = value || 'amortization';
+        this.pageTab = value || 'agreement';
         this.currentPage = 1;
 
         if (this.pageTab === 'agreement' && !this.papersLoaded && !this.loading)
@@ -418,15 +419,17 @@ implements OnInit
     ngOnInit():
         void
     {
-        // (back from an agreement paper : its tab)
-        if (this.route.snapshot.queryParamMap.get('tab') === 'agreement')
+        // Agreement opens first; back from an agreement's
+        // amortization view : that tab
+        if (this.route.snapshot.queryParamMap.get('tab') === 'amortization')
         {
-            this.pageTab = 'agreement';
-            this.loadPapers();
+            this.pageTab = 'amortization';
+            this.load();
             return;
         }
 
-        this.load();
+        this.pageTab = 'agreement';
+        this.loadPapers();
     }
 
     private load():

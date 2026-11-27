@@ -513,6 +513,7 @@ ${showSpecial ? '<td class="vd-r">-</td>' : ''}
         `<div class="si-paybox-foot">
     ${invoice.DueAmount > 0 ? '<span class="si-paybox-note">Credit sale : the due is on the customer\'s account.</span>' : ''}
     ${(invoice.BookingAdvance ?? 0) > 0 ? `<span>Booking advance${invoice.BookingNo ? ` (${e(invoice.BookingNo)})` : ''} <b>${kit.money(invoice.BookingAdvance ?? 0)}</b></span>` : ''}
+    ${(invoice.ExchangeAmount ?? 0) > 0 ? `<span>Exchange value${invoice.ExchangePurchaseNo ? ` (${e(invoice.ExchangePurchaseNo)})` : ''} <b>${kit.money(invoice.ExchangeAmount ?? 0)}</b></span>` : ''}
     <span>Paid <b>${kit.money(shown.paid)}</b></span>
     ${chargesOnTop > 0 ? `<span class="si-paybox-muted">Charges paid on top <b>${kit.money(chargesOnTop)}</b></span>` : ''}
     <span class="${invoice.DueAmount > 0 ? 'si-paybox-due' : ''}">${invoice.DueAmount > 0 ? 'Due' : 'Balance'} <b>${kit.money(invoice.DueAmount)}</b></span>
@@ -697,6 +698,7 @@ export function salesMoneyReceiptHtml
   <div class="si-paybox-foot">
     ${invoice.DueAmount > 0 ? '<span class="si-paybox-note">Credit sale : the due is on the customer\'s account.</span>' : ''}
     ${(invoice.BookingAdvance ?? 0) > 0 ? `<span>Booking advance${invoice.BookingNo ? ` (${e(invoice.BookingNo)})` : ''} <b>${kit.money(invoice.BookingAdvance ?? 0)}</b></span>` : ''}
+    ${(invoice.ExchangeAmount ?? 0) > 0 ? `<span>Exchange value${invoice.ExchangePurchaseNo ? ` (${e(invoice.ExchangePurchaseNo)})` : ''} <b>${kit.money(invoice.ExchangeAmount ?? 0)}</b></span>` : ''}
     <span>Received <b>${kit.money(shown.paid)}</b></span>
     ${invoice.DueAmount > 0 ? `<span class="si-paybox-due">Due <b>${kit.money(invoice.DueAmount)}</b></span>` : ''}
   </div>
@@ -969,6 +971,9 @@ export function salesInvoiceDocumentSheet
         [null, label('Invoice Total'), null, null, null, null, null, null, null, bold(invoice.InvoiceTotal)],
         ...((invoice.BookingAdvance ?? 0) > 0
             ? [[null, label(`Booking Advance${invoice.BookingNo ? ' (' + invoice.BookingNo + ')' : ''}`), null, null, null, null, null, null, null, bold(invoice.BookingAdvance ?? 0)] as ExcelCell[]]
+            : []),
+        ...((invoice.ExchangeAmount ?? 0) > 0
+            ? [[null, label(`Exchange Value${invoice.ExchangePurchaseNo ? ' (' + invoice.ExchangePurchaseNo + ')' : ''}`), null, null, null, null, null, null, null, bold(invoice.ExchangeAmount ?? 0)] as ExcelCell[]]
             : []),
         [null, label('Paid'), null, null, null, null, null, null, null, bold(invoice.PaidAmount)],
         [null, label('Due'), null, null, null, null, null, null, null, bold(invoice.DueAmount)],

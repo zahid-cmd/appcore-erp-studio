@@ -1127,8 +1127,8 @@ implements OnInit
             void this.router.navigate
             (
                 [
-                    '/settings',
-                    'employee-setup',
+                    '/human-resource-manangement',
+                    'human-resource-setup',
                     'department',
                     'list'
                 ]
@@ -1147,8 +1147,8 @@ implements OnInit
                 void this.router.navigate
                 (
                     [
-                        '/settings',
-                        'employee-setup',
+                        '/human-resource-manangement',
+                        'human-resource-setup',
                         'department',
                         'list'
                     ]

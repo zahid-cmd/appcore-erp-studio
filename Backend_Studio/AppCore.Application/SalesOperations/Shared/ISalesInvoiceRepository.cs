@@ -206,4 +206,10 @@ public interface ISalesInvoiceRepository
     Task DeleteReturnAsync(
         Guid publicId,
         long userId);
+
+    // One time (AppCore Admin) : the posted returns without an
+    // invoice snapshot get one (preview : nothing saved)
+    Task<SalesReturnSnapshotBackfillDto> BackfillReturnSnapshotsAsync(
+        bool preview,
+        long userId);
 }

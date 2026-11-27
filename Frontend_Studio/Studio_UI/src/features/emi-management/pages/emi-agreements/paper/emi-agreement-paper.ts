@@ -306,10 +306,11 @@ implements OnInit
         this.cdr.detectChanges();
     }
 
-    // "Update" once a pencil is pressed
+    // "Save" the first time; "Update" once the paper is saved
+    // (prepared, signed) or a pencil is pressed (owner 2026-11-27)
     get saveText(): string
     {
-        return this.opened.size > 0 ? 'Update' : 'Save';
+        return this.paper?.IsPrepared || this.opened.size > 0 ? 'Update' : 'Save';
     }
 
     get canEdit(): boolean
@@ -413,7 +414,10 @@ implements OnInit
                 {
                     this.saving = false;
                     this.toast.success('Signed', `The agreement paper of ${p.AgreementNo} is signed and received.`);
-                    this.load();
+
+                    // done : back to the list (owner 2026-11-27)
+                    this.dirty = false;
+                    this.onBackToList();
                 },
 
                 error:error =>
@@ -563,8 +567,23 @@ implements OnInit
                 {
                     this.paper = paper;
                     this.cheques = paper.Cheques.map(x => ({ ...x, AmountText:x.Amount > 0 ? this.money(x.Amount) : '' }));
+
+                    // a total amount check saved without a date : the
+                    // day after the last installment (still editable;
+                    // saved with the next Update)
+                    let filled = false;
+
+                    for (const row of this.cheques)
+                    {
+                        if (row.ChequeType === 'Total' && !row.ChequeDate && this.totalChequeDate)
+                        {
+                            row.ChequeDate = this.totalChequeDate;
+                            filled = true;
+                        }
+                    }
+
                     this.buildBankItems();
-                    this.dirty = false;
+                    this.dirty = filled;
                     this.opened.clear();
                     this.loading = false;
                     this.cdr.detectChanges();
@@ -660,11 +679,41 @@ implements OnInit
         return this.cheques.some(x => x.ChequeType === type);
     }
 
-    // One cheque for the total payable amount
+    // The date of the total amount check (owner 2026-11-27) : the
+    // day right after the last installment of the tenure
+    // (yyyy-MM-dd; '' when the schedule has no date)
+    private get totalChequeDate(): string
+    {
+        const p =
+            this.paper;
+
+        const last =
+            p?.LastDueDate
+            || (p?.Instalments ?? []).map(i => i.DueDate).filter(Boolean).sort().pop()
+            || '';
+
+        const m =
+            /^(\d{4})-(\d{2})-(\d{2})/.exec(last);
+
+        if (!m)
+        {
+            return '';
+        }
+
+        const next =
+            new Date(Date.UTC(+m[1], +m[2] - 1, +m[3] + 1));
+
+        return next.toISOString().slice(0, 10);
+    }
+
+    // One cheque for the total payable amount, dated the day after
+    // the last installment
     private totalRow(): ChequeRow
     {
         const row =
             this.newCheque('Total');
+
+        row.ChequeDate = this.totalChequeDate;
 
         const total =
             this.paper?.TotalPayable ?? 0;
@@ -792,6 +841,13 @@ implements OnInit
         void
     {
         row.ChequeType = (value || 'Instalment') as EmiChequeType;
+
+        // (a total amount check : the day after the last
+        // installment, when it has no date yet)
+        if (row.ChequeType === 'Total' && !row.ChequeDate)
+        {
+            row.ChequeDate = this.totalChequeDate;
+        }
 
         // (a blank cheque has no date and no amount)
         if (row.ChequeType === 'Blank')

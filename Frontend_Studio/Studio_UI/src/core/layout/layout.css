@@ -494,3 +494,26 @@ app-toast
 
     z-index:99999;
 }
+
+/* (2026-11-27) a module set read-only in the Console */
+
+.module-read-only
+{
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 8px;
+    padding: 7px 14px;
+    border: 1px solid #f6e2bd;
+    border-radius: 10px;
+    background: #fff8ec;
+    color: #8a5a08;
+    font-size: 13px;
+    line-height: 1.4;
+}
+
+.module-read-only i
+{
+    flex: 0 0 auto;
+    color: #c98a1c;
+}

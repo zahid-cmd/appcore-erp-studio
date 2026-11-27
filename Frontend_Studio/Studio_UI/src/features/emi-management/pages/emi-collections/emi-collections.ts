@@ -40,6 +40,7 @@ import { PageToolbarComponent } from '../../../../shared/components/layout/page-
 import { PageCanvasComponent, PageCanvasConfig } from '../../../../shared/components/layout/page-canvas/page-canvas';
 import { SearchDropdownComponent } from '../../../../shared/components/controls/search-dropdown/search-dropdown';
 import { ControlTab, ControlTabsComponent } from '../../../../shared/components/controls/control-tabs/control-tabs';
+import { CheckboxComponent } from '../../../../shared/components/utilities/checkbox/checkbox';
 import { TextboxComponent } from '../../../../shared/components/controls/textbox/textbox';
 import { DatepickerComponent } from '../../../../shared/components/controls/datepicker/datepicker';
 import { DropdownComponent } from '../../../../shared/components/controls/dropdown/dropdown';
@@ -205,6 +206,7 @@ from '../../print/emi-collection.print';
         PageToolbarComponent,
         PageCanvasComponent,
         ControlTabsComponent,
+        CheckboxComponent,
         SearchDropdownComponent,
         TextboxComponent,
         DatepickerComponent,
@@ -363,15 +365,10 @@ implements OnInit
             title:'Cancel the collection : its voucher is cancelled, the installments are open again',
             tone:'danger',
             visible:(row: ListRow) => !row.IsCancelled
-        },
-        {
-            // (a posted collection is cancelled first)
-            key:'delete',
-            icon:'fas fa-trash',
-            title:'Delete this cancelled collection (Restore brings it back)',
-            tone:'danger',
-            visible:(row: ListRow) => row.IsCancelled
         }
+        // (no Delete / Restore (owner 2026-11-27) : a collection is
+        // a money document; a cancelled one stays on the list as
+        // the record, under the Cancelled tab)
     ];
 
     readonly columns:
@@ -436,7 +433,7 @@ implements OnInit
         ControlTab[] =
     [
         { id:'collect', label:'Collect Installments' },
-        { id:'close', label:'Close Early' }
+        { id:'close', label:'Early Settlement' }
     ];
 
     get formTab(): string
@@ -713,7 +710,7 @@ implements OnInit
 
         if (this.earlyClose)
         {
-            return `Close Early : everything that is left is paid now. The interest of the months after the running one is rebated ${a.RebatePercent}% (the EMI plan). Late penalty : ${this.penaltyRuleText}.`;
+            return `Early Settlement : everything that is left is paid now. The interest of the months after the running one is rebated ${a.RebatePercent}% (the EMI plan). Late penalty : ${this.penaltyRuleText}.`;
         }
 
         if (this.over > 0)
@@ -802,6 +799,62 @@ implements OnInit
             this.clearDesk();
         }
 
+        this.cdr.detectChanges();
+    }
+
+    //===========================================================
+    // Installment check boxes (owner 2026-11-27) : a ticked
+    // installment is paid in full by the amount. The money goes to
+    // the oldest first, so ticking one ticks the older ones too and
+    // unticking one unticks the later ones. On opening, the
+    // installments due up to today are ticked (the amount due now).
+    //===========================================================
+
+    // Ticks work only on a new Collect Installments
+    get canPick(): boolean
+    {
+        return !this.doc && !this.earlyClose && !!this.agreement;
+    }
+
+    isPicked(row: PlanRow): boolean
+    {
+        return row.Now > 0 && row.After <= 0;
+    }
+
+    get allPicked(): boolean
+    {
+        return this.plan.length > 0 && this.plan.every(x => this.isPicked(x));
+    }
+
+    onPick(index: number, picked: boolean):
+        void
+    {
+        this.pickUpTo(picked ? index + 1 : index);
+    }
+
+    onPickAll(picked: boolean):
+        void
+    {
+        this.pickUpTo(picked ? this.plan.length : 0);
+    }
+
+    // The first n installments, in full
+    private pickUpTo(count: number):
+        void
+    {
+        if (!this.canPick)
+        {
+            return;
+        }
+
+        const rows =
+            this.agreement?.Instalments ?? [];
+
+        const amount =
+            money2(rows.slice(0, count).reduce((sum, x) => sum + x.Balance, 0));
+
+        this.amountText = amount > 0 ? amount.toFixed(2) : '';
+        this.afterAmount();
         this.cdr.detectChanges();
     }
 

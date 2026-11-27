@@ -53,6 +53,12 @@ public static class PostingPurposes
     // customers, at the take-back value (UsedBikes_Engine.sql)
     public const string UsedBikesStock = "USED-BIKES-STOCK";
 
+    // What the company owes for the work done on a used bike to
+    // make it saleable (owner 2026-11-27 : the cost is recorded on
+    // the bike, a payment voucher pays it later)
+    // (UsedBikes_MakeReadyPayable.sql)
+    public const string UsedBikeMakeReady = "USED-BIKE-MAKE-READY";
+
     // Charges recovered from the customer / payer (income)
     public const string MfsRecovery = "MFS-RECOVERY";
 

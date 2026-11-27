@@ -29,13 +29,25 @@ public sealed record TenantLimits(
 
     // module route keys switched OFF in the Console, comma
     // separated ('' = everything on) (2026-11-20)
-    string DisabledModules = "")
+    string DisabledModules = "",
+
+    // module route keys set READ-ONLY in the Console (2026-11-27) :
+    // seen and printed, nothing new saved
+    string ReadOnlyModules = "")
 {
     // the switched-off modules' route keys (lower case)
     public HashSet<string> OffModules =>
         (DisabledModules ?? string.Empty)
             .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Select(x => x.ToLowerInvariant())
+            .ToHashSet();
+
+    // the read-only modules' route keys (lower case; never also off)
+    public HashSet<string> ReadOnlySet =>
+        (ReadOnlyModules ?? string.Empty)
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(x => x.ToLowerInvariant())
+            .Where(x => !OffModules.Contains(x))
             .ToHashSet();
 
     public bool IsModuleOff(string? routeKey) =>

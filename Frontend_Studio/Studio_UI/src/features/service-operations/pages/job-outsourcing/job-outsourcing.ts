@@ -41,8 +41,8 @@ import { CommandCenterComponent } from '../../../../shared/components/utilities/
 import { ToastComponent } from '../../../../shared/components/utilities/toast/toast';
 import { ToastService } from '../../../../shared/components/utilities/toast/toast.service';
 import { ProgressDialogComponent } from '../../../../shared/components/utilities/progress-dialog/progress-dialog';
-import { HrProgressService } from '../../../human-resource-manangement/services/hr-progress.service';
-import { hrToDate, hrToText } from '../../../human-resource-manangement/services/hr-date';
+import { AppProgressService as HrProgressService } from '../../../../shared/components/utilities/progress-dialog/progress-bar.service';
+import { textToDate as hrToDate, dateToText as hrToText } from '../../../../shared/utils/date-text';
 import { WsService } from '../../shared/ws.service';
 import
 {

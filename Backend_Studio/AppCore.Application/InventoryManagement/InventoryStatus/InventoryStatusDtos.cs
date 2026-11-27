@@ -343,6 +343,10 @@ public class InventoryBikeUnitDto
 
     // The motor bike's colour (Product Settings > Motor Bikes)
     public string ColorName { get; set; } = string.Empty;
+
+    // CKD documents of the chassis : Yes / No (2026-11-27)
+    public string CkdStatus { get; set; } = "No";
+
 }
 
 

@@ -123,11 +123,19 @@ public class SalesReturnInvoiceLineDto
 
     // MB : why the chassis cannot be returned ('' = it can)
     public string Blocked { get; set; } = string.Empty;
+
+    // MB : why it cannot go back to the REGULAR stock ('' = it can).
+    // It can still be taken back to the Used Bikes stock
+    public string BlockedRegular { get; set; } = string.Empty;
 }
 
 
 public class SalesReturnInvoiceDto
 {
+    // True : the figures kept when the return was posted (the view
+    // of a posted return), not the live ones
+    public bool FromSnapshot { get; set; }
+
     public long SalesInvoiceId { get; set; }
 
     public Guid PublicId { get; set; }
@@ -161,6 +169,15 @@ public class SalesReturnInvoiceDto
     public decimal PaidAmount { get; set; }
 
     public decimal DueAmount { get; set; }
+
+    // Paid so far, in its parts (owner 2026-11-27) : the booking
+    // advance, the payment on the invoice, the principal collected
+    // on the EMI installments
+    public decimal BookingAdvance { get; set; }
+
+    public decimal PaidOnInvoice { get; set; }
+
+    public decimal PaidOnEmi { get; set; }
 
     // The bill (owner 2026-11-26 : the page shows everything of
     // the invoice) : goods before discounts, the discounts, the
@@ -197,6 +214,14 @@ public class SalesReturnInvoiceDto
     // Collected on the agreement (principal + interest + penalty)
     public decimal EmiCollected { get; set; }
 
+    // Of it (owner 2026-11-27) : the principal, interest and late
+    // penalty paid on the agreement
+    public decimal EmiPrincipalPaid { get; set; }
+
+    public decimal EmiInterestPaid { get; set; }
+
+    public decimal EmiPenaltyPaid { get; set; }
+
     // Still to pay on the agreement (principal + interest)
     public decimal EmiBalance { get; set; }
 
@@ -207,10 +232,31 @@ public class SalesReturnInvoiceDto
 
     public decimal TakeBackDue { get; set; }
 
+    // Take-back : the branches that run Resale & Exchange today -
+    // the bike lands in the Used Bikes stock of one of them (one :
+    // picked by itself; several : the page asks; none : no
+    // take-back)
+    public List<SalesReturnResaleBranchDto> ResaleBranches { get; set; } = new();
+
+    // Inside TakeBackDue (owner 2026-11-27) : the interest of the
+    // overdue instalments and their late penalty, as of today
+    public decimal TakeBackInterest { get; set; }
+
+    public decimal TakeBackPenalty { get; set; }
+
+    // MB : a bike of the invoice is registered in the name of the
+    // company - it can only go to the Used Bikes stock (the switch
+    // Take Back to Regular Stock is locked off)
+    public bool CompanyRegistered { get; set; }
+
     public int AgeDays { get; set; }
 
     // '' = can be returned from; else the reason it cannot
     public string Blocked { get; set; } = string.Empty;
+
+    // MB : why nothing of it can go back to the REGULAR stock (the
+    // return window); the Used Bikes stock stays open
+    public string BlockedRegular { get; set; } = string.Empty;
 
     public List<SalesReturnInvoiceLineDto> Lines { get; set; } = new();
 }
@@ -247,7 +293,23 @@ public class SaveSalesReturnDto
 
     public decimal TakeBackValue { get; set; }
 
+    // MB (owner 2026-11-27) : the switch Take Back to Regular Stock.
+    // Off (the default) : the bike goes to the Used Bikes stock at
+    // TakeBackValue. On : a plain return, back to the regular stock
+    public bool ToRegularStock { get; set; }
+
+    // Take-back : the resale branch the bike lands in (0 = the
+    // only one)
+    public long ResaleBranchId { get; set; }
+
     public List<SaveSalesReturnLineDto> Lines { get; set; } = new();
+}
+
+public class SalesReturnResaleBranchDto
+{
+    public long BranchId { get; set; }
+
+    public string BranchName { get; set; } = string.Empty;
 }
 
 
@@ -428,6 +490,11 @@ public class SalesReturnDto
 
     public decimal TakeBackValue { get; set; }
 
+    // Take-back : the resale branch the bike lands in
+    public long ResaleBranchId { get; set; }
+
+    public string ResaleBranchName { get; set; } = string.Empty;
+
     public decimal TotalVatInside { get; set; }
 
     public decimal TotalBaseVat { get; set; }
@@ -451,4 +518,58 @@ public class SalesReturnDto
     public DateTime? PostedDate { get; set; }
 
     public List<SalesReturnLineDto> Lines { get; set; } = new();
+}
+
+
+//===============================================================
+// Snapshot backfill (AppCore Admin, one time) : the posted returns
+// without an invoice snapshot get the figures worked out again as
+// they stood before the posting
+//===============================================================
+
+public class SalesReturnSnapshotBackfillDto
+{
+    // true : nothing was saved (what would be filled)
+    public bool Preview { get; set; }
+
+    public int Total { get; set; }
+
+    public int Ready { get; set; }
+
+    public int Skipped { get; set; }
+
+    public List<SalesReturnSnapshotBackfillItemDto> Items { get; set; } = new();
+}
+
+public class SalesReturnSnapshotBackfillItemDto
+{
+    public string ReturnNo { get; set; } = string.Empty;
+
+    public string ReturnDate { get; set; } = string.Empty;
+
+    public string SalesInvoiceNo { get; set; } = string.Empty;
+
+    public string CustomerName { get; set; } = string.Empty;
+
+    public bool IsTakeBack { get; set; }
+
+    public decimal TakeBackValue { get; set; }
+
+    public decimal ReturnTotal { get; set; }
+
+    public string AgreementNo { get; set; } = string.Empty;
+
+    public string AgreementStatus { get; set; } = string.Empty;
+
+    // The outstanding of the invoice before the return
+    public decimal Outstanding { get; set; }
+
+    public decimal TakeBackDue { get; set; }
+
+    public decimal EmiBalance { get; set; }
+
+    // Ready (preview) / Filled / Skipped
+    public string Result { get; set; } = string.Empty;
+
+    public string Problem { get; set; } = string.Empty;
 }

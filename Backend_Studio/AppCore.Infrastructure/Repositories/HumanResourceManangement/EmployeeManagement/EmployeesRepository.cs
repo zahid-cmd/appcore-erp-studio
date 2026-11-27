@@ -520,8 +520,10 @@ public class EmployeesRepository
         // dates, login). The shift, weekly holiday, salary,
         // overtime, bonus and payment part is not asked and stays
         // as it is saved (a new profile : no shift, no salary).
+        // (2026-11-27) read-only counts as off here : the HR part
+        // is kept as it is saved
         bool hrOn =
-            AppCore.Application.Platform.Tenancy.ModuleSwitch.IsOn(AppCore.Application.Platform.Tenancy.ModuleKeys.HumanResource);
+            AppCore.Application.Platform.Tenancy.ModuleSwitch.IsWorking(AppCore.Application.Platform.Tenancy.ModuleKeys.HumanResource);
 
         if (!hrOn)
         {
@@ -791,8 +793,9 @@ public class EmployeesRepository
             return;
         }
 
-        // Human Resource Management off : the salary is not touched
-        if (AppCore.Application.Platform.Tenancy.ModuleSwitch.IsOff(AppCore.Application.Platform.Tenancy.ModuleKeys.HumanResource))
+        // Human Resource Management off or read-only : the salary is
+        // not touched
+        if (!AppCore.Application.Platform.Tenancy.ModuleSwitch.IsWorking(AppCore.Application.Platform.Tenancy.ModuleKeys.HumanResource))
         {
             return;
         }

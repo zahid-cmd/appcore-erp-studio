@@ -41,6 +41,7 @@ import { ConfirmDialogService } from '../../../../../../shared/components/utilit
 import { ConfirmDialogComponent } from '../../../../../../shared/components/utilities/confirm-dialog/confirm-dialog';
 import { ProgressDialogComponent } from '../../../../../../shared/components/utilities/progress-dialog/progress-dialog';
 import { ProgressDialogService } from '../../../../../../shared/components/utilities/progress-dialog/progress-dialog.service';
+import { ProgressRunner } from '../../../../../../shared/components/utilities/progress-dialog/progress-runner';
 
 import
 {
@@ -151,6 +152,9 @@ implements OnInit
 
     private readonly progressDialog = inject(ProgressDialogService);
 
+    // the bar moves while the delivery is saved (owner 2026-11-27)
+    private readonly progress = new ProgressRunner(this.progressDialog, () => this.cdr.detectChanges());
+
     private readonly cdr = inject(ChangeDetectorRef);
 
     readonly checkAnswers =
@@ -244,7 +248,7 @@ implements OnInit
     get pageTitle(): string
     {
         return this.isView
-            ? `View Bike Delivery ${this.delivery?.DeliveryNo ?? ''}`.trim()
+            ? 'View Bike Delivery'
             : 'Bike Delivery';
     }
 
@@ -289,9 +293,16 @@ implements OnInit
         return this.sections.reduce((n, s) => n + s.items.filter(i => i.entry.Answer === 'Not OK').length, 0);
     }
 
+    // Delivered, and the bike came back later on a sales return
+    // (owner 2026-11-28 : the delivery stays Delivered)
+    get returned(): boolean
+    {
+        return this.delivery?.Status === 'Delivered' && !!String(this.delivery?.UndoReason ?? '').trim();
+    }
+
     get canUndo(): boolean
     {
-        return this.isView && !!this.delivery?.CanUndo && this.delivery?.Status === 'Delivered';
+        return this.isView && !!this.delivery?.CanUndo && this.delivery?.Status === 'Delivered' && !this.returned;
     }
 
     get additional(): BikeDeliveryAccessory[]
@@ -367,7 +378,13 @@ implements OnInit
                         this.defaults.Today || toDay(new Date());
 
                     this.deliveryDate = today;
-                    this.pdiDate = today;
+
+                    // PDI date : the sales invoice date, still editable
+                    // (owner 2026-11-27); never after today
+                    const invoiceDay =
+                        (this.bike.InvoiceDate || '').slice(0, 10);
+
+                    this.pdiDate = invoiceDay && invoiceDay <= today ? invoiceDay : today;
                     this.receiverName = this.bike.CustomerName;
                     this.receiverPhone = this.bike.CustomerPhone;
 
@@ -772,9 +789,8 @@ implements OnInit
 
         this.isSaving = true;
 
-        this.progressDialog.show('Saving', 'Saving the delivery...', false);
-
-        this.service
+        this.progress
+            .run('Saving the Delivery', 'Saving the PDI sheet and the handover...', 'Delivery saved.', this.service
             .create({
                 SalesInvoiceLineId:this.lineId,
                 DeliveryDate:this.deliveryDate,
@@ -787,12 +803,11 @@ implements OnInit
                 ProblemsFound:this.problemsFound,
                 PdiRemarks:this.pdiRemarks,
                 Answers:this.sections.flatMap(s => s.items.map(i => i.entry))
-            })
+            }))
             .subscribe(
             {
                 next:d =>
                 {
-                    this.progressDialog.close();
                     this.isSaving = false;
                     this.dirty = false;
                     this.toast.success(
@@ -803,7 +818,6 @@ implements OnInit
                 },
                 error:error =>
                 {
-                    this.progressDialog.close();
                     this.isSaving = false;
                     this.toast.error('Error', error?.error?.message ?? 'The delivery could not be saved.');
                     this.cdr.detectChanges();

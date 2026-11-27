@@ -152,12 +152,39 @@ implements OnInit
 
     private readonly destroyRef = inject(DestroyRef);
 
-    readonly statusItems =
-    [
-        { label:'All Status', value:'all' },
-        { label:'Active', value:'active' },
-        { label:'Inactive', value:'inactive' }
-    ];
+    // (2026-11-27) "Needs HR details" only with Human Resource on
+    get statusItems(): { label: string; value: string }[]
+    {
+        return [
+            { label:'All Status', value:'all' },
+            { label:'Active', value:'active' },
+            { label:'Inactive', value:'inactive' },
+            ...(this.hrOn ? [{ label:'Needs HR details', value:'needs' }] : [])
+        ];
+    }
+
+    get hrOn(): boolean
+    {
+        return this.moduleSwitch.isOn(MODULE_KEYS.humanResource);
+    }
+
+    // (2026-11-27) An active employee with no shift or no salary :
+    // made while Human Resource was off for this company (Settings >
+    // Employee Setup keeps working then). Attendance and payroll
+    // need both : open the profile once and fill them in.
+    needsHr(x: EmployeeListItem): boolean
+    {
+        return x.IsActive && (!(x.ShiftName ?? '').trim() || !(Number(x.GrossSalary) > 0));
+    }
+
+    needsCount =
+        0;
+
+    showNeeds():
+        void
+    {
+        this.onTabChange('needs');
+    }
 
     selectedTab =
         'all';
@@ -358,7 +385,11 @@ implements OnInit
 
         const matched =
             base.filter(x =>
-                this.selectedTab === 'all' || (this.selectedTab === 'active') === x.IsActive);
+                this.selectedTab === 'all'
+                || (this.selectedTab === 'needs' ? this.needsHr(x) : (this.selectedTab === 'active') === x.IsActive));
+
+        this.needsCount =
+            this.hrOn ? this.all.filter(x => this.needsHr(x)).length : 0;
 
         this.totalRecords = matched.length;
 
@@ -387,7 +418,11 @@ implements OnInit
             { label:'With Login', value:count(base.filter(x => x.HasLogin).length), tone:'' },
 
             // (not with Human Resource off for this company)
-            ...(this.moduleSwitch.isOn(MODULE_KEYS.humanResource)
+            ...(this.hrOn && this.needsCount > 0
+                ? [{ label:'Needs HR details', value:count(this.needsCount), tone:'bad' as const }]
+                : []),
+
+            ...(this.hrOn
                 ? [{
                     label:'Monthly Gross (active)',
                     value:`Tk ${active.reduce((sum, x) => sum + x.GrossSalary, 0).toLocaleString('en-US', { minimumFractionDigits:2, maximumFractionDigits:2 })}`,
@@ -402,7 +437,7 @@ implements OnInit
     onTabChange(value: string):
         void
     {
-        this.selectedTab = value || 'all';
+        this.selectedTab = value === 'needs' && !this.hrOn ? 'all' : (value || 'all');
         this.currentPage = 1;
         this.apply();
     }

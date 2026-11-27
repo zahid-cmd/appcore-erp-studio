@@ -471,7 +471,7 @@ export const routes:
                 data:
                 {
                     breadcrumb:
-                        'Resale & Exchange Shop'
+                        'Resale & Exchange'
                 },
 
                 loadChildren:

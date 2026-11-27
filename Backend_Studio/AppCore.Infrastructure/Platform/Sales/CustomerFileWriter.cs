@@ -181,7 +181,8 @@ public static class CustomerFileWriter
             string invoiceNo,
             long userId,
             DateTime now,
-            string? chassisNo = null
+            string? chassisNo = null,
+            bool leaveMoved = false
         )
     {
         string chassis = (chassisNo ?? string.Empty).Trim();
@@ -200,6 +201,34 @@ public static class CustomerFileWriter
         if (files.Count == 0)
         {
             return;
+        }
+
+        // Bike taken back to the Used Bikes stock (owner 2026-11-27) :
+        // a file that has moved on or has fees is left as it is - it
+        // stays in the company's hand with the bike. Only an untouched
+        // file is cancelled
+        if (leaveMoved)
+        {
+            List<long> all = files.Select(x => x.CustomerFileId).ToList();
+
+            HashSet<long> feeFiles =
+                (await context.Set<CustomerFileFees>()
+                    .Where(x => all.Contains(x.CustomerFileId) && !x.IsDeleted && x.Status != CustomerFileFeeStatuses.Cancelled)
+                    .Select(x => x.CustomerFileId)
+                    .ToListAsync())
+                .ToHashSet();
+
+            files =
+                files
+                    .Where(x => x.TransferCount == 0
+                                && x.Status == CustomerFileStatuses.Open
+                                && !feeFiles.Contains(x.CustomerFileId))
+                    .ToList();
+
+            if (files.Count == 0)
+            {
+                return;
+            }
         }
 
         List<long> ids = files.Select(x => x.CustomerFileId).ToList();

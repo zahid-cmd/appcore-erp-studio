@@ -505,6 +505,18 @@
         (closed)="closeHistory()">
     </app-history-drawer>
 
+    <!-- CKD status of a chassis (Technical Records : the CKD column) -->
+    <app-ckd-status-dialog
+        [open]="ckdDialogOpen"
+        [chassisNo]="ckdDialogRow?.ChassisNo || ''"
+        [productName]="ckdDialogRow?.ProductName || ''"
+        [status]="ckdDialogRow?.CkdStatus || 'No'"
+        [busy]="ckdDialogBusy"
+        (save)="onCkdDialogSave($event)"
+        (closed)="closeCkdDialog()">
+    </app-ckd-status-dialog>
+
     <app-toast></app-toast>
+
 
 </div>

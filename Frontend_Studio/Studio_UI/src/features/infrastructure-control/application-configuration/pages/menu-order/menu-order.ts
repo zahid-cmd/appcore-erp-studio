@@ -55,6 +55,12 @@ from '../../../../../shared/components/utilities/toast/toast.service';
 
 import
 {
+    OrbitLoaderComponent
+}
+from '../../../../../shared/components/utilities/orbit-loader/orbit-loader';
+
+import
+{
     MenuOrderModule,
     MenuOrderPage,
     MenuOrderSaveItem
@@ -88,6 +94,7 @@ from '../../services/menu-order.service';
     imports:
     [
         CommonModule,
+        OrbitLoaderComponent,
         PageHeaderComponent,
         CommandCenterComponent,
         ToastComponent,

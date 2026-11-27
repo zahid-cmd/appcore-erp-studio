@@ -1,6 +1,7 @@
 //===============================================================
-// Used Bike Sales : list + form panel (hand-written page; owner
-// 2026-11-26)
+// Used Bike Sales : list (hand-written page; owner 2026-11-26).
+// A sale is made, changed and viewed on its own page (the form folder :
+// 2026-11-27)
 //
 // One used bike per sale. Draft -> Posted. Whole taka, no VAT.
 // Received now goes to a cash / bank account; the rest stays as
@@ -35,9 +36,11 @@ from '@angular/common/http';
 
 import
 {
-    Observable
+    ActivatedRoute,
+    Router
 }
-from 'rxjs';
+from '@angular/router';
+
 
 import
 {
@@ -144,6 +147,12 @@ from '../../../../../shared/components/utilities/confirm-dialog/confirm-dialog.s
 
 import
 {
+    openResaleSalesInvoicePrint
+}
+from '../../../print/resale-sales-invoice.print';
+
+import
+{
     ToastService
 }
 from '../../../../../shared/components/utilities/toast/toast.service';
@@ -153,30 +162,6 @@ import
     ToastComponent
 }
 from '../../../../../shared/components/utilities/toast/toast';
-
-import
-{
-    TextboxComponent
-}
-from '../../../../../shared/components/controls/textbox/textbox';
-
-import
-{
-    DropdownComponent
-}
-from '../../../../../shared/components/controls/dropdown/dropdown';
-
-import
-{
-    SearchDropdownComponent
-}
-from '../../../../../shared/components/controls/search-dropdown/search-dropdown';
-
-import
-{
-    DatepickerComponent
-}
-from '../../../../../shared/components/controls/datepicker/datepicker';
 
 import
 {
@@ -243,10 +228,6 @@ const dateOf =
         ConfirmDialogComponent,
         ProgressDialogComponent,
         ToastComponent,
-        TextboxComponent,
-        DropdownComponent,
-        SearchDropdownComponent,
-        DatepickerComponent,
         ControlTabsComponent
     ],
     templateUrl:'./used-bike-sales-list.html',
@@ -266,6 +247,13 @@ export class UsedBikeSalesList
 
     private readonly cdr =
         inject(ChangeDetectorRef);
+
+    private readonly router =
+        inject(Router);
+
+    private readonly route =
+        inject(ActivatedRoute);
+
 
     readonly progress =
         new ProgressRunner(
@@ -324,7 +312,7 @@ export class UsedBikeSalesList
     readonly columns: ListTableColumn[] =
     [
         { header:'#', field:'serial', type:'serial', width:'50px', align:'center' },
-        { header:'Sale No', field:'NoText', subField:'DateText', width:'200px', align:'left', sortable:true },
+        { header:'Invoice No', field:'NoText', subField:'DateText', width:'200px', align:'left', sortable:true },
         { header:'Chassis No', field:'ChassisNo', subField:'ProductName', width:'230px', align:'left', sortable:true },
         { header:'Customer', field:'CustomerName', subField:'CustomerPhone', width:'220px', align:'left', sortable:true },
         { header:'Price (Tk)', field:'PriceText', width:'115px', align:'right', sortable:true },
@@ -332,14 +320,17 @@ export class UsedBikeSalesList
         { header:'Due (Tk)', field:'DueText', width:'110px', align:'right', sortable:true },
         { header:'Status', field:'Status', width:'90px', align:'center', sortable:true },
         { header:'Transfer', field:'TransferText', width:'100px', align:'center', sortable:true, priority:3 },
-        { header:'Actions', field:'actions', type:'actions', width:'170px', align:'center' }
+        { header:'Actions', field:'actions', type:'actions', width:'200px', align:'center' }
+
     ];
 
     readonly rowActions: ListTableRowAction[] =
     [
+        { key:'view', icon:'fas fa-eye', title:'View the sale', tone:'default' },
         { key:'edit', icon:'fas fa-pen', title:'Edit the draft', tone:'primary', visible:(r: SaleRow) => r.Status === 'Draft' },
-        { key:'post', icon:'fas fa-circle-check', title:'Post the sale', tone:'success', visible:(r: SaleRow) => r.Status === 'Draft' },
+
         { key:'delete', icon:'fa-regular fa-trash-can', title:'Delete the draft', tone:'danger', visible:(r: SaleRow) => r.Status === 'Draft' },
+        { key:'print', icon:'fas fa-print', title:'Print Sales Invoice', tone:'default', visible:(r: SaleRow) => r.Status === 'Posted' },
         { key:'transfer', icon:'fas fa-id-card', title:'Ownership transfer to the buyer is done', tone:'primary', visible:(r: SaleRow) => r.Status === 'Posted' && r.TransferStatus !== 'Done' },
         { key:'history', icon:'fas fa-clock-rotate-left', title:'History', tone:'default' }
     ];
@@ -375,13 +366,7 @@ export class UsedBikeSalesList
             || fallback;
     }
 
-    private amountOf(textValue: string): number
-    {
-        const amount =
-            Number(String(textValue ?? '').replace(/,/g, '').trim());
 
-        return Number.isFinite(amount) && amount > 0 ? Math.round(amount) : 0;
-    }
 
     //===========================================================
     // Load
@@ -389,8 +374,18 @@ export class UsedBikeSalesList
 
     ngOnInit(): void
     {
+        // (the sale page comes back here with what it did)
+        const notice =
+            String(history.state?.ubsNotice ?? '');
+
+        if (notice)
+        {
+            setTimeout(() => this.toast.success('Used Bike Sales', notice));
+        }
+
         this.load();
     }
+
 
     refresh(): void
     {
@@ -416,6 +411,13 @@ export class UsedBikeSalesList
                         this.customers = page.Customers;
                         this.accounts = page.Accounts;
                         this.today = page.Today;
+
+                        // Core business rule : the branch does not run
+                        // Resale & Exchange (told once per load)
+                        if (page.BlockMessage)
+                        {
+                            this.toast.warning('Used Bike Sales', page.BlockMessage);
+                        }
 
                         this.rows =
                             page.Sales.map
@@ -557,13 +559,14 @@ export class UsedBikeSalesList
 
         switch (event.key)
         {
-            case 'edit':
-                this.openForm(row);
+            case 'view':
+                void this.router.navigate(['../view', row.UsedBikeSaleId], { relativeTo:this.route });
                 break;
 
-            case 'post':
-                this.act(row, 'post');
+            case 'edit':
+                void this.router.navigate(['../edit', row.UsedBikeSaleId], { relativeTo:this.route });
                 break;
+
 
             case 'delete':
                 this.act(row, 'delete');
@@ -573,6 +576,10 @@ export class UsedBikeSalesList
                 this.act(row, 'transfer');
                 break;
 
+            case 'print':
+                this.printInvoice(row.UsedBikeSaleId);
+                break;
+
             case 'history':
                 this.showHistory(row);
                 break;
@@ -580,224 +587,28 @@ export class UsedBikeSalesList
     }
 
     //===========================================================
-    // The sale form (a new sale or a draft)
+    // Print : the Sales Invoice of a posted sale (Print Engine,
+    // a new tab)
     //===========================================================
 
-    formOpen = false;
-
-    formId = 0;
-
-    formDate: Date = new Date();
-
-    formMaxDate: Date = new Date();
-
-    formBikeId: number | null = null;
-
-    formCustomerId: number | null = null;
-
-    formPriceText = '';
-
-    formReceivedText = '';
-
-    formAccount = '';
-
-    formNote = '';
-
-    formError = '';
-
-    get formBike(): UsedBikeSaleBike | null
+    printInvoice(saleId: number): void
     {
-        return this.bikes.find(x => x.UsedBikeId === this.formBikeId) ?? null;
+        const blocked =
+            openResaleSalesInvoicePrint(this.router, saleId);
+
+        if (blocked)
+        {
+            this.toast.warning('Print', blocked);
+        }
     }
 
-    get formPrice(): number
-    {
-        return this.amountOf(this.formPriceText);
-    }
-
-    get formReceived(): number
-    {
-        return this.amountOf(this.formReceivedText);
-    }
-
-    get formDue(): number
-    {
-        return Math.max(0, this.formPrice - this.formReceived);
-    }
-
-    get formCost(): number
-    {
-        return this.formBike?.TotalCost ?? 0;
-    }
-
-    get formProfit(): number
-    {
-        return this.formPrice - this.formCost;
-    }
+    //===========================================================
+    // A new sale : its own page
+    //===========================================================
 
     add(): void
     {
-        this.openForm(null);
-    }
-
-    private openForm(row: SaleRow | null): void
-    {
-        this.formId = row?.UsedBikeSaleId ?? 0;
-        this.formMaxDate = dateOf(this.today);
-        this.formDate = dateOf(row?.SaleDate || this.today);
-        this.formBikeId = row?.UsedBikeId ?? null;
-        this.formCustomerId = row?.CustomerId ?? null;
-        this.formPriceText = row && row.SalePrice > 0 ? String(Math.round(row.SalePrice)) : '';
-        this.formReceivedText = row && row.ReceivedAmount > 0 ? String(Math.round(row.ReceivedAmount)) : '';
-        this.formAccount = row?.ReceivedLedgerCode || (this.accounts.length === 1 ? this.accounts[0].LedgerCode : '');
-        this.formNote = row?.Note ?? '';
-        this.formError = '';
-        this.formOpen = true;
-        this.cdr.detectChanges();
-    }
-
-    closeForm(): void
-    {
-        this.formOpen = false;
-        this.cdr.detectChanges();
-    }
-
-    onFormDate(value: Date): void
-    {
-        this.formDate = value ?? this.formDate;
-        this.formError = '';
-    }
-
-    onFormBike(value: number | string | null): void
-    {
-        this.formBikeId = value === null || value === '' ? null : Number(value);
-        this.formError = '';
-
-        // The asking price of the bike, until a price is typed
-        if (this.formBike && this.formBike.ResalePrice > 0 && this.formPrice === 0)
-        {
-            this.formPriceText = String(Math.round(this.formBike.ResalePrice));
-        }
-
-        this.cdr.detectChanges();
-    }
-
-    onFormCustomer(value: number | string | null): void
-    {
-        this.formCustomerId = value === null || value === '' ? null : Number(value);
-        this.formError = '';
-    }
-
-    onFormPrice(value: string | number): void
-    {
-        this.formPriceText = String(value ?? '');
-        this.formError = '';
-        this.cdr.detectChanges();
-    }
-
-    onFormReceived(value: string | number): void
-    {
-        this.formReceivedText = String(value ?? '');
-        this.formError = '';
-        this.cdr.detectChanges();
-    }
-
-    onFormAccount(value: string | number | null): void
-    {
-        this.formAccount = String(value ?? '');
-        this.formError = '';
-    }
-
-    onFormNote(value: string | number): void
-    {
-        this.formNote = String(value ?? '');
-    }
-
-    saveForm(): void
-    {
-        if (this.progress.busy)
-        {
-            return;
-        }
-
-        const customer = this.customers.find(x => x.CustomerId === this.formCustomerId);
-
-        if (!this.formBike)
-        {
-            this.formError = 'Choose the used bike.';
-        }
-        else if (!customer)
-        {
-            this.formError = 'Choose the customer.';
-        }
-        else if (!(this.formPrice > 0))
-        {
-            this.formError = 'Type the sale price.';
-        }
-        else if (this.formReceived > this.formPrice)
-        {
-            this.formError = 'The amount received cannot be more than the sale price.';
-        }
-        else if (this.formReceived > 0 && !this.formAccount)
-        {
-            this.formError = 'Choose the cash / bank account the money was received in.';
-        }
-        else if (this.formDue > 0 && customer.IsWalkIn)
-        {
-            this.formError = 'A walk-in customer pays in full. Choose a customer with a profile to keep a due.';
-        }
-        else
-        {
-            this.formError = '';
-        }
-
-        if (this.formError || !this.formBike)
-        {
-            this.cdr.detectChanges();
-
-            return;
-        }
-
-        const model =
-        {
-            SaleDate:isoOf(this.formDate),
-            UsedBikeId:this.formBike.UsedBikeId,
-            CustomerId:this.formCustomerId ?? 0,
-            SalePrice:this.formPrice,
-            ReceivedAmount:this.formReceived,
-            ReceivedLedgerCode:this.formReceived > 0 ? this.formAccount : '',
-            Note:this.formNote.replace(/\s+/g, ' ').trim()
-        };
-
-        const call: Observable<any> =
-            this.formId > 0
-                ? this.service.update(this.formId, model)
-                : this.service.create(model);
-
-        const chassis = this.formBike.ChassisNo;
-
-        this.progress
-            .run<any>(
-                'Saving Used Bike Sale',
-                `Please wait while the sale of chassis ${chassis} is saved...`,
-                'Sale saved as a draft.',
-                call as any)
-            .subscribe
-            ({
-                next:
-                    () =>
-                    {
-                        this.formOpen = false;
-                        this.toast.success('Used Bike Sales', `Chassis ${chassis} : saved as a draft. Post it to finish the sale.`);
-                        this.load();
-                    },
-                error:
-                    error =>
-                    {
-                        this.formError = this.errorText(error, 'The used bike sale could not be saved.');
-                        this.cdr.detectChanges();
-                    }
-            });
+        void this.router.navigate(['../add'], { relativeTo:this.route });
     }
 
     //===========================================================

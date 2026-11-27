@@ -353,7 +353,12 @@ export interface InventoryBikeUnit
     // The model's colour
     ColorName:
         string;
+
+    // CKD documents of the chassis : Yes / No
+    CkdStatus:
+        string;
 }
+
 
 export interface InventoryBikeList
 {

@@ -41,7 +41,7 @@ import { ListTableColumn, ListTableComponent } from '../../../../shared/componen
 import { PaginationComponent } from '../../../../shared/components/controls/pagination/pagination';
 import { ToastComponent } from '../../../../shared/components/utilities/toast/toast';
 import { ToastService } from '../../../../shared/components/utilities/toast/toast.service';
-import { hrToDate, hrToText } from '../../../human-resource-manangement/services/hr-date';
+import { textToDate as hrToDate, dateToText as hrToText } from '../../../../shared/utils/date-text';
 
 import { WsService } from '../../shared/ws.service';
 import { openWorkInProgressPrint } from '../../print/work-in-progress.print';

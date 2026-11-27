@@ -113,6 +113,12 @@ from '../../../../../shared/components/controls/textbox/textbox';
 
 import
 {
+    DropdownComponent
+}
+from '../../../../../shared/components/controls/dropdown/dropdown';
+
+import
+{
     ConfirmDialogComponent
 }
 from '../../../../../shared/components/utilities/confirm-dialog/confirm-dialog';
@@ -192,6 +198,7 @@ const MONTHS =
         CommandCenterComponent,
         SearchBoxComponent,
         TextboxComponent,
+        DropdownComponent,
         ConfirmDialogComponent,
         ProgressDialogComponent,
         ToastComponent
@@ -270,16 +277,136 @@ export class SalesReturnForm
     // still owes, and is never more); the bike goes to Used Bikes.
     takeBackTyped: string | null = null;
 
+    // Take-back (owner 2026-11-27) : the bike never goes to the
+    // showroom's stock - it lands in the Used Bikes stock of a
+    // branch that runs Resale & Exchange. One such branch : picked
+    // by itself. Several : chosen here.
+    resaleBranchPicked = 0;
+
+    // (of a saved return)
+    resaleBranchSaved = '';
+
+    get resaleBranches(): { BranchId:number; BranchName:string }[]
+    {
+        return this.invoice?.ResaleBranches ?? [];
+    }
+
+    get resaleBranchId(): number
+    {
+        const list = this.resaleBranches;
+
+        if (list.some(x => x.BranchId === this.resaleBranchPicked))
+        {
+            return this.resaleBranchPicked;
+        }
+
+        return list.length === 1 ? list[0].BranchId : 0;
+    }
+
+    get resaleBranchName(): string
+    {
+        return this.resaleBranches.find(x => x.BranchId === this.resaleBranchId)?.BranchName
+            ?? this.resaleBranchSaved;
+    }
+
+    onResaleBranch(value: number | string | null): void
+    {
+        this.resaleBranchPicked = Number(value ?? 0) || 0;
+        this.cdr.detectChanges();
+    }
+
+    // The switch Take Back to Regular Stock (owner 2026-11-27).
+    // Off (the default) : a bike that comes back is a used bike - it
+    // goes to the Used Bikes stock at its take-back value. On : a
+    // plain return, back to the regular stock.
+    toRegularStock = false;
+
+    // Why the switch cannot be turned on ('' = it can)
+    get regularLock(): string
+    {
+        if (!this.invoice)
+        {
+            return '';
+        }
+
+        return this.invoice.CompanyRegistered
+            ? 'the bike is registered in the company\'s name.'
+
+            : this.invoice.BlockedRegular;
+    }
+
+    // The settlement tiles of a take-back (paid, less registration,
+    // less interest / penalty, counted on the bike, still owed).
+    // View is the add page, read only (owner 2026-11-27) : the same
+    // tiles. Only a return posted before the figures were kept with
+    // it (no snapshot) cannot show them : the invoice has moved on.
+    get showSettlement(): boolean
+    {
+        if (!this.isTakeBack || !this.invoice)
+        {
+            return false;
+        }
+
+        return !this.isView
+            || this.invoice.FromSnapshot
+            || this.saved?.Status !== 'Posted';
+    }
+
     get isTakeBack(): boolean
     {
         return this.isView && this.saved
             ? this.saved.IsTakeBack
-            : !!this.invoice?.TakeBack;
+            : !!this.invoice?.TakeBack && (!this.toRegularStock || !!this.regularLock);
+    }
+
+    onToRegular(value: boolean): void
+    {
+        if (this.isView || this.regularLock)
+        {
+            return;
+        }
+
+        this.toRegularStock = !!value;
+
+        // (a bike that cannot go to the regular stock is unticked)
+        for (const entry of this.entries)
+        {
+            if (this.isLocked(entry))
+            {
+                entry.qty = 0;
+            }
+        }
+
+        this.tickOnlyBike();
+
+        this.formError = '';
+        this.cdr.detectChanges();
+    }
+
+    // Why this bike cannot be on the return now ('' = it can)
+    blockOf(entry: EntryLine): string
+    {
+        return entry.line.Blocked
+            || (this.isMb && !this.isTakeBack ? entry.line.BlockedRegular : '');
     }
 
     get takeBackDue(): number
     {
         return this.invoice?.TakeBackDue ?? 0;
+    }
+
+    // What the customer still owes on the bike : the running EMI
+    // agreement (principal), else the due of the invoice
+    get owedOnBike(): number
+    {
+        if (!this.invoice)
+        {
+            return 0;
+        }
+
+        return this.takeBackDue > 0
+            ? this.takeBackDue
+            : this.invoice.AgreementNo ? 0 : Math.max(this.invoice.DueAmount, 0);
     }
 
     get takeBackText(): string
@@ -296,10 +423,30 @@ export class SalesReturnForm
         return Number.isFinite(amount) && amount > 0 ? Math.round(amount) : 0;
     }
 
+    // Counted as paid on the bike (owner 2026-11-27) : paid so far,
+    // less the registration, less the overdue interest and the late
+    // penalty. Bike price - this = still owed on the bike
+    get countedOnBike(): number
+    {
+        if (!this.invoice)
+        {
+            return 0;
+        }
+
+        return Math.max(this.invoice.InvoiceTotal - this.invoice.RegistrationAmount - this.owedOnBike, 0);
+    }
+
     // What the customer still owes after the bike is taken back
     get takeBackLeft(): number
     {
-        return Math.max(this.takeBackDue - this.takeBack, 0);
+        return Math.max(this.owedOnBike - this.takeBack, 0);
+    }
+
+    // The value above what he owes : stays on his ledger in his
+    // favour - the company pays it back later (owner 2026-11-27)
+    get takeBackOver(): number
+    {
+        return Math.max(this.takeBack - this.owedOnBike, 0);
     }
 
     onTakeBack(value: string | number): void
@@ -372,10 +519,26 @@ export class SalesReturnForm
         {
             const s = this.saved;
 
-            return s.Status === 'Posted' ? `Posted${s.PostedByName ? ' by ' + s.PostedByName : ''} : the customer's ledger is credited and the goods are back in stock (cost ${this.money(s.CostAmount)}). A posted return is final.`
-                : s.Status === 'Approved' ? `Approved${s.ApprovedByName ? ' by ' + s.ApprovedByName : ''} : Post credits the customer's ledger and puts the goods back into stock.`
+            if (s.IsTakeBack)
+            {
+                return s.Status === 'Posted' ? `Posted${s.PostedByName ? ' by ' + s.PostedByName : ''} : the customer's ledger is credited and the bike is in the Used Bikes stock at Tk ${this.money(s.TakeBackValue)}. The sale stays a sale. A posted return is final.`
+                    : s.Status === 'Approved' ? `Approved${s.ApprovedByName ? ' by ' + s.ApprovedByName : ''} : Post credits the customer's ledger and takes the bike into the Used Bikes stock (not the regular stock).`
+                    : s.Status === 'Cancelled' ? `Cancelled : ${s.CancelReason || 'no reason given'}. Nothing was posted.`
+                    : `Draft by ${s.CreatedByName} : the bike goes to the Used Bikes stock. Approve it, then post it. Nothing is posted yet.`;
+            }
+
+            return s.Status === 'Posted' ? `Posted${s.PostedByName ? ' by ' + s.PostedByName : ''} : the customer's ledger is credited and the goods are back in the regular stock (cost ${this.money(s.CostAmount)}). A posted return is final.`
+                : s.Status === 'Approved' ? `Approved${s.ApprovedByName ? ' by ' + s.ApprovedByName : ''} : Post credits the customer's ledger and puts the goods back into the regular stock.`
                 : s.Status === 'Cancelled' ? `Cancelled : ${s.CancelReason || 'no reason given'}. Nothing was posted.`
                 : `Draft by ${s.CreatedByName} : approve it, then post it. Nothing is posted yet.`;
+        }
+
+        // (to the Used Bikes stock)
+        if (this.isTakeBack)
+        {
+            return this.saveText === 'Post Return'
+                ? 'Post Return credits the customer\'s ledger with the take-back value at once and takes the bike into the Used Bikes stock (not the regular stock). The sale stays a sale.'
+                : 'Saved as Draft : approve and post it from the list. Posting credits the customer\'s ledger with the take-back value and takes the bike into the Used Bikes stock (not the regular stock).';
         }
 
         return this.saveText === 'Post Return'
@@ -525,6 +688,9 @@ export class SalesReturnForm
 
                         this.deductionReason = r.DeductionReason;
                         this.takeBackTyped = r.IsTakeBack ? String(Math.round(r.TakeBackValue)) : null;
+                        this.resaleBranchPicked = r.ResaleBranchId;
+                        this.resaleBranchSaved = r.ResaleBranchName;
+                        this.toRegularStock = this.isMb && !r.IsTakeBack;
 
                         if (this.mode === 'edit' && r.Status !== 'Draft')
                         {
@@ -671,6 +837,11 @@ export class SalesReturnForm
                                 }
                             );
 
+                        if (!editing)
+                        {
+                            this.tickOnlyBike();
+                        }
+
                         this.cdr.detectChanges();
                     },
                 error:
@@ -701,7 +872,7 @@ export class SalesReturnForm
     {
         return this.isView
             || !!this.invoice?.Blocked
-            || !!entry.line.Blocked
+            || !!this.blockOf(entry)
             || this.canReturn(entry) <= 0;
     }
 
@@ -718,14 +889,40 @@ export class SalesReturnForm
 
         entry.qty = Math.min(qty, this.canReturn(entry));
 
+        this.applyReturnValue();
+
         this.formError = '';
 
         this.cdr.detectChanges();
     }
 
+    // MB (owner 2026-11-27) : an invoice with one bike that can come
+    // back has nothing to choose - it is ticked by itself. With more
+    // than one the user ticks.
+    private tickOnlyBike(): void
+    {
+        if (!this.isMb || this.isView || this.entries.some(x => x.qty > 0))
+        {
+            return;
+        }
+
+        const open = this.entries.filter(x => !this.isLocked(x));
+
+        if (open.length !== 1)
+        {
+            return;
+        }
+
+        open[0].qty = 1;
+
+        this.applyReturnValue();
+    }
+
     onBike(entry: EntryLine, checked: boolean): void
     {
         entry.qty = checked && !this.isLocked(entry) ? 1 : 0;
+
+        this.applyReturnValue();
 
         this.formError = '';
 
@@ -805,6 +1002,12 @@ export class SalesReturnForm
             return this.saved.RegistrationRefund;
         }
 
+        // (to the Used Bikes stock : no registration in the return)
+        if (this.isTakeBack)
+        {
+            return 0;
+        }
+
         return this.chosen.reduce((sum, x) => sum + (this.isMb ? x.line.RegistrationRefund : 0), 0);
     }
 
@@ -818,14 +1021,80 @@ export class SalesReturnForm
     {
         if (this.isTakeBack)
         {
-            return this.takeBack;
+            // (nothing ticked yet : no credit; View shows the saved one)
+            return this.isView || this.chosen.length > 0 ? this.takeBack : 0;
         }
 
         return Math.round((this.totalCredit - this.deduction) * 100) / 100;
     }
 
+    //===========================================================
+    // Take-back value (owner 2026-11-27) : what the returned goods
+    // are worth to the company now. The deduction is worked out from
+    // it (the return less the value) and stays editable; a typed
+    // deduction gives the value back the other way.
+    //===========================================================
+
+    private valueTyped: string | null = null;
+
+    private autoReason = '';
+
+    get returnValueText(): string
+    {
+        return this.valueTyped
+            ?? (this.deduction > 0 ? String(Math.round((this.totalCredit - this.deduction) * 100) / 100) : '');
+    }
+
+    private get returnValue(): number | null
+    {
+        if (this.valueTyped === null || !this.valueTyped.trim())
+        {
+            return null;
+        }
+
+        const amount =
+            Number(this.valueTyped.replace(/,/g, '').trim());
+
+        return Number.isFinite(amount) && amount >= 0 ? Math.round(amount * 100) / 100 : null;
+    }
+
+    onReturnValue(value: string | number): void
+    {
+        this.valueTyped = String(value ?? '');
+        this.applyReturnValue();
+        this.formError = '';
+        this.cdr.detectChanges();
+    }
+
+    // The deduction from the value; its reason filled while it is
+    // still the one written here
+    private applyReturnValue(): void
+    {
+        const value = this.returnValue;
+
+        if (value === null)
+        {
+            return;
+        }
+
+        const deduction =
+            Math.max(0, Math.round((this.totalCredit - value) * 100) / 100);
+
+        this.deduction = deduction;
+        this.deductionText = deduction > 0 ? deduction.toFixed(2) : '';
+
+        if (!this.deductionReason.trim() || this.deductionReason === this.autoReason)
+        {
+            this.autoReason = deduction > 0 ? `Valued at Tk ${formatMoney(value)}` : '';
+            this.deductionReason = this.autoReason;
+        }
+    }
+
     onDeduction(value: string | number): void
     {
+        // (a typed deduction : the value follows it)
+        this.valueTyped = null;
+
         this.deductionText = String(value ?? '');
 
         const amount =
@@ -890,9 +1159,9 @@ export class SalesReturnForm
                 return 'Type the take-back value of the bike.';
             }
 
-            if (this.takeBackDue > 0 && this.takeBack > this.takeBackDue)
+            if (this.takeBack > this.itemsCredit)
             {
-                return `The take-back value cannot be more than what the customer still owes (Tk ${formatMoney(this.takeBackDue)}).`;
+                return `The take-back value cannot be more than the price of the bike (Tk ${formatMoney(this.itemsCredit)}).`;
             }
 
             return '';
@@ -901,6 +1170,11 @@ export class SalesReturnForm
         if (this.deductionText.trim() && !(Number(this.deductionText.replace(/,/g, '').trim()) >= 0))
         {
             return 'The deduction must be an amount.';
+        }
+
+        if (this.returnValue !== null && this.returnValue > this.totalCredit)
+        {
+            return `The value now cannot be more than the return (Tk ${formatMoney(this.totalCredit)}).`;
         }
 
         if (this.deduction > this.totalCredit)
@@ -944,6 +1218,8 @@ export class SalesReturnForm
             DeductionAmount:this.isTakeBack ? 0 : this.deduction,
             DeductionReason:!this.isTakeBack && this.deduction > 0 ? this.deductionReason.replace(/\s+/g, ' ').trim() : '',
             TakeBackValue:this.isTakeBack ? this.takeBack : 0,
+            ResaleBranchId:this.isTakeBack ? this.resaleBranchId : 0,
+            ToRegularStock:this.isMb && !this.isTakeBack,
             Lines:
                 this.chosen.map
                 (
@@ -995,21 +1271,43 @@ export class SalesReturnForm
                     });
             };
 
-        if (!posting)
+        const go =
+            () =>
+            {
+                if (!posting)
+                {
+                    run();
+
+                    return;
+                }
+
+                this.confirm.open(
+                    'Post Return',
+                    `Post the return of ${this.qtyText(this.totalQty)} unit(s) from ${this.invoice!.InvoiceNo}? About Tk ${formatMoney(this.netCredit)} is credited to ${this.invoice!.CustomerName}'s ledger and the goods go back to stock. A posted return is final.`,
+                    () => setTimeout(run),
+                    'Post',
+                    'Close',
+                    'primary'
+                );
+            };
+
+        // (a value above what he owes : the company pays the rest
+        // back - asked once, so a slip of the keys does not pass)
+        if (this.isTakeBack && this.takeBackOver > 0)
         {
-            run();
+            this.confirm.open(
+                'Company Pays Back',
+                `The take-back value Tk ${formatMoney(this.takeBack)} is more than what ${this.invoice!.CustomerName} still owes (Tk ${formatMoney(this.owedOnBike)}). Tk ${formatMoney(this.takeBackOver)} will stay on the customer's ledger in the customer's favour, to be paid back later. Continue?`,
+                () => setTimeout(go),
+                'Continue',
+                'Close',
+                'primary'
+            );
 
             return;
         }
 
-        this.confirm.open(
-            'Post Return',
-            `Post the return of ${this.qtyText(this.totalQty)} unit(s) from ${this.invoice!.InvoiceNo}? About Tk ${formatMoney(this.netCredit)} is credited to ${this.invoice!.CustomerName}'s ledger and the goods go back to stock. A posted return is final.`,
-            () => setTimeout(run),
-            'Post',
-            'Close',
-            'primary'
-        );
+        go();
     }
 
     clear(): void
@@ -1031,6 +1329,9 @@ export class SalesReturnForm
 
         this.deductionReason = '';
         this.takeBackTyped = null;
+        this.toRegularStock = false;
+        this.valueTyped = null;
+        this.autoReason = '';
         this.formError = '';
 
         this.cdr.detectChanges();

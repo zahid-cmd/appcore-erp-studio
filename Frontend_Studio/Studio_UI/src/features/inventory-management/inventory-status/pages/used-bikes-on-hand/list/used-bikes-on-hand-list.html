@@ -4,7 +4,7 @@
 
         title="Used Bikes On Hand"
 
-        subtitle="Registered bikes taken back from In-House EMI customers : kept apart from the regular stock (view only)"
+        subtitle="Bikes taken back from customers : kept apart from the regular stock (view only)"
 
         icon="fas fa-motorcycle"
 
@@ -56,13 +56,13 @@
 
             @if (moduleOn)
             {
-                Resale & Exchange Shop is on : work on these bikes there.
+                Resale & Exchange is on : work on these bikes there.
 
                 <a routerLink="/resale-exchange-shop/used-bike-stock/used-bikes/list">Open Used Bikes</a>
             }
             @else
             {
-                View only. To add make-ready costs, set a price and sell these bikes, the Resale & Exchange Shop module is needed.
+                View only. To add make-ready costs, set a price and sell these bikes, the Resale & Exchange module is needed.
             }
 
         </span>
@@ -95,7 +95,7 @@
 
                 emptyTitle="No used bikes"
 
-                emptySubtitle="A registered bike taken back on a Sales Return - MB will appear here"
+                emptySubtitle="A bike taken back on a Sales Return - MB will appear here"
 
                 [rows]="pagedRows"
 

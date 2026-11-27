@@ -1,0 +1,252 @@
+/*---------------------------------------------------------------
+  Purchase - Used Bikes : the page (owner 2026-11-28).
+  The look is the Purchase - MB page itself : this component
+  loads that page's stylesheet (purchase-form.css) and uses its
+  pof- / pur- classes. Only the few things of this page are here.
+---------------------------------------------------------------*/
+
+/* Narration : half the height of Purchase Information; the
+   Purchase Summary starts right under it and takes the rest
+   (owner 2026-11-28). Three rows : the narration, what is left of
+   Purchase Information, the rest of the page. */
+.pof-grid.pur-grid.ubp-grid
+{
+    grid-template-rows: 96px auto minmax(0, 1fr);
+}
+
+/* The narration box : the same space above and below it, and the
+   text in the middle of the box (header 39px + 8 + 40 + 8) */
+.ubp-grid .pof-narration.pur-narr
+{
+    min-height: 0;
+    padding: 8px 16px;
+}
+
+.ubp-grid .pur-narr app-textarea
+{
+    --textarea-height: 40px;
+}
+
+:host ::ng-deep .ubp-grid .pur-narr .textarea
+{
+    flex: 0 0 40px;
+    height: 40px;
+    min-height: 40px;
+}
+
+:host ::ng-deep .ubp-grid .pur-narr .textarea textarea
+{
+    padding: 8px 12px;
+    line-height: 22px;
+}
+
+/* Purchase Information */
+.ubp-grid > :nth-child(1)
+{
+    grid-column: 1;
+    grid-row: 1 / span 2;
+}
+
+/* Narration */
+.ubp-grid > :nth-child(2)
+{
+    grid-column: 2;
+    grid-row: 1;
+}
+
+/* Add Bike */
+.ubp-grid > :nth-child(3)
+{
+    grid-column: 1;
+    grid-row: 3;
+}
+
+/* Purchase Summary */
+.ubp-grid > :nth-child(4)
+{
+    grid-column: 2;
+    grid-row: 2 / span 2;
+}
+
+@media (max-width: 1100px)
+{
+    .pof-grid.pur-grid.ubp-grid
+    {
+        grid-template-rows: none;
+    }
+
+    .ubp-grid > :nth-child(n)
+    {
+        grid-column: auto;
+        grid-row: auto;
+    }
+}
+
+/* Customer (seller) : the dropdown and the + button in one line */
+.ubp-seller
+{
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: end;
+    column-gap: 8px;
+    min-width: 0;
+}
+
+.ubp-seller.ubp-seller-add
+{
+    grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.ubp-seller-new
+{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    margin-bottom: 1px;
+    border: 1px solid #bfdbfe;
+    border-radius: 10px;
+    background: #eff6ff;
+    color: #1d4ed8;
+    font-size: 14px;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.ubp-seller-new:hover
+{
+    background: #dbeafe;
+    border-color: #93c5fd;
+}
+
+/* Chassis | Engine / Motor : one row, half and half */
+.ubp-two
+{
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: inherit;
+    min-width: 0;
+}
+
+/* The papers received with the bike : light tick chips */
+.ubp-papers
+{
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 2px 16px 12px;
+}
+
+.ubp-papers-title
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    color: #475569;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.ubp-papers-title i
+{
+    color: #64748b;
+}
+
+.ubp-papers-grid
+{
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px 8px;
+}
+
+.ubp-paper
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    height: 30px;
+    padding: 0 10px;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    background: #f8fafc;
+    color: #334155;
+    font-size: 12.5px;
+    font-weight: 500;
+    text-align: left;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: pointer;
+}
+
+.ubp-paper i
+{
+    flex: 0 0 auto;
+    color: #94a3b8;
+    font-size: 14px;
+}
+
+.ubp-paper.is-on
+{
+    border-color: #bbf7d0;
+    background: #f0fdf4;
+    color: #166534;
+}
+
+.ubp-paper.is-on i
+{
+    color: #16a34a;
+}
+
+.ubp-paper:disabled
+{
+    cursor: default;
+}
+
+.ubp-paper:not(:disabled):hover
+{
+    border-color: #cbd5e1;
+}
+
+@media (max-width: 1500px)
+{
+    .ubp-papers-grid
+    {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+/* Purchase Summary : the columns of this page */
+.ubp-col-reg
+{
+    width: 190px;
+}
+
+.ubp-col-papers
+{
+    width: 80px;
+}
+
+.ubp-col-action
+{
+    width: 86px;
+}
+
+.ubp-edit
+{
+    width: 28px;
+    height: 28px;
+    margin-right: 4px;
+    border: none;
+    border-radius: 999px;
+    background: #dbeafe;
+    color: #1d4ed8;
+    cursor: pointer;
+}
+
+.ubp-edit:hover
+{
+    background: #bfdbfe;
+}

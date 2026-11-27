@@ -38,7 +38,7 @@ import { DatepickerComponent } from '../../../../shared/components/controls/date
 import { CommandCenterComponent } from '../../../../shared/components/utilities/command-center/command-center';
 import { ToastComponent } from '../../../../shared/components/utilities/toast/toast';
 import { ToastService } from '../../../../shared/components/utilities/toast/toast.service';
-import { hrToDate, hrToText } from '../../../human-resource-manangement/services/hr-date';
+import { textToDate as hrToDate, dateToText as hrToText } from '../../../../shared/utils/date-text';
 
 import
 {

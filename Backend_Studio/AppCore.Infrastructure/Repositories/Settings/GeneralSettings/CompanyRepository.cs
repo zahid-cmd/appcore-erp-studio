@@ -115,9 +115,11 @@ public class CompanyRepository : ICompanyRepository
     //===========================================================
     // Default Wings of a new company
     //
-    // Every company starts with its three wings, numbered the way
+    // Every company starts with its four wings, numbered the way
     // the working-branch rule reads them : WNG-<company>-01 Sales
-    // Center, -02 Service Center, -03 Accessory Shop. The client
+    // Center, -02 Service Center, -03 Accessory Shop, -04 Resale &
+    // Exchange Shop (owner 2026-11-27; its core business line is
+    // Resale & Exchange from the start). The client
     // then makes his branches under them (each branch brings its
     // own warehouse).
     //===========================================================
@@ -126,8 +128,12 @@ public class CompanyRepository : ICompanyRepository
     [
         "Sales Center",
         "Service Center",
-        "Accessory Shop"
+        "Accessory Shop",
+        ResaleWingName
     ];
+
+    private const string ResaleWingName =
+        "Resale & Exchange Shop";
 
 
     private async Task<List<WingEntity>> AddDefaultWingsAsync
@@ -188,6 +194,26 @@ public class CompanyRepository : ICompanyRepository
 
         if (wings.Count > 0)
         {
+            await _context.SaveChangesAsync();
+        }
+
+        // Resale & Exchange Shop : its core business line from the start
+        WingEntity? resaleWing =
+            wings.FirstOrDefault(x => x.WingName == ResaleWingName);
+
+        if (resaleWing != null)
+        {
+            _context
+                .Set<AppCore.Domain.Entities.Settings.GeneralSettings.WingBusinessLines>()
+                .Add(
+                    new AppCore.Domain.Entities.Settings.GeneralSettings.WingBusinessLines
+                    {
+                        WingId = resaleWing.WingId,
+                        BusinessLine = BusinessLineAccess.ResaleExchange,
+                        CreatedBy = userId,
+                        CreatedDate = DateTime.UtcNow
+                    });
+
             await _context.SaveChangesAsync();
         }
 
@@ -735,7 +761,7 @@ public class CompanyRepository : ICompanyRepository
             };
 
 
-        // company and its three wings are saved together or not at all
+        // company and its four wings are saved together or not at all
         await using var transaction =
             await _context.Database.BeginTransactionAsync();
 

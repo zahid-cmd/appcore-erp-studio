@@ -1,0 +1,287 @@
+/*---------------------------------------------------------------
+  CKD Status pop-up (owner 2026-11-27)
+---------------------------------------------------------------*/
+
+:host
+{
+    display: contents;
+}
+
+.ckdd-back
+{
+    position: fixed;
+    inset: 0;
+    z-index: 2400;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(15, 23, 42, .38);
+    backdrop-filter: blur(2px);
+    -webkit-backdrop-filter: blur(2px);
+}
+
+.ckdd-box
+{
+    width: min(460px, 100%);
+    border: 1px solid #dbe5f3;
+    border-radius: 14px;
+    background: #ffffff;
+    box-shadow: 0 24px 48px rgba(15, 23, 42, .22);
+    overflow: hidden;
+}
+
+.ckdd-head
+{
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 14px;
+    border-bottom: 1px solid #e2e8f0;
+    background: #f5f9ff;
+}
+
+.ckdd-mark
+{
+    flex: 0 0 34px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: #e0ecff;
+    color: #2563eb;
+}
+
+.ckdd-title
+{
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    line-height: 1.25;
+}
+
+.ckdd-title strong
+{
+    color: #0f172a;
+    font-size: 14.5px;
+}
+
+.ckdd-title span
+{
+    color: #64748b;
+    font-size: 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ckdd-x
+{
+    flex: 0 0 auto;
+    width: 30px;
+    height: 30px;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #64748b;
+    cursor: pointer;
+}
+
+.ckdd-x:hover
+{
+    background: #f1f5f9;
+    color: #0f172a;
+}
+
+.ckdd-body
+{
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 14px;
+}
+
+.ckdd-now
+{
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: #475569;
+    font-size: 13px;
+}
+
+.ckdd-pill
+{
+    padding: 2px 12px;
+    border: 1px solid #fecaca;
+    border-radius: 999px;
+    background: #fef2f2;
+    color: #b91c1c;
+    font-size: 12.5px;
+    font-weight: 700;
+}
+
+.ckdd-pill.ckdd-yes
+{
+    border-color: #86efac;
+    background: #f0fdf4;
+    color: #15803d;
+}
+
+.ckdd-field
+{
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.ckdd-label
+{
+    color: #334155;
+    font-size: 12.5px;
+    font-weight: 600;
+}
+
+.ckdd-label em
+{
+    color: #dc2626;
+    font-style: normal;
+}
+
+.ckdd-seg
+{
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+
+.ckdd-opt
+{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    height: 38px;
+    border: 1px solid #d8e3f1;
+    border-radius: 10px;
+    background: #ffffff;
+    color: #475569;
+    font-size: 13.5px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.ckdd-opt:hover
+{
+    background: #f8fbff;
+}
+
+.ckdd-opt-yes.is-on
+{
+    border-color: #86efac;
+    background: #f0fdf4;
+    color: #15803d;
+}
+
+.ckdd-opt-no.is-on
+{
+    border-color: #fecaca;
+    background: #fef2f2;
+    color: #b91c1c;
+}
+
+.ckdd-input
+{
+    height: 38px;
+    padding: 0 12px;
+    border: 1px solid #d8e3f1;
+    border-radius: 10px;
+    background: #ffffff;
+    color: #0f172a;
+    font: inherit;
+    font-size: 13.5px;
+    outline: none;
+}
+
+.ckdd-input:focus
+{
+    border-color: #93c5fd;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, .12);
+}
+
+.ckdd-note
+{
+    display: flex;
+    align-items: flex-start;
+    gap: 7px;
+    margin: 0;
+    color: #64748b;
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+.ckdd-note i
+{
+    margin-top: 2px;
+    color: #3b82f6;
+}
+
+.ckdd-note.ckdd-note-warn,
+.ckdd-note.ckdd-note-warn i
+{
+    color: #b45309;
+}
+
+.ckdd-foot
+{
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 10px 14px;
+    border-top: 1px solid #e2e8f0;
+    background: #fbfdff;
+}
+
+.ckdd-btn
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 36px;
+    padding: 0 16px;
+    border: 1px solid #d8e3f1;
+    border-radius: 10px;
+    background: #ffffff;
+    color: #334155;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.ckdd-btn:hover:not(:disabled)
+{
+    background: #f1f5f9;
+}
+
+.ckdd-btn-main
+{
+    border-color: #1e3a8a;
+    background: #1e3a8a;
+    color: #ffffff;
+}
+
+.ckdd-btn-main:hover:not(:disabled)
+{
+    background: #1d4ed8;
+}
+
+.ckdd-btn:disabled,
+.ckdd-opt:disabled,
+.ckdd-x:disabled
+{
+    opacity: .55;
+    cursor: not-allowed;
+}

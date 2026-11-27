@@ -429,6 +429,12 @@ export interface SalesInvoiceSwitches
     // MB 0013 Registration Fees on Invoice (the Registration button)
     AllowRegistration:
         boolean;
+    // MB : the two EMI sale types (0015 / 0014; false with EMI
+    // Management off)
+    AllowCreditCardEmi:
+        boolean;
+    AllowInHouseEmi:
+        boolean;
 }
 
 
@@ -705,6 +711,38 @@ export interface SalesInvoiceQuote
         string;
     BookingAdvance?:
         number;
+    // MB : Exchange - the purchase taken, the value counted as paid
+    ExchangePurchaseNo?:
+        string;
+    ExchangeAmount?:
+        number;
+}
+
+
+// Exchange (MB) : a posted Purchase - Used Bikes of the customer
+// that can be taken on the invoice (its value counts as paid)
+export interface ExchangeChoice
+{
+    UsedBikePurchaseId:
+        number;
+    PurchaseNo:
+        string;
+    // yyyy-MM-dd
+    PurchaseDate:
+        string;
+    BranchName:
+        string;
+    BikeCount:
+        number;
+    Bikes:
+        string;
+    TotalAmount:
+        number;
+    // used on other invoices; what can be used now
+    UsedAmount:
+        number;
+    LeftAmount:
+        number;
 }
 
 
@@ -744,6 +782,12 @@ export interface SalesInvoiceListItem
     // MB : Regular / Corporate; others ''
     SaleType:
         string;
+    // (2026-11-27) Cash / Credit / EMI ('' = before the terms) and
+    // CreditCard / InHouse for EMI : the list's invoice type
+    PaymentTerm?:
+        string;
+    EmiType?:
+        string;
     LineCount:
         number;
     InvoiceTotal:
@@ -752,6 +796,12 @@ export interface SalesInvoiceListItem
         number;
     DueAmount:
         number;
+    // In-House EMI : the principal a posted return settled, and the
+    // state (Returned for Resale / Returned to Regular Stock)
+    ReturnAdjusted:
+        number;
+    ReturnState:
+        string;
     Status:
         string;
     // MB : '' / Collected / Partial / Locked / Cancelled
@@ -888,7 +938,20 @@ export interface SalesInvoice
         number;
     DueAmount:
         number;
+    // In-House EMI : the principal settled by a posted return, the
+    // return number(s) and the state ('' / Returned for Resale /
+    // Returned to Regular Stock)
+    ReturnAdjusted:
+        number;
+    ReturnNos:
+        string;
+    ReturnState:
+        string;
+    // MB : registration fees still to collect, not on the invoice
+    RegistrationDue:
+        number;
     Narration:
+
         string;
     Status:
         string;
@@ -960,6 +1023,13 @@ export interface SalesInvoice
         string;
     RegistrationReverseReason?:
         string;
+    // MB : Exchange - the purchase taken (its value is paid already)
+    ExchangePurchaseId?:
+        number | null;
+    ExchangePurchaseNo?:
+        string;
+    ExchangeAmount?:
+        number;
     // MB : booking converted by the invoice (advance paid already)
     BookingId?:
         number | null;
@@ -1142,6 +1212,9 @@ export interface CreateSalesInvoice
         number;
     RegistrationUnitIds?:
         number[];
+    // MB : Exchange - the customer's posted purchase taken (null = none)
+    ExchangePurchaseId?:
+        number | null;
     // MB : the customer's open booking taken (null = none)
     BookingId?:
         number | null;

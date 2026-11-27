@@ -500,6 +500,8 @@ function toBike
         Status:text(pick(x, 'Status')),
         UnitCost:num(pick(x, 'UnitCost')),
         IsSold:!!pick(x, 'IsSold'),
-        ColorName:text(pick(x, 'ColorName'))
+        ColorName:text(pick(x, 'ColorName')),
+        CkdStatus:text(pick(x, 'CkdStatus')) === 'Yes' ? 'Yes' : 'No'
     };
+
 }

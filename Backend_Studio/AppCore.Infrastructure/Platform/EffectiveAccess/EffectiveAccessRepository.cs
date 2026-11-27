@@ -357,8 +357,40 @@ public class EffectiveAccessRepository
                     .Select(module => module.Id)
                     .ToListAsync();
 
+        // (2026-11-27) the pages an off module keeps (Human Resource
+        // : Department, Designation, Employee Profiles) keep their
+        // permissions
+        List<string>
+            partlyOn =
+                AppCore.Application.Platform.Tenancy.ModuleSwitch.PartlyOn(off);
+
+        HashSet<long>
+            keptSubmenuIds =
+                new();
+
+        foreach (string moduleKey in partlyOn)
+        {
+            List<string>
+                pages =
+                    AppCore.Application.Platform.Tenancy.ModuleSwitch.KeptPagesOf(moduleKey);
+
+            List<long>
+                ids =
+                    await _context
+                        .NavigationSubmenus
+                        .AsNoTracking()
+                        .Where(submenu =>
+                            pages.Contains(submenu.RouteKey.ToLower())
+                            &&
+                            submenu.Menu.NavigationModule.RouteKey.ToLower() == moduleKey)
+                        .Select(submenu => submenu.Id)
+                        .ToListAsync();
+
+            keptSubmenuIds.UnionWith(ids);
+        }
+
         return access
-            .Where(row => !offModuleIds.Contains(row.ModuleId))
+            .Where(row => !offModuleIds.Contains(row.ModuleId) || keptSubmenuIds.Contains(row.SubMenuId))
             .ToList();
     }
 

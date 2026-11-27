@@ -66,7 +66,11 @@ public class TermsConditionsRepository
 
         // EMI Management (2026-11-26) : the clauses of the In-House
         // EMI agreement paper (EmiConfiguration_Setup.sql)
-        ("EMAG", "EMI Agreement", "EMI")
+        ("EMAG", "EMI Agreement", "EMI"),
+
+        // Resale & Exchange Shop (2026-11-28) : the Sales Invoice of
+        // the resale shop (ResaleExchange_Terms.sql)
+        ("SIRX", "Sales Invoice - Resale & Exchange", "Resale")
     };
 
     // Page switch "Print Terms & Conditions" of an operation :

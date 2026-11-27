@@ -49,7 +49,8 @@ const LINE_COLORS: Record<string, string> =
     'Motor Bikes':'#2563EB',
     'Spare Parts':'#0D9488',
     'Accessories':'#7C3AED',
-    'Services':'#EA580C'
+    'Services':'#EA580C',
+    'Resale & Exchange':'#DB2777'
 };
 
 

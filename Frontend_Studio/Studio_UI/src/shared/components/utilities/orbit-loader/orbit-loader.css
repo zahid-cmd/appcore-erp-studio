@@ -66,6 +66,30 @@
 
     padding-left: var(--sidebar-current-width, 0px);
 
+    /* (and the top bar and the footer : the centre of the page
+       canvas, global rule 2026-11-27) */
+    padding-top: var(--topbar-height, 0px);
+    padding-bottom: var(--footer-height, 0px);
+}
+
+/* =====================================================
+   PAGE CANVAS (global rule, owner 2026-11-27)
+   -----------------------------------------------------
+   A page loader sits in the centre of the page canvas (the
+   page area of the layout), wherever the page put it. The
+   box is set by orbit-loader.ts. Nothing under it is
+   blocked.
+===================================================== */
+
+:host(.orbit-on-page) .orbit-loader
+{
+    position: fixed;
+    left: var(--orbit-left, 0px);
+    top: var(--orbit-top, 0px);
+    width: var(--orbit-width, 100%);
+    height: var(--orbit-height, 100%);
+    z-index: 5;
+    pointer-events: none;
 }
 
 /* =====================================================

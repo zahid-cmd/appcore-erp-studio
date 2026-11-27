@@ -79,7 +79,7 @@
                         </span>
                         <span class="bkr-chip-text">
                             <span class="bkr-chip-label">{{ branchKindLabel }}</span>
-                            <strong>{{ (formMode === 'edit' ? editRow?.BranchName : deskBranchName) || '-' }}</strong>
+                            <strong>{{ (formMode === 'add' ? deskBranchName : editRow?.BranchName) || '-' }}</strong>
                         </span>
                     </div>
 
@@ -142,18 +142,18 @@
                 [command1Text]="formMode === 'edit' ? 'Update' : 'Save'"
                 command1Icon="fas fa-floppy-disk"
                 [command1Permission]="formMode === 'edit' ? 'update' : 'add'"
-                [command1Visible]="formMode === 'edit' ? !!editRow : deskOpen"
+                [command1Visible]="formMode === 'add' ? deskOpen : (formMode === 'edit' && !!editRow)"
                 [command1Disabled]="formMode === 'edit' ? progress.busy : !canSubmit"
                 [command1Title]="formMode === 'edit' ? 'Update the booking' : (canSubmit ? 'Save the booking' : (deskError || deskFooterNote))"
                 (command1Click)="formMode === 'edit' ? saveEdit() : submitDesk()"
                 command2Text="Clear"
                 command2Icon="fas fa-broom"
-                [command2Visible]="formMode === 'edit' ? !!editRow : deskOpen"
+                [command2Visible]="formMode === 'add' ? deskOpen : (formMode === 'edit' && !!editRow)"
                 (command2Click)="clearForm()"
                 [command3Visible]="false"
                 rightCommandIcon="fas fa-arrow-left"
                 rightCommandTitle="Back to the list"
-                (rightCommandClick)="formMode === 'edit' ? closeEdit() : onDeskClose()">
+                (rightCommandClick)="formMode === 'add' ? onDeskClose() : closeEdit()">
             </app-command-center>
         }
 
@@ -1509,143 +1509,394 @@
 
     @if (editRow)
     {
+        <!-- Edit / View (owner 2026-11-27) : the layout of New
+             Booking. Left : Booking Information + where the booking
+             stands. Right : Narration + the advance collected. On
+             View every field is read only. -->
         <div class="bkm-backdrop" [class.bkm-as-page]="!!formMode">
 
             <div
-
-                class="bkm-modal bkm-modal-sm"
-
+                class="bkm-modal"
                 role="dialog"
-
                 aria-modal="true">
 
                 <div class="bkm-head">
 
-                    <span class="bkm-icon"><i class="fas fa-pen"></i></span>
+                    <span class="bkm-icon"><i [class]="isRecordView ? 'fas fa-eye' : 'fas fa-pen'"></i></span>
 
                     <div class="bkm-title">
-
-                        <strong>Edit {{ editRow.BookingNo }}</strong>
-
+                        <strong>{{ isRecordView ? 'View' : 'Edit' }} {{ editRow.BookingNo }}</strong>
                         <span>{{ editRow.CustomerName }} · advance {{ money(editRow.AdvanceAmount) }}</span>
-
                     </div>
 
                     <button type="button" class="bkm-x" title="Close" aria-label="Close" (click)="closeEdit()">
-
                         <i class="fas fa-xmark"></i>
-
                     </button>
 
                 </div>
 
-                <div class="bkm-body bkm-body-form">
-                    <header class="bkv-head">
-                        <span class="bkv-mark"><i class="fas fa-file-signature"></i></span>
-                        <span class="bkv-title">Booking Information</span>
-                    </header>
-                    <div class="bkm-form-grid">
+                <div class="bkm-body">
 
-                        @if (isBikes)
-                        {
-                            <app-search-dropdown
+                    <!-- left -->
+                    <div class="bkv-col bkv-left appcore-scrollbar">
 
-                                class="bkm-wide"
+                        <section class="bkv-card">
 
-                                label="Model & Colour"
+                            <header class="bkv-head">
+                                <span class="bkv-mark"><i class="fas fa-file-signature"></i></span>
+                                <span class="bkv-title">Booking Information</span>
+                            </header>
 
-                                placeholder="Select model"
+                            <div class="bkv-card-body">
 
-                                [items]="modelItems"
+                                <div class="bkm-details-grid">
 
-                                [value]="editModelId"
+                                    <div class="bkm-customer">
 
-                                (valueChange)="onEditModel($event)">
+                                        <span class="bkm-field-label">Customer</span>
 
-                            </app-search-dropdown>
-                        }
-                        @else
-                        {
-                            <div class="bkm-wide">
+                                        <div class="bkm-chosen">
+                                            <i class="fas fa-user"></i>
+                                            <span>
+                                                <b>{{ editRow.CustomerName }}</b>
+                                                <small>{{ editRow.CustomerCode }}{{ editRow.CustomerPhone ? ' · ' + editRow.CustomerPhone : '' }}</small>
+                                            </span>
+                                        </div>
 
-                                <ng-container [ngTemplateOutlet]="itemSearch"></ng-container>
+                                    </div>
 
-                                @if (editRow.HeldByInvoiceNo)
+                                    @if (isBikes)
+                                    {
+                                        <app-search-dropdown
+                                            label="Model & Colour"
+                                            placeholder="Select model"
+                                            [items]="modelItems"
+                                            [value]="editModelId"
+                                            [disabled]="isRecordView"
+                                            (valueChange)="onEditModel($event)">
+                                        </app-search-dropdown>
+                                    }
+                                    @else if (!isRecordView)
+                                    {
+                                        <ng-container [ngTemplateOutlet]="itemSearch"></ng-container>
+                                    }
+                                    @else
+                                    {
+                                        <app-textbox
+                                            [label]="itemLabel"
+                                            textCase="none"
+                                            [readonly]="true"
+                                            [value]="editRow.Lines.length + ' item(s) booked'">
+                                        </app-textbox>
+                                    }
+
+                                    <app-datepicker
+                                        label="Expected Delivery"
+                                        [value]="editExpected"
+                                        [disabled]="isRecordView"
+                                        (valueChange)="onEditExpected($event)">
+                                    </app-datepicker>
+
+                                    <app-textbox
+                                        label="Sales Person"
+                                        placeholder="Name"
+                                        [readonly]="isRecordView"
+                                        [value]="editSalesPerson"
+                                        (valueChange)="onEditSalesPerson($event)">
+                                    </app-textbox>
+
+                                    <app-textbox
+                                        label="Advance Collected"
+                                        textCase="none"
+                                        [readonly]="true"
+                                        [value]="money(editRow.AdvanceAmount)">
+                                    </app-textbox>
+
+                                </div>
+
+                                <!-- Customer card : as on New Booking -->
+                                <div class="bkm-cust-card">
+
+                                    <div class="bkm-cust-head">
+
+                                        <span class="bkm-cust-mark">
+                                            <i class="fa-regular fa-user"></i>
+                                        </span>
+
+                                        <div class="bkm-cust-title">
+                                            <strong [title]="customerCard?.DisplayName || editRow.CustomerName">{{ customerCard?.DisplayName || editRow.CustomerName }}</strong>
+                                            <span>{{ editRow.CustomerCode }}{{ (customerCard?.Phone || editRow.CustomerPhone) ? ' · ' + (customerCard?.Phone || editRow.CustomerPhone) : '' }}</span>
+                                        </div>
+
+                                        @if (customerCard?.IsCorporate)
+                                        {
+                                            <span class="bkm-cust-tag bkm-cust-tag-corp" title="Corporate / Institution customer">Corporate</span>
+                                        }
+
+                                        @if (customerCard?.CustomerTag)
+                                        {
+                                            <span class="bkm-cust-tag">{{ customerCard?.CustomerTag }}</span>
+                                        }
+
+                                    </div>
+
+                                    @if (customerCardLoading)
+                                    {
+                                        <div class="bkm-cust-note"><i class="fas fa-spinner fa-spin"></i> Loading the customer...</div>
+                                    }
+                                    @else
+                                    {
+                                        <div class="bkm-cust-facts">
+
+                                            <div class="bkm-cust-fact bkm-cust-fact-wide">
+                                                <span>Address</span>
+                                                <b [title]="customerCard?.Address || ''">{{ customerCard?.Address || '-' }}</b>
+                                            </div>
+
+                                            <div class="bkm-cust-fact">
+                                                <span>Receivable</span>
+                                                <b [class.bkm-rose]="!!customerCard && cardOwes">{{ customerCard ? cardBalanceText : '-' }}</b>
+                                            </div>
+
+                                            <div class="bkm-cust-fact">
+                                                <span>Credit Limit</span>
+                                                <b>{{ customerCard ? cardCreditLimitText : '-' }}</b>
+                                            </div>
+
+                                            <div class="bkm-cust-fact" [style.display]="membershipOn || customerCard?.MembershipNo ? null : 'none'">
+                                                <span>Membership</span>
+                                                @if (customerCard?.MembershipNo)
+                                                {
+                                                    <b class="bkm-emerald">
+                                                        <i class="fa-regular fa-id-card"></i>
+                                                        {{ customerCard?.MembershipCard || 'Card' }} · {{ customerCard?.MembershipNo }}
+                                                    </b>
+                                                }
+                                                @else
+                                                {
+                                                    <b class="bkm-cust-muted">{{ customerCard ? 'No active card' : '-' }}</b>
+                                                }
+                                            </div>
+
+                                        </div>
+                                    }
+
+                                </div>
+
+                                @if (!isBikes)
                                 {
-                                    <p class="bkm-explain bkm-amber"><i class="fas fa-lock"></i> On Sales Invoice {{ editRow.HeldByInvoiceNo }} : the items cannot change.</p>
+                                    @if (editRow.HeldByInvoiceNo && !isRecordView)
+                                    {
+                                        <p class="bkm-explain bkm-amber"><i class="fas fa-lock"></i> On Sales Invoice {{ editRow.HeldByInvoiceNo }} : the items cannot change.</p>
+                                    }
+
+                                    @if (isRecordView)
+                                    {
+                                        @for (l of editRow.Lines; track $index)
+                                        {
+                                            <div class="bk-item-line">
+                                                <span>{{ l.ProductName }} <small>{{ l.PartNumber || l.ProductCode }}</small></span>
+                                                <b>{{ qtyText(l.Quantity) }} {{ l.Unit }}</b>
+                                            </div>
+                                        }
+                                    }
+                                    @else
+                                    {
+                                        <ng-container [ngTemplateOutlet]="itemTable"></ng-container>
+                                    }
                                 }
 
-                                <ng-container [ngTemplateOutlet]="itemTable"></ng-container>
+                            </div>
+
+                        </section>
+
+                        <!-- where the booking stands (New Booking has the
+                             Receipt Mode card here) -->
+                        <section class="bkv-card">
+
+                            <header class="bkv-head">
+                                <span class="bkv-mark bkv-mark-green"><i class="fas fa-flag"></i></span>
+                                <span class="bkv-title">Booking Status</span>
+                                <span class="bkv-tag bkv-tag-green">{{ editRow.StatusText }}</span>
+                            </header>
+
+                            <div class="bkv-card-body">
+
+                                <div class="bkr-facts">
+
+                                    <div class="bkr-fact">
+                                        <span>Booking No</span>
+                                        <b>{{ editRow.BookingNo }}</b>
+                                    </div>
+
+                                    <div class="bkr-fact">
+                                        <span>Booking Date</span>
+                                        <b>{{ editRow.DateText }}</b>
+                                    </div>
+
+                                    <div class="bkr-fact">
+                                        <span>Sales Invoice</span>
+                                        <b>
+                                            @if (editRow.SalesInvoiceNo)
+                                            {
+                                                {{ editRow.SalesInvoiceNo }}
+                                            }
+                                            @else if (editRow.HeldByInvoiceNo)
+                                            {
+                                                {{ editRow.HeldByInvoiceNo }} (not posted yet)
+                                            }
+                                            @else
+                                            {
+                                                -
+                                            }
+                                        </b>
+                                    </div>
+
+                                    @if (editRow.Status === 'Cancelled')
+                                    {
+                                        <div class="bkr-fact">
+                                            <span>Cancelled</span>
+                                            <b>{{ editRow.CancelledText }}</b>
+                                        </div>
+
+                                        <div class="bkr-fact bkr-fact-wide">
+                                            <span>Reason</span>
+                                            <b>{{ editRow.CancelReason || '-' }}</b>
+                                        </div>
+
+                                        <div class="bkr-fact">
+                                            <span>Forfeit</span>
+                                            <b>{{ money(editRow.ForfeitAmount) }}</b>
+                                        </div>
+
+                                        <div class="bkr-fact">
+                                            <span>To Refund</span>
+                                            <b class="bkm-rose">{{ money(editRow.RefundAmount) }}</b>
+                                        </div>
+                                    }
+
+                                </div>
 
                             </div>
-                        }
 
-                        <app-datepicker
+                        </section>
 
-                            label="Expected Delivery"
+                    </div>
 
-                            [value]="editExpected"
+                    <!-- right -->
+                    <div class="bkv-col bkv-right">
 
-                            (valueChange)="onEditExpected($event)">
+                        <section class="bkv-card bkv-narration">
 
-                        </app-datepicker>
+                            <header class="bkv-head">
+                                <span class="bkv-mark"><i class="fas fa-pen-to-square"></i></span>
+                                <span class="bkv-title">Narration</span>
+                            </header>
 
-                        <app-textbox
+                            <div class="bkv-card-body">
 
-                            label="Sales Person"
+                                <app-textbox
+                                    placeholder="Narration (optional)"
+                                    textCase="sentence"
+                                    [readonly]="isRecordView"
+                                    [value]="editRemarks"
+                                    (valueChange)="onEditRemarks($event)">
+                                </app-textbox>
 
-                            [value]="editSalesPerson"
+                            </div>
 
-                            (valueChange)="onEditSalesPerson($event)">
+                        </section>
 
-                        </app-textbox>
+                        <section class="bkv-card bkv-card-fill">
 
-                        <app-textbox
+                            <header class="bkv-head">
+                                <span class="bkv-mark bkv-mark-violet"><i class="fas fa-receipt"></i></span>
+                                <span class="bkv-title">Payment Summary</span>
+                                <span class="bkv-sum">
+                                    <span>Received <b class="bkm-emerald">{{ money(editRow.AdvanceAmount) }}</b></span>
+                                </span>
+                            </header>
 
-                            class="bkm-wide"
+                            <div class="bkv-card-body">
 
-                            label="Remarks"
+                                <div class="bkm-scroll appcore-scrollbar">
 
-                            textCase="none"
+                                    <table class="bkm-table">
 
-                            [value]="editRemarks"
+                                        <thead>
+                                            <tr>
+                                                <th class="bkm-c bkm-col-sl">SL</th>
+                                                <th>Date</th>
+                                                <th>Receipt Voucher</th>
+                                                <th class="bkm-r bkm-col-money">Amount</th>
+                                            </tr>
+                                        </thead>
 
-                            (valueChange)="onEditRemarks($event)">
+                                        <tbody>
 
-                        </app-textbox>
+                                            @for (c of recordCollections; track c.BookingCollectionId; let i = $index)
+                                            {
+                                                <tr>
+                                                    <td class="bkm-c bkm-sl">{{ i + 1 }}</td>
+                                                    <td>{{ c.DateText }}</td>
+                                                    <td>{{ c.ReceiptVoucherNo }}</td>
+                                                    <td class="bkm-r">{{ c.AmountText }}</td>
+                                                </tr>
+                                            }
+
+                                            @if (recordCollections.length === 0)
+                                            {
+                                                <tr>
+                                                    <td colspan="4" class="bkm-empty">No collection.</td>
+                                                </tr>
+                                            }
+
+                                        </tbody>
+
+                                    </table>
+
+                                </div>
+
+                            </div>
+
+                        </section>
 
                     </div>
 
                 </div>
 
                 <div class="bkm-foot">
-                    <!-- the Terms & Conditions the slip prints -->
-                    <app-document-terms
-                        #editTerms
-                        [operation]="termsOperation"
-                        [publicId]="editRow.PublicId">
-                    </app-document-terms>
+
+                    @if (!isRecordView)
+                    {
+                        <!-- the Terms & Conditions the slip prints -->
+                        <app-document-terms
+                            #editTerms
+                            [operation]="termsOperation"
+                            [publicId]="editRow.PublicId">
+                        </app-document-terms>
+                    }
+
                     <span class="bkm-note" [class.bkm-rose]="!!editError">
+
                         <i [class]="editError ? 'fas fa-circle-exclamation' : 'fas fa-circle-info'"></i>
-                        {{ editError || 'The advance does not change here : more advance is a new booking (Book more).' }}
+
+                        {{ editError || (isRecordView ? 'Read only. To change an open booking use Edit; more advance is a new booking (Book more).' : 'The advance does not change here : more advance is a new booking (Book more).') }}
 
                     </span>
 
                     <button type="button" class="bkm-btn bkm-btn-light bkm-page-hide" [disabled]="progress.busy" (click)="closeEdit()">
-
                         <i class="fas fa-xmark"></i>
-
                         Close
-
                     </button>
 
-                    <button type="button" class="bkm-btn bkm-btn-primary bkm-page-hide" [disabled]="progress.busy" (click)="saveEdit()">
-
-                        <i class="fas fa-floppy-disk"></i>
-
-                        Update
-
-                    </button>
+                    @if (!isRecordView)
+                    {
+                        <button type="button" class="bkm-btn bkm-btn-primary bkm-page-hide" [disabled]="progress.busy" (click)="saveEdit()">
+                            <i class="fas fa-floppy-disk"></i>
+                            Update
+                        </button>
+                    }
 
                 </div>
 
@@ -1653,7 +1904,6 @@
 
         </div>
     }
-
 
 
     <!-- =====================================================

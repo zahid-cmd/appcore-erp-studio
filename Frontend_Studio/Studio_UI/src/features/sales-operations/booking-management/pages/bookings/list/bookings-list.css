@@ -3235,3 +3235,74 @@ td.bkm-col-qty app-textbox
     white-space: normal;
     overflow-wrap: anywhere;
 }
+
+
+/*---------------------------------------------------------------
+  Edit / View : the Booking Status card (2026-11-27)
+---------------------------------------------------------------*/
+
+.bkr-facts
+{
+    display:grid;
+
+    grid-template-columns:repeat(3, minmax(0, 1fr));
+
+    gap:10px 16px;
+}
+
+.bkr-fact
+{
+    display:flex;
+
+    flex-direction:column;
+
+    gap:2px;
+
+    min-width:0;
+}
+
+.bkr-fact.bkr-fact-wide
+{
+    grid-column:span 2;
+}
+
+.bkr-fact > span
+{
+    color:#64748b;
+
+    font-size:11px;
+
+    text-transform:uppercase;
+
+    letter-spacing:.04em;
+}
+
+.bkr-fact > b
+{
+    color:#0f172a;
+
+    font-size:13px;
+
+    font-weight:600;
+
+    overflow:hidden;
+
+    text-overflow:ellipsis;
+
+    white-space:nowrap;
+}
+
+
+/*---------------------------------------------------------------
+  Booking Information : Model & Colour fills its column like the
+  other fields (the dropdown's own width is 360px) (2026-11-27)
+---------------------------------------------------------------*/
+
+.bkm-details-grid app-search-dropdown
+{
+    --dropdown-width:100%;
+
+    width:100%;
+
+    flex:none;
+}

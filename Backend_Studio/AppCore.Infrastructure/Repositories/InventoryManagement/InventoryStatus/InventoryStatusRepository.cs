@@ -1049,7 +1049,9 @@ public class InventoryStatusRepository
                                         : 0m))
                                 : 0m,
                         IsSold = unit.Status == UnitSold,
-                        ColorName = labels.Colors.GetValueOrDefault(bikeColors.GetValueOrDefault(unit.ProductId), string.Empty)
+                        ColorName = labels.Colors.GetValueOrDefault(bikeColors.GetValueOrDefault(unit.ProductId), string.Empty),
+                        CkdStatus = unit.CkdStatus == "Yes" ? "Yes" : "No"
+
                     };
                 }
             )

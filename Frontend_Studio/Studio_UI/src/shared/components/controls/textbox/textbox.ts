@@ -23,6 +23,7 @@ from '../text-guard';
    TEXT CASE
    auto  : 'title', except technical fields (default)
    title : first letter of every word capital
+   sentence : only the first letter of the text capital
    upper : ALL CAPITAL
    lower : all small
    none  : kept exactly as typed
@@ -31,6 +32,7 @@ from '../text-guard';
 export type TextboxCase =
     | 'auto'
     | 'title'
+    | 'sentence'
     | 'upper'
     | 'lower'
     | 'none';
@@ -259,6 +261,7 @@ export class TextboxComponent
         switch (this.effectiveCase)
         {
             case 'title': return 'words';
+            case 'sentence': return 'sentences';
             case 'upper': return 'characters';
             default:      return 'off';
         }
@@ -421,6 +424,20 @@ export class TextboxComponent
                 // A word starts after a space, - / ( & . , or at the start.
                 return text.replace(
                     /(^|[\s\-\/(&.,])(\p{Ll})/gu,
+                    (_m, before: string, letter: string) =>
+                    {
+                        const upper =
+                            letter.toUpperCase();
+
+                        return before + (upper.length === 1 ? upper : letter);
+                    }
+                );
+
+            case 'sentence':
+                // Only the first letter of the text to capital; the rest
+                // is kept as typed.
+                return text.replace(
+                    /^(\s*)(\p{Ll})/u,
                     (_m, before: string, letter: string) =>
                     {
                         const upper =

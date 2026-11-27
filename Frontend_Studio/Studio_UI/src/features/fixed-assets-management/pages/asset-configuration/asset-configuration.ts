@@ -33,7 +33,7 @@ import { HistoryDrawerComponent } from '../../../../shared/components/utilities/
 import { ToastComponent } from '../../../../shared/components/utilities/toast/toast';
 import { ToastService } from '../../../../shared/components/utilities/toast/toast.service';
 import { ProgressDialogComponent } from '../../../../shared/components/utilities/progress-dialog/progress-dialog';
-import { HrProgressService } from '../../../human-resource-manangement/services/hr-progress.service';
+import { AppProgressService as HrProgressService } from '../../../../shared/components/utilities/progress-dialog/progress-bar.service';
 
 import { FaService } from '../../shared/fa.service';
 

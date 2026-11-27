@@ -177,12 +177,19 @@ public static class VoucherTypes
 
     // Resale & Exchange Shop : a make-ready cost of a used bike
     // (UBC-... : Dr Used Bikes Stock / Cr cash / bank) and the
-    // sale of a used bike (UBS-... : Dr cash / bank + the customer
+    // sale of a used bike (RSMB-... since 2026-11-27, owner : the
+    // invoice number of a resale, in the format of the sales
+    // invoices; it was UBS before : Dr cash / bank + the customer
     // / Cr Used Bike Sales; Dr Cost of Used Bikes Sold / Cr Used
     // Bikes Stock).
     public const string UsedBikeCost = "UBC";
 
-    public const string UsedBikeSale = "UBS";
+    public const string UsedBikeSale = "RSMB";
+
+    // ... and the purchase of used bikes from a customer (RSPI-...,
+    // owner 2026-11-28 : Dr Used Bikes Stock / Cr the customer's
+    // own ledger; a Payment Voucher pays the customer later).
+    public const string UsedBikePurchase = "RSPI";
 
 
 
@@ -235,7 +242,8 @@ public static class VoucherTypes
         EmiClaimAdjustment,
         EmiClaimCollection,
         UsedBikeCost,
-        UsedBikeSale
+        UsedBikeSale,
+        UsedBikePurchase
     };
 
 

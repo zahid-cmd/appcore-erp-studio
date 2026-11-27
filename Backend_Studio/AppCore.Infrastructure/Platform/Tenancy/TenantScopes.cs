@@ -82,9 +82,12 @@ public sealed class TenantScopes
 
                 scope.ServiceProvider.GetRequiredService<TenantContext>().Set(tenant);
 
-                // this company's off modules, for the job's code
-                ModuleSwitch.Set(
-                    new TenantLimits(tenant.MaxCompanies, tenant.MaxBranches, tenant.MaxUsers, tenant.DisabledModules).OffModules);
+                // this company's off and read-only modules, for the
+                // job's code
+                TenantLimits limits =
+                    new(tenant.MaxCompanies, tenant.MaxBranches, tenant.MaxUsers, tenant.DisabledModules, tenant.ReadOnlyModules);
+
+                ModuleSwitch.Set(limits.OffModules, limits.ReadOnlySet);
 
                 await work(scope.ServiceProvider);
             }

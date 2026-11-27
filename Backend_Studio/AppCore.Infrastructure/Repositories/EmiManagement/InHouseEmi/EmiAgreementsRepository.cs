@@ -162,15 +162,16 @@ public static class EmiAgreementWriter
     }
 
     //===========================================================
-    // The invoice follows the agreement (owner 2026-11-26) : all
-    // the money collected on the installments (principal and
-    // interest, not the late penalty) counts as paid on the Sales
-    // Invoice, so its figures stay whole taka and match
-    // "Collected" on the agreement. Due = financed - collected,
-    // never below 0 (what is collected after that is the
-    // interest); Paid goes up by what Due went down. Worked out
-    // again from the agreement every time, so a cancelled
-    // collection puts the due back.
+    // The invoice follows the agreement. Owner 2026-11-27 (it
+    // replaces the rule of 2026-11-26) : only the PRINCIPAL
+    // collected on the installments counts as paid on the Sales
+    // Invoice - the interest and the late penalty are income, they
+    // do not pay off the bike. Due = financed - principal paid,
+    // never below 0; Paid goes up by what Due went down. So the
+    // invoice's Outstanding is what is still owed on the bike, the
+    // same figure a take-back starts from. Worked out again from
+    // the agreement every time, so a cancelled collection puts the
+    // due back.
     //===========================================================
 
     public static async Task SyncInvoiceAsync
@@ -199,7 +200,7 @@ public static class EmiAgreementWriter
         }
 
         decimal due =
-            Math.Max(0m, Round2(agreement.FinancedAmount - agreement.PrincipalPaid - agreement.InterestPaid));
+            Math.Max(0m, Round2(agreement.FinancedAmount - agreement.PrincipalPaid));
 
         if (due == invoice.DueAmount)
         {
@@ -709,6 +710,72 @@ public static class EmiAgreementWriter
     // back (the paper stays open for that).
     // Only a full return : every item of the invoice comes back.
     //===========================================================
+
+    // What is past its due date and not paid on the running
+    // agreement of an invoice, as of a day (owner 2026-11-27 : a
+    // bike taken back - the customer owes these on top of the
+    // principal) : the interest of the overdue instalments and their
+    // late penalty. The interest of the instalments not due yet is
+    // not in it (it is dropped with the agreement).
+    public static async Task<(decimal Interest, decimal Penalty)> OverdueChargesAsync
+    (
+        AppDbContext context,
+        string invoicePageType,
+        long invoiceId,
+        DateOnly asOf
+    )
+    {
+        EmiAgreements? agreement =
+            await context.Set<EmiAgreements>()
+                .AsNoTracking()
+                .FirstOrDefaultAsync(x =>
+                    x.InvoicePageType == invoicePageType
+                    && x.InvoiceId == invoiceId
+                    && x.Status == StatusActive);
+
+        if (agreement == null)
+        {
+            return (0m, 0m);
+        }
+
+        List<EmiAgreementInstalments> rows =
+            await context.Set<EmiAgreementInstalments>()
+                .AsNoTracking()
+                .Where(x => x.EmiAgreementId == agreement.EmiAgreementId)
+                .ToListAsync();
+
+        decimal interest = 0m;
+
+        decimal penalty = 0m;
+
+        foreach (EmiAgreementInstalments row in rows)
+        {
+            if (row.Status == InstalmentPaid
+                || row.Status == InstalmentCancelled
+                || row.Status == InstalmentRescheduled
+                || row.DueDate >= asOf)
+            {
+                continue;
+            }
+
+            decimal balance = Math.Max(0m, row.Amount - row.PrincipalPaid - row.InterestPaid);
+
+            if (balance <= 0m)
+            {
+                continue;
+            }
+
+            interest += Math.Max(0m, row.Interest - row.InterestPaid);
+
+            penalty +=
+                Math.Max(
+                    0m,
+                    Penalty(agreement.PenaltyType, agreement.PenaltyValue, agreement.GraceDays, row.DueDate, asOf, balance)
+                    - row.PenaltyPaid);
+        }
+
+        return (interest, penalty);
+    }
 
     public static async Task ReturnForInvoiceAsync
     (

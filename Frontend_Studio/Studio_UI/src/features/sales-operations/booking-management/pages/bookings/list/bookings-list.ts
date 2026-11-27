@@ -435,8 +435,23 @@ export class BookingsList
     // Full pages (2026-11-22) : '' = the list; 'add' = New Booking;
     // 'edit' = Edit of the booking in the address. The same payment
     // desk and edit form as before, shown as a page (not a pop-up).
-    readonly formMode: '' | 'add' | 'edit' =
-        ((((this.route.snapshot as any).data ?? {})['bookingForm'] as 'add' | 'edit') || '');
+    // 'view' (owner 2026-11-27) = the booking in the address, read
+    // only. Add, Edit and View share one layout
+    readonly formMode: '' | 'add' | 'edit' | 'view' =
+        ((((this.route.snapshot as any).data ?? {})['bookingForm'] as 'add' | 'edit' | 'view') || '');
+
+    get isRecordView(): boolean
+    {
+        return this.formMode === 'view';
+    }
+
+    // The collections of the booking shown on Edit / View
+    get recordCollections(): CollectionRow[]
+    {
+        const id = this.editRow?.BookingId ?? 0;
+
+        return this.collectionRows.filter(x => x.BookingId === id);
+    }
 
     private readonly formId =
         String(this.route.snapshot.paramMap.get('id') ?? '');
@@ -447,7 +462,9 @@ export class BookingsList
             ? `Add ${this.pageTitle}`
             : this.formMode === 'edit'
                 ? `Update ${this.pageTitle}${this.editRow ? ' ' + this.editRow.BookingNo : ''}`
-                : this.pageTitle;
+                : this.formMode === 'view'
+                    ? `View ${this.pageTitle}${this.editRow ? ' ' + this.editRow.BookingNo : ''}`
+                    : this.pageTitle;
     }
 
     get headerSubtitle(): string
@@ -456,7 +473,9 @@ export class BookingsList
             ? 'New booking : the customer, what is booked and the advance'
             : this.formMode === 'edit'
                 ? 'Open booking : what is booked, expected date and notes'
-                : this.pageSubtitle;
+                : this.formMode === 'view'
+                    ? 'The booking, its advance and where it stands (read only)'
+                    : this.pageSubtitle;
     }
 
     // Clear (page header) : New Booking starts again; Edit goes
@@ -483,7 +502,7 @@ export class BookingsList
 
     goToList(): void
     {
-        void this.router.navigate([this.formMode === 'edit' ? '../../list' : '../list'], { relativeTo:this.route });
+        void this.router.navigate([this.formMode === 'add' ? '../list' : '../../list'], { relativeTo:this.route });
     }
 
     // After the page is loaded : the form of the address opens
@@ -501,7 +520,7 @@ export class BookingsList
             return;
         }
 
-        if (this.formMode !== 'edit' || this.editRow)
+        if ((this.formMode !== 'edit' && this.formMode !== 'view') || this.editRow)
         {
             return;
         }
@@ -518,7 +537,8 @@ export class BookingsList
             return;
         }
 
-        if (row.Status !== 'Open')
+        // View : any booking, whatever its state
+        if (this.formMode === 'edit' && row.Status !== 'Open')
         {
             this.toast.warning('Edit Not Allowed', `${row.BookingNo} is ${row.StatusText}. Only an open booking can be edited.`);
 
@@ -1323,8 +1343,19 @@ export class BookingsList
 
     view(row: any): void
     {
-        this.viewRow =
+        const booking =
             this.bookingRows.find(x => x.BookingId === Number(row?.BookingId)) ?? null;
+
+        // the View page : the same layout as Add / Edit, read only
+        // (owner 2026-11-27; the side panel is not used any more)
+        if (booking && !this.formMode)
+        {
+            void this.router.navigate(['../view', booking.PublicId], { relativeTo:this.route });
+
+            return;
+        }
+
+        this.viewRow = booking;
 
         this.cdr.detectChanges();
     }
@@ -2932,6 +2963,15 @@ export class BookingsList
         this.editSalesPerson = row.SalesPersonName;
         this.editRemarks = row.Remarks;
         this.editError = '';
+
+        // the customer card, as on New Booking
+        this.loadCustomerCard(
+            {
+                CustomerId:row.CustomerId,
+                CustomerCode:row.CustomerCode,
+                CustomerName:row.CustomerName,
+                Phone1:row.CustomerPhone
+            } as BookingCustomer);
 
         this.cdr.detectChanges();
     }

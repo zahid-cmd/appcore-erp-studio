@@ -259,7 +259,7 @@
 
                             <div class="sr-card-title">
                                 <i [class]="isMb ? 'fas fa-motorcycle' : 'fas fa-boxes-stacked'"></i>
-                                {{ isView ? (isMb ? 'Bikes returned' : 'Quantities returned') : (isMb ? 'Tick the bikes returned' : 'Quantities returned') }}
+                                {{ isMb ? 'Bike returned' : 'Quantities returned' }}
                             </div>
 
                             <div class="sr-lines appcore-scrollbar">
@@ -306,10 +306,10 @@
 
                                                 }
 
-                                                @else if (entry.line.Blocked)
+                                                @else if (blockOf(entry))
 
                                                 {
-                                                    <div class="sr-sub sr-bad"><i class="fas fa-ban"></i> {{ entry.line.Blocked }}</div>
+                                                    <div class="sr-sub sr-bad"><i class="fas fa-ban"></i> {{ blockOf(entry) }}</div>
                                                 }
                                                 @else if (entry.line.PendingQuantity > 0)
                                                 {
@@ -363,7 +363,7 @@
                                             </div>
                                         }
 
-                                        @if (entry.qty > 0 && (!isView || entry.reason))
+                                        @if (entry.qty > 0 && (isView ? entry.reason : !isMb))
 
                                         {
 
@@ -448,6 +448,55 @@
 
                                 </app-textbox>
 
+                                @if (isMb)
+                                {
+                                    <div class="sr-goes">
+
+                                        <span class="sr-goes-label"><i class="fas fa-warehouse"></i> Bike goes to</span>
+
+                                        <div class="sr-goes-pick">
+
+                                            <label class="sr-goes-opt" [class.sr-goes-on]="isTakeBack" [class.sr-goes-off]="isView">
+
+                                                <input
+
+                                                    type="radio"
+
+                                                    name="srBikeGoesTo"
+
+                                                    [checked]="isTakeBack"
+
+                                                    [disabled]="isView"
+
+                                                    (change)="onToRegular(false)">
+
+                                                <span>Used Bikes Stock</span>
+
+                                            </label>
+
+                                            <label class="sr-goes-opt" [class.sr-goes-on]="!isTakeBack" [class.sr-goes-off]="isView || !!regularLock" [title]="regularLock">
+
+                                                <input
+
+                                                    type="radio"
+
+                                                    name="srBikeGoesTo"
+
+                                                    [checked]="!isTakeBack"
+
+                                                    [disabled]="isView || !!regularLock"
+
+                                                    (change)="onToRegular(true)">
+
+                                                <span>Regular Stock</span>
+
+                                            </label>
+
+                                        </div>
+
+                                    </div>
+                                }
+
                                 @if (isTakeBack)
                                 {
                                     <app-textbox
@@ -470,16 +519,66 @@
 
                                     </app-textbox>
 
-                                    <div class="sr-takeback-note">
+                                    @if (!isView && resaleBranches.length > 1)
+                                    {
+                                        <app-dropdown
+                                            label="Resale Branch"
+                                            placeholder="Where the used bike goes"
+                                            [required]="true"
+                                            [items]="resaleBranches"
+                                            labelField="BranchName"
+                                            valueField="BranchId"
+                                            [value]="resaleBranchId || null"
+                                            (valueChange)="onResaleBranch($event)">
+                                        </app-dropdown>
+                                    }
 
+                                    <div class="sr-takeback-note" [class.sr-takeback-bad]="!isView && resaleBranches.length === 0">
                                         <i class="fas fa-motorcycle"></i>
+                                        @if (!isView && resaleBranches.length === 0)
+                                        {
+                                            No branch runs Resale &amp; Exchange (Business Configuration) : set one up before taking the bike back.
+                                        }
+                                        @else
+                                        {
+                                            Goes to Used Bikes stock{{ resaleBranchName ? ' of ' + resaleBranchName : '' }} at this value. Registration money is not part of the return.
+                                        }
 
-                                        Registered in the name of the company : the bike goes to the Used Bikes stock at this value, not to the regular stock. The sale stays a sale.
+
+                                        @if (showSettlement && invoice && (invoice.TakeBackInterest + invoice.TakeBackPenalty) > 0)
+                                        {
+                                            <br>Still owed includes interest Tk {{ money(invoice.TakeBackInterest) }} + penalty Tk {{ money(invoice.TakeBackPenalty) }}.
+
+                                        }
+
+                                        @if (regularLock && !isView)
+                                        {
+                                            <br>Regular Stock closed : {{ regularLock }}
+
+                                        }
 
                                     </div>
                                 }
                                 @else
                                 {
+                                    <app-textbox
+
+                                        label="Value Now (Tk)"
+
+                                        placeholder="What the goods are worth now : the deduction follows"
+
+                                        textCase="none"
+
+                                        [maxLength]="15"
+
+                                        [readonly]="isView"
+
+                                        [value]="returnValueText"
+
+                                        (valueChange)="onReturnValue($event)">
+
+                                    </app-textbox>
+
                                     <app-textbox
 
                                         label="Deduction (Tk)"
@@ -582,6 +681,21 @@
 
                                     <div class="sr-rows-total"><span>Invoice Total</span><b>{{ money(invoice.InvoiceTotal) }}</b></div>
                                     <div><span>Paid so far</span><b>{{ money(invoice.PaidAmount) }}</b></div>
+
+                                    @if (invoice.BookingAdvance > 0)
+                                    {
+                                        <div class="sr-rows-part"><span>Booking advance</span><b>{{ money(invoice.BookingAdvance) }}</b></div>
+                                    }
+
+                                    @if (invoice.BookingAdvance > 0 || invoice.PaidOnEmi > 0)
+                                    {
+                                        <div class="sr-rows-part"><span>Paid on the invoice</span><b>{{ money(invoice.PaidOnInvoice) }}</b></div>
+                                    }
+
+                                    @if (invoice.PaidOnEmi > 0)
+                                    {
+                                        <div class="sr-rows-part"><span>EMI principal paid</span><b>{{ money(invoice.PaidOnEmi) }}</b></div>
+                                    }
                                     <div class="sr-rows-due"><span>Outstanding balance</span><b>{{ money(invoice.DueAmount) }}</b></div>
                                 </div>
 
@@ -605,6 +719,8 @@
                                         <div><span>Financed</span><b>{{ money(invoice.FinancedAmount) }} · {{ invoice.EmiMonths }} x {{ money(invoice.InstalmentAmount) }}</b></div>
                                         <div><span>Installments</span><b>{{ invoice.InstalmentsPaid }} paid · {{ invoice.InstalmentsLeft }} left</b></div>
                                         <div><span>Collected on EMI</span><b>{{ money(invoice.EmiCollected) }}</b></div>
+                                        <div><span>Principal paid</span><b>{{ money(invoice.EmiPrincipalPaid) }}</b></div>
+                                        <div><span>Interest{{ invoice.EmiPenaltyPaid > 0 ? ' / penalty' : '' }} paid</span><b>{{ money(invoice.EmiInterestPaid) }}{{ invoice.EmiPenaltyPaid > 0 ? ' / ' + money(invoice.EmiPenaltyPaid) : '' }}</b></div>
                                         <div class="sr-rows-due"><span>Still to pay on EMI</span><b>{{ money(invoice.EmiBalance) }}</b></div>
                                     }
                                 </div>
@@ -617,25 +733,34 @@
 
                             <div class="sr-tiles">
 
-                                <div class="sr-tile"><span>Units returned</span><b>{{ qtyText(totalQty) }}</b></div>
-
-                                @if (isTakeBack)
+                                @if (showSettlement)
                                 {
+                                    <!-- The settlement, step by step (owner 2026-11-27) :
+                                         paid - registration - interest and penalty due
+                                         = counted on the bike; price - counted = still owed -->
+
+                                    <div class="sr-tile"><span>Paid so far</span><b>{{ money(invoice.PaidAmount) }}</b></div>
+
+                                    <div class="sr-tile sr-tile-less"><span>Less registration</span><b>{{ invoice.RegistrationAmount > 0 ? money(-invoice.RegistrationAmount) : '0.00' }}</b></div>
+
+                                    <div class="sr-tile sr-tile-less"><span>Less interest/penalty</span><b>{{ (invoice.TakeBackInterest + invoice.TakeBackPenalty) > 0 ? money(-(invoice.TakeBackInterest + invoice.TakeBackPenalty)) : '0.00' }}</b></div>
+
+                                    <div class="sr-tile"><span>Counted on the bike</span><b>{{ money(countedOnBike) }}</b></div>
+
+                                    <div class="sr-tile"><span>Still owed on bike</span><b>{{ money(owedOnBike) }}</b></div>
+                                }
+                                @else if (isTakeBack)
+                                {
+                                    <div class="sr-tile"><span>Units returned</span><b>{{ qtyText(totalQty) }}</b></div>
+
                                     <div class="sr-tile"><span>Price on the invoice</span><b>{{ money(itemsCredit) }}</b></div>
 
-                                    @if (!isView)
-                                    {
-                                        <div class="sr-tile"><span>Customer still owes</span><b>{{ money(takeBackDue) }}</b></div>
-
-                                        <div class="sr-tile" [class.sr-tile-less]="takeBackLeft > 0"><span>He owes after the return</span><b>{{ money(takeBackLeft) }}</b></div>
-                                    }
-                                    @else
-                                    {
-                                        <div class="sr-tile"><span>Bike goes to</span><b>Used Bikes</b></div>
-                                    }
+                                    <div class="sr-tile"><span>Bike goes to</span><b>Used Bikes</b></div>
                                 }
                                 @else
                                 {
+                                    <div class="sr-tile"><span>Units returned</span><b>{{ qtyText(totalQty) }}</b></div>
+
                                     <div class="sr-tile"><span>Goods (net of discounts)</span><b>{{ money(itemsCredit) }}</b></div>
 
                                     @if (isMb)
@@ -646,7 +771,28 @@
                                     <div class="sr-tile" [class.sr-tile-less]="deduction > 0"><span>Less deduction</span><b>{{ deduction > 0 ? money(-deduction) : '0.00' }}</b></div>
                                 }
 
-                                <div class="sr-tile sr-tile-grand"><span>Credit to the customer</span><b>Tk {{ money(netCredit) }}</b></div>
+                                @if (showSettlement)
+                                {
+                                    <!-- After the take-back (owner 2026-11-27) : the
+                                         value against what he owes -->
+
+                                    @if (takeBackOver > 0)
+                                    {
+                                        <div class="sr-tile sr-tile-grand sr-tile-pay"><span>Company pays back</span><b>Tk {{ money(takeBackOver) }}</b></div>
+                                    }
+                                    @else if (takeBackLeft > 0)
+                                    {
+                                        <div class="sr-tile sr-tile-grand sr-tile-pay"><span>Customer still owes</span><b>Tk {{ money(takeBackLeft) }}</b></div>
+                                    }
+                                    @else
+                                    {
+                                        <div class="sr-tile sr-tile-grand"><span>Settled</span><b>Tk 0.00</b></div>
+                                    }
+                                }
+                                @else
+                                {
+                                    <div class="sr-tile sr-tile-grand"><span>Credit to the customer</span><b>Tk {{ money(netCredit) }}</b></div>
+                                }
 
                             </div>
 

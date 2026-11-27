@@ -3,6 +3,8 @@
 //
 // Motor Bikes, Spare Parts and Accessories are stock types (they
 // match Product Category → Category Type). Services has no stock.
+// Resale & Exchange is the used bikes line (owner 2026-11-27) : its
+// stock is the Used Bikes stock, not a product category.
 //===============================================================
 
 export const BUSINESS_LINES:
@@ -11,7 +13,8 @@ export const BUSINESS_LINES:
     'Motor Bikes',
     'Spare Parts',
     'Accessories',
-    'Services'
+    'Services',
+    'Resale & Exchange'
 ];
 
 
@@ -21,7 +24,8 @@ export const BUSINESS_LINE_ICONS:
     'Motor Bikes':'fas fa-motorcycle',
     'Spare Parts':'fas fa-gears',
     'Accessories':'fas fa-puzzle-piece',
-    'Services':'fas fa-screwdriver-wrench'
+    'Services':'fas fa-screwdriver-wrench',
+    'Resale & Exchange':'fas fa-right-left'
 };
 
 

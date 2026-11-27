@@ -1664,6 +1664,38 @@ public class AppDbContext
     set;
     } = null!;
 
+    // ... and the Payment Desk rows of a used bike sale
+    // (MANUAL : UsedBikeSales_Payments.sql; NO Code Sync)
+    public DbSet<AppCore.Domain.Entities.ResaleExchangeShop.UsedBikeSalePayments>
+    UsedBikeSalePaymentRows
+    {
+    get;
+    set;
+    } = null!;
+
+    // Purchase - Used Bikes : the purchase and its bikes
+    // (MANUAL : UsedBikePurchases_Engine.sql; NO Code Sync)
+    public DbSet<AppCore.Domain.Entities.ResaleExchangeShop.UsedBikePurchases>
+    UsedBikePurchaseRows
+    {
+    get;
+    set;
+    } = null!;
+
+    public DbSet<AppCore.Domain.Entities.ResaleExchangeShop.UsedBikePurchaseLines>
+    UsedBikePurchaseLineRows
+    {
+    get;
+    set;
+    } = null!;
+
+    public DbSet<AppCore.Domain.Entities.ResaleExchangeShop.UsedBikePurchaseExchanges>
+    UsedBikePurchaseExchangeRows
+    {
+    get;
+    set;
+    } = null!;
+
 
     // Spare Part ↔ Warehouse / Rack / Shelf (one row per warehouse)
     public DbSet<AppCore.Domain.Entities.Settings.ProductSettings.SparePartLocations>

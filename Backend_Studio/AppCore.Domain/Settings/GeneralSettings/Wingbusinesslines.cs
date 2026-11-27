@@ -13,6 +13,7 @@ namespace AppCore.Domain.Entities.Settings.GeneralSettings;
 //   Sales Center   → Motor Bikes
 //   Service Center → Spare Parts, Services
 //   Accessory Shop → Accessories
+//   Resale & Exchange Shop → Resale & Exchange
 // Set on the Business Configuration page (Wing Core Business).
 // Rows are replaced on every save.
 //===============================================================
@@ -23,7 +24,7 @@ public class WingBusinessLines
 
     public long WingId { get; set; }
 
-    // Motor Bikes / Spare Parts / Accessories / Services
+    // Motor Bikes / Spare Parts / Accessories / Services / Resale & Exchange
     public string BusinessLine { get; set; } = string.Empty;
 
 

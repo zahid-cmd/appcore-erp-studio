@@ -47,7 +47,10 @@ BEGIN
                ) AS v(purpose, like_class, statement_type, class_name, group_name, ledger_name)
     LOOP
         IF NOT EXISTS (SELECT 1 FROM public."PostingSetups" WHERE "PurposeCode" = r.purpose) THEN
-            RAISE EXCEPTION 'Posting Setup purpose % not found : run UsedBikes_Engine.sql and UsedBikeSales_Engine.sql first - nothing changed.', r.purpose;
+            -- a company without the Resale & Exchange Shop has only
+            -- USED-BIKES-STOCK (UsedBikes_Engine.sql) : the rest is skipped
+            RAISE NOTICE 'Posting Setup purpose % not found (its engine script was not run) : skipped.', r.purpose;
+            CONTINUE;
         END IF;
 
         IF EXISTS (SELECT 1 FROM public."PostingSetups" WHERE "PurposeCode" = r.purpose AND COALESCE("LedgerCode", '') <> '') THEN

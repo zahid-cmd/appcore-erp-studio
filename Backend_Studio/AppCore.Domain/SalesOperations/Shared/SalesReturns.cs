@@ -73,6 +73,13 @@ public class SalesReturns
 
     public string DeductionReason { get; set; } = string.Empty;
 
+    // The invoice figures (paid, EMI, dues) as they stood when the
+    // return was posted, as JSON (owner 2026-11-27;
+    // SalesReturns_InvoiceSnapshot.sql) : the view of a posted
+    // return shows the page as it was, not the figures after the
+    // agreement was cancelled. '' = none (posted before this)
+    public string InvoiceSnapshot { get; set; } = string.Empty;
+
     // Take-back (owner 2026-11-26; UsedBikes_Engine.sql) : a
     // registered In-House EMI bike is taken back at a typed value.
     // The customer is credited TakeBackValue (ReturnTotal is that
@@ -81,6 +88,16 @@ public class SalesReturns
     public bool IsTakeBack { get; set; }
 
     public decimal TakeBackValue { get; set; }
+
+    // Take-back (owner 2026-11-27; SalesReturn_ResaleBranch.sql) :
+    // the bike never goes to the brand showroom's stock - it lands
+    // in the Used Bikes stock of this branch, one that runs the
+    // Resale & Exchange business line. 0 / '' = not a take-back
+    // (or posted before this : the bike stayed in the invoice's
+    // branch)
+    public long ResaleBranchId { get; set; }
+
+    public string ResaleBranchName { get; set; } = string.Empty;
 
     public decimal TotalVatInside { get; set; }
 
