@@ -3630,7 +3630,7 @@
                     }
                     @else
                     {
-                        @for (x of exchangeList; track x.UsedBikePurchaseId)
+                        @for (x of exchangeListShown; track x.UsedBikePurchaseId)
                         {
                             <button
 
@@ -3676,11 +3676,11 @@
                             </button>
                         }
 
-                        @if (exchangeList.length === 0)
+                        @if (exchangeListShown.length === 0)
                         {
                             <div class="si-book-empty">
                                 <i class="fas fa-circle-info"></i>
-                                No posted purchase from this customer has value left for exchange. Buy the old bike first : Resale &amp; Exchange &gt; Purchase - Used Bikes, then Post it.
+                                {{ exchangeList.length > 0 ? 'No purchase bought on or before the invoice date (' + bookingDateText(invoiceDate) + ').' : 'No posted purchase from this customer has value left for exchange. Buy the old bike first : Resale & Exchange > Purchase - Used Bikes, then Post it.' }}
                             </div>
                         }
                     }

@@ -2863,6 +2863,8 @@ implements OnInit, OnDestroy
 
         this.bookingsFollowDate();
 
+        this.exchangeFollowsDate();
+
         // Number preview, VAT applicability and membership follow
 
         // the date
@@ -13575,10 +13577,61 @@ implements OnInit, OnDestroy
     ):
         boolean
     {
-        const day =
+        const bought =
+            String(choice?.PurchaseDate || '').slice(0, 10);
+
+        const sold =
             String(this.invoiceDate || '').slice(0, 10);
 
-        return !!day && !!choice.PurchaseDate && choice.PurchaseDate > day;
+        return /^\d{4}-\d{2}-\d{2}$/.test(bought)
+            && /^\d{4}-\d{2}-\d{2}$/.test(sold)
+            && bought > sold;
+    }
+
+    // The pop-up lists only the purchases the invoice date allows
+    // (like the bookings : the locked ones were confusing)
+    get exchangeListShown():
+        ExchangeChoice[]
+    {
+        return this.exchangeList.filter(x => !this.exchangeTooNew(x));
+    }
+
+    // The invoice date moved : a purchase bought after it leaves
+    // the invoice, the selection in the pop-up follows
+    private exchangeFollowsDate():
+        void
+    {
+        if (this.isReadonly)
+        {
+            return;
+        }
+
+        if
+        (
+            this.exchangePick
+            &&
+            this.exchangeTooNew(this.exchangePick)
+        )
+        {
+            const name =
+                this.exchangePick.PurchaseNo;
+
+            this.clearExchange(true);
+
+            this.actionError =
+                `Exchange ${name} was bought after the invoice date : it was removed from this invoice. Pick it again after correcting the date.`;
+        }
+
+        if
+        (
+            this.exchangeTicked
+            &&
+            this.exchangeList.some(x => x.UsedBikePurchaseId === this.exchangeTicked && this.exchangeTooNew(x))
+        )
+        {
+            this.exchangeTicked =
+                null;
+        }
     }
 
     // A row clicked : selected only (OK takes it)
