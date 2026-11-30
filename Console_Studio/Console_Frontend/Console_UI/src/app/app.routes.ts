@@ -32,6 +32,7 @@ export const routes: Routes =
             { path: 'requests', loadComponent: () => import('../pages/requests/requests').then(m => m.RequestsPage) },
             { path: 'onboarding', loadComponent: () => import('../pages/onboarding/onboarding-guide').then(m => m.OnboardingGuidePage) },
             { path: 'settings/website', loadComponent: () => import('../pages/settings/website-settings').then(m => m.WebsiteSettingsPage) },
+            { path: 'settings/packages', loadComponent: () => import('../pages/settings/packages').then(m => m.PackagesPage) },
             { path: 'deployments', loadComponent: () => import('../pages/deployments/deployments').then(m => m.DeploymentsPage) }
         ]
     },

@@ -30,7 +30,7 @@ Routes =
 
         data:
         {
-            breadcrumb:'Promotional Offers - Service Center'
+            breadcrumb:'Promotional Offers - Service'
         },
 
         loadComponent:() =>

@@ -40,7 +40,7 @@ Routes =
 
         data:
         {
-            breadcrumb:'Sales Invoices - SP'
+            breadcrumb:'Sales Invoices - Spare Parts'
         },
 
         loadComponent:() =>
@@ -63,7 +63,7 @@ Routes =
 
         data:
         {
-            breadcrumb:'Add Sales Invoices - SP'
+            breadcrumb:'Add Sales Invoices - Spare Parts'
         },
 
         loadComponent:() =>
@@ -86,7 +86,7 @@ Routes =
 
         data:
         {
-            breadcrumb:'Edit Sales Invoices - SP'
+            breadcrumb:'Edit Sales Invoices - Spare Parts'
         },
 
         loadComponent:() =>
@@ -109,7 +109,7 @@ Routes =
 
         data:
         {
-            breadcrumb:'View Sales Invoices - SP'
+            breadcrumb:'View Sales Invoices - Spare Parts'
         },
 
         loadComponent:() =>

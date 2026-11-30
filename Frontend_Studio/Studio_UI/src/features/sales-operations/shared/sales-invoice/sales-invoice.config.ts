@@ -216,9 +216,9 @@ export const SI_SP_PAGE:
     SalesInvoicePageConfig =
 {
     pageType:'SP',
-    title:'Sales Invoices - SP',
+    title:'Sales Invoices - Spare Parts',
     fullTitle:'Sales Invoice - Spare Parts & Lubricants',
-    docTitle:'Sales Invoice - SP',
+    docTitle:'Sales Invoice - Spare Parts',
     listTitle:'Sales Invoices - Spare Parts & Lubricants',
     prefix:'SISP',
     apiPath:'sales-operations/spare-parts-lubricant-sales/sales-invoices-sp',
@@ -263,9 +263,9 @@ export const SI_AC_PAGE:
     SalesInvoicePageConfig =
 {
     pageType:'AC',
-    title:'Sales Invoices - AC',
+    title:'Sales Invoices - Accessories',
     fullTitle:'Sales Invoice - Accessories',
-    docTitle:'Sales Invoice - AC',
+    docTitle:'Sales Invoice - Accessories',
     listTitle:'Sales Invoices - Accessories',
     prefix:'SIAC',
     apiPath:'sales-operations/accessories-sales/sales-invoices-ac',
@@ -312,9 +312,9 @@ export const SI_MB_PAGE:
     SalesInvoicePageConfig =
 {
     pageType:'MB',
-    title:'Sales Invoices - MB',
+    title:'Sales Invoices - Motor Bikes',
     fullTitle:'Sales Invoice - Motor Bikes',
-    docTitle:'Sales Invoice - MB',
+    docTitle:'Sales Invoice - Motor Bikes',
     listTitle:'Sales Invoices - Motor Bikes',
     prefix:'SIMB',
     apiPath:'sales-operations/motor-bike-sales/sales-invoices-mb',
@@ -387,9 +387,9 @@ export const SQ_SP_PAGE:
     quotationPage(
         SI_SP_PAGE,
         {
-            title:'Sales Quotations - SP',
+            title:'Sales Quotations - Spare Parts',
             fullTitle:'Sales Quotation - Spare Parts & Lubricants',
-            docTitle:'Sales Quotation - SP',
+            docTitle:'Sales Quotation - Spare Parts',
             listTitle:'Sales Quotations - Spare Parts & Lubricants',
             prefix:'SQSP'
         });
@@ -399,9 +399,9 @@ export const SQ_AC_PAGE:
     quotationPage(
         SI_AC_PAGE,
         {
-            title:'Sales Quotations - AC',
+            title:'Sales Quotations - Accessories',
             fullTitle:'Sales Quotation - Accessories',
-            docTitle:'Sales Quotation - AC',
+            docTitle:'Sales Quotation - Accessories',
             listTitle:'Sales Quotations - Accessories',
             prefix:'SQAC'
         });
@@ -411,9 +411,9 @@ export const SQ_MB_PAGE:
     quotationPage(
         SI_MB_PAGE,
         {
-            title:'Sales Quotations - MB',
+            title:'Sales Quotations - Motor Bikes',
             fullTitle:'Sales Quotation - Motor Bikes',
-            docTitle:'Sales Quotation - MB',
+            docTitle:'Sales Quotation - Motor Bikes',
             listTitle:'Sales Quotations - Motor Bikes',
             prefix:'SQMB'
         });

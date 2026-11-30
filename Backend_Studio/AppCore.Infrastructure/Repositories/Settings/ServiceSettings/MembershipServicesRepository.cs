@@ -22,6 +22,9 @@ using ServiceCategoryEntity =
 using ServiceSubCategoryEntity =
     AppCore.Domain.Entities.Settings.ServiceSettings.ServiceSubCategory;
 
+using JobCardServiceEntity =
+    AppCore.Domain.Entities.ServiceOperations.JobCardServices;
+
 using AppCore.Infrastructure.Configurations.MembershipManagement.MembershipSetup;
 using AppCore.Infrastructure.Persistence;
 using AppCore.Domain.Common;
@@ -35,15 +38,18 @@ namespace AppCore.Infrastructure.Configurations.Settings.ServiceSettings;
 
 
 //===============================================================
-// Membership Services Repository (configure-only)
+// Membership Services Repository
 //
-// One complimentary service row per membership card. Rows are
-// CREATED by Membership Cards (with their Income Ledger under
-// SUB-007-005-001 and Expense Ledger under SUB-004-002-001, each
-// "<Sub Group Name> - <Card Name>") and are renamed, deleted and
-// restored with the card (shared logic : MembershipCardAccounts).
+// One complimentary service (labour) per membership card.
+// Since 2026-11-30 (owner) a card stands on its own and its service
+// is ADDED here : pick a card without one; the row gets its Income
+// Ledger under the Membership Services sub category's income sub
+// group and its Expense Ledger under SUB-004-002-001, each
+// "<Sub Group Name> - <Card Name>". Renamed and (de)activated with
+// the card; deleted with the card, or here while no job card has
+// used it (shared logic : MembershipCardAccounts).
 //
-// This page only sets :
+// This page sets :
 //   Service Value  > 0 ; a row without one is Pending and is not
 //                  invoiceable, with one it is Ready
 //   Status         cannot be active while its card, sub category
@@ -63,7 +69,7 @@ public class MembershipServicesRepository :
     //===========================================================
 
     private const decimal MaxAmount =
-        99999999.99m;
+        99999999m;
 
 
     //===========================================================
@@ -404,6 +410,11 @@ public class MembershipServicesRepository :
                         ??
                         0,
 
+                    CardDesign =
+                        card?.CardDesign
+                        ??
+                        "Gold",
+
                     MembershipType =
                         row.MembershipType,
 
@@ -515,6 +526,9 @@ public class MembershipServicesRepository :
                                     CardRank =
                                         x.CardRank,
 
+                                    CardDesign =
+                                        x.CardDesign,
+
                                     IsActive =
                                         x.IsActive
                                 }
@@ -572,6 +586,90 @@ public class MembershipServicesRepository :
                 MembershipCardAccounts.ServiceExpenseSubGroupCode)
             ??
             string.Empty;
+
+        //=======================================================
+        // Add : cards without a live service, and where it goes
+        //=======================================================
+
+        List<long> served =
+            await _context
+                .Set<MembershipServiceEntity>()
+                .AsNoTracking()
+                .Where
+                (
+                    x =>
+                        !x.IsDeleted
+                        &&
+                        x.MembershipCardId != null
+                )
+                .Select
+                (
+                    x =>
+                        x.MembershipCardId!.Value
+                )
+                .ToListAsync();
+
+        result.AvailableCards =
+            result.Cards
+                .Where
+                (
+                    x =>
+                        !served.Contains(x.MembershipCardId)
+                )
+                .ToList();
+
+        try
+        {
+            ServiceSubCategoryEntity subCategory =
+                await MembershipCardAccounts.ResolveServiceSubCategoryAsync(
+                    _context,
+                    true);
+
+            result.NextSubCategoryId =
+                subCategory.ServiceSubCategoryId;
+
+            result.NextSubCategoryCode =
+                subCategory.SubCategoryCode;
+
+            result.NextSubCategoryName =
+                subCategory.SubCategoryName;
+
+            result.NextServiceCode =
+                await MembershipCardAccounts.NextServiceCodeAsync(
+                    _context,
+                    subCategory);
+
+            result.IncomeSubGroupCode =
+                subCategory.IncomeSubGroupCode;
+
+            result.IncomeSubGroupName =
+                (await MembershipCardAccounts.SubGroupNamesAsync(
+                    _context,
+                    new[] { subCategory.IncomeSubGroupCode }))
+                .GetValueOrDefault(subCategory.IncomeSubGroupCode)
+                ??
+                subCategory.IncomeSubGroupName;
+
+            await MembershipCardAccounts.ResolveParentAsync(
+                _context,
+                subCategory.IncomeSubGroupCode,
+                "Membership Services income",
+                true);
+
+            await MembershipCardAccounts.ResolveParentAsync(
+                _context,
+                MembershipCardAccounts.ServiceExpenseSubGroupCode,
+                "Membership Service Charges",
+                true);
+        }
+        catch
+        (
+            InvalidOperationException ex
+        )
+        {
+            result.SetupMessage =
+                ex.Message;
+        }
 
         return result;
     }
@@ -662,20 +760,8 @@ public class MembershipServicesRepository :
                 );
 
         decimal value =
-            Math.Round(
-                dto.ServiceValue,
-                2);
-
-        if
-        (
-            value <= 0
-            ||
-            value > MaxAmount
-        )
-        {
-            throw new InvalidOperationException(
-                $"Service Value must be more than 0 and not more than {MaxAmount:N2}.");
-        }
+            CheckedValue(
+                dto.ServiceValue);
 
         if
         (
@@ -764,6 +850,349 @@ public class MembershipServicesRepository :
             row,
             "Update",
             "Configured",
+            userId);
+
+        await _context.SaveChangesAsync();
+
+        await transaction.CommitAsync();
+    }
+
+
+    //===========================================================
+    // Service Value : whole taka, more than 0 (owner rule)
+    //===========================================================
+
+    private static decimal CheckedValue
+    (
+        decimal value
+    )
+    {
+        if
+        (
+            value <= 0
+            ||
+            value > MaxAmount
+        )
+        {
+            throw new InvalidOperationException(
+                $"Service Value must be more than 0 and not more than {MaxAmount:N0}.");
+        }
+
+        if
+        (
+            value !=
+            Math.Floor(value)
+        )
+        {
+            throw new InvalidOperationException(
+                "Service Value must be in whole taka (no paisa).");
+        }
+
+        return value;
+    }
+
+
+    private static string CheckedLedgerName
+    (
+        string? subGroupName,
+        string cardName
+    )
+    {
+        string name =
+            MembershipCardAccounts.LedgerName(
+                subGroupName,
+                cardName);
+
+        if
+        (
+            name.Length >
+            MembershipCardAccounts.MaxLedgerNameLength
+        )
+        {
+            throw new InvalidOperationException(
+                $"Ledger name '{name}' would be longer than {MembershipCardAccounts.MaxLedgerNameLength} characters. Use a shorter Card Name.");
+        }
+
+        return name;
+    }
+
+
+    //===========================================================
+    // Create (2026-11-30) : the card's complimentary service and
+    // its two ledgers. Codes and names are always built here.
+    //===========================================================
+
+    public async Task<long>
+        CreateAsync
+        (
+            CreateMembershipServicesDto dto,
+            long userId
+        )
+    {
+        MembershipCardEntity card =
+            await _context
+                .Set<MembershipCardEntity>()
+                .AsNoTracking()
+                .FirstOrDefaultAsync
+                (
+                    x =>
+                        x.MembershipCardId ==
+                        dto.MembershipCardId
+                        &&
+                        !x.IsDeleted
+                )
+            ??
+            throw new InvalidOperationException(
+                "Membership Card is required.");
+
+        MembershipServiceEntity? existing =
+            await _context
+                .Set<MembershipServiceEntity>()
+                .AsNoTracking()
+                .FirstOrDefaultAsync
+                (
+                    x =>
+                        x.MembershipCardId ==
+                        card.MembershipCardId
+                        &&
+                        !x.IsDeleted
+                );
+
+        if
+        (
+            existing != null
+        )
+        {
+            throw new InvalidOperationException(
+                $"Membership Card '{card.CardName}' already has its service ({existing.ServiceCode}). A card has one service.");
+        }
+
+        decimal value =
+            CheckedValue(
+                dto.ServiceValue);
+
+        if
+        (
+            dto.IsActive
+            &&
+            !card.IsActive
+        )
+        {
+            throw new InvalidOperationException(
+                $"Membership Card '{card.CardName}' is inactive. Activate the card first, or save the service as inactive.");
+        }
+
+        ServiceSubCategoryEntity subCategory =
+            await MembershipCardAccounts.ResolveServiceSubCategoryAsync(
+                _context,
+                true);
+
+        MembershipLedgerParent incomeParent =
+            await MembershipCardAccounts.ResolveParentAsync(
+                _context,
+                subCategory.IncomeSubGroupCode,
+                "Membership Services income",
+                true);
+
+        MembershipLedgerParent expenseParent =
+            await MembershipCardAccounts.ResolveParentAsync(
+                _context,
+                MembershipCardAccounts.ServiceExpenseSubGroupCode,
+                "Membership Service Charges",
+                true);
+
+        string serviceName =
+            MembershipCardAccounts.Clean(
+                subCategory.SubCategoryName);
+
+        await using var transaction =
+            await _context.Database.BeginTransactionAsync();
+
+        MembershipServiceEntity row =
+            new MembershipServiceEntity
+            {
+                ServiceCode =
+                    await MembershipCardAccounts.NextServiceCodeAsync(
+                        _context,
+                        subCategory),
+
+                ServiceSubCategoryId =
+                    subCategory.ServiceSubCategoryId,
+
+                MembershipCardId =
+                    card.MembershipCardId,
+
+                MembershipType =
+                    card.CardName,
+
+                ServiceName =
+                    serviceName,
+
+                DisplayName =
+                    $"{serviceName} - {card.CardName}",
+
+                ServiceValue =
+                    value,
+
+                IncomeLedgerCode =
+                    await MembershipCardAccounts.NextLedgerCodeAsync(
+                        _context,
+                        incomeParent),
+
+                IncomeLedgerName =
+                    CheckedLedgerName(
+                        incomeParent.SubGroup.SubGroupName,
+                        card.CardName),
+
+                ExpenseLedgerCode =
+                    await MembershipCardAccounts.NextLedgerCodeAsync(
+                        _context,
+                        expenseParent),
+
+                ExpenseLedgerName =
+                    CheckedLedgerName(
+                        expenseParent.SubGroup.SubGroupName,
+                        card.CardName),
+
+                Remarks =
+                    dto.Remarks?.Trim()
+                    ??
+                    string.Empty,
+
+                IsActive =
+                    dto.IsActive,
+
+                IsDeleted =
+                    false,
+
+                CreatedBy =
+                    userId,
+
+                CreatedDate =
+                    DateTime.UtcNow
+            };
+
+        _context
+            .Set<MembershipServiceEntity>()
+            .Add(row);
+
+        await _context.SaveChangesAsync();
+
+        await MembershipCardAccounts.SyncLedgerAsync(
+            _context,
+            row.IncomeLedgerCode,
+            row.IncomeLedgerName,
+            row.IsActive,
+            $"System generated from Membership Cards {card.CardCode} / Membership Services {row.ServiceCode} (billed service value).",
+            incomeParent,
+            userId);
+
+        await MembershipCardAccounts.SyncLedgerAsync(
+            _context,
+            row.ExpenseLedgerCode,
+            row.ExpenseLedgerName,
+            row.IsActive,
+            $"System generated from Membership Cards {card.CardCode} / Membership Services {row.ServiceCode} (complimentary discount).",
+            expenseParent,
+            userId);
+
+        await _context.SaveChangesAsync();
+
+        AddHistory(
+            row,
+            "Create",
+            "Created",
+            userId);
+
+        await _context.SaveChangesAsync();
+
+        await transaction.CommitAsync();
+
+        return row.MembershipServiceId;
+    }
+
+
+    //===========================================================
+    // Delete (2026-11-30) : the service and its two ledgers, only
+    // while no job card has used it (409 otherwise)
+    //===========================================================
+
+    public async Task
+        DeleteAsync
+        (
+            long id,
+            long userId
+        )
+    {
+        MembershipServiceEntity row =
+            await _context
+                .Set<MembershipServiceEntity>()
+                .FirstOrDefaultAsync
+                (
+                    x =>
+                        x.MembershipServiceId ==
+                        id
+                        &&
+                        !x.IsDeleted
+                )
+            ??
+            throw new KeyNotFoundException(
+                "Membership Service not found.");
+
+        int used =
+            await _context
+                .Set<JobCardServiceEntity>()
+                .AsNoTracking()
+                .CountAsync
+                (
+                    x =>
+                        x.ItemKind ==
+                        "Membership"
+                        &&
+                        x.ItemId ==
+                        row.MembershipServiceId
+                );
+
+        if
+        (
+            used > 0
+        )
+        {
+            throw new InvalidOperationException(
+                $"Membership Service '{row.DisplayName}' is on {used} job card line(s) and cannot be deleted. Make it inactive instead.");
+        }
+
+        DateTime now =
+            DateTime.UtcNow;
+
+        row.IsDeleted =
+            true;
+
+        row.DeletedBy =
+            userId;
+
+        row.DeletedDate =
+            now;
+
+        await using var transaction =
+            await _context.Database.BeginTransactionAsync();
+
+        await MembershipCardAccounts.SetLedgersDeletedAsync(
+            _context,
+            new[]
+            {
+                row.IncomeLedgerCode,
+                row.ExpenseLedgerCode
+            },
+            true,
+            userId);
+
+        await _context.SaveChangesAsync();
+
+        AddHistory(
+            row,
+            "Delete",
+            "Deleted",
             userId);
 
         await _context.SaveChangesAsync();

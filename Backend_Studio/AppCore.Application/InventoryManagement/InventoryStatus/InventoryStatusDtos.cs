@@ -223,6 +223,11 @@ public class InventoryStockBatchDto
     public decimal Value { get; set; }
 
     public int AgeDays { get; set; }
+
+    // On hand but its price (MRP) is not set yet : a sale skips it
+    // (spare parts / accessories; a motor bike is priced by its
+    // price card, never marked here)
+    public bool NotPriced { get; set; }
 }
 
 

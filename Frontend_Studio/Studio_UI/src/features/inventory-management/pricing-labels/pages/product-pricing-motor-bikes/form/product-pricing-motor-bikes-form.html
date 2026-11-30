@@ -85,11 +85,11 @@
             [command2Title]="doc?.Status === 'Posted' ? 'Cancel the card : the models go back to the card before it' : 'Save and post : the card decides the DP and MRP of its models'"
             [command2Visible]="doc?.Status !== 'Cancelled' && !doc?.SupersededByNo"
             (command2Click)="doc?.Status === 'Posted' ? openCancel() : post()"
-            [command3Text]="mode === 'edit' ? 'Delete' : 'Clear'"
-            [command3Icon]="mode === 'edit' ? 'fas fa-trash-can' : 'fas fa-broom'"
-            [command3Activity]="mode === 'edit' ? 'Delete' : ''"
-            [command3Visible]="!isView"
-            (command3Click)="mode === 'edit' ? openDelete() : clear()"
+            [command3Text]="isView ? 'Print' : (mode === 'edit' ? 'Delete' : 'Clear')"
+            [command3Icon]="isView ? 'fas fa-print' : (mode === 'edit' ? 'fas fa-trash-can' : 'fas fa-broom')"
+            [command3Activity]="!isView && mode === 'edit' ? 'Delete' : ''"
+            [command3Title]="isView ? 'Print the price card' : ''"
+            (command3Click)="isView ? print() : (mode === 'edit' ? openDelete() : clear())"
             rightCommandIcon="fas fa-arrow-left"
             rightCommandTitle="Back to the list"
             (rightCommandClick)="back()">
@@ -288,7 +288,17 @@
                                 <th class="ppm-c-num">Net Sale</th>
                                 <th class="ppm-c-num">Commission</th>
                                 <th class="ppm-c-pct">Comm %</th>
-                                <th class="ppm-c-old">Current Card</th>
+                                <!-- Owner 2026-11-29 : what one bike really earns -->
+                                <th class="ppm-c-num" title="Commission + VAT Adjust. (before the VAT Payable)">Gross Margin</th>
+                                <th class="ppm-c-pct" title="Gross Margin as % of the Net Sale">GM %</th>
+                                <th class="ppm-c-num" title="Gross Margin - VAT Payable : the profit of one bike, as on the Profit & Loss">Net Margin</th>
+                                <th class="ppm-c-pct" title="Net Margin as % of the Net Sale">NM %</th>
+                                <!-- Add / Edit only : the card in force now, to
+                                     compare with (owner 2026-11-29) -->
+                                @if (!isView)
+                                {
+                                    <th class="ppm-c-old" title="DP / MRP of the card in force now">Current Card</th>
+                                }
                                 <th class="ppm-c-x"></th>
                             </tr>
                         </thead>
@@ -364,7 +374,7 @@
                                         }
                                         @else
                                         {
-                                            <input
+                                            <input data-taka
                                                 type="text"
                                                 inputmode="decimal"
                                                 class="ppm-in"
@@ -383,7 +393,7 @@
                                         }
                                         @else
                                         {
-                                            <input
+                                            <input data-taka
                                                 type="text"
                                                 inputmode="decimal"
                                                 class="ppm-in ppm-in-mrp"
@@ -439,18 +449,47 @@
                                         <span class="ppm-pct" [class.is-zero]="commissionPercent(line) <= 0">{{ commissionPercent(line) }} %</span>
                                     </td>
 
-                                    <td class="ppm-c-old">
-                                        @if (line.OldMrp > 0)
-                                        {
-                                            <span [class.ppm-changed]="changed(line)">
-                                                {{ money(line.OldDp) }} / {{ money(line.OldMrp) }}
-                                            </span>
-                                        }
-                                        @else
-                                        {
-                                            <span class="ppm-dim">—</span>
-                                        }
+                                    <td
+                                        class="ppm-c-num"
+                                        [class.ppm-commission]="grossProfit(line, mc) > 0"
+                                        [class.ppm-dim]="!line.Mrp"
+                                        [class.ppm-neg]="!!line.Mrp && grossProfit(line, mc) <= 0"
+                                        [title]="grossProfitTitle(line, mc)">
+                                        {{ money(grossProfit(line, mc)) }}
                                     </td>
+
+                                    <td class="ppm-c-pct">
+                                        <span class="ppm-pct" [class.is-zero]="grossProfitPercent(line, mc) <= 0">{{ grossProfitPercent(line, mc) }} %</span>
+                                    </td>
+
+                                    <td
+                                        class="ppm-c-num"
+                                        [class.ppm-commission]="netMargin(line, mc) > 0"
+                                        [class.ppm-dim]="!line.Mrp"
+                                        [class.ppm-neg]="!!line.Mrp && netMargin(line, mc) <= 0"
+                                        [title]="netMarginTitle(line, mc)">
+                                        {{ money(netMargin(line, mc)) }}
+                                    </td>
+
+                                    <td class="ppm-c-pct">
+                                        <span class="ppm-pct" [class.is-zero]="netMarginPercent(line, mc) <= 0">{{ netMarginPercent(line, mc) }} %</span>
+                                    </td>
+
+                                    @if (!isView)
+                                    {
+                                        <td class="ppm-c-old">
+                                            @if (line.OldMrp > 0)
+                                            {
+                                                <span [class.ppm-changed]="changed(line)">
+                                                    {{ money(line.OldDp) }} / {{ money(line.OldMrp) }}
+                                                </span>
+                                            }
+                                            @else
+                                            {
+                                                <span class="ppm-dim">—</span>
+                                            }
+                                        </td>
+                                    }
 
                                     <td class="ppm-c-x">
                                         @if (!isView)
@@ -527,7 +566,7 @@
                                                 }
                                                 @else
                                                 {
-                                                    <input
+                                                    <input data-taka
                                                         type="text"
                                                         inputmode="decimal"
                                                         class="ppm-in ppm-in-colour"
@@ -546,7 +585,7 @@
                                                 }
                                                 @else
                                                 {
-                                                    <input
+                                                    <input data-taka
                                                         type="text"
                                                         inputmode="decimal"
                                                         class="ppm-in ppm-in-colour"
@@ -600,12 +639,39 @@
                                                 <span class="ppm-pct" [class.is-zero]="!colour.Own || commissionPercent(colourPrice(line, colour)) <= 0">{{ commissionPercent(colourPrice(line, colour)) }} %</span>
                                             </td>
 
-                                            <td class="ppm-c-old">
-                                                @if (colour.OldMrp > 0)
-                                                {
-                                                    <span>{{ money(colour.OldDp) }} / {{ money(colour.OldMrp) }}</span>
-                                                }
+                                            <td
+                                                class="ppm-c-num"
+                                                [class.ppm-dim]="!colour.Own"
+                                                [class.ppm-neg]="colour.Own && grossProfit(colourPrice(line, colour), cc) <= 0"
+                                                [title]="grossProfitTitle(colourPrice(line, colour), cc)">
+                                                {{ money(grossProfit(colourPrice(line, colour), cc)) }}
                                             </td>
+
+                                            <td class="ppm-c-pct">
+                                                <span class="ppm-pct" [class.is-zero]="!colour.Own || grossProfitPercent(colourPrice(line, colour), cc) <= 0">{{ grossProfitPercent(colourPrice(line, colour), cc) }} %</span>
+                                            </td>
+
+                                            <td
+                                                class="ppm-c-num"
+                                                [class.ppm-dim]="!colour.Own"
+                                                [class.ppm-neg]="colour.Own && netMargin(colourPrice(line, colour), cc) <= 0"
+                                                [title]="netMarginTitle(colourPrice(line, colour), cc)">
+                                                {{ money(netMargin(colourPrice(line, colour), cc)) }}
+                                            </td>
+
+                                            <td class="ppm-c-pct">
+                                                <span class="ppm-pct" [class.is-zero]="!colour.Own || netMarginPercent(colourPrice(line, colour), cc) <= 0">{{ netMarginPercent(colourPrice(line, colour), cc) }} %</span>
+                                            </td>
+
+                                            @if (!isView)
+                                            {
+                                                <td class="ppm-c-old">
+                                                    @if (colour.OldMrp > 0)
+                                                    {
+                                                        <span>{{ money(colour.OldDp) }} / {{ money(colour.OldMrp) }}</span>
+                                                    }
+                                                </td>
+                                            }
 
                                             <td class="ppm-c-x">
                                                 @if (!isView && colour.Own)
@@ -694,7 +760,7 @@
             }
 
             <span class="ics-summary-note">
-                Colours take the model price unless they have their own · Commission = MRP − DP
+                Colours take the model price unless they have their own · Commission = MRP − DP · Gross Margin = Commission + VAT Adjust. · Net Margin = Gross Margin − VAT Payable
             </span>
 
         </div>

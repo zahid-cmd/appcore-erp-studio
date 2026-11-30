@@ -250,7 +250,7 @@ public class ProvidentFundRepository
         if (loan.InterestMethod == Reducing)
         {
             decimal monthInterest =
-                Math.Round(state.PrincipalOut * loan.InterestRate / 1200m, 2, MidpointRounding.AwayFromZero);
+                Math.Round(state.PrincipalOut * loan.InterestRate / 1200m, 0, MidpointRounding.AwayFromZero);
 
             decimal take = Math.Min(Math.Min(loan.InstallmentAmount, state.PrincipalOut + monthInterest), left);
 
@@ -264,7 +264,7 @@ public class ProvidentFundRepository
             decimal interest =
                 Math.Min(
                     state.InterestOut,
-                    Math.Round(take * loan.TotalInterest / (loan.Amount + loan.TotalInterest), 2, MidpointRounding.AwayFromZero));
+                    Math.Round(take * loan.TotalInterest / (loan.Amount + loan.TotalInterest), 0, MidpointRounding.AwayFromZero));
 
             // never more principal than is out : the rest is interest
             if (take - interest > state.PrincipalOut)
@@ -282,7 +282,8 @@ public class ProvidentFundRepository
     // when the loan is given
     public static (decimal TotalInterest, decimal Installment) PlanLoan(decimal amount, int installments, decimal rate, string method)
     {
-        static decimal Up(decimal value) => Math.Ceiling(value * 100m) / 100m;
+        // whole taka, up (owner 2026-11-28)
+        static decimal Up(decimal value) => Math.Ceiling(value);
 
         if (rate <= 0 || method.Length == 0)
         {
@@ -295,10 +296,10 @@ public class ProvidentFundRepository
 
             decimal emi = Up((decimal)((double)amount * i / (1d - Math.Pow(1d + i, -installments))));
 
-            return (Math.Max(0, Math.Round(emi * installments - amount, 2)), emi);
+            return (Math.Max(0, Math.Round(emi * installments - amount, 0)), emi);
         }
 
-        decimal interest = Math.Round(amount * rate / 100m * installments / 12m, 2, MidpointRounding.AwayFromZero);
+        decimal interest = Math.Round(amount * rate / 100m * installments / 12m, 0, MidpointRounding.AwayFromZero);
 
         return (interest, Up((amount + interest) / installments));
     }
@@ -1646,7 +1647,7 @@ public class ProvidentFundRepository
         {
             if (!monthly)
             {
-                return Math.Round(closing * rate / 100m, 2, MidpointRounding.AwayFromZero);
+                return Math.Round(closing * rate / 100m, 0, MidpointRounding.AwayFromZero);
             }
 
             var rows = ledger.Where(x => x.PfMemberId == memberId).ToList();
@@ -1655,7 +1656,7 @@ public class ProvidentFundRepository
                 monthEnds.Sum(day =>
                     Math.Max(0, rows.Where(x => x.TxnDate <= day).Sum(x => companyPart ? x.CompanyAmount : x.EmployeeAmount)));
 
-            return Math.Round(product * rate / 100m / 12m, 2, MidpointRounding.AwayFromZero);
+            return Math.Round(product * rate / 100m / 12m, 0, MidpointRounding.AwayFromZero);
         }
 
         var members =

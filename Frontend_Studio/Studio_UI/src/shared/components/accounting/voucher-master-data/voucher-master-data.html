@@ -142,7 +142,7 @@
         [class.vmd-payment]="isPayment">
 
         <!-- =====================================================
-             2. RECEIPT MODE (DEBIT, entered first)
+             2. RECEIPT MODE (DEBIT, entered after the accounts)
         ====================================================== -->
 
         <div
@@ -229,9 +229,11 @@
 
                     label="Amount"
 
-                    placeholder="0.00"
+                    placeholder="0"
 
                     inputMode="decimal"
+
+                    [taka]="true"
 
                     [value]="debitAmountText"
 
@@ -359,7 +361,23 @@
 
                 </app-dropdown>
 
-                <div></div>
+                <!-- Current balance of the picked ledger (2026-11-29) -->
+                <div class="vmd-curbal">
+                    @if (creditLedger)
+                    {
+                        <span class="vmd-curbal-label">Current Balance</span>
+                        @if (creditBalanceLoading)
+                        {
+                            <b class="vmd-curbal-value"><i class="fas fa-spinner fa-spin"></i></b>
+                        }
+                        @else
+                        {
+                            <b class="vmd-curbal-value"
+                               [class.vmd-dr]="creditBalanceSide === 'Dr'"
+                               [class.vmd-cr]="creditBalanceSide === 'Cr'">{{ creditBalanceText }}</b>
+                        }
+                    }
+                </div>
 
                 <app-search-dropdown
 
@@ -401,9 +419,11 @@
 
                     label="Amount"
 
-                    placeholder="0.00"
+                    placeholder="0"
 
                     inputMode="decimal"
+
+                    [taka]="true"
 
                     [value]="creditAmountText"
 
@@ -585,7 +605,7 @@
 
                                     class="vmd-empty">
 
-                                    {{ isPayment ? 'No entry yet. Start with the pay-to account (debit).' : 'No entry yet. Start with the receipt mode (debit).' }}
+                                    {{ isPayment ? 'No entry yet. Start with the pay-to account (debit).' : 'No entry yet. Start with the account (credit).' }}
 
                                 </td>
 

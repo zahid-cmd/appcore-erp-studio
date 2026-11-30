@@ -1301,7 +1301,8 @@ public class JobCardsRepository
                                 ServiceType = s.ServiceType,
                                 ServiceName = s.ServiceName,
                                 DueDate = HrCalendar.Day(s.DueDate),
-                                StatusText = today > s.LastDate ? "Missed" : today >= s.DueDate ? "Due" : s.Status,
+                                LastDate = HrCalendar.Day(s.LastDate),
+                                StatusText = ScheduleStatusText(v, s, today),
                                 ServiceEnquiryId = s.ServiceEnquiryId,
                                 EnquiryNo = s.EnquiryNo
                             })
@@ -1972,6 +1973,8 @@ public class JobCardsRepository
             throw new InvalidOperationException("The service advisor was not found.");
         }
 
+        long? keptScheduleId = entity.ServiceVehicleScheduleId;
+
         entity.ServiceVehicleScheduleId = null;
 
         if (dto.ServiceVehicleScheduleId != null)
@@ -1988,6 +1991,26 @@ public class JobCardsRepository
             if (schedule.Status == "Taken")
             {
                 throw new InvalidOperationException($"{schedule.ServiceName} was taken already.");
+            }
+
+            // A free service picked now must still be open on the job
+            // date (a card that already holds it keeps it)
+            if (schedule.ServiceVehicleScheduleId != keptScheduleId && schedule.ServiceType == "Free")
+            {
+                ServiceVehicles bike =
+                    await _context.Set<ServiceVehicles>().AsNoTracking().FirstAsync(x => x.ServiceVehicleId == schedule.ServiceVehicleId);
+
+                string state = ScheduleStatusText(bike, schedule, jobDate);
+
+                if (state == "Out of warranty")
+                {
+                    throw new InvalidOperationException($"{schedule.ServiceName} is out of the warranty.");
+                }
+
+                if (state == "Missed")
+                {
+                    throw new InvalidOperationException($"{schedule.ServiceName} lapsed on {schedule.LastDate:dd-MMM-yyyy}.");
+                }
             }
 
             entity.ServiceVehicleScheduleId = schedule.ServiceVehicleScheduleId;
@@ -2321,6 +2344,22 @@ public class JobCardsRepository
     //===========================================================
     // Status
     //===========================================================
+
+    // A bike's schedule position as the job card sees it (owner
+    // 2026-11-30) : a FREE service lapses after its last day (due +
+    // grace) or out of the warranty; a paid one is only "Missed"
+    private static string ScheduleStatusText(ServiceVehicles vehicle, ServiceVehicleSchedules row, DateOnly day)
+    {
+        if (row.ServiceType == "Free"
+            && vehicle.WarrantyUntil.HasValue
+            && (day > vehicle.WarrantyUntil.Value || row.DueDate > vehicle.WarrantyUntil.Value))
+        {
+            return "Out of warranty";
+        }
+
+        return day > row.LastDate ? "Missed" : day >= row.DueDate ? "Due" : row.Status;
+    }
+
 
     // The open job card another card's bike is on (null : none)
     private async Task<string?> OtherOpenCardAsync(JobCards card)

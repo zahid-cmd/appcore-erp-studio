@@ -541,9 +541,9 @@ public class VatPaymentRepository
 
         decimal adjustment = dto.Adjustment;
 
-        if (adjustment < 0m || decimal.Round(adjustment, 2) != adjustment)
+        if (adjustment < 0m || !Taka.IsWhole(adjustment))
         {
-            throw new InvalidOperationException("Adjustment must be 0 or more, with at most 2 decimals.");
+            throw new InvalidOperationException("Adjustment must be 0 or more, in whole taka (no paisa).");
         }
 
         string payableCode = PostingLedgerCodes.Get(_context, PurposeVatPayableMb);

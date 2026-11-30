@@ -581,11 +581,13 @@
 
                             label="Budget"
 
-                            placeholder="0.00"
+                            placeholder="0"
 
                             inputMode="decimal"
 
                             [value]="budgetText"
+
+                            [taka]="true"
 
                             (valueChange)="onBudgetChange($event)"
 

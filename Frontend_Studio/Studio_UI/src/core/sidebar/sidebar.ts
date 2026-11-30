@@ -56,6 +56,12 @@ from '../shell/shell.service';
 
 import
 {
+    ModuleSwitchService
+}
+from '../shell/module-switch.service';
+
+import
+{
     SidebarFooterComponent
 }
 from '../../shared/components/layout/sidebar-footer/sidebar-footer';
@@ -150,6 +156,10 @@ implements
 
     private readonly shellService =
         inject(ShellService);
+
+    // (2026-11-28, packages) Basic / Read-only badges
+    private readonly moduleSwitch =
+        inject(ModuleSwitchService);
 
     private readonly hostElement =
         inject<ElementRef<HTMLElement>>(ElementRef);
@@ -880,4 +890,34 @@ implements
         this.cdr.markForCheck();
     }
 
+
+    //===========================================================
+    // Packages (2026-11-28) : a module set Basic or Read-only in
+    // the Console shows a badge; a page of a read-only module
+    // that is not one of its basic pages shows an eye (view and
+    // print only)
+    //===========================================================
+
+    moduleBadge
+    (
+        module:
+            SidebarModule
+    ):
+        string
+    {
+        const route =
+            module.menus.flatMap(menu => menu.submenus)[0]?.route ?? '';
+
+        return this.moduleSwitch.badgeOf(route);
+    }
+
+    isViewOnly
+    (
+        route:
+            string
+    ):
+        boolean
+    {
+        return !!this.moduleSwitch.readOnlyModuleOf(route);
+    }
 }

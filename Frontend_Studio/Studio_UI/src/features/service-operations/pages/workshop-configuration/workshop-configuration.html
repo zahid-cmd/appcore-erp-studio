@@ -184,7 +184,9 @@
                         placeholder="What the customer usually pays"
                         inputMode="decimal"
                         [value]="rate"
-                        [maxLength]="12"
+                        [maxLength]="12"
+                        [taka]="true"
+
                         (valueChange)="onText('rate', $event)">
                     </app-textbox>
                 }

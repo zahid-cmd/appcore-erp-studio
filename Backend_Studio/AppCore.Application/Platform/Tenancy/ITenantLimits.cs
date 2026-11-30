@@ -33,7 +33,11 @@ public sealed record TenantLimits(
 
     // module route keys set READ-ONLY in the Console (2026-11-27) :
     // seen and printed, nothing new saved
-    string ReadOnlyModules = "")
+    string ReadOnlyModules = "",
+
+    // module route keys set BASIC in the Console (2026-11-28,
+    // packages) : only their basic pages
+    string BasicModules = "")
 {
     // the switched-off modules' route keys (lower case)
     public HashSet<string> OffModules =>
@@ -48,6 +52,15 @@ public sealed record TenantLimits(
             .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Select(x => x.ToLowerInvariant())
             .Where(x => !OffModules.Contains(x))
+            .ToHashSet();
+
+    // the basic modules' route keys (lower case; never also off or
+    // read-only)
+    public HashSet<string> BasicSet =>
+        (BasicModules ?? string.Empty)
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(x => x.ToLowerInvariant())
+            .Where(x => !OffModules.Contains(x) && !ReadOnlySet.Contains(x))
             .ToHashSet();
 
     public bool IsModuleOff(string? routeKey) =>

@@ -1,0 +1,425 @@
+/*===============================================================
+  Charge Preview (redesign 2026-11-29) : light, premium; one look
+  for the window (modal) and the floating card (hover)
+===============================================================*/
+
+:host
+{
+    display: contents;
+}
+
+/* The window : backdrop + panel */
+.cp-backdrop
+{
+    position: fixed;
+    inset: 0;
+    z-index: 5000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(15, 23, 42, 0.45);
+    backdrop-filter: blur(2px);
+}
+
+.cp-panel
+{
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: min(440px, 100%);
+    padding: 16px 18px 16px 22px;
+    overflow: hidden;
+    border: 1px solid #dbe3f7;
+    border-radius: 16px;
+    background:
+        radial-gradient(120% 120% at 100% 0%, rgba(199, 210, 254, 0.45) 0%, rgba(199, 210, 254, 0) 55%),
+        linear-gradient(160deg, #ffffff 0%, #f6f8ff 60%, #eef2ff 100%);
+    box-shadow: 0 24px 50px -24px rgba(30, 58, 138, 0.45);
+    color: #1e293b;
+}
+
+/* the thin accent on the left edge */
+.cp-panel::before
+{
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 4px;
+    background: linear-gradient(180deg, #6366f1 0%, #3b5bdb 100%);
+}
+
+.cp-panel-modal
+{
+    max-height: calc(100vh - 32px);
+    overflow-y: auto;
+    animation: cp-pop 0.18s ease-out;
+}
+
+.cp-panel-card
+{
+    width: 400px;
+    gap: 10px;
+    padding: 14px 16px 14px 20px;
+    pointer-events: none;
+}
+
+@keyframes cp-pop
+{
+    from { opacity: 0; transform: translateY(8px) scale(0.98); }
+    to   { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce)
+{
+    .cp-panel-modal
+    {
+        animation: none;
+    }
+}
+
+/* Window head : title + close */
+.cp-modal-head
+{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    color: #4f46e5;
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+}
+
+.cp-close
+{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #64748b;
+    cursor: pointer;
+}
+
+.cp-close:hover
+{
+    background: #f1f5f9;
+    color: #0f172a;
+}
+
+/* Several rows : one tab each */
+.cp-tabs
+{
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.cp-tab
+{
+    padding: 4px 10px;
+    border: 1px solid #c7d2fe;
+    border-radius: 999px;
+    background: #ffffff;
+    color: #3730a3;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.cp-tab:hover
+{
+    background: #eef2ff;
+}
+
+.cp-tab-on,
+.cp-tab-on:hover
+{
+    border-color: #4f46e5;
+    background: #4f46e5;
+    color: #ffffff;
+}
+
+/* Row head : icon, account, card / txn */
+.cp-head
+{
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.cp-icon
+{
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: #eef2ff;
+    color: #4f46e5;
+    font-size: 15px;
+}
+
+.cp-title
+{
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+
+.cp-title b
+{
+    overflow: hidden;
+    color: #0f172a;
+    font-size: 14px;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.cp-title small
+{
+    color: #64748b;
+    font-size: 12px;
+}
+
+/* The figure keyed on the machine */
+.cp-hero
+{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 14px;
+    border: 1px solid #c7d2fe;
+    border-radius: 12px;
+    background: #ffffff;
+    box-shadow: inset 0 1px 0 #ffffff, 0 6px 16px -12px rgba(79, 70, 229, 0.5);
+}
+
+.cp-hero-text
+{
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    color: #312e81;
+    font-size: 13.5px;
+    font-weight: 700;
+}
+
+.cp-hero-text small
+{
+    color: #64748b;
+    font-size: 11.5px;
+    font-weight: 500;
+}
+
+.cp-hero-amount
+{
+    color: #1e3a8a;
+    font-size: 26px;
+    font-weight: 800;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+/* Where the money goes */
+.cp-flow
+{
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.cp-step
+{
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 10px;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background: #ffffff;
+}
+
+.cp-step small
+{
+    color: #64748b;
+    font-size: 11px;
+    white-space: nowrap;
+}
+
+.cp-step b
+{
+    color: #0f172a;
+    font-size: 13.5px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.cp-step-keep b
+{
+    color: #b45309;
+}
+
+.cp-step-send
+{
+    border-color: #bbf7d0;
+    background: #f0fdf4;
+}
+
+.cp-step-send b
+{
+    color: #047857;
+}
+
+.cp-arrow
+{
+    flex: 0 0 auto;
+    color: #a5b4fc;
+    font-size: 11px;
+}
+
+/* Small boxes : invoice + on top, company bears; EMI claim, net */
+.cp-boxes
+{
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.cp-box
+{
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 10px;
+    border: 1px solid #eef2f7;
+    border-radius: 10px;
+    background: #fafbfd;
+}
+
+.cp-box small
+{
+    color: #64748b;
+    font-size: 11px;
+}
+
+.cp-box b
+{
+    color: #0f172a;
+    font-size: 13.5px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.cp-box b em
+{
+    color: #4f46e5;
+    font-style: normal;
+    font-weight: 600;
+}
+
+.cp-box i
+{
+    overflow: hidden;
+    color: #94a3b8;
+    font-size: 11px;
+    font-style: normal;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.cp-box-company
+{
+    border-color: #fde68a;
+    background: #fffbeb;
+}
+
+.cp-box-company b
+{
+    color: #b45309;
+}
+
+.cp-box-company.cp-box-zero
+{
+    border-color: #eef2f7;
+    background: #fafbfd;
+}
+
+.cp-box-company.cp-box-zero b
+{
+    color: #0f172a;
+}
+
+.cp-box-net
+{
+    border-color: #fecaca;
+    background: #fef2f2;
+}
+
+.cp-box-net b
+{
+    color: #b91c1c;
+}
+
+.cp-box-net.cp-box-net-zero
+{
+    border-color: #bbf7d0;
+    background: #f0fdf4;
+}
+
+.cp-box-net.cp-box-net-zero b
+{
+    color: #047857;
+}
+
+/* EMI : the scheme line */
+.cp-note
+{
+    color: #047857;
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1.45;
+}
+
+/* Okay */
+.cp-foot
+{
+    display: flex;
+    justify-content: flex-end;
+}
+
+.cp-ok
+{
+    height: 36px;
+    padding: 0 22px;
+    border: 0;
+    border-radius: 10px;
+    background: #4f46e5;
+    color: #ffffff;
+    font-size: 13.5px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.cp-ok:hover
+{
+    background: #4338ca;
+}

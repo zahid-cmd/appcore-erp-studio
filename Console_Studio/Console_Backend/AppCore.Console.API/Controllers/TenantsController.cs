@@ -204,6 +204,9 @@ public partial class TenantsController : ControllerBase
 
         string? packageCode = Clean(request.PackageCode)?.ToUpperInvariant();
         string disabled = string.Empty;
+        string basic = string.Empty;
+        int? packageUsers = null;
+        int? packageBranches = null;
 
         if (packages.Count > 0)
         {
@@ -214,20 +217,39 @@ public partial class TenantsController : ControllerBase
                 return BadRequest(new { message = "Pick the package." });
             }
 
-            List<long> inPackage = await _db.ProductPackageModules.AsNoTracking()
+            var links = await _db.ProductPackageModules.AsNoTracking()
                 .Where(x => x.ProductPackageId == package.ProductPackageId)
+                .ToListAsync();
+
+            List<long> inPackage = links.Select(x => x.ProductModuleId).ToList();
+
+            List<long> basicInPackage = links
+                .Where(x => string.Equals(x.Level, "Basic", StringComparison.OrdinalIgnoreCase))
                 .Select(x => x.ProductModuleId)
+                .ToList();
+
+            var productModules = await _db.ProductModules.AsNoTracking()
+                .Where(x => x.ProductId == product!.ProductId && !x.IsCore)
+                .OrderBy(x => x.DisplayOrder)
                 .ToListAsync();
 
             // off : every module of the product that is not core and
-            // not in the package (what the ERP reads)
-            List<string> off = await _db.ProductModules.AsNoTracking()
-                .Where(x => x.ProductId == product!.ProductId && !x.IsCore && !inPackage.Contains(x.ProductModuleId))
-                .OrderBy(x => x.DisplayOrder)
-                .Select(x => x.ModuleCode.ToLower())
-                .ToListAsync();
+            // not in the package (what the ERP reads); a module that
+            // is never off (VAT, HR) is Basic instead (2026-11-28)
+            disabled = string.Join(",", productModules
+                .Where(x => !inPackage.Contains(x.ProductModuleId) && !x.NeverOff)
+                .Select(x => x.ModuleCode.ToLower()));
 
-            disabled = string.Join(",", off);
+            // basic : the package gives only the basic part
+            basic = string.Join(",", productModules
+                .Where(x => x.HasBasic
+                            && (basicInPackage.Contains(x.ProductModuleId)
+                                || (!inPackage.Contains(x.ProductModuleId) && x.NeverOff)))
+                .Select(x => x.ModuleCode.ToLower()));
+
+            // the package's users and branches, unless given here
+            packageUsers = package.MaxUsers;
+            packageBranches = package.MaxBranches;
         }
         else
         {
@@ -246,10 +268,11 @@ public partial class TenantsController : ControllerBase
             Status = status,
             TrialEndsOn = request.TrialEndsOn,
             MaxCompanies = request.MaxCompanies ?? 1,
-            MaxBranches = request.MaxBranches,
+            MaxBranches = request.MaxBranches ?? packageBranches,
             PackageCode = packageCode,
-            MaxUsers = request.MaxUsers,
+            MaxUsers = request.MaxUsers ?? packageUsers,
             DisabledModules = disabled,
+            BasicModules = basic,
             Remarks = Clean(request.Remarks),
             CreatedBy = User.StaffId()
         };

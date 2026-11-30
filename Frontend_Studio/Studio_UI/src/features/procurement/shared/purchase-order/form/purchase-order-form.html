@@ -741,9 +741,11 @@
                         {
                             <app-textbox
                                 label="MRP"
-                                placeholder="0.00"
+                                placeholder="0"
                                 inputMode="decimal"
-                                [value]="mrpText"
+                                [value]="mrpText"
+                                [taka]="true"
+
                                 (valueChange)="onMrpText($event)"
                                 (enterPressed)="onAddLine()"
                                 [disabled]="lineLocked"
@@ -769,11 +771,13 @@
 
                         <app-textbox
                             [label]="dpLabel"
-                            placeholder="0.00"
+                            placeholder="0"
                             inputMode="decimal"
                             [readonly]="marginMode"
                             [attr.title]="marginMode ? 'Worked out from MRP and Margin % (MRP invoice)' : null"
-                            [value]="unitPriceText"
+                            [value]="unitPriceText"
+                            [taka]="true"
+
                             (valueChange)="onUnitPriceText($event)"
                             (enterPressed)="onAddLine()"
                             [disabled]="lineLocked"
@@ -805,10 +809,12 @@
                         {
                             <app-textbox
                                 label="Line Total (DP)"
-                                placeholder="0.00"
+                                placeholder="0"
                                 inputMode="decimal"
                                 [readonly]="marginMode"
-                                [value]="totalText"
+                                [value]="totalText"
+                                [taka]="true"
+
                                 (valueChange)="onTotalText($event)"
                                 (enterPressed)="onAddLine()"
                                 [disabled]="lineLocked">
@@ -1177,7 +1183,9 @@
                                                                 class="pof-disc-value"
                                                                 [placeholder]="discountType === 'Percent' ? '%' : 'Tk'"
                                                                 inputMode="decimal"
-                                                                [value]="discountValueText"
+                                                                [value]="discountValueText"
+                                                                [taka]="discountType === 'Amount'"
+
                                                                 (valueChange)="onDiscountValueText($event)">
                                                             </app-textbox>
                                                         }

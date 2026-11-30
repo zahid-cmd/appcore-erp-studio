@@ -449,7 +449,218 @@ public class AutoJournalRegistersRepository
 
         await AddSaleReceiptsAsync(scope);
 
+        await AddBookingJournalsAsync(scope);
+
         return scope;
+    }
+
+
+    // The vouchers a Booking makes by itself (owner, 2026-11-29) :
+    // the Receipt Voucher of its advance and the Journal Voucher of
+    // a forfeit, on the booking's page (Bookings - MB / SP / AC,
+    // found by the page's route key; no AutoJournalSources row)
+    private async Task AddBookingJournalsAsync
+    (
+        Scope scope
+    )
+    {
+        const string receipt =
+            AppCore.Domain.Platform.Accounting.VoucherTypes.Receipt;
+
+        const string journal =
+            AppCore.Domain.Platform.Accounting.VoucherTypes.Journal;
+
+        HashSet<string> already =
+            scope.Heads
+                .Select(x => Key(x.VoucherType, x.VoucherNo))
+                .ToHashSet();
+
+        DateOnly start =
+            scope.From;
+
+        DateOnly end =
+            scope.To;
+
+        long branch =
+            scope.BranchId;
+
+        var vouchers =
+            await _context
+                .Set<VoucherEntriesEntity>()
+                .AsNoTracking()
+                .Where
+                (
+                    x =>
+                        (x.VoucherType == receipt || x.VoucherType == journal)
+                        &&
+                        x.VoucherDate >= start
+                        &&
+                        x.VoucherDate <= end
+                        &&
+                        (branch == 0 || x.BranchId == branch)
+                )
+                .GroupBy(x => new { x.VoucherType, x.VoucherNo })
+                .Select
+                (
+                    g =>
+                        new
+                        {
+                            g.Key.VoucherType,
+                            g.Key.VoucherNo,
+                            FirstDate = g.Min(x => x.VoucherDate)
+                        }
+                )
+                .ToListAsync();
+
+        if (vouchers.Count == 0)
+        {
+            return;
+        }
+
+        List<string> receiptNos =
+            vouchers.Where(x => x.VoucherType == receipt).Select(x => x.VoucherNo).ToList();
+
+        List<string> journalNos =
+            vouchers.Where(x => x.VoucherType == journal).Select(x => x.VoucherNo).ToList();
+
+        // Voucher → its booking (number and type)
+        Dictionary<string, (string BookingNo, string ProductType)> bookingOf =
+            new();
+
+        if (receiptNos.Count > 0)
+        {
+            var rows =
+                await
+                (
+                    from c in _context.Set<AppCore.Domain.Entities.SalesOperations.BookingManagement.BookingCollections>().AsNoTracking()
+                    join b in _context.Set<AppCore.Domain.Entities.SalesOperations.BookingManagement.Bookings>().AsNoTracking()
+                        on c.BookingId equals b.BookingId
+                    where receiptNos.Contains(c.ReceiptVoucherNo)
+                    select new { VoucherNo = c.ReceiptVoucherNo, b.BookingNo, b.ProductType }
+                )
+                .ToListAsync();
+
+            foreach (var row in rows)
+            {
+                bookingOf.TryAdd(Key(receipt, row.VoucherNo), (row.BookingNo, row.ProductType));
+            }
+        }
+
+        if (journalNos.Count > 0)
+        {
+            var rows =
+                await _context
+                    .Set<AppCore.Domain.Entities.SalesOperations.BookingManagement.Bookings>()
+                    .AsNoTracking()
+                    .Where(x => journalNos.Contains(x.ForfeitVoucherNo))
+                    .Select(x => new { VoucherNo = x.ForfeitVoucherNo, x.BookingNo, x.ProductType })
+                    .ToListAsync();
+
+            foreach (var row in rows)
+            {
+                bookingOf.TryAdd(Key(journal, row.VoucherNo), (row.BookingNo, row.ProductType));
+            }
+        }
+
+        if (bookingOf.Count == 0)
+        {
+            return;
+        }
+
+        // The booking pages, by route key
+        Dictionary<string, string> routeOf =
+            new(StringComparer.OrdinalIgnoreCase)
+            {
+                ["MB"] = "bookings-mb",
+                ["SP"] = "bookings-sp",
+                ["AC"] = "bookings-ac"
+            };
+
+        List<string> routes =
+            routeOf.Values.ToList();
+
+        var pages =
+            await _context.NavigationSubmenus
+                .AsNoTracking()
+                .Where
+                (
+                    x =>
+                        routes.Contains(x.RouteKey)
+                        &&
+                        !x.IsDeleted
+                        &&
+                        !x.Menu.IsDeleted
+                        &&
+                        !x.Menu.NavigationModule.IsDeleted
+                )
+                .Select
+                (
+                    x =>
+                        new
+                        {
+                            x.RouteKey,
+                            Page =
+                                new PageRow
+                                {
+                                    SubmenuCode = x.Code,
+                                    SubmenuName = x.Name,
+                                    SubmenuIcon = x.Icon ?? string.Empty,
+                                    SubmenuOrder = x.DisplayOrder,
+                                    MenuCode = x.Menu.Code,
+                                    MenuName = x.Menu.Name,
+                                    MenuIcon = x.Menu.Icon ?? string.Empty,
+                                    MenuOrder = x.Menu.DisplayOrder,
+                                    ModuleCode = x.Menu.NavigationModule.Code,
+                                    ModuleName = x.Menu.NavigationModule.Name,
+                                    ModuleIcon = x.Menu.NavigationModule.Icon ?? string.Empty,
+                                    ModuleOrder = x.Menu.NavigationModule.DisplayOrder
+                                }
+                        }
+                )
+                .ToListAsync();
+
+        Dictionary<string, PageRow> pageOf =
+            pages
+                .GroupBy(x => x.RouteKey, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First().Page, StringComparer.OrdinalIgnoreCase);
+
+        foreach (var row in vouchers)
+        {
+            string key =
+                Key(row.VoucherType, row.VoucherNo);
+
+            if (already.Contains(key) || !bookingOf.TryGetValue(key, out var booking))
+            {
+                continue;
+            }
+
+            string code = string.Empty;
+
+            if
+            (
+                routeOf.TryGetValue(booking.ProductType ?? string.Empty, out string? route)
+                &&
+                pageOf.TryGetValue(route, out PageRow? page)
+            )
+            {
+                scope.Pages.TryAdd(page.SubmenuCode, page);
+
+                code = page.SubmenuCode;
+            }
+
+            scope.Heads.Add(
+                new HeadRow
+                {
+                    VoucherType = row.VoucherType,
+                    VoucherNo = row.VoucherNo,
+                    FirstDate = row.FirstDate,
+                    Page = code,
+                    // (the receipt names its booking; the forfeit
+                    // Journal Voucher names it in its narration)
+                    AutoFrom = row.VoucherType == receipt ? booking.BookingNo : string.Empty,
+                    ParentDate = row.FirstDate
+                });
+        }
     }
 
 
@@ -542,6 +753,17 @@ public class AutoJournalRegistersRepository
                     .Select(x => new { x.InvoiceNo, x.ReceiptVoucherNo })
                     .ToListAsync()
             )
+            // ... and the receipt of a used bike sale (Sales - Used
+            // Bikes, 2026-11-30)
+            .Concat
+            (
+                await _context
+                    .Set<AppCore.Domain.Entities.ResaleExchangeShop.UsedBikeSales>()
+                    .AsNoTracking()
+                    .Where(x => numbers.Contains(x.ReceiptVoucherNo))
+                    .Select(x => new { InvoiceNo = x.SaleNo, x.ReceiptVoucherNo })
+                    .ToListAsync()
+            )
             .Where(x => !string.IsNullOrWhiteSpace(x.InvoiceNo))
             .GroupBy(x => x.ReceiptVoucherNo)
             .ToDictionary(g => g.Key, g => g.First().InvoiceNo);
@@ -575,7 +797,8 @@ public class AutoJournalRegistersRepository
                 parent?.Page
                 ??
                 scope.Sources
-                    .Where(x => x.IsAutoJournal && x.SourceTable.Length == 0)
+                    .Where(x => x.IsAutoJournal)
+                    .OrderBy(x => x.SourceTable.Length == 0 ? 0 : 1)
                     .FirstOrDefault(x => x.VoucherType.Equals(type, StringComparison.OrdinalIgnoreCase))
                     ?.NavigationSubmenuCode
                 ??
@@ -929,6 +1152,10 @@ public class AutoJournalRegistersRepository
                 .Where(x => numbers.Contains(x.VoucherNo))
                 .OrderBy(x => x.IsReversal)
                 .ThenBy(x => x.GroupNo)
+                // (owner 2026-11-30) never the credit first : also
+                // for the vouchers posted before the posting engine
+                // wrote the debit lines first
+                .ThenBy(x => x.Credit > 0m ? 1 : 0)
                 .ThenBy(x => x.LineNo)
                 .ThenBy(x => x.VoucherEntryId)
                 .ToListAsync();
@@ -987,6 +1214,27 @@ public class AutoJournalRegistersRepository
         VoucherEntriesEntity first =
             main[0];
 
+        // The journal's own narration : the lines are shown debit
+        // first now, so it is no longer simply the first line's. It
+        // is on the main line of the first entry - the one side that
+        // stands against the many (the customer on a sale or a
+        // return, the cash on a receipt) : the biggest amount there.
+        int firstGroup =
+            main.Min(x => x.GroupNo);
+
+        string ownNarration =
+            main
+                .Where(x => x.GroupNo == firstGroup && !string.IsNullOrWhiteSpace(x.Narration))
+                .OrderByDescending(x => x.Debit + x.Credit)
+                .ThenBy(x => x.LineNo)
+                .Select(x => x.Narration)
+                .FirstOrDefault()
+            ?? main
+                .OrderBy(x => x.LineNo)
+                .Select(x => x.Narration)
+                .FirstOrDefault(x => !string.IsNullOrWhiteSpace(x))
+            ?? string.Empty;
+
         var party =
             main
                 .Where(x => !string.IsNullOrWhiteSpace(x.PartyCode))
@@ -1010,7 +1258,7 @@ public class AutoJournalRegistersRepository
                 PartyType = party.Count == 1 ? party[0].PartyType : string.Empty,
                 PartyCode = party.Count == 1 ? party[0].PartyCode : string.Empty,
                 PartyName = party.Count == 1 ? parties.GetValueOrDefault(Key(party[0].PartyType, party[0].PartyCode), string.Empty) : string.Empty,
-                Narration = main.Select(x => x.Narration).FirstOrDefault(x => !string.IsNullOrWhiteSpace(x)) ?? string.Empty,
+                Narration = ownNarration,
                 ReferenceNo = main.Select(x => x.ReferenceNo).FirstOrDefault(x => !string.IsNullOrWhiteSpace(x)) ?? string.Empty,
                 AutoFrom = head.AutoFrom,
                 TotalDebit = Money(main.Sum(x => x.Debit)),

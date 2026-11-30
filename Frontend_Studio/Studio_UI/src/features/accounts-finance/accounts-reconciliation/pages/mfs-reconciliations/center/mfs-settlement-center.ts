@@ -1514,7 +1514,8 @@ implements OnInit
             ?? 0;
 
         return percent > 0
-            ? roundMoney((Number(txn.GrossAmount) || 0) * percent / 100)
+            // whole taka, as the server works it out (2026-11-29)
+            ? Math.round((Number(txn.GrossAmount) || 0) * percent / 100)
             : 0;
     }
 
@@ -1526,7 +1527,8 @@ implements OnInit
         number
     {
         return this.editFee
-            ? roundMoney(parseMoney(line.fee))
+            // whole taka (no paisa), as the server checks it
+            ? Math.round(parseMoney(line.fee))
             : this.autoFee(line.txn);
     }
 

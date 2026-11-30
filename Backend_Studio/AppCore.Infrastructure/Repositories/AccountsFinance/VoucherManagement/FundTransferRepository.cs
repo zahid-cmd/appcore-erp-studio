@@ -634,12 +634,13 @@ public class FundTransferRepository : IFundTransferRepository
             : text.Substring(0, maxLength);
     }
 
+    // Typed amounts : whole taka, no paisa (owner 2026-11-28)
     private static bool IsMoney
     (
         decimal value
     )
     {
-        return decimal.Round(value, 2) == value;
+        return decimal.Truncate(value) == value;
     }
 
 
@@ -822,7 +823,7 @@ public class FundTransferRepository : IFundTransferRepository
             if (!(row.Amount > 0) || !IsMoney(row.Amount))
             {
                 throw new InvalidOperationException(
-                    $"{label} : amount must be more than 0 with at most 2 decimals.");
+                    $"{label} : amount must be more than 0 in whole taka (no paisa).");
             }
 
             FundTransferLines line =
@@ -1007,7 +1008,7 @@ public class FundTransferRepository : IFundTransferRepository
         if (charge < 0 || !IsMoney(charge) || charge > line.Amount)
         {
             throw new InvalidOperationException(
-                $"{label} : charge must be between 0 and the amount, with at most 2 decimals.");
+                $"{label} : charge must be between 0 and the amount, in whole taka (no paisa).");
         }
 
         line.ChargeAmount = charge;
@@ -1773,10 +1774,10 @@ public class FundTransferRepository : IFundTransferRepository
 
 
     //===========================================================
-    // Build posting lines (one group)
-    //   Dr each To account
-    //   Dr Bank Charges / MFS Charges (charges the company pays)
-    //   Cr each From account : amount + its charge
+    // Build posting lines
+    //   group 1   : Dr each To account / Cr each From account
+    //   group 2.. : Dr Bank / MFS Charges / Cr the From account
+    //               (one pair per charged From line)
     //===========================================================
 
     private List<VoucherPostingLine> BuildPostingLines
@@ -1814,26 +1815,15 @@ public class FundTransferRepository : IFundTransferRepository
                 });
         }
 
-        foreach (IGrouping<string, FundTransferLines> group in froms
-                     .Where(x => x.ChargeAmount > 0)
-                     .GroupBy(x => x.AccountType))
-        {
-            string ledger =
-                ChargeLedgerFor(group.Key)
-                    ??
-                    throw new InvalidOperationException(
-                        $"No charge expense ledger for {group.Key}.");
+        // Journal groups in the owner's format (2026-11-29) :
+        //   group 1   : the To accounts : the From accounts (amount)
+        //   group 2.. : each From line's charge, its own pair :
+        //               Dr the charge expense / Cr that From account
+        // Totals of every ledger are the same as before.
+        List<VoucherPostingLine> chargePairs =
+            new();
 
-            result.Add(
-                new VoucherPostingLine
-                {
-                    GroupNo = 1,
-                    LedgerCode = ledger,
-                    Debit = group.Sum(x => x.ChargeAmount),
-                    Credit = 0,
-                    Narration = $"{group.Key} charges on transfer to {toText}"
-                });
-        }
+        int chargeGroup = 1;
 
         foreach (FundTransferLines line in froms)
         {
@@ -1850,14 +1840,48 @@ public class FundTransferRepository : IFundTransferRepository
                     GroupNo = 1,
                     LedgerCode = line.LedgerCode,
                     Debit = 0,
-                    Credit = line.Amount + line.ChargeAmount,
+                    Credit = line.Amount,
                     Narration = string.IsNullOrWhiteSpace(line.ShortNotes)
                         ? $"Transfer to {toText}{reference}"
                         : line.ShortNotes
                 });
+
+            if (line.ChargeAmount > 0)
+            {
+                chargeGroup++;
+
+                string ledger =
+                    ChargeLedgerFor(line.AccountType)
+                        ??
+                        throw new InvalidOperationException(
+                            $"No charge expense ledger for {line.AccountType}.");
+
+                chargePairs.Add(
+                    new VoucherPostingLine
+                    {
+                        GroupNo = chargeGroup,
+                        LedgerCode = ledger,
+                        Debit = line.ChargeAmount,
+                        Credit = 0,
+                        Narration = $"{line.AccountType} charges on transfer to {toText}"
+                    });
+
+                chargePairs.Add(
+                    new VoucherPostingLine
+                    {
+                        GroupNo = chargeGroup,
+                        LedgerCode = line.LedgerCode,
+                        Debit = 0,
+                        Credit = line.ChargeAmount,
+                        Narration = $"{line.AccountType} charges on transfer to {toText}{reference}"
+                    });
+            }
         }
 
-        return result;
+        result.AddRange(chargePairs);
+
+        // Several From against several To : split by the shaper
+        return AppCore.Infrastructure.Platform.Accounting.JournalGroupShaper.Shape(result);
     }
 
 

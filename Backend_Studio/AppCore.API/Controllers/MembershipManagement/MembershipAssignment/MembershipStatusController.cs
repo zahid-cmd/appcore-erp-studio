@@ -101,6 +101,20 @@ public class MembershipStatusController : ControllerBase
 
 
     //===========================================================
+    // Last service of a chassis (2026-11-30)
+    //===========================================================
+
+    [HttpGet("last-service")]
+
+    public async Task<ActionResult<MembershipStatusLastServiceDto>> GetLastService(
+        [FromQuery] string chassisNo)
+    {
+        return Ok(
+            await _repository.GetLastServiceAsync(chassisNo ?? string.Empty));
+    }
+
+
+    //===========================================================
     // Get By Id
     //===========================================================
 
@@ -319,75 +333,6 @@ public class MembershipStatusController : ControllerBase
         }
 
         return NoContent();
-    }
-
-
-    //===========================================================
-    // Free Service Windows (manual until job cards exist)
-    //===========================================================
-
-    [HttpPut("{publicId:guid}/windows/{windowId:long}/use")]
-
-    public async Task<IActionResult> UseWindow(
-        Guid publicId,
-        long windowId,
-        UseMembershipServiceDto dto)
-    {
-        long? foundId =
-            await _repository.GetIdByPublicIdAsync(publicId);
-
-        if (foundId == null)
-        {
-            return NotFound();
-        }
-
-        long id =
-            foundId.Value;
-
-        return await Run(() => _repository.UseWindowAsync(id, windowId, dto, 1));
-    }
-
-
-    [HttpPut("{publicId:guid}/windows/{windowId:long}/undo-use")]
-
-    public async Task<IActionResult> UndoUseWindow(
-        Guid publicId,
-        long windowId)
-    {
-        long? foundId =
-            await _repository.GetIdByPublicIdAsync(publicId);
-
-        if (foundId == null)
-        {
-            return NotFound();
-        }
-
-        long id =
-            foundId.Value;
-
-        return await Run(() => _repository.UndoUseWindowAsync(id, windowId, 1));
-    }
-
-
-    [HttpPut("{publicId:guid}/windows/{windowId:long}/approve")]
-
-    public async Task<IActionResult> ApproveWindow(
-        Guid publicId,
-        long windowId,
-        ApproveMembershipServiceDto dto)
-    {
-        long? foundId =
-            await _repository.GetIdByPublicIdAsync(publicId);
-
-        if (foundId == null)
-        {
-            return NotFound();
-        }
-
-        long id =
-            foundId.Value;
-
-        return await Run(() => _repository.ApproveWindowAsync(id, windowId, dto, 1));
     }
 
 

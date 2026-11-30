@@ -1795,9 +1795,10 @@ public class AppDbContext
     set;
     } = null!;
 
-    // Membership → its free service windows (Membership Status page)
-    public DbSet<AppCore.Domain.Entities.MembershipManagement.MembershipAssignment.MembershipServiceWindows>
-    MembershipServiceWindowRows
+    // Membership → its free services claimed on job cards (owner
+    // 2026-11-30 : replaces the free service windows)
+    public DbSet<AppCore.Domain.Entities.MembershipManagement.MembershipAssignment.MembershipServiceUses>
+    MembershipServiceUseRows
     {
     get;
     set;
@@ -2929,6 +2930,16 @@ public class AppDbContext
 
     public DbSet<AppCore.Domain.Entities.SalesOperations.MotorBikeSales.BikeDeliveryAnswers>
     BikeDeliveryAnswerRows
+    {
+    get;
+    set;
+    } = null!;
+
+    // Gifts with a bike : what a Sales Invoice - MB gave / owes
+    // (MANUAL : BikeGiftIssues_Engine.sql, no Code Synchronization)
+
+    public DbSet<AppCore.Domain.Entities.SalesOperations.MotorBikeSales.BikeGiftIssues>
+    BikeGiftIssueRows
     {
     get;
     set;

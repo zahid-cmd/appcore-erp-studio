@@ -250,3 +250,22 @@
 {
     background: #bfdbfe;
 }
+
+
+/* =====================================================
+   CANCEL (pop-up) : the note above the reason
+===================================================== */
+
+.ubc-note
+{
+    margin: 0 0 14px;
+    font-size: 13px;
+    line-height: 1.55;
+    color: #475569;
+}
+
+.ubc-note-warn
+{
+    color: #b45309;
+    font-weight: 600;
+}

@@ -168,6 +168,13 @@ from '../../../../../shared/components/accounting/payment-desk/payment-desk';
 
 import
 {
+    ChargePreviewComponent,
+    hasCharge
+}
+from '../../../../../shared/components/accounting/charge-preview/charge-preview';
+
+import
+{
     BikeShelfComponent,
     BikeCkdChange
 }
@@ -241,6 +248,7 @@ import
     SalesInvoice,
     SalesInvoiceLine,
     SalesInvoiceBikeUnit,
+    SalesInvoiceBikeGift,
     SalesInvoiceWarranty,
     SalesInvoiceDefaults,
     SalesInvoiceSwitches,
@@ -429,6 +437,10 @@ interface EntryLine
 
     CkdStatus?:
         string;
+
+    // MB : free accessories kept Pending on purpose ("4,9")
+    GiftHold?:
+        string;
 }
 
 // One row of the items table : what was entered + the server's
@@ -527,6 +539,7 @@ const SALES_INVOICE_DEFAULTS_CACHE =
         ConfirmDialogComponent,
         ProgressDialogComponent,
         PaymentDeskComponent,
+        ChargePreviewComponent,
         BikeShelfComponent,
         ProductShelfComponent,
         CkdStatusDialogComponent
@@ -537,7 +550,9 @@ const SALES_INVOICE_DEFAULTS_CACHE =
 
     styleUrls:
     [
-        './sales-invoice-form.css'
+        './sales-invoice-form.css',
+        // MB : the "Free with this bike" rows
+        './sales-invoice-gifts.css', './sales-invoice-bike-list.css'
     ]
 })
 
@@ -1709,7 +1724,10 @@ implements OnInit, OnDestroy
             {
                 icon: 'fa-solid fa-percent',
                 label: 'Special Discount',
-                value: s.AllowDiscount && this.canGiveSpecial ? percent(s.MaxDiscountPercent) : 'Not allowed',
+                // MB : Taka limit; SP / AC : % limit
+                value: s.AllowDiscount && this.canGiveSpecial
+                    ? (s.MaxDiscountTk != null && s.MaxDiscountTk > 0 ? `Up to Tk ${formatMoney(s.MaxDiscountTk)}` : percent(s.MaxDiscountPercent))
+                    : 'Not allowed',
                 tone: s.AllowDiscount && this.canGiveSpecial ? 'ok' : 'off'
             },
             {
@@ -2582,7 +2600,8 @@ implements OnInit, OnDestroy
             IsElectric:!!line.IsElectric,
             ColorName:line.ColorName ?? '',
             ManufactureYear:line.ManufactureYear ?? null,
-            CkdStatus:line.CkdStatus ?? ''
+            CkdStatus:line.CkdStatus ?? '',
+            GiftHold:line.GiftHold ?? ''
         };
     }
 
@@ -4660,9 +4679,11 @@ implements OnInit, OnDestroy
 
         // Quotation : the server prices it (card MRP / price index)
         this.entryError =
-            product.Mrp > 0 || this.isQuotation
-                ? ''
-                : `${product.ProductCode} has no MRP and cannot be sold.`;
+            product.GiftOnly
+                ? `${product.ProductCode} is a gift accessory : it is given with bikes and cannot be sold.`
+                : product.Mrp > 0 || this.isQuotation
+                    ? ''
+                    : `${product.ProductCode} has no MRP and cannot be sold.`;
 
         const existing =
             this.lines.find(x => x.ProductId === product.ProductId);
@@ -4974,6 +4995,25 @@ implements OnInit, OnDestroy
             this.pickedBike;
 
         return !!unit && this.lines.some(x => x.MotorBikeUnitId === unit.MotorBikeUnitId);
+    }
+
+    // Corporate : the bikes of this invoice other than the one
+    // shown in the card, in line order (listed under the card)
+    get otherInvoiceBikes():
+        ItemRow[]
+    {
+        if (!this.isBikes)
+        {
+            return [];
+        }
+
+        // View : the card shows the clicked line's bike
+        const shown =
+            this.isEditable
+                ? this.pickedBike?.MotorBikeUnitId ?? 0
+                : this.viewBikeRow?.entry.MotorBikeUnitId ?? 0;
+
+        return this.rows.filter(x => !!x.entry.MotorBikeUnitId && x.entry.MotorBikeUnitId !== shown);
     }
 
     get pickedLineNo():
@@ -7800,6 +7840,19 @@ implements OnInit, OnDestroy
 
         if
         (
+            product.GiftOnly
+        )
+        {
+            this.entryError =
+                `${product.ProductCode} is a gift accessory : it is given with bikes and cannot be sold.`;
+
+            this.refresh();
+
+            return;
+        }
+
+        if
+        (
             !(product.Mrp > 0)
             &&
             !this.isQuotation
@@ -8365,8 +8418,10 @@ implements OnInit, OnDestroy
 
         this.itemShelfProducts =
             products
-                // An invoice sells priced items only
-                .filter(p => this.isQuotation || p.Mrp > 0)
+                // An invoice sells priced items only; an item received
+                // but not priced yet is shown with a red "Not Priced"
+                // mark and cannot be added (owner 2026-11-30)
+                .filter(p => this.isQuotation || p.Mrp > 0 || (p.UnpricedOnHand ?? 0) > 0 || !!p.GiftOnly)
                 .map
                 (
                     p =>
@@ -8391,9 +8446,20 @@ implements OnInit, OnDestroy
                             lastText:'',
                             boughtBefore:false,
                             mrpText:p.Mrp > 0 ? `MRP ${this.money(p.Mrp)}` : 'MRP —',
-                            stockText:`Stock ${this.qtyString(p.OnHand)}`,
+                            // A gift accessory (Additional / Promotional) : red
+                            // "Gift Only" mark, cannot be added
+                            blockedText:
+                                p.GiftOnly
+                                    ? 'Gift Only'
+                                    : !this.isQuotation && !(p.Mrp > 0) ? 'Not Priced' : undefined,
+                            stockText:
+                                (p.UnpricedOnHand ?? 0) > 0
+                                    ? p.Mrp > 0
+                                        ? `Stock ${this.qtyString(p.OnHand)} · ${this.qtyString(p.UnpricedOnHand ?? 0)} not priced`
+                                        : `Received ${this.qtyString(p.UnpricedOnHand ?? 0)}`
+                                    : `Stock ${this.qtyString(p.OnHand)}`,
                             stockQty:p.OnHand,
-                            stockTone:p.OnHand > 0 ? 'green' : 'red',
+                            stockTone:p.OnHand > 0 ? 'green' : (p.UnpricedOnHand ?? 0) > 0 ? 'amber' : 'red',
                             room:capped ? Math.max(0, p.OnHand) : null,
                             inOrderQty:onLine,
                             start:
@@ -8561,6 +8627,290 @@ implements OnInit, OnDestroy
                             : null
                 })
             );
+
+        this.syncBikeGifts();
+    }
+
+
+    //===========================================================
+    // MB : "Free with this bike" (owner 2026-11-30). The free
+    // accessories of each bike line (Bike Accessory Schemes of
+    // its model) under the line, with the showroom's stock. The
+    // check box : unticked = kept Pending on purpose (given later
+    // on Bike Delivery). They leave stock when the invoice posts.
+    //===========================================================
+
+    bikeGifts:
+        SalesInvoiceBikeGift[] =
+        [];
+
+    private bikeGiftsKey =
+        '';
+
+    private syncBikeGifts():
+        void
+    {
+        if (!this.isBikes)
+        {
+            return;
+        }
+
+        const ids =
+            Array.from(new Set(this.lines.filter(x => !!x.MotorBikeUnitId).map(x => x.ProductId))).sort((a, b) => a - b);
+
+        const invoiceId =
+            this.invoice?.SalesInvoiceId ?? 0;
+
+        const key =
+            [this.warehouseId ?? 0, this.invoiceDate, ids.join(','), invoiceId, this.invoice?.Status ?? ''].join('|');
+
+        if (key === this.bikeGiftsKey)
+        {
+            return;
+        }
+
+        this.bikeGiftsKey =
+            key;
+
+        if (!this.warehouseId || ids.length === 0)
+        {
+            this.bikeGifts =
+                [];
+
+            return;
+        }
+
+        this.salesInvoiceService
+            .getBikeGifts(this.warehouseId, ids, this.invoiceDate, invoiceId)
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe
+            ({
+                next:
+                    gifts =>
+                    {
+                        if (key === this.bikeGiftsKey)
+                        {
+                            this.bikeGifts =
+                                gifts;
+
+                            this.cdr.markForCheck();
+                        }
+                    },
+                error:
+                    () =>
+                    {
+                        if (key === this.bikeGiftsKey)
+                        {
+                            this.bikeGifts =
+                                [];
+
+                            // (the next change of the lines asks again)
+                            this.bikeGiftsKey =
+                                '';
+                        }
+                    }
+            });
+    }
+
+    // Written rows of the invoice (posted) or the scheme's items
+    get bikeGiftsPosted():
+        boolean
+    {
+        return this.bikeGifts.some(x => !!x.Status);
+    }
+
+    giftsOf
+    (
+        row:
+            ItemRow
+    ):
+        SalesInvoiceBikeGift[]
+    {
+        if (!this.isBikes || !row.entry.MotorBikeUnitId || this.bikeGifts.length === 0)
+        {
+            return [];
+        }
+
+        if (this.bikeGiftsPosted)
+        {
+            const lineId =
+                row.priced?.SalesInvoiceLineId
+                ?? this.invoice?.Lines?.[row.index]?.SalesInvoiceLineId
+                ?? 0;
+
+            return this.bikeGifts.filter(x => x.SalesInvoiceLineId === lineId);
+        }
+
+        return this.bikeGifts.filter(x => x.ProductId === row.entry.ProductId);
+    }
+
+    private giftHeldIds
+    (
+        entry:
+            EntryLine
+    ):
+        number[]
+    {
+        return (entry.GiftHold ?? '')
+            .split(',')
+            .map(x => Number(x.trim()) || 0)
+            .filter(x => x > 0);
+    }
+
+    giftHeld
+    (
+        row:
+            ItemRow,
+        gift:
+            SalesInvoiceBikeGift
+    ):
+        boolean
+    {
+        return this.giftHeldIds(row.entry).includes(gift.AccessoryId);
+    }
+
+    // Stock left for this row : the earlier bikes on the invoice
+    // take theirs first
+    giftInStock
+    (
+        row:
+            ItemRow,
+        gift:
+            SalesInvoiceBikeGift
+    ):
+        boolean
+    {
+        let before =
+            0;
+
+        for (const other of this.rows)
+        {
+            if (other.index >= row.index || !other.entry.MotorBikeUnitId)
+            {
+                continue;
+            }
+
+            for (const g of this.bikeGifts)
+            {
+                if
+                (
+                    g.ProductId === other.entry.ProductId
+                    && g.AccessoryId === gift.AccessoryId
+                    && !this.giftHeld(other, g)
+                )
+                {
+                    before += g.Quantity;
+                }
+            }
+        }
+
+        return gift.OnHand - before >= gift.Quantity;
+    }
+
+    // given | pending | hold | nostock | will
+    giftState
+    (
+        row:
+            ItemRow,
+        gift:
+            SalesInvoiceBikeGift
+    ):
+        string
+    {
+        if (gift.Status)
+        {
+            return gift.Status === 'Issued' ? 'given' : 'pending';
+        }
+
+        if (this.giftHeld(row, gift))
+        {
+            return 'hold';
+        }
+
+        return this.giftInStock(row, gift) ? 'will' : 'nostock';
+    }
+
+    giftStateText
+    (
+        row:
+            ItemRow,
+        gift:
+            SalesInvoiceBikeGift
+    ):
+        string
+    {
+        switch (this.giftState(row, gift))
+        {
+            case 'given':
+                return 'Given';
+
+            case 'pending':
+                return 'Pending';
+
+            case 'hold':
+                return 'Pending : kept for later';
+
+            case 'nostock':
+                return 'Pending : no stock';
+
+            default:
+                return 'Will be given';
+        }
+    }
+
+    giftTicked
+    (
+        row:
+            ItemRow,
+        gift:
+            SalesInvoiceBikeGift
+    ):
+        boolean
+    {
+        const state =
+            this.giftState(row, gift);
+
+        return state === 'will' || state === 'given';
+    }
+
+    giftCanTick
+    (
+        row:
+            ItemRow,
+        gift:
+            SalesInvoiceBikeGift
+    ):
+        boolean
+    {
+        return this.isEditable
+            && !gift.Status
+            && (this.giftHeld(row, gift) || this.giftInStock(row, gift));
+    }
+
+    toggleGift
+    (
+        row:
+            ItemRow,
+        gift:
+            SalesInvoiceBikeGift
+    ):
+        void
+    {
+        if (!this.giftCanTick(row, gift))
+        {
+            return;
+        }
+
+        const held =
+            this.giftHeldIds(row.entry);
+
+        const next =
+            held.includes(gift.AccessoryId)
+                ? held.filter(x => x !== gift.AccessoryId)
+                : [...held, gift.AccessoryId];
+
+        row.entry.GiftHold =
+            next.sort((a, b) => a - b).join(',');
     }
 
     onLineQty
@@ -8972,6 +9322,9 @@ implements OnInit, OnDestroy
         const max =
             this.defaults?.MaxDiscountPercent;
 
+        const maxTk =
+            this.maxSpecialTk;
+
         if (row.entry.specialMode === 'Tk')
         {
             const base =
@@ -8980,6 +9333,11 @@ implements OnInit, OnDestroy
             if (base > 0 && value > base)
             {
                 return `More than the line (${formatMoney(base)}).`;
+            }
+
+            if (maxTk > 0 && value > maxTk)
+            {
+                return `At most Tk ${formatMoney(maxTk)} on the invoice.`;
             }
 
             if (base > 0 && max != null && max > 0 && value * 100 > max * base)
@@ -9000,7 +9358,23 @@ implements OnInit, OnDestroy
             return `At most ${this.percentText(max)}%.`;
         }
 
+        if (maxTk > 0 && Math.round(this.lineBase(row) * value / 100) > maxTk)
+        {
+            return `At most Tk ${formatMoney(maxTk)} on the invoice.`;
+        }
+
         return '';
+    }
+
+    // MB : Taka limit of the special discount on the invoice (0 = none)
+    get maxSpecialTk(): number
+    {
+        const tk =
+            this.defaults?.MaxDiscountTk;
+
+        return tk != null && tk > 0
+            ? tk
+            : 0;
     }
 
     get invoiceSpecialIssue(): string
@@ -9033,8 +9407,16 @@ implements OnInit, OnDestroy
                 return 'At most 100%.';
             }
 
-            return max != null && max > 0 && value > max
-                ? `At most ${this.percentText(max)}%.`
+            if (max != null && max > 0 && value > max)
+            {
+                return `At most ${this.percentText(max)}%.`;
+            }
+
+            const percentBase =
+                this.figures.Gross - this.figures.CampaignMembership;
+
+            return this.maxSpecialTk > 0 && Math.round(percentBase * value / 100) > this.maxSpecialTk
+                ? `At most Tk ${formatMoney(this.maxSpecialTk)} on the invoice.`
                 : '';
         }
 
@@ -9044,6 +9426,11 @@ implements OnInit, OnDestroy
         if (base > 0 && value > base)
         {
             return `More than the invoice (${formatMoney(base)}).`;
+        }
+
+        if (this.maxSpecialTk > 0 && value > this.maxSpecialTk)
+        {
+            return `At most Tk ${formatMoney(this.maxSpecialTk)} on the invoice.`;
         }
 
         return base > 0 && max != null && max > 0 && value * 100 > max * base
@@ -9101,9 +9488,11 @@ implements OnInit, OnDestroy
             this.defaults?.MaxDiscountPercent;
 
         const cap =
-            max != null && max > 0
-                ? `at most ${this.percentText(max)}%`
-                : 'no limit';
+            this.maxSpecialTk > 0
+                ? `at most Tk ${formatMoney(this.maxSpecialTk)} on the invoice`
+                : max != null && max > 0
+                    ? `at most ${this.percentText(max)}%`
+                    : 'no limit';
 
         if
         (
@@ -9922,6 +10311,113 @@ implements OnInit, OnDestroy
         null;
 
     private deskEmiSeq = 0;
+
+    //===========================================================
+    // Summary : the charge of each MFS / POS / EMI row, with a
+    // View (2026-11-29) : the salesman checks the figures before
+    // Save without opening the Payment Desk again
+    //===========================================================
+
+    get chargedPayments():
+        VoucherDebitLine[]
+    {
+        return this.payments.filter(row => hasCharge(row));
+    }
+
+    // The customer's part on top of a row (EMI : charge + interest)
+    paymentOnTop
+    (
+        row:
+            VoucherDebitLine
+    ):
+        number
+    {
+        return customerOnTop(row);
+    }
+
+    paymentCharge
+    (
+        row:
+            VoucherDebitLine
+    ):
+        number
+    {
+        return roundMoney((Number(row.ChargeAmount) || 0) + (row.Mode === 'EMI' ? (Number(row.InterestAmount) || 0) : 0));
+    }
+
+    chargePreviewRow:
+        VoucherDebitLine | null =
+        null;
+
+    // Summary : the drop-down of the charged payments; the row
+    // under the mouse shows its figures beside the list
+    chargeMenuOpen = false;
+
+    chargeHoverRow:
+        VoucherDebitLine | null =
+        null;
+
+    toggleChargeMenu():
+        void
+    {
+        this.chargeMenuOpen =
+            !this.chargeMenuOpen;
+
+        this.chargeHoverRow =
+            null;
+
+        this.refresh();
+    }
+
+    hoverCharge
+    (
+        row:
+            VoucherDebitLine | null
+    ):
+        void
+    {
+        this.chargeHoverRow =
+            row;
+
+        this.refresh();
+    }
+
+    openChargePreview
+    (
+        row:
+            VoucherDebitLine
+    ):
+        void
+    {
+        this.chargeMenuOpen =
+            false;
+
+        this.chargeHoverRow =
+            null;
+
+        this.chargePreviewRow =
+            row;
+
+        this.refresh();
+    }
+
+    closeChargePreview():
+        void
+    {
+        this.chargePreviewRow =
+            null;
+
+        this.refresh();
+    }
+
+    // EMI : the supplier's claim of the applied row (null = none)
+    get summaryEmiClaim():
+        number | null
+    {
+        return this.payments.some(row => row.Mode === 'EMI') && this.quote?.Emi
+            ? this.quote.Emi.ClaimAmount
+            : null;
+    }
 
     // Summary : the scheme of the applied EMI row
     get emiSchemeNote():
@@ -11238,7 +11734,8 @@ implements OnInit, OnDestroy
                         UnitPrice:this.canEditPrice || line.UnitPrice != null ? line.UnitPrice : null,
                         SpecialDiscountPercent:line.SpecialPercent,
                         SpecialDiscountTk:line.SpecialTk ?? null,
-                        MotorBikeUnitId:line.MotorBikeUnitId ?? null
+                        MotorBikeUnitId:line.MotorBikeUnitId ?? null,
+                        GiftHold:line.GiftHold ?? ''
                     })
                 ),
             InvoiceSpecialType:special > 0 ? this.specialType : 'None',
@@ -12021,10 +12518,26 @@ implements OnInit, OnDestroy
             );
         }
 
+        const notice =
+            `${parts.join(' · ')}.`;
+
+        const tone =
+            saved.Warnings.length > 0 ? 'warn' : 'ok';
+
+        // In-House EMI saved as a draft (owner 2026-11-29) : the
+        // agreement paper must be completed, printed and signed
+        // before the invoice can be approved; offer to go there
+        const emiDraft =
+            !posted
+            &&
+            saved.Warnings.some(x => x.includes('In-House EMI'));
+
+        // (the list shows the notice, then offers EMI Agreements)
         this.goToList(
-            `${parts.join(' · ')}.`,
-            saved.Warnings.length > 0 ? 'warn' : 'ok',
-            posted && this.defaults?.CanPrint ? saved.PublicId ?? '' : ''
+            notice,
+            tone,
+            posted && this.defaults?.CanPrint ? saved.PublicId ?? '' : '',
+            emiDraft ? (saved.InvoiceNo || 'The invoice') : ''
         );
     }
 
@@ -13569,6 +14082,41 @@ implements OnInit, OnDestroy
         this.refresh();
     }
 
+    // Buy the old bike (owner, 2026-11-29) : Purchase - Used Bikes
+    // opens in a new tab with this customer chosen; the invoice
+    // stays as it is. After posting there, Refresh lists it here.
+    buyOldBike():
+        void
+    {
+        if
+        (
+            !this.customer
+        )
+        {
+            return;
+        }
+
+        const url =
+            this.router.serializeUrl(
+                this.router.createUrlTree(
+                    ['/resale-exchange-shop/resale/used-bike-purchases/add'],
+                    { queryParams:{ customerId:this.customer.CustomerId } }
+                )
+            );
+
+        // Not "noopener" : the new tab keeps this session's login
+        if
+        (
+            !window.open(url, '_blank')
+        )
+        {
+            this.exchangeListError =
+                'The browser blocked the new tab. Allow pop-ups for this site, or open Resale & Exchange > Purchase - Used Bikes from the menu.';
+
+            this.refresh();
+        }
+    }
+
     // A purchase bought after the invoice date cannot be used
     exchangeTooNew
     (
@@ -14821,6 +15369,9 @@ implements OnInit, OnDestroy
             'ok',
         printId:
             string =
+            '',
+        emiAgreement:
+            string =
             ''
     ):
         void
@@ -14828,7 +15379,7 @@ implements OnInit, OnDestroy
         const state:
             SalesInvoiceListNotice | undefined =
             notice
-                ? { siNotice:notice, siTone:tone, siPrintId:printId || undefined }
+                ? { siNotice:notice, siTone:tone, siPrintId:printId || undefined, siEmiAgreement:emiAgreement || undefined }
                 : undefined;
 
         void this.router.navigate(

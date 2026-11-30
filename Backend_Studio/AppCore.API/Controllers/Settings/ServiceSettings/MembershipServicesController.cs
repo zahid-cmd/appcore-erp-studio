@@ -20,8 +20,9 @@ namespace AppCore.API.Controllers.Settings.ServiceSettings;
 //===============================================================
 // Membership Services Controller
 //
-// Configure-only : rows come from Membership Cards. There is no
-// POST, DELETE or restore endpoint.
+// One complimentary service per card (2026-11-30) : made here
+// (POST), configured (PUT), deleted while unused (DELETE).
+// Rename / restore follow the card.
 //===============================================================
 
 [ApiController]
@@ -185,6 +186,88 @@ public class MembershipServicesController : ControllerBase
         )
         {
             return BadRequest(ex.Message);
+        }
+
+        return NoContent();
+    }
+
+
+    //===========================================================
+    // Create (returns the new row's Public Id)
+    //===========================================================
+
+    [HttpPost]
+    public async Task<ActionResult<Guid>> Create(
+        CreateMembershipServicesDto dto)
+    {
+        long userId = this.CurrentUserId();
+
+        try
+        {
+            long id =
+                await _repository.CreateAsync(
+                    dto,
+                    userId);
+
+            MembershipServicesDto? created =
+                await _repository.GetByIdAsync(id);
+
+            return Ok(created?.PublicId ?? Guid.Empty);
+        }
+        catch
+        (
+            KeyNotFoundException ex
+        )
+        {
+            return NotFound(ex.Message);
+        }
+        catch
+        (
+            InvalidOperationException ex
+        )
+        {
+            return BadRequest(ex.Message);
+        }
+    }
+
+
+    //===========================================================
+    // Delete (409 when a job card has used it)
+    //===========================================================
+
+    [HttpDelete("{publicId:guid}")]
+    public async Task<IActionResult> Delete(
+        Guid publicId)
+    {
+        long? found =
+            await _repository.GetIdByPublicIdAsync(publicId);
+
+        if (found == null)
+        {
+            return NotFound();
+        }
+
+        long userId = this.CurrentUserId();
+
+        try
+        {
+            await _repository.DeleteAsync(
+                found.Value,
+                userId);
+        }
+        catch
+        (
+            KeyNotFoundException ex
+        )
+        {
+            return NotFound(ex.Message);
+        }
+        catch
+        (
+            InvalidOperationException ex
+        )
+        {
+            return Conflict(ex.Message);
         }
 
         return NoContent();

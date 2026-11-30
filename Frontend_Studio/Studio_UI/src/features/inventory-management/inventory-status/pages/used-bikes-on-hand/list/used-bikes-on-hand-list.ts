@@ -276,7 +276,7 @@ export class UsedBikesOnHandList
         this.cdr.detectChanges();
 
         this.service
-            .getPage()
+            .getPage(false, true)
             .subscribe
             ({
                 next:

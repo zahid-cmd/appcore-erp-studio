@@ -40,7 +40,7 @@ Routes =
 
         data:
         {
-            breadcrumb:'Sales Quotations - AC'
+            breadcrumb:'Sales Quotations - Accessories'
         },
 
         loadComponent:() =>
@@ -63,7 +63,7 @@ Routes =
 
         data:
         {
-            breadcrumb:'Add Sales Quotations - AC'
+            breadcrumb:'Add Sales Quotations - Accessories'
         },
 
         loadComponent:() =>
@@ -86,7 +86,7 @@ Routes =
 
         data:
         {
-            breadcrumb:'Edit Sales Quotations - AC'
+            breadcrumb:'Edit Sales Quotations - Accessories'
         },
 
         loadComponent:() =>
@@ -109,7 +109,7 @@ Routes =
 
         data:
         {
-            breadcrumb:'View Sales Quotations - AC'
+            breadcrumb:'View Sales Quotations - Accessories'
         },
 
         loadComponent:() =>

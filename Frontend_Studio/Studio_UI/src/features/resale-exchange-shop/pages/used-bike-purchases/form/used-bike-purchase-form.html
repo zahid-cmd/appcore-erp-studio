@@ -5,7 +5,7 @@
          Center : Branch + Financial Year, status
          Right  : Add / Edit   : Save (Update), Clear
                   View Draft   : Edit, Post
-                  View Posted  : Print
+                  View Posted  : Cancel, Print
                   + back to the list
     ====================================================== -->
 
@@ -73,10 +73,15 @@
             [command1Disabled]="!isView && !!blockMessage"
             [command1Title]="isView ? 'Edit the draft' : 'Save as a draft (post it from View)'"
             (command1Click)="isView ? edit() : save()"
-            [command2Visible]="false"
+            command2Text="Cancel"
+            command2Icon="fas fa-ban"
+            command2Activity="Cancel"
+            [command2Visible]="ready && isView && purchase?.Status === 'Posted'"
+            command2Title="Cancel this posted purchase"
+            (command2Click)="openCancel()"
             [command3Text]="!isView ? 'Clear' : (purchase?.Status === 'Posted' ? 'Print' : 'Post')"
             [command3Icon]="!isView ? 'fas fa-eraser' : (purchase?.Status === 'Posted' ? 'fas fa-print' : 'fas fa-circle-check')"
-            [command3Visible]="ready && (!isView || !!purchase)"
+            [command3Visible]="ready && (!isView || (!!purchase && purchase.Status !== 'Cancelled'))"
             [command3Title]="!isView ? 'Clear the page and start again' : (purchase?.Status === 'Posted' ? 'Print Purchase Invoice' : 'Post the purchase')"
             (command3Click)="isView ? viewCommand() : clear()"
             rightCommandIcon="fas fa-arrow-left"
@@ -113,6 +118,23 @@
         }
         @else
         {
+            <!-- Cancelled : journal reversed, the bikes out of the stock -->
+            @if (purchase && purchase.Status === 'Cancelled')
+            {
+                <div class="pof-banner pof-banner-warn">
+                    <i class="fas fa-ban"></i>
+                    <span>
+                        Cancelled{{ purchase.CancelledDate ? ' on ' + dateText(purchase.CancelledDate) : '' }}
+                        · Invoice <strong>{{ purchase.PurchaseNo }}</strong>
+                        · Its journal is reversed and the bikes are out of the Used Bikes stock.
+                        @if (purchase.CancelReason)
+                        {
+                            Reason : <strong>{{ purchase.CancelReason }}</strong>
+                        }
+                    </span>
+                </div>
+            }
+
             <!-- Posted : journal made, the bikes are in the stock -->
             @if (purchase && purchase.Status === 'Posted')
             {
@@ -464,7 +486,9 @@
                                 inputMode="decimal"
                                 textCase="none"
                                 [maxLength]="12"
-                                [value]="priceText"
+                                [value]="priceText"
+                                [taka]="true"
+
                                 (valueChange)="onBox('priceText', $event)"
                                 (enterPressed)="addLine()"
                                 [readonly]="isView"
@@ -670,6 +694,43 @@
     </div>
 
 </div>
+
+<!-- =====================================================
+     CANCEL (pop-up) : the reason
+====================================================== -->
+
+<app-form-modal
+    [opened]="cancelOpen"
+    [title]="'Cancel ' + (purchase?.PurchaseNo || 'Purchase')"
+    [subtitle]="(purchase?.CustomerName || '') + ' : Tk ' + money(purchase?.TotalAmount || 0)"
+    icon="fas fa-ban"
+    width="560px"
+    saveText="Cancel It"
+    saveIcon="fas fa-ban"
+    cancelText="Keep It"
+    [saveDisabled]="!cancelReason.trim()"
+    [closeOnBackdrop]="false"
+    (save)="confirmCancel()"
+    (closed)="closeCancel()">
+
+    <p class="ubc-note">
+        The purchase journal is reversed and {{ purchase?.BikeCount === 1 ? 'the bike leaves' : 'the bikes leave' }} the Used Bikes stock.
+        The purchase stays in the list, marked Cancelled.
+        <span class="ubc-note-warn">If the customer was already paid for it, he owes that money back.</span>
+    </p>
+
+    <app-textbox
+        label="Reason"
+        placeholder="Why the purchase is cancelled"
+        textCase="sentence"
+        [value]="cancelReason"
+        [maxLength]="300"
+        (valueChange)="onCancelReason($event)"
+        (enterPressed)="confirmCancel()"
+        [required]="true">
+    </app-textbox>
+
+</app-form-modal>
 
 <app-toast></app-toast>
 

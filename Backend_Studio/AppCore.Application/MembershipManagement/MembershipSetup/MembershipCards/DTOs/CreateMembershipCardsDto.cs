@@ -33,6 +33,24 @@ public class CreateMembershipCardsDto
     }
 
 
+    // The look of the card (2026-11-29) : Silver / Gold / Platinum /
+    // Blue / Emerald / Black
+    public string CardDesign
+    {
+        get;
+        set;
+    } = "Gold";
+
+
+    // Complimentary (owner 2026-11-30) : a card the company gives
+    // free with a brand-new bike (assigned on its own page)
+    public bool IsComplimentary
+    {
+        get;
+        set;
+    }
+
+
     //===========================================================
     // Status & Control
     //===========================================================

@@ -239,7 +239,9 @@
                                 label="Swap Cap (Tk per sale)"
                                 placeholder="No limit"
                                 inputMode="decimal"
-                                [value]="swapCapText"
+                                [value]="swapCapText"
+                                [taka]="true"
+
                                 (valueChange)="onText('swapCapText', $event)"
                                 [disabled]="isViewMode || isSaving">
 
@@ -285,7 +287,9 @@
                                 label="EMI Cap (Tk per sale)"
                                 placeholder="No limit"
                                 inputMode="decimal"
-                                [value]="emiCapText"
+                                [value]="emiCapText"
+                                [taka]="true"
+
                                 (valueChange)="onText('emiCapText', $event)"
                                 [disabled]="isViewMode || isSaving">
 

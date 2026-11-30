@@ -375,17 +375,17 @@ implements OnInit
         ListTableColumn[] =
     [
         { header:'#', field:'serial', type:'serial', width:'50px', align:'center' },
-        { header:'Voucher No / Date', field:'CollectionNo', width:'215px', align:'left', subField:'DateText' },
-        { header:'Customer', field:'CustomerName', align:'left', subField:'CustomerCode' },
+        { header:'Voucher No / Date', field:'CollectionNo', width:'200px', align:'left', subField:'DateText' },
+        { header:'Customer', field:'CustomerName', width:'240px', align:'left', subField:'CustomerCode' },
         { header:'Agreement / Invoice', field:'AgreementNo', width:'190px', align:'left', subField:'InvoiceNo' },
-        { header:'Installment', field:'InstalmentText', width:'110px', align:'center' },
-        { header:'Principal', field:'PrincipalText', width:'120px', align:'right' },
-        { header:'Interest', field:'InterestText', width:'110px', align:'right' },
-        { header:'Penalty', field:'PenaltyText', width:'100px', align:'right' },
-        { header:'Amount', field:'AmountText', width:'130px', align:'right' },
-        { header:'Received In', field:'ReceivedIn', width:'170px', align:'left' },
+        { header:'Installment', field:'InstalmentText', width:'90px', align:'center' },
+        { header:'Principal', field:'PrincipalText', width:'110px', align:'right' },
+        { header:'Interest', field:'InterestText', width:'100px', align:'right' },
+        { header:'Penalty', field:'PenaltyText', width:'95px', align:'right' },
+        { header:'Amount', field:'AmountText', width:'120px', align:'right' },
+        { header:'Received In', field:'ReceivedIn', width:'200px', align:'left' },
         { header:'Status', field:'Status', width:'110px', align:'left', dotField:'StatusColor' },
-        { header:'Actions', field:'actions', type:'actions', width:'110px', align:'center' }
+        { header:'Actions', field:'actions', type:'actions', width:'90px', align:'center' }
     ];
 
     //===========================================================
@@ -597,8 +597,14 @@ implements OnInit
             return 0;
         }
 
+        // Fixed, Recurring (owner 2026-11-29) : every 30 days is a
+        // month; of the running month the grace days are free
+        const months =
+            Math.floor(days / 30) + (days % 30 > Math.max(0, a.GraceDays) ? 1 : 0);
+
         const whole =
-            a.PenaltyType === 'Fixed' ? money2(a.PenaltyValue)
+            a.PenaltyType === 'Fixed' && a.PenaltyRecurring ? money2(a.PenaltyValue * months)
+            : a.PenaltyType === 'Fixed' ? money2(a.PenaltyValue)
             : a.PenaltyType === 'Percent' ? money2(unpaid * a.PenaltyValue / 100 * Math.ceil(days / 30))
             : 0;
 
@@ -621,8 +627,8 @@ implements OnInit
         }
 
         const rule =
-            a.PenaltyType === 'Fixed'
-                ? `Tk ${emiClaimMoney(a.PenaltyValue)} each late installment`
+            a.PenaltyType === 'Fixed' && a.PenaltyRecurring ? `Tk ${emiClaimMoney(a.PenaltyValue)} every month an installment is late`
+                : a.PenaltyType === 'Fixed' ? `Tk ${emiClaimMoney(a.PenaltyValue)} each late installment`
                 : `${a.PenaltyValue}% of the unpaid installment for every started 30 days`;
 
         return a.GraceDays > 0 ? `${rule}, after ${a.GraceDays} grace days` : rule;

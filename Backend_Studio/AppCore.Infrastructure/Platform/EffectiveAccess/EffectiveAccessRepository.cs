@@ -338,9 +338,22 @@ public class EffectiveAccessRepository
         // Modules switched off in the Console (2026-11-20)
         //=======================================================
 
+        AppCore.Application.Platform.Tenancy.TenantLimits?
+            limits =
+                await _limits.GetAsync();
+
+        // (2026-11-28, packages) a Basic module is left out like an
+        // off one, except its basic pages (below)
+        List<string>
+            basic =
+                (limits?.BasicSet ?? new HashSet<string>())
+                    .ToList();
+
         List<string>
             off =
-                ((await _limits.GetAsync())?.OffModules ?? new HashSet<string>())
+                (limits?.OffModules ?? new HashSet<string>())
+                    .Concat(basic)
+                    .Distinct()
                     .ToList();
 
         if (off.Count == 0)
@@ -362,7 +375,7 @@ public class EffectiveAccessRepository
         // permissions
         List<string>
             partlyOn =
-                AppCore.Application.Platform.Tenancy.ModuleSwitch.PartlyOn(off);
+                AppCore.Application.Platform.Tenancy.ModuleSwitch.PartlyOn(off, basic);
 
         HashSet<long>
             keptSubmenuIds =
@@ -494,4 +507,4 @@ public class EffectiveAccessRepository
                 activityIds.Contains(row.MasterActivityId.Value)
         );
     }
-}
+}

@@ -92,4 +92,9 @@ public class ShellContextDto
     // Console (2026-11-27) : the module's pages show an amber line
     // and the API refuses its saves
     public List<string> ReadOnlyModules { get; set; } = new();
-}
+
+    // Module route keys set BASIC for this company in the Console
+    // (2026-11-28, packages) : only the basic pages; the sidebar
+    // shows a Basic badge
+    public List<string> BasicModules { get; set; } = new();
+}

@@ -55,4 +55,56 @@ public class ProductsController : ControllerBase
             Modules = modules.GetValueOrDefault(x.ProductId)
         }));
     }
+
+    //===========================================================
+    // The packages of a product, side by side (2026-11-28) :
+    // api/products/{code}/packages. Read only (set by
+    // 17_Packages_Basic_Modules.sql). Level per package : Full,
+    // Basic or '' (not in it).
+    //===========================================================
+
+    [HttpGet("{productCode}/packages")]
+    public async Task<IActionResult> Packages(string productCode)
+    {
+        Product? product = await _db.Products.AsNoTracking().FirstOrDefaultAsync(x => x.ProductCode == productCode);
+
+        if (product is null)
+        {
+            return NotFound();
+        }
+
+        var packages = await _db.ProductPackages.AsNoTracking()
+            .Where(x => x.ProductId == product.ProductId)
+            .OrderBy(x => x.DisplayOrder)
+            .ToListAsync();
+
+        var modules = await _db.ProductModules.AsNoTracking()
+            .Where(x => x.ProductId == product.ProductId)
+            .OrderBy(x => x.DisplayOrder).ThenBy(x => x.ModuleName)
+            .ToListAsync();
+
+        List<long> ids = packages.Select(x => x.ProductPackageId).ToList();
+
+        var links = await _db.ProductPackageModules.AsNoTracking()
+            .Where(x => ids.Contains(x.ProductPackageId))
+            .ToListAsync();
+
+        return Ok(new
+        {
+            product.ProductCode,
+            product.ProductName,
+            Packages = packages.Select(p => new { p.PackageCode, p.PackageName, p.Description, p.MaxUsers, p.MaxBranches }),
+            Modules = modules.Select(m => new
+            {
+                m.ModuleCode,
+                m.ModuleName,
+                m.IsCore,
+                m.HasBasic,
+                m.NeverOff,
+                Levels = packages.ToDictionary(
+                    p => p.PackageCode,
+                    p => links.FirstOrDefault(l => l.ProductPackageId == p.ProductPackageId && l.ProductModuleId == m.ProductModuleId)?.Level ?? string.Empty)
+            })
+        });
+    }
 }

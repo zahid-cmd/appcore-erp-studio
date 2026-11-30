@@ -228,7 +228,9 @@
                                 placeholder="0.00 : what is agreed to pay"
                                 [value]="entity.SettlementAmount || ''"
                                 inputMode="decimal"
-                                [maxLength]="14"
+                                [maxLength]="14"
+                                [taka]="true"
+
                                 (valueChange)="onSettlement($event)"
                                 [disabled]="isViewMode">
                             </app-textbox>
@@ -313,11 +315,13 @@
 
                                 <app-textbox
                                     label="New Gross Salary (Tk)"
-                                    placeholder="0.00"
+                                    placeholder="0"
                                     [value]="entity.NewGrossSalary || ''"
                                     inputMode="decimal"
                                     [maxLength]="14"
-                                    [required]="true"
+                                    [required]="true"
+                                    [taka]="true"
+
                                     (valueChange)="onGross($event)">
                                 </app-textbox>
                             }

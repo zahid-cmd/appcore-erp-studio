@@ -165,7 +165,7 @@ implements OnInit
 
     get hrOn(): boolean
     {
-        return this.moduleSwitch.isOn(MODULE_KEYS.humanResource);
+        return this.moduleSwitch.isFull(MODULE_KEYS.humanResource);
     }
 
     // (2026-11-27) An active employee with no shift or no salary :
@@ -285,7 +285,7 @@ implements OnInit
     get columns():
         ListTableColumn[]
     {
-        return this.moduleSwitch.isOn(MODULE_KEYS.humanResource)
+        return this.moduleSwitch.isFull(MODULE_KEYS.humanResource)
             ? this.allColumns
             : this.generalColumns;
     }

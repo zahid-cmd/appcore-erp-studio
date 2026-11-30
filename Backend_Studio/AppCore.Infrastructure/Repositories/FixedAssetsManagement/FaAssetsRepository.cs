@@ -1134,7 +1134,7 @@ public class FaAssetsRepository
                         UseDate = line.UseDate,
                         Quantity = line.CardMode == "Group" ? line.Quantity : 1,
                         Cost = cost,
-                        ResidualValue = Fa.Round(cost * category.ResidualPercent / 100m),
+                        ResidualValue = decimal.Round(cost * category.ResidualPercent / 100m, 0, MidpointRounding.AwayFromZero),
                         Method = category.Method,
                         RatePercent = category.RatePercent,
                         LifeYears = category.LifeYears,

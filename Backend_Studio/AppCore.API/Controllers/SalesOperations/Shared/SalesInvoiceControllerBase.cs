@@ -375,6 +375,25 @@ public abstract class SalesInvoiceControllerBase : ControllerBase
 
 
     //===========================================================
+    // Sales Invoices - MB : the free accessories that go with the
+    // bikes on the invoice (and the stock of the branch)
+    //   GET bike-gifts?warehouseId=3&productIds=5,8&date=2026-11-30&invoiceId=12
+    //===========================================================
+
+    [HttpGet("bike-gifts")]
+    public Task<IActionResult> GetBikeGifts(
+        [FromQuery] long warehouseId,
+        [FromQuery] string? productIds = null,
+        [FromQuery] string? date = null,
+        [FromQuery] long invoiceId = 0)
+    {
+        return Run(
+            async () => Ok(await _repository.GetBikeGiftsAsync(warehouseId, productIds, date, invoiceId)),
+            "Failed to load the free accessories.");
+    }
+
+
+    //===========================================================
     // Sales Invoices - MB : change a chassis' CKD status from the
     // invoice (Add card / Motor Bike Shelf). Same rules and
     // history as CKD Documents Status (Yes -> No needs a reason);

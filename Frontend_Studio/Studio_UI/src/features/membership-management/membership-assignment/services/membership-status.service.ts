@@ -38,8 +38,9 @@ from '../../../../shared/paging/paged-result.model';
 
 import
 {
+    MembershipLastService,
     Membership,
-    MembershipServiceWindow,
+    MembershipFreeService,
     CreateMembership,
     UpdateMembership,
     MembershipStatusDefaults,
@@ -161,22 +162,22 @@ export class MembershipStatusService
 
 
     //===========================================================
-    // Normalize Window
+    // Normalize Free Service
     //===========================================================
 
-    private normalizeWindow
+    private normalizeFreeService
     (
         item:
             any
     ):
-        MembershipServiceWindow
+        MembershipFreeService
     {
         return {
-            MembershipServiceWindowId:
-                this.num(item, 'MembershipServiceWindowId'),
+            ServiceNo:
+                this.num(item, 'ServiceNo'),
 
-            WindowNo:
-                this.num(item, 'WindowNo'),
+            DueDate:
+                this.date(item, 'DueDate'),
 
             FromDate:
                 this.date(item, 'FromDate'),
@@ -184,35 +185,23 @@ export class MembershipStatusService
             ToDate:
                 this.date(item, 'ToDate'),
 
-            IsCarriedOver:
-                this.bool(item, 'IsCarriedOver'),
-
             State:
                 this.text(item, 'State'),
+
+            IsEstimate:
+                this.bool(item, 'IsEstimate'),
 
             UsedDate:
                 this.date(item, 'UsedDate'),
 
-            UsedReference:
-                this.text(item, 'UsedReference'),
+            JobCardNo:
+                this.text(item, 'JobCardNo'),
 
-            IsApproved:
-                this.bool(item, 'IsApproved'),
+            InvoiceNo:
+                this.text(item, 'InvoiceNo'),
 
-            ApprovedDate:
-                this.date(item, 'ApprovedDate'),
-
-            ApprovalReason:
-                this.text(item, 'ApprovalReason'),
-
-            CanUse:
-                this.bool(item, 'CanUse'),
-
-            CanUndo:
-                this.bool(item, 'CanUndo'),
-
-            CanApprove:
-                this.bool(item, 'CanApprove')
+            IsConverted:
+                this.bool(item, 'IsConverted')
         };
     }
 
@@ -280,17 +269,32 @@ export class MembershipStatusService
             MissedCount:
                 this.num(item, 'MissedCount'),
 
-            ApprovedCount:
-                this.num(item, 'ApprovedCount'),
+            RemainingCount:
+                this.num(item, 'RemainingCount'),
+
+            NextServiceNo:
+                this.num(item, 'NextServiceNo'),
+
+            NextDueDate:
+                this.date(item, 'NextDueDate'),
+
+            NextFromDate:
+                this.date(item, 'NextFromDate'),
+
+            NextToDate:
+                this.date(item, 'NextToDate'),
+
+            NextState:
+                this.text(item, 'NextState'),
 
             IsEditable:
                 this.bool(item, 'IsEditable'),
 
-            Windows:
-                (this.pick(item, 'Windows') ?? []).map(
-                    (window: any) =>
-                        this.normalizeWindow(
-                            window
+            FreeServices:
+                (this.pick(item, 'FreeServices') ?? []).map(
+                    (service: any) =>
+                        this.normalizeFreeService(
+                            service
                         )
                 ),
 
@@ -307,6 +311,39 @@ export class MembershipStatusService
 
             EngineNo:
                 this.text(item, 'EngineNo'),
+
+            IsComplimentary:
+                this.bool(item, 'IsComplimentary'),
+
+            SalesInvoiceId:
+                this.pick(item, 'SalesInvoiceId') == null ? null : this.num(item, 'SalesInvoiceId'),
+
+            SalesInvoiceLineId:
+                this.pick(item, 'SalesInvoiceLineId') == null ? null : this.num(item, 'SalesInvoiceLineId'),
+
+            SalesInvoiceNo:
+                this.text(item, 'SalesInvoiceNo'),
+
+            CustomerPhone:
+                this.text(item, 'CustomerPhone'),
+
+            PurchaseDate:
+                this.date(item, 'PurchaseDate'),
+
+            PurchaseDateSource:
+                this.text(item, 'PurchaseDateSource'),
+
+            LastServiceDate:
+                this.date(item, 'LastServiceDate'),
+
+            LastServiceSource:
+                this.text(item, 'LastServiceSource'),
+
+            CardDesign:
+                this.text(item, 'CardDesign'),
+
+            CardRank:
+                this.num(item, 'CardRank'),
 
             EnrollmentDate:
                 this.date(item, 'EnrollmentDate'),
@@ -350,8 +387,8 @@ export class MembershipStatusService
             MissedServiceGraceDays:
                 this.num(item, 'MissedServiceGraceDays'),
 
-            MaxMissedServices:
-                this.num(item, 'MaxMissedServices'),
+            EarlyAllowanceDays:
+                this.num(item, 'EarlyAllowanceDays'),
 
             Status:
                 this.text(item, 'Status'),
@@ -463,6 +500,18 @@ export class MembershipStatusService
                                         ServiceChargeDiscountPercent:
                                             this.num(item, 'ServiceChargeDiscountPercent'),
 
+                                        OutsideEnrollmentFee:
+                                            this.num(item, 'OutsideEnrollmentFee'),
+
+                                        OutsideSparePartsDiscountPercent:
+                                            this.num(item, 'OutsideSparePartsDiscountPercent'),
+
+                                        OutsideAccessoriesDiscountPercent:
+                                            this.num(item, 'OutsideAccessoriesDiscountPercent'),
+
+                                        OutsideServiceChargeDiscountPercent:
+                                            this.num(item, 'OutsideServiceChargeDiscountPercent'),
+
                                         FreeServiceCount:
                                             this.num(item, 'FreeServiceCount'),
 
@@ -475,8 +524,14 @@ export class MembershipStatusService
                                         MissedServiceGraceDays:
                                             this.num(item, 'MissedServiceGraceDays'),
 
-                                        MaxMissedServices:
-                                            this.num(item, 'MaxMissedServices')
+                                        EarlyAllowanceDays:
+                                            this.num(item, 'EarlyAllowanceDays'),
+
+                                        CardDesign:
+                                            this.text(item, 'CardDesign'),
+
+                                        IsComplimentary:
+                                            this.bool(item, 'IsComplimentary')
                                     })
                                 ),
 
@@ -494,7 +549,10 @@ export class MembershipStatusService
                                             this.text(item, 'DisplayName'),
 
                                         CustomerType:
-                                            this.text(item, 'CustomerType')
+                                            this.text(item, 'CustomerType'),
+
+                                        Phone:
+                                            this.text(item, 'Phone')
                                     })
                                 ),
 
@@ -513,6 +571,28 @@ export class MembershipStatusService
                                     })
                                 ),
 
+                            SoldBikes:
+                                (this.pick(response, 'SoldBikes') ?? []).map(
+                                    (item: any) =>
+                                    ({
+                                        SalesInvoiceLineId: this.num(item, 'SalesInvoiceLineId'),
+                                        SalesInvoiceId: this.num(item, 'SalesInvoiceId'),
+                                        InvoiceNo: this.text(item, 'InvoiceNo'),
+                                        InvoiceDate: this.date(item, 'InvoiceDate'),
+                                        CustomerId: this.num(item, 'CustomerId'),
+                                        CustomerCode: this.text(item, 'CustomerCode'),
+                                        CustomerName: this.text(item, 'CustomerName'),
+                                        CustomerPhone: this.text(item, 'CustomerPhone'),
+                                        MotorBikeId: this.num(item, 'MotorBikeId'),
+                                        ProductCode: this.text(item, 'ProductCode'),
+                                        ProductName: this.text(item, 'ProductName'),
+                                        ChassisNo: this.text(item, 'ChassisNo'),
+                                        EngineNo: this.text(item, 'EngineNo'),
+                                        LastServiceDate: this.date(item, 'LastServiceDate'),
+                                        LastServiceInvoiceNo: this.text(item, 'LastServiceInvoiceNo')
+                                    })
+                                ),
+
                             Statuses:
                                 statuses.length > 0
                                     ? statuses
@@ -525,7 +605,43 @@ export class MembershipStatusService
 
 
     //===========================================================
-    // Get By Id (with the free service windows)
+    // Last service of a chassis (2026-11-30)
+    //===========================================================
+
+    getLastService
+    (
+        chassisNo:
+            string
+    ):
+        Observable<MembershipLastService>
+    {
+        return this.http
+            .get<any>(
+                `${this.apiUrl}/last-service`,
+                {
+                    params:
+                    {
+                        chassisNo
+                    }
+                }
+            )
+            .pipe(
+                map(
+                    response =>
+                    ({
+                        LastServiceDate:
+                            this.date(response, 'LastServiceDate'),
+
+                        InvoiceNo:
+                            this.text(response, 'InvoiceNo')
+                    })
+                )
+            );
+    }
+
+
+    //===========================================================
+    // Get By Id (with the free services)
     //===========================================================
 
     getById
@@ -604,73 +720,6 @@ export class MembershipStatusService
         return this.http.put<void>(
             `${this.apiUrl}/restore`,
             {}
-        );
-    }
-
-
-    //===========================================================
-    // Free Service Windows
-    //===========================================================
-
-    useWindow
-    (
-        publicId:
-            string,
-        windowId:
-            number,
-        usedDate:
-            string,
-        reference:
-            string
-    ):
-        Observable<void>
-    {
-        return this.http.put<void>(
-            `${this.apiUrl}/${publicId}/windows/${windowId}/use`,
-            {
-                UsedDate:
-                    usedDate,
-
-                Reference:
-                    reference
-            }
-        );
-    }
-
-
-    undoUseWindow
-    (
-        publicId:
-            string,
-        windowId:
-            number
-    ):
-        Observable<void>
-    {
-        return this.http.put<void>(
-            `${this.apiUrl}/${publicId}/windows/${windowId}/undo-use`,
-            {}
-        );
-    }
-
-
-    approveWindow
-    (
-        publicId:
-            string,
-        windowId:
-            number,
-        reason:
-            string
-    ):
-        Observable<void>
-    {
-        return this.http.put<void>(
-            `${this.apiUrl}/${publicId}/windows/${windowId}/approve`,
-            {
-                Reason:
-                    reason
-            }
         );
     }
 

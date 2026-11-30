@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AppCore ERP - Launch Schedule - 19 December 2026</title>
+<style>
+@page { size: A4; margin: 0; }
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body { font-family: "Segoe UI", Arial, sans-serif; color: #1f2328; font-size: 9.4pt; line-height: 1.38;
+       -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.page { width: 210mm; height: 297mm; padding: 11mm 13mm 9mm; position: relative; page-break-after: always; overflow: hidden; }
+.page:last-child { page-break-after: auto; }
+
+/* header */
+.head { display: flex; align-items: center; justify-content: space-between; padding-bottom: 4mm; border-bottom: 1.1mm solid #0b5cff; }
+.head img { height: 15mm; }
+.head-doc { text-align: right; }
+.kicker { font-size: 6.8pt; font-weight: 700; letter-spacing: 1.6pt; text-transform: uppercase; color: #6b7280; }
+.title { font-size: 17pt; font-weight: 800; color: #0b2a5b; line-height: 1.15; }
+.sub { font-size: 8.6pt; color: #475569; }
+
+/* band */
+.band { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3mm; margin-top: 4.5mm; }
+.tile { border: 1px solid #cdd9ee; border-radius: 2.2mm; padding: 2.6mm 3.2mm; background: linear-gradient(180deg, #f5f9ff, #ffffff); }
+.tile span { display: block; font-size: 6.4pt; font-weight: 700; letter-spacing: 0.9pt; text-transform: uppercase; color: #64748b; }
+.tile b { display: block; margin-top: 0.6mm; font-size: 12.5pt; font-weight: 800; color: #0b2a5b; }
+.tile.go { background: linear-gradient(135deg, #0b5cff, #0a3fc4); border-color: #0a3fc4; }
+.tile.go span { color: #cfe0ff; }
+.tile.go b { color: #ffffff; }
+
+h2 { margin: 5mm 0 2mm; font-size: 10.6pt; font-weight: 800; color: #0b2a5b; display: flex; align-items: center; gap: 2mm; }
+h2::before { content: ""; width: 1.4mm; height: 4.6mm; border-radius: 1mm; background: #0b5cff; }
+
+/* schedule */
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-size: 6.6pt; font-weight: 700; letter-spacing: 0.8pt; text-transform: uppercase; color: #ffffff;
+     background: #0b2a5b; padding: 2mm 2.6mm; }
+th:first-child { border-radius: 1.6mm 0 0 0; }
+th:last-child { border-radius: 0 1.6mm 0 0; }
+td { padding: 1.9mm 2.6mm; border-bottom: 1px solid #e6ecf5; vertical-align: top; }
+tr:nth-child(even) td { background: #f8fafd; }
+.when { width: 31mm; font-weight: 700; color: #0b2a5b; white-space: nowrap; }
+.who { width: 26mm; font-size: 8pt; color: #475569; }
+.phase { display: inline-block; min-width: 19mm; text-align: center; padding: 0.5mm 2mm; border-radius: 99px; font-size: 6.6pt; font-weight: 700; letter-spacing: 0.4pt; text-transform: uppercase; }
+.p-test { background: #e0edff; color: #0a3fc4; }
+.p-srv { background: #e7f6ec; color: #17693a; }
+.p-dep { background: #fff1dc; color: #9a5a00; }
+.p-lock { background: #fde8e8; color: #b42318; }
+.p-go { background: #0b5cff; color: #ffffff; }
+tr.freeze td { background: #fff5f5 !important; }
+tr.open td { background: #eaf2ff !important; font-weight: 700; }
+
+/* lists */
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; }
+.box { border: 1px solid #dbe4f3; border-radius: 2.2mm; padding: 3mm 3.6mm; }
+.box h3 { margin: 0 0 1.4mm; font-size: 9pt; font-weight: 800; color: #0b2a5b; }
+ul, ol { margin: 0; padding-left: 4.4mm; }
+li { margin-bottom: 1.1mm; }
+.ok h3 { color: #17693a; } .wait h3 { color: #9a5a00; } .no h3 { color: #b42318; }
+.note { margin-top: 3mm; padding: 2.4mm 3.2mm; border-left: 1.1mm solid #0b5cff; background: #f5f9ff; border-radius: 0 1.6mm 1.6mm 0; font-size: 8.6pt; color: #334155; }
+
+.sign { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10mm; margin-top: 9mm; }
+.sign div { border-top: 1px solid #1f2328; padding-top: 1.4mm; text-align: center; font-size: 8pt; font-weight: 700; color: #334155; }
+
+.foot { position: absolute; left: 13mm; right: 13mm; bottom: 6mm; display: flex; justify-content: space-between;
+        padding-top: 1.6mm; border-top: 1px solid #dbe4f3; font-size: 7pt; color: #6b7280; }
+</style>
+</head>
+<body>
+
+<!-- ============================ PAGE 1 ============================ -->
+<div class="page">
+
+  <div class="head">
+    <img src="../../Frontend_Studio/Studio_UI/public/assets/logo-light.png" alt="AppCore Technologies">
+    <div class="head-doc">
+      <div class="kicker">AppCore ERP &middot; Launch Plan</div>
+      <div class="title">Launch Schedule</div>
+      <div class="sub">Prepared 29 November 2026</div>
+    </div>
+  </div>
+
+  <div class="band">
+    <div class="tile go"><span>Formal Opening</span><b>19 Dec 2026</b></div>
+    <div class="tile"><span>Days in Hand</span><b>20 days</b></div>
+    <div class="tile"><span>Feature Freeze</span><b>6 Dec 2026</b></div>
+    <div class="tile"><span>Clients to Deploy</span><b>3 clients</b></div>
+  </div>
+
+  <h2>Schedule</h2>
+  <table>
+    <thead>
+      <tr><th>Dates</th><th>Phase</th><th>Work</th><th>By</th></tr>
+    </thead>
+    <tbody>
+      <tr><td class="when">29 Nov</td><td><span class="phase p-test">Testing</span></td><td>Commit all work done so far. Sales - Motor Bikes : Case 2 (sales return).</td><td class="who">Owner, Claude</td></tr>
+      <tr><td class="when">30 Nov &ndash; 3 Dec</td><td><span class="phase p-test">Testing</span></td><td>Sales - Motor Bikes, Exchange and Resale &amp; Exchange : Cases 3 to 17, about four cases a day, with bug fixes.</td><td class="who">Owner, Claude</td></tr>
+      <tr><td class="when">3 &ndash; 7 Dec</td><td><span class="phase p-srv">Server</span></td><td>Rent the server. Install the database, the API and the website. Domain, SSL and daily backup. Runs side by side with the testing.</td><td class="who">Owner, Claude</td></tr>
+      <tr><td class="when">4 &ndash; 6 Dec</td><td><span class="phase p-test">Testing</span></td><td>Other launch modules : Purchase, Inventory, Accounts statements, Registration, EMI, Service. Build the Account Classes lock for clients.</td><td class="who">Owner, Claude</td></tr>
+      <tr class="freeze"><td class="when">6 Dec</td><td><span class="phase p-lock">Freeze</span></td><td><b>No new features after this day : bug fixes only.</b> Commit.</td><td class="who">Owner</td></tr>
+      <tr><td class="when">7 &ndash; 8 Dec</td><td><span class="phase p-dep">Deployment</span></td><td>One ordered script set for a new client database, and the deployment checklist. Starting data of MABS Union Motors Ltd. received.</td><td class="who">Claude, Owner</td></tr>
+      <tr><td class="when">9 &ndash; 11 Dec</td><td><span class="phase p-dep">Deployment</span></td><td>Deploy the three clients, one per day : Moto Zone, Moto Corner, MABS Union Motors Ltd. Each has its own database, data and opening balances.</td><td class="who">Owner, Claude</td></tr>
+      <tr><td class="when">12 &ndash; 14 Dec</td><td><span class="phase p-test">Testing</span></td><td><b>Three days of testing on the server</b>, with the real users of each client.</td><td class="who">Clients, Owner</td></tr>
+      <tr><td class="when">15 &ndash; 17 Dec</td><td><span class="phase p-test">Fix &amp; Train</span></td><td>Fix what the testing finds. User training for the three clients.</td><td class="who">Claude, Owner</td></tr>
+      <tr><td class="when">18 Dec</td><td><span class="phase p-lock">Spare</span></td><td>Spare day. Final backup of the three databases.</td><td class="who">Owner</td></tr>
+      <tr class="open"><td class="when">19 Dec</td><td><span class="phase p-go">Opening</span></td><td>Formal opening program.</td><td class="who">All</td></tr>
+    </tbody>
+  </table>
+
+  <h2>What Must Hold for This Date</h2>
+  <ol>
+    <li><b>Four test cases a day until 3 December.</b> During testing only real bugs are fixed. Every other wish goes on an "after opening" list.</li>
+    <li><b>The server is rented by 3 December.</b> If it slips, the deployment and the three testing days slip with it.</li>
+    <li><b>HR and Fixed Assets stay switched off at the opening</b>, unless they are tested before 6 December. They can be opened later without a new deployment.</li>
+    <li><b>Work is committed today, then every evening.</b></li>
+    <li><b>MABS Union Motors Ltd. gives its starting data by 8 December</b> : products, customers, suppliers, stock and opening balances.</li>
+  </ol>
+
+  <div class="foot"><span>AppCore Technologies &middot; AppCore ERP Launch Schedule</span><span>Page 1 of 2</span></div>
+</div>
+
+<!-- ============================ PAGE 2 ============================ -->
+<div class="page">
+
+  <div class="head">
+    <img src="../../Frontend_Studio/Studio_UI/public/assets/logo-light.png" alt="AppCore Technologies">
+    <div class="head-doc">
+      <div class="kicker">AppCore ERP &middot; Launch Plan</div>
+      <div class="title">Status on 29 November 2026</div>
+      <div class="sub">Where the work stands before the schedule starts</div>
+    </div>
+  </div>
+
+  <h2>Work Status</h2>
+  <div class="cols">
+    <div class="box ok">
+      <h3>Built and tested by the owner</h3>
+      <ul>
+        <li>Service Operations (workshop), steps 1 to 6</li>
+        <li>Exchange on Sales Invoice - Motor Bikes</li>
+        <li>Sales - Motor Bikes : Case 1 (cash sale)</li>
+      </ul>
+    </div>
+    <div class="box wait">
+      <h3>Built, waiting for testing</h3>
+      <ul>
+        <li>Sales - Motor Bikes and Resale &amp; Exchange : 16 of 17 cases</li>
+        <li>In-House EMI collections, EMI Claim Sheets, Collections, Close Balance</li>
+        <li>Used bikes : Purchase, Sale (Cash / Credit / Card EMI), Cancel, take-back</li>
+        <li>HR : attendance, leave and payroll</li>
+        <li>Fixed Assets</li>
+      </ul>
+    </div>
+  </div>
+  <div class="cols" style="margin-top:4mm">
+    <div class="box no">
+      <h3>Not built yet</h3>
+      <ul>
+        <li>Account Classes lock on client deployments (planned 4 &ndash; 6 Dec)</li>
+        <li>Warranty claims in Service (left out of the launch)</li>
+        <li>Resale &amp; Exchange accounting line code and page checks (left out of the launch)</li>
+      </ul>
+    </div>
+    <div class="box">
+      <h3>The 17 test cases</h3>
+      <ul>
+        <li><b>Sales - Motor Bikes (1 &ndash; 7)</b> : cash sale, sales return, credit sale and collection, Card EMI, In-House EMI and installment, booking then invoice, registration</li>
+        <li><b>Exchange (8 &ndash; 10)</b> : same branch, another branch, return of an exchange invoice</li>
+        <li><b>Resale &amp; Exchange (11 &ndash; 17)</b> : purchase, make-ready cost, sale by Cash / Credit / Card EMI, cancel, In-House EMI bike taken back</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2>Deployment : Three Clients on the Rented Server</h2>
+  <table>
+    <thead><tr><th>Client</th><th style="width:36mm">Today</th><th>On the server</th><th>Deploy day</th></tr></thead>
+    <tbody>
+      <tr><td><b>Moto Zone</b></td><td>Live on the local PC</td><td>Own database, moved with its data</td><td class="when">9 Dec</td></tr>
+      <tr><td><b>Moto Corner</b></td><td>Live on the local PC</td><td>Own database, moved with its data</td><td class="when">10 Dec</td></tr>
+      <tr><td><b>MABS Union Motors Ltd.</b></td><td>New client</td><td>New database, starting data and opening balances</td><td class="when">11 Dec</td></tr>
+    </tbody>
+  </table>
+  <div class="note">Each client is its own database and its own deployment. Nothing is shared between clients. A daily backup of each database is set up with the server.</div>
+
+  <h2 style="margin-top:4mm">Main Risks</h2>
+  <ul>
+    <li><b>Testing brings new changes.</b> Case 1 alone produced about twelve small changes in one day. The freeze on 6 December is what protects the date.</li>
+    <li><b>The server is not rented yet.</b> It is the first step of everything after 8 December.</li>
+    <li><b>Only one spare day (18 December).</b> A slip of more than one day anywhere moves the opening.</li>
+    <li><b>This plan is built from the work notes of this project.</b> Work not in those notes may add days.</li>
+  </ul>
+
+  <div class="sign">
+    <div>Prepared By</div>
+    <div>Checked By</div>
+    <div>Approved By</div>
+  </div>
+
+  <div class="foot"><span>AppCore Technologies &middot; AppCore ERP Launch Schedule</span><span>Page 2 of 2</span></div>
+</div>
+
+</body>
+</html>

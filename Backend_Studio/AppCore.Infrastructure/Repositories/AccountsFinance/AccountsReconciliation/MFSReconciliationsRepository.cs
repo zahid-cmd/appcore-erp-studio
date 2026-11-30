@@ -146,6 +146,25 @@ public class MfsReconciliationsRepository : IMfsReconciliationsRepository
     private string MfsRecoveryLedger =>
         PostingLedgerCodes.Get(_context, PostingPurposes.MfsRecovery);
 
+    //   MFS Charges Payable : the charge the RV accrued on the
+    //   receipt day (owner 2026-11-29), cleared here
+    private async Task<VoucherLedgerDto> PayableLedgerAsync()
+    {
+        string code =
+            PostingLedgerCodes.TryGet(_context, PostingPurposes.MfsChargesPayable);
+
+        if (code.Length == 0)
+        {
+            throw new InvalidOperationException(
+                "Posting Setup : 'MFS Charges Payable' has no ledger, but the receipt accrued its MFS charge there. Choose the ledger on Settings > Account Settings > Posting Setup.");
+        }
+
+        return Need(
+            await _ledgerRepository.GetByCodesAsync(new[] { code }),
+            code,
+            "MFS Charges Payable ledger");
+    }
+
     // The nightly job posts as
     private const long SystemUserId = 1;
 
@@ -239,6 +258,10 @@ public class MfsReconciliationsRepository : IMfsReconciliationsRepository
         public decimal CustomerCharge { get; set; }
 
         public decimal Gross => Amount + CustomerCharge;
+
+        // The charge the RV accrued (0 = posted before 2026-11-29 :
+        // the whole fee goes to expense on settlement)
+        public decimal AccruedCharge { get; set; }
 
         public List<PartySlice> Parties { get; set; } = new();
 
@@ -911,10 +934,10 @@ public class MfsReconciliationsRepository : IMfsReconciliationsRepository
                             ? item.Fee.Value
                             : standardFee;
 
-                    if (fee < 0 || !IsMoney(fee) || fee > source.Gross)
+                    if (fee < 0 || !Taka.IsWhole(fee) || fee > source.Gross)
                     {
                         throw new InvalidOperationException(
-                            $"{TxnLabel(source)} : the fee must be 0 to {source.Gross:N2} with at most 2 decimals.");
+                            $"{TxnLabel(source)} : the fee must be 0 to {source.Gross:N2}, in whole taka (no paisa).");
                     }
 
                     // Charge audit : a changed charge needs its reason
@@ -1024,12 +1047,21 @@ public class MfsReconciliationsRepository : IMfsReconciliationsRepository
     }
 
     //===========================================================
-    // Saves + posts one settlement RRV (one group per
-    // transaction) and moves its transactions to Settled
+    // Saves + posts one settlement RRV and moves its transactions
+    // to Settled
     //
+    // A receipt with no accrual (posted before 2026-11-29) : one
+    // group per transaction
     //   Dr linked Bank   net
     //   Dr MFS Charges   fee
     //   Cr MFS wallet    gross
+    // A receipt that accrued its charge (owner 2026-11-29) : two
+    // groups per transaction
+    //   Dr linked Bank   net          /  Cr MFS wallet  net
+    //   Dr MFS Charges Payable  accrued
+    //      (+ Dr MFS Charges : fee above the accrual)
+    //                                 /  Cr MFS wallet  fee
+    //      (+ Cr MFS Charges : the accrual above the fee, a saving)
     //===========================================================
 
     private async Task<MfsReconciliationVouchers>
@@ -1059,6 +1091,11 @@ public class MfsReconciliationsRepository : IMfsReconciliationsRepository
 
         int group = 0;
 
+        VoucherLedgerDto? payable =
+            items.Any(x => x.Source.AccruedCharge > 0)
+                ? await PayableLedgerAsync()
+                : null;
+
         foreach (WorkItem item in items)
         {
             group++;
@@ -1073,6 +1110,65 @@ public class MfsReconciliationsRepository : IMfsReconciliationsRepository
                 string.IsNullOrWhiteSpace(item.Notes)
                     ? $"MFS {RefText(source)} of {source.PartyName} settled ({source.VoucherNo})"
                     : item.Notes;
+
+            decimal accrued =
+                source.AccruedCharge;
+
+            if (accrued > 0)
+            {
+                // the money : Dr Bank / Cr wallet (net)
+                if (net > 0)
+                {
+                    lines.Add(
+                        Line(group, source.TransactionRef, bank.LedgerCode, bank.LedgerName, bank.SubGroupName,
+                            string.Empty, string.Empty, net, 0, text, false));
+
+                    lines.Add(
+                        Line(group, source.TransactionRef, walletLedger.LedgerCode, walletLedger.LedgerName, walletLedger.SubGroupName,
+                            string.Empty, string.Empty, 0, net, text, false));
+
+                    group++;
+                }
+
+                // the fee : the payable cleared, the difference to
+                // MFS Charges
+                decimal more = item.Fee - accrued;
+
+                if (more != 0 && charges == null)
+                {
+                    throw new InvalidOperationException(
+                        $"MFS Charges ledger ({MfsChargesLedger}) was not found.");
+                }
+
+                string feeText = $"MFS charge on {RefText(source)} (accrued {accrued:N2}, real {item.Fee:N2})";
+
+                lines.Add(
+                    Line(group, source.TransactionRef, payable!.LedgerCode, payable.LedgerName, payable.SubGroupName,
+                        string.Empty, string.Empty, accrued, 0, feeText, true));
+
+                if (more > 0)
+                {
+                    lines.Add(
+                        Line(group, source.TransactionRef, charges!.LedgerCode, charges.LedgerName, charges.SubGroupName,
+                            string.Empty, string.Empty, more, 0, feeText, true));
+                }
+
+                if (item.Fee > 0)
+                {
+                    lines.Add(
+                        Line(group, source.TransactionRef, walletLedger.LedgerCode, walletLedger.LedgerName, walletLedger.SubGroupName,
+                            string.Empty, string.Empty, 0, item.Fee, feeText, true));
+                }
+
+                if (more < 0)
+                {
+                    lines.Add(
+                        Line(group, source.TransactionRef, charges!.LedgerCode, charges.LedgerName, charges.SubGroupName,
+                            string.Empty, string.Empty, 0, -more, feeText, true));
+                }
+
+                continue;
+            }
 
             if (net > 0)
             {
@@ -1289,10 +1385,22 @@ public class MfsReconciliationsRepository : IMfsReconciliationsRepository
 
                 Dictionary<string, VoucherLedgerDto> ledgers =
                     await _ledgerRepository.GetByCodesAsync(
-                        new[] { walletCode, MfsRecoveryLedger }.Distinct());
+                        new[] { walletCode, MfsRecoveryLedger, MfsChargesLedger }.Distinct());
 
                 VoucherLedgerDto walletLedger =
                     Need(ledgers, walletCode, "MFS wallet ledger");
+
+                // the charge accrued by the RV goes back too
+                // (Dr MFS Charges Payable / Cr MFS Charges)
+                VoucherLedgerDto? accrualPayable =
+                    work.Any(x => x.Source.AccruedCharge > 0)
+                        ? await PayableLedgerAsync()
+                        : null;
+
+                VoucherLedgerDto? accrualCharges =
+                    accrualPayable != null
+                        ? Need(ledgers, MfsChargesLedger, "MFS Charges ledger")
+                        : null;
 
                 VoucherLedgerDto? recovery =
                     ledgers.GetValueOrDefault(MfsRecoveryLedger);
@@ -1348,6 +1456,22 @@ public class MfsReconciliationsRepository : IMfsReconciliationsRepository
                         lines.Add(
                             Line(group, source.TransactionRef, walletLedger.LedgerCode, walletLedger.LedgerName, walletLedger.SubGroupName,
                                 string.Empty, string.Empty, 0, source.Gross, text, false));
+
+                        // the accrued charge reversed : its own group
+                        if (source.AccruedCharge > 0)
+                        {
+                            group++;
+
+                            string accrualText = $"MFS charge accrual reversed on {RefText(source)}";
+
+                            lines.Add(
+                                Line(group, source.TransactionRef, accrualPayable!.LedgerCode, accrualPayable.LedgerName, accrualPayable.SubGroupName,
+                                    string.Empty, string.Empty, source.AccruedCharge, 0, accrualText, true));
+
+                            lines.Add(
+                                Line(group, source.TransactionRef, accrualCharges!.LedgerCode, accrualCharges.LedgerName, accrualCharges.SubGroupName,
+                                    string.Empty, string.Empty, 0, source.AccruedCharge, accrualText, true));
+                        }
                     }
 
                     decimal amount =
@@ -2279,6 +2403,7 @@ public class MfsReconciliationsRepository : IMfsReconciliationsRepository
             TransactionRef = payment.TransactionRef ?? string.Empty,
             Amount = payment.Amount,
             CustomerCharge = IsCustomerCharge(payment.ChargeBorneBy) ? payment.ChargeAmount : 0,
+            AccruedCharge = payment.AccruedCharge,
             Parties = allocation.GetValueOrDefault(paymentId) ?? new List<PartySlice>(),
             PartiesError = partiesError
         };
@@ -2582,7 +2707,7 @@ public class MfsReconciliationsRepository : IMfsReconciliationsRepository
         return borneBy == "Customer";
     }
 
-    // Wallet % of the gross, 2 decimals
+    // Wallet % of the gross, whole taka (owner 2026-11-28)
     private static decimal FeeOf
     (
         decimal gross,
@@ -2591,7 +2716,7 @@ public class MfsReconciliationsRepository : IMfsReconciliationsRepository
     {
         return percent <= 0
             ? 0
-            : decimal.Round(gross * percent / 100m, 2, MidpointRounding.AwayFromZero);
+            : decimal.Round(gross * percent / 100m, 0, MidpointRounding.AwayFromZero);
     }
 
     private static string RefText

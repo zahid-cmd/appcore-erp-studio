@@ -506,10 +506,12 @@
                                     class="rc-num rc-qty"
                                     label="MRP (incl. VAT)"
                                     inputMode="decimal"
-                                    placeholder="0.00"
+                                    placeholder="0"
                                     [required]="true"
                                     [disabled]="!pick"
-                                    [value]="pickMrp"
+                                    [value]="pickMrp"
+                                    [taka]="true"
+
                                     (valueChange)="pickMrp = '' + $event"
                                     (enterPressed)="onAddLine()">
                                 </app-textbox>
@@ -531,10 +533,12 @@
                                     class="rc-num rc-qty"
                                     [label]="vatIncluded ? 'Unit Cost (incl. VAT)' : 'Unit Cost (excl. VAT)'"
                                     inputMode="decimal"
-                                    placeholder="0.00"
+                                    placeholder="0"
                                     [required]="true"
                                     [disabled]="!pick"
-                                    [value]="pickCost"
+                                    [value]="pickCost"
+                                    [taka]="true"
+
                                     (valueChange)="pickCost = '' + $event"
                                     (enterPressed)="onAddLine()">
                                 </app-textbox>
@@ -546,7 +550,9 @@
                                     [placeholder]="isBikes ? (pick ? 'No price card' : '—') : '0.00'"
                                     [disabled]="!pick"
                                     [readonly]="isBikes"
-                                    [value]="pickMrp"
+                                    [value]="pickMrp"
+                                    [taka]="true"
+
                                     (valueChange)="pickMrp = '' + $event"
                                     (enterPressed)="onAddLine()">
                                 </app-textbox>

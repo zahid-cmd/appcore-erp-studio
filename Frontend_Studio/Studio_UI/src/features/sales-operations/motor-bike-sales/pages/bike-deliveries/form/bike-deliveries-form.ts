@@ -293,6 +293,17 @@ implements OnInit
         return this.sections.reduce((n, s) => n + s.items.filter(i => i.entry.Answer === 'Not OK').length, 0);
     }
 
+    get okCount(): number
+    {
+        return this.sections.reduce((n, s) => n + s.items.filter(i => i.entry.Answer === 'OK').length, 0);
+    }
+
+    // The PDI band : how much of the sheet is filled (0 - 100)
+    get filledPercent(): number
+    {
+        return this.itemCount ? Math.round(this.filledCount * 100 / this.itemCount) : 0;
+    }
+
     // Delivered, and the bike came back later on a sales return
     // (owner 2026-11-28 : the delivery stays Delivered)
     get returned(): boolean
@@ -308,6 +319,37 @@ implements OnInit
     get additional(): BikeDeliveryAccessory[]
     {
         return this.accessories.filter(a => a.SchemeKind !== 'Promotional');
+    }
+
+    // Gifts with a bike : what the tag beside a gift says
+    giftTag(a: BikeDeliveryAccessory): string
+    {
+        if (!a.GiftStatus)
+        {
+            return '';
+        }
+
+        if (a.Given)
+        {
+            return a.GivenDate ? `Given ${a.GivenDate}` : 'Given';
+        }
+
+        return a.GiftStatus === 'Pending' ? 'Pending : no stock' : (this.isView ? 'Not given' : 'In stock');
+    }
+
+    giftTagClass(a: BikeDeliveryAccessory): string
+    {
+        return a.Given ? 'bdf-gift-ok' : a.GiftStatus === 'Pending' ? 'bdf-gift-wait' : 'bdf-gift-ready';
+    }
+
+    get canGiveGifts(): boolean
+    {
+        return this.isView && !!this.delivery?.CanGiveGifts && this.defaults.CanDeliver;
+    }
+
+    get pendingGifts(): number
+    {
+        return this.accessories.filter(a => a.GiftStatus === 'Pending').length;
     }
 
     get promotional(): BikeDeliveryAccessory[]
@@ -845,6 +887,39 @@ implements OnInit
         {
             this.toast.warning('Print', 'The print tab was blocked by the browser. Allow pop-ups for this site and try again.');
         }
+    }
+
+    // A gift that was pending at the delivery, given now
+    giveGifts():
+        void
+    {
+        if (!this.delivery)
+        {
+            return;
+        }
+
+        const delivery =
+            this.delivery;
+
+        this.confirmDialog.open(
+            'Give Pending Gifts',
+            `Give the waiting gifts of ${delivery.DeliveryNo} now? They go out of the accessory stock and are marked Given.`,
+            () =>
+                this.service
+                    .giveGifts(delivery.PublicId)
+                    .subscribe(
+                    {
+                        next:() =>
+                        {
+                            this.toast.success('Given', 'The gifts were given.');
+                            this.loading = true;
+                            this.loadDelivery(delivery.PublicId);
+                        },
+                        error:error =>
+                            this.toast.error('Error', error?.error?.message ?? 'The gifts could not be given.')
+                    }),
+            'Give',
+            'Not now');
     }
 
     toggleUndo():

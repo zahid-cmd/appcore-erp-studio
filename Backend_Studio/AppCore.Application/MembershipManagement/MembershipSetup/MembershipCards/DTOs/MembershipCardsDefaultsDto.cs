@@ -32,6 +32,22 @@ public class MembershipCardsDefaultsDto
     }
 
 
+    // The first card look no live card uses ('' = all six used)
+    public string NextCardDesign
+    {
+        get;
+        set;
+    } = string.Empty;
+
+
+    // The looks live cards use : one look, one card (2026-11-30)
+    public List<MembershipCardDesignUseDto> UsedDesigns
+    {
+        get;
+        set;
+    } = new();
+
+
     //===========================================================
     // Accounts (the four sub groups, found by code)
     //===========================================================
@@ -94,6 +110,49 @@ public class MembershipCardsDefaultsDto
         get;
         set;
     } = string.Empty;
+}
+
+
+//===============================================================
+// A card look and the live card using it
+//===============================================================
+
+public class MembershipCardDesignUseDto
+{
+    public string CardDesign
+    {
+        get;
+        set;
+    } = string.Empty;
+
+
+    public long MembershipCardId
+    {
+        get;
+        set;
+    }
+
+
+    public string CardCode
+    {
+        get;
+        set;
+    } = string.Empty;
+
+
+    public string CardName
+    {
+        get;
+        set;
+    } = string.Empty;
+
+
+    // Complimentary / Paid : a design is taken per type
+    public bool IsComplimentary
+    {
+        get;
+        set;
+    }
 }
 
 

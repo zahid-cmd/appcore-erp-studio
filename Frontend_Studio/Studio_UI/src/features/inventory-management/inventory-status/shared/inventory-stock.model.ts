@@ -231,6 +231,10 @@ export interface InventoryStockBatch
 
     AgeDays:
         number;
+
+    // On hand but not priced yet : a sale skips it
+    NotPriced:
+        boolean;
 }
 
 export interface InventoryStockMovement

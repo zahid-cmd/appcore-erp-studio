@@ -229,11 +229,11 @@ public class ServiceEstimatesRepository
 
             if (rule.PriceIncludesVat)
             {
-                charge.VatAmount = Ws.Round(charge.Amount * rule.VatRate / (100m + rule.VatRate));
+                charge.VatAmount = decimal.Round(charge.Amount * rule.VatRate / (100m + rule.VatRate), 0, MidpointRounding.AwayFromZero);
             }
             else
             {
-                charge.VatAmount = Ws.Round(charge.Amount * rule.VatRate / 100m);
+                charge.VatAmount = decimal.Round(charge.Amount * rule.VatRate / 100m, 0, MidpointRounding.AwayFromZero);
                 charge.Total = charge.Amount + charge.VatAmount;
             }
 

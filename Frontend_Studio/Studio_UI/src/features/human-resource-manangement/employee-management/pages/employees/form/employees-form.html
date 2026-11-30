@@ -465,10 +465,12 @@
 
                                 <app-textbox
                                     label="Gross Salary (Tk)"
-                                    placeholder="0.00"
+                                    placeholder="0"
                                     [value]="entity.GrossSalary || ''"
                                     inputMode="decimal"
-                                    [maxLength]="14"
+                                    [maxLength]="14"
+                                    [taka]="true"
+
                                     (valueChange)="onGross($event)"
                                     [disabled]="isViewMode">
                                 </app-textbox>

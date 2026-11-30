@@ -489,9 +489,10 @@ public class RegistrationPaymentsRepository
 
             decimal commission = type == Commission ? row.RegistrationCommission : 0m;
 
-            if (!IsMoney(fees) || !IsMoney(charges) || !IsMoney(tips) || !IsMoney(commission))
+            if (!IsMoney(fees) || !IsMoney(charges) || !IsMoney(tips) || !IsMoney(commission)
+                || !Taka.IsWhole(fees) || !Taka.IsWhole(charges) || !Taka.IsWhole(tips) || !Taka.IsWhole(commission))
             {
-                throw new InvalidOperationException($"{profile.ProfileNo} : an amount cannot be less than 0, with at most 2 decimals.");
+                throw new InvalidOperationException($"{profile.ProfileNo} : an amount cannot be less than 0, in whole taka (no paisa).");
             }
 
             decimal amount = fees + charges + tips + commission;

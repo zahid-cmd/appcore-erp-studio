@@ -145,6 +145,46 @@ public class CreateSalesInvoiceLineDto
 
     // Sales Invoices - MB : the bike (chassis) sold; quantity 1
     public long? MotorBikeUnitId { get; set; }
+
+    // Sales Invoices - MB : free accessories of this bike to keep
+    // Pending on purpose (accessory ids, "4,9"); '' = give all
+    public string? GiftHold { get; set; }
+}
+
+
+//===============================================================
+// Sales Invoices - MB : a free accessory that goes with a bike
+// (Bike Accessory Schemes of its model, valid on the date).
+//   GET bike-gifts?warehouseId=3&productIds=5,8&date=2026-11-30
+// A posted invoice : what was written (Status Issued / Pending).
+//===============================================================
+
+public class SalesInvoiceBikeGiftDto
+{
+    // The bike (before posting); 0 on a posted invoice
+    public long ProductId { get; set; }
+
+    // The invoice line (posted invoice); 0 before
+    public long SalesInvoiceLineId { get; set; }
+
+    public string SchemeCode { get; set; } = string.Empty;
+
+    public string SchemeKind { get; set; } = string.Empty;
+
+    public long AccessoryId { get; set; }
+
+    public string ProductCode { get; set; } = string.Empty;
+
+    public string AccessoryName { get; set; } = string.Empty;
+
+    // Per bike
+    public decimal Quantity { get; set; }
+
+    // On hand in the invoice's branch now
+    public decimal OnHand { get; set; }
+
+    // '' = not posted yet; Issued / Pending
+    public string Status { get; set; } = string.Empty;
 }
 
 
@@ -237,6 +277,9 @@ public class SalesInvoiceListItemDto
 
     public int LineCount { get; set; }
 
+    // The product(s) sold : "REVOO - A12S - Grey" or "... +2 more"
+    public string ProductText { get; set; } = string.Empty;
+
     public decimal InvoiceTotal { get; set; }
 
     public decimal PaidAmount { get; set; }
@@ -249,6 +292,14 @@ public class SalesInvoiceListItemDto
     public decimal ReturnAdjusted { get; set; }
 
     public string ReturnState { get; set; } = string.Empty;
+
+    // The list's Adjusted column (owner 2026-11-28) : what lowered
+    // the invoice without money collected on it - the booking
+    // advance and the exchange value (with ReturnAdjusted).
+    // Total - Paid - these - ReturnAdjusted = Due.
+    public decimal BookingAdvance { get; set; }
+
+    public decimal ExchangeAmount { get; set; }
 
     public string Status { get; set; } = string.Empty;
 
@@ -420,6 +471,9 @@ public class SalesInvoiceLineDto
 
     public string CkdStatus { get; set; } = string.Empty;
 
+    // Free accessories kept Pending on purpose (accessory ids)
+    public string GiftHold { get; set; } = string.Empty;
+
     // Pending / Delivered / Cancelled ('' = not a bike line)
     public string DeliveryStatus { get; set; } = string.Empty;
 
@@ -552,6 +606,14 @@ public class SalesInvoiceProductDto
     // MRP of the newest saleable batch on hand
     public decimal LatestMrp { get; set; }
 
+    // On hand in batches whose price is not set yet (not saleable) :
+    // the shelf shows the item with a "Not Priced" mark
+    public decimal UnpricedOnHand { get; set; }
+
+    // An Additional / Promotional accessory while the switch Allow
+    // Sale of Gift Accessories is OFF : shown, cannot be sold
+    public bool GiftOnly { get; set; }
+
     public bool HasMixedMrp { get; set; }
 
     public int MrpCount { get; set; }
@@ -600,9 +662,16 @@ public class SalesInvoiceSwitchesDto
     // null = no limit
     public decimal? MaxDiscountPercent { get; set; }
 
+    // MB (owner 2026-11-29) : the Special Discount switch Value is a
+    // Taka limit for the whole invoice, not a %. null = no limit
+    public decimal? MaxDiscountTk { get; set; }
+
     public bool BlockSaleBelowCost { get; set; }
 
     public bool AllowSaleWithoutStock { get; set; }
+
+    // AC : Additional / Promotional accessories may be sold
+    public bool AllowGiftAccessorySale { get; set; }
 
     public bool BackDatedSales { get; set; }
 
@@ -842,6 +911,10 @@ public class SalesInvoiceDefaultsDto
     public decimal? MaxPriceEditPercent { get; set; }
 
     public decimal? MaxDiscountPercent { get; set; }
+
+    // MB (owner 2026-11-29) : the Special Discount switch Value is a
+    // Taka limit for the whole invoice, not a %. null = no limit
+    public decimal? MaxDiscountTk { get; set; }
 
     // MB : registration types usable today (Registration
     // Configuration), and the "Reverse Registration" permission

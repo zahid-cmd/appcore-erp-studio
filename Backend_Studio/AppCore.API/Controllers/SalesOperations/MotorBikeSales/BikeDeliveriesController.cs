@@ -27,6 +27,7 @@ namespace AppCore.Api.Controllers.SalesOperations.MotorBikeSales;
 //   GET  history
 //   POST ''                       save (final)       : Add
 //   PUT  {publicId}/undo          undo with a reason : Undo Delivery
+//   PUT  {publicId}/give-gifts    a pending gift given now : Add
 //
 // The login branch limits the list and the deliveries.
 //===============================================================
@@ -177,5 +178,25 @@ public class BikeDeliveriesController
                 return NoContent();
             },
             "The delivery could not be undone.");
+    }
+
+    [HttpPut("{publicId:guid}/give-gifts")]
+    public async Task<IActionResult> GiveGifts(Guid publicId)
+    {
+        if (!await HasAsync("Add"))
+        {
+            return Fail(StatusCodes.Status403Forbidden, "You do not have the \"Add\" permission on Bike Deliveries.");
+        }
+
+        long userId = UserId;
+
+        return await Run(
+            async () =>
+            {
+                BikeDeliveryDto delivery = await _repository.GiveGiftsAsync(publicId, userId);
+                delivery.CanUndo = delivery.Status == "Delivered" && await HasAsync(ActivityUndo);
+                return Ok(delivery);
+            },
+            "The gifts could not be given.");
     }
 }

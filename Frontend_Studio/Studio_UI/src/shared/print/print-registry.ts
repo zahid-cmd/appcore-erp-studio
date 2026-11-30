@@ -206,6 +206,22 @@ export const PRINT_SOURCES:
             import('../../features/sales-operations/booking-management/print/booking-slip.print')
                 .then(module => module.BOOKINGS_AC_PRINT),
 
+    // Bookings - MB / SP / AC : the Booking List (period report)
+    'booking-list-mb':
+        () =>
+            import('../../features/sales-operations/booking-management/print/booking-list.print')
+                .then(module => module.BOOKING_LIST_MB_PRINT),
+
+    'booking-list-sp':
+        () =>
+            import('../../features/sales-operations/booking-management/print/booking-list.print')
+                .then(module => module.BOOKING_LIST_SP_PRINT),
+
+    'booking-list-ac':
+        () =>
+            import('../../features/sales-operations/booking-management/print/booking-list.print')
+                .then(module => module.BOOKING_LIST_AC_PRINT),
+
     // Sales Returns - MB / SP / AC (the credit note)
     'sales-returns-mb':
         () =>
@@ -359,6 +375,13 @@ export const PRINT_SOURCES:
         () =>
             import('../../features/inventory-management/pricing-labels/print/product-pricing.print')
                 .then(module => module.PRODUCT_PRICING_PRINT),
+
+    // Inventory Management : Product Pricing - Motor Bikes (one
+    // price card as the page shows it; the id is the card)
+    'product-pricing-motor-bikes':
+        () =>
+            import('../../features/inventory-management/pricing-labels/print/product-pricing-motor-bikes.print')
+                .then(module => module.PRODUCT_PRICING_MB_PRINT),
 
     // Inventory Management : Price Adjustment (the note of one
     // document : products, batches, settlement, journal; the id

@@ -1862,7 +1862,7 @@ implements OnInit
         {
             this.to.amountText =
                 this.balance > 0
-                    ? this.balance.toFixed(2)
+                    ? Math.round(this.balance).toLocaleString('en-US')
                     : '';
 
             this.to.touched =

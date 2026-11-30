@@ -57,7 +57,10 @@ public sealed record TenantInfo(
     string DisabledModules = "",
 
     // (2026-11-27) modules set READ-ONLY in the Console
-    string ReadOnlyModules = "")
+    string ReadOnlyModules = "",
+
+    // (2026-11-28) modules set BASIC in the Console
+    string BasicModules = "")
 {
     // Console status ReadOnly : the company can look, not change
     public bool IsReadOnly =>

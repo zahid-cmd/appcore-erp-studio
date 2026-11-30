@@ -320,10 +320,12 @@
                         <app-textbox
                             label="Cost (Tk)"
                             inputMode="decimal"
-                            placeholder="0.00"
+                            placeholder="0"
                             [value]="cost"
                             [maxLength]="16"
-                            [disabled]="moneyLocked"
+                            [disabled]="moneyLocked"
+                            [taka]="true"
+
                             (valueChange)="onText('cost', $event)"
                             [required]="true">
                         </app-textbox>
@@ -331,10 +333,12 @@
                         <app-textbox
                             label="Residual Value (Tk)"
                             inputMode="decimal"
-                            placeholder="0.00"
+                            placeholder="0"
                             [value]="residual"
                             [maxLength]="16"
-                            [disabled]="moneyLocked || noDepreciation"
+                            [disabled]="moneyLocked || noDepreciation"
+                            [taka]="true"
+
                             (valueChange)="onResidual($event)">
                         </app-textbox>
 
@@ -371,10 +375,12 @@
                             <app-textbox
                                 label="Depreciation to Date (Tk)"
                                 inputMode="decimal"
-                                placeholder="0.00"
+                                placeholder="0"
                                 [value]="opening"
                                 [maxLength]="16"
-                                [disabled]="moneyLocked || !openingEditing"
+                                [disabled]="moneyLocked || !openingEditing"
+                                [taka]="true"
+
                                 (valueChange)="onText('opening', $event)">
                             </app-textbox>
 

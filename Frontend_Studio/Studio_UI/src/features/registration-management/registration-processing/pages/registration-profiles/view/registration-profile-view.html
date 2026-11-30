@@ -1,5 +1,9 @@
 <div class="app-list-page rpv-page">
 
+    <!-- =====================================================
+         PAGE HEADER
+    ====================================================== -->
+
     <app-page-header
         [title]="title"
         subtitle="Registration Processing : from the sale to the delivery of the Registration Acknowledgement Slip"
@@ -14,21 +18,13 @@
                 command1Title="Print the full registration profile"
                 (command1Click)="print()"
                 command2Text="Refresh"
-
                 command2Icon="fas fa-rotate-right"
-
                 (command2Click)="load()"
-
                 command3Text="Transferred"
-
                 command3Icon="fas fa-right-left"
-
                 command3Title="The bike is transferred from the company's name to the customer"
-
                 command3Permission="update"
-
                 [command3Visible]="!!record?.Profile?.TransferDue"
-
                 (command3Click)="confirmTransfer()"
                 rightCommandIcon="fas fa-arrow-left"
                 rightCommandTitle="Back to the list"
@@ -40,6 +36,10 @@
 
     </app-page-header>
 
+    <!-- =====================================================
+         PAGE CANVAS
+    ====================================================== -->
+
     <app-page-canvas
         [config]="canvasConfig">
 
@@ -49,209 +49,373 @@
 
             @if (!record)
             {
-                <div class="rpv-empty">{{ loading ? 'Loading the registration profile...' : 'The registration profile could not be loaded.' }}</div>
+                <section class="rpv-card rpv-empty">{{ loading ? 'Loading the registration profile...' : 'The registration profile could not be loaded.' }}</section>
             }
             @else
             {
                 <!-- =============================================
-                     STATUS LINE
+                     TOP : the profile at a glance, its facts,
+                     the money
                 ============================================== -->
 
-                <div class="rpv-strip">
+                <div class="rpv-top">
 
-                    <span
-                        class="rpv-pill"
-                        [class.rpv-pill-off]="record.Profile.Status === 'Cancelled'"
-                        [class.rpv-pill-late]="record.Profile.Overdue">
-                        {{ statusText }}
-                    </span>
+                    <!-- the profile at a glance -->
+                    <section
+                        class="rpv-hero"
+                        [class.rpv-hero-bad]="heroTone === 'bad'"
+                        [class.rpv-hero-off]="heroTone === 'off'"
+                        [class.rpv-hero-done]="heroTone === 'done'">
 
-                    <span class="rpv-strip-item"><i>Profile</i><b>{{ record.Profile.ProfileNo }}</b></span>
+                        <span class="rpv-hero-glow rpv-hero-glow-a"></span>
+                        <span class="rpv-hero-glow rpv-hero-glow-b"></span>
 
-                    @if (record.Profile.InCompanyName)
-                    {
-                        <span class="rpv-strip-item"><i>Registered in the name of</i><b>{{ record.Profile.CustomerTransferDate ? 'Company, transferred to the customer ' + day(record.Profile.CustomerTransferDate) : record.Profile.TransferDue ? 'Company : transfer to the customer DUE' : 'Company (In-House EMI)' }}</b></span>
-                    }
-                    <span class="rpv-strip-item"><i>Date</i><b>{{ day(record.Profile.ProfileDate) }}</b></span>
-                    <span class="rpv-strip-item"><i>Branch</i><b>{{ record.Profile.BranchName || '-' }}</b></span>
-                    <span class="rpv-strip-item"><i>In this status since</i><b>{{ day(record.Profile.StatusDate) }}</b></span>
+                        <div class="rpv-hero-top">
 
-                    <span class="rpv-next">
-                        <i class="fas fa-circle-info"></i>
-                        @switch (record.Profile.Status)
-                        {
-                            @case ('Pending') { Next : pay its Registration Fees on Registration Payments. }
-                            @case ('Processing') { Next : pay its BRTA Tips on Registration Payments. }
-                            @case ('SubmittedToBrta') { Next : press the Registration Completed button on its row in the list. }
-                            @case ('RegistrationCompleted') { Next : press the Deliver button on its row in the list. The commission can be paid now. }
-                            @case ('Delivered') { The Registration Acknowledgement Slip was handed over. }
-                            @default { Cancelled{{ record.Profile.CancelReason ? ' : ' + record.Profile.CancelReason : '' }} }
-                        }
-                    </span>
+                            <span class="rpv-no">
+                                <i class="fas fa-folder-tree"></i>
+                                {{ record.Profile.ProfileNo }}
+                            </span>
 
-                </div>
+                            <span class="rpv-pill">
+                                <i class="rpv-pill-dot"></i>
+                                {{ statusText }}
+                            </span>
 
-                <div class="rpv-cols">
+                        </div>
 
-                    <!-- =========================================
-                         1. SALE
-                    ========================================== -->
+                        <div class="rpv-who">
+                            <b>{{ record.Profile.CustomerName || '-' }}</b>
+                            <small>
+                                <i class="fas fa-phone"></i>
+                                {{ record.Profile.CustomerPhone || '-' }}
+                                <em>{{ record.Profile.CustomerCode }}</em>
+                            </small>
+                        </div>
 
-                    <section class="rpv-card">
+                        <div class="rpv-hero-main">
 
-                        <header class="rpv-head">
-                            <span class="rpv-no">1</span>
-                            <b>Sale</b>
-                        </header>
+                            <div
+                                class="rpv-ring"
+                                [title]="doneCount + ' of 6 steps done'">
 
-                        <h5>Customer</h5>
-                        <dl class="rpv-facts">
-                            <dt>Name</dt><dd class="rpv-strong">{{ record.Profile.CustomerName || '-' }}</dd>
-                            <dt>Code</dt><dd>{{ record.Profile.CustomerCode || '-' }}</dd>
-                            <dt>Phone</dt><dd>{{ record.Profile.CustomerPhone || '-' }}</dd>
-                            <dt>Salesman</dt><dd>{{ record.Profile.SalesmanName || '-' }}</dd>
-                        </dl>
+                                <svg viewBox="0 0 80 80">
+                                    <circle
+                                        class="rpv-ring-track"
+                                        cx="40"
+                                        cy="40"
+                                        r="34">
+                                    </circle>
+                                    <circle
+                                        class="rpv-ring-bar"
+                                        cx="40"
+                                        cy="40"
+                                        r="34"
+                                        [attr.stroke-dasharray]="ringDash">
+                                    </circle>
+                                </svg>
 
-                        <h5>Bike</h5>
-                        <dl class="rpv-facts">
-                            <dt>Model</dt><dd>{{ record.Profile.ModelName || '-' }}</dd>
-                            <dt>Chassis No</dt><dd>{{ record.Profile.ChassisNo || '-' }}</dd>
-                            <dt>{{ record.Profile.VehiclePower === 'Electric' ? 'Motor No' : 'Engine No' }}</dt><dd>{{ record.Profile.EngineNo || '-' }}</dd>
-                            <dt>Colour</dt><dd>{{ record.Profile.ColorName || '-' }}</dd>
-                        </dl>
+                                <span class="rpv-ring-text">
+                                    <b>{{ donePercent }}%</b>
+                                    <small>{{ doneCount }} of 6</small>
+                                </span>
 
-                        <h5>Invoice</h5>
-                        <dl class="rpv-facts">
-                            <dt>Sales Invoice</dt><dd class="rpv-strong">{{ record.Profile.SalesInvoiceNo || '-' }}</dd>
-                            <dt>Invoice Date</dt><dd>{{ day(record.Profile.SalesInvoiceDate) }}</dd>
-                            <dt>Customer File</dt><dd>{{ record.Profile.CustomerFileNo || '-' }}</dd>
-                            <dt>Registration Type</dt><dd>{{ record.Profile.RegistrationTypeName || '-' }}</dd>
-                            <dt>Validity</dt><dd>{{ record.Profile.ValidityYears }} years{{ record.Profile.RegistrationMode ? ' · ' + record.Profile.RegistrationMode : '' }}</dd>
-                            <dt>Charged</dt><dd class="rpv-num">{{ money(record.Profile.Amount) }}</dd>
-                            <dt>Collected</dt><dd class="rpv-num" [class.rpv-due]="record.Profile.CollectedAmount < record.Profile.Amount">{{ money(record.Profile.CollectedAmount) }}</dd>
-                        </dl>
+                            </div>
+
+                            <div class="rpv-balance">
+                                <small>Charged to the customer</small>
+                                <b>Tk {{ money(record.Profile.Amount) }}</b>
+                                <span>
+                                    {{ day(record.Profile.ProfileDate) }}
+                                    <i>since {{ day(record.Profile.StatusDate) }}</i>
+                                </span>
+                            </div>
+
+                        </div>
 
                     </section>
 
-                    <!-- =========================================
-                         2. REGISTRATION PROCESSING
-                    ========================================== -->
+                    <!-- the profile's facts, the bike -->
+                    <section class="rpv-card rpv-facts">
 
-                    <section class="rpv-card">
+                        <div class="rpv-fact">
+                            <i class="fas fa-store"></i>
+                            <span><small>Branch</small><b>{{ record.Profile.BranchName || '-' }}</b></span>
+                        </div>
 
-                        <header class="rpv-head">
-                            <span class="rpv-no">2</span>
-                            <b>Registration Processing</b>
-                        </header>
+                        <div class="rpv-fact">
+                            <i class="fas fa-user-tie"></i>
+                            <span><small>Salesman</small><b>{{ record.Profile.SalesmanName || '-' }}</b></span>
+                        </div>
 
-                        @for (step of [{ type:'Fees', name:'Registration Fees' }, { type:'Tips', name:'BRTA Tips' }]; track step.type)
+                        <div class="rpv-fact">
+                            <i class="fas fa-folder-open"></i>
+                            <span><small>Customer File</small><b>{{ record.Profile.CustomerFileNo || '-' }}</b></span>
+                        </div>
+
+                        <div class="rpv-fact rpv-fact-two">
+                            <i class="fas fa-id-card"></i>
+                            <span><small>Registration Type</small><b>{{ record.Profile.RegistrationTypeName || '-' }}</b></span>
+                        </div>
+
+                        <div class="rpv-fact">
+                            <i class="fas fa-hourglass-half"></i>
+                            <span><small>Validity</small><b>{{ record.Profile.ValidityYears }} years{{ record.Profile.RegistrationMode ? ' · ' + record.Profile.RegistrationMode : '' }}</b></span>
+                        </div>
+
+                        <div class="rpv-fact rpv-fact-two">
+                            <i class="fas fa-motorcycle"></i>
+                            <span><small>Model</small><b>{{ record.Profile.ModelName || '-' }}</b></span>
+                        </div>
+
+                        <div class="rpv-fact">
+                            <i class="fas fa-palette"></i>
+                            <span><small>Colour</small><b>{{ record.Profile.ColorName || '-' }}</b></span>
+                        </div>
+
+                        <div class="rpv-fact rpv-fact-wide-half">
+                            <i class="fas fa-barcode"></i>
+                            <span><small>Chassis No</small><b>{{ record.Profile.ChassisNo || '-' }}</b></span>
+                        </div>
+
+                        <div class="rpv-fact rpv-fact-wide-half">
+                            <i class="fas fa-gears"></i>
+                            <span><small>{{ record.Profile.VehiclePower === 'Electric' ? 'Motor No' : 'Engine No' }}</small><b>{{ record.Profile.EngineNo || '-' }}</b></span>
+                        </div>
+
+                        @if (record.Profile.InCompanyName)
                         {
-                            <h5>
-                                {{ step.name }}
-                                <span class="rpv-tag" [class.rpv-tag-on]="payment(step.type)">{{ payment(step.type) ? 'Paid' : 'Not yet' }}</span>
-                            </h5>
-
-                            @if (payment(step.type); as paid)
-                            {
-                                <dl class="rpv-facts">
-                                    <dt>Payment No</dt><dd class="rpv-strong">{{ paid.Code }}</dd>
-                                    <dt>Date</dt><dd>{{ day(paid.PaymentDate) }}</dd>
-                                    <dt>Amount</dt><dd class="rpv-num">{{ money(paid.Amount) }}</dd>
-                                    <dt>Payment Voucher</dt><dd>{{ paid.PaymentVoucherNo || '-' }}</dd>
-                                </dl>
-                            }
-                        }
-
-                        <h5>
-                            Registration Completed
-                            <span class="rpv-tag" [class.rpv-tag-on]="record.Completion">{{ record.Completion ? 'Done' : 'Not yet' }}</span>
-                        </h5>
-
-                        @if (record.Completion; as done)
-                        {
-                            <dl class="rpv-facts">
-                                <dt>Registration No</dt><dd class="rpv-strong">{{ done.RegistrationNo }}</dd>
-                                <dt>Registration Date</dt><dd>{{ day(done.RegistrationDate) }}</dd>
-                                <dt>Journal Voucher</dt><dd class="rpv-strong">{{ done.JournalVoucherNo || 'Not posted' }}</dd>
-                                @if (done.JournalVoucherNo)
-                                {
-                                    <dt>Commission posted</dt><dd class="rpv-num">{{ money(done.CommissionAmount) }}</dd>
-                                    <dt>Surplus posted</dt><dd class="rpv-num">{{ money(done.SurplusAmount) }}</dd>
-                                }
-                            </dl>
-                        }
-
-                        <h5>
-                            Registration Commission
-                            <span class="rpv-tag" [class.rpv-tag-on]="payment('Commission')">{{ payment('Commission') ? 'Paid' : 'Not yet' }}</span>
-                        </h5>
-
-                        @if (payment('Commission'); as paid)
-                        {
-                            <dl class="rpv-facts">
-                                <dt>Payment No</dt><dd class="rpv-strong">{{ paid.Code }}</dd>
-                                <dt>Date</dt><dd>{{ day(paid.PaymentDate) }}</dd>
-                                <dt>Amount</dt><dd class="rpv-num">{{ money(paid.Amount) }}</dd>
-                                <dt>Payment Voucher</dt><dd>{{ paid.PaymentVoucherNo || '-' }}</dd>
-                            </dl>
+                            <div class="rpv-fact rpv-fact-wide">
+                                <i class="fas fa-building"></i>
+                                <span><small>Registered in the name of</small><b>{{ record.Profile.CustomerTransferDate ? 'Company, transferred to the customer ' + day(record.Profile.CustomerTransferDate) : record.Profile.TransferDue ? 'Company : transfer to the customer DUE' : 'Company (In-House EMI)' }}</b></span>
+                            </div>
                         }
 
                     </section>
 
-                    <!-- =========================================
-                         3. DELIVERY
-                    ========================================== -->
+                    <!-- the money -->
+                    <section class="rpv-card rpv-money">
 
-                    <section class="rpv-card">
+                        <div class="rpv-tiles">
 
-                        <header class="rpv-head">
-                            <span class="rpv-no">3</span>
-                            <b>Delivery</b>
-                        </header>
+                            <div class="rpv-tile">
+                                <small>Charged</small>
+                                <b>{{ money(record.Profile.Amount) }}</b>
+                            </div>
 
-                        <h5>
-                            Registration Acknowledgement Slip
-                            <span class="rpv-tag" [class.rpv-tag-on]="record.Delivery">{{ record.Delivery ? 'Delivered' : 'Not yet' }}</span>
-                        </h5>
+                            <div
+                                class="rpv-tile"
+                                [class.rpv-tile-due]="record.Profile.CollectedAmount < record.Profile.Amount">
+                                <small>Collected</small>
+                                <b>{{ money(record.Profile.CollectedAmount) }}</b>
+                            </div>
 
-                        @if (record.Delivery; as given)
-                        {
-                            <dl class="rpv-facts">
-                                <dt>Acknowledgement No</dt><dd class="rpv-strong">{{ given.Code }}</dd>
-                                <dt>Delivery Date</dt><dd>{{ day(given.DeliveryDate) }}</dd>
-                                <dt>Received By</dt><dd>{{ given.ReceivedByName || '-' }}{{ given.ReceivedBy === 'Nominee' ? ' (nominee)' : '' }}</dd>
-                                <dt>Phone</dt><dd>{{ given.ReceivedByPhone || '-' }}</dd>
-                                @if (given.Remarks)
-                                {
-                                    <dt>Remarks</dt><dd>{{ given.Remarks }}</dd>
-                                }
-                            </dl>
+                            <div class="rpv-tile rpv-tile-key">
+                                <small>Total Cost</small>
+                                <b>{{ money(record.Profile.TotalCost) }}</b>
+                            </div>
 
-                            <button
-                                type="button"
-                                class="rpv-link"
-                                (click)="printDelivery()">
-                                <i class="fas fa-print"></i>
-                                Print the Delivery Acknowledgement
-                            </button>
-                        }
+                        </div>
 
-                        <h5>Money</h5>
-                        <table class="rpv-money">
+                        <!-- what the cost is made of -->
+                        <div
+                            class="rpv-flow"
+                            title="BRTA Fees, Submission Charges, BRTA Tips and Commission">
+                            <span class="rpv-flow-fees" [style.flex-grow]="record.Profile.BrtaFees"></span>
+                            <span class="rpv-flow-sub" [style.flex-grow]="record.Profile.SubmissionCharges"></span>
+                            <span class="rpv-flow-tips" [style.flex-grow]="record.Profile.BrtaTips"></span>
+                            <span class="rpv-flow-com" [style.flex-grow]="record.Profile.RegistrationCommission"></span>
+                        </div>
+
+                        <table class="rpv-cost">
                             <tbody>
-                                <tr><td>Charged to the customer</td><td>{{ money(record.Profile.Amount) }}</td></tr>
-                                <tr class="rpv-sub"><td>BRTA Registration Fees</td><td>{{ money(record.Profile.BrtaFees) }}</td></tr>
-                                <tr class="rpv-sub"><td>Submission Charges</td><td>{{ money(record.Profile.SubmissionCharges) }}</td></tr>
-                                <tr class="rpv-sub"><td>BRTA Tips</td><td>{{ money(record.Profile.BrtaTips) }}</td></tr>
-                                <tr class="rpv-sub"><td>Registration Commission</td><td>{{ money(record.Profile.RegistrationCommission) }}</td></tr>
-                                <tr><td>Total Cost</td><td>{{ money(record.Profile.TotalCost) }}</td></tr>
-                                <tr class="rpv-total"><td>Surplus</td><td>{{ money(record.Profile.Surplus) }}</td></tr>
+                                <tr><td><i class="rpv-flow-fees"></i>BRTA Registration Fees</td><td>{{ money(record.Profile.BrtaFees) }}</td></tr>
+                                <tr><td><i class="rpv-flow-sub"></i>Submission Charges</td><td>{{ money(record.Profile.SubmissionCharges) }}</td></tr>
+                                <tr><td><i class="rpv-flow-tips"></i>BRTA Tips</td><td>{{ money(record.Profile.BrtaTips) }}</td></tr>
+                                <tr><td><i class="rpv-flow-com"></i>Registration Commission</td><td>{{ money(record.Profile.RegistrationCommission) }}</td></tr>
                             </tbody>
                         </table>
 
                     </section>
 
                 </div>
+
+                <!-- =============================================
+                     BOTTOM : the six steps, from the sale to the
+                     delivery, one row a step
+                ============================================== -->
+
+                <section class="rpv-card rpv-steps">
+
+                    <header class="rpv-head">
+
+                        <i class="fas fa-list-check"></i>
+
+                        <span>Registration Processing</span>
+
+                        <!-- what to do next -->
+                        <span
+                            class="rpv-next"
+                            [class.rpv-next-off]="record.Profile.Status === 'Cancelled'">
+                            <i class="fas fa-circle-info"></i>
+                            @switch (record.Profile.Status)
+                            {
+                                @case ('Pending') { Next : pay its Registration Fees on Registration Payments. }
+                                @case ('Processing') { Next : pay its BRTA Tips on Registration Payments. }
+                                @case ('SubmittedToBrta') { Next : press the Registration Completed button on its row in the list. }
+                                @case ('RegistrationCompleted') { Next : press the Deliver button on its row in the list. The commission can be paid now. }
+                                @case ('Delivered') { The Registration Acknowledgement Slip was handed over. }
+                                @default { Cancelled{{ record.Profile.CancelReason ? ' : ' + record.Profile.CancelReason : '' }} }
+                            }
+                        </span>
+
+                        <span class="rpv-dots">
+                            <i class="rpv-dot rpv-on"></i>
+                            <i class="rpv-dot" [class.rpv-on]="!!payment('Fees')"></i>
+                            <i class="rpv-dot" [class.rpv-on]="!!payment('Tips')"></i>
+                            <i class="rpv-dot" [class.rpv-on]="!!record.Completion"></i>
+                            <i class="rpv-dot" [class.rpv-on]="!!payment('Commission')"></i>
+                            <i class="rpv-dot" [class.rpv-on]="!!record.Delivery"></i>
+                        </span>
+
+                    </header>
+
+                    <ol class="rpv-line">
+
+                        <!-- 1. Sale -->
+                        <li class="rpv-step rpv-done">
+                            <span class="rpv-badge">1</span>
+                            <div class="rpv-step-head">
+                                <b>Sale</b>
+                                <span class="rpv-tag">Done</span>
+                            </div>
+                            <dl class="rpv-step-facts">
+                                <div><dt>Sales Invoice</dt><dd>{{ record.Profile.SalesInvoiceNo || '-' }}</dd></div>
+                                <div><dt>Invoice Date</dt><dd>{{ day(record.Profile.SalesInvoiceDate) }}</dd></div>
+                                <div><dt>Charged</dt><dd class="rpv-num">{{ money(record.Profile.Amount) }}</dd></div>
+                                <div><dt>Collected</dt><dd class="rpv-num" [class.rpv-due]="record.Profile.CollectedAmount < record.Profile.Amount">{{ money(record.Profile.CollectedAmount) }}</dd></div>
+                            </dl>
+                        </li>
+
+                        <!-- 2, 3. Registration Fees, BRTA Tips -->
+                        @for (step of [{ type:'Fees', name:'Registration Fees', no:2 }, { type:'Tips', name:'BRTA Tips', no:3 }]; track step.type)
+                        {
+                            <li
+                                class="rpv-step"
+                                [class.rpv-done]="!!payment(step.type)">
+                                <span class="rpv-badge">{{ step.no }}</span>
+                                <div class="rpv-step-head">
+                                    <b>{{ step.name }}</b>
+                                    <span class="rpv-tag">{{ payment(step.type) ? 'Paid' : 'Not yet' }}</span>
+                                </div>
+                                @if (payment(step.type); as paid)
+                                {
+                                    <dl class="rpv-step-facts">
+                                        <div><dt>Payment No</dt><dd>{{ paid.Code }}</dd></div>
+                                        <div><dt>Date</dt><dd>{{ day(paid.PaymentDate) }}</dd></div>
+                                        <div><dt>Amount</dt><dd class="rpv-num">{{ money(paid.Amount) }}</dd></div>
+                                        <div><dt>Payment Voucher</dt><dd>{{ paid.PaymentVoucherNo || '-' }}</dd></div>
+                                    </dl>
+                                }
+                                @else
+                                {
+                                    <span class="rpv-wait">Waiting</span>
+                                }
+                            </li>
+                        }
+
+                        <!-- 4. Registration Completed -->
+                        <li
+                            class="rpv-step"
+                            [class.rpv-done]="!!record.Completion">
+                            <span class="rpv-badge">4</span>
+                            <div class="rpv-step-head">
+                                <b>Registration Completed</b>
+                                <span class="rpv-tag">{{ record.Completion ? 'Done' : 'Not yet' }}</span>
+                            </div>
+                            @if (record.Completion; as done)
+                            {
+                                <dl class="rpv-step-facts">
+                                    <div><dt>Registration No</dt><dd>{{ done.RegistrationNo }}</dd></div>
+                                    <div><dt>Registration Date</dt><dd>{{ day(done.RegistrationDate) }}</dd></div>
+                                    <div><dt>Journal Voucher</dt><dd>{{ done.JournalVoucherNo || 'Not posted' }}</dd></div>
+                                    <div>
+                                        @if (done.JournalVoucherNo)
+                                        {
+                                            <dt>Commission posted</dt><dd class="rpv-num">{{ money(done.CommissionAmount) }}</dd>
+                                        }
+                                    </div>
+                                </dl>
+                            }
+                            @else
+                            {
+                                <span class="rpv-wait">Waiting</span>
+                            }
+                        </li>
+
+                        <!-- 5. Registration Commission -->
+                        <li
+                            class="rpv-step"
+                            [class.rpv-done]="!!payment('Commission')">
+                            <span class="rpv-badge">5</span>
+                            <div class="rpv-step-head">
+                                <b>Registration Commission</b>
+                                <span class="rpv-tag">{{ payment('Commission') ? 'Paid' : 'Not yet' }}</span>
+                            </div>
+                            @if (payment('Commission'); as paid)
+                            {
+                                <dl class="rpv-step-facts">
+                                    <div><dt>Payment No</dt><dd>{{ paid.Code }}</dd></div>
+                                    <div><dt>Date</dt><dd>{{ day(paid.PaymentDate) }}</dd></div>
+                                    <div><dt>Amount</dt><dd class="rpv-num">{{ money(paid.Amount) }}</dd></div>
+                                    <div><dt>Payment Voucher</dt><dd>{{ paid.PaymentVoucherNo || '-' }}</dd></div>
+                                </dl>
+                            }
+                            @else
+                            {
+                                <span class="rpv-wait">Waiting</span>
+                            }
+                        </li>
+
+                        <!-- 6. Delivery -->
+                        <li
+                            class="rpv-step"
+                            [class.rpv-done]="!!record.Delivery">
+                            <span class="rpv-badge">6</span>
+                            <div class="rpv-step-head">
+                                <b>Acknowledgement Slip</b>
+                                <span class="rpv-tag">{{ record.Delivery ? 'Delivered' : 'Not yet' }}</span>
+                            </div>
+                            @if (record.Delivery; as given)
+                            {
+                                <dl class="rpv-step-facts">
+                                    <div><dt>Acknowledgement No</dt><dd>{{ given.Code }}</dd></div>
+                                    <div><dt>Delivery Date</dt><dd>{{ day(given.DeliveryDate) }}</dd></div>
+                                    <div
+                                        [title]="given.Remarks || ''">
+                                        <dt>Received By</dt><dd>{{ given.ReceivedByName || '-' }}{{ given.ReceivedBy === 'Nominee' ? ' (nominee)' : '' }} · {{ given.ReceivedByPhone || '-' }}</dd>
+                                    </div>
+                                    <div>
+                                        <button
+                                            type="button"
+                                            class="rpv-link"
+                                            title="Print the Delivery Acknowledgement"
+                                            (click)="printDelivery()">
+                                            <i class="fas fa-print"></i>
+                                            Print Acknowledgement
+                                        </button>
+                                    </div>
+                                </dl>
+                            }
+                            @else
+                            {
+                                <span class="rpv-wait">Waiting</span>
+                            }
+                        </li>
+
+                    </ol>
+
+                </section>
             }
 
         </div>

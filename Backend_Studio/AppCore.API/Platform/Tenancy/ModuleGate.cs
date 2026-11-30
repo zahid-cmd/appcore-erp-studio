@@ -30,6 +30,13 @@
 // Finance, Inventory Management) can never be off in the Console,
 // so their groups are not listed.
 //
+// (2026-11-28, packages) A module set BASIC keeps only its basic
+// pages (ModuleSwitch.BasicPages) : their addresses save as usual,
+// the rest of the module is refused like an off module. A module
+// with a basic part set READ-ONLY keeps its basic pages working;
+// the rest is refused as read-only. VAT and HR are never off : off
+// counts as basic.
+//
 // Program.cs : app.UseModuleGate();   (right after UseTenantTokenCheck)
 //
 //===============================================================
@@ -62,6 +69,7 @@ public sealed class ModuleGateMiddleware
             ["human-resource-manangement"] = ["human-resource-manangement"],
             ["warranty-management"] = ["warranty-management"],
             ["vat-management"] = ["vat-management"],
+            ["emi-management"] = ["emi-management"],
             ["fixed-assets-management"] = ["fixed-assets-management"],
             ["resale-exchange-shop"] = ["resale-exchange-shop"]
         };
@@ -90,15 +98,52 @@ public sealed class ModuleGateMiddleware
             HashSet<string> readOnly =
                 tenant?.ReadOnlySet ?? new HashSet<string>();
 
-            // for every repository and helper of this request
-            ModuleSwitch.Set(off, readOnly);
+            // (2026-11-28) set Basic in the Console : the basic pages
+            // only
+            HashSet<string> basic =
+                tenant?.BasicSet ?? new HashSet<string>();
 
-            if ((off.Count > 0 || readOnly.Count > 0) && !IsReading(request))
+            // for every repository and helper of this request
+            ModuleSwitch.Set(off, readOnly, basic);
+
+            if ((off.Count > 0 || readOnly.Count > 0 || basic.Count > 0) && !IsReading(request))
             {
                 string[] parts =
                     (rest.Value ?? string.Empty).Trim('/').ToLowerInvariant().Split('/');
 
                 string[]? owners = OwnersOf(parts);
+
+                // a basic page's address (VAT Setup, EMI Claims) :
+                // refused only while its module is truly off
+                if (owners is not null && IsBasicAddress(parts))
+                {
+                    owners = owners.All(x => off.Contains(x) && !ModuleSwitch.IsBasic(x)) ? owners : null;
+
+                    if (owners is not null)
+                    {
+                        context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                        context.Response.Headers.CacheControl = "no-store";
+
+                        await context.Response.WriteAsJsonAsync(
+                            new { message = "This module is not part of your package. Contact AppCore to switch it on." });
+
+                        return;
+                    }
+                }
+
+                // the rest of a basic module : not part of the package
+                if (owners is not null
+                    && owners.All(x => off.Contains(x) || ModuleSwitch.IsBasic(x))
+                    && owners.Any(ModuleSwitch.IsBasic))
+                {
+                    context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                    context.Response.Headers.CacheControl = "no-store";
+
+                    await context.Response.WriteAsJsonAsync(
+                        new { message = "Only the Basic part of this module is in your package. Contact AppCore for the full module." });
+
+                    return;
+                }
 
                 // every module that saves through this address is
                 // off or read-only, and at least one is read-only
@@ -189,6 +234,22 @@ public sealed class ModuleGateMiddleware
         }
 
         return Owners.TryGetValue(group, out string[]? owners) ? owners : null;
+    }
+
+    // (2026-11-28) the addresses of a module's basic pages
+    // (ModuleSwitch.BasicPages) : VAT Management > VAT Setup, EMI
+    // Management > EMI Claims (EMI Reimbursement Schemes saves under
+    // Settings, a core address). HR's basic pages are handled in
+    // OwnersOf (always saved).
+    private static bool IsBasicAddress(string[] parts)
+    {
+        if (parts.Length < 2)
+        {
+            return false;
+        }
+
+        return (parts[0] == ModuleKeys.Vat && parts[1] == "vat-setup")
+               || (parts[0] == ModuleKeys.Emi && (parts[1] == "emi-claims" || parts[1] == "credit-card-emi"));
     }
 
     private static bool IsReading(HttpRequest r)

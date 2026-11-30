@@ -117,6 +117,11 @@ public interface IMotorBikeSaleLine
     // inside the price - VAT inside the price card DP (2026-11-11);
     // posted to VAT Payable - MB, paid on VAT Payment
     decimal VatPayable { get; set; }
+
+    // Free accessories of this bike kept Pending on purpose (the
+    // user's check box, owner 2026-11-30) : accessory ids, "4,9";
+    // '' = give everything the stock allows
+    string GiftHold { get; set; }
 }
 
 

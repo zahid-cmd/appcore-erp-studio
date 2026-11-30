@@ -114,7 +114,8 @@ function normalizePaper(x: any): EmiAgreementPaper
 
         InterestMethod:text(x, 'InterestMethod'),
         InterestRate:num(x, 'InterestRate'),
-        PenaltyType:text(x, 'PenaltyType'),
+        PenaltyType:text(x, 'PenaltyType') === 'FixedMonth' ? 'Fixed' : text(x, 'PenaltyType'),
+        PenaltyRecurring:text(x, 'PenaltyType') === 'FixedMonth',
         PenaltyValue:num(x, 'PenaltyValue'),
         GraceDays:num(x, 'GraceDays'),
         RebatePercent:num(x, 'RebatePercent'),

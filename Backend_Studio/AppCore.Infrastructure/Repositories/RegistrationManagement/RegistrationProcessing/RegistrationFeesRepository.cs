@@ -541,9 +541,9 @@ public class RegistrationFeesRepository
 
         decimal fees = dto.RegistrationAmount;
 
-        if (!(fees > 0m) || decimal.Round(fees, 2) != fees)
+        if (!(fees > 0m) || !Taka.IsWhole(fees))
         {
-            throw new InvalidOperationException("The registration fees must be more than 0 with at most 2 decimals.");
+            throw new InvalidOperationException("The registration fees must be more than 0, in whole taka (no paisa).");
         }
 
         if (fees < option.Minimum || fees > option.Maximum)
@@ -722,9 +722,9 @@ public class RegistrationFeesRepository
         }
         else
         {
-            if (!(amount > 0m) || decimal.Round(amount, 2) != amount)
+            if (!(amount > 0m) || !Taka.IsWhole(amount))
             {
-                throw new InvalidOperationException("The amount must be more than 0 with at most 2 decimals.");
+                throw new InvalidOperationException("The amount must be more than 0, in whole taka (no paisa).");
             }
 
             decimal max = MaxOf(type, profile, info);

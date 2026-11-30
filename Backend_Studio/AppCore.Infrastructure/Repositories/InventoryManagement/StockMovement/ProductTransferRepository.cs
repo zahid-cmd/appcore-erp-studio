@@ -3200,7 +3200,12 @@ public class ProductTransferRepository
                     }
 
                     List<VoucherPostingLine> journal =
-                        BuildJournal(entity, plan);
+                        BuildJournal(
+                            entity,
+                            plan,
+                            AppCore.Infrastructure.Platform.Accounting.PostingLedgerCodes.Get(
+                                _context,
+                                PostingPurposes.InterBranch));
 
                     entity.VoucherNo = string.Empty;
 
@@ -3258,16 +3263,19 @@ public class ProductTransferRepository
 
 
     //===========================================================
-    // The journal of a send : per inventory ledger, Dr the To
-    // branch / Cr the From branch (the engine adds the Inter-
-    // Branch Current Account line of each branch)
+    // The journal of a send : per inventory ledger, two groups
+    // in the owner's format (2026-11-29), each one : one and each
+    // in one branch (so the engine adds no Inter-Branch line) :
+    //   To branch   : Dr Inventory / Cr Inter-Branch Current Account
+    //   From branch : Dr Inter-Branch Current Account / Cr Inventory
     //===========================================================
 
     private static List<VoucherPostingLine>
         BuildJournal
         (
             ProductTransfer entity,
-            Plan plan
+            Plan plan,
+            string interBranchLedger
         )
     {
         List<(string Ledger, string ProductName, decimal Quantity, decimal Value)> parts =
@@ -3298,6 +3306,8 @@ public class ProductTransferRepository
         List<VoucherPostingLine> journal =
             new();
 
+        int groupNo = 0;
+
         foreach (var group in parts.Where(x => x.Value > 0m).GroupBy(x => x.Ledger))
         {
             decimal value =
@@ -3311,10 +3321,13 @@ public class ProductTransferRepository
                     ? $"{names[0]} : {Qty(group.Sum(x => x.Quantity))}"
                     : $"{names.Count} products : {Qty(group.Sum(x => x.Quantity))} units";
 
+            // To branch : the stock in, owed to the From branch
+            groupNo++;
+
             journal.Add(
                 new VoucherPostingLine
                 {
-                    GroupNo = 1,
+                    GroupNo = groupNo,
                     LedgerCode = group.Key,
                     Debit = value,
                     Credit = 0m,
@@ -3325,7 +3338,32 @@ public class ProductTransferRepository
             journal.Add(
                 new VoucherPostingLine
                 {
-                    GroupNo = 1,
+                    GroupNo = groupNo,
+                    LedgerCode = interBranchLedger,
+                    Debit = 0m,
+                    Credit = value,
+                    Narration = Limit($"Inter-branch with {plan.From.Label} : transfer {entity.TransferNo}", 500),
+                    BranchId = entity.ToBranchId
+                });
+
+            // From branch : the stock out, owed by the To branch
+            groupNo++;
+
+            journal.Add(
+                new VoucherPostingLine
+                {
+                    GroupNo = groupNo,
+                    LedgerCode = interBranchLedger,
+                    Debit = value,
+                    Credit = 0m,
+                    Narration = Limit($"Inter-branch with {plan.To.Label} : transfer {entity.TransferNo}", 500),
+                    BranchId = entity.FromBranchId
+                });
+
+            journal.Add(
+                new VoucherPostingLine
+                {
+                    GroupNo = groupNo,
                     LedgerCode = group.Key,
                     Debit = 0m,
                     Credit = value,

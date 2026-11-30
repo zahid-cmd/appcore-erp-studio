@@ -191,6 +191,14 @@ public static class VoucherTypes
     // own ledger; a Payment Voucher pays the customer later).
     public const string UsedBikePurchase = "RSPI";
 
+    // Gifts with a bike given AFTER the invoice (owner 2026-11-30) :
+    // the showroom had no stock on the invoice day, so the gift
+    // went out on / after Bike Delivery. Dr Promotional Expenses /
+    // Cr accessory stock; ReferenceNo = the invoice's number.
+    // (A gift in stock on the invoice day is inside the SIMB
+    // voucher itself.)
+    public const string BikeGiftIssue = "GFI";
+
 
 
     public static readonly string[] All =
@@ -243,7 +251,8 @@ public static class VoucherTypes
         EmiClaimCollection,
         UsedBikeCost,
         UsedBikeSale,
-        UsedBikePurchase
+        UsedBikePurchase,
+        BikeGiftIssue
     };
 
 

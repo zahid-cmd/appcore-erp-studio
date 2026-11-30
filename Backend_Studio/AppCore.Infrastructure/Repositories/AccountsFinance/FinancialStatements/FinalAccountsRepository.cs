@@ -81,6 +81,9 @@ public class FinalAccountsRepository
 
     private const string LineService = "service";
 
+    // Resale & Exchange (used bikes)
+    private const string LineResale = "rx";
+
 
     public FinalAccountsRepository(
         AppDbContext context,
@@ -168,6 +171,7 @@ public class FinalAccountsRepository
             BusinessLines.SpareParts => LineParts,
             BusinessLines.Accessories => LineAccessories,
             BusinessLines.Service => LineService,
+            BusinessLines.Resale => LineResale,
             _ => string.Empty
         };
 
@@ -256,11 +260,12 @@ public class FinalAccountsRepository
         {
             FinalAccountsSections.Sales => 0,
             FinalAccountsSections.Cogs => 1,
-            FinalAccountsSections.OtherIncome => 2,
-            FinalAccountsSections.Expense => 3,
-            FinalAccountsSections.Asset => 4,
-            FinalAccountsSections.Liability => 5,
-            FinalAccountsSections.Equity => 6,
+            FinalAccountsSections.DirectSelling => 2,
+            FinalAccountsSections.OtherIncome => 3,
+            FinalAccountsSections.Expense => 4,
+            FinalAccountsSections.Asset => 5,
+            FinalAccountsSections.Liability => 6,
+            FinalAccountsSections.Equity => 7,
             _ => 9
         };
 
@@ -524,12 +529,29 @@ public class FinalAccountsRepository
         Dictionary<string, string> cogsLines =
             await CogsLinesAsync();
 
+        // Direct Selling Expenses (owner 2026-11-30) : the expense
+        // ledgers of the company's own invoice discounts, by their
+        // Posting Setup purpose - never by a name
+        HashSet<string> directSelling =
+            await AppCore.Infrastructure.Platform.Accounting.DirectSellingLedgers.CodesAsync(_context);
+
+        string SectionOfRow(TrialBalanceRowDto row)
+        {
+            string section =
+                ProfitLossSection(row);
+
+            return section == FinalAccountsSections.Expense
+                   && directSelling.Contains(Clean(row.LedgerCode))
+                ? FinalAccountsSections.DirectSelling
+                : section;
+        }
+
         List<FinalAccountsRowDto> rows =
             Merge(
                 current,
                 previous,
                 row => row.IsNominal,
-                ProfitLossSection,
+                SectionOfRow,
                 (row, section) =>
                     IsIncome(section)
                         ? row.Credit - row.Debit
@@ -604,6 +626,7 @@ public class FinalAccountsRepository
             {
                 Sales = Sum(FinalAccountsSections.Sales),
                 Cogs = Sum(FinalAccountsSections.Cogs),
+                DirectSelling = Sum(FinalAccountsSections.DirectSelling),
                 OtherIncome = Sum(FinalAccountsSections.OtherIncome),
                 Expenses = Sum(FinalAccountsSections.Expense)
             };
@@ -611,8 +634,11 @@ public class FinalAccountsRepository
         totals.GrossProfit =
             Money(totals.Sales - totals.Cogs);
 
+        totals.ProfitAfterDirect =
+            Money(totals.GrossProfit - totals.DirectSelling);
+
         totals.NetProfit =
-            Money(totals.GrossProfit + totals.OtherIncome - totals.Expenses);
+            Money(totals.ProfitAfterDirect + totals.OtherIncome - totals.Expenses);
 
         return totals;
     }
@@ -977,10 +1003,12 @@ public class FinalAccountsRepository
                     .Where(x => x.Section == section && x.Line == line)
                     .Sum(x => x.Amount));
 
+        // (Resale & Exchange : the Used Bikes Stock ledger is not a
+        // Product Category group - it carries the line itself)
         string StockLine(FinalAccountsRowDto row) =>
             stockLines.GetValueOrDefault(Clean(row.GroupCode))
             ?? stockLines.GetValueOrDefault(Clean(row.SubGroupCode))
-            ?? string.Empty;
+            ?? (LineKey(row.BusinessLine) == LineResale ? LineResale : string.Empty);
 
         decimal Stock(BalanceSheetDto sheet, string line) =>
             Money(
@@ -989,7 +1017,7 @@ public class FinalAccountsRepository
                     .Sum(x => x.Amount));
 
         List<RoiLineDto> lines =
-            new[] { LineBikes, LineParts, LineAccessories, LineService }
+            new[] { LineBikes, LineParts, LineAccessories, LineService, LineResale }
                 .Select
                 (
                     line =>

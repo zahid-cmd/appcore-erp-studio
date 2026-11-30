@@ -54,6 +54,14 @@
 
                 (command3Click)="restore()"
 
+                command4Text="Print"
+
+                command4Icon="fas fa-print"
+
+                command4Title="Print the Booking List of a period"
+
+                (command4Click)="openPrint()"
+
                 rightCommandIcon="fas fa-clock-rotate-left"
 
                 (rightCommandClick)="openHistory()">
@@ -2036,6 +2044,115 @@
                         <i class="fas fa-ban"></i>
 
                         Cancel Booking
+
+                    </button>
+
+                </div>
+
+            </div>
+
+        </div>
+    }
+
+
+    <!-- =====================================================
+         BOOKING LIST : the period to print
+    ====================================================== -->
+
+    @if (printOpen)
+    {
+        <div class="bkm-backdrop">
+
+            <div
+
+                class="bkm-modal bkm-modal-sm"
+
+                role="dialog"
+
+                aria-modal="true">
+
+                <div class="bkm-head">
+
+                    <span class="bkm-icon"><i class="fas fa-print"></i></span>
+
+                    <div class="bkm-title">
+
+                        <strong>Print Booking List</strong>
+
+                        <span>{{ printStatusText }} · {{ printBranchText }}</span>
+
+                    </div>
+
+                    <button type="button" class="bkm-x" title="Close" aria-label="Close" (click)="closePrint()">
+
+                        <i class="fas fa-xmark"></i>
+
+                    </button>
+
+                </div>
+
+                <div class="bkm-body bkm-body-form">
+
+                    <div class="bkm-form-grid">
+
+                        <app-datepicker
+
+                            label="From (booking date)"
+
+                            [value]="printFrom"
+
+                            (valueChange)="onPrintFrom($event)">
+
+                        </app-datepicker>
+
+                        <app-datepicker
+
+                            label="To (booking date)"
+
+                            [value]="printTo"
+
+                            (valueChange)="onPrintTo($event)">
+
+                        </app-datepicker>
+
+                    </div>
+
+                    <p class="bkm-explain">
+
+                        <i class="fas fa-circle-info"></i>
+
+                        Bookings made in this period, nearest delivery first, with the days left to deliver.
+
+                    </p>
+
+                </div>
+
+                <div class="bkm-foot">
+
+                    <span class="bkm-note" [class.bkm-rose]="!!printError">
+
+                        @if (printError)
+                        {
+                            <i class="fas fa-circle-exclamation"></i>
+
+                            {{ printError }}
+                        }
+
+                    </span>
+
+                    <button type="button" class="bkm-btn bkm-btn-light" (click)="closePrint()">
+
+                        <i class="fas fa-xmark"></i>
+
+                        Close
+
+                    </button>
+
+                    <button type="button" class="bkm-btn bkm-btn-primary" (click)="printList()">
+
+                        <i class="fas fa-print"></i>
+
+                        Print
 
                     </button>
 

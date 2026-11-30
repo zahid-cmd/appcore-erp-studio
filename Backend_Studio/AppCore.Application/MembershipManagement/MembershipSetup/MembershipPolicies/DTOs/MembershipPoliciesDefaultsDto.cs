@@ -73,6 +73,14 @@ public class MembershipPoliciesCardOptionDto
     }
 
 
+    // The card's look (Silver / Gold / ...), for its picture
+    public string CardDesign
+    {
+        get;
+        set;
+    } = "Gold";
+
+
     public bool IsActive
     {
         get;

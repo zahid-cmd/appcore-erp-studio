@@ -5,6 +5,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
+using AppCore.Application.Platform.Accounting;
 using AppCore.Application.SalesOperations.MotorBikeSales;
 using AppCore.Application.Settings.ServiceSettings;
 using AppCore.Domain.Common;
@@ -79,10 +80,20 @@ public class BikeDeliveriesRepository
 
     private readonly AppDbContext _context;
 
+    // Gifts with a bike : a Pending gift given on / after the
+    // delivery posts a voucher of its own (GFI)
+    private readonly IVoucherNumberService _numbers;
+
+    private readonly IVoucherPostingService _posting;
+
     public BikeDeliveriesRepository(
-        AppDbContext context)
+        AppDbContext context,
+        IVoucherNumberService numbers,
+        IVoucherPostingService posting)
     {
         _context = context;
+        _numbers = numbers;
+        _posting = posting;
     }
 
     private static DateOnly Today => DateOnly.FromDateTime(DateTime.Now);
@@ -430,9 +441,52 @@ public class BikeDeliveriesRepository
         return template == null ? null : await AppCore.Infrastructure.Configurations.Settings.ServiceSettings.PdiTemplatesRepository.ReadAsync(_context, template);
     }
 
-    // Bike Accessory Schemes valid on the date covering the model
-    private async Task<List<BikeDeliveryAccessoryDto>> AccessoriesAsync(long? modelId, DateOnly date)
+    // The gifts of the bike : the invoice's own gift records
+    // (BikeGiftIssues : what it really owes, in stock or Pending,
+    // given or not); an invoice from before those records shows
+    // the Bike Accessory Schemes valid on its date for the model
+    private async Task<List<BikeDeliveryAccessoryDto>> AccessoriesAsync(long salesInvoiceLineId, long? modelId, DateOnly date)
     {
+        List<BikeGiftIssues> gifts =
+            await _context
+                .Set<BikeGiftIssues>()
+                .AsNoTracking()
+                .Where(x => x.SalesInvoiceLineId == salesInvoiceLineId && x.Status != BikeGiftWriter.StatusCancelled)
+                .OrderBy(x => x.SchemeKind)
+                .ThenBy(x => x.SchemeCode)
+                .ThenBy(x => x.BikeGiftIssueId)
+                .ToListAsync();
+
+        if (gifts.Count > 0)
+        {
+            List<long> ids = gifts.Select(x => x.AccessoryId).Distinct().ToList();
+
+            Dictionary<long, string> units =
+                await _context
+                    .Set<AccessoriesEntity>()
+                    .AsNoTracking()
+                    .Where(x => ids.Contains(x.AccessoryId))
+                    .ToDictionaryAsync(x => x.AccessoryId, x => x.Unit ?? string.Empty);
+
+            return gifts
+                .Select(
+                    x =>
+                        new BikeDeliveryAccessoryDto
+                        {
+                            SchemeCode = x.SchemeCode,
+                            SchemeName = x.SchemeName,
+                            SchemeKind = x.SchemeKind,
+                            ProductCode = x.ProductCode,
+                            AccessoryName = x.ProductName,
+                            Unit = units.GetValueOrDefault(x.AccessoryId) ?? string.Empty,
+                            Quantity = (int)x.Quantity,
+                            GiftStatus = x.Status,
+                            Given = x.GivenQuantity >= x.Quantity && x.Quantity > 0m,
+                            GivenDate = Iso(x.GivenDate)
+                        })
+                .ToList();
+        }
+
         if (!modelId.HasValue)
         {
             return new List<BikeDeliveryAccessoryDto>();
@@ -480,7 +534,7 @@ public class BikeDeliveriesRepository
         {
             Bike = await BikeAsync(row.Header, row.Line),
             Template = await TemplateOfAsync(info.BikeModelId),
-            Accessories = await AccessoriesAsync(info.BikeModelId, row.Header.InvoiceDate),
+            Accessories = await AccessoriesAsync(row.Line.SalesInvoiceLineId, info.BikeModelId, row.Header.InvoiceDate),
             Defaults = await GetDefaultsAsync()
         };
     }
@@ -599,6 +653,9 @@ public class BikeDeliveriesRepository
             };
         }
 
+        List<BikeDeliveryAccessoryDto> accessories =
+            await AccessoriesAsync(d.SalesInvoiceLineId, d.BikeModelId, d.SalesInvoiceDate);
+
         return new BikeDeliveryDto
         {
             BikeDeliveryId = d.BikeDeliveryId,
@@ -626,8 +683,12 @@ public class BikeDeliveriesRepository
             CreatedDate = d.CreatedDate.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
             Bike = bike,
             Answers = answers,
-            Accessories = await AccessoriesAsync(d.BikeModelId, d.SalesInvoiceDate),
-            Warranty = warrantyDto
+            Accessories = accessories,
+            Warranty = warrantyDto,
+            CanGiveGifts =
+                d.Status == BikeDeliveryWriter.StatusDelivered
+                && string.IsNullOrWhiteSpace(d.UndoReason)
+                && accessories.Any(x => x.GiftStatus.Length > 0 && !x.Given)
         };
     }
 
@@ -875,6 +936,20 @@ public class BikeDeliveriesRepository
 
         SalesWarrantyRecords? warranty = await BikeDeliveryWriter.CreateWarrantyAsync(_context, delivery, userId, now);
 
+        // Gifts with the bike : handed over now; a gift that was
+        // Pending goes out of stock now when the branch has it
+        BikeGiftWriter.GiveResult gifts =
+            await BikeGiftWriter.GiveForDeliveryAsync(
+                _context,
+                _numbers,
+                _posting,
+                row.Header,
+                row.Line.SalesInvoiceLineId,
+                delivery.BikeDeliveryId,
+                date,
+                userId,
+                now);
+
         int notOk = answers.Count(x => x.Answer == "Not OK");
 
         AddHistory(
@@ -883,7 +958,9 @@ public class BikeDeliveriesRepository
             "Bike Delivered",
             $"{delivery.DeliveryNo} : chassis {delivery.ChassisNo}, invoice {delivery.SalesInvoiceNo}, {delivery.CustomerName}. "
                 + (usePdi ? $"PDI {delivery.PdiTemplateCode} by {technician}{(notOk > 0 ? $", {notOk} Not OK" : string.Empty)}. " : "Without PDI. ")
-                + (warranty != null ? $"Warranty {warranty.Code} until {Iso(warranty.ExpiryDate)}." : "No warranty policy on that date."),
+                + (warranty != null ? $"Warranty {warranty.Code} until {Iso(warranty.ExpiryDate)}." : "No warranty policy on that date.")
+                + (gifts.Given > 0 ? $" Gifts given : {gifts.Given}." : string.Empty)
+                + (gifts.Pending > 0 ? $" Gifts pending (no stock) : {gifts.Pending}." : string.Empty),
             userId);
 
         await _context.SaveChangesAsync();
@@ -946,10 +1023,87 @@ public class BikeDeliveriesRepository
 
         await BikeDeliveryWriter.VoidWarrantyAsync(_context, d.BikeDeliveryId, $"Delivery {d.DeliveryNo} undone : {why}", userId, now);
 
+        // The gifts are not handed over any more (still out of
+        // stock for the invoice : given again with the next delivery)
+        await BikeGiftWriter.UngiveForDeliveryAsync(_context, d.BikeDeliveryId, userId, now);
+
         AddHistory(d.BikeDeliveryId, "Undo", "Delivery Undone", $"{d.DeliveryNo} : chassis {d.ChassisNo} back to Pending. Reason : {why}", userId);
 
         await _context.SaveChangesAsync();
 
         await transaction.CommitAsync();
+    }
+
+
+    //===========================================================
+    // Give Pending Gifts : a gift the showroom did not have at the
+    // delivery, given now (dated today)
+    //===========================================================
+
+    public async Task<BikeDeliveryDto> GiveGiftsAsync(Guid publicId, long userId)
+    {
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+
+        BikeDeliveries d =
+            await _context.Set<BikeDeliveries>().FirstOrDefaultAsync(x => x.PublicId == publicId && !x.IsDeleted)
+            ?? throw new KeyNotFoundException("The bike delivery was not found.");
+
+        if (d.Status != BikeDeliveryWriter.StatusDelivered)
+        {
+            throw new InvalidOperationException($"Delivery {d.DeliveryNo} is {d.Status}; its gifts cannot be given.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(d.UndoReason))
+        {
+            throw new InvalidOperationException($"Delivery {d.DeliveryNo} : the bike was returned ({d.UndoReason}). No gift is given now.");
+        }
+
+        await _context.Database.ExecuteSqlRawAsync(
+            "SELECT 1 FROM \"SalesInvoicesMbLines\" WHERE \"SalesInvoiceLineId\" = {0} FOR UPDATE",
+            d.SalesInvoiceLineId);
+
+        LineRow row = await LineAsync(d.SalesInvoiceLineId, true);
+
+        if (row.Header.Status != InvoicePosted)
+        {
+            throw new InvalidOperationException($"Sales invoice {row.Header.InvoiceNo} is {row.Header.Status}; its gifts cannot be given.");
+        }
+
+        DateTime now = DateTime.UtcNow;
+
+        BikeGiftWriter.GiveResult gifts =
+            await BikeGiftWriter.GiveForDeliveryAsync(
+                _context,
+                _numbers,
+                _posting,
+                row.Header,
+                d.SalesInvoiceLineId,
+                d.BikeDeliveryId,
+                Today,
+                userId,
+                now);
+
+        if (gifts.Given == 0)
+        {
+            throw new InvalidOperationException(
+                gifts.Pending > 0
+                    ? "The branch still has no stock of the pending gift. Receive or transfer the stock first."
+                    : "This bike has no gift waiting to be given.");
+        }
+
+        AddHistory(
+            d.BikeDeliveryId,
+            "Update",
+            "Pending Gifts Given",
+            $"{d.DeliveryNo} : {gifts.Given} gift(s) given."
+                + (gifts.VoucherNo.Length > 0 ? $" Voucher {gifts.VoucherNo}." : string.Empty)
+                + (gifts.Pending > 0 ? $" Still pending : {gifts.Pending}." : string.Empty),
+            userId);
+
+        await _context.SaveChangesAsync();
+
+        await transaction.CommitAsync();
+
+        return await GetAsync(publicId);
     }
 }

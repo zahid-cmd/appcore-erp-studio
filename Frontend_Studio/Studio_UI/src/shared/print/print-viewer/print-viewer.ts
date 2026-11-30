@@ -262,7 +262,7 @@ implements AfterViewInit, OnDestroy
         // cheque prints on its own leaf); a source of separate
         // documents only shows them all
         const shared =
-            this.documents.filter(doc => !doc.separate);
+            this.documents.filter(doc => !doc.separate && !doc.listOnly);
 
         return this.choice === 'all'
             ? (shared.length ? shared : this.documents)

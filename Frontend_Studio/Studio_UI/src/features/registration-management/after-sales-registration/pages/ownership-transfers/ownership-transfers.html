@@ -28,10 +28,12 @@
 
             <app-textbox
                 label="Amount (Tk)"
-                placeholder="0.00"
+                placeholder="0"
                 [value]="deskAmountText"
                 inputMode="decimal"
-                [maxLength]="15"
+                [maxLength]="15"
+                [taka]="true"
+
                 (valueChange)="onDeskAmount($event)">
             </app-textbox>
 
@@ -304,16 +306,20 @@
                             [value]="brtaText"
                             inputMode="decimal"
                             [maxLength]="15"
-                            [required]="true"
+                            [required]="true"
+                            [taka]="true"
+
                             (valueChange)="onBrta($event)">
                         </app-textbox>
 
                         <app-textbox
                             label="Service charge (Tk)"
-                            placeholder="0.00"
+                            placeholder="0"
                             [value]="serviceText"
                             inputMode="decimal"
-                            [maxLength]="15"
+                            [maxLength]="15"
+                            [taka]="true"
+
                             (valueChange)="onService($event)">
                         </app-textbox>
 

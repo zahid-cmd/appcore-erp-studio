@@ -250,22 +250,26 @@
 
                                 <app-textbox
                                     [label]="earlyClose ? 'To Close (Tk)' : 'Installment Amount (Tk)'"
-                                    placeholder="0.00"
+                                    placeholder="0"
                                     inputMode="decimal"
                                     [maxLength]="15"
                                     [value]="amountText"
-                                    [disabled]="!agreement || isSaving || earlyClose"
+                                    [disabled]="!agreement || isSaving || earlyClose"
+                                    [taka]="true"
+
                                     (valueChange)="onAmount($event)"
                                     [required]="true">
                                 </app-textbox>
 
                                 <app-textbox
                                     label="Late Penalty (Tk)"
-                                    placeholder="0.00"
+                                    placeholder="0"
                                     inputMode="decimal"
                                     [maxLength]="15"
                                     [value]="penaltyText"
-                                    [disabled]="!agreement || isSaving || penaltyMost <= 0"
+                                    [disabled]="!agreement || isSaving || penaltyMost <= 0"
+                                    [taka]="true"
+
                                     (valueChange)="onPenalty($event)">
                                 </app-textbox>
 
@@ -425,10 +429,12 @@
 
                                 <app-textbox
                                     label="Amount (Tk)"
-                                    placeholder="0.00"
+                                    placeholder="0"
                                     [value]="deskAmountText"
                                     inputMode="decimal"
-                                    [maxLength]="15"
+                                    [maxLength]="15"
+                                    [taka]="true"
+
                                     (valueChange)="onDeskAmount($event)">
                                 </app-textbox>
 

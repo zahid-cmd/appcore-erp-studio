@@ -1,0 +1,140 @@
+/*===============================================================
+  Sales Invoice - MB : "Free with this bike" rows under a bike
+  line (owner 2026-11-30). Kept in its own file : the big form
+  stylesheet is edited by other work at the same time.
+===============================================================*/
+
+.si-table tbody tr.si-gift-row td
+{
+    padding-top: 6px;
+    padding-bottom: 6px;
+    border-top: 0;
+    border-bottom: 1px solid #e7f6ee;
+    background: #f7fdf9;
+    font-size: 13px;
+    vertical-align: middle;
+}
+
+.si-table tbody tr.si-gift-row.si-gift-first td
+{
+    border-top: 1px dashed #a7f3d0;
+}
+
+.si-table tbody tr.si-gift-row td:first-child
+{
+    box-shadow: inset 3px 0 0 #6ee7b7;
+}
+
+.si-gift-check
+{
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    vertical-align: middle;
+    accent-color: #059669;
+    cursor: pointer;
+}
+
+.si-gift-check:disabled
+{
+    cursor: not-allowed;
+    opacity: 0.55;
+}
+
+.si-gift-name
+{
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    overflow: hidden;
+    color: #1f2937;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.si-gift-tag
+{
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 5px;
+    padding: 1px 9px;
+    border: 1px solid #a7f3d0;
+    border-radius: 999px;
+    background: #ecfdf5;
+    color: #047857;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+}
+
+.si-gift-tag i
+{
+    font-size: 10px;
+}
+
+.si-table tbody tr.si-gift-row .si-sub
+{
+    margin-top: 1px;
+    font-size: 12px;
+}
+
+.si-table tbody tr.si-gift-row td.si-gift-qty
+{
+    color: #1f2937;
+    font-weight: 600;
+}
+
+/* Stock in the centre of the cell, the state at its right end */
+.si-table tbody tr.si-gift-row td.si-gift-info
+{
+    position: relative;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.si-gift-stock
+{
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    padding: 1px 9px;
+    border: 1px solid #e2e8f0;
+    border-radius: 999px;
+    background: #ffffff;
+    color: #475569;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.si-gift-state
+{
+    display: inline-block;
+    min-width: 96px;
+    padding: 2px 10px;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    text-align: center;
+}
+
+.si-gift-will,
+.si-gift-given
+{
+    border-color: #a7f3d0;
+    background: #ecfdf5;
+    color: #047857;
+}
+
+.si-gift-hold,
+.si-gift-nostock,
+.si-gift-pending
+{
+    border-color: #fde68a;
+    background: #fffbeb;
+    color: #b45309;
+}

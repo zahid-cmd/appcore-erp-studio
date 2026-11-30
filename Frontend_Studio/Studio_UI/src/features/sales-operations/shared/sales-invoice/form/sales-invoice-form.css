@@ -5298,3 +5298,910 @@
 {
     color: #15803d;
 }
+
+/* Booking (owner 2026-11-30) : on the Customer header, before
+   Exchange; the links after it sit beside it */
+.si-book-link + .si-head-link
+{
+    margin-left: 6px;
+}
+
+.si-book-link.is-set
+{
+    color: #15803d;
+}
+
+/*---------------------------------------------------------------
+  Picked bike (owner 2026-11-28) : the green card is only as tall
+  as what is in it - the room left below it stays blank (it still
+  shrinks and scrolls on a short screen)
+---------------------------------------------------------------*/
+
+.si-add-card > .si-picked.si-picked-bike
+{
+    flex: 0 1 auto;
+}
+
+.si-add-card > .si-picked.si-picked-bike > .si-pb-body
+{
+    flex: 0 0 auto;
+}
+
+.si-add-card > .si-picked.si-picked-bike .si-pb-nos > .si-pb-no
+{
+    flex: 0 0 auto;
+}
+
+
+/*---------------------------------------------------------------
+  Summary : the charges of the MFS / POS / EMI rows : one row, a
+  drop-down with a View per payment (2026-11-29)
+---------------------------------------------------------------*/
+
+.si-charge-row
+{
+    align-items: center;
+}
+
+.si-charge-dd
+{
+    position: relative;
+    display: inline-flex;
+}
+
+.si-charge-toggle
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+    padding: 0 10px;
+    border: 1px solid #c7d2fe;
+    border-radius: 8px;
+    background: #eef2ff;
+    color: #3730a3;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.si-charge-toggle:hover
+{
+    background: #e0e7ff;
+}
+
+.si-charge-caret
+{
+    font-size: 10px;
+    transition: transform 0.15s ease;
+}
+
+.si-charge-toggle-open .si-charge-caret
+{
+    transform: rotate(180deg);
+}
+
+/* a click outside closes the menu */
+.si-charge-shade
+{
+    position: fixed;
+    inset: 0;
+    z-index: 39;
+}
+
+.si-charge-menu
+{
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 6px);
+    z-index: 40;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    width: 340px;
+    max-height: 300px;
+    padding: 6px;
+    overflow-y: auto;
+    border: 1px solid #dbe3f7;
+    border-radius: 12px;
+    background: #ffffff;
+    box-shadow: 0 18px 36px -14px rgba(15, 23, 42, 0.45);
+}
+
+.si-charge-item
+{
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+}
+
+.si-charge-item:hover
+{
+    background: #f1f5ff;
+}
+
+.si-charge-item > i:first-child
+{
+    flex: 0 0 auto;
+    color: #4f46e5;
+    font-size: 14px;
+}
+
+.si-charge-text
+{
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+
+.si-charge-text b
+{
+    overflow: hidden;
+    color: #1e293b;
+    font-size: 13px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.si-charge-text small
+{
+    color: #64748b;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+}
+
+.si-charge-item-on
+{
+    background: #eef2ff;
+}
+
+/* the hovered row's figures : beside the list, to its left */
+.si-charge-hovercard
+{
+    position: absolute;
+    right: calc(340px + 10px);
+    bottom: calc(100% + 6px);
+    z-index: 41;
+    display: block;
+}
+
+.si-charge-go
+{
+    flex: 0 0 auto;
+    color: #94a3b8;
+    font-size: 11px;
+}
+
+
+/*---------------------------------------------------------------
+  Booking pop-up : redesign with breathing space (owner
+  2026-11-29). The Exchange pop-up shares .si-book-modal : it is
+  left as it is (:not(.si-exch-modal)).
+---------------------------------------------------------------*/
+
+.si-book-modal:not(.si-exch-modal)
+{
+    width: min(600px, calc(100vw - 32px));
+    max-width: 600px;
+    border-radius: 18px;
+    overflow: hidden;
+}
+
+/* head : room around the title */
+.si-book-modal:not(.si-exch-modal) .si-modal-head
+{
+    gap: 14px;
+    padding: 18px 24px;
+}
+
+.si-book-modal:not(.si-exch-modal) .si-modal-icon
+{
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    font-size: 17px;
+}
+
+.si-book-modal:not(.si-exch-modal) .si-modal-title
+{
+    gap: 4px;
+}
+
+.si-book-modal:not(.si-exch-modal) .si-modal-title strong
+{
+    font-size: 16.5px;
+    line-height: 1.3;
+}
+
+.si-book-modal:not(.si-exch-modal) .si-modal-title span
+{
+    font-size: 13px;
+    line-height: 1.35;
+}
+
+.si-book-modal:not(.si-exch-modal) .si-modal-x
+{
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+}
+
+/* body : the bookings, well apart */
+.si-book-modal:not(.si-exch-modal) .si-book-body
+{
+    gap: 12px;
+    max-height: 380px;
+    padding: 22px 24px;
+    background: #f8fafc;
+}
+
+.si-book-modal:not(.si-exch-modal) .si-book-row
+{
+    column-gap: 16px;
+    row-gap: 4px;
+    padding: 16px 18px;
+    border-radius: 14px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.si-book-modal:not(.si-exch-modal) .si-book-row:hover
+{
+    box-shadow: 0 8px 18px -12px rgba(30, 64, 175, 0.35);
+}
+
+.si-book-modal:not(.si-exch-modal) .si-book-row.is-set
+{
+    box-shadow: 0 8px 18px -12px rgba(22, 163, 74, 0.35);
+}
+
+.si-book-modal:not(.si-exch-modal) .si-book-tick
+{
+    font-size: 20px;
+}
+
+/* booking no on top, the model under it */
+.si-book-modal:not(.si-exch-modal) .si-book-main
+{
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+    font-size: 14px;
+}
+
+.si-book-modal:not(.si-exch-modal) .si-book-main b
+{
+    color: #0f172a;
+    font-size: 14.5px;
+    letter-spacing: 0.2px;
+}
+
+.si-book-modal:not(.si-exch-modal) .si-book-main span
+{
+    color: #334155;
+    font-size: 13.5px;
+}
+
+.si-book-modal:not(.si-exch-modal) .si-book-meta
+{
+    margin-top: 2px;
+    color: #94a3b8;
+    font-size: 12.5px;
+}
+
+.si-book-modal:not(.si-exch-modal) .si-book-amount
+{
+    padding: 6px 12px;
+    border-radius: 10px;
+    background: #ecfdf5;
+    font-size: 16px;
+    font-weight: 700;
+}
+
+.si-book-modal:not(.si-exch-modal) .si-book-empty
+{
+    padding: 28px 10px;
+}
+
+/* foot : the note on its own line, the buttons below it */
+.si-book-modal:not(.si-exch-modal) .si-modal-foot
+{
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 16px 24px 20px;
+}
+
+.si-book-modal:not(.si-exch-modal) .si-modal-note
+{
+    flex: 1 1 100%;
+    margin-right: 0;
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+.si-book-modal:not(.si-exch-modal) .si-modal-foot > button:first-of-type
+{
+    margin-left: auto;
+}
+
+
+/*---------------------------------------------------------------
+  Customer card : polished (owner 2026-11-30). The same height :
+  the slot stays 108px. The header links are pills; the picked
+  customer : a letter mark, the name, the code and phone as
+  chips, the facts as one strip, an icon each
+---------------------------------------------------------------*/
+
+/* Header : Booking · Exchange · Change as pills */
+.si-cust-card .si-card-header .si-link
+{
+    height: 26px;
+    gap: 5px;
+    padding: 0 10px;
+    border: 1px solid #dbe4f3;
+    border-radius: 999px;
+    background: #ffffff;
+    color: #1d4ed8;
+    font-size: 12.5px;
+    font-weight: 600;
+    white-space: nowrap;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
+    transition: background .15s ease, border-color .15s ease, color .15s ease;
+}
+
+.si-cust-card .si-card-header .si-link > i
+{
+    font-size: 11px;
+}
+
+.si-cust-card .si-card-header .si-link:hover
+{
+    border-color: #bfd4f5;
+    background: #eef4ff;
+    color: #1e3a8a;
+    text-decoration: none;
+}
+
+.si-cust-card .si-card-header .si-link.is-set
+{
+    border-color: #a7f3d0;
+    background: #ecfdf5;
+    color: #047857;
+}
+
+.si-cust-card .si-card-header .si-head-link + .si-head-link
+{
+    margin-left: -4px;
+}
+
+.si-cust-card .si-card-header .si-book-count
+{
+    min-width: 16px;
+    height: 16px;
+    margin-left: 1px;
+    font-size: 10px;
+}
+
+.si-cust-card .si-cust-toggle
+{
+    margin-left: -4px;
+    border-radius: 999px;
+}
+
+.si-cust-card .si-cust-toggle-alone
+{
+    margin-left: auto;
+}
+
+/* The picked customer */
+.si-cust-card .si-customer
+{
+    gap: 8px;
+    padding: 8px 12px;
+    border: 1px solid #dbe6f5;
+    border-radius: 14px;
+    background: linear-gradient(125deg, #ffffff 0%, #f6f9ff 60%, #edf3ff 100%);
+    box-shadow: 0 8px 18px -14px rgba(30, 58, 138, .35);
+}
+
+.si-cust-card .si-customer-head
+{
+    gap: 10px;
+}
+
+.si-cust-card .si-customer-mark
+{
+    width: 36px;
+    height: 36px;
+    border: 0;
+    border-radius: 11px;
+    background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%);
+    color: #ffffff;
+    font-size: 16px;
+    font-weight: 800;
+    text-transform: uppercase;
+    box-shadow: 0 6px 12px -6px rgba(37, 99, 235, .6);
+}
+
+.si-cust-card .si-customer-title
+{
+    gap: 3px;
+    line-height: 1.2;
+}
+
+.si-cust-card .si-customer-title strong
+{
+    color: #0f172a;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: .01em;
+}
+
+.si-cust-card .si-customer-ids
+{
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.si-cust-card .si-customer-ids > em
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex: 0 0 auto;
+    padding: 0 8px;
+    border: 1px solid #e2e8f0;
+    border-radius: 999px;
+    background: #ffffff;
+    color: #475569;
+    font-size: 11.5px;
+    font-style: normal;
+    font-weight: 600;
+    line-height: 18px;
+    font-variant-numeric: tabular-nums;
+}
+
+.si-cust-card .si-customer-ids > em > i
+{
+    color: #94a3b8;
+    font-size: 9px;
+}
+
+.si-cust-card .si-customer-ids > .si-customer-code
+{
+    border-color: #c7d7f5;
+    background: #eef4ff;
+    color: #1e3a8a;
+}
+
+/* The tags : a soft fill */
+.si-cust-card .si-customer-head .si-tag
+{
+    padding: 2px 10px;
+    border-color: transparent;
+    font-size: 11.5px;
+    letter-spacing: .03em;
+}
+
+.si-cust-card .si-customer-head .si-tag-inbound
+{
+    background: #e0eaff;
+    color: #1e3a8a;
+}
+
+.si-cust-card .si-customer-head .si-tag-outside
+{
+    background: #f1f5f9;
+    color: #334155;
+}
+
+.si-cust-card .si-customer-head .si-tag-walkin
+{
+    background: #ccfbf1;
+    color: #0f766e;
+}
+
+.si-cust-card .si-customer-head .si-corp-tag
+{
+    height: 20px;
+    margin-right: 0;
+    border-color: transparent;
+}
+
+/* The facts : one strip, an icon each */
+.si-cust-card .si-customer-facts
+{
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.5fr);
+    gap: 0;
+    padding: 6px 0;
+    border: 1px solid #e6edf7;
+    border-radius: 11px;
+    background: rgba(255, 255, 255, .85);
+}
+
+.si-cust-card .si-customer .si-fact,
+.si-cust-card .si-customer .si-fact-wide
+{
+    display: grid;
+    grid-template-columns: 26px auto minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    align-items: center;
+    column-gap: 8px;
+    padding: 0 10px;
+    line-height: 1.25;
+}
+
+.si-cust-card .si-customer .si-fact + .si-fact
+{
+    border-left: 1px solid #eef2f7;
+}
+
+.si-cust-card .si-fact-ic
+{
+    grid-column: 1;
+    grid-row: 1 / 3;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    background: #eef4ff;
+    color: #2563eb;
+    font-size: 11px;
+}
+
+.si-cust-card .si-customer .si-fact > span
+{
+    grid-column: 2 / 4;
+    grid-row: 1;
+    color: #64748b;
+    font-size: 10px;
+    letter-spacing: .06em;
+}
+
+.si-cust-card .si-customer .si-fact > b
+{
+    grid-column: 2 / 4;
+    grid-row: 2;
+    font-size: 13.5px;
+    font-weight: 700;
+}
+
+.si-cust-card .si-customer .si-fact-wide > b
+{
+    grid-column: 2;
+}
+
+.si-cust-card .si-customer .si-fact-wide > .si-fact-sub
+{
+    grid-column: 3;
+    grid-row: 2;
+    font-size: 11.5px;
+}
+
+.si-cust-card .si-customer .si-fact > b.si-muted
+{
+    color: #94a3b8;
+    font-weight: 600;
+}
+
+/* No customer / not found : softer */
+.si-cust-card .si-cust-state
+{
+    gap: 3px;
+    border-color: #d6e0ef;
+    border-radius: 14px;
+    background: linear-gradient(180deg, #fbfcfe 0%, #f4f7fc 100%);
+}
+
+.si-cust-card .si-cust-state > i
+{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    margin-bottom: 2px;
+    border-radius: 11px;
+    background: #eef4ff;
+    color: #2563eb;
+    font-size: 15px;
+}
+
+.si-cust-card .si-cust-state > strong
+{
+    font-size: 14px;
+}
+
+.si-cust-card .si-cust-state > span
+{
+    font-size: 12.5px;
+}
+
+.si-cust-card .si-cust-state-missing
+{
+    border-color: #fecdd3;
+    background: linear-gradient(180deg, #fffbfc 0%, #fff3f5 100%);
+}
+
+.si-cust-card .si-cust-state-missing > i
+{
+    background: #ffe4e6;
+    color: #be123c;
+}
+
+
+/*---------------------------------------------------------------
+  Motor Bike card : polished (owner 2026-11-30), the same way as
+  the Customer card. The same height. Header buttons as pills;
+  the picked bike : a mark, the name, the code and colour as
+  chips, Chassis / Motor No with an icon each, the MRP tile.
+  Green once the bike is on the invoice (kept as it was)
+---------------------------------------------------------------*/
+
+/* Header : Shelf · Clear · Add as pills */
+.si-card.si-bike-card > .si-card-header .si-shelf,
+.si-card.si-bike-card > .si-card-header .si-add-clear,
+.si-card.si-bike-card > .si-card-header .si-add
+{
+    height: 28px;
+    padding: 0 13px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 600;
+}
+
+.si-card.si-bike-card > .si-card-header .si-add
+{
+    min-width: 78px;
+}
+
+.si-card.si-bike-card > .si-card-header .si-shelf + .si-add-clear,
+.si-card.si-bike-card > .si-card-header .si-add-clear + .si-add
+{
+    margin-left: -4px;
+}
+
+/* The picked bike : not on the invoice yet */
+.si-card.si-bike-card > .si-picked.si-picked-bike
+{
+    border: 1px solid #dbe6f5;
+    border-radius: 14px;
+    background: linear-gradient(125deg, #ffffff 0%, #f6f9ff 60%, #edf3ff 100%);
+    box-shadow: 0 8px 18px -14px rgba(30, 58, 138, .35);
+}
+
+/* On the invoice : green, as before */
+.si-card.si-bike-card > .si-picked.si-picked-bike.si-picked-in
+{
+    border-color: #86efac;
+    background: linear-gradient(125deg, #f7fef9 0%, #f0fdf4 60%, #e6fbee 100%);
+    box-shadow: 0 8px 18px -12px rgba(21, 128, 61, .35);
+}
+
+.si-card.si-bike-card .si-pb-head
+{
+    align-items: center;
+    gap: 10px;
+}
+
+.si-card.si-bike-card .si-pb-mark
+{
+    flex: 0 0 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 11px;
+    background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%);
+    color: #ffffff;
+    font-size: 15px;
+    box-shadow: 0 6px 12px -6px rgba(37, 99, 235, .6);
+}
+
+.si-card.si-bike-card .si-picked-in .si-pb-mark
+{
+    background: linear-gradient(135deg, #047857 0%, #10b981 100%);
+    box-shadow: 0 6px 12px -6px rgba(5, 150, 105, .6);
+}
+
+.si-card.si-bike-card .si-pb-head .si-picked-name
+{
+    flex: 1 1 auto;
+    gap: 3px;
+    line-height: 1.2;
+}
+
+.si-card.si-bike-card .si-pb-head .si-picked-name > b
+{
+    color: #0f172a;
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.si-card.si-bike-card .si-pb-ids
+{
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.si-card.si-bike-card .si-pb-ids > em
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex: 0 0 auto;
+    padding: 0 8px;
+    border: 1px solid #e2e8f0;
+    border-radius: 999px;
+    background: #ffffff;
+    color: #475569;
+    font-size: 11.5px;
+    font-style: normal;
+    font-weight: 600;
+    line-height: 18px;
+}
+
+.si-card.si-bike-card .si-pb-ids > em > i
+{
+    color: #94a3b8;
+    font-size: 9px;
+    font-style: normal;
+}
+
+.si-card.si-bike-card .si-pb-ids > .si-pb-code
+{
+    border-color: #c7d7f5;
+    background: #eef4ff;
+    color: #1e3a8a;
+}
+
+.si-card.si-bike-card .si-pb-tag
+{
+    padding: 2px 10px;
+    border-color: transparent;
+    background: #d1fae5;
+    color: #047857;
+    font-size: 11.5px;
+}
+
+.si-card.si-bike-card .si-pb-head > .si-warranty
+{
+    width: 28px;
+    height: 28px;
+    border-radius: 9px;
+}
+
+/* Chassis / Motor No : one strip, an icon each */
+.si-card.si-bike-card > .si-picked.si-picked-bike .si-pb-nos
+{
+    gap: 0;
+    border: 1px solid #e6edf7;
+    border-radius: 11px;
+    background: rgba(255, 255, 255, .9);
+    overflow: hidden;
+}
+
+.si-card.si-bike-card > .si-picked.si-picked-in .si-pb-nos
+{
+    border-color: #c9f0d6;
+}
+
+.si-card.si-bike-card > .si-picked.si-picked-bike .si-pb-nos > .si-pb-no
+{
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    padding: 3px 12px 3px 6px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+}
+
+.si-card.si-bike-card > .si-picked.si-picked-bike .si-pb-nos > .si-pb-no + .si-pb-no
+{
+    border-top: 1px solid #eef2f7;
+}
+
+.si-card.si-bike-card .si-pb-ic
+{
+    flex: 0 0 22px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 7px;
+    background: #eef4ff;
+    color: #2563eb;
+    font-size: 11px;
+}
+
+.si-card.si-bike-card > .si-picked.si-picked-bike .si-pb-no > span
+{
+    color: #64748b;
+    font-size: 10px;
+    letter-spacing: .06em;
+}
+
+.si-card.si-bike-card > .si-picked.si-picked-bike .si-pb-no > b
+{
+    margin-left: auto;
+    color: #0f172a;
+    font-size: clamp(14px, 1.8vh, 18px);
+    letter-spacing: .03em;
+}
+
+/* MRP : the key tile */
+.si-card.si-bike-card > .si-picked.si-picked-bike .si-pb-price
+{
+    border: 1px solid #bfdbfe;
+    border-radius: 11px;
+    background: linear-gradient(160deg, #ffffff 0%, #eff6ff 100%);
+}
+
+.si-card.si-bike-card > .si-picked.si-picked-in .si-pb-price
+{
+    border-color: #a7f3d0;
+    background: linear-gradient(160deg, #ffffff 0%, #ecfdf5 100%);
+}
+
+.si-card.si-bike-card > .si-picked.si-picked-bike .si-pb-price > span
+{
+    color: #64748b;
+    font-size: 10px;
+    letter-spacing: .08em;
+}
+
+.si-card.si-bike-card > .si-picked.si-picked-bike .si-pb-price > b
+{
+    color: #1e3a8a;
+}
+
+.si-card.si-bike-card > .si-picked.si-picked-in .si-pb-price > b
+{
+    color: #065f46;
+}
+
+/* No bike picked : a soft note */
+.si-card.si-bike-card > .si-bike-hint
+{
+    align-items: center;
+    padding: 8px 12px;
+    border: 1px dashed #d6e0ef;
+    border-radius: 12px;
+    background: linear-gradient(180deg, #fbfcfe 0%, #f4f7fc 100%);
+    color: #475569;
+}
+
+.si-card.si-bike-card > .si-bike-hint > i
+{
+    flex: 0 0 26px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    background: #eef4ff;
+    color: #2563eb;
+    font-size: 12px;
+}

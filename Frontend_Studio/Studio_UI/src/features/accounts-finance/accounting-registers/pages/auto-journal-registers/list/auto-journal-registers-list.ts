@@ -933,6 +933,57 @@ export class AutoJournalRegistersList
         return lines.reduce((t, x) => t + x[side], 0);
     }
 
+    // Groups of a journal (owner 2026-11-29) : each group (one
+    // debit : many credits, many debits : one credit) is shown as
+    // an entry of its own with a subtotal - only when the journal
+    // has more than one group.
+    groupEnds
+    (
+        lines:
+            AutoJournalLine[],
+        index:
+            number
+    ):
+        boolean
+    {
+        if (lines.every(x => x.GroupNo === lines[0].GroupNo))
+        {
+            return false;
+        }
+
+        return index === lines.length - 1 || lines[index + 1].GroupNo !== lines[index].GroupNo;
+    }
+
+    groupTotal
+    (
+        lines:
+            AutoJournalLine[],
+        index:
+            number,
+        side:
+            'Debit' | 'Credit'
+    ):
+        number
+    {
+        const group =
+            lines[index].GroupNo;
+
+        return lines.filter(x => x.GroupNo === group).reduce((t, x) => t + x[side], 0);
+    }
+
+    // 1, 2, 3 ... in the order shown
+    groupSerial
+    (
+        lines:
+            AutoJournalLine[],
+        index:
+            number
+    ):
+        number
+    {
+        return new Set(lines.slice(0, index + 1).map(x => x.GroupNo)).size;
+    }
+
     trackJournal
     (
         _index:

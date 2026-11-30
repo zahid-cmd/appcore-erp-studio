@@ -30,6 +30,69 @@ public class MembershipServicesDefaultsDto
 
 
     //===========================================================
+    // Add (2026-11-30)
+    //===========================================================
+
+    // Live cards without a live service (one service per card)
+    public List<MembershipServicesCardOptionDto> AvailableCards
+    {
+        get;
+        set;
+    } = new();
+
+
+    // The sub category a new service goes under
+    public long NextSubCategoryId
+    {
+        get;
+        set;
+    }
+
+
+    public string NextSubCategoryCode
+    {
+        get;
+        set;
+    } = string.Empty;
+
+
+    public string NextSubCategoryName
+    {
+        get;
+        set;
+    } = string.Empty;
+
+
+    public string NextServiceCode
+    {
+        get;
+        set;
+    } = string.Empty;
+
+
+    public string IncomeSubGroupCode
+    {
+        get;
+        set;
+    } = string.Empty;
+
+
+    public string IncomeSubGroupName
+    {
+        get;
+        set;
+    } = string.Empty;
+
+
+    // Why a service cannot be added yet ('' = fine)
+    public string SetupMessage
+    {
+        get;
+        set;
+    } = string.Empty;
+
+
+    //===========================================================
     // Expense sub group (display)
     //===========================================================
 
@@ -80,6 +143,13 @@ public class MembershipServicesCardOptionDto
         get;
         set;
     }
+
+
+    public string CardDesign
+    {
+        get;
+        set;
+    } = "Gold";
 
 
     public bool IsActive

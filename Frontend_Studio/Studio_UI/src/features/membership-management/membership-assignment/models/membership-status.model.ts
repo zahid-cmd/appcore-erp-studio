@@ -7,9 +7,11 @@
    (Active at once when the fee is 0); Expired automatically after
    the expiry date.
 
-   Free services : fixed windows from the start date, one service
-   per window. Missed windows can be given later only when
-   approved (until expiry + grace days, up to the maximum).
+   Free services (owner 2026-11-30, no windows) : worked out by the
+   server from the services claimed on job cards. Service 1 due on
+   the start date; each can be taken from due - Early Allowance to
+   due + Grace days, then it lapses; the next one is due Interval
+   after the day the previous one was taken. Nothing is marked here.
    Dates are "yyyy-MM-dd".
 ============================================================ */
 
@@ -26,49 +28,42 @@ export const MEMBERSHIP_STATUSES:
 ];
 
 
-export interface MembershipServiceWindow
+// One free service of a membership
+export interface MembershipFreeService
 {
-    MembershipServiceWindowId:
+    ServiceNo:
         number;
 
-    WindowNo:
-        number;
+    DueDate:
+        string;
 
+    // Due - Early Allowance
     FromDate:
         string;
 
+    // Due + Grace (then it lapses)
     ToDate:
         string;
 
-    IsCarriedOver:
-        boolean;
-
-    // Upcoming / Available / Used / Missed / Approved
+    // Taken / In Job / Available / Upcoming / Lapsed / Out of Period
     State:
         string;
+
+    // The dates move with the day an earlier service is taken
+    IsEstimate:
+        boolean;
 
     UsedDate:
         string;
 
-    UsedReference:
+    JobCardNo:
         string;
 
-    IsApproved:
-        boolean;
-
-    ApprovedDate:
+    InvoiceNo:
         string;
 
-    ApprovalReason:
-        string;
-
-    CanUse:
-        boolean;
-
-    CanUndo:
-        boolean;
-
-    CanApprove:
+    // Paid the job's paid regular service (Convert)
+    IsConverted:
         boolean;
 }
 
@@ -127,15 +122,33 @@ export interface Membership
     MissedCount:
         number;
 
-    ApprovedCount:
+    // Free services left (Available + Upcoming)
+    RemainingCount:
         number;
+
+    // The next open free service (0 : none)
+    NextServiceNo:
+        number;
+
+    NextDueDate:
+        string;
+
+    NextFromDate:
+        string;
+
+    NextToDate:
+        string;
+
+    // Available / Upcoming / In Job ('' : none)
+    NextState:
+        string;
 
     // Pending : every field can change
     IsEditable:
         boolean;
 
-    Windows:
-        MembershipServiceWindow[];
+    FreeServices:
+        MembershipFreeService[];
 
     // Motor Bike (Customer Vehicle linked later)
     CustomerVehicleId:
@@ -194,7 +207,7 @@ export interface Membership
     MissedServiceGraceDays:
         number;
 
-    MaxMissedServices:
+    EarlyAllowanceDays:
         number;
 
     // Status
@@ -209,6 +222,40 @@ export interface Membership
 
     Remarks:
         string;
+
+    // Assignment (owner 2026-11-30)
+    IsComplimentary:
+        boolean;
+
+    SalesInvoiceId:
+        number | null;
+
+    SalesInvoiceLineId:
+        number | null;
+
+    SalesInvoiceNo:
+        string;
+
+    CustomerPhone:
+        string;
+
+    PurchaseDate:
+        string;
+
+    PurchaseDateSource:
+        string;
+
+    LastServiceDate:
+        string;
+
+    LastServiceSource:
+        string;
+
+    CardDesign:
+        string;
+
+    CardRank:
+        number;
 }
 
 
@@ -241,6 +288,21 @@ export interface CreateMembership
 
     Remarks:
         string;
+
+    // Inbound / Outside (2026-11-30)
+    CustomerType:
+        string;
+
+    // Inbound : the sold chassis line
+    SalesInvoiceLineId:
+        number | null;
+
+    // Add only : typed when not from a record ('' = none)
+    PurchaseDate:
+        string | null;
+
+    LastServiceDate:
+        string | null;
 }
 
 
@@ -297,6 +359,16 @@ export interface MembershipCardOption
     ServiceChargeDiscountPercent:
         number;
 
+    // Outside customers (2026-11-30); the four above are Inbound
+    OutsideEnrollmentFee:
+        number;
+    OutsideSparePartsDiscountPercent:
+        number;
+    OutsideAccessoriesDiscountPercent:
+        number;
+    OutsideServiceChargeDiscountPercent:
+        number;
+
     FreeServiceCount:
         number;
 
@@ -309,8 +381,75 @@ export interface MembershipCardOption
     MissedServiceGraceDays:
         number;
 
-    MaxMissedServices:
+    EarlyAllowanceDays:
         number;
+
+    CardDesign:
+        string;
+
+    // Complimentary : fee 0, Inbound only
+    IsComplimentary:
+        boolean;
+}
+
+
+// Inbound : a sold bike (one per chassis line)
+export interface MembershipSoldBike
+{
+    SalesInvoiceLineId:
+        number;
+
+    SalesInvoiceId:
+        number;
+
+    InvoiceNo:
+        string;
+
+    InvoiceDate:
+        string;
+
+    CustomerId:
+        number;
+
+    CustomerCode:
+        string;
+
+    CustomerName:
+        string;
+
+    CustomerPhone:
+        string;
+
+    MotorBikeId:
+        number;
+
+    ProductCode:
+        string;
+
+    ProductName:
+        string;
+
+    ChassisNo:
+        string;
+
+    EngineNo:
+        string;
+
+    LastServiceDate:
+        string;
+
+    LastServiceInvoiceNo:
+        string;
+}
+
+
+export interface MembershipLastService
+{
+    LastServiceDate:
+        string;
+
+    InvoiceNo:
+        string;
 }
 
 
@@ -326,6 +465,9 @@ export interface MembershipCustomerOption
         string;
 
     CustomerType:
+        string;
+
+    Phone:
         string;
 }
 
@@ -360,6 +502,9 @@ export interface MembershipStatusDefaults
 
     MotorBikes:
         MembershipMotorBikeOption[];
+
+    SoldBikes:
+        MembershipSoldBike[];
 
     Statuses:
         string[];

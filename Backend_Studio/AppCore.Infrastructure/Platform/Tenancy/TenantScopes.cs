@@ -55,8 +55,10 @@ public sealed class TenantScopes
 
             // the off modules of the one company (2026-11-20) : the
             // job's code asks ModuleSwitch like a request does
-            ModuleSwitch.Set(
-                (await scope.ServiceProvider.GetRequiredService<ITenantLimits>().GetAsync(ct))?.OffModules);
+            TenantLimits? one =
+                await scope.ServiceProvider.GetRequiredService<ITenantLimits>().GetAsync(ct);
+
+            ModuleSwitch.Set(one?.OffModules, one?.ReadOnlySet, one?.BasicSet);
 
             try
             {
@@ -85,9 +87,9 @@ public sealed class TenantScopes
                 // this company's off and read-only modules, for the
                 // job's code
                 TenantLimits limits =
-                    new(tenant.MaxCompanies, tenant.MaxBranches, tenant.MaxUsers, tenant.DisabledModules, tenant.ReadOnlyModules);
+                    new(tenant.MaxCompanies, tenant.MaxBranches, tenant.MaxUsers, tenant.DisabledModules, tenant.ReadOnlyModules, tenant.BasicModules);
 
-                ModuleSwitch.Set(limits.OffModules, limits.ReadOnlySet);
+                ModuleSwitch.Set(limits.OffModules, limits.ReadOnlySet, limits.BasicSet);
 
                 await work(scope.ServiceProvider);
             }

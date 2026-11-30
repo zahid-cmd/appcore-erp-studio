@@ -76,6 +76,16 @@
                             {{ module.title }}
                         </span>
 
+                        @if (moduleBadge(module); as badge)
+                        {
+                            <span
+                                class="module-badge"
+                                [class.module-badge-ro]="badge === 'Read-only'"
+                                [title]="badge === 'Basic' ? 'Only the basic pages are in your package' : 'Read-only : seen and printed, nothing new saved'">
+                                {{ badge }}
+                            </span>
+                        }
+
                     </span>
 
                     <i
@@ -155,6 +165,11 @@
                                                         {{ submenu.title }}
                                                     </span>
 
+                                                    @if (isViewOnly(submenu.route))
+                                                    {
+                                                        <i class="fas fa-eye page-view-only" title="View and print only"></i>
+                                                    }
+
                                                 </a>
 
                                                 <button
@@ -230,4 +245,4 @@
     }
 
 
-</div>
+</div>

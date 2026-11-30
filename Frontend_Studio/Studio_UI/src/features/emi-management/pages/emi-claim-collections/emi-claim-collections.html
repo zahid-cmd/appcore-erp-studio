@@ -131,11 +131,12 @@
 
         <app-page-toolbar>
 
+            <!-- A new collection : the switch is on the left card. A
+                 saved one : how it was received, to read only -->
             <app-control-tabs
                 pageToolbarLeft
-                [tabs]="formTabs"
-                [selectedTab]="modeTab"
-                (selectedTabChange)="onFormTab($event)">
+                [tabs]="pageTabs"
+                selectedTab="collection">
             </app-control-tabs>
 
             <div
@@ -186,6 +187,29 @@
                             <span>Add Claim Sheet</span>
                         </header>
 
+                        <!-- How the claim is received (owner 2026-11-29 : a
+                             switch here, not tabs above the page) -->
+                        <div class="ecc-mode">
+                            <div class="ecc-seg">
+                                <button
+                                    type="button"
+                                    [class.is-on]="!adjusted"
+                                    (click)="onMode('Money')">
+                                    <i class="fas fa-money-bill-wave"></i>
+                                    Bank / Cash
+                                </button>
+                                <button
+                                    type="button"
+                                    [class.is-on]="adjusted"
+                                    [disabled]="!!brand && !brand.SupplierCode"
+                                    [title]="!!brand && !brand.SupplierCode ? 'The brand has no supplier (Brand Management)' : 'Taken off what the company owes the supplier'"
+                                    (click)="onMode('Adjustment')">
+                                    <i class="fas fa-right-left"></i>
+                                    Adjust with Supplier
+                                </button>
+                            </div>
+                        </div>
+
                         <div class="ecc-head">
 
                         <app-textbox
@@ -227,11 +251,13 @@
 
                             <app-textbox
                                 label="Settled"
-                                placeholder="0.00"
+                                placeholder="0"
                                 inputMode="decimal"
                                 [maxLength]="15"
                                 [value]="pickSettledText"
                                 [disabled]="!picked || isSaving"
+                                [taka]="true"
+
                                 (valueChange)="onPickSettled($event)">
                             </app-textbox>
 
@@ -253,11 +279,13 @@
 
                             <app-textbox
                                 label="Collection Amount"
-                                placeholder="0.00"
+                                placeholder="0"
                                 inputMode="decimal"
                                 [maxLength]="15"
                                 [value]="pickAmountText"
                                 [disabled]="!picked || isSaving"
+                                [taka]="true"
+
                                 (valueChange)="onPickAmount($event)">
                             </app-textbox>
 
@@ -420,10 +448,12 @@
 
                                 <app-textbox
                                     label="Amount (Tk)"
-                                    placeholder="0.00"
+                                    placeholder="0"
                                     [value]="deskAmountText"
                                     inputMode="decimal"
                                     [maxLength]="15"
+                                    [taka]="true"
+
                                     (valueChange)="onDeskAmount($event)">
                                 </app-textbox>
 

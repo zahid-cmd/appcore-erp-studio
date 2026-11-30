@@ -124,6 +124,14 @@
     color: #ffffff;
 }
 
+/* (2026-11-29) the hover of the plain button turned it white : the white text was lost */
+.ecc-btn.ecc-danger-fill:hover:not(:disabled)
+{
+    border-color: #9b1c25;
+    background: #9b1c25;
+    color: #ffffff;
+}
+
 
 /* the totals under the list */
 
@@ -1169,32 +1177,67 @@
 
 .ecc-doc
 {
-    gap: 14px;
+    gap: 18px;
 }
 
 .ecc-doc-hero
 {
+    position: relative;
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    padding: 16px 18px;
+    gap: 6px;
+    padding: 20px 22px 20px 26px;
+    border: 1px solid #dbe3f7;
     border-radius: 12px;
-    background: linear-gradient(135deg, #1e3a8a 0%, #2743a6 60%, #3554c4 100%);
-    color: #ffffff;
+    background:
+        radial-gradient(120% 140% at 100% 0%, rgba(199, 210, 254, 0.45) 0%, rgba(199, 210, 254, 0) 55%),
+        linear-gradient(135deg, #fbfcff 0%, #f3f6ff 55%, #eef2ff 100%);
+    box-shadow:
+        inset 0 1px 0 #ffffff,
+        0 8px 20px -14px rgba(30, 58, 138, 0.35);
+    color: #1e293b;
+    overflow: hidden;
+}
+
+/* a thin accent on the left edge */
+.ecc-doc-hero::before
+{
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 4px;
+    background: linear-gradient(180deg, #6366f1 0%, #3b5bdb 100%);
 }
 
 .ecc-doc-hero.ecc-doc-off
 {
-    background: linear-gradient(135deg, #64748b 0%, #7c8aa0 100%);
+    border-color: #e2e8f0;
+    background: linear-gradient(135deg, #fafbfc 0%, #f1f5f9 100%);
+    color: #64748b;
+}
+
+.ecc-doc-hero.ecc-doc-off::before
+{
+    background: #cbd5e1;
 }
 
 .ecc-doc-kind
 {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     font-size: 11.5px;
     font-weight: 700;
     letter-spacing: 1px;
     text-transform: uppercase;
-    opacity: 0.85;
+    color: #4f46e5;
+}
+
+.ecc-doc-off .ecc-doc-kind
+{
+    color: #94a3b8;
 }
 
 .ecc-doc-no
@@ -1202,69 +1245,86 @@
     font-size: 15px;
     font-weight: 700;
     letter-spacing: 0.3px;
+    color: #334155;
     overflow-wrap: anywhere;
 }
 
 .ecc-doc-amount
 {
-    margin-top: 6px;
+    margin-top: 10px;
     font-size: 26px;
     font-weight: 800;
     line-height: 1.1;
+    color: #1e3a8a;
     font-variant-numeric: tabular-nums;
 }
 
 .ecc-doc-off .ecc-doc-amount
 {
+    color: #94a3b8;
     text-decoration: line-through;
 }
 
 .ecc-doc-sub
 {
+    margin-top: 2px;
     font-size: 12px;
-    opacity: 0.85;
+    color: #64748b;
 }
 
 .ecc-doc-facts
 {
     display: flex;
     flex-direction: column;
+    gap: 8px;
 }
 
+/* each fact : the label on top, the value under it, on a soft tile */
 .ecc-doc-facts > div
 {
     display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 14px;
-    padding: 9px 2px;
-    border-bottom: 1px dashed #e2e8f0;
-}
-
-.ecc-doc-facts > div:last-child
-{
-    border-bottom: 0;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 5px;
+    padding: 11px 14px;
+    border: 1px solid #eef2f7;
+    border-radius: 10px;
+    background: #fafbfd;
 }
 
 .ecc-doc-facts span
 {
-    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
     color: #64748b;
-    font-size: 12.5px;
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
 }
 
 .ecc-doc-facts span i
 {
-    width: 18px;
-    color: #1e3a8a;
-    font-size: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    background: #eef2ff;
+    color: #4f46e5;
+    font-size: 11px;
 }
 
 .ecc-doc-facts b
 {
+    padding-left: 30px;
     color: #0f172a;
-    font-size: 13px;
-    text-align: right;
+    font-size: 13.5px;
+    font-weight: 600;
+    line-height: 1.4;
+    text-align: left;
     overflow-wrap: anywhere;
 }
 
@@ -1306,4 +1366,112 @@
 .ecc-table b.ecc-ok
 {
     color: #047857;
+}
+
+
+/* The switch on the left card of a new collection : how the claim
+   is received (2026-11-29; no label - the two buttons say it) */
+
+.ecc-mode
+{
+    margin-bottom: 12px;
+}
+
+.ecc-seg
+{
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    padding: 4px;
+    border: 1px solid #dbe4f3;
+    border-radius: 999px;
+    background: linear-gradient(180deg, #f6f9fe 0%, #edf2fb 100%);
+    box-shadow: inset 0 1px 2px rgba(30, 58, 138, .06);
+}
+
+.ecc-seg button
+{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    height: 34px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: #5b6b86;
+    font-size: 12.5px;
+    font-weight: 600;
+    letter-spacing: .1px;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background .18s ease, color .18s ease, box-shadow .18s ease, transform .12s ease;
+}
+
+.ecc-seg button i
+{
+    font-size: 12px;
+    opacity: .85;
+}
+
+.ecc-seg button:hover:not(:disabled):not(.is-on)
+{
+    background: #ffffff;
+    color: #1e3a8a;
+    box-shadow: 0 1px 3px rgba(30, 58, 138, .12);
+}
+
+.ecc-seg button.is-on
+{
+    background: linear-gradient(135deg, #2f55c4 0%, #1e3a8a 100%);
+    color: #ffffff;
+    box-shadow: 0 4px 10px rgba(30, 58, 138, .28);
+}
+
+.ecc-seg button:active:not(:disabled)
+{
+    transform: scale(.98);
+}
+
+.ecc-seg button:disabled
+{
+    opacity: .45;
+    cursor: default;
+}
+
+/* The Add button of the left card */
+
+.ecc-sheet .ecc-add
+{
+    height: 42px;
+    border: 0;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #2f55c4 0%, #1e3a8a 100%);
+    color: #ffffff;
+    font-size: 13.5px;
+    font-weight: 700;
+    letter-spacing: .3px;
+    box-shadow: 0 6px 14px rgba(30, 58, 138, .26);
+    transition: box-shadow .18s ease, transform .12s ease, filter .18s ease;
+}
+
+.ecc-sheet .ecc-add:hover:not(:disabled)
+{
+    filter: brightness(1.07);
+    box-shadow: 0 8px 18px rgba(30, 58, 138, .34);
+    transform: translateY(-1px);
+}
+
+.ecc-sheet .ecc-add:active:not(:disabled)
+{
+    transform: translateY(0);
+    box-shadow: 0 3px 8px rgba(30, 58, 138, .26);
+}
+
+.ecc-sheet .ecc-add:disabled
+{
+    background: #c9d3ea;
+    box-shadow: none;
+    cursor: default;
 }

@@ -23,6 +23,9 @@ public static class UsedBikePurchaseStatuses
     public const string Draft = "Draft";
 
     public const string Posted = "Posted";
+
+    // A posted purchase cancelled (owner 2026-11-28)
+    public const string Cancelled = "Cancelled";
 }
 
 public static class UsedBikePurchaseHistory
@@ -104,11 +107,16 @@ public class UsedBikePurchaseRowDto
 
     public string Narration { get; set; } = string.Empty;
 
-    // Draft / Posted
+    // Draft / Posted / Cancelled
     public string Status { get; set; } = string.Empty;
 
     // yyyy-MM-dd, '' = not posted
     public string PostedDate { get; set; } = string.Empty;
+
+    // Cancelled : why, and when (yyyy-MM-dd)
+    public string CancelReason { get; set; } = string.Empty;
+
+    public string CancelledDate { get; set; } = string.Empty;
 
     // Exchange : the LAST Sales Invoice - MB it was used on ('' =
     // not used), the total used so far, the last invoice date
@@ -200,6 +208,12 @@ public class UsedBikePurchasesPageDto
     public string BlockMessage { get; set; } = string.Empty;
 }
 
+// Cancel of a posted purchase
+public class CancelUsedBikePurchaseDto
+{
+    public string Reason { get; set; } = string.Empty;
+}
+
 public class SaveUsedBikePurchaseDto
 {
     // yyyy-MM-dd
@@ -229,6 +243,10 @@ public interface IUsedBikePurchasesRepository
 
     // Draft -> Posted : the journal, the bikes into the stock
     Task PostAsync(long usedBikePurchaseId, long userId, string userName);
+
+    // Posted -> Cancelled : the journal reversed, the bikes out of
+    // the Used Bikes stock
+    Task CancelAsync(long usedBikePurchaseId, string? reason, long userId, string userName);
 
     // Exchange : the posted purchases of a customer (every branch)
     // with something left to use (invoiceNo : the invoice being

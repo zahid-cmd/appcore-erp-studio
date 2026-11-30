@@ -104,6 +104,7 @@
                     <!-- Items at / below their Re-order Level -->
                     <label
                         class="ps-check ps-check-reorder"
+                        [style.display]="options.qtyOnly ? 'none' : null"
                         title="Only items at or below their Re-order Level (red first)">
                         <input
                             type="checkbox"
@@ -157,7 +158,8 @@
                                 [attr.aria-label]="(isPicked(item.code) ? 'Picked : ' : 'Pick ') + item.name"
                                 [class.ps-card-picked]="isPicked(item.code)"
                                 [class.ps-card-full]="isBlocked(item)"
-                                [attr.title]="isBlocked(item) ? maxLinesTip : null"
+                                [class.ps-card-off]="!!item.blockedText"
+                                [attr.title]="item.blockedText ? item.blockedText + ' : cannot be added' : isBlocked(item) ? maxLinesTip : null"
                                 (click)="pick(item)"
                                 (keydown.enter)="pick(item)">
 
@@ -242,7 +244,7 @@
                                     }
 
                                     <!-- Last price from this supplier (not in sales) -->
-                                    @if (!options.salesMode)
+                                    @if (!options.salesMode && !options.qtyOnly)
                                     {
                                         <div
                                             class="ps-card-last"
@@ -255,7 +257,14 @@
 
                                     <div class="ps-card-foot">
 
-                                        @if (item.mrpText)
+                                        @if (item.blockedText)
+                                        {
+                                            <span class="ps-card-off-mark">
+                                                <i class="fas fa-ban"></i>
+                                                {{ item.blockedText }}
+                                            </span>
+                                        }
+                                        @else if (item.mrpText)
                                         {
                                             <span class="ps-card-mrp">
                                                 <small>MRP</small>
@@ -267,7 +276,7 @@
                                             type="button"
                                             class="ps-add"
                                             [class.ps-add-on]="isPicked(item.code)"
-                                            [disabled]="isPicked(item.code) || isBlocked(item)"
+                                            [disabled]="isPicked(item.code) || isBlocked(item) || !!item.blockedText"
                                             [attr.aria-label]="'Pick ' + item.name"
                                             (click)="pick(item); $event.stopPropagation()">
                                             <i [class]="isPicked(item.code) ? 'fas fa-check' : (item.inOrderQty > 0 ? 'fas fa-pen' : 'fas fa-plus')"></i>
@@ -317,7 +326,7 @@
                         {
                             <div class="ps-tray-empty">
                                 <i class="fas fa-hand-pointer"></i>
-                                Press Add on a card. Its quantity and price come here.
+                                Press Add on a card. Its quantity{{ options.qtyOnly ? '' : ' and price' }} come{{ options.qtyOnly ? 's' : '' }} here.
                             </div>
                         }
 
@@ -345,7 +354,10 @@
 
                                     </div>
 
-                                    <b class="ps-row-total">{{ rowTotal(row) }}</b>
+                                    @if (!options.qtyOnly)
+                                    {
+                                        <b class="ps-row-total">{{ rowTotal(row) }}</b>
+                                    }
 
                                     <button
                                         type="button"
@@ -392,10 +404,10 @@
                                     {
                                         <label class="ps-field">
                                             <span>MRP</span>
-                                            <input
+                                            <input data-taka
                                                 type="text"
                                                 inputmode="decimal"
-                                                placeholder="0.00"
+                                                placeholder="0"
                                                 aria-label="MRP"
                                                 [value]="row.mrpText"
                                                 (input)="onField(row, 'mrp', $event)"
@@ -418,12 +430,12 @@
                                         </label>
                                     }
 
-                                    <label class="ps-field ps-field-price" [class.ps-field-ro]="options.showMargin || options.salesMode">
+                                    <label class="ps-field ps-field-price" [style.display]="options.qtyOnly ? 'none' : null" [class.ps-field-ro]="options.showMargin || options.salesMode">
                                         <span>{{ options.priceWord === 'Unit Price' ? 'Price' : options.priceWord }}</span>
-                                        <input
+                                        <input data-taka
                                             type="text"
                                             inputmode="decimal"
-                                            placeholder="0.00"
+                                            placeholder="0"
                                             [attr.aria-label]="options.priceWord"
                                             [readonly]="options.showMargin || options.salesMode"
                                             [attr.tabindex]="options.showMargin || options.salesMode ? -1 : null"
@@ -434,6 +446,41 @@
                                     </label>
 
                                 </div>
+
+                                <!-- Line 3 : the place (Product Receiving) -->
+                                @if (place)
+                                {
+                                    <div class="ps-row-place">
+
+                                        <app-search-dropdown
+                                            class="ps-place-rack"
+                                            placeholder="Rack"
+                                            badgeField="count"
+                                            [items]="rackItems(row)"
+                                            [value]="row.rackId || null"
+                                            [required]="place.required()"
+                                            (valueChange)="onRack(row, $event)">
+                                        </app-search-dropdown>
+
+                                        <app-search-dropdown
+                                            placeholder="Shelf"
+                                            badgeField="count"
+                                            [items]="shelfItems(row)"
+                                            [value]="row.shelf || null"
+                                            [disabled]="!row.rackId"
+                                            (valueChange)="onShelfNo(row, $event)">
+                                        </app-search-dropdown>
+
+                                        <app-search-dropdown
+                                            placeholder="Bin"
+                                            [items]="binItems(row)"
+                                            [value]="row.bin || null"
+                                            [disabled]="!row.shelf"
+                                            (valueChange)="onBin(row, $event)">
+                                        </app-search-dropdown>
+
+                                    </div>
+                                }
 
                             </div>
                         }
@@ -467,10 +514,13 @@
                     </span>
 
                     <!-- The total : big, on its own -->
-                    <span class="ps-foot-total">
-                        <span class="ps-foot-total-label">Total</span>
-                        <b>Tk {{ totalAmount }}</b>
-                    </span>
+                    @if (!options.qtyOnly)
+                    {
+                        <span class="ps-foot-total">
+                            <span class="ps-foot-total-label">Total</span>
+                            <b>Tk {{ totalAmount }}</b>
+                        </span>
+                    }
 
                     @if (error)
                     {

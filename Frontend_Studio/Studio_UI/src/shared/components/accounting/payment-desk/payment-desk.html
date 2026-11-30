@@ -25,6 +25,31 @@
 
             <span class="pd-count">{{ detailIndexes.length }}</span>
 
+            <!-- The customer pays a charge on top (EMI / POS / MFS) :
+                 the figures to check. Blinks until looked at -->
+            @if (deskBell)
+            {
+                <button
+
+                    type="button"
+
+                    class="pd-bell"
+
+                    [class.pd-bell-blink]="deskBellBlink"
+
+                    title="The customer pays a charge on top : check the figures before you verify"
+
+                    aria-label="Charge figures"
+
+                    (click)="openEmiPreview()">
+
+                    <i class="fas fa-bell"></i>
+
+                    <span>{{ deskBellText }}</span>
+
+                </button>
+            }
+
         </div>
 
         <!-- The card is as tall as the right section; the rows
@@ -476,9 +501,11 @@
 
                             label="Interest Amount"
 
-                            placeholder="0.00"
+                            placeholder="0"
 
                             inputMode="decimal"
+
+                            [taka]="true"
 
                             [value]="interestAmountText"
 
@@ -494,6 +521,8 @@
                                 label="Scheme Interest"
                                 [placeholder]="schemeHint(row)"
                                 inputMode="decimal"
+
+                                [taka]="true"
                                 [value]="schemeInterestText"
                                 (valueChange)="onSchemeInterestText($event)"
                                 [disabled]="readonly || !schemeLonger(row)">
@@ -507,6 +536,8 @@
                             placeholder="0.00 = company bears"
 
                             inputMode="decimal"
+
+                            [taka]="true"
 
                             [value]="customerInterestText"
 
@@ -544,9 +575,11 @@
 
                             label="Charge Amount"
 
-                            placeholder="0.00"
+                            placeholder="0"
 
                             inputMode="decimal"
+
+                            [taka]="true"
 
                             [value]="chargeAmountText"
 
@@ -565,6 +598,8 @@
                                 placeholder="0.00 = company bears"
 
                                 inputMode="decimal"
+
+                                [taka]="true"
 
                                 [value]="customerChargeText"
 
@@ -624,7 +659,7 @@
                                     <span class="pd-emi-fig pd-emi-fig-net" [class.pd-emi-fig-net-zero]="emiNetCost(row) === 0"><small>Company's net cost</small><b>{{ money(emiNetCost(row)) }}</b></span>
                                 }
 
-                                <button type="button" class="pd-emi-view" title="View these figures bigger" (click)="openEmiPreview()">
+                                <button type="button" class="pd-emi-view" title="View these figures bigger" (click)="openEmiPreview(row)">
 
                                     <i class="fas fa-magnifying-glass-plus"></i>
 
@@ -642,6 +677,41 @@
 
                     </div>
 
+                }
+
+                <!-- POS / MFS : the customer pays the charge on top -->
+
+                @if ((row.Mode === 'POS' || row.Mode === 'MFS') && hasOnTop(row))
+                {
+                    @let fig = chargeFigures(row);
+
+                    <div class="pd-emi-note">
+
+                        <div class="pd-emi-figs">
+
+                            <span class="pd-emi-fig"><small>On the invoice</small><b>{{ money(fig.amount) }}</b></span>
+
+                            <span class="pd-emi-fig"><small>Customer on top</small><b>{{ money(fig.onTop) }}</b></span>
+
+                            <span class="pd-emi-fig"><small>{{ row.Mode === 'POS' ? 'Card swiped' : 'Customer sends' }}</small><b>{{ money(fig.swiped) }}</b></span>
+
+                            <span class="pd-emi-fig"><small>{{ row.Mode === 'POS' ? 'Bank keeps' : 'MFS keeps' }}</small><b>{{ money(fig.keeps) }}</b></span>
+
+                            <span class="pd-emi-fig pd-emi-fig-bank"><small>{{ row.Mode === 'POS' ? 'Bank sends' : 'Comes to us' }}</small><b>{{ money(fig.sends) }}</b></span>
+
+                            <span class="pd-emi-fig pd-emi-fig-company"><small>Company bears</small><b>{{ money(fig.company) }}</b></span>
+
+                            <button type="button" class="pd-emi-view" title="View these figures bigger" (click)="openEmiPreview(row)">
+
+                                <i class="fas fa-magnifying-glass-plus"></i>
+
+                                View
+
+                            </button>
+
+                        </div>
+
+                    </div>
                 }
 
                 <!-- ============== VERIFY ==============
@@ -735,64 +805,25 @@
 
 </div>
 
-    <!-- EMI : the bigger preview (the View button, or the bell of the
-         page's Payment Desk header) -->
+    <!-- The bigger preview (the View button, the desk's bell, or
+         the bell of the page's Payment Desk header) : EMI, POS or
+         MFS (shared : app-charge-preview) -->
 
-                    @if (emiPreviewOpen && emiRow)
-                    {
-                        @let row = emiRow;
+    @if (emiPreviewOpen && previewRow)
+    {
+        <app-charge-preview
 
-                        @let emi = emiFigures(row);
+            [rows]="onTopRows"
 
-                        <div class="pd-emi-backdrop" (click)="closeEmiPreview()">
+            [row]="previewRow"
 
-                            <div class="pd-emi-preview" role="dialog" aria-label="EMI figures" (click)="$event.stopPropagation()">
+            [emiClaim]="emiClaim"
 
-                                <div class="pd-emi-preview-head">
+            [emiNote]="emiNote"
 
-                                    <span class="pd-emi-preview-title"><i class="fas fa-credit-card"></i><span>EMI : check before you verify<small>Match these figures with the card slip</small></span></span>
+            (closed)="closeEmiPreview()">
 
-                                    <button type="button" class="pd-emi-preview-close" title="Close" (click)="closeEmiPreview()"><i class="fas fa-xmark"></i></button>
-
-                                </div>
-
-                                <div class="pd-emi-preview-sub">{{ row.LedgerName }}{{ row.CardName ? ' · ' + row.CardName : '' }}{{ row.TenureMonths ? ' · ' + row.TenureMonths + ' months' : '' }}</div>
-
-                                <div class="pd-emi-lines">
-
-                                    <div class="pd-emi-line"><span>EMI amount (on the invoice)</span><b>{{ money(emi.amount) }}</b></div>
-
-                                    <div class="pd-emi-line"><span>Customer pays on top<small>card charge {{ money(emi.customerCharge) }} + interest {{ money(emi.customerInterest) }}</small></span><b>+ {{ money(emi.onTop) }}</b></div>
-
-                                    <div class="pd-emi-line pd-emi-line-total"><span class="pd-emi-swipe"><i class="fas fa-credit-card"></i><span>Swipe on the card<small>the amount to take on the POS machine</small></span></span><b>{{ money(emi.swiped) }}</b></div>
-
-                                    <div class="pd-emi-line"><span>Bank keeps<small>card charge {{ money(emi.charge) }} + interest {{ money(emi.interest) }}</small></span><b>- {{ money(emi.keeps) }}</b></div>
-
-                                    <div class="pd-emi-line pd-emi-line-bank"><span>Bank sends to us</span><b>{{ money(emi.sends) }}</b></div>
-
-                                    <div class="pd-emi-line pd-emi-line-company"><span>Company bears<small>card charge {{ money(emi.companyCharge) }} + interest {{ money(emi.companyInterest) }}</small></span><b>{{ money(emi.company) }}</b></div>
-                                    @if (emiClaim !== null)
-                                    {
-                                        <div class="pd-emi-line pd-emi-line-claim"><span>Supplier pays back<small>the claim of the reimbursement scheme</small></span><b>- {{ money(emiClaim) }}</b></div>
-                                        <div class="pd-emi-line pd-emi-line-net" [class.pd-emi-line-net-zero]="emiNetCost(row) === 0"><span><span class="pd-emi-net-title"><i class="fas fa-triangle-exclamation"></i> Company's net cost</span><small>{{ emiNetCost(row) === 0 ? 'nothing is left on the company' : 'not paid by the customer, not claimed : the company loses this' }}</small></span><b>{{ money(emiNetCost(row)) }}</b></div>
-                                    }
-
-                                </div>
-
-                                @if (emiNote)
-                                {
-                                    <div class="pd-emi-preview-scheme"><i class="fas fa-hand-holding-dollar"></i> {{ emiNote }}</div>
-                                }
-
-                                <div class="pd-emi-preview-foot">
-
-                                    <button type="button" class="pd-emi-preview-ok" (click)="closeEmiPreview()">Okay</button>
-
-                                </div>
-
-                            </div>
-
-                        </div>
-                    }
+        </app-charge-preview>
+    }
 
 </div>

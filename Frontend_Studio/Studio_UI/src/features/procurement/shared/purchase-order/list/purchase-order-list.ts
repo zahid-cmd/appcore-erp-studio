@@ -239,6 +239,10 @@ type PurchaseOrderRow =
         // "DP" / "MRP"
         InvoiceText:
             string;
+
+        // the narration on one line (under the expected date)
+        NarrationText:
+            string;
     };
 
 //===============================================================
@@ -587,35 +591,33 @@ implements OnInit, OnDestroy
             width:'56px',
             align:'center'
         },
+        // the date on top, the PO number under it
         {
-            header:'PO No',
-            field:'OrderNo',
+            header:'Date / PO No',
+            field:'OrderDateText',
+            subField:'OrderNo',
             width:'170px',
             align:'left'
         },
         {
-            header:'Date',
-            field:'OrderDateText',
-            width:'120px',
-            align:'center'
-        },
-        {
             header:'Supplier',
             field:'SupplierName',
-            width:'240px',
+            width:'420px',
             align:'left'
         },
         // How the supplier bills : DP / MRP invoice (MB : always DP)
         {
             header:'Invoice',
             field:'InvoiceText',
-            width:'160px',
-            align:'left'
+            width:'80px',
+            align:'center'
         },
         {
             header:'Expected',
             field:'ExpectedDateText',
-            width:'120px',
+            // the narration as a small second line under the date
+            subField:'NarrationText',
+            width:'180px',
             align:'center'
         },
         {
@@ -1080,7 +1082,12 @@ implements OnInit, OnDestroy
                     ),
 
                 InvoiceText:
-                    item.InvoicePriceBasis === 'MRP' ? 'MRP' : 'DP'
+                    item.InvoicePriceBasis === 'MRP' ? 'MRP' : 'DP',
+
+                NarrationText:
+                    String(item.Narration || '')
+                        .replace(/\s+/g, ' ')
+                        .trim()
             });
     }
 

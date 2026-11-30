@@ -6,11 +6,11 @@
    here : fees post to the card's Fee Ledger, discounts to its
    Discount Ledger.
 
-   Free services use FIXED windows of Service Interval (Days /
-   Months) from the membership start. A missed window can be given
-   later only with approval, up to MaxMissedServices per period and
-   until MissedServiceGraceDays after expiry; the other windows
-   never move.
+   Free services (owner 2026-11-30, no windows) : service 1 due on
+   the membership start; each can be taken from due - Early
+   Allowance to due + Grace days (MissedServiceGraceDays), then it
+   lapses; the next one is due Service Interval after the day the
+   previous one was taken (or after its due date when it lapsed).
 ============================================================ */
 
 export const INTERVAL_UNITS:
@@ -47,6 +47,10 @@ export interface MembershipPolicy
     CardRank:
         number;
 
+    // The card's look, for its picture
+    CardDesign?:
+        string;
+
     CardIsActive:
         boolean;
 
@@ -71,6 +75,18 @@ export interface MembershipPolicy
     ServiceChargeDiscountPercent:
         number;
 
+    // Outside customers (2026-11-30); the five above are Inbound
+    OutsideEnrollmentFee:
+        number;
+    OutsideRenewalFee:
+        number;
+    OutsideSparePartsDiscountPercent:
+        number;
+    OutsideAccessoriesDiscountPercent:
+        number;
+    OutsideServiceChargeDiscountPercent:
+        number;
+
     // Free Services
     FreeServiceCount:
         number;
@@ -85,7 +101,7 @@ export interface MembershipPolicy
     MissedServiceGraceDays:
         number;
 
-    MaxMissedServices:
+    EarlyAllowanceDays:
         number;
 
     Remarks:
@@ -123,6 +139,18 @@ export interface CreateMembershipPolicy
     ServiceChargeDiscountPercent:
         number;
 
+    // Outside customers (2026-11-30); the five above are Inbound
+    OutsideEnrollmentFee:
+        number;
+    OutsideRenewalFee:
+        number;
+    OutsideSparePartsDiscountPercent:
+        number;
+    OutsideAccessoriesDiscountPercent:
+        number;
+    OutsideServiceChargeDiscountPercent:
+        number;
+
     FreeServiceCount:
         number;
 
@@ -135,7 +163,7 @@ export interface CreateMembershipPolicy
     MissedServiceGraceDays:
         number;
 
-    MaxMissedServices:
+    EarlyAllowanceDays:
         number;
 
     Remarks:
@@ -171,6 +199,10 @@ export interface MembershipPolicyCardOption
 
     CardRank:
         number;
+
+    // The card's look, for its picture
+    CardDesign?:
+        string;
 
     IsActive:
         boolean;

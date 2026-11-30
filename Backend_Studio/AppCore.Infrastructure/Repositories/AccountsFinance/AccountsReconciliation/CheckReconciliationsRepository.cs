@@ -1179,10 +1179,10 @@ public class CheckReconciliationsRepository : ICheckReconciliationsRepository
 
         foreach (CheckClearItemDto item in items)
         {
-            if (item.Charge < 0 || !IsMoney(item.Charge))
+            if (item.Charge < 0 || !Taka.IsWhole(item.Charge))
             {
                 throw new InvalidOperationException(
-                    "A bank charge must be 0 or more with at most 2 decimals.");
+                    "A bank charge must be 0 or more, in whole taka (no paisa).");
             }
         }
 
@@ -1386,11 +1386,12 @@ public class CheckReconciliationsRepository : ICheckReconciliationsRepository
     }
 
     //===========================================================
-    // Clearing lines (one group per check)
+    // Clearing lines (one group per check, owner's format
+    // 2026-11-29 : the charge is a group of its own)
     //
     // Received : Dr bank (check)     / Cr customer line(s)
     // Issued   : Dr supplier line(s) / Cr bank (check)
-    // Charge   : Dr Bank Charges     / Cr bank (same group)
+    // Charge   : Dr Bank Charges     / Cr bank (next group)
     //===========================================================
 
     private static List<CheckReconciliationVoucherLines> BuildClearingLines
@@ -1455,6 +1456,9 @@ public class CheckReconciliationsRepository : ICheckReconciliationsRepository
 
             if (charge > 0)
             {
+                // the charge pair : a group of its own (one : one)
+                group++;
+
                 lines.Add(
                     Line(group, source.CheckNo, chargesLedger!.LedgerCode, chargesLedger.LedgerName,
                         chargesLedger.SubGroupName, string.Empty, string.Empty, charge, 0,
@@ -1746,10 +1750,10 @@ public class CheckReconciliationsRepository : ICheckReconciliationsRepository
                     "A reason is required for every dishonoured check.");
             }
 
-            if (item.Fee < 0 || !IsMoney(item.Fee) || item.Recovery < 0 || !IsMoney(item.Recovery))
+            if (item.Fee < 0 || !Taka.IsWhole(item.Fee) || item.Recovery < 0 || !Taka.IsWhole(item.Recovery))
             {
                 throw new InvalidOperationException(
-                    "Bank fee and recovery must be 0 or more with at most 2 decimals.");
+                    "Bank fee and recovery must be 0 or more, in whole taka (no paisa).");
             }
         }
 

@@ -2954,6 +2954,9 @@ implements OnInit, OnDestroy
             changed
         )
         {
+            // The orders dated after the new date are not offered
+            this.buildOrderItems();
+
             // New month / year → new number preview and period
             this.loadDefaults(true);
 
@@ -3393,8 +3396,25 @@ implements OnInit, OnDestroy
     private buildOrderItems():
         void
     {
+        // An order dated after the Purchase Date cannot be billed
+        // (the save refuses it) : it is not offered. The order
+        // already picked stays, so the form shows what is saved.
+        const day =
+            this.orderDateValue
+                ? toIsoDate(this.orderDateValue)
+                : '';
+
         this.orderItems =
-            this.openOrders.map
+            this.openOrders
+                .filter
+                (
+                    x =>
+                        !day
+                        || !x.OrderDate
+                        || x.OrderDate <= day
+                        || x.PurchaseOrderId === this.orderId
+                )
+                .map
             (
                 x =>
                 ({

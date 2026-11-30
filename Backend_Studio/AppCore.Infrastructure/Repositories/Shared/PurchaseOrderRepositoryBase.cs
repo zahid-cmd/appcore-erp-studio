@@ -1592,10 +1592,10 @@ public abstract class PurchaseOrderRepositoryBase<THeader, TLine>
                 ? 0m
                 : dto.AdditionalDiscountValue;
 
-        if (input.AdditionalDiscountValue < 0 || !IsMoney(input.AdditionalDiscountValue) || input.AdditionalDiscountValue > MaxMoney)
+        if (input.AdditionalDiscountValue < 0 || !(input.AdditionalDiscountType == DiscountAmount ? Taka.IsWhole(input.AdditionalDiscountValue) : IsMoney(input.AdditionalDiscountValue)) || input.AdditionalDiscountValue > MaxMoney)
         {
             throw new InvalidOperationException(
-                "Additional Discount must be 0 or more with at most 2 decimals.");
+                "Additional Discount must be 0 or more (Tk : whole taka, no paisa; % : at most 2 decimals).");
         }
 
         if (input.AdditionalDiscountType == DiscountPercent && input.AdditionalDiscountValue >= 100)
@@ -1908,10 +1908,10 @@ public abstract class PurchaseOrderRepositoryBase<THeader, TLine>
             decimal mrp =
                 row.Mrp;
 
-            if (mrp < 0 || !IsMoney(mrp) || mrp > MaxMoney)
+            if (mrp < 0 || !Taka.IsWhole(mrp) || mrp > MaxMoney)
             {
                 throw new InvalidOperationException(
-                    $"{label} : MRP must be 0 or more with at most 2 decimals.");
+                    $"{label} : MRP must be 0 or more, in whole taka (no paisa).");
             }
 
             if (input.InvoicePriceBasis == BasisMrp && !(mrp > 0))
@@ -1933,10 +1933,10 @@ public abstract class PurchaseOrderRepositoryBase<THeader, TLine>
 
             if (row.IsTotalTyped)
             {
-                if (!(row.DpAmount > 0) || !IsMoney(row.DpAmount) || row.DpAmount > MaxMoney)
+                if (!(row.DpAmount > 0) || !Taka.IsWhole(row.DpAmount) || row.DpAmount > MaxMoney)
                 {
                     throw new InvalidOperationException(
-                        $"{label} : line total must be more than 0 with at most 2 decimals.");
+                        $"{label} : line total must be more than 0, in whole taka (no paisa).");
                 }
 
                 dpAmount =
@@ -2051,7 +2051,7 @@ public abstract class PurchaseOrderRepositoryBase<THeader, TLine>
         decimal discount =
             input.AdditionalDiscountType switch
             {
-                DiscountPercent => Money(totalDp * input.AdditionalDiscountValue / 100m),
+                DiscountPercent => Whole(totalDp * input.AdditionalDiscountValue / 100m),
                 DiscountAmount => input.AdditionalDiscountValue,
                 _ => 0m
             };
@@ -2076,7 +2076,7 @@ public abstract class PurchaseOrderRepositoryBase<THeader, TLine>
                 i == input.Lines.Count - 1
                     ? discount - given
                     : totalDp > 0
-                        ? Money(discount * line.DpAmount / totalDp)
+                        ? Whole(discount * line.DpAmount / totalDp)
                         : 0m;
 
             given += share;

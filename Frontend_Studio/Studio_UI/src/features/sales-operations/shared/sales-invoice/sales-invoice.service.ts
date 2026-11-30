@@ -48,6 +48,7 @@ import
 {
     SalesInvoice,
     SalesInvoiceBikeUnit,
+    SalesInvoiceBikeGift,
     SalesInvoiceWarranty,
     SalesInvoiceLine,
     SalesInvoiceAllocation,
@@ -361,6 +362,7 @@ export abstract class SalesInvoiceService
             ColorName:this.text(item, 'ColorName'),
             ManufactureYear:this.num(item, 'ManufactureYear') || null,
             CkdStatus:this.text(item, 'CkdStatus'),
+            GiftHold:this.text(item, 'GiftHold'),
             DeliveryStatus:this.text(item, 'DeliveryStatus'),
             DeliveredDate:this.text(item, 'DeliveredDate'),
             IsRegistered:this.bool(item, 'IsRegistered', false)
@@ -579,16 +581,22 @@ export abstract class SalesInvoiceService
             CustomerPhone:this.text(item, 'CustomerPhone'),
             CustomerTag:this.text(item, 'CustomerTag'),
             SaleType:this.text(item, 'SaleType'),
+            // the list's sale type tag (Cash / Credit / CC EMI / IH EMI)
+            PaymentTerm:this.text(item, 'PaymentTerm'),
+            EmiType:this.text(item, 'EmiType'),
             LineCount:this.num(item, 'LineCount'),
             InvoiceTotal:this.num(item, 'InvoiceTotal'),
             PaidAmount:this.num(item, 'PaidAmount'),
             DueAmount:this.num(item, 'DueAmount'),
             ReturnAdjusted:this.num(item, 'ReturnAdjusted'),
+            BookingAdvance:this.num(item, 'BookingAdvance'),
+            ExchangeAmount:this.num(item, 'ExchangeAmount'),
             ReturnState:this.text(item, 'ReturnState'),
             Status:this.text(item, 'Status') || 'Draft',
             RegistrationCollection:this.text(item, 'RegistrationCollection'),
             RegistrationDue:this.num(item, 'RegistrationDue'),
             RegistrationNote:this.text(item, 'RegistrationNote'),
+            ProductText:this.text(item, 'ProductText'),
             CreatedDate:this.text(item, 'CreatedDate')
         };
     }
@@ -612,6 +620,7 @@ export abstract class SalesInvoiceService
             MaxPriceEditPercent:this.optionalNum(item, 'MaxPriceEditPercent'),
             AllowDiscount:this.bool(item, 'AllowDiscount', false),
             MaxDiscountPercent:this.optionalNum(item, 'MaxDiscountPercent'),
+            MaxDiscountTk:this.optionalNum(item, 'MaxDiscountTk'),
             BlockSaleBelowCost:this.bool(item, 'BlockSaleBelowCost', true),
             AllowSaleWithoutStock:this.bool(item, 'AllowSaleWithoutStock', false),
             BackDatedSales:this.bool(item, 'BackDatedSales', false),
@@ -711,6 +720,7 @@ export abstract class SalesInvoiceService
             // Top level first; the switch block as a fallback
             MaxPriceEditPercent:this.optionalNum(item, 'MaxPriceEditPercent') ?? switches.MaxPriceEditPercent,
             MaxDiscountPercent:this.optionalNum(item, 'MaxDiscountPercent') ?? switches.MaxDiscountPercent,
+            MaxDiscountTk:this.optionalNum(item, 'MaxDiscountTk') ?? switches.MaxDiscountTk,
             RegistrationOptions:
                 this.list(item, 'RegistrationOptions').map
                 (
@@ -786,6 +796,8 @@ export abstract class SalesInvoiceService
             OnHand:this.num(item, 'OnHand'),
             Mrp:this.num(item, 'Mrp'),
             LatestMrp:this.num(item, 'LatestMrp'),
+            UnpricedOnHand:this.num(item, 'UnpricedOnHand'),
+            GiftOnly:this.bool(item, 'GiftOnly'),
             HasMixedMrp:this.bool(item, 'HasMixedMrp'),
             MrpCount:this.num(item, 'MrpCount'),
             ScannedBatchId:this.optionalId(item, 'ScannedBatchId'),
@@ -1096,6 +1108,58 @@ export abstract class SalesInvoiceService
                                         })
                                     )
                             })
+                )
+            );
+    }
+
+    // MB : the free accessories that go with the bikes on the
+    // invoice (schemes valid on the date) + the branch's stock
+    getBikeGifts
+    (
+        warehouseId:
+            number,
+        productIds:
+            number[],
+        date:
+            string,
+        invoiceId:
+            number
+    ):
+        Observable<SalesInvoiceBikeGift[]>
+    {
+        return this.http
+            .get<any[]>(
+                `${this.apiUrl}/bike-gifts`,
+                {
+                    params:
+                    {
+                        warehouseId:String(warehouseId),
+                        productIds:productIds.join(','),
+                        date:date || '',
+                        invoiceId:String(invoiceId || 0)
+                    }
+                }
+            )
+            .pipe(
+                map
+                (
+                    response =>
+                        (Array.isArray(response) ? response : []).map
+                        (
+                            x =>
+                            ({
+                                ProductId:this.num(x, 'ProductId'),
+                                SalesInvoiceLineId:this.num(x, 'SalesInvoiceLineId'),
+                                SchemeCode:this.text(x, 'SchemeCode'),
+                                SchemeKind:this.text(x, 'SchemeKind'),
+                                AccessoryId:this.num(x, 'AccessoryId'),
+                                ProductCode:this.text(x, 'ProductCode'),
+                                AccessoryName:this.text(x, 'AccessoryName'),
+                                Quantity:this.num(x, 'Quantity'),
+                                OnHand:this.num(x, 'OnHand'),
+                                Status:this.text(x, 'Status')
+                            })
+                        )
                 )
             );
     }

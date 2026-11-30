@@ -100,12 +100,31 @@
 
                         <div class="ws-grid ws-cols-2">
 
-                            <app-textbox
-                                label="Membership Card"
-                                placeholder="From Membership Cards"
-                                [value]="cardDisplay"
-                                [readonly]="true">
-                            </app-textbox>
+                            @if (isAddMode)
+                            {
+                                <!-- Add (2026-11-30) : a card without a service -->
+                                <app-search-dropdown
+                                    label="Membership Card"
+                                    placeholder="Select membership card"
+                                    [items]="cardItems"
+                                    labelField="label"
+                                    valueField="value"
+                                    swatchField="picture"
+                                    [value]="entity.MembershipCardId"
+                                    (valueChange)="onCardChange($event)"
+                                    [disabled]="isSaving"
+                                    [required]="true">
+                                </app-search-dropdown>
+                            }
+                            @else
+                            {
+                                <app-textbox
+                                    label="Membership Card"
+                                    placeholder="The card"
+                                    [value]="cardDisplay"
+                                    [readonly]="true">
+                                </app-textbox>
+                            }
 
                             <app-textbox
                                 label="Service Sub Category"
@@ -167,8 +186,8 @@
                         <div class="ws-grid ws-cols-2">
 
                             <app-textbox
-                                label="Service Value"
-                                placeholder="e.g. 300.00"
+                                label="Service Value (Tk)"
+                                placeholder="Labour value of one free service, e.g. 500"
                                 [value]="serviceValueText"
                                 (valueChange)="onServiceValueChange($event)"
                                 [disabled]="isViewMode || isSaving"
@@ -184,7 +203,7 @@
 
                             <app-textbox
                                 label="Income Ledger Code"
-                                placeholder="Created with the card"
+                                placeholder="Auto generated"
                                 [(value)]="entity.IncomeLedgerCode"
                                 [readonly]="true">
                             </app-textbox>
@@ -220,7 +239,7 @@
 
                             <app-textbox
                                 label="Expense Ledger Code"
-                                placeholder="Created with the card"
+                                placeholder="Auto generated"
                                 [(value)]="entity.ExpenseLedgerCode"
                                 [readonly]="true">
                             </app-textbox>
@@ -246,7 +265,15 @@
 
                 <div class="ws-hero">
 
-                    <app-workspace-art theme="card"></app-workspace-art>
+                    <!-- the card this service belongs to (2026-11-30) -->
+                    <app-membership-card-face
+                        class="msv-face"
+                        mode="sample"
+                        [design]="entity.CardDesign"
+                        [cardName]="entity.MembershipType"
+                        [cardCode]="entity.CardCode"
+                        [cardRank]="entity.CardRank">
+                    </app-membership-card-face>
 
                     <div class="ws-identity">
 
@@ -280,7 +307,8 @@
                     </app-toggle-switch>
 
                     <ul class="ws-uses">
-                        <li><i class="fas fa-id-card"></i><span>Given free to members of the card</span></li>
+                        <li><i class="fas fa-id-card"></i><span>Given free to members of the card (labour only)</span></li>
+                        <li><i class="fas fa-screwdriver-wrench"></i><span>Parts and oil are paid, with the card's parts discount</span></li>
                         <li><i class="fas fa-book"></i><span>Its value is booked to income and expense</span></li>
                     </ul>
 

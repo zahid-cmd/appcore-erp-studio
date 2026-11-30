@@ -400,6 +400,8 @@ export interface JobCardScheduleOption
     ServiceType: string;
     ServiceName: string;
     DueDate: string;
+    // due + grace : a free service lapses after it
+    LastDate: string;
     StatusText: string;
     ServiceEnquiryId: number | null;
     EnquiryNo: string;

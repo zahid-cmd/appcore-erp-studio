@@ -167,7 +167,10 @@ function accessories(x: any, name: string): BikeDeliveryAccessory[]
         ProductCode:text(a, 'ProductCode'),
         AccessoryName:text(a, 'AccessoryName'),
         Unit:text(a, 'Unit'),
-        Quantity:num(a, 'Quantity')
+        Quantity:num(a, 'Quantity'),
+        GiftStatus:text(a, 'GiftStatus'),
+        Given:flag(a, 'Given'),
+        GivenDate:day(text(a, 'GivenDate'))
     }));
 }
 
@@ -262,7 +265,8 @@ export function normalizeBikeDelivery(x: any): BikeDelivery
                 }))
             }
             : null,
-        CanUndo:flag(x, 'CanUndo')
+        CanUndo:flag(x, 'CanUndo'),
+        CanGiveGifts:flag(x, 'CanGiveGifts')
     };
 }
 
@@ -358,6 +362,15 @@ export class BikeDeliveriesService
         Observable<void>
     {
         return this.http.put<void>(`${this.apiUrl}/${publicId}/undo`, { Reason:reason });
+    }
+
+    // A gift that was pending at the delivery, given now
+    giveGifts(publicId: string):
+        Observable<BikeDelivery>
+    {
+        return this.http
+            .put<any>(`${this.apiUrl}/${publicId}/give-gifts`, {})
+            .pipe(map(normalizeBikeDelivery));
     }
 
     getHistory():

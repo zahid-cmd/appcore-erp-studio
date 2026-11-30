@@ -84,6 +84,8 @@ export interface EmiCollectionAgreement
 
     // The late penalty rule : None / Fixed / Percent
     PenaltyType: string;
+    // Fixed : charged for every month late (owner 2026-11-29)
+    PenaltyRecurring?: boolean;
     PenaltyValue: number;
     GraceDays: number;
 

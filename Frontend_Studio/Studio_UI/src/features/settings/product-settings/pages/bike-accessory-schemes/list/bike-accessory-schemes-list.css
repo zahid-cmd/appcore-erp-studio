@@ -68,3 +68,34 @@
     color: #64748b;
     font-size: 13px;
 }
+
+/* Toolbar right : Product List button + the dropdowns */
+
+.bas-tools
+{
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.bas-btn
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 38px;
+    padding: 0 16px;
+    border: 1px solid #bfdbfe;
+    border-radius: 10px;
+    background: #eff6ff;
+    color: #1e3a8a;
+    font-size: 14px;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.bas-btn:hover
+{
+    background: #dbeafe;
+}

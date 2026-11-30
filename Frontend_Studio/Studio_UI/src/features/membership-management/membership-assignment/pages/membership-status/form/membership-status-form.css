@@ -1,4 +1,4 @@
-@import '../../../../../../shared/styles/app-form-page.css';
+@import '../../../../../../shared/styles/app-workspace-form.css';
 
 /* Dates: app-datepicker draws its own label (same as app-textbox),
    so no date wrapper or label styles are needed here. */
@@ -284,6 +284,31 @@
     border-color: #fecaca;
 }
 
+.mst-state-in-job
+{
+    color: #6d28d9;
+    background: #ede9fe;
+    border-color: #ddd6fe;
+}
+
+.mst-state-out-of-period
+{
+    color: #94a3b8;
+    background: #f8fafc;
+    border-color: #e2e8f0;
+}
+
+/* Due dates after an open service move with the day it is taken */
+.mst-estimate
+{
+    margin-left: 6px;
+    padding: 1px 6px;
+    border-radius: 8px;
+    font-size: 11px;
+    color: #64748b;
+    background: #f1f5f9;
+}
+
 .mst-state-rescheduled
 {
     color: #b45309;
@@ -401,5 +426,132 @@
     .mst-totals
     {
         grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+
+/*===============================================================
+  Assign (owner 2026-11-30) : the card-form workspace layout
+===============================================================*/
+
+.ws-cols-1
+{
+    grid-template-columns: minmax(0, 1fr);
+}
+
+/* Inbound / Outside switch + the sold bike */
+.mst-type-row
+{
+    grid-template-columns: 240px minmax(0, 1fr);
+    align-items: end;
+    margin-bottom: 12px;
+}
+
+.mst-type-note
+{
+    margin: 0 0 10px;
+    color: #64748b;
+    font-size: 12.5px;
+}
+
+@media (max-width: 900px)
+{
+    .mst-type-row
+    {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* Purchase / Last Service : the source under each date */
+.mst-dates
+{
+    margin-top: 12px;
+}
+
+.mst-date
+{
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.mst-source
+{
+    color: #64748b;
+    font-size: 11.5px;
+}
+
+/* The member's card in the right panel */
+.ws-hero > .mst-face
+{
+    align-self: center;
+    margin: 4px 0 6px;
+}
+
+/*===============================================================
+  No scroll (owner 2026-11-30) : 4-column grids, tighter cards,
+  a smaller panel so the whole Add page fits one screen
+===============================================================*/
+
+.mst-cols-4
+{
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px 12px;
+}
+
+.mst-span-3
+{
+    grid-column: span 3;
+}
+
+.ws-body .ws-step
+{
+    gap: 10px;
+}
+
+.ws-body .ws-card
+{
+    gap: 8px;
+    padding: 10px 14px 12px;
+}
+
+.ws-body .ws-card-head
+{
+    min-height: 24px;
+    margin: 0;
+}
+
+.mst-date
+{
+    gap: 2px;
+}
+
+.mst-source
+{
+    font-size: 11px;
+    line-height: 1.2;
+}
+
+.ws-panel .ws-hero
+{
+    gap: 8px;
+}
+
+.ws-hero > .mst-face
+{
+    margin: 0 0 2px;
+}
+
+@media (max-width: 1300px)
+{
+    .mst-cols-4
+    {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .mst-span-3
+    {
+        grid-column: span 2;
     }
 }

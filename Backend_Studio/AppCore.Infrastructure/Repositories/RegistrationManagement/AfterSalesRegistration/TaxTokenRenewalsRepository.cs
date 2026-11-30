@@ -791,9 +791,9 @@ public class TaxTokenRenewalsRepository
 
     private static decimal Amount2(decimal value, string name)
     {
-        if (value < 0m || decimal.Round(value, 2) != value)
+        if (value < 0m || !Taka.IsWhole(value))
         {
-            throw new InvalidOperationException($"{name} : 0 or more, at most 2 decimals.");
+            throw new InvalidOperationException($"{name} : 0 or more, in whole taka (no paisa).");
         }
 
         return value;

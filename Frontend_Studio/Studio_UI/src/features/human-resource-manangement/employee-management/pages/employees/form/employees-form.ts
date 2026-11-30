@@ -184,7 +184,7 @@ implements OnInit
     get hrOn():
         boolean
     {
-        return this.moduleSwitch.isOn(MODULE_KEYS.humanResource);
+        return this.moduleSwitch.isFull(MODULE_KEYS.humanResource);
     }
 
     // The shared date picker works with a Date; the page keeps

@@ -31,6 +31,7 @@ using PriceIndexWriter =
 using PriceAdjustmentEngine =
     AppCore.Infrastructure.Configurations.InventoryManagement.PricingLabels.PriceAdjustmentRepository;
 
+using AppCore.Infrastructure.Platform.Accounting;
 using CustomerProfilesEntity =
     AppCore.Domain.Entities.Settings.ClientSettings.CustomerProfiles;
 
@@ -577,9 +578,15 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
 
         public decimal? MaxDiscountPercent { get; set; }
 
+        // MB : Taka limit of the special discount on the invoice
+        public decimal? MaxDiscountTk { get; set; }
+
         public bool BlockBelowCost { get; set; } = true;
 
         public bool AllowWithoutStock { get; set; }
+
+        // AC : Additional / Promotional accessories may be sold
+        public bool AllowGiftSale { get; set; }
 
         public bool BackDated { get; set; }
 
@@ -653,6 +660,10 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
         public string SalesLedgerCode { get; set; } = string.Empty;
 
         public bool IsActive { get; set; }
+
+        // AC : "Additional Accessories" / "Promotional Accessories"
+        // (kept to give with bikes); '' = an item for sale
+        public string GiftUse { get; set; } = string.Empty;
     }
 
 
@@ -786,6 +797,9 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
 
         // MB : the bike sold and its stock batch
         public BikeUnit? Bike { get; set; }
+
+        // MB : free accessories kept Pending on purpose
+        public string GiftHold { get; set; } = string.Empty;
 
         public decimal Quantity { get; set; }
 
@@ -1197,7 +1211,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             }
 
             shares[i] =
-                Money(total * bases[i] / baseTotal);
+                decimal.Round(total * bases[i] / baseTotal, 0, MidpointRounding.AwayFromZero);
 
             given += shares[i];
         }
@@ -1271,6 +1285,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 Page.SwitchAllowWalkIn,
                 Page.SwitchSellAtBatchMrp,
                 Page.SwitchRoundDownWholeTaka,
+                Page.SwitchAllowGiftAccessorySale,
                 Page.PageType == "MB" ? SwitchCorporateSale : null,
                 Page.PageType == "MB" ? SwitchRegistrationOnInvoice : null,
                 Page.PageType == "MB" ? SwitchInHouseEmi : null,
@@ -1392,9 +1407,13 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             AllowPriceEdit = On(Page.SwitchAllowPriceEdit, false),
             MaxPriceEditPercent = Percent(Page.SwitchAllowPriceEdit),
             AllowDiscount = On(Page.SwitchAllowDiscount, false),
-            MaxDiscountPercent = Percent(Page.SwitchAllowDiscount),
+            // Owner 2026-11-29 : MB = Taka limit on the invoice;
+            // SP / AC = % limit
+            MaxDiscountPercent = Page.PageType == "MB" ? null : Percent(Page.SwitchAllowDiscount),
+            MaxDiscountTk = Page.PageType == "MB" ? TkLimit(Page.SwitchAllowDiscount) : null,
             BlockBelowCost = On(Page.SwitchBlockBelowCost, true),
             AllowWithoutStock = On(Page.SwitchAllowWithoutStock, false),
+            AllowGiftSale = On(Page.SwitchAllowGiftAccessorySale, false),
             BackDated = On(Page.SwitchBackDated, false),
             AllowCancelPosted = On(Page.SwitchAllowCancelPosted, false),
             CancelWithinDays = Days(Page.SwitchAllowCancelPosted),
@@ -1414,8 +1433,10 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             // In-House EMI off)
             AllowCreditCardEmi = Page.PageType == "MB" && On(SwitchCreditCardEmi, true)
                                  && AppCore.Application.Platform.Tenancy.ModuleSwitch.IsOn(AppCore.Application.Platform.Tenancy.ModuleKeys.Emi),
+            // (2026-11-28) In-House EMI : only with the full EMI module
+            // (Basic = Credit Card EMI only; Read-only = nothing new)
             AllowInHouseEmi = Page.PageType == "MB" && On(SwitchInHouseEmi, false)
-                              && AppCore.Application.Platform.Tenancy.ModuleSwitch.IsOn(AppCore.Application.Platform.Tenancy.ModuleKeys.Emi),
+                              && AppCore.Application.Platform.Tenancy.ModuleSwitch.IsFullWorking(AppCore.Application.Platform.Tenancy.ModuleKeys.Emi),
             // No date window any more (kept empty for the page)
             CorporateFrom = null,
             CorporateUntil = null
@@ -1439,8 +1460,10 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             MaxPriceEditPercent = x.MaxPriceEditPercent,
             AllowDiscount = x.AllowDiscount,
             MaxDiscountPercent = x.MaxDiscountPercent,
+            MaxDiscountTk = x.AllowDiscount ? x.MaxDiscountTk : null,
             BlockSaleBelowCost = x.BlockBelowCost,
             AllowSaleWithoutStock = x.AllowWithoutStock,
+            AllowGiftAccessorySale = x.AllowGiftSale,
             BackDatedSales = x.BackDated,
             AllowCancelPosted = x.AllowCancelPosted,
             CancelWithinDays = x.CancelWithinDays,
@@ -1516,9 +1539,28 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 InventoryLedgerCode = (x.InventoryLedgerCode ?? string.Empty).Trim(),
                 CogsLedgerCode = (x.CogsLedgerCode ?? string.Empty).Trim(),
                 SalesLedgerCode = (x.SalesLedgerCode ?? string.Empty).Trim(),
-                IsActive = x.IsActive
+                IsActive = x.IsActive,
+                GiftUse = GiftUseOf(x.AccessoryUse)
             }
         );
+    }
+
+
+    // "Additional Accessories" / "Promotional Accessories" of an
+    // accessory kept to give with bikes; '' = for sale
+    private static string GiftUseOf
+    (
+        string? use
+    )
+    {
+        string text =
+            (use ?? string.Empty).Trim();
+
+        return text.Equals(AppCore.Infrastructure.Repositories.Settings.ProductSettings.AccessoryUses.Additional, StringComparison.OrdinalIgnoreCase)
+               ||
+               text.Equals(AppCore.Infrastructure.Repositories.Settings.ProductSettings.AccessoryUses.Promotional, StringComparison.OrdinalIgnoreCase)
+            ? text
+            : string.Empty;
     }
 
 
@@ -1556,6 +1598,9 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
         public bool IsActive { get; set; }
 
         public bool IsDeleted { get; set; }
+
+        // AC : the accessory's use ('' on the other pages)
+        public string AccessoryUse { get; set; } = string.Empty;
     }
 
 
@@ -1612,7 +1657,8 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                             CogsLedgerCode = x.CogsLedgerCode,
                             SalesLedgerCode = x.SalesLedgerCode,
                             IsActive = x.IsActive,
-                            IsDeleted = x.IsDeleted
+                            IsDeleted = x.IsDeleted,
+                            AccessoryUse = x.AccessoryUse ?? string.Empty
                         }
                 );
         }
@@ -2080,6 +2126,51 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             Exclusions = policy.Exclusions,
             Parts = parts
         };
+    }
+
+
+    //===========================================================
+    // MB : the free accessories that go with the bikes (owner
+    // 2026-11-30 : seen on the invoice before it is saved)
+    //===========================================================
+
+    public async Task<List<SalesInvoiceBikeGiftDto>>
+        GetBikeGiftsAsync
+        (
+            long warehouseId,
+            string? productIds,
+            string? date,
+            long invoiceId
+        )
+    {
+        if (Page.PageType != "MB" || warehouseId <= 0)
+        {
+            return new List<SalesInvoiceBikeGiftDto>();
+        }
+
+        long branchId =
+            await _context
+                .Set<WarehousesEntity>()
+                .AsNoTracking()
+                .Where(x => x.WarehouseId == warehouseId)
+                .Select(x => x.BranchId)
+                .FirstOrDefaultAsync();
+
+        if (!TryParseDate(date ?? string.Empty, out DateOnly day))
+        {
+            day = DateOnly.FromDateTime(DateTime.Now);
+        }
+
+        List<long> ids =
+            (productIds ?? string.Empty)
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(x => long.TryParse(x, out long id) ? id : 0)
+                .Where(x => x > 0)
+                .Distinct()
+                .Take(200)
+                .ToList();
+
+        return await AppCore.Infrastructure.Platform.Sales.BikeGiftWriter.PreviewAsync(_context, branchId, ids, day, invoiceId);
     }
 
 
@@ -2991,33 +3082,26 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                     .Set<AppCore.Domain.Entities.Settings.ProductSettings.BrandManagement>()
                     .AsNoTracking()
                     .Where(x => brandIds.Contains(x.BrandManagementId))
-                    .Select(x => new { x.BrandManagementId, x.BrandName, x.OfferAdjustmentLedgerCode })
+                    .Select(x => new { x.BrandManagementId, x.BrandName })
                     .ToDictionaryAsync(x => x.BrandManagementId);
 
             foreach (var o in offers)
             {
-                // The offer's own ledger (created on save, 2026-11-13);
-                // older offers : the brand's Offer Adjustment ledger /
-                // the Campaign Discount purpose
+                // The offer's own ledger (created on save, 2026-11-13).
+                // Without one : a company funded offer posts to the
+                // Campaign Discount purpose; a distributor funded one
+                // is refused (owner 2026-11-28 : the brand's Offer
+                // Adjustment ledger is not used any more)
                 string ledger = (o.LedgerCode ?? string.Empty).Trim();
 
                 string issue = string.Empty;
 
                 if (ledger.Length == 0 && o.FundedBy == "Distributor")
                 {
-                    if (o.BrandManagementId.HasValue && brands.TryGetValue(o.BrandManagementId.Value, out var brand))
-                    {
-                        ledger = (brand.OfferAdjustmentLedgerCode ?? string.Empty).Trim();
-
-                        if (ledger.Length == 0)
-                        {
-                            issue = $"Offer {o.OfferNo} is paid by the distributor of {brand.BrandName}, which has no Offer Adjustment ledger (Brand Management).";
-                        }
-                    }
-                    else
-                    {
-                        issue = $"Offer {o.OfferNo} is paid by a distributor but has no brand.";
-                    }
+                    issue =
+                        o.BrandManagementId.HasValue && brands.TryGetValue(o.BrandManagementId.Value, out var brand)
+                            ? $"Offer {o.OfferNo} is paid by the distributor of {brand.BrandName} but has no ledger of its own. Open the offer on Promotional Offers and save it again : its ledger is created on save."
+                            : $"Offer {o.OfferNo} is paid by a distributor but has no brand.";
                 }
 
                 result.Add(
@@ -3309,7 +3393,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             else if (scheme.BankInterestPercent > 0m)
             {
                 schemeInterest =
-                    decimal.Round(emi.Amount * scheme.BankInterestPercent / 100m, 2);
+                    decimal.Round(emi.Amount * scheme.BankInterestPercent / 100m, 0, MidpointRounding.AwayFromZero);
             }
 
             schemeInterest =
@@ -3453,7 +3537,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             part = Math.Min(part, Math.Max(cap.Value, 0m));
         }
 
-        return decimal.Round(Math.Min(part, companyPart), 2);
+        return decimal.Round(Math.Min(part, companyPart), 0, MidpointRounding.AwayFromZero);
     }
 
     // Category / sub category / brand / category type (Spare Parts /
@@ -3552,8 +3636,8 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
 
             decimal amount =
                 target.DiscountType == "Amount"
-                    ? Money(Math.Min(target.Value * quantity, gross))
-                    : Money(gross * Math.Min(target.Value, 100m) / 100m);
+                    ? decimal.Round(Math.Min(target.Value * quantity, gross), 0, MidpointRounding.AwayFromZero)
+                    : decimal.Round(gross * Math.Min(target.Value, 100m) / 100m, 0, MidpointRounding.AwayFromZero);
 
             if (amount > bestAmount)
             {
@@ -4075,6 +4159,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                         LineNo = lineNo,
                         Product = product,
                         Bike = bike,
+                        GiftHold = AppCore.Infrastructure.Platform.Sales.BikeGiftWriter.CleanHold(row.GiftHold),
                         Quantity = 1m,
                         SpecialPercentTyped = row.SpecialDiscountPercent ?? 0m,
                         SpecialTkTyped = row.SpecialDiscountTk ?? 0m
@@ -4156,6 +4241,15 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
         {
             string label =
                 $"Line {line.LineNo} : '{line.Product.ProductName}'";
+
+            // A gift accessory (Additional / Promotional) is kept for
+            // the bikes : not sold unless the switch allows it
+            if (line.Product.GiftUse.Length > 0 && !switches.AllowGiftSale)
+            {
+                result.Errors.Add($"{label} is a gift accessory ({line.Product.GiftUse}) : it is given with bikes and cannot be sold. To sell it, turn ON Allow Sale of Gift Accessories (System Configurations).");
+
+                continue;
+            }
 
             List<BatchStock> fifo =
                 stock.Saleable.GetValueOrDefault(line.Product.ProductId)
@@ -4354,9 +4448,9 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 {
                     result.Errors.Add($"{label} : the price cannot be changed (System Configuration › Edit Price is OFF).");
                 }
-                else if (!IsMoney(typed))
+                else if (!Taka.IsWhole(typed))
                 {
-                    result.Errors.Add($"{label} : the price can have at most 2 decimals.");
+                    result.Errors.Add($"{label} : the price must be whole taka (no paisa).");
                 }
                 else if (typed < highest)
                 {
@@ -4442,7 +4536,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             decimal memberAmount =
                 membership == null
                     ? 0m
-                    : Money(line.Gross * membership.Percent / 100m);
+                    : decimal.Round(line.Gross * membership.Percent / 100m, 0, MidpointRounding.AwayFromZero);
 
             (CampaignOffer? campaign, decimal campaignAmount) =
                 campaigns.Count > 0 && places.TryGetValue(line.Product.ProductId, out var place)
@@ -4577,9 +4671,9 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 // Tk on the line (owner 2026-11-11)
                 if (tk != 0m)
                 {
-                    if (tk < 0m || !IsMoney(tk))
+                    if (tk < 0m || !Taka.IsWhole(tk))
                     {
-                        result.Errors.Add($"Line {line.LineNo} : special discount Tk must be more than 0 with at most 2 decimals.");
+                        result.Errors.Add($"Line {line.LineNo} : special discount Tk must be more than 0, in whole taka (no paisa).");
                     }
                     else if (tk > bases[i])
                     {
@@ -4618,7 +4712,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 }
 
                 line.SpecialAmount =
-                    Money(bases[i] * percent / 100m);
+                    decimal.Round(bases[i] * percent / 100m, 0, MidpointRounding.AwayFromZero);
             }
         }
         else if (specialType == SpecialPercent)
@@ -4634,7 +4728,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             else
             {
                 List<decimal> shares =
-                    Spread(Money(baseTotal * specialValue / 100m), bases, false);
+                    Spread(decimal.Round(baseTotal * specialValue / 100m, 0, MidpointRounding.AwayFromZero), bases, false);
 
                 for (int i = 0; i < result.Lines.Count; i++)
                 {
@@ -4644,9 +4738,9 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
         }
         else if (specialType == SpecialAmount)
         {
-            if (specialValue < 0m || !IsMoney(specialValue))
+            if (specialValue < 0m || !Taka.IsWhole(specialValue))
             {
-                result.Errors.Add("Invoice special discount must be more than 0 with at most 2 decimals.");
+                result.Errors.Add("Invoice special discount must be more than 0, in whole taka (no paisa).");
             }
             else if (specialValue > baseTotal)
             {
@@ -4665,6 +4759,19 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 {
                     result.Lines[i].SpecialAmount = shares[i];
                 }
+            }
+        }
+
+        // MB (owner 2026-11-29) : the switch Value is a Taka limit
+        // for the whole invoice, however the discount was typed
+        if (anySpecial && switches.MaxDiscountTk.HasValue)
+        {
+            decimal specialTotal =
+                result.Lines.Sum(x => x.SpecialAmount);
+
+            if (specialTotal > switches.MaxDiscountTk.Value)
+            {
+                result.Errors.Add($"Special discount is {Amount(specialTotal)}; at most Tk {Amount(switches.MaxDiscountTk.Value)} is allowed on an invoice (System Configuration › Special Discount).");
             }
         }
 
@@ -4708,10 +4815,10 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             if (result.VatApplicable)
             {
                 line.VatInside =
-                    Money(line.Slices.Sum(x => x.Gross * x.VatRate / (100m + x.VatRate)));
+                    decimal.Round(line.Slices.Sum(x => x.Gross * x.VatRate / (100m + x.VatRate)), 0, MidpointRounding.AwayFromZero);
 
                 line.BaseVat =
-                    Money(line.Slices.Sum(x => x.Quantity * x.VatPerUnit));
+                    decimal.Round(line.Slices.Sum(x => x.Quantity * x.VatPerUnit), 0, MidpointRounding.AwayFromZero);
 
                 line.VatRate =
                     decimal.Round(line.Slices.Max(x => x.VatRate), 2, MidpointRounding.AwayFromZero);
@@ -4725,7 +4832,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
 
                     line.VatInDp =
                         dp > 0m && line.VatRate > 0m
-                            ? Money(line.Quantity * dp * line.VatRate / (100m + line.VatRate))
+                            ? decimal.Round(line.Quantity * dp * line.VatRate / (100m + line.VatRate), 0, MidpointRounding.AwayFromZero)
                             : 0m;
 
                     line.VatPayable =
@@ -4745,7 +4852,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 if (slice.Batch == null)
                 {
                     slice.Cost =
-                        Money(slice.Quantity * slice.UnitCost);
+                        decimal.Round(slice.Quantity * slice.UnitCost, 0, MidpointRounding.AwayFromZero);
 
                     continue;
                 }
@@ -4760,7 +4867,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 slice.Cost =
                     slice.Quantity >= unitsLeft
                         ? batch.RemainingValue
-                        : Math.Min(Money(slice.Quantity * batch.UnitCost), batch.RemainingValue);
+                        : Math.Min(decimal.Round(slice.Quantity * batch.UnitCost, 0, MidpointRounding.AwayFromZero), batch.RemainingValue);
 
                 slice.PaShare =
                     AdjustmentShare(
@@ -4776,7 +4883,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
 
             line.NetExclVat =
                 line.Gross > 0m
-                    ? line.Net - Money(line.Net * line.VatInside / line.Gross)
+                    ? line.Net - decimal.Round(line.Net * line.VatInside / line.Gross, 0, MidpointRounding.AwayFromZero)
                     : line.Net;
 
             decimal cost =
@@ -4821,9 +4928,9 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
 
                 fractional = 0m;
             }
-            else if (fractional < 0m || !IsMoney(fractional))
+            else if (fractional < 0m || !Taka.IsWhole(fractional))
             {
-                result.Errors.Add("Fractional discount must be more than 0 with at most 2 decimals.");
+                result.Errors.Add("Fractional discount must be more than 0, in whole taka (no paisa).");
 
                 fractional = 0m;
             }
@@ -4951,9 +5058,9 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 continue;
             }
 
-            if (!(row.Amount > 0m) || !IsMoney(row.Amount) || row.Amount > MaxMoney)
+            if (!(row.Amount > 0m) || !Taka.IsWhole(row.Amount) || row.Amount > MaxMoney)
             {
-                result.Errors.Add($"Payment {no} ({mode}) : amount must be more than 0 with at most 2 decimals.");
+                result.Errors.Add($"Payment {no} ({mode}) : amount must be more than 0, in whole taka (no paisa).");
 
                 continue;
             }
@@ -5187,7 +5294,12 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             // Each EMI sale type has its own switch (2026-11-27)
             if (emiModuleOn && Page.PageType == "MB")
             {
-                if (inHouse && !switches.AllowInHouseEmi)
+                // (2026-11-28) EMI Basic or Read-only : no In-House EMI
+                if (inHouse && !AppCore.Application.Platform.Tenancy.ModuleSwitch.IsFullWorking(AppCore.Application.Platform.Tenancy.ModuleKeys.Emi))
+                {
+                    result.Errors.Add("In-House EMI is not part of this company's package (EMI Basic : Credit Card EMI only).");
+                }
+                else if (inHouse && !switches.AllowInHouseEmi)
                 {
                     result.Errors.Add("In-House EMI sale is not allowed (System Configuration \u203A Allow In-House EMI is OFF).");
                 }
@@ -5501,6 +5613,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             ColorName = x.Bike?.ColorName ?? string.Empty,
             ManufactureYear = x.Bike?.ManufactureYear,
             CkdStatus = x.Bike?.CkdStatus ?? string.Empty,
+            GiftHold = x.GiftHold,
             DeliveryStatus = x.Bike != null ? DeliveryPending : string.Empty
         };
     }
@@ -5586,6 +5699,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             ColorName = (x as IMotorBikeSaleLine)?.ColorName ?? string.Empty,
             ManufactureYear = (x as IMotorBikeSaleLine)?.ManufactureYear,
             CkdStatus = (x as IMotorBikeSaleLine)?.CkdStatus ?? string.Empty,
+            GiftHold = (x as IMotorBikeSaleLine)?.GiftHold ?? string.Empty,
             DeliveryStatus = (x as IMotorBikeSaleLine)?.DeliveryStatus ?? string.Empty,
             DeliveredDate =
                 (x as IMotorBikeSaleLine)?.DeliveredDate is DateOnly delivered
@@ -5622,6 +5736,8 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             InvoiceTotal = x.InvoiceTotal,
             PaidAmount = x.PaidAmount,
             DueAmount = x.DueAmount,
+            BookingAdvance = x.BookingAdvance,
+            ExchangeAmount = x.ExchangeAmount,
             Status = x.Status,
             CreatedDate = x.CreatedDate
         };
@@ -5690,7 +5806,13 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
 
         await FillRegistrationAsync(items);
 
+        await FillProductsAsync(items);
+
         await FillEmiSettleAsync(items, rows);
+
+        await FillCreditDueAsync(items, rows);
+
+        await FillReturnStateAsync(items, rows);
 
         return items;
     }
@@ -5806,6 +5928,193 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
         return result;
     }
 
+    //===========================================================
+    // Credit sale : the due that is left (owner 2026-11-29)
+    //   The Paid / Due of the invoice are saved when it is posted;
+    //   a receipt voucher taken later only credits the customer's
+    //   ledger. So the due is read from that ledger : what the
+    //   customer owes now is given to his posted invoices with a
+    //   due, the newest first - the oldest invoices are the ones
+    //   paid first. Never more than the due saved on the invoice.
+    // Worked out when read; nothing is stored. Posted invoices
+    // with a due, not EMI (In-House EMI : EmiSettleAsync).
+    //===========================================================
+
+    private async Task<Dictionary<long, decimal>> CreditDueAsync(IReadOnlyCollection<THeader> rows)
+    {
+        Dictionary<long, decimal> result = new();
+
+        List<long> customerIds =
+            rows
+                .Where(x => x.Status == StatusPosted && x.DueAmount > 0m && x.PaymentTerm != TermEmi)
+                .Select(x => x.CustomerId)
+                .Distinct()
+                .ToList();
+
+        if (customerIds.Count == 0)
+        {
+            return result;
+        }
+
+        string type = Page.PageType;
+
+        var customers =
+            await _context
+                .Set<CustomerProfilesEntity>()
+                .AsNoTracking()
+                .Where(x => customerIds.Contains(x.CustomerId))
+                .Select(x => new { x.CustomerId, x.ReceivableLedgerCode })
+                .ToListAsync();
+
+        List<string> ledgers =
+            customers
+                .Select(x => (x.ReceivableLedgerCode ?? string.Empty).Trim())
+                .Where(x => x.Length > 0)
+                .Distinct()
+                .ToList();
+
+        if (ledgers.Count == 0)
+        {
+            return result;
+        }
+
+        var balances =
+            await _context
+                .Set<VoucherEntries>()
+                .AsNoTracking()
+                .Where(x => ledgers.Contains(x.LedgerCode))
+                .GroupBy(x => x.LedgerCode)
+                .Select(g => new { Code = g.Key, Balance = g.Sum(x => x.Debit - x.Credit) })
+                .ToListAsync();
+
+        // Every posted invoice of these customers with a due (not
+        // only the ones on the page of the list)
+        var open =
+            await _context
+                .Set<THeader>()
+                .AsNoTracking()
+                .Where(x =>
+                    !x.IsDeleted
+                    && x.PageType == type
+                    && x.Status == StatusPosted
+                    && x.DueAmount > 0m
+                    && x.PaymentTerm != TermEmi
+                    && customerIds.Contains(x.CustomerId))
+                .OrderByDescending(x => x.InvoiceDate)
+                .ThenByDescending(x => x.SalesInvoiceId)
+                .Select(x => new { x.SalesInvoiceId, x.CustomerId, x.DueAmount })
+                .ToListAsync();
+
+        foreach (var customer in customers)
+        {
+            string code = (customer.ReceivableLedgerCode ?? string.Empty).Trim();
+
+            if (code.Length == 0)
+            {
+                continue;
+            }
+
+            decimal left =
+                Math.Max(0m, balances.FirstOrDefault(x => x.Code == code)?.Balance ?? 0m);
+
+            foreach (var invoice in open.Where(x => x.CustomerId == customer.CustomerId))
+            {
+                decimal due = Math.Min(left, invoice.DueAmount);
+
+                left -= due;
+
+                result[invoice.SalesInvoiceId] = due;
+            }
+        }
+
+        return result;
+    }
+
+    // The list : Paid and Due of a credit sale after the later
+    // collections
+    private async Task FillCreditDueAsync(List<SalesInvoiceListItemDto> items, List<THeader> rows)
+    {
+        if (items.Count == 0)
+        {
+            return;
+        }
+
+        Dictionary<long, decimal> dues =
+            await CreditDueAsync(rows);
+
+        foreach (SalesInvoiceListItemDto item in items)
+        {
+            if (dues.TryGetValue(item.SalesInvoiceId, out decimal due))
+            {
+                item.PaidAmount += item.DueAmount - due;
+                item.DueAmount = due;
+            }
+        }
+    }
+
+    // The list (owner 2026-11-29) : a posted invoice with a posted
+    // sales return is marked - every sale type, not only In-House
+    // EMI. All of it back : Returned for Resale / Returned to
+    // Regular Stock (MB) or Returned; a part of it : Partly Returned.
+    // Worked out when read; nothing is stored.
+    private async Task FillReturnStateAsync(List<SalesInvoiceListItemDto> items, List<THeader> rows)
+    {
+        List<long> ids =
+            rows.Where(x => x.Status == StatusPosted).Select(x => x.SalesInvoiceId).ToList();
+
+        if (items.Count == 0 || ids.Count == 0)
+        {
+            return;
+        }
+
+        string type = Page.PageType;
+
+        var returned =
+            await _context
+                .Set<SalesReturns>()
+                .AsNoTracking()
+                .Where(r =>
+                    !r.IsDeleted
+                    && r.ProductType == type
+                    && ids.Contains(r.SalesInvoiceId)
+                    && r.Status == "Posted")
+                .Select(r => new { r.SalesInvoiceId, r.IsTakeBack, r.TotalQuantity })
+                .ToListAsync();
+
+        if (returned.Count == 0)
+        {
+            return;
+        }
+
+        foreach (SalesInvoiceListItemDto item in items)
+        {
+            var mine =
+                returned.Where(r => r.SalesInvoiceId == item.SalesInvoiceId).ToList();
+
+            if (mine.Count == 0)
+            {
+                continue;
+            }
+
+            decimal sold =
+                rows.First(x => x.SalesInvoiceId == item.SalesInvoiceId).TotalQuantity;
+
+            if (mine.Sum(r => r.TotalQuantity) < sold)
+            {
+                item.ReturnState = "Partly Returned";
+            }
+            else if (string.IsNullOrEmpty(item.ReturnState))
+            {
+                item.ReturnState =
+                    type != "MB"
+                        ? "Returned"
+                        : mine.Any(r => r.IsTakeBack)
+                            ? "Returned for Resale"
+                            : "Returned to Regular Stock";
+            }
+        }
+    }
+
     // The list : Paid, Adjusted and Due (= the balance left)
     private async Task FillEmiSettleAsync(List<SalesInvoiceListItemDto> items, List<THeader> rows)
     {
@@ -5821,7 +6130,9 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
         {
             if (settle.TryGetValue(item.SalesInvoiceId, out EmiSettle? one))
             {
-                item.PaidAmount = one.Paid;
+                // (Paid here = the rest of the total : the booking
+                // advance and the exchange value show under Adjusted)
+                item.PaidAmount = Math.Max(0m, one.Paid - item.BookingAdvance - item.ExchangeAmount);
                 item.ReturnAdjusted = one.Adjusted;
                 item.ReturnState = one.State;
                 item.DueAmount = Math.Max(0m, one.Due - one.Adjusted);
@@ -5831,6 +6142,44 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
 
     // MB : where the registration fees of each invoice stand
     // (owner 2026-11-23)
+    // The list : the product(s) of each invoice, under the customer
+    // (owner 2026-11-29). One product : its name; more : the first
+    // and "+n more".
+    private async Task FillProductsAsync(List<SalesInvoiceListItemDto> items)
+    {
+        if (items.Count == 0)
+        {
+            return;
+        }
+
+        List<long> ids =
+            items.Select(x => x.SalesInvoiceId).ToList();
+
+        var lines =
+            await _context
+                .Set<TLine>()
+                .AsNoTracking()
+                .Where(x => ids.Contains(x.SalesInvoiceId))
+                .OrderBy(x => x.LineNo)
+                .Select(x => new { x.SalesInvoiceId, Name = x.ProductName })
+                .ToListAsync();
+
+        foreach (SalesInvoiceListItemDto item in items)
+        {
+            List<string> names =
+                lines
+                    .Where(x => x.SalesInvoiceId == item.SalesInvoiceId && !string.IsNullOrWhiteSpace(x.Name))
+                    .Select(x => x.Name.Trim())
+                    .Distinct()
+                    .ToList();
+
+            item.ProductText =
+                names.Count == 0 ? string.Empty
+                : names.Count == 1 ? names[0]
+                : $"{names[0]} +{names.Count - 1} more";
+        }
+    }
+
     private async Task FillRegistrationAsync(List<SalesInvoiceListItemDto> items)
     {
         if (items.Count == 0 || !typeof(IMotorBikeSaleHeader).IsAssignableFrom(typeof(THeader)))
@@ -5939,6 +6288,8 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 CostAmount = x.CostAmount,
                 PaidAmount = x.PaidAmount,
                 DueAmount = x.DueAmount,
+                BookingAdvance = x.BookingAdvance,
+                ExchangeAmount = x.ExchangeAmount,
                 Narration = x.Narration,
                 Status = x.Status,
                 JournalNo = x.VoucherNo,
@@ -6083,6 +6434,13 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             dto.ReturnState = settle.State;
         }
 
+        // Credit sale : the due follows what was collected later
+        if ((await CreditDueAsync(new[] { x })).TryGetValue(x.SalesInvoiceId, out decimal creditDue))
+        {
+            dto.PaidAmount = x.PaidAmount + (x.DueAmount - creditDue);
+            dto.DueAmount = creditDue;
+        }
+
         return dto;
     }
 
@@ -6209,6 +6567,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                                && AppCore.Application.Platform.Tenancy.ModuleSwitch.IsOn(AppCore.Application.Platform.Tenancy.ModuleKeys.Emi),
                 MaxPriceEditPercent = switches.AllowPriceEdit ? switches.MaxPriceEditPercent : null,
                 MaxDiscountPercent = switches.AllowDiscount ? switches.MaxDiscountPercent : null,
+                MaxDiscountTk = switches.AllowDiscount ? switches.MaxDiscountTk : null,
                 DefaultSalesPersonId = userId
             };
 
@@ -6763,6 +7122,9 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 Page.PageType,
                 ids);
 
+        bool giftSale =
+            (await SwitchesAsync()).AllowGiftSale;
+
         return products.Values
             .Select
             (
@@ -6789,6 +7151,8 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                         OnHand = fifo.Sum(x => x.OnHand),
                         Mrp = fifo.Count > 0 ? fifo.Min(x => x.Mrp) : indexMrp,
                         LatestMrp = fifo.Count > 0 ? fifo[^1].Mrp : indexMrp,
+                        UnpricedOnHand = stock.Unpriced.GetValueOrDefault(p.ProductId),
+                        GiftOnly = p.GiftUse.Length > 0 && !giftSale,
                         MrpCount = fifo.Select(x => x.Mrp).Distinct().Count(),
                         HasMixedMrp = fifo.Select(x => x.Mrp).Distinct().Count() > 1,
                         ScannedBatchId = scannedBatchId,
@@ -7414,6 +7778,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             bike.ManufactureYear = x.Bike.ManufactureYear;
             bike.CkdStatus = x.Bike.CkdStatus == "Yes" ? "Yes" : "No";
             bike.VatPayable = x.VatPayable;
+            bike.GiftHold = x.GiftHold;
 
             if (string.IsNullOrWhiteSpace(bike.DeliveryStatus))
             {
@@ -7517,7 +7882,8 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                                 UnitPrice = x.PriceEdited ? x.UnitPrice : null,
                                 SpecialDiscountPercent = x.SpecialDiscountPercent != 0m ? x.SpecialDiscountPercent : null,
                                 SpecialDiscountTk = x.SpecialDiscountTk != 0m ? x.SpecialDiscountTk : null,
-                                MotorBikeUnitId = (x as IMotorBikeSaleLine)?.MotorBikeUnitId
+                                MotorBikeUnitId = (x as IMotorBikeSaleLine)?.MotorBikeUnitId,
+                                GiftHold = (x as IMotorBikeSaleLine)?.GiftHold
                             }
                     )
                     .ToList(),
@@ -7715,7 +8081,18 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
         }
         catch
         {
-            await transaction.RollbackAsync();
+            // The first error is the one to show : when the database
+            // connection itself broke (a time-out, a lock wait), the
+            // transaction is gone already and rolling it back would
+            // throw "NpgsqlTransaction" over the real reason
+            try
+            {
+                await transaction.RollbackAsync();
+            }
+            catch
+            {
+                // nothing to roll back any more
+            }
 
             throw;
         }
@@ -8316,13 +8693,22 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             new();
 
         // The journal's groups (2026-11-23), each balanced by itself
-        // and read as one entry on the registers :
-        //   1 the sale (customer, discounts, sales, VAT)
-        //   2 the registration (customer / the two registration
-        //     accounts)
-        //   3 the cost of sales
-        //   4 the EMI charges and their claim
-        int group = 1;
+        // and read as one entry on the registers. Owner 2026-11-29 :
+        // every group is one debit : many credits, many debits : one
+        // credit, or one : one - never many : many.
+        //   10 the sale : the customer / sales, VAT
+        //   11.. each discount (and the VAT difference) / its part
+        //      of the sales (JournalGroupShaper, below)
+        //   20 the registration (customer / the collection account)
+        //   30.. the cost of sales, one group per COGS / inventory
+        //      pair
+        //   40.. the EMI charges, then their claim, per EMI row
+        //   50 Exchange (MB) from another branch : the exchange
+        //      value moves between the two branches
+        //   60.. Price Adjustment released, one group per pair
+        const int SaleGroup = 10;
+
+        int group = SaleGroup;
 
         void Debit(string ledger, decimal amount, string text, bool party = false)
         {
@@ -8545,7 +8931,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
         if (entity is IMotorBikeSaleHeader { RegistrationStatus: RegistrationOnInvoice.StatusActive } registration
             && registration.RegistrationTotal > 0m)
         {
-            group = 2;
+            group = 20;
 
             Debit(
                 receivable,
@@ -8557,7 +8943,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             // the sale's group takes the rest so the journal balances)
             if (registration.RegistrationTotal > registrationPart)
             {
-                group = 1;
+                group = SaleGroup;
             }
 
             Credit(
@@ -8570,11 +8956,10 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
         // Cost of sales : Dr COGS / Cr inventory (FIFO cost)
         //=======================================================
 
-        Dictionary<string, decimal> cogs =
-            new(StringComparer.OrdinalIgnoreCase);
-
-        Dictionary<string, decimal> inventory =
-            new(StringComparer.OrdinalIgnoreCase);
+        // One group per COGS ledger / inventory ledger pair (one
+        // debit : one credit)
+        Dictionary<(string Cogs, string Inventory), decimal> costPairs =
+            new();
 
         // Both sides from the same slices (debit = credit exactly)
         foreach (PricedLine line in priced.Lines)
@@ -8593,24 +8978,23 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                         $"Line {line.LineNo} : '{line.Product.ProductName}' has no inventory ledger.");
                 }
 
-                cogs[line.Product.CogsLedgerCode] =
-                    cogs.GetValueOrDefault(line.Product.CogsLedgerCode) + slice.Cost;
+                (string, string) pair =
+                    (line.Product.CogsLedgerCode.ToUpperInvariant(), slice.InventoryLedgerCode.ToUpperInvariant());
 
-                inventory[slice.InventoryLedgerCode] =
-                    inventory.GetValueOrDefault(slice.InventoryLedgerCode) + slice.Cost;
+                costPairs[pair] =
+                    costPairs.GetValueOrDefault(pair) + slice.Cost;
             }
         }
 
-        group = 3;
+        group = 30;
 
-        foreach (KeyValuePair<string, decimal> row in cogs)
+        foreach (KeyValuePair<(string Cogs, string Inventory), decimal> row in costPairs)
         {
-            Debit(row.Key, row.Value, $"Cost of sales");
-        }
+            Debit(row.Key.Cogs, row.Value, $"Cost of sales");
 
-        foreach (KeyValuePair<string, decimal> row in inventory)
-        {
-            Credit(row.Key, row.Value, $"Cost of sales");
+            Credit(row.Key.Inventory, row.Value, $"Cost of sales");
+
+            group++;
         }
 
         //=======================================================
@@ -8623,17 +9007,36 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 _numberService,
                 _postingService);
 
+        // (the release comes as debit / credit pairs : each pair is
+        // a group of its own)
+        int releaseGroup = 60;
+
         foreach (PricedLine line in priced.Lines)
         {
             foreach (Slice slice in line.Slices.Where(x => x.Batch != null))
             {
-                journal.AddRange(
+                List<VoucherPostingLine> released =
                     await adjustments.ReleaseOnSaleAsync(
                         slice.Batch!.StockBatchId,
                         slice.Quantity,
                         entity.InvoiceNo,
                         entity.InvoiceDate,
-                        userId));
+                        userId);
+
+                bool pairs =
+                    released.Count % 2 == 0
+                    && Enumerable.Range(0, released.Count / 2).All(i =>
+                        released[2 * i].Debit - released[2 * i].Credit
+                        + released[2 * i + 1].Debit - released[2 * i + 1].Credit == 0m);
+
+                for (int i = 0; i < released.Count; i++)
+                {
+                    released[i].GroupNo = releaseGroup + (pairs ? i / 2 : 0);
+                }
+
+                releaseGroup += pairs ? released.Count / 2 : (released.Count > 0 ? 1 : 0);
+
+                journal.AddRange(released);
             }
         }
 
@@ -8650,11 +9053,13 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
         // Charges Recovery.
         //=======================================================
 
-        group = 4;
+        group = 39;
 
         foreach (TPayment payment in payments
                      .Where(x => x.Mode == "EMI" && x.EmiDeductionAmount > 0m))
         {
+            group++;
+
             string emiCharges =
                 PostingLedgerCodes.Get(
                     _context,
@@ -8678,6 +9083,8 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                         $"EMI : the brand has no EMI Claim Receivable ledger (Brand Management) for scheme {payment.EmiSchemeCode}.");
                 }
 
+                group++;
+
                 Debit(
                     payment.EmiClaimLedgerCode,
                     claim,
@@ -8688,6 +9095,33 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                     claim,
                     $"EMI charges claimed from the supplier, scheme {payment.EmiSchemeCode}");
             }
+        }
+
+        // Exchange (MB) : the old bike was bought in another branch
+        journal.AddRange(
+            await ExchangeBranchLinesAsync(entity, receivable));
+
+        // The owner's format : a discount (or the VAT difference)
+        // beside the customer becomes a group of its own, against
+        // its part of the sales
+        journal =
+            JournalGroupShaper.Shape(
+                journal,
+                priced.Lines.Select(x => x.Product.SalesLedgerCode).Distinct().ToList());
+
+        // Gifts with the bike (MB, owner 2026-11-30) : out of the
+        // accessory stock now; their cost is a group of its own in
+        // this voucher (Dr Promotional Expenses / Cr the stock).
+        // Added after the shaper : the group is already in shape.
+        if (Page.PageType == "MB")
+        {
+            journal.AddRange(
+                await AppCore.Infrastructure.Platform.Sales.BikeGiftWriter.IssueForInvoiceAsync(
+                    _context,
+                    entity,
+                    lines,
+                    userId,
+                    now));
         }
 
         decimal debit =
@@ -9654,6 +10088,32 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                         allocation.IsReversed = true;
                     }
 
+                    // MB : the gifts given with the bike back in
+                    // stock (their cost lines went back with the
+                    // voucher above)
+                    if (Page.PageType == "MB")
+                    {
+                        List<string> giftVouchers =
+                            await AppCore.Infrastructure.Platform.Sales.BikeGiftWriter.CancelForInvoiceAsync(
+                                _context,
+                                entity,
+                                today,
+                                reason,
+                                userId,
+                                now);
+
+                        // Gifts given after the invoice have their
+                        // own voucher (GFI)
+                        foreach (string giftVoucher in giftVouchers)
+                        {
+                            await _postingService.ReverseAsync(
+                                giftVoucher,
+                                today,
+                                reason,
+                                userId);
+                        }
+                    }
+
                     //===================================================
                     // VAT register reversed
                     //===================================================
@@ -10082,7 +10542,13 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
 
         await FillRegistrationAsync(pageItems);
 
+        await FillProductsAsync(pageItems);
+
         await FillEmiSettleAsync(pageItems, rows);
+
+        await FillCreditDueAsync(pageItems, rows);
+
+        await FillReturnStateAsync(pageItems, rows);
 
         // (the total of the dues follows the same rule)
         if (typeof(IMotorBikeSaleHeader).IsAssignableFrom(typeof(THeader)))

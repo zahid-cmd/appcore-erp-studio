@@ -72,6 +72,9 @@ export interface EmiAgreement
 
     PenaltyType: string;
 
+    // Fixed : charged for every month late (owner 2026-11-29)
+    PenaltyRecurring?: boolean;
+
     PenaltyValue: number;
 
     GraceDays: number;

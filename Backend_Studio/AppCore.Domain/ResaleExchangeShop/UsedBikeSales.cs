@@ -149,12 +149,20 @@ public class UsedBikeSales
 
     public DateOnly? TransferDate { get; set; }
 
-    // Draft / Posted
+    // Draft / Posted / Cancelled
     public string Status { get; set; } = "Draft";
 
     public long? PostedBy { get; set; }
 
     public DateTime? PostedDate { get; set; }
+
+    // Cancelled (UsedBikeCancel_Engine.sql; owner 2026-11-28) : why,
+    // by whom, when
+    public string CancelReason { get; set; } = string.Empty;
+
+    public long? CancelledBy { get; set; }
+
+    public DateTime? CancelledDate { get; set; }
 
     public bool IsDeleted { get; set; }
 

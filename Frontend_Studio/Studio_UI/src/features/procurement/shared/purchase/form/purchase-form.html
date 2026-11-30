@@ -538,9 +538,45 @@
 
                                 @if (accessoryRows.length > 0)
                                 {
-                                    <span class="pur-acc-sub" [title]="accessoryRows.length + ' items from the supplier\'s schemes'">
-                                        {{ accessoryDueTotal }} due · {{ accessoryRows.length }} {{ accessoryRows.length === 1 ? 'item' : 'items' }}
-                                    </span>
+                                    <!-- Left : how much of the due came with this
+                                         purchase. Middle : each item with its bar -->
+                                    <div
+                                        class="pur-acc-stat"
+                                        [title]="accessoryAddedTotal + ' with this purchase of ' + accessoryDueTotal + ' due from the supplier\'s schemes'">
+                                        <div class="pur-acc-stat-num">
+                                            <b>{{ accessoryAddedTotal }}</b>
+                                            <span>/ {{ accessoryDueTotal }}</span>
+                                        </div>
+                                        <div class="pur-acc-bar">
+                                            <i [style.width.%]="accessoryDueTotal > 0 ? 100 * accessoryAddedTotal / accessoryDueTotal : 0"></i>
+                                        </div>
+                                        <div class="pur-acc-stat-sub">
+                                            @if (accessoryDueTotal - accessoryAddedTotal > 0)
+                                            {
+                                                <em>{{ accessoryDueTotal - accessoryAddedTotal }} later</em>
+                                            }
+                                            @else
+                                            {
+                                                <em class="pur-acc-full">All received</em>
+                                            }
+                                        </div>
+                                    </div>
+
+                                    <div class="pur-acc-items appcore-scrollbar">
+                                        @for (row of accessoryRows; track row.Line.BikeAccessorySchemeId + '-' + row.Line.AccessoryId)
+                                        {
+                                            <div
+                                                class="pur-acc-item"
+                                                [class.pur-acc-item-on]="accessoryAdded(row) >= accessoryLimit(row.Line)"
+                                                [title]="row.Line.AccessoryName + ' : ' + accessoryAdded(row) + ' with this purchase of ' + accessoryLimit(row.Line) + ' due'">
+                                                <em>{{ row.Line.AccessoryName }}</em>
+                                                <div class="pur-acc-bar">
+                                                    <i [style.width.%]="accessoryLimit(row.Line) > 0 ? 100 * accessoryAdded(row) / accessoryLimit(row.Line) : 0"></i>
+                                                </div>
+                                                <b>{{ accessoryAdded(row) }}/{{ accessoryLimit(row.Line) }}</b>
+                                            </div>
+                                        }
+                                    </div>
                                 }
                                 @else
                                 {
@@ -554,8 +590,8 @@
                                     [class.pur-acc-open-on]="accessoryAddedTotal > 0"
                                     [title]="accessoryEditable ? 'Free accessories that came with this purchase' : 'Free accessories received with this purchase'"
                                     (click)="openAccessories()">
-                                    <i class="fas fa-gift"></i>
-                                    Accessories {{ accessoryAddedTotal }}/{{ accessoryDueTotal }}
+                                    <i [class]="accessoryEditable ? 'fas fa-pen' : 'fas fa-eye'"></i>
+                                    {{ accessoryEditable ? 'Change' : 'View' }}
                                 </button>
 
                             </div>
@@ -1036,9 +1072,11 @@
                         {
                             <app-textbox
                                 label="MRP"
-                                placeholder="0.00"
+                                placeholder="0"
                                 inputMode="decimal"
                                 [value]="mrpText"
+                                [taka]="true"
+
                                 (valueChange)="onMrpText($event)"
                                 (enterPressed)="onAddLine()"
                                 [disabled]="lineLocked"
@@ -1064,11 +1102,13 @@
 
                         <app-textbox
                             [label]="dpLabel"
-                            placeholder="0.00"
+                            placeholder="0"
                             inputMode="decimal"
                             [readonly]="marginMode"
                             [attr.title]="marginMode ? 'Worked out from MRP and Margin % (MRP invoice)' : null"
                             [value]="unitPriceText"
+                            [taka]="true"
+
                             (valueChange)="onUnitPriceText($event)"
                             (enterPressed)="onAddLine()"
                             [disabled]="lineLocked"
@@ -1099,9 +1139,11 @@
                             {
                                 <app-textbox
                                     label="Campaign Disc. / Unit"
-                                    placeholder="0.00"
+                                    placeholder="0"
                                     inputMode="decimal"
                                     [value]="campaignText"
+                                    [taka]="true"
+
                                     (valueChange)="onCampaignText('' + $event)"
                                     (enterPressed)="onAddLine()"
                                     [disabled]="lineLocked">
@@ -1113,10 +1155,12 @@
                         {
                             <app-textbox
                                 label="Line Total (DP)"
-                                placeholder="0.00"
+                                placeholder="0"
                                 inputMode="decimal"
                                 [readonly]="marginMode"
                                 [value]="totalText"
+                                [taka]="true"
+
                                 (valueChange)="onTotalText($event)"
                                 (enterPressed)="onAddLine()"
                                 [disabled]="lineLocked">
@@ -1486,11 +1530,8 @@
                                             <td class="pof-sl">{{ $index + 1 }}</td>
 
                                             <td>
-                                                <div class="pof-ledger">
-                                                    {{ row.Line.AccessoryName }}
-                                                    <span class="pur-acc-tag"><i class="fas fa-gift"></i> Free</span>
-                                                </div>
-                                                <div class="pof-sub">{{ row.Line.ProductCode }} · {{ row.Line.SchemeCode }} {{ row.Line.SchemeKind }}</div>
+                                                <div class="pof-ledger pur-acc-name" [title]="row.Line.AccessoryName">{{ row.Line.AccessoryName }}</div>
+                                                <div class="pof-sub pur-acc-code">{{ row.Line.ProductCode }}</div>
                                             </td>
 
                                             <td class="pof-num">
@@ -1501,37 +1542,14 @@
                                                 }
                                             </td>
 
-                                            @if (showMrp)
-                                            {
-                                                <td class="pof-num pur-acc-dim">—</td>
-                                            }
-
-                                            @if (marginMode)
-                                            {
-                                                <td class="pof-num pur-acc-dim">—</td>
-                                            }
-
-                                            <td class="pof-num pur-acc-dim">—</td>
-
-                                            <td class="pof-num pur-acc-dim">0.00</td>
-
-                                            <td class="pof-num pur-acc-dim">—</td>
-
-                                            @if (mrpPricing)
-                                            {
-                                                <td class="pof-num pur-acc-dim">—</td>
-                                            }
-
-                                            @if (isMb)
-                                            {
-                                                <td class="pof-num pur-acc-dim">—</td>
-                                                <td class="pof-num pur-acc-dim">—</td>
-                                                <td class="pof-num pur-acc-dim">—</td>
-                                                @if (campaignOn)
-                                                {
-                                                    <td class="pof-num pur-acc-dim">—</td>
-                                                }
-                                            }
+                                            <!-- No price columns for a free item : one
+                                                 quiet cell says what it is -->
+                                            <td
+                                                class="pur-acc-info"
+                                                [attr.colspan]="tableCols - 4">
+                                                <span class="pur-acc-tag"><i class="fas fa-gift"></i> Free</span>
+                                                <span class="pur-acc-note">{{ row.Line.SchemeCode }} · {{ row.Line.SchemeKind }} · no cost</span>
+                                            </td>
 
                                             <td class="pof-action">
                                                 <button
@@ -1662,6 +1680,8 @@
                                                                 [placeholder]="discountType === 'Percent' ? '%' : 'Tk'"
                                                                 inputMode="decimal"
                                                                 [value]="discountValueText"
+                                                                [taka]="discountType === 'Amount'"
+
                                                                 (valueChange)="onDiscountValueText($event)">
                                                             </app-textbox>
                                                         }

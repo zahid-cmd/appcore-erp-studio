@@ -119,6 +119,14 @@
     color: #ffffff;
 }
 
+/* (2026-11-29) the hover of the plain button turned it white : the white text was lost */
+.ecs-btn.ecs-danger-fill:hover:not(:disabled)
+{
+    border-color: #9b1c25;
+    background: #9b1c25;
+    color: #ffffff;
+}
+
 
 /* the totals under the list */
 

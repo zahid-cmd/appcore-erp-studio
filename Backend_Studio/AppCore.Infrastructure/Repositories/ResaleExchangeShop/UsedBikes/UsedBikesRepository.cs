@@ -118,6 +118,58 @@ public class UsedBikesRepository
             });
     }
 
+    //===========================================================
+    // Core business rule (owner 2026-11-28) : like Sales and
+    // Purchase - Used Bikes, the stock pages work in a branch that
+    // runs the Resale & Exchange business line today, on that
+    // branch's bikes only.
+    //===========================================================
+    private async Task<string> BranchBlockAsync(long branchId)
+    {
+        string branchName =
+            await _context.Set<Branches>()
+                .AsNoTracking()
+                .Where(x => x.BranchId == branchId && !x.IsDeleted)
+                .Select(x => x.BranchName)
+                .FirstOrDefaultAsync()
+            ?? string.Empty;
+
+        if (branchId <= 0 || branchName.Length == 0)
+        {
+            return "The working branch is not known. Log in again.";
+        }
+
+        Dictionary<long, HashSet<string>> lines =
+            await AppCore.Infrastructure.Repositories.Settings.GeneralSettings.BusinessLineAccess.ActiveLinesByBranchAsync(
+                _context,
+                AppCore.Infrastructure.Repositories.Settings.GeneralSettings.BusinessLineAccess.Today());
+
+        bool runs =
+            lines.TryGetValue(branchId, out HashSet<string>? own)
+            && own.Contains(AppCore.Infrastructure.Repositories.Settings.GeneralSettings.BusinessLineAccess.ResaleExchange);
+
+        return runs
+            ? string.Empty
+            : $"{branchName} does not run Resale & Exchange (Business Configuration). Switch to a branch that does.";
+    }
+
+    // A change : the working branch runs the line and the bike is its own
+    private async Task OwnBikeAsync(UsedBikesEntity bike, long branchId)
+    {
+        string block = await BranchBlockAsync(branchId);
+
+        if (block.Length > 0)
+        {
+            throw new InvalidOperationException(block);
+        }
+
+        if (bike.BranchId != branchId)
+        {
+            throw new InvalidOperationException(
+                $"Chassis {bike.ChassisNo} is in the Used Bikes stock of another branch : switch to that branch to change it.");
+        }
+    }
+
     private async Task<UsedBikesEntity> BikeInStockAsync(long usedBikeId)
     {
         UsedBikesEntity bike =
@@ -144,12 +196,22 @@ public class UsedBikesRepository
             .ToList();
     }
 
-    public async Task<UsedBikesPageDto> GetPageAsync(bool withSold = false)
+    public async Task<UsedBikesPageDto> GetPageAsync(long branchId, bool withSold = false, bool everyBranch = false)
     {
+        // The working branch does not run Resale & Exchange : no bikes
+        string block = everyBranch ? string.Empty : await BranchBlockAsync(branchId);
+
+        if (block.Length > 0)
+        {
+            return new UsedBikesPageDto { BlockMessage = block };
+        }
+
         List<UsedBikesEntity> bikes =
             await _context.Set<UsedBikesEntity>()
                 .AsNoTracking()
-                .Where(x => !x.IsDeleted && (withSold || x.Status == UsedBikeStatuses.InStock))
+                .Where(x => !x.IsDeleted
+                            && (withSold || x.Status == UsedBikeStatuses.InStock)
+                            && (everyBranch || x.BranchId == branchId))
                 .OrderByDescending(x => x.SourceDate)
                 .ThenBy(x => x.ChassisNo)
                 .ToListAsync();
@@ -196,12 +258,15 @@ public class UsedBikesRepository
         long usedBikeId,
         SaveUsedBikeDto dto,
         long userId,
-        string userName
+        string userName,
+        long branchId
     )
     {
         dto ??= new SaveUsedBikeDto();
 
         UsedBikesEntity bike = await BikeInStockAsync(usedBikeId);
+
+        await OwnBikeAsync(bike, branchId);
 
         // Whole taka (owner : no paisa)
         decimal price = Math.Round(dto.ResalePrice, 0, MidpointRounding.AwayFromZero);
@@ -256,6 +321,20 @@ public class UsedBikesRepository
             .ToList();
     }
 
+    // A cost entry is changed in the branch of its bike
+    private async Task OwnCostAsync(long usedBikeCostId, long branchId)
+    {
+        long bikeId =
+            await _context.Set<UsedBikeCosts>()
+                .AsNoTracking()
+                .Where(x => x.UsedBikeCostId == usedBikeCostId && !x.IsCancelled)
+                .Select(x => (long?)x.UsedBikeId)
+                .FirstOrDefaultAsync()
+            ?? throw new KeyNotFoundException("The make-ready cost was not found.");
+
+        await OwnBikeAsync(await BikeInStockAsync(bikeId), branchId);
+    }
+
     private async Task<decimal> CostTotalAsync(long usedBikeId) =>
         await _context.Set<UsedBikeCosts>()
             .Where(x => x.UsedBikeId == usedBikeId && !x.IsCancelled)
@@ -266,10 +345,13 @@ public class UsedBikesRepository
         long usedBikeId,
         AddUsedBikeCostDto dto,
         long userId,
-        string userName
+        string userName,
+        long branchId
     )
     {
         await using var transaction = await _context.Database.BeginTransactionAsync();
+
+        await OwnBikeAsync(await BikeInStockAsync(usedBikeId), branchId);
 
         await AddCoreAsync(usedBikeId, dto, userId, userName);
 
@@ -280,10 +362,13 @@ public class UsedBikesRepository
     (
         long usedBikeCostId,
         long userId,
-        string userName
+        string userName,
+        long branchId
     )
     {
         await using var transaction = await _context.Database.BeginTransactionAsync();
+
+        await OwnCostAsync(usedBikeCostId, branchId);
 
         await RemoveCoreAsync(usedBikeCostId, "Make-ready cost removed (wrong entry)", userId, userName);
 
@@ -298,12 +383,15 @@ public class UsedBikesRepository
         long usedBikeCostId,
         AddUsedBikeCostDto dto,
         long userId,
-        string userName
+        string userName,
+        long branchId
     )
     {
         dto ??= new AddUsedBikeCostDto();
 
         await using var transaction = await _context.Database.BeginTransactionAsync();
+
+        await OwnCostAsync(usedBikeCostId, branchId);
 
         UsedBikeCosts cost =
             await _context.Set<UsedBikeCosts>()

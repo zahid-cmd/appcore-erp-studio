@@ -132,6 +132,18 @@ import
 }
 from '../../../../../../shared/components/controls/search-dropdown/search-dropdown';
 
+import
+{
+    ConfirmDialogService
+}
+from '../../../../../../shared/components/utilities/confirm-dialog/confirm-dialog.service';
+
+import
+{
+    ConfirmDialogComponent
+}
+from '../../../../../../shared/components/utilities/confirm-dialog/confirm-dialog';
+
 //===============================================================
 // Service
 //===============================================================
@@ -164,7 +176,8 @@ from '../../../services/membership-services.service';
         HistoryDrawerComponent,
         SearchDropdownComponent,
         ToastComponent,
-        SummaryLineComponent
+        SummaryLineComponent,
+        ConfirmDialogComponent
     ],
     templateUrl:'./membership-services-list.html',
     styleUrl:'./membership-services-list.css'
@@ -173,8 +186,9 @@ from '../../../services/membership-services.service';
 //===============================================================
 // Membership Services List (configure-only)
 //
-// Rows are created by Membership Cards. No Add, Delete or Restore :
-// View, and Edit to set the Service Value / status / remarks.
+// One complimentary service per card (2026-11-30) : Add (a card
+// without one), View, Edit (Service Value / status / remarks) and
+// Delete while no job card used it. Restore comes with the card.
 //===============================================================
 
 export class MembershipServicesList
@@ -198,6 +212,9 @@ implements OnInit
 
     private readonly cdr =
         inject(ChangeDetectorRef);
+
+    private readonly confirmDialog =
+        inject(ConfirmDialogService);
 
     //===========================================================
     // Page Tabs
@@ -483,7 +500,7 @@ implements OnInit
     {
         view:true,
         edit:true,
-        delete:false
+        delete:true
     };
 
 
@@ -927,6 +944,74 @@ implements OnInit
 
         this.loadItems();
     }
+
+    //===========================================================
+    // Add / Delete (2026-11-30)
+    //===========================================================
+
+    add():
+        void
+    {
+        void this.router.navigate
+        (
+            [
+                'add'
+            ],
+            {
+                relativeTo:
+                    this.route.parent
+            }
+        );
+    }
+
+
+    delete
+    (
+        item:
+            MembershipService
+    ):
+        void
+    {
+        this.confirmDialog.open(
+            'Delete Membership Service',
+            `Delete "${item.DisplayName}" (${item.ServiceCode}) and its two ledgers? Only possible while no job card has used it.`,
+            () =>
+            {
+                this.membershipServicesService
+                    .delete(
+                        String(item.PublicId ?? '')
+                    )
+                    .subscribe
+                    ({
+                        next:
+                            (): void =>
+                            {
+                                this.toast.success(
+                                    'Membership Services',
+                                    `${item.DisplayName} deleted.`
+                                );
+
+                                this.loadItems();
+                            },
+
+                        error:
+                            (error: any): void =>
+                            {
+                                const message =
+                                    typeof error?.error === 'string' && error.error
+                                        ? error.error
+                                        : 'The membership service could not be deleted.';
+
+                                this.toast.error(
+                                    'Membership Services',
+                                    message
+                                );
+                            }
+                    });
+            }
+        );
+    }
+
 
     //===========================================================
     // View / Configure

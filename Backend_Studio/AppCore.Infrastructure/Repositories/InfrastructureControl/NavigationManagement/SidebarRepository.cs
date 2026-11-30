@@ -61,8 +61,17 @@ public class SidebarRepository : ISidebarRepository
         bool companyAddress =
             _tenant.Enabled;
 
+        TenantLimits? limits =
+            await _limits.GetAsync();
+
         List<string> off =
-            ((await _limits.GetAsync())?.OffModules ?? new HashSet<string>())
+            (limits?.OffModules ?? new HashSet<string>())
+                .ToList();
+
+        // (2026-11-28, packages) modules set Basic : their basic
+        // pages only
+        List<string> basic =
+            (limits?.BasicSet ?? new HashSet<string>())
                 .ToList();
 
         // pages inside other modules that only show an off module's
@@ -70,11 +79,12 @@ public class SidebarRepository : ISidebarRepository
         List<string> offPages =
             AppCore.Application.Platform.Tenancy.ModuleSwitch.OffPages(off);
 
-        // (2026-11-27) an off module that keeps some pages (Human
-        // Resource : Department, Designation, Employee Profiles) is
-        // shown with those pages only
+        // (2026-11-27) a module shown with its basic pages only : set
+        // Basic (VAT : Sales / Purchase VAT; HR : Department,
+        // Designation, Employee Profiles; EMI : Credit Card EMI), or
+        // VAT / HR switched off
         List<string> partlyOn =
-            AppCore.Application.Platform.Tenancy.ModuleSwitch.PartlyOn(off);
+            AppCore.Application.Platform.Tenancy.ModuleSwitch.PartlyOn(off, basic);
 
         List<string> keptPages =
             partlyOn

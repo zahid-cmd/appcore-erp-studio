@@ -175,6 +175,9 @@ type PurchaseRow =
         BikesText:string;
         BikesSub:string;
         TotalText:string;
+
+        // 'danger' on a cancelled purchase : the status is red
+        StatusTone:string;
         ExchangeText:string;
     };
 
@@ -265,7 +268,8 @@ export class UsedBikePurchasesList
     [
         { id:'all', label:'All' },
         { id:'draft', label:'Draft' },
-        { id:'posted', label:'Posted' }
+        { id:'posted', label:'Posted' },
+        { id:'cancelled', label:'Cancelled' }
     ];
 
     readonly canvasConfig: PageCanvasConfig =
@@ -289,7 +293,7 @@ export class UsedBikePurchasesList
         { header:'Customer', field:'CustomerName', subField:'CustomerPhone', width:'230px', align:'left', sortable:true },
         { header:'Bikes', field:'BikesText', subField:'BikesSub', width:'280px', align:'left', sortable:true, priority:2 },
         { header:'Total (Tk)', field:'TotalText', width:'125px', align:'right', sortable:true },
-        { header:'Status', field:'Status', width:'90px', align:'center', sortable:true },
+        { header:'Status', field:'Status', width:'90px', align:'center', sortable:true, toneField:'StatusTone' },
         { header:'Exchanged On', field:'ExchangeInvoiceNo', subField:'ExchangeText', width:'200px', align:'left', sortable:true, priority:3 },
         { header:'Actions', field:'actions', type:'actions', width:'180px', align:'center' }
     ];
@@ -388,6 +392,7 @@ export class UsedBikePurchasesList
                                     BikesSub:
                                         x.Lines.map(l => l.ChassisNo).join(', '),
                                     TotalText:taka(x.TotalAmount),
+                                    StatusTone:x.Status === 'Cancelled' ? 'danger' : '',
                                     ExchangeText:
                                         x.ExchangeInvoiceNo
                                             ? `Used Tk ${taka(x.ExchangeAmount)}` + (x.TotalAmount > x.ExchangeAmount ? ` · left Tk ${taka(x.TotalAmount - x.ExchangeAmount)}` : '')
@@ -427,7 +432,8 @@ export class UsedBikePurchasesList
         {
             all:() => true,
             draft:x => x.Status === 'Draft',
-            posted:x => x.Status === 'Posted'
+            posted:x => x.Status === 'Posted',
+            cancelled:x => x.Status === 'Cancelled'
         };
 
         this.filteredRows =
@@ -680,7 +686,7 @@ export class UsedBikePurchasesList
         const v: string[] =
         [
             String(posted.length),
-            String(this.rows.length - posted.length),
+            String(this.rows.filter(x => x.Status === 'Draft').length),
             String(posted.reduce((sum, x) => sum + x.BikeCount, 0)),
             taka(posted.reduce((sum, x) => sum + x.TotalAmount, 0))
         ];

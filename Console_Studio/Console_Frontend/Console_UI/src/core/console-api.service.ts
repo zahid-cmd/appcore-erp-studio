@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
 import { environment } from '../environments/environment';
-import { Customer, CustomerMatch, CustomerRow, CustomerSave, PackageRow, ProductRow, ServerRow, SiteRequest, SiteRequestRow, TenantDatabasePlan, TenantLeftoverResult, TenantResetResult, TenantDatabaseResult, TenantDetail, TenantModules, TenantModulesSave, TenantPrefill, TenantRow, TenantSave, WebsiteSettings } from './models';
+import { Customer, CustomerMatch, CustomerRow, CustomerSave, PackageRow, ProductPackages, ProductRow, ServerRow, SiteRequest, SiteRequestRow, TenantDatabasePlan, TenantLeftoverResult, TenantResetResult, TenantDatabaseResult, TenantDetail, TenantModules, TenantModulesSave, TenantPrefill, TenantRow, TenantSave, WebsiteSettings } from './models';
 
 @Injectable({ providedIn: 'root' })
 export class ConsoleApi
@@ -14,6 +14,12 @@ export class ConsoleApi
     products(): Promise<ProductRow[]>
     {
         return firstValueFrom(this.http.get<ProductRow[]>(`${this.base}/products`));
+    }
+
+    // (2026-11-28) a product's packages side by side
+    productPackages(productCode: string): Promise<ProductPackages>
+    {
+        return firstValueFrom(this.http.get<ProductPackages>(`${this.base}/products/${encodeURIComponent(productCode)}/packages`));
     }
 
     customers(search = ''): Promise<CustomerRow[]>

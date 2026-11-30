@@ -904,10 +904,10 @@ public class EmiReconciliationsRepository : IEmiReconciliationsRepository
                             ? item.Fee.Value
                             : standardFee;
 
-                    if (fee < 0 || !IsMoney(fee) || fee > source.Gross)
+                    if (fee < 0 || !Taka.IsWhole(fee) || fee > source.Gross)
                     {
                         throw new InvalidOperationException(
-                            $"{TxnLabel(source)} : the charges must be 0 to {source.Gross:N2} with at most 2 decimals.");
+                            $"{TxnLabel(source)} : the charges must be 0 to {source.Gross:N2}, in whole taka (no paisa).");
                     }
 
                     // Charge audit : a changed charge needs its reason

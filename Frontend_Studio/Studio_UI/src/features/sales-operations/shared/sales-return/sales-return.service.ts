@@ -154,6 +154,8 @@ export function toSalesReturnInvoice(x: any): SalesReturnInvoice
                 })),
         CompanyRegistered:!!pick(x, 'CompanyRegistered'),
         BookingAdvance:num(x, 'BookingAdvance'),
+        ExchangeAmount:num(x, 'ExchangeAmount'),
+        ExchangePurchaseNo:text(x, 'ExchangePurchaseNo'),
         PaidOnInvoice:num(x, 'PaidOnInvoice'),
         PaidOnEmi:num(x, 'PaidOnEmi'),
         TakeBackInterest:num(x, 'TakeBackInterest'),

@@ -825,6 +825,46 @@ public class LedgerRegistersRepository
         Dictionary<string, string> typedNarrations =
             await TypedNarrationsAsync(rows);
 
+        // A voucher that refers to another voucher of the same day
+        // (the receipt of a sales invoice) comes right after it :
+        // the invoice first, then its receipt - not by the letters
+        // of the voucher no (RV before SIMB; owner 2026-11-29)
+        HashSet<string> sameDay =
+            rows.Select(x => $"{x.VoucherDate:yyyyMMdd}\u001f{x.VoucherNo}").ToHashSet();
+
+        string Anchor(VoucherEntriesEntity x)
+        {
+            string reference =
+                references.GetValueOrDefault(EntryKey(x), (Clean(x.ReferenceNo), string.Empty)).Item1;
+
+            return
+                reference.Length > 0
+                && reference != x.VoucherNo
+                && sameDay.Contains($"{x.VoucherDate:yyyyMMdd}\u001f{reference}")
+                    ? reference
+                    : x.VoucherNo;
+        }
+
+        // Vouchers of the same day : in the order they were posted
+        // (owner 2026-11-30 "Fix now") - the sale before the money
+        // collected on it, so the running balance of the day reads
+        // right. The entry ids are given in posting order
+        Dictionary<string, long> postedAt =
+            voucherLines
+                .GroupBy(x => x.VoucherNo)
+                .ToDictionary(g => g.Key, g => g.Min(x => x.VoucherEntryId));
+
+        rows =
+            rows
+                .Select(x => new { Row = x, Anchor = Anchor(x) })
+                .OrderBy(x => x.Row.VoucherDate)
+                .ThenBy(x => postedAt.GetValueOrDefault(x.Anchor, long.MaxValue))
+                .ThenBy(x => x.Anchor, StringComparer.Ordinal)
+                .ThenBy(x => x.Anchor == x.Row.VoucherNo ? 0 : 1)
+                .ThenBy(x => postedAt.GetValueOrDefault(x.Row.VoucherNo, long.MaxValue))
+                .Select(x => x.Row)
+                .ToList();
+
         decimal balance =
             opening;
 
@@ -1262,6 +1302,22 @@ public class LedgerRegistersRepository
             }
         }
 
+        // n Dr : n Cr (a sales invoice, a sales return) : the line of
+        // the party (customer, supplier) says what the voucher is -
+        // not "Cost of sales", which is only the commonest text
+        // (owner 2026-11-29)
+        string partyNarration =
+            lines
+                .Where(x => !string.IsNullOrWhiteSpace(x.PartyCode))
+                .Select(x => Clean(x.Narration))
+                .FirstOrDefault(x => x.Length > 0)
+            ?? string.Empty;
+
+        if (partyNarration.Length > 0)
+        {
+            return partyNarration;
+        }
+
         return lines
             .Select(x => Clean(x.Narration))
             .Where(x => x.Length > 0)
@@ -1339,6 +1395,11 @@ public class LedgerRegistersRepository
         // Tidy the gaps left behind
         value =
                 System.Text.RegularExpressions.Regex.Replace(value, @"\s{2,}", " ");
+
+        // A word left hanging where the name was taken out :
+        // "EMI claim of : ECS-..." reads "EMI claim : ECS-..."
+        value =
+                System.Text.RegularExpressions.Regex.Replace(value, @"\s+(of|from|to|by|with)\s*(?=[:,|])", string.Empty, ic);
 
         value =
                 System.Text.RegularExpressions.Regex.Replace(value, @"\s+,", ",");

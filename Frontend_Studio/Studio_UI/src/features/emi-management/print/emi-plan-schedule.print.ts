@@ -70,6 +70,8 @@ export interface EmiPlanScheduleRequest
 
     // None / Fixed / Percent
     PenaltyType: string;
+    // Fixed : for every month late (owner 2026-11-29)
+    PenaltyRecurring?: boolean;
     PenaltyValue: number;
     GraceDays: number;
 
@@ -136,6 +138,7 @@ function unpack(id: number | string): EmiPlanScheduleRequest
         DownNote:String(x.DownNote ?? ''),
         Months:Math.round(num(x.Months)),
         PenaltyType:String(x.PenaltyType ?? 'None'),
+        PenaltyRecurring:!!x.PenaltyRecurring,
         PenaltyValue:num(x.PenaltyValue),
         GraceDays:Math.round(num(x.GraceDays)),
         RebatePercent:num(x.RebatePercent)
@@ -166,7 +169,8 @@ function penaltyText(r: EmiPlanScheduleRequest, kit: PrintKit): string
     const grace =
         r.GraceDays > 0 ? ` after ${r.GraceDays} day${r.GraceDays === 1 ? '' : 's'} of grace` : '';
 
-    return r.PenaltyType === 'Fixed' ? `Tk ${kit.money(emiTaka(r.PenaltyValue))} for each late installment${grace}`
+    return r.PenaltyType === 'Fixed' && r.PenaltyRecurring ? `Tk ${kit.money(emiTaka(r.PenaltyValue))} for every month an installment is late${grace}`
+        : r.PenaltyType === 'Fixed' ? `Tk ${kit.money(emiTaka(r.PenaltyValue))} for each late installment${grace}`
         : r.PenaltyType === 'Percent' ? `${plain(r.PenaltyValue)}% of the unpaid installment for every month late${grace}`
         : 'No late penalty';
 }

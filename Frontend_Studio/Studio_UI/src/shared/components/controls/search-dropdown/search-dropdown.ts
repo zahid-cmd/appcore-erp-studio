@@ -120,6 +120,12 @@ export class SearchDropdownComponent
     badgeField =
         '';
 
+    // Optional color of that badge (2026-11-30) : the option's field
+    // holding 'good' (green) or 'bad' (red); anything else = grey
+    @Input()
+    badgeToneField =
+        '';
+
     // Optional color swatch at the right of an option row (and
     // of the selected value) : the option's field holding a CSS
     // color (empty = none)

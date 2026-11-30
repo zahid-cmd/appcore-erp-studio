@@ -504,6 +504,13 @@ implements OnInit, OnDestroy
             align:'left'
         },
         {
+            // Inbound / Outside · Paid / Complimentary (2026-11-30)
+            header:'Type',
+            field:'TypeDisplay',
+            width:'170px',
+            align:'center'
+        },
+        {
             header:'Motor Bike',
             field:'MotorBikeName',
             width:'180px',
@@ -864,6 +871,9 @@ implements OnInit, OnDestroy
                             (item: any) =>
                             ({
                                 ...item,
+
+                                TypeDisplay:
+                                    `${item.CustomerType || 'Inbound'} · ${item.IsComplimentary ? 'Complimentary' : 'Paid'}`,
 
                                 StartDisplay:
                                     this.dateText(

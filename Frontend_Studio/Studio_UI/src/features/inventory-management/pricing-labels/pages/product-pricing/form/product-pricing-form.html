@@ -339,10 +339,10 @@
                                             </td>
                                             <td class="pof-num pp-im-dim">{{ row.Product ? (row.LastMrp ? money(row.LastMrp) : 'none') : '—' }}</td>
                                             <td class="pof-num">
-                                                <input
+                                                <input data-taka
                                                     class="pp-in pp-in-mrp"
                                                     inputmode="decimal"
-                                                    placeholder="0.00"
+                                                    placeholder="0"
                                                     [class.pp-bad]="row.Status === 'BelowCost' || row.Status === 'BadMrp'"
                                                     [disabled]="!row.Product || row.Duplicate"
                                                     [value]="row.NewMrp"
@@ -1229,10 +1229,10 @@
                                                         <td class="pof-num pp-im-dim">{{ pct(lastProfit(row)) }}</td>
                                                     }
                                                     <td class="pof-num">
-                                                        <input
+                                                        <input data-taka
                                                             class="pp-in pp-in-mrp"
                                                             inputmode="decimal"
-                                                            placeholder="0.00"
+                                                            placeholder="0"
                                                             [class.pp-bad]="rowBelowCost(row)"
                                                             [readonly]="!gridEditable"
                                                             [disabled]="!row.Include"
@@ -1454,10 +1454,12 @@
                                     class="rc-num"
                                     label="New MRP (incl. VAT)"
                                     inputMode="decimal"
-                                    placeholder="0.00"
+                                    placeholder="0"
                                     [required]="true"
                                     [disabled]="!pick"
-                                    [value]="pickMrp"
+                                    [value]="pickMrp"
+                                    [taka]="true"
+
                                     (valueChange)="pickMrp = '' + $event"
                                     (enterPressed)="onAddLine()">
                                 </app-textbox>
@@ -1680,10 +1682,10 @@
                                                     <td class="pof-num">
                                                         @if (!usesBasis)
                                                         {
-                                                            <input
+                                                            <input data-taka
                                                                 class="pp-in pp-in-mrp"
                                                                 inputmode="decimal"
-                                                                placeholder="0.00"
+                                                                placeholder="0"
                                                                 title="The new MRP : left at its MRP, the model is not saved"
                                                                 [value]="line.NewMrp || ''"
                                                                 (dblclick)="$event.stopPropagation()"

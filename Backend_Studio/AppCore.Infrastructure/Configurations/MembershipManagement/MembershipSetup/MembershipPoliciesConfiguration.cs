@@ -112,6 +112,27 @@ public class MembershipPoliciesConfiguration
                .IsRequired()
                .HasPrecision(5, 2);
 
+        // Outside customers (2026-11-30)
+        builder.Property(x => x.OutsideEnrollmentFee)
+               .IsRequired()
+               .HasPrecision(18, 2);
+
+        builder.Property(x => x.OutsideRenewalFee)
+               .IsRequired()
+               .HasPrecision(18, 2);
+
+        builder.Property(x => x.OutsideSparePartsDiscountPercent)
+               .IsRequired()
+               .HasPrecision(5, 2);
+
+        builder.Property(x => x.OutsideAccessoriesDiscountPercent)
+               .IsRequired()
+               .HasPrecision(5, 2);
+
+        builder.Property(x => x.OutsideServiceChargeDiscountPercent)
+               .IsRequired()
+               .HasPrecision(5, 2);
+
 
         //===========================================================
         // Free Services
@@ -129,6 +150,10 @@ public class MembershipPoliciesConfiguration
 
         builder.Property(x => x.MissedServiceGraceDays)
                .IsRequired();
+
+        builder.Property(x => x.EarlyAllowanceDays)
+               .IsRequired()
+               .HasDefaultValue(0);
 
         builder.Property(x => x.MaxMissedServices)
                .IsRequired();

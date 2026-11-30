@@ -273,6 +273,10 @@ export class UsedBikesList
 
     loadFailed = false;
 
+    // Core business rule : the working branch does not run Resale &
+    // Exchange (the message; no bikes are listed)
+    blockMessage = '';
+
     rows: BikeRow[] = [];
 
     accounts: UsedBikeAccount[] = [];
@@ -436,6 +440,8 @@ export class UsedBikesList
                     page =>
                     {
                         this.loading = false;
+
+                        this.blockMessage = page.BlockMessage;
 
                         this.accounts = page.Accounts;
 

@@ -210,7 +210,7 @@
                                                 Tk {{ money(row.InvoiceTotal) }} · {{ qtyText(row.ReturnableQuantity) }} of {{ qtyText(row.SoldQuantity) }} left to return
                                                 @if (row.OutsideWindow)
                                                 {
-                                                    <em class="sr-tag sr-tag-bad">Window passed</em>
+                                                    <em class="sr-tag sr-tag-bad" title="The return time of this invoice is over (System Configuration › Return Window)">Return Time Expired</em>
                                                 }
                                             </span>
 
@@ -561,11 +561,17 @@
                                 }
                                 @else
                                 {
+                                    <!-- side by side, so the card fits the screen
+                                         (owner 2026-11-29) -->
+                                    <div class="sr-pair">
+
                                     <app-textbox
 
                                         label="Value Now (Tk)"
 
-                                        placeholder="What the goods are worth now : the deduction follows"
+                                        placeholder="Worth now"
+
+                                        title="What the goods are worth now : the deduction follows"
 
                                         textCase="none"
 
@@ -596,6 +602,8 @@
                                         (valueChange)="onDeduction($event)">
 
                                     </app-textbox>
+
+                                    </div>
 
                                     <app-textbox
 
@@ -687,7 +695,12 @@
                                         <div class="sr-rows-part"><span>Booking advance</span><b>{{ money(invoice.BookingAdvance) }}</b></div>
                                     }
 
-                                    @if (invoice.BookingAdvance > 0 || invoice.PaidOnEmi > 0)
+                                    @if (invoice.ExchangeAmount > 0)
+                                    {
+                                        <div class="sr-rows-part" title="The value of the customer's old bike : it comes free again when the return is posted (next invoice, or refund by Payment Voucher)"><span>Exchange value{{ invoice.ExchangePurchaseNo ? ' (' + invoice.ExchangePurchaseNo + ')' : '' }}</span><b>{{ money(invoice.ExchangeAmount) }}</b></div>
+                                    }
+
+                                    @if (invoice.BookingAdvance > 0 || invoice.ExchangeAmount > 0 || invoice.PaidOnEmi > 0)
                                     {
                                         <div class="sr-rows-part"><span>Paid on the invoice</span><b>{{ money(invoice.PaidOnInvoice) }}</b></div>
                                     }
@@ -715,13 +728,13 @@
 
                                     @if (invoice.AgreementNo)
                                     {
-                                        <div><span>Agreement</span><b>{{ invoice.AgreementNo }} · {{ invoice.AgreementStatus }} · {{ invoice.EmiPlanCode || '-' }}</b></div>
+                                        <div><span>Agreement</span><b>{{ invoice.AgreementNo }} · {{ agreementStatusText }} · {{ invoice.EmiPlanCode || '-' }}</b></div>
                                         <div><span>Financed</span><b>{{ money(invoice.FinancedAmount) }} · {{ invoice.EmiMonths }} x {{ money(invoice.InstalmentAmount) }}</b></div>
                                         <div><span>Installments</span><b>{{ invoice.InstalmentsPaid }} paid · {{ invoice.InstalmentsLeft }} left</b></div>
                                         <div><span>Collected on EMI</span><b>{{ money(invoice.EmiCollected) }}</b></div>
                                         <div><span>Principal paid</span><b>{{ money(invoice.EmiPrincipalPaid) }}</b></div>
                                         <div><span>Interest{{ invoice.EmiPenaltyPaid > 0 ? ' / penalty' : '' }} paid</span><b>{{ money(invoice.EmiInterestPaid) }}{{ invoice.EmiPenaltyPaid > 0 ? ' / ' + money(invoice.EmiPenaltyPaid) : '' }}</b></div>
-                                        <div class="sr-rows-due"><span>Still to pay on EMI</span><b>{{ money(invoice.EmiBalance) }}</b></div>
+                                        <div class="sr-rows-due"><span>{{ beforeReturn ? 'Was still to pay on EMI' : 'Still to pay on EMI' }}</span><b>{{ money(invoice.EmiBalance) }}</b></div>
                                     }
                                 </div>
 

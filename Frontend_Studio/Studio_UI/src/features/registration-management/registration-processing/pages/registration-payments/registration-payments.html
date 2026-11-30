@@ -97,21 +97,11 @@
 
         </app-page-canvas>
 
-        @if (summaryItems.length > 0)
-        {
-            <div class="pay-summary">
-                @for (item of summaryItems; track item.label)
-                {
-                    <span class="pay-summary-item">
-                        <span class="pay-summary-label">{{ item.label }}</span>
-                        <b class="pay-summary-value">{{ item.value }}</b>
-                    </span>
-                }
-                <span class="pay-summary-note">
-                    Every payment writes a Payment Voucher, posted at once. A payment is not edited : open it and cancel it to take it back
-                </span>
-            </div>
-        }
+        <app-summary-line
+            [items]="summaryItems"
+            noun="payments"
+            note="Every payment writes a Payment Voucher, posted at once. A payment is not edited : open it and cancel it to take it back">
+        </app-summary-line>
     }
     @else if (mode === 'add')
     {
@@ -360,7 +350,7 @@
                                         {
                                             <td class="pfx-num">{{ money(line.BrtaFees) }}</td>
                                             <td class="pfx-num hp-pay rgp-in">
-                                                <input
+                                                <input data-taka
                                                     class="hp-input"
                                                     inputmode="decimal"
                                                     maxlength="15"
@@ -467,10 +457,12 @@
 
                         <app-textbox
                             label="Amount (Tk)"
-                            placeholder="0.00"
+                            placeholder="0"
                             [value]="deskAmountText"
                             inputMode="decimal"
                             [maxLength]="15"
+                            [taka]="true"
+
                             (valueChange)="onDeskAmount($event)">
                         </app-textbox>
 

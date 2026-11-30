@@ -296,11 +296,11 @@ public class ServiceInvoicesRepository
 
         if (rule.PriceIncludesVat)
         {
-            dto.VatAmount = Ws.Round(dto.Amount * rule.VatRate / (100m + rule.VatRate));
+            dto.VatAmount = decimal.Round(dto.Amount * rule.VatRate / (100m + rule.VatRate), 0, MidpointRounding.AwayFromZero);
         }
         else
         {
-            dto.VatAmount = Ws.Round(dto.Amount * rule.VatRate / 100m);
+            dto.VatAmount = decimal.Round(dto.Amount * rule.VatRate / 100m, 0, MidpointRounding.AwayFromZero);
             dto.Total = dto.Amount + dto.VatAmount;
         }
 
@@ -908,7 +908,7 @@ public class ServiceInvoicesRepository
         {
             foreach (ServiceInvoiceLineDto x in charged)
             {
-                x.Discount = Ws.Round(x.Amount * itemPercent / 100m);
+                x.Discount = decimal.Round(x.Amount * itemPercent / 100m, 0, MidpointRounding.AwayFromZero);
                 x.DiscountText = itemPercent.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "%";
             }
         }
@@ -931,7 +931,7 @@ public class ServiceInvoicesRepository
             {
                 decimal room = x.Amount - x.Discount;
 
-                decimal share = x == last ? left : Math.Min(left, Ws.Round(itemAmount * room / open));
+                decimal share = x == last ? left : Math.Min(left, decimal.Round(itemAmount * room / open, 0, MidpointRounding.AwayFromZero));
 
                 share = Math.Min(share, room);
 
@@ -950,7 +950,7 @@ public class ServiceInvoicesRepository
 
             if (x.VatAmount > 0m && x.VatRate > 0m)
             {
-                x.VatAmount = inside ? Ws.Round(net * x.VatRate / (100m + x.VatRate)) : Ws.Round(net * x.VatRate / 100m);
+                x.VatAmount = inside ? decimal.Round(net * x.VatRate / (100m + x.VatRate), 0, MidpointRounding.AwayFromZero) : decimal.Round(net * x.VatRate / 100m, 0, MidpointRounding.AwayFromZero);
                 x.Total = inside ? net : net + x.VatAmount;
             }
             else
@@ -1678,6 +1678,23 @@ public class ServiceInvoicesRepository
         var debit = new Dictionary<string, decimal>();
         var credit = new Dictionary<string, decimal>();
 
+        // Journal groups in the owner's format (2026-11-29) : the
+        // known pairs (claim, membership, part cost, outside work)
+        // are groups of their own : one debit ledger : its credits
+        var pairs = new Dictionary<string, Dictionary<string, decimal>>();
+
+        void Pair(string debitLedger, string creditLedger, decimal amount)
+        {
+            if (!pairs.TryGetValue(debitLedger, out Dictionary<string, decimal>? credits))
+            {
+                credits = new Dictionary<string, decimal>();
+
+                pairs[debitLedger] = credits;
+            }
+
+            Sb.Add(credits, creditLedger, amount);
+        }
+
         var saved = new List<(PricedLine Priced, ServiceInvoiceLines Row)>();
 
         int lineNo = 0;
@@ -1745,25 +1762,21 @@ public class ServiceInvoicesRepository
             // a free service : the brand owes its reimbursement
             if (x.ClaimAmount > 0m)
             {
-                Sb.Add(debit, line.ClaimLedger, x.ClaimAmount);
-                Sb.Add(credit, line.IncomeLedger, x.ClaimAmount);
+                Pair(line.ClaimLedger, line.IncomeLedger, x.ClaimAmount);
             }
 
             // a free membership service
             if (line.MemberValue > 0m)
             {
-                Sb.Add(debit, line.MemberExpenseLedger, line.MemberValue);
-                Sb.Add(credit, line.IncomeLedger, line.MemberValue);
+                Pair(line.MemberExpenseLedger, line.IncomeLedger, line.MemberValue);
             }
 
             // a part : its cost leaves Workshop WIP
             if (x.LineType == Sb.Part && x.Cost > 0m)
             {
-                Sb.Add(debit, line.CogsLedger, x.Cost);
-
                 foreach (KeyValuePair<string, decimal> w in line.Wip)
                 {
-                    Sb.Add(credit, w.Key, w.Value);
+                    Pair(line.CogsLedger, w.Key, w.Value);
                 }
             }
 
@@ -1772,18 +1785,16 @@ public class ServiceInvoicesRepository
             // leaves Workshop WIP
             if (x.LineType == Sb.Outside && x.Cost > 0m)
             {
-                Sb.Add(debit, priced.OutsideCostLedger, x.Cost);
-
                 if (line.Wip.Count > 0)
                 {
                     foreach (KeyValuePair<string, decimal> w in line.Wip)
                     {
-                        Sb.Add(credit, w.Key, w.Value);
+                        Pair(priced.OutsideCostLedger, w.Key, w.Value);
                     }
                 }
                 else
                 {
-                    Sb.Add(credit, priced.OutsidePayableLedger, x.Cost);
+                    Pair(priced.OutsideCostLedger, priced.OutsidePayableLedger, x.Cost);
                 }
             }
         }
@@ -1850,6 +1861,36 @@ public class ServiceInvoicesRepository
 
         postingLines.AddRange(debit.Where(x => x.Value > 0m).Select(x => new VoucherPostingLine { GroupNo = 1, LedgerCode = x.Key, Debit = x.Value, Narration = narration }));
         postingLines.AddRange(credit.Where(x => x.Value > 0m).Select(x => new VoucherPostingLine { GroupNo = 1, LedgerCode = x.Key, Credit = x.Value, Narration = narration }));
+
+        // Group 1 is the sale; a discount (or an estimate charge that
+        // comes off) beside the customer is split by the shaper :
+        // its own group against its part of the income ledgers
+        HashSet<string> incomeLedgers =
+            priced.Lines.Select(x => x.IncomeLedger).Where(x => !string.IsNullOrWhiteSpace(x)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        postingLines = AppCore.Infrastructure.Platform.Accounting.JournalGroupShaper.Shape(postingLines, incomeLedgers);
+
+        // The known pairs : one group each (one debit : its credits)
+        int pairGroup = postingLines.Count > 0 ? postingLines.Max(x => x.GroupNo) : 0;
+
+        foreach (KeyValuePair<string, Dictionary<string, decimal>> pair in pairs)
+        {
+            List<KeyValuePair<string, decimal>> credits =
+                pair.Value.Where(x => x.Value > 0m).ToList();
+
+            decimal amount = credits.Sum(x => x.Value);
+
+            if (amount <= 0m)
+            {
+                continue;
+            }
+
+            pairGroup++;
+
+            postingLines.Add(new VoucherPostingLine { GroupNo = pairGroup, LedgerCode = pair.Key, Debit = amount, Narration = narration });
+
+            postingLines.AddRange(credits.Select(x => new VoucherPostingLine { GroupNo = pairGroup, LedgerCode = x.Key, Credit = x.Value, Narration = narration }));
+        }
 
         if (postingLines.Count >= 2)
         {
@@ -2015,32 +2056,9 @@ public class ServiceInvoicesRepository
             }
         }
 
-        // A membership free service : the window of today is used
-        // (not with Membership Management off for this company)
-        if (card.JobType == Sb.MembershipJob && card.ChassisNo.Length > 0
-            && AppCore.Application.Platform.Tenancy.ModuleSwitch.IsOn(AppCore.Application.Platform.Tenancy.ModuleKeys.Membership))
-        {
-            List<long> membershipIds =
-                await _context.Set<MembershipStatus>().AsNoTracking()
-                    .Where(x => !x.IsDeleted && x.ChassisNo == card.ChassisNo)
-                    .Select(x => x.MembershipId)
-                    .ToListAsync();
-
-            MembershipServiceWindows? window =
-                membershipIds.Count == 0
-                    ? null
-                    : await _context.Set<MembershipServiceWindows>()
-                        .Where(x => membershipIds.Contains(x.MembershipId) && x.UsedDate == null && x.FromDate <= today && x.ToDate >= today)
-                        .OrderBy(x => x.FromDate)
-                        .FirstOrDefaultAsync();
-
-            if (window != null)
-            {
-                window.UsedDate = today;
-                window.UsedReference = card.JobCardNo;
-                window.UsedBy = userId;
-            }
-        }
+        // Membership free services are claimed on the job card (Job
+        // Card Opening) and read from the posted invoice : nothing to
+        // mark at delivery (owner 2026-11-30, the windows are gone)
 
         Ws.AddHistory(_context, InvoiceEntity, invoice.ServiceInvoiceId, "Status", "Bike Delivered", $"{invoice.InvoiceNo} : the bike of job card {card.JobCardNo} was delivered.", userId);
     }

@@ -524,7 +524,8 @@ implements OnInit, OnDestroy
         { label:'Motor Bikes', value:'MB' },
         { label:'Spare Parts', value:'SP' },
         { label:'Accessories', value:'AC' },
-        { label:'Service', value:'SV' }
+        { label:'Service', value:'SV' },
+        { label:'Resale & Exchange', value:'RX' }
     ];
 
 

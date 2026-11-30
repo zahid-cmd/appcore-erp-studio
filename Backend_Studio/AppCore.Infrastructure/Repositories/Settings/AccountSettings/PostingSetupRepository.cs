@@ -144,7 +144,8 @@ public class PostingSetupRepository : IPostingSetupRepository
         }
 
         // Human Resource Management : payroll and provident fund
-        if (AppCore.Application.Platform.Tenancy.ModuleSwitch.IsOff(AppCore.Application.Platform.Tenancy.ModuleKeys.HumanResource))
+        // (not with HR off or Basic, 2026-11-28)
+        if (!AppCore.Application.Platform.Tenancy.ModuleSwitch.IsFull(AppCore.Application.Platform.Tenancy.ModuleKeys.HumanResource))
         {
             setups.RemoveAll(x => x.PurposeCode.StartsWith("PAYROLL-", StringComparison.OrdinalIgnoreCase)
                                || x.PurposeCode.StartsWith("PF-", StringComparison.OrdinalIgnoreCase));

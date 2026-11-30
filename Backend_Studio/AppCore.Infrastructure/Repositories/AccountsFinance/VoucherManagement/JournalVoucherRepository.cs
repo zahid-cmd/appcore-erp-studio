@@ -609,12 +609,13 @@ public class JournalVoucherRepository : IJournalVoucherRepository
             : text.Substring(0, maxLength);
     }
 
+    // Typed amounts : whole taka, no paisa (owner 2026-11-28)
     private static bool IsMoney
     (
         decimal value
     )
     {
-        return decimal.Round(value, 2) == value;
+        return decimal.Truncate(value) == value;
     }
 
 
@@ -1028,7 +1029,7 @@ public class JournalVoucherRepository : IJournalVoucherRepository
         if (!(row.Amount > 0) || !IsMoney(row.Amount))
         {
             throw new InvalidOperationException(
-                $"{label} : amount must be more than 0 with at most 2 decimals.");
+                $"{label} : amount must be more than 0 in whole taka (no paisa).");
         }
 
         return new JournalVoucherLines

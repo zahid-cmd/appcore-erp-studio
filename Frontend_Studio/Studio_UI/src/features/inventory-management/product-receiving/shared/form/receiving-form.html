@@ -431,15 +431,32 @@
                             }
                             @else
                             {
-                                <button
-                                    type="button"
-                                    class="pof-shelf"
-                                    title="Add every line still in transit, full quantity"
-                                    [disabled]="!purchase || productItems.length === 0"
-                                    (click)="addAll()">
-                                    <i class="fas fa-layer-group"></i>
-                                    Add All
-                                </button>
+                                @if (hasProductShelf)
+                                {
+                                    <!-- SP / AC : the Product Shelf (the
+                                         invoice's items as cards) -->
+                                    <button
+                                        type="button"
+                                        class="pof-shelf"
+                                        title="Product Shelf : the items of the purchase invoice"
+                                        [disabled]="!purchase"
+                                        (click)="openShelf()">
+                                        <i class="fas fa-store"></i>
+                                        Shelf
+                                    </button>
+                                }
+                                @else
+                                {
+                                    <button
+                                        type="button"
+                                        class="pof-shelf"
+                                        title="Add every line still in transit, full quantity"
+                                        [disabled]="!purchase || productItems.length === 0"
+                                        (click)="addAll()">
+                                        <i class="fas fa-layer-group"></i>
+                                        Add All
+                                    </button>
+                                }
                             }
 
                             <button
@@ -790,7 +807,7 @@
                                             <td
                                                 [attr.colspan]="page.hasShelves ? 7 : 6"
                                                 class="pof-empty">
-                                                @if (!purchase) { Select the purchase invoice, then add its {{ page.itemLower }} on the left. } @else { No {{ page.itemLower }} yet. Pick a line on the left and press Add, or Add All for every line. Double-click a line to edit it. }
+                                                @if (!purchase) { Select the purchase invoice, then add its {{ page.itemLower }} on the left. } @else { No {{ page.itemLower }} yet. Pick a line on the left and press Add, or {{ hasProductShelf ? 'open the Shelf' : 'Add All for every line' }}. Double-click a line to edit it. }
                                             </td>
                                         </tr>
                                     }
@@ -1454,3 +1471,20 @@
 <app-toast></app-toast>
 
 <app-progress-dialog></app-progress-dialog>
+
+<!-- Product Shelf popup (SP / AC) -->
+@if (hasProductShelf)
+{
+    <app-product-shelf
+        [open]="shelfOpen"
+        [title]="'Product Shelf · ' + page.title"
+        [subtitle]="shelfSubtitle"
+        [products]="shelfProducts"
+        [options]="shelfOptions"
+        [place]="shelfPlace"
+        [maxLines]="0"
+        [lineCount]="addedLines.length"
+        (add)="onShelfAdd($event)"
+        (closed)="closeShelf()">
+    </app-product-shelf>
+}

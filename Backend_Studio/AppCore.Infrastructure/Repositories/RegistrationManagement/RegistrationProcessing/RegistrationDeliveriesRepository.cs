@@ -272,7 +272,7 @@ public class RegistrationDeliveriesRepository
 
             List<JournalVoucherLineDto> lines = new();
 
-            void Line(string side, string ledger, decimal amount)
+            void Line(int group, string side, string ledger, decimal amount)
             {
                 if (amount > 0m)
                 {
@@ -280,7 +280,7 @@ public class RegistrationDeliveriesRepository
                         new JournalVoucherLineDto
                         {
                             Side = side,
-                            GroupNo = 1,
+                            GroupNo = group,
                             LedgerType = "General Ledger",
                             LedgerCode = ledger,
                             Amount = amount,
@@ -289,11 +289,33 @@ public class RegistrationDeliveriesRepository
                 }
             }
 
-            Line("Debit", collectionLedger, commission + Math.Max(0m, surplus));
-            Line("Debit", surplusLedger, Math.Max(0m, -surplus));
-            Line("Credit", commissionLedger, commission);
-            Line("Credit", surplusLedger, Math.Max(0m, surplus));
-            Line("Credit", collectionLedger, Math.Max(0m, -surplus));
+            // Journal groups in the owner's format (2026-11-29) :
+            //   surplus (or none) : Dr Collection / Cr Commission
+            //                       + Cr Surplus (one : many)
+            //   shortfall         : group 1 Dr Collection / Cr
+            //                       Commission; group 2 Dr Surplus /
+            //                       Cr Collection (one : one each)
+            if (surplus >= 0m)
+            {
+                Line(1, "Debit", collectionLedger, commission + surplus);
+                Line(1, "Credit", commissionLedger, commission);
+                Line(1, "Credit", surplusLedger, surplus);
+            }
+            else
+            {
+                int shortGroup = 1;
+
+                if (commission > 0m)
+                {
+                    Line(1, "Debit", collectionLedger, commission);
+                    Line(1, "Credit", commissionLedger, commission);
+
+                    shortGroup = 2;
+                }
+
+                Line(shortGroup, "Debit", surplusLedger, -surplus);
+                Line(shortGroup, "Credit", collectionLedger, -surplus);
+            }
 
             JournalVoucherSavedDto voucher =
                 await _journalVouchers.CreatePostedAsync(

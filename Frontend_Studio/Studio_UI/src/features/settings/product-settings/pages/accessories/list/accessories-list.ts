@@ -815,21 +815,15 @@ implements OnInit, OnDestroy
         },
 
         {
-            header:'Product Code',
+            header:'Code / Part No',
 
             field:'ProductCode',
 
-            width:'140px',
+            // Two lines : the part number under the code
 
-            align:'center'
-        },
+            subField:'PartNumber',
 
-        {
-            header:'Part Number',
-
-            field:'PartNumber',
-
-            width:'160px',
+            width:'190px',
 
             align:'left'
         },
@@ -839,17 +833,23 @@ implements OnInit, OnDestroy
 
             field:'AccessoryName',
 
-            width:'210px',
+            width:'290px',
 
             align:'left'
         },
 
         {
-            header:'Sub Category',
+            header:'Sub Category / Use',
 
             field:'SubCategoryName',
 
-            width:'180px',
+            // Two lines : the use (For Sale / Additional /
+
+            // Promotional) under the sub category
+
+            subField:'AccessoryUseText',
+
+            width:'250px',
 
             // "shared" pill : fits other models / linked here
             flagField:'IsShared',
@@ -857,18 +857,6 @@ implements OnInit, OnDestroy
             flagText:'shared',
 
             flagTitleField:'SharedTitle',
-
-            align:'left'
-        },
-
-        {
-            header:'Use',
-
-            field:'AccessoryUseText',
-
-            width:'130px',
-
-            sortable:false,
 
             align:'left'
         },
@@ -900,7 +888,7 @@ implements OnInit, OnDestroy
             header:'Locations',
 
             field:'LocationsText',
-            width:'180px',
+            width:'230px',
             sortable:false,
 
             align:'left'

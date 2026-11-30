@@ -50,6 +50,14 @@ import
 }
 from './product-shelf.model';
 
+import
+{
+    ShelfPlaceApi,
+    ShelfPlaced,
+    ShelfPlaceItem
+}
+from './product-shelf.model';
+
 
 // One row of the Picked tray (texts as typed)
 interface TrayRow
@@ -75,6 +83,16 @@ interface TrayRow
     // DP given (typed / from the last order), not worked out
     dpTyped:
         boolean;
+
+    // Place boxes : rack · shelf · bin (0 = none)
+    rackId:
+        number;
+
+    shelf:
+        number;
+
+    bin:
+        number;
 }
 
 
@@ -301,7 +319,10 @@ export class ProductShelfComponent
             marginText:start.margin !== null && this.options.showMargin ? String(start.margin) : '',
             dpText:start.dp > 0 ? String(start.dp) : '',
             // MRP invoice : DP follows MRP and Margin % (read only)
-            dpTyped:start.dp > 0 && !this.options.showMargin
+            dpTyped:start.dp > 0 && !this.options.showMargin,
+            rackId:item.startPlace?.rackId ?? 0,
+            shelf:item.startPlace?.shelf ?? 0,
+            bin:item.startPlace?.bin ?? 0
         };
     }
 
@@ -336,6 +357,20 @@ export class ProductShelfComponent
         if
         (
             row.product.inOrderQty <= 0
+        )
+        {
+            return true;
+        }
+
+        if
+        (
+            this.place
+            &&
+            (
+                row.rackId !== (row.product.startPlace?.rackId ?? 0)
+                || row.shelf !== (row.product.startPlace?.shelf ?? 0)
+                || row.bin !== (row.product.startPlace?.bin ?? 0)
+            )
         )
         {
             return true;
@@ -418,6 +453,111 @@ export class ProductShelfComponent
 
     // Switch "Max Lines" (0 = no limit) and the lines already on
     // the order; a pick of an item on the order only updates it
+    // Place boxes (Rack / Shelf / Bin) on the picked rows; null = off
+    @Input()
+    place:
+        ShelfPlaceApi | null =
+        null;
+
+    private othersOf
+    (
+        row:
+            TrayRow
+    ):
+        ShelfPlaced[]
+    {
+        return this.tray
+            .filter(x => x !== row && x.rackId > 0)
+            .map(x => ({ code:x.product.code, rackId:x.rackId, shelf:x.shelf, bin:x.bin }));
+    }
+
+    rackItems
+    (
+        row:
+            TrayRow
+    ):
+        ShelfPlaceItem[]
+    {
+        return this.place?.racks(row.product.code, this.othersOf(row)) ?? [];
+    }
+
+    shelfItems
+    (
+        row:
+            TrayRow
+    ):
+        ShelfPlaceItem[]
+    {
+        return row.rackId
+            ? this.place?.shelves(row.product.code, row.rackId, this.othersOf(row)) ?? []
+            : [];
+    }
+
+    binItems
+    (
+        row:
+            TrayRow
+    ):
+        ShelfPlaceItem[]
+    {
+        return row.rackId && row.shelf
+            ? this.place?.bins(row.product.code, row.rackId, row.shelf, row.bin, this.othersOf(row)) ?? []
+            : [];
+    }
+
+    onRack
+    (
+        row:
+            TrayRow,
+        value:
+            any
+    ):
+        void
+    {
+        row.rackId =
+            Number(value) || 0;
+
+        const first =
+            row.rackId
+                ? this.place?.first(row.product.code, row.rackId, this.othersOf(row)) ?? null
+                : null;
+
+        row.shelf = first?.shelf ?? 0;
+
+        row.bin = first?.bin ?? 0;
+    }
+
+    onShelfNo
+    (
+        row:
+            TrayRow,
+        value:
+            any
+    ):
+        void
+    {
+        row.shelf =
+            Number(value) || 0;
+
+        row.bin =
+            row.shelf
+                ? this.place?.firstBin(row.product.code, row.rackId, row.shelf, this.othersOf(row)) ?? 0
+                : 0;
+    }
+
+    onBin
+    (
+        row:
+            TrayRow,
+        value:
+            any
+    ):
+        void
+    {
+        row.bin =
+            Number(value) || 0;
+    }
+
     @Input()
     maxLines:
         number =
@@ -799,7 +939,7 @@ export class ProductShelfComponent
         void
     {
         const first =
-            this.filtered.find(x => !this.isPicked(x.code) && !this.isBlocked(x));
+            this.filtered.find(x => !this.isPicked(x.code) && !this.isBlocked(x) && !x.blockedText);
 
         if
         (
@@ -828,6 +968,15 @@ export class ProductShelfComponent
     ):
         void
     {
+        // Shown only (e.g. Not Priced) : cannot be picked
+        if
+        (
+            item.blockedText
+        )
+        {
+            return;
+        }
+
         // Picked already, clicked again : one more of it (only the
         // pages that ask for it : options.reclickAddsQty)
         const picked =
@@ -1194,7 +1343,40 @@ export class ProductShelfComponent
             qty + free > row.product.room
         )
         {
-            return `At most ${row.product.room} (Max Stock Level)`;
+            return `At most ${row.product.room} (${this.options.roomWord || 'Max Stock Level'})`;
+        }
+
+        // Place boxes : the rack when it is a must; a rack needs its
+        // shelf and bin
+        if
+        (
+            this.place
+        )
+        {
+            if
+            (
+                this.place.required() && !row.rackId
+            )
+            {
+                return 'Choose the rack';
+            }
+
+            if
+            (
+                row.rackId && (!row.shelf || !row.bin)
+            )
+            {
+                return 'Choose the shelf and bin (this rack has no free bin?)';
+            }
+        }
+
+        // Quantity only : nothing else to check
+        if
+        (
+            this.options.qtyOnly
+        )
+        {
+            return '';
         }
 
         // Sales : the price is the MRP (read only; a quotation may
@@ -1445,7 +1627,8 @@ export class ProductShelfComponent
                 ({
                     code:row.product.code,
                     figures:this.figuresOf(row),
-                    dpTyped:row.dpTyped || !this.options.showMargin
+                    dpTyped:row.dpTyped || !this.options.showMargin,
+                    place:this.place ? { rackId:row.rackId, shelf:row.shelf, bin:row.bin } : undefined
                 })
             )
         );

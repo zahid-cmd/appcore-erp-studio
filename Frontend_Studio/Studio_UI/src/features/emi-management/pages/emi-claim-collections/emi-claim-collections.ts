@@ -350,6 +350,27 @@ implements OnInit
         return this.adjusted ? 'Adjustment' : 'Money';
     }
 
+    // The page toolbar of the form (owner 2026-11-29) : one tab that
+    // names the form and how it is received; the choice itself is
+    // the Received As switch on the left card.
+    get pageTabs(): ControlTab[]
+    {
+        const label =
+            this.isNew
+                ? 'Claim Collection'
+                : (this.adjusted ? 'Collection - Adjusted with Supplier' : 'Collection - Bank / Cash');
+
+        if (this.pageTabsCache.length === 0 || this.pageTabsCache[0].label !== label)
+        {
+            this.pageTabsCache = [{ id:'collection', label }];
+        }
+
+        return this.pageTabsCache;
+    }
+
+    private pageTabsCache:
+        ControlTab[] = [];
+
     // A posted collection : its own way only. A brand without a
     // supplier : no adjustment.
     private setFormTabs():

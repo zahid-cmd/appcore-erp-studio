@@ -146,15 +146,21 @@ export class UsedBikesService
         `${environment.apiUrl}/resale-exchange-shop/used-bike-stock/used-bikes`;
 
     // all (Inventory - Used Bikes) : the sold bikes too
-    getPage(all = false):
+    // everyBranch (Used Bikes On Hand, view only) : every branch;
+    // else the bikes of the working branch (core business rule)
+    getPage(all = false, everyBranch = false):
         Observable<UsedBikesPage>
     {
+        const query =
+            [all ? 'all=true' : '', everyBranch ? 'everyBranch=true' : ''].filter(x => x.length > 0).join('&');
+
         return this.http
-            .get<any>(all ? `${this.apiUrl}?all=true` : this.apiUrl)
+            .get<any>(query ? `${this.apiUrl}?${query}` : this.apiUrl)
             .pipe(
                 map(
                     page =>
                     ({
+                        BlockMessage:text(page, 'BlockMessage'),
                         Accounts:accounts(page),
                         Bikes:
                             list(page, 'Bikes').map(
@@ -351,7 +357,15 @@ export class UsedBikeSalesService
                                     ProductName:text(b, 'ProductName'),
                                     TotalCost:num(b, 'TotalCost'),
 
-                                    ResalePrice:num(b, 'ResalePrice')
+                                    ResalePrice:num(b, 'ResalePrice'),
+
+                                    PriceText:
+                                        num(b, 'ResalePrice') > 0
+                                            ? 'Tk ' + Math.round(num(b, 'ResalePrice')).toLocaleString('en-IN')
+                                            : 'No price',
+
+                                    PriceTone:
+                                        num(b, 'ResalePrice') > 0 ? 'good' : 'bad'
                                 })
                             ),
                         Sales:
@@ -392,7 +406,9 @@ export class UsedBikeSalesService
                                     Note:text(s, 'Note'),
                                     TransferStatus:text(s, 'TransferStatus'),
                                     TransferDate:text(s, 'TransferDate').slice(0, 10),
-                                    Status:text(s, 'Status')
+                                    Status:text(s, 'Status'),
+                                    CancelReason:text(s, 'CancelReason'),
+                                    CancelledDate:text(s, 'CancelledDate').slice(0, 10)
                                 })
                             )
                     })
@@ -467,6 +483,19 @@ export class UsedBikeSalesService
         Observable<void>
     {
         return this.http.post<void>(`${this.apiUrl}/${usedBikeSaleId}/post`, {});
+    }
+
+    // Posted -> Cancelled : the journal reversed, the bike In Stock
+    cancel
+    (
+        usedBikeSaleId:
+            number,
+        reason:
+            string
+    ):
+        Observable<void>
+    {
+        return this.http.post<void>(`${this.apiUrl}/${usedBikeSaleId}/cancel`, { Reason:reason });
     }
 
     transferDone

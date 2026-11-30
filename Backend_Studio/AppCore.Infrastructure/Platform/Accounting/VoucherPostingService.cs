@@ -333,6 +333,27 @@ public class VoucherPostingService : IVoucherPostingService
         string defaultNarration =
             Limit(request.Narration, NarrationMaxLength);
 
+        // (owner 2026-11-30) never the credit first : inside every
+        // group the debit lines are written before the credit lines,
+        // whatever the order they were given in (auto journals and
+        // manual vouchers alike). The groups keep their own order.
+        Dictionary<int, int> groupOrder =
+            new();
+
+        foreach (PostingRow row in rows)
+        {
+            groupOrder.TryAdd(row.Line.GroupNo, groupOrder.Count);
+        }
+
+        rows =
+            rows
+                .Select((row, index) => new { row, index })
+                .OrderBy(x => groupOrder[x.row.Line.GroupNo])
+                .ThenBy(x => x.row.Line.Credit > 0 ? 1 : 0)
+                .ThenBy(x => x.index)
+                .Select(x => x.row)
+                .ToList();
+
         List<VoucherEntries> entries =
             rows
                 .Select

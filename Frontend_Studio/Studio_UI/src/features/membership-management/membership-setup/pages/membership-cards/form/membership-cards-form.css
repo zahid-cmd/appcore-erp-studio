@@ -17,3 +17,290 @@
 {
     max-width: 640px;
 }
+
+/* The card face (2026-11-29) : in place of the drawing */
+.ws-hero > .mc-face
+{
+    align-self: center;
+    margin: 4px 0 6px;
+}
+
+/* Card Design : one tile per look, all the same width; each tile
+   is a small card in that look (2026-11-30) */
+.mc-designs
+{
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 14px;
+}
+
+.mc-designs-label
+{
+    color: #475569;
+    font-size: 12.5px;
+    font-weight: 600;
+}
+
+.mc-swatches
+{
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 10px;
+}
+
+@media (max-width: 1100px)
+{
+    .mc-swatches
+    {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+.mc-swatch
+{
+    --face: linear-gradient(135deg, #f7e7a8 0%, #d9b24c 40%, #b88a1e 65%, #ecd081 100%);
+    --ink: #3b2a05;
+
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+    padding: 6px 6px 8px;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    background: #ffffff;
+    color: #334155;
+    cursor: pointer;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.mc-swatch[data-design="silver"]
+{
+    --face: linear-gradient(135deg, #f4f6f9 0%, #cfd5de 45%, #aab3c0 68%, #e9edf2 100%);
+    --ink: #1f2937;
+}
+
+.mc-swatch[data-design="platinum"]
+{
+    --face: linear-gradient(135deg, #e6e9f0 0%, #b5bfd1 40%, #7f8ba3 70%, #cfd6e3 100%);
+    --ink: #111827;
+}
+
+.mc-swatch[data-design="blue"]
+{
+    --face: linear-gradient(135deg, #1e3a8a 0%, #1d4ed8 50%, #172554 100%);
+    --ink: #ffffff;
+}
+
+.mc-swatch[data-design="emerald"]
+{
+    --face: linear-gradient(135deg, #065f46 0%, #059669 50%, #064e3b 100%);
+    --ink: #ffffff;
+}
+
+.mc-swatch[data-design="black"]
+{
+    --face: linear-gradient(135deg, #1f2937 0%, #0b0f17 55%, #262c38 100%);
+    --ink: #f3e3b0;
+}
+
+/* the small card */
+.mc-swatch-face
+{
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 44px;
+    border-radius: 7px;
+    background: var(--face);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 3px 8px -5px rgba(15, 23, 42, 0.45);
+    overflow: hidden;
+}
+
+.mc-swatch-face::after
+{
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(120% 90% at 0% 0%, rgba(255, 255, 255, 0.35) 0%, rgba(255, 255, 255, 0) 50%);
+}
+
+.mc-swatch-chip
+{
+    position: absolute;
+    left: 10px;
+    top: 50%;
+    width: 20px;
+    height: 15px;
+    border-radius: 3px;
+    transform: translateY(-50%);
+    background: linear-gradient(135deg, #f3e1a0 0%, #c9a640 50%, #f1dc93 100%);
+    box-shadow: inset 0 0 0 1px rgba(120, 90, 20, 0.35);
+}
+
+.mc-swatch-tick
+{
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #ffffff;
+    color: #4f46e5;
+    font-size: 9.5px;
+    transform: translateY(-50%);
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.3);
+}
+
+.mc-swatch-name
+{
+    overflow: hidden;
+    font-size: 12px;
+    font-weight: 600;
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.mc-swatch:hover:not(:disabled)
+{
+    border-color: #c7d2fe;
+    transform: translateY(-1px);
+    box-shadow: 0 6px 14px -10px rgba(30, 58, 138, 0.5);
+}
+
+.mc-swatch:disabled
+{
+    cursor: default;
+    opacity: 0.75;
+}
+
+.mc-swatch-on,
+.mc-swatch-on:hover:not(:disabled)
+{
+    border-color: #4f46e5;
+    background: #f5f7ff;
+    color: #312e81;
+    box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.14);
+}
+
+.mc-swatch-on .mc-swatch-name
+{
+    font-weight: 700;
+}
+
+.mc-swatch:focus-visible
+{
+    outline: 2px solid #4f46e5;
+    outline-offset: 2px;
+}
+
+/* A look another card uses : locked (owner 2026-11-30) */
+.mc-swatch-used,
+.mc-swatch-used:disabled
+{
+    border-style: dashed;
+    background: #f8fafc;
+    cursor: not-allowed;
+    opacity: 1;
+}
+
+.mc-swatch-used .mc-swatch-face
+{
+    filter: grayscale(0.55) brightness(1.05);
+    opacity: 0.55;
+}
+
+.mc-swatch-used .mc-swatch-name
+{
+    color: #94a3b8;
+}
+
+.mc-swatch-lock
+{
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: rgba(15, 23, 42, 0.72);
+    color: #ffffff;
+    font-size: 10px;
+    transform: translate(-50%, -50%);
+}
+
+.mc-swatch-user
+{
+    margin-top: -4px;
+    overflow: hidden;
+    color: #94a3b8;
+    font-size: 10.5px;
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.mc-designs-note
+{
+    color: #b45309;
+    font-size: 12px;
+}
+
+/* Complimentary card (2026-11-30) */
+.mc-comp
+{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-top: 14px;
+    padding: 10px 14px;
+    border: 1px dashed #c7d2fe;
+    border-radius: 12px;
+    background: #f8faff;
+}
+
+.mc-comp-text
+{
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.mc-comp-text b
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: #1e293b;
+    font-size: 13.5px;
+    font-weight: 700;
+}
+
+.mc-comp-text b i
+{
+    color: #db2777;
+}
+
+.mc-comp-text small
+{
+    color: #64748b;
+    font-size: 12px;
+}
+
+.mc-comp app-toggle-switch
+{
+    flex: 0 0 240px;
+}

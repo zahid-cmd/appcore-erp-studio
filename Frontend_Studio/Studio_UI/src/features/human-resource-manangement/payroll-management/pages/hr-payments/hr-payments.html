@@ -308,7 +308,7 @@
                                         <td class="pfx-num">{{ line.Paid ? money(line.Paid) : '' }}</td>
                                         <td class="pfx-num">{{ money(line.Due) }}</td>
                                         <td class="pfx-num hp-pay">
-                                            <input
+                                            <input data-taka
                                                 class="hp-input"
                                                 inputmode="decimal"
                                                 maxlength="15"
@@ -404,10 +404,12 @@
 
                         <app-textbox
                             label="Amount (Tk)"
-                            placeholder="0.00"
+                            placeholder="0"
                             [value]="deskAmountText"
                             inputMode="decimal"
-                            [maxLength]="15"
+                            [maxLength]="15"
+                            [taka]="true"
+
                             (valueChange)="onDeskAmount($event)">
                         </app-textbox>
 

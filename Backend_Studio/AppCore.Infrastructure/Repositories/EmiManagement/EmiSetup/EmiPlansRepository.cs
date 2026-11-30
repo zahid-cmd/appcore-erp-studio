@@ -36,6 +36,12 @@ public class EmiPlansRepository
 
     public const string PenaltyNone = "None";
     public const string PenaltyFixed = "Fixed";
+
+    // (owner 2026-11-29) Fixed with the switch Recurring : the Tk
+    // is charged for every month an installment stays late. Saved
+    // as a penalty type of its own, so an agreement keeps it with
+    // the rest of the plan's penalty rule.
+    public const string PenaltyFixedMonth = "FixedMonth";
     public const string PenaltyPercent = "Percent";
 
     private readonly AppDbContext _context;
@@ -119,6 +125,7 @@ public class EmiPlansRepository
 
         string penalty =
             p.PenaltyType == PenaltyFixed ? $"penalty Tk {p.PenaltyValue:#,0.##} a late installment"
+            : p.PenaltyType == PenaltyFixedMonth ? $"penalty Tk {p.PenaltyValue:#,0.##} for every month an installment is late"
             : p.PenaltyType == PenaltyPercent ? $"penalty {p.PenaltyValue:0.##}% a month"
             : "no penalty";
 
@@ -296,6 +303,7 @@ public class EmiPlansRepository
 
         string penaltyType =
             string.Equals(dto.PenaltyType, PenaltyFixed, StringComparison.OrdinalIgnoreCase) ? PenaltyFixed
+            : string.Equals(dto.PenaltyType, PenaltyFixedMonth, StringComparison.OrdinalIgnoreCase) ? PenaltyFixedMonth
             : string.Equals(dto.PenaltyType, PenaltyPercent, StringComparison.OrdinalIgnoreCase) ? PenaltyPercent
             : PenaltyNone;
 
@@ -309,9 +317,9 @@ public class EmiPlansRepository
             if (penalty <= 0)
             {
                 throw new InvalidOperationException(
-                    penaltyType == PenaltyFixed
-                        ? "Type the penalty (Tk for each late installment)."
-                        : "Type the penalty (percent a month).");
+                    penaltyType == PenaltyFixed ? "Type the penalty (Tk for each late installment)."
+                    : penaltyType == PenaltyFixedMonth ? "Type the penalty (Tk for each month late)."
+                    : "Type the penalty (percent a month).");
             }
 
             if (penaltyType == PenaltyPercent && penalty > 100)

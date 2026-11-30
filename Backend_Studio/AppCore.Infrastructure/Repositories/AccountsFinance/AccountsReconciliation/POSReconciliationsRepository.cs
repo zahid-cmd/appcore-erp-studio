@@ -137,6 +137,25 @@ public class PosReconciliationsRepository : IPosReconciliationsRepository
     private string PosRecoveryLedger =>
         PostingLedgerCodes.Get(_context, PostingPurposes.PosRecovery);
 
+    //   POS Charges Payable : the charge the RV accrued on the
+    //   receipt day (owner 2026-11-29), cleared here
+    private async Task<VoucherLedgerDto> PayableLedgerAsync()
+    {
+        string code =
+            PostingLedgerCodes.TryGet(_context, PostingPurposes.PosChargesPayable);
+
+        if (code.Length == 0)
+        {
+            throw new InvalidOperationException(
+                "Posting Setup : 'POS Charges Payable' has no ledger, but the receipt accrued its POS charge there. Choose the ledger on Settings > Account Settings > Posting Setup.");
+        }
+
+        return Need(
+            await _ledgerRepository.GetByCodesAsync(new[] { code }),
+            code,
+            "POS Charges Payable ledger");
+    }
+
     // The nightly job posts as
     private const long SystemUserId = 1;
 
@@ -237,6 +256,10 @@ public class PosReconciliationsRepository : IPosReconciliationsRepository
         public decimal SaleChargeAmount { get; set; }
 
         public decimal Gross => Amount + CustomerCharge;
+
+        // The charge the RV accrued (0 = posted before 2026-11-29 :
+        // the whole fee goes to expense on settlement)
+        public decimal AccruedCharge { get; set; }
 
         public List<PartySlice> Parties { get; set; } = new();
 
@@ -875,10 +898,10 @@ public class PosReconciliationsRepository : IPosReconciliationsRepository
                             ? item.Fee.Value
                             : standardFee;
 
-                    if (fee < 0 || !IsMoney(fee) || fee > source.Gross)
+                    if (fee < 0 || !Taka.IsWhole(fee) || fee > source.Gross)
                     {
                         throw new InvalidOperationException(
-                            $"{TxnLabel(source)} : the charges must be 0 to {source.Gross:N2} with at most 2 decimals.");
+                            $"{TxnLabel(source)} : the charges must be 0 to {source.Gross:N2}, in whole taka (no paisa).");
                     }
 
                     // Charge audit : a changed charge needs its reason
@@ -995,6 +1018,13 @@ public class PosReconciliationsRepository : IPosReconciliationsRepository
     //   Dr linked Bank   net
     //   Dr POS Charges   charges
     //   Cr POS account   gross
+    // A receipt that accrued its charge (owner 2026-11-29) : two
+    // groups per transaction
+    //   Dr linked Bank   net          /  Cr POS account  net
+    //   Dr POS Charges Payable  accrued
+    //      (+ Dr POS Charges : fee above the accrual)
+    //                                 /  Cr POS account  fee
+    //      (+ Cr POS Charges : the accrual above the fee, a saving)
     //===========================================================
 
     private async Task<PosReconciliationVouchers>
@@ -1023,6 +1053,11 @@ public class PosReconciliationsRepository : IPosReconciliationsRepository
 
         int group = 0;
 
+        VoucherLedgerDto? payable =
+            items.Any(x => x.Source.AccruedCharge > 0)
+                ? await PayableLedgerAsync()
+                : null;
+
         foreach (WorkItem item in items)
         {
             group++;
@@ -1040,6 +1075,65 @@ public class PosReconciliationsRepository : IPosReconciliationsRepository
                 string.IsNullOrWhiteSpace(item.Notes)
                     ? $"Card {RefText(source)} of {source.PartyName} settled ({source.VoucherNo})"
                     : item.Notes;
+
+            decimal accrued =
+                source.AccruedCharge;
+
+            if (accrued > 0)
+            {
+                // the money : Dr Bank / Cr POS account (net)
+                if (net > 0)
+                {
+                    lines.Add(
+                        Line(group, source.TransactionRef, bank.LedgerCode, bank.LedgerName, bank.SubGroupName,
+                            string.Empty, string.Empty, net, 0, text, false));
+
+                    lines.Add(
+                        Line(group, source.TransactionRef, account.LedgerCode, account.LedgerName, account.SubGroupName,
+                            string.Empty, string.Empty, 0, net, text, false));
+
+                    group++;
+                }
+
+                // the fee : the payable cleared, the difference to
+                // POS Charges
+                decimal more = item.Fee - accrued;
+
+                if (more != 0 && charges == null)
+                {
+                    throw new InvalidOperationException(
+                        $"POS Charges ledger ({PosChargesLedger}) was not found.");
+                }
+
+                string feeText = $"Card charge on {RefText(source)} (accrued {accrued:N2}, real {item.Fee:N2})";
+
+                lines.Add(
+                    Line(group, source.TransactionRef, payable!.LedgerCode, payable.LedgerName, payable.SubGroupName,
+                        string.Empty, string.Empty, accrued, 0, feeText, true));
+
+                if (more > 0)
+                {
+                    lines.Add(
+                        Line(group, source.TransactionRef, charges!.LedgerCode, charges.LedgerName, charges.SubGroupName,
+                            string.Empty, string.Empty, more, 0, feeText, true));
+                }
+
+                if (item.Fee > 0)
+                {
+                    lines.Add(
+                        Line(group, source.TransactionRef, account.LedgerCode, account.LedgerName, account.SubGroupName,
+                            string.Empty, string.Empty, 0, item.Fee, feeText, true));
+                }
+
+                if (more < 0)
+                {
+                    lines.Add(
+                        Line(group, source.TransactionRef, charges!.LedgerCode, charges.LedgerName, charges.SubGroupName,
+                            string.Empty, string.Empty, 0, -more, feeText, true));
+                }
+
+                continue;
+            }
 
             if (net > 0)
             {
@@ -1242,6 +1336,7 @@ public class PosReconciliationsRepository : IPosReconciliationsRepository
                     await _ledgerRepository.GetByCodesAsync(
                         work.Select(x => x.Source.AccountCode)
                             .Append(PosRecoveryLedger)
+                            .Append(PosChargesLedger)
                             .Concat(bankCode.Length > 0 ? new[] { bankCode } : Array.Empty<string>())
                             .Distinct());
 
@@ -1253,6 +1348,18 @@ public class PosReconciliationsRepository : IPosReconciliationsRepository
                     throw new InvalidOperationException(
                         $"POS Charges Recovery ledger ({PosRecoveryLedger}) was not found.");
                 }
+
+                // the charge accrued by the RV goes back too
+                // (Dr POS Charges Payable / Cr POS Charges)
+                VoucherLedgerDto? accrualPayable =
+                    work.Any(x => x.Source.AccruedCharge > 0)
+                        ? await PayableLedgerAsync()
+                        : null;
+
+                VoucherLedgerDto? accrualCharges =
+                    accrualPayable != null
+                        ? Need(ledgers, PosChargesLedger, "POS Charges ledger")
+                        : null;
 
                 string bankName =
                     bankCode.Length > 0
@@ -1307,6 +1414,22 @@ public class PosReconciliationsRepository : IPosReconciliationsRepository
                         lines.Add(
                             Line(group, source.TransactionRef, account.LedgerCode, account.LedgerName, account.SubGroupName,
                                 string.Empty, string.Empty, 0, source.Gross, text, false));
+
+                        // the accrued charge reversed : its own group
+                        if (source.AccruedCharge > 0)
+                        {
+                            group++;
+
+                            string accrualText = $"Card charge accrual reversed on {RefText(source)}";
+
+                            lines.Add(
+                                Line(group, source.TransactionRef, accrualPayable!.LedgerCode, accrualPayable.LedgerName, accrualPayable.SubGroupName,
+                                    string.Empty, string.Empty, source.AccruedCharge, 0, accrualText, true));
+
+                            lines.Add(
+                                Line(group, source.TransactionRef, accrualCharges!.LedgerCode, accrualCharges.LedgerName, accrualCharges.SubGroupName,
+                                    string.Empty, string.Empty, 0, source.AccruedCharge, accrualText, true));
+                        }
                     }
 
                     decimal amount =
@@ -2228,6 +2351,7 @@ public class PosReconciliationsRepository : IPosReconciliationsRepository
             CustomerCharge = IsCustomerCharge(payment.ChargeBorneBy) ? payment.ChargeAmount : 0,
             SaleChargePercent = payment.ChargePercent,
             SaleChargeAmount = payment.ChargeAmount,
+            AccruedCharge = payment.AccruedCharge,
             Parties = allocation.GetValueOrDefault(paymentId) ?? new List<PartySlice>(),
             PartiesError = partiesError
         };

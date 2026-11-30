@@ -281,11 +281,19 @@ public static class MembershipCardAccounts
                         &&
                         x.SubCategoryType ==
                         MembershipServicesType
-                        &&
+                )
+                // (2026-11-30) any live Membership Services sub
+                // category; its own income sub group is used. The
+                // one under SUB-007-005-001 first, then by code.
+                .OrderBy
+                (
+                    x =>
                         x.IncomeSubGroupCode ==
                         ServiceIncomeSubGroupCode
+                            ? 0
+                            : 1
                 )
-                .OrderBy
+                .ThenBy
                 (
                     x =>
                         x.SubCategoryCode
@@ -293,8 +301,8 @@ public static class MembershipCardAccounts
                 .FirstOrDefaultAsync()
             ??
             throw new InvalidOperationException(
-                $"No '{MembershipServicesType}' service sub category with income sub group {ServiceIncomeSubGroupCode} was found " +
-                "(Service Settings > Service Sub Category). Each card creates its complimentary service under it.");
+                $"No '{MembershipServicesType}' service sub category was found. " +
+                "Add one first : Service Settings > Service Category (Differential Services), then Service Sub Category of type Membership Services.");
 
         ServiceCategoryEntity category =
             await context

@@ -13,9 +13,6 @@ using AppCore.Infrastructure.Persistence.Paging;
 using MembershipEntity =
     AppCore.Domain.Entities.MembershipManagement.MembershipAssignment.MembershipStatus;
 
-using WindowEntity =
-    AppCore.Domain.Entities.MembershipManagement.MembershipAssignment.MembershipServiceWindows;
-
 using MembershipCardEntity =
     AppCore.Domain.Entities.MembershipManagement.MembershipSetup.MembershipCards;
 
@@ -27,6 +24,18 @@ using CustomerEntity =
 
 using MotorBikeEntity =
     AppCore.Domain.Entities.Settings.ProductSettings.MotorBikes;
+
+using SalesInvoiceMbEntity =
+    AppCore.Domain.Entities.SalesOperations.MotorBikeSales.SalesInvoicesMb;
+
+using SalesInvoiceMbLineEntity =
+    AppCore.Domain.Entities.SalesOperations.MotorBikeSales.SalesInvoicesMbLines;
+
+using ServiceInvoiceEntity =
+    AppCore.Domain.Entities.ServiceOperations.ServiceInvoices;
+
+using JobCardEntity =
+    AppCore.Domain.Entities.ServiceOperations.JobCards;
 
 using AppCore.Infrastructure.Persistence;
 using AppCore.Infrastructure.CodeMaster;
@@ -53,15 +62,13 @@ namespace AppCore.Infrastructure.Configurations.MembershipManagement.MembershipA
 //   Status = Pending until Membership Fees Collection collects the
 //            fee (Active at once when the fee is 0).
 //
-// Free services : FIXED windows from the start date, one service
-// per window (MembershipServiceWindows). States :
-//   Upcoming    - window not started
-//   Available   - inside the window (Mark Taken while Active)
-//   Lapsed      - window ended unused
-//   Rescheduled - lapsed, approved for late use : until Expiry +
-//                 grace days, at most MaxMissedServices per period
-//   Taken       - service taken (manual until job cards exist)
-// Windows never move.
+// Free services (owner 2026-11-30 : no windows) : worked out every
+// time by MembershipFreeServices from the used services
+// (MembershipServiceUses, written only by a job card claim).
+// Service 1 due on the start date; each can be taken from due -
+// Early Allowance to due + Grace days, then it lapses; next due =
+// day taken (or the lapsed due) + Interval; none after the expiry.
+// Nothing is marked by hand here.
 //
 // Status : Pending / Active / Expired (automatic after the expiry
 // date) / Suspended / Cancelled (reason required) / Renewed /
@@ -70,6 +77,18 @@ namespace AppCore.Infrastructure.Configurations.MembershipManagement.MembershipA
 // Motor bike : Product Settings > Motor Bikes + Chassis No (one open
 // membership per chassis) + Engine No. CustomerVehicleId is a
 // placeholder for the Customer Vehicles link.
+//
+// Assignment (owner 2026-11-30) :
+//   Inbound : pick a sold chassis (posted Motor Bike sales invoice,
+//             not returned / cancelled); customer, phone, bike,
+//             chassis, engine and Purchase Date come from it.
+//   Outside : customer + bike + chassis + engine + Purchase Date
+//             typed.
+//   Complimentary cards : Inbound only, fee 0 (Active at once).
+//   Last Service Date : the latest posted service invoice of the
+//             chassis, else typed on Add. Purchase / Last Service
+//             are kept as saved afterwards.
+//   Membership No : <card code>-<00001> per card (MC-01-002-00001).
 //===============================================================
 
 public class MembershipStatusRepository :
@@ -97,9 +116,11 @@ public class MembershipStatusRepository :
 
     private const string Enrollment = "Enrollment";
 
-    private const string MembershipPrefix = "MEM-";
+    public const string InboundType = "Inbound";
+    public const string OutsideType = "Outside";
 
-    private const string Months = "Months";
+    private const string PostedInvoice = "Posted";
+    private const string CancelledDelivery = "Cancelled";
 
     private const int MaxChassisLength = 50;
 
@@ -186,7 +207,7 @@ public class MembershipStatusRepository :
 
 
     //===========================================================
-    // Get By Id (with its windows)
+    // Get By Id (with its free services)
     //===========================================================
 
     public async Task<MembershipStatusDto?> GetByIdAsync(
@@ -216,7 +237,7 @@ public class MembershipStatusRepository :
 
     private async Task<List<MembershipStatusDto>> ToDtosAsync(
         List<MembershipEntity> rows,
-        bool withWindows)
+        bool withServices)
     {
         List<long> ids = rows.Select(x => x.MembershipId).ToList();
         List<long> cardIds = rows.Select(x => x.MembershipCardId).Distinct().ToList();
@@ -244,11 +265,8 @@ public class MembershipStatusRepository :
                 .Where(x => bikeIds.Contains(x.MotorBikeId))
                 .ToDictionaryAsync(x => x.MotorBikeId);
 
-        List<WindowEntity> windows =
-            await _context.Set<WindowEntity>().AsNoTracking()
-                .Where(x => ids.Contains(x.MembershipId))
-                .OrderBy(x => x.WindowNo)
-                .ToListAsync();
+        Dictionary<long, List<MembershipFreeServices.UseInfo>> uses =
+            await MembershipFreeServices.UsesAsync(_context, ids);
 
         DateOnly today = Today;
 
@@ -260,13 +278,14 @@ public class MembershipStatusRepository :
             CustomerEntity? customer = customers.GetValueOrDefault(x.CustomerId);
             MotorBikeEntity? bike = bikes.GetValueOrDefault(x.MotorBikeId);
 
-            List<WindowEntity> own =
-                windows.Where(w => w.MembershipId == x.MembershipId).ToList();
+            List<MembershipFreeServices.ServiceRow> services =
+                MembershipFreeServices.Build(x, uses.GetValueOrDefault(x.MembershipId), today);
 
-            int approvedCount = own.Count(w => w.IsApproved);
-
-            List<MembershipServiceWindowDto> windowDtos =
-                own.Select(w => ToWindowDto(x, w, approvedCount, today)).ToList();
+            MembershipFreeServices.ServiceRow? next =
+                services.FirstOrDefault(s =>
+                    s.State == MembershipFreeServices.InJob
+                    || s.State == MembershipFreeServices.Available
+                    || s.State == MembershipFreeServices.Upcoming);
 
             MembershipStatusDto dto = new MembershipStatusDto
             {
@@ -286,19 +305,51 @@ public class MembershipStatusRepository :
                 PolicyCode = policies.GetValueOrDefault(x.MembershipPolicyId) ?? string.Empty,
                 CustomerCode = customer?.CustomerCode ?? string.Empty,
                 CustomerName = customer?.DisplayName ?? string.Empty,
-                CustomerType = customer?.CustomerType ?? string.Empty,
                 MotorBikeName = bike == null ? string.Empty : $"{bike.ProductCode} - {bike.ProductName}",
 
-                UsedCount = windowDtos.Count(w => w.State == "Taken"),
-                MissedCount = windowDtos.Count(w => w.State == "Lapsed"),
-                ApprovedCount = approvedCount,
+                UsedCount = services.Count(s => s.State == MembershipFreeServices.Taken || s.State == MembershipFreeServices.InJob),
+                MissedCount = services.Count(s => s.State == MembershipFreeServices.Lapsed),
+                RemainingCount = services.Count(s => s.State == MembershipFreeServices.Available || s.State == MembershipFreeServices.Upcoming),
+                NextServiceNo = next?.ServiceNo ?? 0,
+                NextDueDate = next?.DueDate,
+                NextFromDate = next?.FromDate,
+                NextToDate = next?.ToDate,
+                NextState = next?.State ?? string.Empty,
                 IsEditable = x.Status == Pending,
-                Windows = withWindows ? windowDtos : new List<MembershipServiceWindowDto>(),
+                FreeServices =
+                    !withServices
+                        ? new List<MembershipFreeServiceDto>()
+                        : services.Select(s => new MembershipFreeServiceDto
+                        {
+                            ServiceNo = s.ServiceNo,
+                            DueDate = s.DueDate,
+                            FromDate = s.FromDate,
+                            ToDate = s.ToDate,
+                            State = s.State,
+                            IsEstimate = s.IsEstimate,
+                            UsedDate = s.UsedDate,
+                            JobCardNo = s.JobCardNo,
+                            InvoiceNo = s.InvoiceNo,
+                            IsConverted = s.IsConverted
+                        }).ToList(),
 
                 CustomerVehicleId = x.CustomerVehicleId,
                 MotorBikeId = x.MotorBikeId,
                 ChassisNo = x.ChassisNo,
                 EngineNo = x.EngineNo,
+
+                CustomerType = string.IsNullOrWhiteSpace(x.CustomerType) ? (customer?.CustomerType ?? string.Empty) : x.CustomerType,
+                IsComplimentary = x.IsComplimentary,
+                SalesInvoiceId = x.SalesInvoiceId,
+                SalesInvoiceLineId = x.SalesInvoiceLineId,
+                SalesInvoiceNo = x.SalesInvoiceNo,
+                CustomerPhone = string.IsNullOrWhiteSpace(x.CustomerPhone) ? (customer?.Phone1 ?? string.Empty) : x.CustomerPhone,
+                PurchaseDate = x.PurchaseDate,
+                PurchaseDateSource = x.PurchaseDateSource,
+                LastServiceDate = x.LastServiceDate,
+                LastServiceSource = x.LastServiceSource,
+                CardDesign = card?.CardDesign ?? "Gold",
+                CardRank = card?.CardRank ?? 0,
 
                 EnrollmentDate = x.EnrollmentDate,
                 StartDate = x.StartDate,
@@ -316,6 +367,7 @@ public class MembershipStatusRepository :
                 ServiceInterval = x.ServiceInterval,
                 ServiceIntervalUnit = x.ServiceIntervalUnit,
                 MissedServiceGraceDays = x.MissedServiceGraceDays,
+                EarlyAllowanceDays = x.EarlyAllowanceDays,
                 MaxMissedServices = x.MaxMissedServices,
 
                 Status = x.Status,
@@ -340,90 +392,6 @@ public class MembershipStatusRepository :
 
 
     //===========================================================
-    // Window state and what can be done now
-    //===========================================================
-
-    private static string WindowState(
-        WindowEntity w,
-        DateOnly today)
-    {
-        if (w.UsedDate != null)
-        {
-            return "Taken";
-        }
-
-        if (w.IsApproved)
-        {
-            return "Rescheduled";
-        }
-
-        if (today < w.FromDate)
-        {
-            return "Upcoming";
-        }
-
-        return today <= w.ToDate
-            ? "Available"
-            : "Lapsed";
-    }
-
-
-    // Last day a missed (approved) service can still be given
-    private static DateOnly LateLimit(
-        MembershipEntity m)
-    {
-        return m.ExpiryDate.AddDays(m.MissedServiceGraceDays);
-    }
-
-
-    private static MembershipServiceWindowDto ToWindowDto(
-        MembershipEntity m,
-        WindowEntity w,
-        int approvedCount,
-        DateOnly today)
-    {
-        string state = WindowState(w, today);
-
-        bool lateOpen =
-            (m.Status == Active || m.Status == Expired)
-            &&
-            today <= LateLimit(m);
-
-        return new MembershipServiceWindowDto
-        {
-            MembershipServiceWindowId = w.MembershipServiceWindowId,
-            WindowNo = w.WindowNo,
-            FromDate = w.FromDate,
-            ToDate = w.ToDate,
-            IsCarriedOver = w.IsCarriedOver,
-            State = state,
-            UsedDate = w.UsedDate,
-            UsedReference = w.UsedReference,
-            IsApproved = w.IsApproved,
-            ApprovedDate = w.ApprovedDate,
-            ApprovalReason = w.ApprovalReason,
-
-            CanUse =
-                (state == "Available" && m.Status == Active)
-                ||
-                (state == "Rescheduled" && lateOpen),
-
-            CanUndo =
-                state == "Taken"
-                &&
-                m.Status != Cancelled,
-
-            CanApprove =
-                state == "Lapsed"
-                &&
-                lateOpen
-                &&
-                approvedCount < m.MaxMissedServices
-        };
-    }
-
-
-    //===========================================================
     // Get Defaults
     //===========================================================
 
@@ -444,7 +412,8 @@ public class MembershipStatusRepository :
 
         MembershipStatusDefaultsDto result = new MembershipStatusDefaultsDto
         {
-            NextMembershipNo = await NextMembershipNoAsync(),
+            // built from the card on save : <card code>-00001
+            NextMembershipNo = string.Empty,
             Today = Today.ToString("yyyy-MM-dd"),
             Statuses = Statuses.ToList()
         };
@@ -465,6 +434,8 @@ public class MembershipStatusRepository :
                 CardCode = card.CardCode,
                 CardName = card.CardName,
                 CardRank = card.CardRank,
+                CardDesign = card.CardDesign,
+                IsComplimentary = card.IsComplimentary,
                 MembershipPolicyId = policy.MembershipPolicyId,
                 PolicyCode = policy.PolicyCode,
                 ValidityMonths = policy.ValidityMonths,
@@ -472,10 +443,15 @@ public class MembershipStatusRepository :
                 SparePartsDiscountPercent = policy.SparePartsDiscountPercent,
                 AccessoriesDiscountPercent = policy.AccessoriesDiscountPercent,
                 ServiceChargeDiscountPercent = policy.ServiceChargeDiscountPercent,
+                OutsideEnrollmentFee = policy.OutsideEnrollmentFee,
+                OutsideSparePartsDiscountPercent = policy.OutsideSparePartsDiscountPercent,
+                OutsideAccessoriesDiscountPercent = policy.OutsideAccessoriesDiscountPercent,
+                OutsideServiceChargeDiscountPercent = policy.OutsideServiceChargeDiscountPercent,
                 FreeServiceCount = policy.FreeServiceCount,
                 ServiceInterval = policy.ServiceInterval,
                 ServiceIntervalUnit = policy.ServiceIntervalUnit,
                 MissedServiceGraceDays = policy.MissedServiceGraceDays,
+                EarlyAllowanceDays = policy.EarlyAllowanceDays,
                 MaxMissedServices = policy.MaxMissedServices
             });
         }
@@ -489,9 +465,55 @@ public class MembershipStatusRepository :
                     CustomerId = x.CustomerId,
                     CustomerCode = x.CustomerCode,
                     DisplayName = x.DisplayName,
-                    CustomerType = x.CustomerType
+                    CustomerType = x.CustomerType,
+                    Phone = x.Phone1
                 })
                 .ToListAsync();
+
+        // Inbound : sold chassis without an open membership
+        List<SoldBike> sold =
+            await SoldBikesQuery()
+                .OrderByDescending(x => x.InvoiceDate)
+                .ThenByDescending(x => x.SalesInvoiceLineId)
+                .ToListAsync();
+
+        HashSet<string> openChassis =
+            (await _context.Set<MembershipEntity>().AsNoTracking()
+                .Where(x => !x.IsDeleted && (x.Status == Pending || x.Status == Active || x.Status == Suspended))
+                .Select(x => x.ChassisNo)
+                .ToListAsync())
+            .ToHashSet();
+
+        sold = sold.Where(x => !openChassis.Contains(CleanCode(x.ChassisNo))).ToList();
+
+        Dictionary<string, (DateOnly Date, string InvoiceNo)> services =
+            await LastServicesAsync(sold.Select(x => x.ChassisNo).ToList());
+
+        result.SoldBikes =
+            sold.Select(x =>
+            {
+                bool has = services.TryGetValue(x.ChassisNo, out var last);
+
+                return new MembershipStatusSoldBikeDto
+                {
+                    SalesInvoiceLineId = x.SalesInvoiceLineId,
+                    SalesInvoiceId = x.SalesInvoiceId,
+                    InvoiceNo = x.InvoiceNo,
+                    InvoiceDate = x.InvoiceDate,
+                    CustomerId = x.CustomerId,
+                    CustomerCode = x.CustomerCode,
+                    CustomerName = x.CustomerName,
+                    CustomerPhone = x.CustomerPhone,
+                    MotorBikeId = x.MotorBikeId,
+                    ProductCode = x.ProductCode,
+                    ProductName = x.ProductName,
+                    ChassisNo = x.ChassisNo,
+                    EngineNo = x.EngineNo,
+                    LastServiceDate = has ? last.Date : null,
+                    LastServiceInvoiceNo = has ? last.InvoiceNo : string.Empty
+                };
+            })
+            .ToList();
 
         result.MotorBikes =
             await _context.Set<MotorBikeEntity>().AsNoTracking()
@@ -513,21 +535,126 @@ public class MembershipStatusRepository :
     // Next Membership No (highest, deleted included, + 1)
     //===========================================================
 
-    private async Task<string> NextMembershipNoAsync()
+    // <card code>-<00001> : counted per card, deleted rows included,
+    // never reused (owner 2026-11-30)
+    private async Task<string> NextMembershipNoAsync(
+        MembershipCardEntity card)
     {
+        string prefix = $"{card.CardCode}-";
+
         List<string> codes =
             await _context.Set<MembershipEntity>().AsNoTracking()
+                .Where(x => x.MembershipNo.StartsWith(prefix))
                 .Select(x => x.MembershipNo)
                 .ToListAsync();
 
         int highest =
             codes
-                .Where(c => (c ?? string.Empty).StartsWith(MembershipPrefix, StringComparison.OrdinalIgnoreCase))
-                .Select(c => int.TryParse(c.Substring(MembershipPrefix.Length), out int n) ? n : 0)
+                .Select(c => int.TryParse(c.Substring(prefix.Length), out int n) ? n : 0)
                 .DefaultIfEmpty(0)
                 .Max();
 
-        return CodeGenerator.GenerateMembershipNo(highest + 1);
+        return $"{prefix}{highest + 1:00000}";
+    }
+
+
+    //===========================================================
+    // Last service of chassis : the latest posted service invoice
+    //===========================================================
+
+    private async Task<Dictionary<string, (DateOnly Date, string InvoiceNo)>> LastServicesAsync(
+        List<string> chassisNos)
+    {
+        List<string> wanted =
+            chassisNos.Where(x => !string.IsNullOrWhiteSpace(x)).Distinct().ToList();
+
+        if (wanted.Count == 0)
+        {
+            return new Dictionary<string, (DateOnly, string)>();
+        }
+
+        var rows =
+            await (
+                from invoice in _context.Set<ServiceInvoiceEntity>().AsNoTracking()
+                join card in _context.Set<JobCardEntity>().AsNoTracking()
+                    on invoice.JobCardId equals card.JobCardId
+                where invoice.Status == PostedInvoice
+                      && wanted.Contains(card.ChassisNo)
+                select new { card.ChassisNo, invoice.InvoiceDate, invoice.InvoiceNo, invoice.ServiceInvoiceId }
+            ).ToListAsync();
+
+        return rows
+            .GroupBy(x => x.ChassisNo)
+            .ToDictionary(
+                g => g.Key,
+                g =>
+                {
+                    var last = g.OrderByDescending(x => x.InvoiceDate).ThenByDescending(x => x.ServiceInvoiceId).First();
+                    return (last.InvoiceDate, last.InvoiceNo);
+                });
+    }
+
+
+    public async Task<MembershipStatusLastServiceDto> GetLastServiceAsync(
+        string chassisNo)
+    {
+        string chassis = CleanCode(chassisNo);
+
+        Dictionary<string, (DateOnly Date, string InvoiceNo)> found =
+            await LastServicesAsync(new List<string> { chassis });
+
+        return found.TryGetValue(chassis, out var last)
+            ? new MembershipStatusLastServiceDto { LastServiceDate = last.Date, InvoiceNo = last.InvoiceNo }
+            : new MembershipStatusLastServiceDto();
+    }
+
+
+    //===========================================================
+    // Sold bikes (Inbound) : one per chassis line
+    //===========================================================
+
+    private IQueryable<SoldBike> SoldBikesQuery() =>
+        from header in _context.Set<SalesInvoiceMbEntity>().AsNoTracking()
+        join line in _context.Set<SalesInvoiceMbLineEntity>().AsNoTracking()
+            on header.SalesInvoiceId equals line.SalesInvoiceId
+        where !header.IsDeleted
+              && header.Status == PostedInvoice
+              && line.Quantity > line.ReturnedQuantity
+              && line.DeliveryStatus != CancelledDelivery
+              && line.ChassisNo != ""
+        select new SoldBike
+        {
+            SalesInvoiceLineId = line.SalesInvoiceLineId,
+            SalesInvoiceId = header.SalesInvoiceId,
+            InvoiceNo = header.InvoiceNo,
+            InvoiceDate = header.InvoiceDate,
+            CustomerId = header.CustomerId,
+            CustomerCode = header.CustomerCode,
+            CustomerName = header.CustomerName,
+            CustomerPhone = header.CustomerPhone,
+            MotorBikeId = line.ProductId,
+            ProductCode = line.ProductCode,
+            ProductName = line.ProductName,
+            ChassisNo = line.ChassisNo,
+            EngineNo = line.EngineNo
+        };
+
+
+    private sealed class SoldBike
+    {
+        public long SalesInvoiceLineId { get; set; }
+        public long SalesInvoiceId { get; set; }
+        public string InvoiceNo { get; set; } = string.Empty;
+        public DateOnly InvoiceDate { get; set; }
+        public long CustomerId { get; set; }
+        public string CustomerCode { get; set; } = string.Empty;
+        public string CustomerName { get; set; } = string.Empty;
+        public string CustomerPhone { get; set; } = string.Empty;
+        public long MotorBikeId { get; set; }
+        public string ProductCode { get; set; } = string.Empty;
+        public string ProductName { get; set; } = string.Empty;
+        public string ChassisNo { get; set; } = string.Empty;
+        public string EngineNo { get; set; } = string.Empty;
     }
 
 
@@ -553,6 +680,17 @@ public class MembershipStatusRepository :
         public MotorBikeEntity MotorBike { get; set; } = null!;
         public string ChassisNo { get; set; } = string.Empty;
         public string EngineNo { get; set; } = string.Empty;
+
+        // Assignment (2026-11-30)
+        public string CustomerType { get; set; } = InboundType;
+        public long? SalesInvoiceId { get; set; }
+        public long? SalesInvoiceLineId { get; set; }
+        public string SalesInvoiceNo { get; set; } = string.Empty;
+        public string CustomerPhone { get; set; } = string.Empty;
+        public DateOnly? PurchaseDate { get; set; }
+        public string PurchaseDateSource { get; set; } = string.Empty;
+        public DateOnly? LastServiceDate { get; set; }
+        public string LastServiceSource { get; set; } = string.Empty;
     }
 
 
@@ -580,51 +718,167 @@ public class MembershipStatusRepository :
             throw new InvalidOperationException($"The policy {policy.PolicyCode} of '{card.CardName}' is inactive.");
         }
 
-        CustomerEntity customer =
-            await _context.Set<CustomerEntity>().AsNoTracking()
-                .FirstOrDefaultAsync(x => x.CustomerId == dto.CustomerId && !x.IsDeleted)
-            ?? throw new InvalidOperationException("Customer is required.");
+        bool outside =
+            string.Equals((dto.CustomerType ?? string.Empty).Trim(), OutsideType, StringComparison.OrdinalIgnoreCase);
 
-        if (!customer.IsActive)
+        if (outside && card.IsComplimentary)
         {
-            throw new InvalidOperationException($"Customer '{customer.DisplayName}' is inactive.");
+            throw new InvalidOperationException(
+                $"'{card.CardName}' is a Complimentary card : it is given with a bike sold by us (Inbound) only.");
         }
 
-        MotorBikeEntity bike =
-            await _context.Set<MotorBikeEntity>().AsNoTracking()
-                .FirstOrDefaultAsync(x => x.MotorBikeId == dto.MotorBikeId && !x.IsDeleted)
-            ?? throw new InvalidOperationException("Motor Bike is required.");
+        EnrollContext ctx = new EnrollContext
+        {
+            Card = card,
+            Policy = policy,
+            CustomerType = outside ? OutsideType : InboundType
+        };
 
-        string chassis = CleanCode(dto.ChassisNo);
+        DateOnly today = Today;
 
-        if (string.IsNullOrWhiteSpace(chassis))
+        if (!outside)
+        {
+            //===================================================
+            // Inbound : everything from the sold chassis line
+            //===================================================
+
+            long lineId = dto.SalesInvoiceLineId ?? 0;
+
+            SoldBike sold =
+                await SoldBikesQuery()
+                    .FirstOrDefaultAsync(x => x.SalesInvoiceLineId == lineId)
+                ?? throw new InvalidOperationException(
+                    "Choose the sold bike (chassis) : a posted Motor Bike sales invoice, not returned or cancelled.");
+
+            ctx.Customer =
+                await _context.Set<CustomerEntity>().AsNoTracking()
+                    .FirstOrDefaultAsync(x => x.CustomerId == sold.CustomerId && !x.IsDeleted)
+                ?? throw new InvalidOperationException($"The customer of {sold.InvoiceNo} was not found.");
+
+            ctx.MotorBike =
+                await _context.Set<MotorBikeEntity>().AsNoTracking()
+                    .FirstOrDefaultAsync(x => x.MotorBikeId == sold.MotorBikeId)
+                ?? throw new InvalidOperationException($"The bike of {sold.InvoiceNo} ({sold.ProductName}) was not found in Motor Bikes.");
+
+            ctx.ChassisNo = CleanCode(sold.ChassisNo);
+            ctx.EngineNo = CleanCode(sold.EngineNo);
+            ctx.SalesInvoiceId = sold.SalesInvoiceId;
+            ctx.SalesInvoiceLineId = sold.SalesInvoiceLineId;
+            ctx.SalesInvoiceNo = sold.InvoiceNo;
+            ctx.CustomerPhone = sold.CustomerPhone ?? string.Empty;
+            ctx.PurchaseDate = sold.InvoiceDate;
+            ctx.PurchaseDateSource = sold.InvoiceNo;
+        }
+        else
+        {
+            //===================================================
+            // Outside : typed
+            //===================================================
+
+            ctx.Customer =
+                await _context.Set<CustomerEntity>().AsNoTracking()
+                    .FirstOrDefaultAsync(x => x.CustomerId == dto.CustomerId && !x.IsDeleted)
+                ?? throw new InvalidOperationException("Customer is required.");
+
+            if (!ctx.Customer.IsActive)
+            {
+                throw new InvalidOperationException($"Customer '{ctx.Customer.DisplayName}' is inactive.");
+            }
+
+            ctx.MotorBike =
+                await _context.Set<MotorBikeEntity>().AsNoTracking()
+                    .FirstOrDefaultAsync(x => x.MotorBikeId == dto.MotorBikeId && !x.IsDeleted)
+                ?? throw new InvalidOperationException("Motor Bike is required.");
+
+            ctx.ChassisNo = CleanCode(dto.ChassisNo);
+            ctx.EngineNo = CleanCode(dto.EngineNo);
+            ctx.CustomerPhone = ctx.Customer.Phone1 ?? string.Empty;
+
+            if (dto.PurchaseDate != null)
+            {
+                if (dto.PurchaseDate > today)
+                {
+                    throw new InvalidOperationException("Purchase Date cannot be in the future.");
+                }
+
+                ctx.PurchaseDate = dto.PurchaseDate;
+                ctx.PurchaseDateSource = EnteredSource;
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(ctx.ChassisNo))
         {
             throw new InvalidOperationException("Chassis No is required.");
         }
 
-        if (chassis.Length > MaxChassisLength)
+        if (ctx.ChassisNo.Length > MaxChassisLength || ctx.EngineNo.Length > MaxChassisLength)
         {
-            throw new InvalidOperationException($"Chassis No cannot be longer than {MaxChassisLength} characters.");
+            throw new InvalidOperationException($"Chassis No / Engine No cannot be longer than {MaxChassisLength} characters.");
         }
 
-        string engine = CleanCode(dto.EngineNo);
+        //=======================================================
+        // Last service : the service record, else typed
+        //=======================================================
 
-        if (engine.Length > MaxChassisLength)
+        Dictionary<string, (DateOnly Date, string InvoiceNo)> services =
+            await LastServicesAsync(new List<string> { ctx.ChassisNo });
+
+        if (services.TryGetValue(ctx.ChassisNo, out var service))
         {
-            throw new InvalidOperationException($"Engine No cannot be longer than {MaxChassisLength} characters.");
+            ctx.LastServiceDate = service.Date;
+            ctx.LastServiceSource = service.InvoiceNo;
+        }
+        else if (dto.LastServiceDate != null)
+        {
+            if (dto.LastServiceDate > today)
+            {
+                throw new InvalidOperationException("Last Service Date cannot be in the future.");
+            }
+
+            if (ctx.PurchaseDate != null && dto.LastServiceDate < ctx.PurchaseDate)
+            {
+                throw new InvalidOperationException("Last Service Date cannot be before the Purchase Date.");
+            }
+
+            ctx.LastServiceDate = dto.LastServiceDate;
+            ctx.LastServiceSource = EnteredSource;
         }
 
-        await EnsureChassisFreeAsync(chassis, excludeId);
+        await EnsureChassisFreeAsync(ctx.ChassisNo, excludeId);
 
-        return new EnrollContext
+        return ctx;
+    }
+
+
+    private const string EnteredSource = "Entered";
+
+
+    // The assignment fields of the context onto the row. On Add
+    // everything; later (still Pending) the typed Purchase / Last
+    // Service stay as saved (records still refresh them).
+    private static void ApplyAssignment(
+        MembershipEntity m,
+        EnrollContext ctx,
+        bool isAdd)
+    {
+        m.CustomerType = ctx.CustomerType;
+        m.IsComplimentary = ctx.Card.IsComplimentary;
+        m.SalesInvoiceId = ctx.SalesInvoiceId;
+        m.SalesInvoiceLineId = ctx.SalesInvoiceLineId;
+        m.SalesInvoiceNo = ctx.SalesInvoiceNo;
+        m.CustomerPhone = ctx.CustomerPhone;
+
+        if (isAdd || ctx.PurchaseDateSource != EnteredSource)
         {
-            Card = card,
-            Policy = policy,
-            Customer = customer,
-            MotorBike = bike,
-            ChassisNo = chassis,
-            EngineNo = engine
-        };
+            m.PurchaseDate = ctx.PurchaseDate;
+            m.PurchaseDateSource = ctx.PurchaseDateSource;
+        }
+
+        if (isAdd || (ctx.LastServiceDate != null && ctx.LastServiceSource != EnteredSource))
+        {
+            m.LastServiceDate = ctx.LastServiceDate;
+            m.LastServiceSource = ctx.LastServiceSource;
+        }
     }
 
 
@@ -658,76 +912,30 @@ public class MembershipStatusRepository :
     // Copy the policy and build the period
     //===========================================================
 
+    // Inbound / Outside (owner 2026-11-30) : the customer's type on
+    // the day decides which column of the policy applies
+
     private static void ApplyPolicy(
         MembershipEntity m,
         MembershipPolicyEntity policy,
-        DateOnly startDate)
+        DateOnly startDate,
+        bool outside)
     {
         m.MembershipPolicyId = policy.MembershipPolicyId;
         m.ValidityMonths = policy.ValidityMonths;
-        m.FeeAmount = policy.EnrollmentFee;
-        m.SparePartsDiscountPercent = policy.SparePartsDiscountPercent;
-        m.AccessoriesDiscountPercent = policy.AccessoriesDiscountPercent;
-        m.ServiceChargeDiscountPercent = policy.ServiceChargeDiscountPercent;
+        m.FeeAmount = outside ? policy.OutsideEnrollmentFee : policy.EnrollmentFee;
+        m.SparePartsDiscountPercent = outside ? policy.OutsideSparePartsDiscountPercent : policy.SparePartsDiscountPercent;
+        m.AccessoriesDiscountPercent = outside ? policy.OutsideAccessoriesDiscountPercent : policy.AccessoriesDiscountPercent;
+        m.ServiceChargeDiscountPercent = outside ? policy.OutsideServiceChargeDiscountPercent : policy.ServiceChargeDiscountPercent;
         m.FreeServiceCount = policy.FreeServiceCount;
         m.CarriedServiceCount = 0;
         m.ServiceInterval = policy.ServiceInterval;
         m.ServiceIntervalUnit = policy.ServiceIntervalUnit;
         m.MissedServiceGraceDays = policy.MissedServiceGraceDays;
-        m.MaxMissedServices = policy.MaxMissedServices;
+        m.EarlyAllowanceDays = policy.EarlyAllowanceDays;
+        m.MaxMissedServices = 0;
         m.StartDate = startDate;
         m.ExpiryDate = startDate.AddMonths(policy.ValidityMonths).AddDays(-1);
-    }
-
-
-    // Fixed windows from the start date; never past the expiry
-    private static List<WindowEntity> BuildWindows(
-        MembershipEntity m,
-        long userId)
-    {
-        List<WindowEntity> windows = new List<WindowEntity>();
-
-        if (m.FreeServiceCount <= 0 || m.ServiceInterval <= 0)
-        {
-            return windows;
-        }
-
-        DateOnly Step(int n) =>
-            m.ServiceIntervalUnit == Months
-                ? m.StartDate.AddMonths(n * m.ServiceInterval)
-                : m.StartDate.AddDays(n * m.ServiceInterval);
-
-        for (int i = 0; i < m.FreeServiceCount; i++)
-        {
-            DateOnly from = Step(i);
-
-            if (from > m.ExpiryDate)
-            {
-                break;
-            }
-
-            DateOnly to = Step(i + 1).AddDays(-1);
-
-            if (to > m.ExpiryDate)
-            {
-                to = m.ExpiryDate;
-            }
-
-            windows.Add(new WindowEntity
-            {
-                MembershipId = m.MembershipId,
-                WindowNo = i + 1,
-                FromDate = from,
-                ToDate = to,
-                IsCarriedOver = false,
-                UsedReference = string.Empty,
-                ApprovalReason = string.Empty,
-                CreatedBy = userId,
-                CreatedDate = DateTime.UtcNow
-            });
-        }
-
-        return windows;
     }
 
 
@@ -761,7 +969,7 @@ public class MembershipStatusRepository :
 
         MembershipEntity m = new MembershipEntity
         {
-            MembershipNo = await NextMembershipNoAsync(),
+            MembershipNo = await NextMembershipNoAsync(ctx.Card),
             EntryType = Enrollment,
             MembershipCardId = ctx.Card.MembershipCardId,
             CustomerId = ctx.Customer.CustomerId,
@@ -776,7 +984,15 @@ public class MembershipStatusRepository :
             CreatedDate = DateTime.UtcNow
         };
 
-        ApplyPolicy(m, ctx.Policy, dto.StartDate);
+        ApplyPolicy(m, ctx.Policy, dto.StartDate, ctx.CustomerType == OutsideType);
+
+        ApplyAssignment(m, ctx, true);
+
+        // Complimentary : no fee
+        if (ctx.Card.IsComplimentary)
+        {
+            m.FeeAmount = 0;
+        }
 
         // A free card is active at once; otherwise the fee is collected first
         m.Status = m.FeeAmount > 0 ? Pending : Active;
@@ -788,8 +1004,6 @@ public class MembershipStatusRepository :
         _context.Set<MembershipEntity>().Add(m);
 
         await _context.SaveChangesAsync();
-
-        _context.Set<WindowEntity>().AddRange(BuildWindows(m, userId));
 
         AddHistory(m, "Create", "Enrolled", userId);
 
@@ -805,7 +1019,7 @@ public class MembershipStatusRepository :
     // Update
     //
     // Pending : card, customer, bike, chassis, engine, dates (the
-    // policy and windows are rebuilt). Otherwise only Status and
+    // policy is copied again). Otherwise only Status and
     // Remarks. Status changes by hand :
     //   Pending   -> Cancelled
     //   Active    -> Suspended / Cancelled
@@ -857,8 +1071,6 @@ public class MembershipStatusRepository :
             }
         }
 
-        bool rebuild = false;
-
         await using var transaction = await _context.Database.BeginTransactionAsync();
 
         if (m.Status == Pending && newStatus == Pending)
@@ -876,9 +1088,17 @@ public class MembershipStatusRepository :
                         EngineNo = dto.EngineNo,
                         EnrollmentDate = dto.EnrollmentDate,
                         StartDate = dto.StartDate,
-                        Remarks = dto.Remarks
+                        Remarks = dto.Remarks,
+                        CustomerType = dto.CustomerType,
+                        SalesInvoiceLineId = dto.SalesInvoiceLineId
                     },
                     m.MembershipId);
+
+            // another card : its own number
+            if (ctx.Card.MembershipCardId != m.MembershipCardId)
+            {
+                m.MembershipNo = await NextMembershipNoAsync(ctx.Card);
+            }
 
             m.MembershipCardId = ctx.Card.MembershipCardId;
             m.CustomerId = ctx.Customer.CustomerId;
@@ -888,7 +1108,14 @@ public class MembershipStatusRepository :
             m.EnrollmentDate = dto.EnrollmentDate;
 
             // Still Pending : the card's current policy applies
-            ApplyPolicy(m, ctx.Policy, dto.StartDate);
+            ApplyPolicy(m, ctx.Policy, dto.StartDate, ctx.CustomerType == OutsideType);
+
+            ApplyAssignment(m, ctx, false);
+
+            if (ctx.Card.IsComplimentary)
+            {
+                m.FeeAmount = 0;
+            }
 
             if (m.FeeAmount <= 0)
             {
@@ -897,9 +1124,6 @@ public class MembershipStatusRepository :
                 m.StatusDate = Today;
                 m.StatusReason = string.Empty;
             }
-
-            // Nothing is used while Pending : the windows are rebuilt
-            rebuild = true;
         }
         else if (newStatus != m.Status)
         {
@@ -911,18 +1135,6 @@ public class MembershipStatusRepository :
         m.Remarks = dto.Remarks?.Trim() ?? string.Empty;
         m.ModifiedBy = userId;
         m.ModifiedDate = DateTime.UtcNow;
-
-        if (rebuild)
-        {
-            List<WindowEntity> old =
-                await _context.Set<WindowEntity>()
-                    .Where(x => x.MembershipId == m.MembershipId)
-                    .ToListAsync();
-
-            _context.Set<WindowEntity>().RemoveRange(old);
-
-            _context.Set<WindowEntity>().AddRange(BuildWindows(m, userId));
-        }
 
         await _context.SaveChangesAsync();
 
@@ -1006,146 +1218,6 @@ public class MembershipStatusRepository :
         await _context.SaveChangesAsync();
 
         return true;
-    }
-
-
-    //===========================================================
-    // Free Service Windows
-    //===========================================================
-
-    private async Task<(MembershipEntity Membership, WindowEntity Window, MembershipServiceWindowDto State)>
-        LoadWindowAsync(
-            long membershipId,
-            long windowId)
-    {
-        await SyncExpiredAsync();
-
-        MembershipEntity m =
-            await _context.Set<MembershipEntity>()
-                .FirstOrDefaultAsync(x => x.MembershipId == membershipId && !x.IsDeleted)
-            ?? throw new KeyNotFoundException("Membership not found.");
-
-        WindowEntity w =
-            await _context.Set<WindowEntity>()
-                .FirstOrDefaultAsync(x => x.MembershipServiceWindowId == windowId && x.MembershipId == membershipId)
-            ?? throw new KeyNotFoundException("Free service window not found.");
-
-        int approvedCount =
-            await _context.Set<WindowEntity>()
-                .CountAsync(x => x.MembershipId == membershipId && x.IsApproved);
-
-        return (m, w, ToWindowDto(m, w, approvedCount, Today));
-    }
-
-
-    // Mark Used : an Available window (membership Active) or an
-    // Approved missed window (until expiry + grace)
-    public async Task UseWindowAsync(
-        long membershipId,
-        long windowId,
-        UseMembershipServiceDto dto,
-        long userId)
-    {
-        var (m, w, state) = await LoadWindowAsync(membershipId, windowId);
-
-        if (!state.CanUse)
-        {
-            throw new InvalidOperationException(
-                state.State == "Lapsed"
-                    ? $"Free service {w.WindowNo} has lapsed. It needs approval (reschedule) before it can be given."
-                    : $"Free service {w.WindowNo} cannot be used now ({state.State}; membership {m.Status}).");
-        }
-
-        DateOnly today = Today;
-        DateOnly used = dto.UsedDate == default ? today : dto.UsedDate;
-
-        if (used > today)
-        {
-            throw new InvalidOperationException("Used Date cannot be in the future.");
-        }
-
-        DateOnly earliest = w.IsApproved && w.ApprovedDate != null ? w.ApprovedDate.Value : w.FromDate;
-        DateOnly latest = w.IsApproved ? LateLimit(m) : w.ToDate;
-
-        if (used < earliest || used > latest)
-        {
-            throw new InvalidOperationException(
-                $"Used Date must be from {earliest:dd-MMM-yyyy} to {latest:dd-MMM-yyyy}.");
-        }
-
-        w.UsedDate = used;
-        w.UsedReference = (dto.Reference ?? string.Empty).Trim();
-        w.UsedBy = userId;
-        w.ModifiedBy = userId;
-        w.ModifiedDate = DateTime.UtcNow;
-
-        AddHistory(m, "Update", $"Free Service {w.WindowNo} Taken", userId);
-
-        await _context.SaveChangesAsync();
-    }
-
-
-    // Undo a wrongly marked use
-    public async Task UndoUseWindowAsync(
-        long membershipId,
-        long windowId,
-        long userId)
-    {
-        var (m, w, state) = await LoadWindowAsync(membershipId, windowId);
-
-        if (!state.CanUndo)
-        {
-            throw new InvalidOperationException($"Free service {w.WindowNo} is not marked used.");
-        }
-
-        w.UsedDate = null;
-        w.UsedReference = string.Empty;
-        w.UsedBy = null;
-        w.ModifiedBy = userId;
-        w.ModifiedDate = DateTime.UtcNow;
-
-        AddHistory(m, "Update", $"Free Service {w.WindowNo} Taken Undone", userId);
-
-        await _context.SaveChangesAsync();
-    }
-
-
-    // Approve a missed window for late use
-    public async Task ApproveWindowAsync(
-        long membershipId,
-        long windowId,
-        ApproveMembershipServiceDto dto,
-        long userId)
-    {
-        var (m, w, state) = await LoadWindowAsync(membershipId, windowId);
-
-        string reason = (dto.Reason ?? string.Empty).Trim();
-
-        if (string.IsNullOrWhiteSpace(reason))
-        {
-            throw new InvalidOperationException("A reason is required to reschedule a lapsed service.");
-        }
-
-        if (!state.CanApprove)
-        {
-            throw new InvalidOperationException(
-                state.State != "Lapsed"
-                    ? $"Free service {w.WindowNo} has not lapsed ({state.State})."
-                    : Today > LateLimit(m)
-                        ? $"The approval period ended on {LateLimit(m):dd-MMM-yyyy} (expiry + {m.MissedServiceGraceDays} grace days)."
-                        : $"No more lapsed services can be rescheduled (maximum {m.MaxMissedServices}), or the membership is {m.Status}.");
-        }
-
-        w.IsApproved = true;
-        w.ApprovedDate = Today;
-        w.ApprovedBy = userId;
-        w.ApprovalReason = reason;
-        w.ModifiedBy = userId;
-        w.ModifiedDate = DateTime.UtcNow;
-
-        AddHistory(m, "Update", $"Lapsed Free Service {w.WindowNo} Rescheduled", userId);
-
-        await _context.SaveChangesAsync();
     }
 
 

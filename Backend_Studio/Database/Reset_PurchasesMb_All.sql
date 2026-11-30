@@ -1,5 +1,12 @@
+ROLLBACK;
+
 /*===============================================================
-  One-off reset : delete EVERY Motor Bike purchase (Purchases - MB,
+  ONLY FOR THE TEST DATABASE AppCoreERP_Studio (owner 2026-11-30).
+  On any other database it stops and changes nothing.
+  Run TestClear_SalesMb_Resale_Vouchers.sql first : a sold bike
+  stops this script.
+
+  Reset : delete EVERY Motor Bike purchase (Purchases - MB,
   any status, any branch) with everything it made, and put their
   Purchase Orders back as they were before billing.
   (owner request 2026-11-10)
@@ -72,6 +79,11 @@ DECLARE
         'barcodeprintrunlines', 'barcodeprintruns'
     ];
 BEGIN
+    -- ---------- Only on the test database ----------
+    IF upper(current_database()) <> 'APPCOREERP_STUDIO' THEN
+        RAISE EXCEPTION 'This is not the test database (this is %). This reset runs only on AppCoreERP_Studio. Nothing changed.', current_database();
+    END IF;
+
     -- ---------- Tables needed ----------
     IF to_regclass('public."PurchasesMb"') IS NULL
        OR to_regclass('public."PurchasesMbLines"') IS NULL
@@ -229,6 +241,28 @@ BEGIN
 
         IF v_hits > 0 THEN
             RAISE EXCEPTION '% row(s) of %.% still refer to these purchases / their bikes - nothing changed. Tell Claude.',
+                v_hits, v_col.table_name, v_col.column_name;
+        END IF;
+    END LOOP;
+
+    -- Any other table still holding a batch of these purchases
+    -- (price adjustment, transfer ...)
+    FOR v_col IN
+        SELECT c.table_name, c.column_name
+        FROM   information_schema.columns c
+        JOIN   information_schema.tables t
+               ON t.table_schema = c.table_schema AND t.table_name = c.table_name AND t.table_type = 'BASE TABLE'
+        WHERE  c.table_schema = 'public'
+        AND    c.column_name = 'StockBatchId'
+        AND    c.data_type IN ('bigint', 'integer')
+        AND    NOT (lower(c.table_name) = ANY (v_cleaned))
+        AND    lower(c.table_name) <> 'stockallocations'
+    LOOP
+        EXECUTE format('SELECT count(*) FROM public.%I WHERE %I = ANY ($1)', v_col.table_name, v_col.column_name)
+        INTO v_hits USING v_batches;
+
+        IF v_hits > 0 THEN
+            RAISE EXCEPTION '% row(s) of %.% still hold stock batches of these purchases - nothing changed. Tell Claude.',
                 v_hits, v_col.table_name, v_col.column_name;
         END IF;
     END LOOP;

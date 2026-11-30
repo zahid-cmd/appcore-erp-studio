@@ -131,6 +131,14 @@ export interface ListTableColumn
   // Text cells : the hover tooltip is row[titleField] instead of the
   // value (e.g. the registration type on the amount)
   titleField?: string;
+  // Text cells : the figure is red when row[toneField] is 'danger'
+  // (e.g. an amount still due)
+  toneField?: string;
+  // Text cells with a second line : a small tag after it, text =
+  // row[tagField] (none when empty), colour = row[tagToneField]
+  // ('green' / 'amber' / 'blue' / 'purple'; else grey)
+  tagField?: string;
+  tagToneField?: string;
 }
 
 
@@ -1188,6 +1196,40 @@ private readonly navigationContextSubscription =
     return text.length > 3 ? text.substring(text.length - 3) : text;
   }
 
+  // A red figure (toneField)
+  isDanger(
+    row: any,
+    column: ListTableColumn
+  ):
+    boolean
+  {
+    return !!column.toneField
+      && row?.[column.toneField] === 'danger';
+  }
+
+  // The small tag after the second line (tagField)
+  getTag(
+    row: any,
+    column: ListTableColumn
+  ):
+    string
+  {
+    return column.tagField
+      ? String(row?.[column.tagField] ?? '')
+      : '';
+  }
+
+  getTagTone(
+    row: any,
+    column: ListTableColumn
+  ):
+    string
+  {
+    return column.tagToneField
+      ? String(row?.[column.tagToneField] ?? '')
+      : '';
+  }
+
   // The small second line of a text cell (subField)
   getSubValue(
     row: any,
@@ -1521,6 +1563,9 @@ private readonly navigationContextSubscription =
       case 'running':
       case 'rolled back':
       case 'processing':
+      // Sales invoices : a posted invoice with a posted sales return
+      case 'returned':
+      case 'partly returned':
         return 'pending';
 
       case 'inactive':

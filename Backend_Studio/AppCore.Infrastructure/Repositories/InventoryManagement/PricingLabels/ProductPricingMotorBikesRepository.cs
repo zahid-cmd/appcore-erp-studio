@@ -796,14 +796,14 @@ public class ProductPricingMotorBikesRepository
                 $"{productName} : MRP must be above 0.");
         }
 
-        if (Money(dp) != dp || Money(mrp) != mrp)
+        if (!Taka.IsWhole(dp) || !Taka.IsWhole(mrp))
         {
             throw new InvalidOperationException(
-                $"{productName} : DP and MRP take at most 2 decimals.");
+                $"{productName} : DP and MRP must be whole taka (no paisa).");
         }
 
         decimal vatInside =
-            Money(mrp * vatRate / (100m + vatRate));
+            decimal.Round(mrp * vatRate / (100m + vatRate), 0, MidpointRounding.AwayFromZero);
 
         decimal commission =
             Money(mrp - dp);

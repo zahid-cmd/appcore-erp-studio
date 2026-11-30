@@ -40,7 +40,7 @@ Routes =
 
         data:
         {
-            breadcrumb:'Purchase Orders - MB'
+            breadcrumb:'Purchase Orders - Motor Bikes'
         },
 
         loadComponent:() =>
@@ -63,7 +63,7 @@ Routes =
 
         data:
         {
-            breadcrumb:'Add Purchase Orders - MB'
+            breadcrumb:'Add Purchase Orders - Motor Bikes'
         },
 
         loadComponent:() =>
@@ -86,7 +86,7 @@ Routes =
 
         data:
         {
-            breadcrumb:'Edit Purchase Orders - MB'
+            breadcrumb:'Edit Purchase Orders - Motor Bikes'
         },
 
         loadComponent:() =>
@@ -109,7 +109,7 @@ Routes =
 
         data:
         {
-            breadcrumb:'View Purchase Orders - MB'
+            breadcrumb:'View Purchase Orders - Motor Bikes'
         },
 
         loadComponent:() =>

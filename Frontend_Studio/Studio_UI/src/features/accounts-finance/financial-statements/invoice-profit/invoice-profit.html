@@ -6,7 +6,7 @@
 
     <app-page-header
         title="Invoice-wise Profit & Loss"
-        subtitle="Daily profit of every sales invoice : Motor Bikes, Spare Parts, Accessories"
+        subtitle="Daily profit of every sales invoice : Motor Bikes, Spare Parts, Accessories, Resale &amp; Exchange"
         icon="fas fa-file-invoice-dollar">
 
         <div pageHeaderCenter>
@@ -185,7 +185,7 @@
                 <div class="lr-empty">
                     <i class="fas fa-file-invoice-dollar lr-empty-ico"></i>
                     <b>Choose the period and branch, then press Submit</b>
-                    <span>Every sales invoice with its sales, discount, cost and profit, day by day, for Motor Bikes, Spare Parts &amp; Lubricants and Accessories.</span>
+                    <span>Every sales invoice on one row : rate, offer claim, VAT, sales, cost, gross profit, selling expenses and profit, day by day, for Motor Bikes, Spare Parts &amp; Lubricants, Accessories and Resale &amp; Exchange.</span>
                 </div>
             }
             @else if (loading)
@@ -226,12 +226,16 @@
 
                         <div class="lr-figs">
                             <div>
-                                <span>Net sales</span>
-                                <b>{{ total(grand.netSales) }}</b>
+                                <span>Sales</span>
+                                <b>{{ total(grand.sales) }}</b>
                             </div>
                             <div>
                                 <span>Cost</span>
                                 <b>{{ total(grand.cost) }}</b>
+                            </div>
+                            <div>
+                                <span>Gross profit</span>
+                                <b>{{ total(grand.sales - grand.cost) }}</b>
                             </div>
                             <div
                                 class="tb-check"
@@ -261,6 +265,10 @@
                             <i class="fas" [class.fa-circle-check]="c.agrees" [class.fa-triangle-exclamation]="!c.agrees"></i>
                             <span>
                                 Profit &amp; Loss · {{ tabLabel }} : Sales <b>{{ total(c.plSales) }}</b> · Cost <b>{{ total(c.plCost) }}</b>
+                                @if (c.plDirect !== null)
+                                {
+                                    · Direct selling expenses <b>{{ total(c.plDirect) }}</b>
+                                }
                             </span>
                             @if (c.agrees)
                             {
@@ -269,7 +277,7 @@
                             @else
                             {
                                 <b class="ip-check-state" title="Sales or cost posted outside the sales invoices and returns (e.g. a Journal Voucher), or a ledger not linked to this line">
-                                    Not on invoices : Sales {{ total(c.salesGap) }} · Cost {{ total(c.costGap) }}
+                                    Not on invoices : Sales {{ total(c.salesGap) }} · Cost {{ total(c.costGap) }}{{ c.plDirect !== null ? ' · Direct selling expenses ' + total(c.directGap) : '' }}
                                 </b>
                             }
                         </div>
@@ -281,17 +289,21 @@
 
                             <div class="tb-scroll appcore-scrollbar">
 
-                                <table class="lr-table dc-table ip-table">
+                                <table class="lr-table dc-table ip-table ip-flat">
 
                                     <colgroup>
                                         <col class="c-doc">
                                         <col>
+                                        <col>
                                         <col class="c-qty">
-                                        <col class="c-amt2">
-                                        <col class="c-amt2">
-                                        <col class="c-amt2">
-                                        <col class="c-amt2">
-                                        <col class="c-amt2">
+                                        <col class="c-amt3">
+                                        <col class="c-amt3">
+                                        <col class="c-amt3">
+                                        <col class="c-amt3">
+                                        <col class="c-amt3">
+                                        <col class="c-amt3">
+                                        <col class="c-amt3">
+                                        <col class="c-amt3">
                                         <col class="c-pct">
                                     </colgroup>
 
@@ -299,12 +311,16 @@
                                         <tr>
                                             <th>Invoice</th>
                                             <th>Customer · sales person</th>
-                                            <th class="r">{{ tab === 'mb' ? 'Bikes' : 'Items' }}</th>
-                                            <th class="r" title="Sales classes, without VAT">Sales</th>
-                                            <th class="r" title="Discount and price-reduction ledgers on the invoice">Discount</th>
-                                            <th class="r" title="Sales − discount + other income on the invoice (price increase, commission)">Net sales</th>
+                                            <th>Product · chassis</th>
+                                            <th class="r">Qty</th>
+                                            <th class="r" title="The price with VAT, before any discount">Rate</th>
+                                            <th class="r" title="Campaign discount the distributor pays back : reimbursable, so it does not lower the profit">Offer Claim</th>
+                                            <th class="r" title="The VAT inside the price">VAT</th>
+                                            <th class="r" title="Sales without VAT, before the company's own discounts">Sales</th>
                                             <th class="r" title="Cost of goods sold (FIFO)">Cost</th>
-                                            <th class="r dc-net">Profit</th>
+                                            <th class="r" title="Sales − cost : the Gross Profit of the Profit &amp; Loss">Gross Profit</th>
+                                            <th class="r" title="The company's own discounts (campaign, membership, special, line, fraction) : and the gifts given with a bike : the Direct Selling Expenses of the Profit &amp; Loss. Point at a figure for the breakdown">Selling Expenses</th>
+                                            <th class="r dc-net" title="Gross profit − selling expenses : the Profit after Direct Selling Expenses of the Profit &amp; Loss">Profit</th>
                                             <th class="r">Margin</th>
                                         </tr>
                                     </thead>
@@ -313,21 +329,15 @@
                                         @for (day of days; track day.date)
                                         {
                                             <tr class="ip-dayhead">
-                                                <td colspan="9">{{ dayName(day.date) }}</td>
+                                                <td colspan="13">{{ dayName(day.date) }}</td>
                                             </tr>
                                             @for (row of day.rows; track row.DocumentNo)
                                             {
                                                 <tr
-                                                    class="ip-doc lr-click"
-                                                    [class.is-refund]="row.Kind === 'return'"
-                                                    [class.is-open]="isOpenDoc(row)"
-                                                    [title]="isOpenDoc(row) ? 'Hide the lines' : 'Show the lines'"
-                                                    (click)="toggleDoc(row)">
+                                                    class="ip-doc"
+                                                    [class.is-refund]="row.Kind === 'return'">
                                                     <td>
-                                                        <span class="tb-name">
-                                                            <i class="fas tb-caret" [class.fa-caret-right]="!isOpenDoc(row)" [class.fa-caret-down]="isOpenDoc(row)"></i>
-                                                            <b class="lr-mono">{{ row.DocumentNo }}</b>
-                                                        </span>
+                                                        <b class="lr-mono">{{ row.DocumentNo }}</b>
                                                         @if (row.Kind === 'return')
                                                         {
                                                             <span class="dc-sub">Return of {{ row.InvoiceNo || '—' }}</span>
@@ -339,77 +349,52 @@
                                                     </td>
                                                     <td class="dc-wrap">
                                                         {{ row.Customer || '—' }}
-                                                        @if (row.SalesPerson || row.Chassis)
+                                                        @if (row.SalesPerson)
                                                         {
-                                                            <span class="dc-sub">{{ row.SalesPerson }}{{ row.SalesPerson && row.Chassis ? ' · ' : '' }}{{ row.Chassis }}</span>
+                                                            <span class="dc-sub">{{ row.SalesPerson }}</span>
+                                                        }
+                                                    </td>
+                                                    <td class="dc-wrap">
+                                                        {{ row.Product || '—' }}
+                                                        @if (row.Chassis)
+                                                        {
+                                                            <span class="dc-sub">{{ row.Chassis }}</span>
                                                         }
                                                     </td>
                                                     <td class="r">{{ qty(row.Quantity) }}</td>
+                                                    <td class="r">{{ money(row.Price) }}</td>
+                                                    <td class="r">{{ money(row.OfferClaim) }}</td>
+                                                    <td class="r">{{ money(row.Vat) }}</td>
                                                     <td class="r">{{ money(row.Sales) }}</td>
-                                                    <td class="r dc-neg">{{ money(row.Discount) }}</td>
-                                                    <td class="r">{{ money(row.NetSales) }}</td>
                                                     <td class="r">{{ money(row.Cost) }}</td>
+                                                    <td class="r">{{ row.Sales || row.Cost ? total(row.Sales - row.Cost) : '' }}</td>
+                                                    <td class="r dc-neg">
+                                                        <span class="ip-tip" [title]="discountTip(row)">{{ money(row.Discount) }}</span>
+                                                        @if (row.Other)
+                                                        {
+                                                            <span class="dc-sub ip-tip" [title]="row.OtherNote">Other income {{ money(row.Other) }}</span>
+                                                        }
+                                                    </td>
                                                     <td class="r dc-net" [class.dc-neg]="row.Profit < 0">{{ total(row.Profit) }}</td>
-                                                    <td class="r">{{ margin(row.Profit, row.NetSales) }}</td>
+                                                    <td class="r">{{ margin(row.Profit, row.Sales ? row.NetSales : 0) }}</td>
                                                 </tr>
-                                                @if (isOpenDoc(row))
-                                                {
-                                                    <tr class="dc-detail-row">
-                                                        <td colspan="9">
-                                                            <table class="dc-detail">
-                                                                <thead>
-                                                                    <tr>
-                                                                        <th>Product</th>
-                                                                        <th class="r">Qty</th>
-                                                                        <th class="r">Rate</th>
-                                                                        <th class="r">Discount</th>
-                                                                        <th class="r">Net (no VAT)</th>
-                                                                        <th class="r">Unit cost</th>
-                                                                        <th class="r">Cost</th>
-                                                                        <th class="r">Profit</th>
-                                                                    </tr>
-                                                                </thead>
-                                                                <tbody>
-                                                                    @for (item of row.Lines; track item.LineNo)
-                                                                    {
-                                                                        <tr>
-                                                                            <td class="dc-wrap">
-                                                                                {{ item.ProductName }}
-                                                                                <span class="dc-sub">
-                                                                                    @if (showCodes)
-                                                                                    {
-                                                                                        <span class="lr-mono">{{ item.ProductCode }}</span>
-                                                                                    }
-                                                                                    {{ item.ChassisNo ? ' · ' + item.ChassisNo : '' }}{{ item.Detail ? ' · ' + item.Detail : '' }}
-                                                                                </span>
-                                                                            </td>
-                                                                            <td class="r">{{ qty(item.Quantity) }}</td>
-                                                                            <td class="r">{{ money(item.UnitPrice) }}</td>
-                                                                            <td class="r">{{ money(item.Discount) }}</td>
-                                                                            <td class="r">{{ money(item.Net) }}</td>
-                                                                            <td class="r">{{ money(item.UnitCost) }}</td>
-                                                                            <td class="r">{{ money(item.Cost) }}</td>
-                                                                            <td class="r lr-bal" [class.dc-neg]="item.Profit < 0">{{ total(item.Profit) }}</td>
-                                                                        </tr>
-                                                                    }
-                                                                    @empty
-                                                                    {
-                                                                        <tr><td colspan="8" class="lr-dim">The document's lines were not found.</td></tr>
-                                                                    }
-                                                                </tbody>
-                                                            </table>
-                                                            <div class="ip-note">Lines are the document's own figures (net = after discount, without the VAT inside the price). The row above is the journal : it also holds invoice-level discounts and the VAT difference.</div>
-                                                        </td>
-                                                    </tr>
-                                                }
                                             }
                                             <tr class="ip-daytotal">
-                                                <td colspan="2">Day total · {{ day.totals.count }} document{{ day.totals.count === 1 ? '' : 's' }}</td>
+                                                <td colspan="3">Day total · {{ day.totals.count }} document{{ day.totals.count === 1 ? '' : 's' }}</td>
                                                 <td class="r">{{ qty(day.totals.quantity) }}</td>
+                                                <td class="r">{{ total(day.totals.price) }}</td>
+                                                <td class="r">{{ money(day.totals.claim) }}</td>
+                                                <td class="r">{{ total(day.totals.vat) }}</td>
                                                 <td class="r">{{ total(day.totals.sales) }}</td>
-                                                <td class="r">{{ total(day.totals.discount) }}</td>
-                                                <td class="r">{{ total(day.totals.netSales) }}</td>
                                                 <td class="r">{{ total(day.totals.cost) }}</td>
+                                                <td class="r">{{ total(day.totals.sales - day.totals.cost) }}</td>
+                                                <td class="r">
+                                                    {{ total(day.totals.discount) }}
+                                                    @if (day.totals.other)
+                                                    {
+                                                        <span class="dc-sub">Other income {{ money(day.totals.other) }}</span>
+                                                    }
+                                                </td>
                                                 <td class="r dc-net">{{ total(day.totals.profit) }}</td>
                                                 <td class="r">{{ margin(day.totals.profit, day.totals.netSales) }}</td>
                                             </tr>
@@ -417,19 +402,28 @@
                                         @if (days.length === 0)
                                         {
                                             <tr class="lr-none">
-                                                <td colspan="9">{{ searchText || salesPerson ? 'No invoice matches the filter.' : 'No posted ' + tabLabel + ' invoice in this period.' }}</td>
+                                                <td colspan="13">{{ searchText || salesPerson ? 'No invoice matches the filter.' : 'No posted ' + tabLabel + ' invoice in this period.' }}</td>
                                             </tr>
                                         }
                                     </tbody>
 
                                     <tfoot>
                                         <tr class="dc-total">
-                                            <td colspan="2">Total · {{ grand.count }} document{{ grand.count === 1 ? '' : 's' }}</td>
+                                            <td colspan="3">Total · {{ grand.count }} document{{ grand.count === 1 ? '' : 's' }}</td>
                                             <td class="r">{{ qty(grand.quantity) }}</td>
+                                            <td class="r">{{ total(grand.price) }}</td>
+                                            <td class="r">{{ money(grand.claim) }}</td>
+                                            <td class="r">{{ total(grand.vat) }}</td>
                                             <td class="r">{{ total(grand.sales) }}</td>
-                                            <td class="r">{{ total(grand.discount) }}</td>
-                                            <td class="r">{{ total(grand.netSales) }}</td>
                                             <td class="r">{{ total(grand.cost) }}</td>
+                                            <td class="r">{{ total(grand.sales - grand.cost) }}</td>
+                                            <td class="r">
+                                                {{ total(grand.discount) }}
+                                                @if (grand.other)
+                                                {
+                                                    <span class="dc-sub">Other income {{ money(grand.other) }}</span>
+                                                }
+                                            </td>
                                             <td class="r dc-net">{{ total(grand.profit) }}</td>
                                             <td class="r">{{ margin(grand.profit, grand.netSales) }}</td>
                                         </tr>

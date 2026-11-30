@@ -1,0 +1,74 @@
+<!-- =============================================================
+     Membership Card Face (2026-11-29) : a credit-card shaped card
+============================================================== -->
+
+<div
+    class="mcf"
+    [attr.data-design]="designCode"
+    role="img"
+    [attr.aria-label]="title + ' membership card'">
+
+    <span class="mcf-shine"></span>
+
+    <!-- Top : company, MEMBERSHIP CARD -->
+    <div class="mcf-top">
+
+        <span class="mcf-brand">
+
+            @if (logo && !logoFailed)
+            {
+                <span class="mcf-logo"><img [src]="logo" alt="" (error)="onLogoError()"></span>
+            }
+
+            <span class="mcf-company">{{ companyName || 'Company Name' }}</span>
+
+        </span>
+
+        <span class="mcf-kind">{{ complimentary ? 'Complimentary Card' : 'Membership Card' }}</span>
+
+    </div>
+
+    <!-- Middle : chip, contactless, the card name -->
+    <div class="mcf-mid">
+
+        <span class="mcf-chip"><i></i></span>
+
+        <i class="fas fa-wifi mcf-wave"></i>
+
+    </div>
+
+    <div class="mcf-name">
+
+        <b>{{ title }}</b>
+
+        <small>{{ tierText }}@if (cardCode) { · {{ cardCode }} }</small>
+
+    </div>
+
+    <!-- Bottom : the member -->
+    <div class="mcf-bottom">
+
+        <span class="mcf-holder">
+
+            <span class="mcf-number">{{ number }}</span>
+
+            <span class="mcf-member">{{ holder }}</span>
+
+            @if (chassis)
+            {
+                <span class="mcf-chassis">Chassis {{ chassis }}</span>
+            }
+
+        </span>
+
+        <span class="mcf-valid">
+
+            <small>Valid<br>Thru</small>
+
+            <b>{{ valid }}</b>
+
+        </span>
+
+    </div>
+
+</div>

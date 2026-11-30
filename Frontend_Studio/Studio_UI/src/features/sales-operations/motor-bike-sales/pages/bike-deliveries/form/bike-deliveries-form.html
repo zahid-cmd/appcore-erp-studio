@@ -80,53 +80,6 @@
                         </div>
                     }
 
-                    <!-- PDI : date + technician (the sheet is on the right) -->
-                    @if (sections.length > 0)
-                    {
-                        <section class="bdf-card">
-
-                            <header class="bdf-head">
-                                <i class="fas fa-user-gear"></i>
-                                <span>PDI</span>
-                                <span class="bdf-note">Technician : Service Center employees (HR)</span>
-                            </header>
-
-                            <div class="bdf-grid-2">
-                                <app-datepicker
-                                    label="PDI Date"
-                                    [required]="true"
-                                    [value]="pdiDateValue"
-                                    [minDate]="minDate"
-                                    [maxDate]="deliveryDateValue"
-                                    [disabled]="isView"
-                                    (valueChange)="onPdiDate($event)">
-                                </app-datepicker>
-
-                                @if (technicianItems.length > 0)
-                                {
-                                    <app-dropdown
-                                        label="Technician's Name"
-                                        placeholder="Who did the PDI"
-                                        [required]="true"
-                                        [items]="technicianItems"
-                                        [value]="technicianName"
-                                        [disabled]="isView"
-                                        (valueChange)="onTechnician($event)">
-                                    </app-dropdown>
-                                }
-                                @else
-                                {
-                                    <!-- no employee in HR Management yet : typed -->
-                                    <div class="bdf-field">
-                                        <label>Technician's Name <em>*</em></label>
-                                        <input class="bdf-input" maxlength="150" placeholder="Who did the PDI" [value]="technicianName" [disabled]="isView" (input)="onField('technicianName', $event)">
-                                    </div>
-                                }
-                            </div>
-
-                        </section>
-                    }
-
                     <!-- BIKE & SALE -->
                     <section class="bdf-card">
 
@@ -152,11 +105,12 @@
                                 <span>{{ bike.BrandName }}{{ bike.ColorName ? ' · ' + bike.ColorName : '' }}{{ bike.ManufactureYear ? ' · ' + bike.ManufactureYear : '' }}</span>
                                 <span class="bdf-small">{{ bike.ProductCode }}</span>
                             </div>
-                        </div>
 
-                        <div class="bdf-nos">
-                            <div><span>Chassis No</span><b>{{ bike.ChassisNo }}</b></div>
-                            <div><span>{{ noWord }}</span><b>{{ bike.EngineNo }}</b></div>
+                            <!-- beside the bike (the left column fits the screen) -->
+                            <div class="bdf-nos">
+                                <div><span>Chassis No</span><b>{{ bike.ChassisNo }}</b></div>
+                                <div><span>{{ noWord }}</span><b>{{ bike.EngineNo }}</b></div>
+                            </div>
                         </div>
 
                         <div class="bdf-facts">
@@ -175,41 +129,56 @@
                             <span>Handover</span>
                         </header>
 
-                        <div class="bdf-grid-2">
-                            <app-datepicker
-                                label="Delivery Date"
-                                [required]="true"
-                                [value]="deliveryDateValue"
-                                [minDate]="minDate"
-                                [maxDate]="maxDate"
-                                [disabled]="isView"
-                                (valueChange)="onDeliveryDate($event)">
-                            </app-datepicker>
+                        @if (isView)
+                        {
+                            <div class="bdf-facts">
+                                <div><span>Delivered</span><b>{{ shortDate(delivery?.DeliveryDate || '') }}</b><i>Delivery date</i></div>
+                                <div><span>Received by</span><b>{{ receiverName || '-' }}</b><i>{{ receivedBy }}</i></div>
+                                <div><span>Phone</span><b>{{ receiverPhone || '-' }}</b><i>Receiver</i></div>
+                            </div>
+                            @if (remarks)
+                            {
+                                <div class="bdf-small">Remarks : {{ remarks }}</div>
+                            }
+                        }
+                        @else
+                        {
+                            <div class="bdf-grid-2">
+                                <app-datepicker
+                                    label="Delivery Date"
+                                    [required]="true"
+                                    [value]="deliveryDateValue"
+                                    [minDate]="minDate"
+                                    [maxDate]="maxDate"
+                                    [disabled]="isView"
+                                    (valueChange)="onDeliveryDate($event)">
+                                </app-datepicker>
 
-                            <div class="bdf-field">
-                                <label>Received by</label>
-                                <div class="bdf-seg">
-                                    <button type="button" [class.on]="receivedBy === 'Customer'" [disabled]="isView" (click)="setReceivedBy('Customer')">Customer</button>
-                                    <button type="button" [class.on]="receivedBy === 'Nominee'" [disabled]="isView" (click)="setReceivedBy('Nominee')">Nominee</button>
+                                <div class="bdf-field">
+                                    <label>Received by</label>
+                                    <div class="bdf-seg">
+                                        <button type="button" [class.on]="receivedBy === 'Customer'" [disabled]="isView" (click)="setReceivedBy('Customer')">Customer</button>
+                                        <button type="button" [class.on]="receivedBy === 'Nominee'" [disabled]="isView" (click)="setReceivedBy('Nominee')">Nominee</button>
+                                    </div>
                                 </div>
                             </div>
-                        </div>
 
-                        <div class="bdf-grid-2">
-                            <div class="bdf-field">
-                                <label>Receiver's Name @if (receivedBy === 'Nominee') { <em>*</em> }</label>
-                                <input class="bdf-input" maxlength="150" [value]="receiverName" [disabled]="isView || receivedBy === 'Customer'" (input)="onField('receiverName', $event)">
+                            <div class="bdf-grid-2">
+                                <div class="bdf-field">
+                                    <label>Receiver's Name @if (receivedBy === 'Nominee') { <em>*</em> }</label>
+                                    <input class="bdf-input" maxlength="150" [value]="receiverName" [disabled]="isView || receivedBy === 'Customer'" (input)="onField('receiverName', $event)">
+                                </div>
+                                <div class="bdf-field">
+                                    <label>Receiver's Phone @if (receivedBy === 'Nominee') { <em>*</em> }</label>
+                                    <input class="bdf-input" inputmode="numeric" maxlength="11" placeholder="01XXXXXXXXX" [value]="receiverPhone" [disabled]="isView || receivedBy === 'Customer'" (input)="onField('receiverPhone', $event)">
+                                </div>
                             </div>
-                            <div class="bdf-field">
-                                <label>Receiver's Phone @if (receivedBy === 'Nominee') { <em>*</em> }</label>
-                                <input class="bdf-input" inputmode="numeric" maxlength="11" placeholder="01XXXXXXXXX" [value]="receiverPhone" [disabled]="isView || receivedBy === 'Customer'" (input)="onField('receiverPhone', $event)">
-                            </div>
-                        </div>
 
-                        <div class="bdf-field">
-                            <label>Remarks</label>
-                            <input class="bdf-input" maxlength="1000" placeholder="Optional" [value]="remarks" [disabled]="isView" (input)="onField('remarks', $event)">
-                        </div>
+                            <div class="bdf-field">
+                                <input class="bdf-input" maxlength="1000" placeholder="Remarks (optional)" aria-label="Remarks" [value]="remarks" [disabled]="isView" (input)="onField('remarks', $event)">
+                            </div>
+
+                        }
 
                     </section>
 
@@ -221,15 +190,27 @@
                             <header class="bdf-head">
                                 <i class="fas fa-gift"></i>
                                 <span>Accessories with the Bike</span>
-                                <span class="bdf-note">On the Delivery Challan</span>
+                                @if (canGiveGifts)
+                                {
+                                    <button type="button" class="bdf-gift-btn" (click)="giveGifts()"><i class="fas fa-gift"></i> Give Pending Gifts</button>
+                                }
+                                @else
+                                {
+                                    <span class="bdf-note">On the Delivery Challan</span>
+                                }
                             </header>
+
+                            @if (!isView && pendingGifts > 0)
+                            {
+                                <div class="bdf-gift-warn">{{ pendingGifts }} gift(s) had no stock on the invoice day. If the stock has come, they are given with this delivery; if not, they stay pending and can be given later from this delivery.</div>
+                            }
 
                             @if (additional.length > 0)
                             {
                                 <div class="bdf-acc-kind">Additional</div>
                                 @for (a of additional; track $index)
                                 {
-                                    <div class="bdf-acc"><span>{{ a.AccessoryName }} <i>{{ a.ProductCode }}</i></span><b>{{ a.Quantity }} {{ a.Unit }}</b></div>
+                                    <div class="bdf-acc"><span>{{ a.AccessoryName }} <i>{{ a.ProductCode }}</i></span><b>@if (giftTag(a)) { <em [class]="giftTagClass(a)">{{ giftTag(a) }}</em> }{{ a.Quantity }} {{ a.Unit }}</b></div>
                                 }
                             }
 
@@ -238,7 +219,7 @@
                                 <div class="bdf-acc-kind bdf-acc-promo">Promotional</div>
                                 @for (a of promotional; track $index)
                                 {
-                                    <div class="bdf-acc"><span>{{ a.AccessoryName }} <i>{{ a.SchemeName }}</i></span><b>{{ a.Quantity }} {{ a.Unit }}</b></div>
+                                    <div class="bdf-acc"><span>{{ a.AccessoryName }} <i>{{ a.SchemeName }}</i></span><b>@if (giftTag(a)) { <em [class]="giftTagClass(a)">{{ giftTag(a) }}</em> }{{ a.Quantity }} {{ a.Unit }}</b></div>
                                 }
                             }
 
@@ -261,10 +242,12 @@
                                     <div><span>Policy</span><b>{{ w.PolicyName }}</b><i>{{ w.PolicyCode }}</i></div>
                                     <div><span>Valid</span><b>{{ shortDate(w.StartDate) }} - {{ shortDate(w.ExpiryDate) }}</b><i>{{ w.KmLimit ? w.KmLimit + ' km' : 'No km limit' }}</i></div>
                                 </div>
-                                @for (p of w.Parts; track $index)
-                                {
-                                    <div class="bdf-acc"><span>{{ p.PartName }}</span><b>until {{ shortDate(p.ExpiryDate) }}{{ p.KmLimit ? ' / ' + p.KmLimit + ' km' : '' }}</b></div>
-                                }
+                                <div class="bdf-chips">
+                                    @for (p of w.Parts; track $index)
+                                    {
+                                        <span class="bdf-chip">{{ p.PartName }} <b>until {{ shortDate(p.ExpiryDate) }}{{ p.KmLimit ? ' / ' + p.KmLimit + ' km' : '' }}</b></span>
+                                    }
+                                </div>
                             }
                             @else
                             {
@@ -297,18 +280,100 @@
 
                 <section class="bdf-card bdf-sheet">
 
-                    <header class="bdf-head">
-                        <i class="fas fa-clipboard-check"></i>
-                        <span>PDI Sheet</span>
-                        @if (isView)
+                    <!-- The PDI band (owner 2026-12-01) : title, template,
+                         the progress; then the date and the technician -->
+                    <div class="bdf-pdi-band" [class.bdf-pdi-band-bad]="notOkCount > 0">
+
+                        <header class="bdf-head bdf-sheet-head">
+
+                            <span class="bdf-head-mark"><i class="fas fa-clipboard-check"></i></span>
+
+                            <div class="bdf-sheet-title">
+                                <b>PDI Sheet</b>
+                                @if (isView)
+                                {
+                                    <small>{{ delivery?.PdiTemplateCode ? delivery?.PdiTemplateCode + ' · ' + delivery?.PdiTemplateName : 'Delivered without PDI' }}</small>
+                                }
+                                @else if (template)
+                                {
+                                    <small>{{ template.Code }} · {{ template.Name }}</small>
+                                }
+                            </div>
+
+                            @if (sections.length > 0)
+                            {
+                                <div class="bdf-stats">
+                                    <span class="bdf-stat"><b>{{ filledCount }}<i>/{{ itemCount }}</i></b>Checked</span>
+                                    <span class="bdf-stat bdf-stat-ok"><b>{{ okCount }}</b>OK</span>
+                                    <span class="bdf-stat bdf-stat-bad" [class.bdf-stat-zero]="notOkCount === 0"><b>{{ notOkCount }}</b>Not OK</span>
+                                </div>
+                            }
+
+                        </header>
+
+                        @if (sections.length > 0)
                         {
-                            <span class="bdf-note">{{ delivery?.PdiTemplateCode ? delivery?.PdiTemplateCode + ' ' + delivery?.PdiTemplateName : 'Delivered without PDI' }}</span>
+                            <div class="bdf-progress" [title]="filledPercent + '% of the sheet filled'">
+                                <span [style.width.%]="filledPercent"></span>
+                            </div>
                         }
-                        @else if (template)
+
+                    <!-- PDI : date + technician (Service Center employees, HR) -->
+                    @if (sections.length > 0 && isView)
+                    {
+                        <!-- View : the saved date and technician as tiles -->
+                        <div class="bdf-pdi-facts">
+                            <div class="bdf-pdi-fact">
+                                <i class="fas fa-calendar-check"></i>
+                                <span><small>PDI Date</small><b>{{ shortDate(pdiDate) || '-' }}</b></span>
+                            </div>
+                            <div class="bdf-pdi-fact">
+                                <i class="fas fa-user-gear"></i>
+                                <span><small>Technician</small><b>{{ technicianName || '-' }}</b></span>
+                            </div>
+                            <div class="bdf-pdi-fact">
+                                <i class="fas fa-truck-ramp-box"></i>
+                                <span><small>Delivered</small><b>{{ shortDate(delivery?.DeliveryDate || '') || '-' }}</b></span>
+                            </div>
+                        </div>
+                    }
+                    @else if (sections.length > 0)
+                    {
+                    <div class="bdf-grid-2 bdf-pdi-strip">
+                        <app-datepicker
+                            label="PDI Date"
+                            [required]="true"
+                            [value]="pdiDateValue"
+                            [minDate]="minDate"
+                            [maxDate]="deliveryDateValue"
+                            [disabled]="isView"
+                            (valueChange)="onPdiDate($event)">
+                        </app-datepicker>
+
+                        @if (technicianItems.length > 0)
                         {
-                            <span class="bdf-note">{{ template.Code }} {{ template.Name }} · {{ filledCount }} / {{ itemCount }} filled{{ notOkCount ? ' · ' + notOkCount + ' Not OK' : '' }}</span>
+                            <app-dropdown
+                                label="Technician's Name"
+                                placeholder="Who did the PDI"
+                                [required]="true"
+                                [items]="technicianItems"
+                                [value]="technicianName"
+                                [disabled]="isView"
+                                (valueChange)="onTechnician($event)">
+                            </app-dropdown>
                         }
-                    </header>
+                        @else
+                        {
+                            <!-- no employee in HR Management yet : typed -->
+                            <div class="bdf-field">
+                                <label>Technician's Name <em>*</em></label>
+                                <input class="bdf-input" maxlength="150" placeholder="Who did the PDI" [value]="technicianName" [disabled]="isView" (input)="onField('technicianName', $event)">
+                            </div>
+                        }
+                    </div>
+                    }
+
+                    </div>
 
                     @if (!isView && template && !pdiRequired)
                     {

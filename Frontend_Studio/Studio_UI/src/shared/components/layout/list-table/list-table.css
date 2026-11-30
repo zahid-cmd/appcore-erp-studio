@@ -1778,3 +1778,85 @@ td.right .action-buttons
 
     letter-spacing: .5px;
 }
+
+
+/* =====================================================
+   RED FIGURE (toneField = 'danger') : e.g. an amount
+   still due
+===================================================== */
+
+td.lt-tone-danger
+{
+    color: #c62828 !important;
+
+    font-weight: 700;
+}
+
+
+/* =====================================================
+   TAG (tagField) : a small light pill after the second
+   line of a text cell
+===================================================== */
+
+.list-table-tag
+{
+    display: inline-block;
+
+    margin-left: 6px;
+
+    padding: 0 7px;
+
+    border: 1px solid #dbe2ee;
+
+    border-radius: 999px;
+
+    background: #f4f6fa;
+
+    color: #51607a;
+
+    font-size: 10.5px;
+
+    font-weight: 800;
+
+    line-height: 15px;
+
+    letter-spacing: .2px;
+
+    vertical-align: 1px;
+}
+
+.list-table-tag[data-tone='green']
+{
+    border-color: #bfe5cd;
+
+    background: #eaf8ef;
+
+    color: #1c7a43;
+}
+
+.list-table-tag[data-tone='amber']
+{
+    border-color: #f1ddb0;
+
+    background: #fdf5e2;
+
+    color: #9a6a06;
+}
+
+.list-table-tag[data-tone='blue']
+{
+    border-color: #c5d6f5;
+
+    background: #ecf2fd;
+
+    color: #24509f;
+}
+
+.list-table-tag[data-tone='purple']
+{
+    border-color: #dccbf3;
+
+    background: #f4eefc;
+
+    color: #6a3fa8;
+}

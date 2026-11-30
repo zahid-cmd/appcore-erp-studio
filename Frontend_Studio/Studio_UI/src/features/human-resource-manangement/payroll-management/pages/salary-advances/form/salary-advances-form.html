@@ -92,10 +92,12 @@
 
                     <app-textbox
                         label="Amount (Tk)"
-                        placeholder="0.00"
+                        placeholder="0"
                         [value]="entity.Amount || ''"
                         inputMode="decimal"
-                        [maxLength]="14"
+                        [maxLength]="14"
+                        [taka]="true"
+
                         (valueChange)="onAmount('Amount', $event)"
                         [disabled]="isViewMode"
                         [required]="true">
@@ -103,10 +105,12 @@
 
                     <app-textbox
                         label="Monthly Installment (Tk)"
-                        placeholder="0.00"
+                        placeholder="0"
                         [value]="entity.InstallmentAmount || ''"
                         inputMode="decimal"
-                        [maxLength]="14"
+                        [maxLength]="14"
+                        [taka]="true"
+
                         (valueChange)="onAmount('InstallmentAmount', $event)"
                         [disabled]="isViewMode"
                         [required]="true">

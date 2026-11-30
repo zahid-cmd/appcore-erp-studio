@@ -40,7 +40,7 @@ Routes =
 
         data:
         {
-            breadcrumb:'Purchase Adjustments - AC'
+            breadcrumb:'Purchase Adjustments - Accessories'
         },
 
         loadComponent:() =>
@@ -63,7 +63,7 @@ Routes =
 
         data:
         {
-            breadcrumb:'Add Purchase Adjustments - AC'
+            breadcrumb:'Add Purchase Adjustments - Accessories'
         },
 
         loadComponent:() =>
@@ -86,7 +86,7 @@ Routes =
 
         data:
         {
-            breadcrumb:'Edit Purchase Adjustments - AC'
+            breadcrumb:'Edit Purchase Adjustments - Accessories'
         },
 
         loadComponent:() =>
@@ -109,7 +109,7 @@ Routes =
 
         data:
         {
-            breadcrumb:'View Purchase Adjustments - AC'
+            breadcrumb:'View Purchase Adjustments - Accessories'
         },
 
         loadComponent:() =>

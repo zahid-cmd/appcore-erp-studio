@@ -1168,6 +1168,23 @@ public class WorkshopPartsRepository
         var debit = new Dictionary<string, decimal>();
         var credit = new Dictionary<string, decimal>();
 
+        // Journal groups in the owner's format (2026-11-29) : one
+        // group per Workshop WIP ledger, against its inventory
+        // ledgers (one : many)
+        var pairs = new Dictionary<string, Dictionary<string, decimal>>();
+
+        void Pair(string wip, string inventory, decimal amount)
+        {
+            if (!pairs.TryGetValue(wip, out Dictionary<string, decimal>? inner))
+            {
+                inner = new Dictionary<string, decimal>();
+
+                pairs[wip] = inner;
+            }
+
+            inner[inventory] = (inner.TryGetValue(inventory, out decimal sofar) ? sofar : 0m) + amount;
+        }
+
         int lineNo = 0;
 
         string narration = Wp.Limit($"Parts issued to job card {card.JobCardNo} ({card.CustomerName})", 300);
@@ -1239,7 +1256,7 @@ public class WorkshopPartsRepository
                 decimal cost =
                     take >= unitsLeft
                         ? batch.RemainingValue
-                        : Math.Min(Ws.Round(take * batch.UnitCost), batch.RemainingValue);
+                        : Math.Min(decimal.Round(take * batch.UnitCost, 0, MidpointRounding.AwayFromZero), batch.RemainingValue);
 
                 string inventoryLedger =
                     string.IsNullOrWhiteSpace(batch.InventoryLedgerCode) ? item.InventoryLedgerCode : batch.InventoryLedgerCode.Trim();
@@ -1306,6 +1323,8 @@ public class WorkshopPartsRepository
                 lineCost += cost;
 
                 credit[inventoryLedger] = (credit.TryGetValue(inventoryLedger, out decimal c) ? c : 0m) + cost;
+
+                Pair(wipLedger, inventoryLedger, cost);
             }
 
             if (left > 0m)
@@ -1344,8 +1363,24 @@ public class WorkshopPartsRepository
         {
             var postingLines = new List<VoucherPostingLine>();
 
-            postingLines.AddRange(debit.Where(x => x.Value > 0m).Select(x => new VoucherPostingLine { GroupNo = 1, LedgerCode = x.Key, Debit = x.Value, Narration = narration }));
-            postingLines.AddRange(credit.Where(x => x.Value > 0m).Select(x => new VoucherPostingLine { GroupNo = 1, LedgerCode = x.Key, Credit = x.Value, Narration = narration }));
+            // one group per WIP ledger : Dr WIP / Cr its inventory ledgers
+            int group = 0;
+
+            foreach (KeyValuePair<string, Dictionary<string, decimal>> pair in pairs)
+            {
+                List<KeyValuePair<string, decimal>> parts = pair.Value.Where(x => x.Value > 0m).ToList();
+
+                if (parts.Count == 0)
+                {
+                    continue;
+                }
+
+                group++;
+
+                postingLines.Add(new VoucherPostingLine { GroupNo = group, LedgerCode = pair.Key, Debit = parts.Sum(x => x.Value), Narration = narration });
+
+                postingLines.AddRange(parts.Select(x => new VoucherPostingLine { GroupNo = group, LedgerCode = x.Key, Credit = x.Value, Narration = narration }));
+            }
 
             await _postingService.PostAsync(
                 new VoucherPostingRequest
@@ -2413,6 +2448,23 @@ public class WorkshopPartsRepository
         var debit = new Dictionary<string, decimal>();
         var credit = new Dictionary<string, decimal>();
 
+        // Journal groups in the owner's format (2026-11-29) : one
+        // group per Workshop WIP ledger, against its inventory
+        // ledgers (one : many)
+        var pairs = new Dictionary<string, Dictionary<string, decimal>>();
+
+        void Pair(string wip, string inventory, decimal amount)
+        {
+            if (!pairs.TryGetValue(wip, out Dictionary<string, decimal>? inner))
+            {
+                inner = new Dictionary<string, decimal>();
+
+                pairs[wip] = inner;
+            }
+
+            inner[inventory] = (inner.TryGetValue(inventory, out decimal sofar) ? sofar : 0m) + amount;
+        }
+
         string narration = Wp.Limit($"Parts returned from job card {card.JobCardNo} ({card.CustomerName}), issue {issue.IssueNo}", 300);
 
         PartsRequisitions? requisition =
@@ -2484,7 +2536,7 @@ public class WorkshopPartsRepository
                 decimal value =
                     take == sliceRoom
                         ? allocation.Value - backValue
-                        : Math.Min(Ws.Round(take * allocation.UnitCost), allocation.Value - backValue);
+                        : Math.Min(decimal.Round(take * allocation.UnitCost, 0, MidpointRounding.AwayFromZero), allocation.Value - backValue);
 
                 if (!batches.TryGetValue(allocation.StockBatchId, out StockBatches? batch))
                 {
@@ -2550,6 +2602,8 @@ public class WorkshopPartsRepository
                 lineCost += value;
 
                 debit[inventoryLedger] = (debit.TryGetValue(inventoryLedger, out decimal d) ? d : 0m) + value;
+
+                Pair(source.WipLedgerCode.Trim(), inventoryLedger, value);
             }
 
             if (need > 0m)
@@ -2598,8 +2652,24 @@ public class WorkshopPartsRepository
         {
             var postingLines = new List<VoucherPostingLine>();
 
-            postingLines.AddRange(debit.Where(x => x.Value > 0m).Select(x => new VoucherPostingLine { GroupNo = 1, LedgerCode = x.Key, Debit = x.Value, Narration = narration }));
-            postingLines.AddRange(credit.Where(x => x.Value > 0m).Select(x => new VoucherPostingLine { GroupNo = 1, LedgerCode = x.Key, Credit = x.Value, Narration = narration }));
+            // one group per WIP ledger : Dr its inventory ledgers / Cr WIP
+            int group = 0;
+
+            foreach (KeyValuePair<string, Dictionary<string, decimal>> pair in pairs)
+            {
+                List<KeyValuePair<string, decimal>> parts = pair.Value.Where(x => x.Value > 0m).ToList();
+
+                if (parts.Count == 0)
+                {
+                    continue;
+                }
+
+                group++;
+
+                postingLines.AddRange(parts.Select(x => new VoucherPostingLine { GroupNo = group, LedgerCode = x.Key, Debit = x.Value, Narration = narration }));
+
+                postingLines.Add(new VoucherPostingLine { GroupNo = group, LedgerCode = pair.Key, Credit = parts.Sum(x => x.Value), Narration = narration });
+            }
 
             await _postingService.PostAsync(
                 new VoucherPostingRequest

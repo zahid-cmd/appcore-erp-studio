@@ -740,6 +740,11 @@ public class JobCardScheduleOptionDto
     // yyyy-MM-dd
     public string DueDate { get; set; } = string.Empty;
 
+    // yyyy-MM-dd : due + grace days; a FREE service lapses after it
+    // (owner 2026-11-30 : compared with the membership free service)
+    public string LastDate { get; set; } = string.Empty;
+
+    // Due / Upcoming / Enquired / Missed / Out of warranty
     public string StatusText { get; set; } = string.Empty;
 
     public long? ServiceEnquiryId { get; set; }

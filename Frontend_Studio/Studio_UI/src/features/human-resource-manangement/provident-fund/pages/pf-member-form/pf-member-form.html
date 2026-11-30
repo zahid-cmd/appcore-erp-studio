@@ -83,20 +83,24 @@
 
                     <app-textbox
                         label="Opening : Own Part (Tk)"
-                        placeholder="0.00"
+                        placeholder="0"
                         [value]="entity.OpeningEmployee || ''"
                         inputMode="decimal"
-                        [maxLength]="14"
+                        [maxLength]="14"
+                        [taka]="true"
+
                         (valueChange)="onAmount('OpeningEmployee', $event)"
                         [disabled]="isViewMode">
                     </app-textbox>
 
                     <app-textbox
                         label="Opening : Company Part (Tk)"
-                        placeholder="0.00"
+                        placeholder="0"
                         [value]="entity.OpeningCompany || ''"
                         inputMode="decimal"
-                        [maxLength]="14"
+                        [maxLength]="14"
+                        [taka]="true"
+
                         (valueChange)="onAmount('OpeningCompany', $event)"
                         [disabled]="isViewMode">
                     </app-textbox>

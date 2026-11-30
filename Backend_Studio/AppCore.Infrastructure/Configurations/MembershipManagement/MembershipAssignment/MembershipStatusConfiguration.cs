@@ -143,6 +143,10 @@ public class MembershipStatusConfiguration
         builder.Property(x => x.MissedServiceGraceDays)
                .IsRequired();
 
+        builder.Property(x => x.EarlyAllowanceDays)
+               .IsRequired()
+               .HasDefaultValue(0);
+
         builder.Property(x => x.MaxMissedServices)
                .IsRequired();
 
@@ -155,6 +159,27 @@ public class MembershipStatusConfiguration
                .HasMaxLength(500);
 
         builder.Property(x => x.StatusDate);
+
+        // Assignment (2026-11-30; MembershipStatus_Assign.sql)
+        builder.Property(x => x.CustomerType).IsRequired().HasMaxLength(10);
+
+        builder.Property(x => x.IsComplimentary).IsRequired();
+
+        builder.Property(x => x.SalesInvoiceId);
+
+        builder.Property(x => x.SalesInvoiceLineId);
+
+        builder.Property(x => x.SalesInvoiceNo).IsRequired().HasMaxLength(30);
+
+        builder.Property(x => x.CustomerPhone).IsRequired().HasMaxLength(30);
+
+        builder.Property(x => x.PurchaseDate);
+
+        builder.Property(x => x.PurchaseDateSource).IsRequired().HasMaxLength(60);
+
+        builder.Property(x => x.LastServiceDate);
+
+        builder.Property(x => x.LastServiceSource).IsRequired().HasMaxLength(60);
 
         builder.Property(x => x.Remarks)
                .IsRequired()

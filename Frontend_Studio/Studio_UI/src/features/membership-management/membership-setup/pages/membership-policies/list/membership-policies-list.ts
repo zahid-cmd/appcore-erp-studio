@@ -424,57 +424,57 @@ implements OnInit, OnDestroy
         {
             header:'Policy Code',
             field:'PolicyCode',
-            width:'130px',
+            width:'110px',
             align:'center'
         },
         {
             header:'Membership Policy',
             field:'CardDisplay',
-            width:'200px',
+            width:'270px',
             align:'left'
         },
         {
             header:'Validity',
             field:'ValidityDisplay',
-            width:'110px',
+            width:'100px',
             align:'center'
         },
         {
-            header:'Enrollment Fee',
+            header:'Enrollment (In / Out)',
             field:'EnrollmentFeeDisplay',
-            width:'130px',
+            width:'150px',
             align:'right'
         },
         {
-            header:'Renewal Fee',
+            header:'Renewal (In / Out)',
             field:'RenewalFeeDisplay',
-            width:'130px',
+            width:'140px',
             align:'right'
         },
         {
-            header:'Discounts (SP / AC / SC)',
+            header:'Discount % In | Out',
             field:'DiscountDisplay',
-            width:'180px',
+            width:'170px',
             align:'center'
         },
         {
             header:'Free Services',
             field:'FreeServiceDisplay',
-            width:'190px',
+            width:'150px',
             align:'left'
         },
         {
             header:'Status',
             field:'IsActive',
             type:'status',
-            width:'120px',
+            width:'110px',
             align:'center'
         },
         {
             header:'Actions',
             field:'actions',
             type:'actions',
-            width:'130px',
+            width:'120px',
             align:'center'
         }
     ];
@@ -780,13 +780,15 @@ implements OnInit, OnDestroy
                                     `${item.ValidityMonths} month${item.ValidityMonths === 1 ? '' : 's'}`,
 
                                 EnrollmentFeeDisplay:
-                                    this.amountText(
-                                        item.EnrollmentFee
+                                    this.pairText(
+                                        item.EnrollmentFee,
+                                        item.OutsideEnrollmentFee
                                     ),
 
                                 RenewalFeeDisplay:
-                                    this.amountText(
-                                        item.RenewalFee
+                                    this.pairText(
+                                        item.RenewalFee,
+                                        item.OutsideRenewalFee
                                     ),
 
                                 DiscountDisplay:
@@ -797,13 +799,26 @@ implements OnInit, OnDestroy
                                     ]
                                     .map(
                                         value =>
-                                            `${Number(value ?? 0)}%`
+                                            `${Number(value ?? 0)}`
                                     )
-                                    .join(' / '),
+                                    .join('/')
+                                    +
+                                    '  |  '
+                                    +
+                                    [
+                                        item.OutsideSparePartsDiscountPercent,
+                                        item.OutsideAccessoriesDiscountPercent,
+                                        item.OutsideServiceChargeDiscountPercent
+                                    ]
+                                    .map(
+                                        value =>
+                                            `${Number(value ?? 0)}`
+                                    )
+                                    .join('/'),
 
                                 FreeServiceDisplay:
                                     item.FreeServiceCount > 0
-                                        ? `${item.FreeServiceCount} x every ${item.ServiceInterval} ${item.ServiceIntervalUnit.toLowerCase()}`
+                                        ? `${item.FreeServiceCount} × ${item.ServiceInterval} ${item.ServiceIntervalUnit.toLowerCase()}`
                                         : 'None'
                             } as MembershipPolicy)
                         );
@@ -1019,6 +1034,24 @@ implements OnInit, OnDestroy
     //===========================================================
     // Amount display (0.00)
     //===========================================================
+
+    // Inbound / Outside fees : whole taka (2026-11-30)
+    private pairText
+    (
+        inbound:
+            number,
+        outside:
+            number
+    ):
+        string
+    {
+        const taka =
+            (value: number): string =>
+                Math.round(Number(value ?? 0)).toLocaleString('en-US');
+
+        return `${taka(inbound)} / ${taka(outside)}`;
+    }
+
 
     private amountText
     (

@@ -28,6 +28,12 @@ from '@angular/common';
 
 import
 {
+    SearchDropdownComponent
+}
+from '../../../../shared/components/controls/search-dropdown/search-dropdown';
+
+import
+{
     SalesInvoiceBikeUnit
 }
 from '../sales-invoice/sales-invoice.model';
@@ -142,7 +148,8 @@ function shortName(name: string): string
 
     imports:
     [
-        CommonModule
+        CommonModule,
+        SearchDropdownComponent
     ],
 
     templateUrl:'./bike-shelf.html',
@@ -514,6 +521,32 @@ export class BikeShelfComponent
 
         return [...models.values()]
             .sort((a, b) => a.label.localeCompare(b.label));
+    }
+
+    // The model dropdown : All, then each model with its bikes free
+    get modelItems():
+        { label:string; value:number | null }[]
+    {
+        return [
+            {
+                label:`All models · ${this.allCount}`,
+                value:null
+            },
+            ...this.chips.map(chip => ({ label:`${chip.label} · ${chip.count}`, value:chip.id }))
+        ];
+    }
+
+    onModel
+    (
+        value:
+            unknown
+    ):
+        void
+    {
+        this.pickModel(
+            value === null || value === undefined || value === ''
+                ? null
+                : Number(value));
     }
 
     get allCount():

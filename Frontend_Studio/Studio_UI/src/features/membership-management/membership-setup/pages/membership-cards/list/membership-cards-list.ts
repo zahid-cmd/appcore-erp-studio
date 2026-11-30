@@ -172,6 +172,12 @@ import
 }
 from '../../../services/membership-cards.service';
 
+import
+{
+    membershipCardDesignOf
+}
+from '../../../../../../shared/components/membership/membership-card-face/membership-card-face';
+
 //===============================================================
 // Component
 //===============================================================
@@ -413,12 +419,21 @@ implements OnInit, OnDestroy
             header:'Card Name',
             field:'CardName',
             width:'230px',
-            align:'left'
+            align:'left',
+            // the card's look (2026-11-29)
+            dotField:'DesignSwatch'
         },
         {
             header:'Rank',
             field:'CardRank',
             width:'90px',
+            align:'center'
+        },
+        {
+            // Paid / Complimentary (2026-11-30)
+            header:'Type',
+            field:'CardTypeDisplay',
+            width:'140px',
             align:'center'
         },
         {
@@ -738,6 +753,14 @@ implements OnInit, OnDestroy
                             item =>
                             ({
                                 ...item,
+
+                                DesignSwatch:
+                                    membershipCardDesignOf(item.CardDesign).Swatch,
+
+                                CardTypeDisplay:
+                                    item.IsComplimentary
+                                        ? 'Complimentary'
+                                        : 'Paid',
 
                                 ServiceValueDisplay:
                                     !(Number(item.ServiceValue ?? 0) > 0)

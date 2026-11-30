@@ -45,4 +45,8 @@ public class SalesInvoicesMbLines
 
     // VAT payable of this chassis (VAT Payable - MB, 2026-11-11)
     public decimal VatPayable { get; set; }
+
+    // Free accessories kept Pending on purpose (accessory ids,
+    // "4,9"). Column : SalesInvoicesMbLines_GiftHold.sql
+    public string GiftHold { get; set; } = string.Empty;
 }

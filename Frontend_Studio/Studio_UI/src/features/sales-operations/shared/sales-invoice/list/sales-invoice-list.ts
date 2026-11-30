@@ -215,6 +215,10 @@ type SalesInvoiceRow =
     SalesInvoiceListItem
     &
     {
+        // The chip of the Status column
+        StatusText:
+            string;
+
         // dd-MM-yyyy
         InvoiceDateText:
             string;
@@ -226,6 +230,22 @@ type SalesInvoiceRow =
         // (2026-11-27) the second line of the customer cell : Cash /
         // Credit / Credit Card EMI / In-House EMI
         InvoiceTypeText:
+            string;
+
+        // Second line : the product(s)
+        ProductLineText:
+            string;
+
+        // (owner 2026-11-29) the tag beside the invoice date : Cash /
+        // Credit / Credit Card EMI / In House EMI (full, bold), and its colour
+        InvoiceTypeTag:
+            string;
+
+        InvoiceTypeTone:
+            string;
+
+        // 'danger' while the invoice has a due : the figure is red
+        DueTone:
             string;
 
         // Walk-in tag on the customer cell
@@ -248,8 +268,12 @@ type SalesInvoiceRow =
         PaidText:
             string;
 
-        // MB : the principal a posted return settled
+        // MB : what lowered the invoice without money collected on
+        // it (exchange value + booking advance + return), and which
         AdjustedText:
+            string;
+
+        AdjustedSub:
             string;
 
         DueText:
@@ -527,17 +551,20 @@ implements OnInit
             width:'200px',
             align:'left',
             subField:'InvoiceDateText',
+            // (owner 2026-11-29) Cash / Credit / CC EMI / IH EMI
+            tagField:'InvoiceTypeTag',
+            tagToneField:'InvoiceTypeTone',
             // MB : a Corporate sale (several chassis)
             flagField:'IsCorporate',
             flagText:'Corporate'
         },
         // the customer over the invoice type
         {
-            header:'Customer / Type',
+            header:'Customer / Product',
             field:'CustomerText',
             width:'260px',
             align:'left',
-            subField:'InvoiceTypeText',
+            subField:'ProductLineText',
             flagField:'IsWalkIn',
             flagText:'Walk-in',
             flagTitleField:'CustomerTitle'
@@ -560,13 +587,15 @@ implements OnInit
             width:'130px',
             align:'right'
         },
-        // MB : settled by a sales return (In-House EMI; owner
-        // 2026-11-27). Due is the balance left after it
+        // MB : the exchange value, the booking advance and what a
+        // sales return settled (owner 2026-11-28), named under the
+        // figure. Total - Paid - Adjusted = Due
         ...(this.page.pageType === 'MB'
             ? [
                 {
                     header:'Adjusted',
                     field:'AdjustedText',
+                    subField:'AdjustedSub',
                     width:'120px',
                     align:'right'
                 } as ListTableColumn
@@ -576,7 +605,9 @@ implements OnInit
             header:'Due',
             field:'DueText',
             width:'120px',
-            align:'right'
+            align:'right',
+            // (owner 2026-11-29) red while there is a due
+            toneField:'DueTone'
         },
         // MB : where the registration fees stand (owner 2026-11-23)
         ...(this.page.pageType === 'MB'
@@ -592,9 +623,11 @@ implements OnInit
             : []),
         {
             header:'Status',
-            field:'Status',
+            // (owner 2026-11-29) Returned / Partly Returned on a posted
+            // invoice with a posted sales return, else the status
+            field:'StatusText',
             type:'status',
-            width:'120px',
+            width:'130px',
             align:'center'
         },
         {
@@ -659,6 +692,23 @@ implements OnInit
                 state?.siTone ?? 'ok'
             );
 
+            // In-House EMI saved as a draft (2026-11-29) : the list
+            // and its notice first, then (1.5 s) the offer to go to
+            // EMI Agreements
+            const emiInvoice =
+                String(state?.siEmiAgreement ?? '').trim();
+
+            if (emiInvoice)
+            {
+                const timer =
+                    window.setTimeout(
+                        () => this.offerEmiAgreement(emiInvoice),
+                        1500);
+
+                this.destroyRef.onDestroy(
+                    () => window.clearTimeout(timer));
+            }
+
             // Shown once : a reload of the list does not repeat it
             try
             {
@@ -667,7 +717,8 @@ implements OnInit
                         ...history.state,
                         siNotice:undefined,
                         siTone:undefined,
-                        siPrintId:undefined
+                        siPrintId:undefined,
+                        siEmiAgreement:undefined
                     },
                     ''
                 );
@@ -677,6 +728,30 @@ implements OnInit
                 // Not important
             }
         }
+    }
+
+    // In-House EMI : the agreement paper must be completed, printed
+    // and signed before the invoice can be approved
+    private offerEmiAgreement
+    (
+        invoiceNo:
+            string
+    ):
+        void
+    {
+        this.confirmDialog.open(
+            'In-House EMI : agreement',
+            `${invoiceNo} is saved as Draft. Its In-House EMI agreement must be completed, printed and signed before the invoice can be approved. Go to EMI Agreements now?`,
+            () =>
+            {
+                void this.router.navigateByUrl(
+                    '/emi-management/in-house-emi/emi-agreements/list'
+                );
+            },
+            'Go to EMI Agreements',
+            'Not now',
+            'primary'
+        );
     }
 
     private setNotice
@@ -1048,6 +1123,18 @@ implements OnInit
             });
     }
 
+    // The Adjusted column : exchange value + booking advance + what
+    // a posted sales return settled
+    private adjustedOf
+    (
+        item:
+            { ExchangeAmount?: number; BookingAdvance?: number; ReturnAdjusted: number }
+    ):
+        number
+    {
+        return Math.round(((item.ExchangeAmount ?? 0) + (item.BookingAdvance ?? 0) + (item.ReturnAdjusted || 0)) * 100) / 100;
+    }
+
     // A list row with its display values
     private toRow
     (
@@ -1058,6 +1145,11 @@ implements OnInit
     {
         return ({
                 ...item,
+
+                StatusText:
+                    item.Status === 'Posted' && item.ReturnState
+                        ? (item.ReturnState === 'Partly Returned' ? 'Partly Returned' : 'Returned')
+                        : item.Status,
 
                 InvoiceDateText:
                     this.toDisplayDate(
@@ -1073,6 +1165,18 @@ implements OnInit
 
                 InvoiceTypeText:
                     invoiceTypeOf(item),
+
+                ProductLineText:
+                    item.ProductText ?? '',
+
+                InvoiceTypeTag:
+                    ({ 'Cash':'Cash', 'Credit':'Credit', 'Credit Card EMI':'Credit Card EMI', 'In-House EMI':'In House EMI', 'EMI':'EMI' } as Record<string, string>)[invoiceTypeOf(item)] ?? '',
+
+                InvoiceTypeTone:
+                    ({ 'Cash':'green', 'Credit':'amber', 'Credit Card EMI':'blue', 'In-House EMI':'purple', 'EMI':'blue' } as Record<string, string>)[invoiceTypeOf(item)] ?? '',
+
+                DueTone:
+                    item.DueAmount > 0 ? 'danger' : '',
 
                 IsWalkIn:
                     item.CustomerTag === 'Walk-in',
@@ -1095,9 +1199,17 @@ implements OnInit
                         : '-',
 
                 AdjustedText:
-                    item.ReturnAdjusted > 0
-                        ? formatMoney(item.ReturnAdjusted)
+                    this.adjustedOf(item) > 0
+                        ? formatMoney(this.adjustedOf(item))
                         : '-',
+                AdjustedSub:
+                    [
+                        (item.ExchangeAmount ?? 0) > 0 ? 'Exchange' : '',
+                        (item.BookingAdvance ?? 0) > 0 ? 'Booking' : '',
+                        item.ReturnAdjusted > 0 ? 'Return' : ''
+                    ]
+                    .filter(x => !!x)
+                    .join(' + '),
 
                 DueText:
                     item.DueAmount > 0

@@ -2514,7 +2514,7 @@ implements OnInit
 
         this.scheduleItems =
             this.schedules.map(x => ({
-                label:[x.ServiceName, x.ServiceType, x.DueDate ? `due ${wsDay(x.DueDate)}` : '', x.StatusText, x.EnquiryNo].filter(v => !!v).join('  |  '),
+                label:[x.ServiceName, x.ServiceType, x.DueDate ? `due ${wsDay(x.DueDate)}` : '', x.LastDate ? `till ${wsDay(x.LastDate)}` : '', x.StatusText, x.EnquiryNo].filter(v => !!v).join('  |  '),
                 value:x.ServiceVehicleScheduleId
             }));
 

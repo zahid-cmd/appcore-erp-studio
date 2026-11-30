@@ -1380,10 +1380,10 @@ public class PriceAdjustmentRepository
                     $"{product.Name} : enter the new MRP (it is the sale price).");
             }
 
-            if (row.NewMrp != Math.Round(row.NewMrp, 2))
+            if (!Taka.IsWhole(row.NewMrp))
             {
                 throw new InvalidOperationException(
-                    $"{product.Name} : the MRP can have at most 2 decimals.");
+                    $"{product.Name} : the MRP must be in whole taka (no paisa).");
             }
 
             if (row.NewMrp == lastMrp.GetValueOrDefault(row.ProductId))
@@ -2382,7 +2382,8 @@ public class PriceAdjustmentRepository
 
 
     //===========================================================
-    // The journal of a posting (one group, balanced)
+    // The journal of a posting (one group per debit / credit
+    // pair, balanced)
     //===========================================================
 
     private async Task<List<VoucherPostingLine>>
@@ -2411,6 +2412,15 @@ public class PriceAdjustmentRepository
             return code;
         }
 
+        // Journal groups in the owner's format (2026-11-29) : every
+        // debit / credit pair below is a group of its own (one : one)
+        int pairGroup = 0;
+
+        void NextGroup()
+        {
+            pairGroup++;
+        }
+
         void Add(string ledgerCode, decimal debit, decimal credit, string narration, string partyCode = "")
         {
             if (debit == 0m && credit == 0m)
@@ -2421,7 +2431,7 @@ public class PriceAdjustmentRepository
             journal.Add(
                 new VoucherPostingLine
                 {
-                    GroupNo = 1,
+                    GroupNo = pairGroup,
                     LedgerCode = ledgerCode,
                     Debit = debit,
                     Credit = credit,
@@ -2502,6 +2512,8 @@ public class PriceAdjustmentRepository
 
             if (group.IncreaseAmount > 0m)
             {
+                NextGroup();
+
                 Add(Ledger(PostingPurposes.StockPriceAdjustment), group.IncreaseAmount, 0m, $"Price increase {no}, {name}");
 
                 switch (group.IncreaseTo)
@@ -2526,6 +2538,8 @@ public class PriceAdjustmentRepository
 
             if (group.ReductionAmount > 0m)
             {
+                NextGroup();
+
                 if (group.ReductionTo == SettleSupplier)
                 {
                     Add(payables[group.SupplierCode], group.ReductionAmount, 0m, $"Price reduction {no} compensated by the supplier, {name}", group.SupplierCode);
@@ -2550,12 +2564,16 @@ public class PriceAdjustmentRepository
 
             if (increaseReleased > 0m)
             {
+                NextGroup();
+
                 Add(Ledger(PostingPurposes.PriceAdjustmentCost), increaseReleased, 0m, $"Price increase {no} on units sold since the cut-off, {name}");
 
                 Add(Ledger(PostingPurposes.StockPriceAdjustment), 0m, increaseReleased, $"Price increase {no} on units sold since the cut-off, {name}");
 
                 if (group.IncreaseTo == SettleReserve)
                 {
+                    NextGroup();
+
                     Add(Ledger(PostingPurposes.PriceIncreaseReserve), increaseReleased, 0m, $"Price increase reserve {no} realised on units sold, {name}");
 
                     Add(Ledger(PostingPurposes.PriceIncreaseIncome), 0m, increaseReleased, $"Price increase reserve {no} realised on units sold, {name}");
@@ -2564,6 +2582,8 @@ public class PriceAdjustmentRepository
 
             if (reductionReleased > 0m)
             {
+                NextGroup();
+
                 Add(Ledger(PostingPurposes.StockPriceAdjustment), reductionReleased, 0m, $"Price reduction {no} on units sold since the cut-off, {name}");
 
                 Add(Ledger(PostingPurposes.PriceAdjustmentCost), 0m, reductionReleased, $"Price reduction {no} on units sold since the cut-off, {name}");

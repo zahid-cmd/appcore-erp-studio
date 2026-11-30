@@ -54,6 +54,10 @@ public class UsedBikesController
 
     private long UserId => this.CurrentUserId();
 
+    // The working branch (core business rule : the pages work in a
+    // branch that runs Resale & Exchange, on its own bikes)
+    private long BranchId => this.CurrentBranchId() ?? 0;
+
     private string UserName => this.CurrentUserName();
 
     public UsedBikesController(
@@ -140,10 +144,11 @@ public class UsedBikesController
     }
 
     [HttpGet]
-    public Task<IActionResult> GetPage([FromQuery] bool all = false)
+    public Task<IActionResult> GetPage([FromQuery] bool all = false, [FromQuery] bool everyBranch = false)
     {
+        // everyBranch : Used Bikes On Hand (view only, module off)
         return Run(
-            async () => Ok(await _repository.GetPageAsync(all)),
+            async () => Ok(await _repository.GetPageAsync(BranchId, all, everyBranch)),
             "The used bikes could not be loaded.");
     }
 
@@ -159,7 +164,7 @@ public class UsedBikesController
     public Task<IActionResult> Save(long id, [FromBody] SaveUsedBikeDto? dto)
     {
         return Change(
-            (userId, userName) => _repository.SaveAsync(id, dto ?? new SaveUsedBikeDto(), userId, userName),
+            (userId, userName) => _repository.SaveAsync(id, dto ?? new SaveUsedBikeDto(), userId, userName, BranchId),
             "The resale price could not be saved.");
     }
 
@@ -175,7 +180,7 @@ public class UsedBikesController
     public Task<IActionResult> AddCost(long id, [FromBody] AddUsedBikeCostDto? dto)
     {
         return Change(
-            (userId, userName) => _repository.AddCostAsync(id, dto ?? new AddUsedBikeCostDto(), userId, userName),
+            (userId, userName) => _repository.AddCostAsync(id, dto ?? new AddUsedBikeCostDto(), userId, userName, BranchId),
             "The make-ready cost could not be saved.");
     }
 
@@ -183,7 +188,7 @@ public class UsedBikesController
     public Task<IActionResult> UpdateCost(long costId, [FromBody] AddUsedBikeCostDto? dto)
     {
         return Change(
-            (userId, userName) => _repository.UpdateCostAsync(costId, dto ?? new AddUsedBikeCostDto(), userId, userName),
+            (userId, userName) => _repository.UpdateCostAsync(costId, dto ?? new AddUsedBikeCostDto(), userId, userName, BranchId),
             "The make-ready cost could not be changed.");
     }
 
@@ -191,7 +196,7 @@ public class UsedBikesController
     public Task<IActionResult> RemoveCost(long costId)
     {
         return Change(
-            (userId, userName) => _repository.RemoveCostAsync(costId, userId, userName),
+            (userId, userName) => _repository.RemoveCostAsync(costId, userId, userName, BranchId),
             "The make-ready cost could not be removed.");
     }
 }

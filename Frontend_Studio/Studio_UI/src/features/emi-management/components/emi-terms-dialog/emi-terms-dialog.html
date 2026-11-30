@@ -48,7 +48,9 @@
                         placeholder="0"
                         [value]="downBox"
                         inputMode="decimal"
-                        [maxLength]="15"
+                        [maxLength]="15"
+                        [taka]="true"
+
                         (valueChange)="onDown($event)"
                         [disabled]="noTotal"
                         [required]="true">

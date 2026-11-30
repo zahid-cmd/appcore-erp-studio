@@ -6,7 +6,7 @@
 
     <app-page-header
         title="Membership Services"
-        subtitle="Set the value of each card's complimentary service"
+        subtitle="Each card's complimentary service (labour) and its value"
         icon="fas fa-id-card">
 
         <div pageHeaderCenter>
@@ -22,11 +22,13 @@
 
         <div pageHeaderRight>
 
-            <!-- Configure-only : rows come from Membership Cards
-                 (no Add / Restore) -->
+            <!-- Add (2026-11-30) : one service per card; restore comes
+                 with the card -->
 
             <app-command-center
-                [command1Visible]="false"
+                command1Text="Add"
+                command1Icon="fas fa-plus"
+                (command1Click)="add()"
                 command2Text="Refresh"
                 command2Icon="fas fa-rotate-right"
                 (command2Click)="refresh()"
@@ -123,6 +125,7 @@
                 [actions]="tableActions"
                 (view)="view($event)"
                 (edit)="edit($event)"
+                (delete)="delete($event)"
                 (sortChange)="onSort($event)">
 
             </app-list-table>
@@ -176,5 +179,7 @@
     ====================================================== -->
 
     <app-toast></app-toast>
+
+    <app-confirm-dialog></app-confirm-dialog>
 
 </div>

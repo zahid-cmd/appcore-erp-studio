@@ -189,6 +189,9 @@ export interface SalesInvoiceLine
         number | null;
     CkdStatus?:
         string;
+    // MB : free accessories kept Pending on purpose (accessory ids, "4,9")
+    GiftHold?:
+        string;
     // Pending / Delivered / Cancelled
     DeliveryStatus?:
         string;
@@ -329,6 +332,12 @@ export interface SalesInvoiceProduct
         number;
     LatestMrp:
         number;
+    // On hand in batches whose price is not set yet (not saleable)
+    UnpricedOnHand?:
+        number;
+    // A gift accessory (Additional / Promotional) : cannot be sold
+    GiftOnly?:
+        boolean;
     HasMixedMrp:
         boolean;
     MrpCount:
@@ -382,6 +391,9 @@ export interface SalesInvoiceSwitches
         boolean;
     // 0025 Value; null = no limit
     MaxDiscountPercent:
+        number | null;
+    // MB : Taka limit of the special discount on the invoice
+    MaxDiscountTk:
         number | null;
     // 0026
     BlockSaleBelowCost:
@@ -598,6 +610,9 @@ export interface SalesInvoiceDefaults
         number | null;
     MaxDiscountPercent:
         number | null;
+    // MB : Taka limit of the special discount on the invoice
+    MaxDiscountTk:
+        number | null;
     // MB : registration types usable on the date, and the "Reverse
     // Registration" permission
     RegistrationOptions?:
@@ -800,6 +815,11 @@ export interface SalesInvoiceListItem
     // state (Returned for Resale / Returned to Regular Stock)
     ReturnAdjusted:
         number;
+    // the booking advance and the exchange value (Adjusted column)
+    BookingAdvance?:
+        number;
+    ExchangeAmount?:
+        number;
     ReturnState:
         string;
     Status:
@@ -811,6 +831,9 @@ export interface SalesInvoiceListItem
         number;
     // several chassis that differ : "2 collected, 1 partial"
     RegistrationNote:
+        string;
+    // The product(s) sold (list : under the customer)
+    ProductText?:
         string;
     CreatedDate:
         string;
@@ -1293,6 +1316,11 @@ export interface SalesInvoiceListNotice
     // (the invoice's uuid)
     siPrintId?:
         string;
+    // In-House EMI saved as a draft (2026-11-29) : the list shows
+    // the notice, then offers to go to EMI Agreements (the invoice
+    // no)
+    siEmiAgreement?:
+        string;
 }
 
 
@@ -1335,6 +1363,38 @@ export function toAsciiText
         .replace(/\u00B7/g, '-')
         .replace(/\u00D7/g, 'x')
         .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '');
+}
+
+
+//===============================================================
+// MB : a free accessory that goes with a bike (Bike Accessory
+// Schemes of its model). Before posting : ProductId (the bike)
+// and the branch's stock; posted : SalesInvoiceLineId + Status.
+//===============================================================
+
+export interface SalesInvoiceBikeGift
+{
+    ProductId:
+        number;
+    SalesInvoiceLineId:
+        number;
+    SchemeCode:
+        string;
+    SchemeKind:
+        string;
+    AccessoryId:
+        number;
+    ProductCode:
+        string;
+    AccessoryName:
+        string;
+    Quantity:
+        number;
+    OnHand:
+        number;
+    // '' = not posted yet; Issued / Pending
+    Status:
+        string;
 }
 
 

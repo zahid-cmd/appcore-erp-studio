@@ -1515,7 +1515,8 @@ implements OnInit
         number
     {
         return this.editFee
-            ? roundMoney(parseMoney(line.fee))
+            // whole taka (no paisa), as the server checks it
+            ? Math.round(parseMoney(line.fee))
             : this.autoFee(line.txn);
     }
 

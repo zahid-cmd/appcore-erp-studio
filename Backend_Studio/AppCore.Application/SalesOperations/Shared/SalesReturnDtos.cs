@@ -175,6 +175,12 @@ public class SalesReturnInvoiceDto
     // on the EMI installments
     public decimal BookingAdvance { get; set; }
 
+    // MB : the exchange value (the customer's old bike) taken on
+    // the invoice, and its purchase number
+    public decimal ExchangeAmount { get; set; }
+
+    public string ExchangePurchaseNo { get; set; } = string.Empty;
+
     public decimal PaidOnInvoice { get; set; }
 
     public decimal PaidOnEmi { get; set; }

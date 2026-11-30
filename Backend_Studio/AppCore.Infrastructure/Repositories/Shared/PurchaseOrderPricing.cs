@@ -11,8 +11,8 @@ namespace AppCore.Infrastructure.Repositories.Procurement.Shared;
 // pricePurchaseOrder in purchase-order.model.ts).
 //   Profit on DP  : DP = MRP / (1 + p)   p = MRP / DP - 1
 //   Profit on MRP : DP = MRP x (1 - p)   p = 1 - DP / MRP
-//   VAT inclusive : Amount = round(Net x 100 / (100 + r))
-//   VAT exclusive : VAT = round(Net x r / 100)
+//   VAT inclusive : VAT = whole(Net x r / (100 + r)), Amount = Net - VAT
+//   VAT exclusive : VAT = whole(Net x r / 100)
 //   Net unit cost : (claimable ? Amount : payable) / (Qty + Free)
 //===============================================================
 
@@ -101,8 +101,8 @@ public static class PurchaseOrderPricing
     )
     {
         return basis == BasisDp
-            ? Money(mrp / (1m + percent / 100m))
-            : Money(mrp * (1m - percent / 100m));
+            ? Whole(mrp / (1m + percent / 100m))
+            : Whole(mrp * (1m - percent / 100m));
     }
 
 
@@ -128,7 +128,19 @@ public static class PurchaseOrderPricing
 
 
 
-    // Net (after discount) → Amount without VAT, VAT, payable
+    // Whole taka, half away from zero (owner 2026-11-28 : every
+    // posted amount in whole taka)
+    public static decimal Whole
+    (
+        decimal value
+    )
+    {
+        return decimal.Round(value, 0, MidpointRounding.AwayFromZero);
+    }
+
+
+    // Net (after discount) → Amount without VAT, VAT, payable.
+    // VAT is whole taka; the amount without VAT takes the rest.
     public static (decimal Amount, decimal Vat, decimal Total)
         SplitVat
         (
@@ -139,14 +151,14 @@ public static class PurchaseOrderPricing
     {
         if (priceIncludesVat)
         {
-            decimal amount =
-                Money(net * 100m / (100m + vatRate));
+            decimal vatIn =
+                Whole(net * vatRate / (100m + vatRate));
 
-            return (amount, net - amount, net);
+            return (net - vatIn, vatIn, net);
         }
 
         decimal vat =
-            Money(net * vatRate / 100m);
+            Whole(net * vatRate / 100m);
 
         return (net, vat, net + vat);
     }

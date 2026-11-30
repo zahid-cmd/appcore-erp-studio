@@ -775,7 +775,8 @@ export class ProductPricingMotorBikesForm
         const rate =
             this.purchaseVatRate;
 
-        return roundMoney(price.Dp * rate / (100 + rate));
+        // whole taka (owner 2026-11-29)
+        return Math.round(price.Dp * rate / (100 + rate));
     }
 
     vatInside
@@ -788,7 +789,8 @@ export class ProductPricingMotorBikesForm
         const rate =
             this.vatRate;
 
-        return roundMoney(price.Mrp * rate / (100 + rate));
+        // whole taka (owner 2026-11-29)
+        return Math.round(price.Mrp * rate / (100 + rate));
     }
 
     netSale
@@ -1117,7 +1119,7 @@ export class ProductPricingMotorBikesForm
             return null;
         }
 
-        return roundMoney(cost.LastVat - this.dpVatInside(price));
+        return Math.round(cost.LastVat) - this.dpVatInside(price);
     }
 
     vatAdjustTitle
@@ -1149,6 +1151,122 @@ export class ProductPricingMotorBikesForm
         }
 
         return rows.join('\n');
+    }
+
+    // Owner 2026-11-29, per bike sold at the MRP :
+    //   Gross Margin = Commission + VAT Adjust. (the extra 6.3 VAT
+    //                  of the last purchase; 0 with no purchase yet)
+    //   Net Margin   = Gross Margin - VAT Payable : the figure the
+    //                  Profit & Loss shows, before any discount
+    grossProfit
+    (
+        price:
+            PricePair,
+        cost:
+            PriceCardCost | null
+    ):
+        number
+    {
+        if (!(price.Mrp > 0) || !(price.Dp > 0))
+        {
+            return 0;
+        }
+
+        return roundMoney(this.commission(price) + (this.vatAdjust(price, cost) ?? 0));
+    }
+
+    netMargin
+    (
+        price:
+            PricePair,
+        cost:
+            PriceCardCost | null
+    ):
+        number
+    {
+        if (!(price.Mrp > 0) || !(price.Dp > 0))
+        {
+            return 0;
+        }
+
+        return roundMoney(this.grossProfit(price, cost) - this.vatPayable(price));
+    }
+
+    netMarginPercent
+    (
+        price:
+            PricePair,
+        cost:
+            PriceCardCost | null
+    ):
+        number
+    {
+        const net =
+            this.netSale(price);
+
+        return net > 0
+            ? Math.round(this.netMargin(price, cost) * 10000 / net) / 100
+            : 0;
+    }
+
+    netMarginTitle
+    (
+        price:
+            PricePair,
+        cost:
+            PriceCardCost | null
+    ):
+        string
+    {
+        if (!(price.Mrp > 0) || !(price.Dp > 0))
+        {
+            return 'Needs the DP and the MRP';
+        }
+
+        return [
+            `Gross Margin ${this.money(this.grossProfit(price, cost))} - VAT Payable ${this.money(this.vatPayable(price))} = ${this.money(this.netMargin(price, cost))}`,
+            'Per bike sold at the MRP, before any discount : the profit the Profit & Loss shows; % is of the Net Sale'
+        ].join('\n');
+    }
+
+    grossProfitPercent
+    (
+        price:
+            PricePair,
+        cost:
+            PriceCardCost | null
+    ):
+        number
+    {
+        const net =
+            this.netSale(price);
+
+        return net > 0
+            ? Math.round(this.grossProfit(price, cost) * 10000 / net) / 100
+            : 0;
+    }
+
+    grossProfitTitle
+    (
+        price:
+            PricePair,
+        cost:
+            PriceCardCost | null
+    ):
+        string
+    {
+        if (!(price.Mrp > 0) || !(price.Dp > 0))
+        {
+            return 'Needs the DP and the MRP';
+        }
+
+        const adjust =
+            this.vatAdjust(price, cost);
+
+        return [
+            `Commission ${this.money(this.commission(price))} + VAT Adjust. ${adjust === null ? 'none (no purchase yet)' : this.money(adjust)} = ${this.money(this.grossProfit(price, cost))}`,
+            'Before the VAT Payable; per bike sold at the MRP, before any discount; % is of the Net Sale'
+        ].join('\n');
     }
 
     qtyText
@@ -2089,6 +2207,27 @@ export class ProductPricingMotorBikesForm
         void
     {
         this.router.navigate([PRODUCT_PRICING_MB_ROUTE, 'list']);
+    }
+
+    // View : the card as the page shows it (shared Print Engine;
+    // owner 2026-11-29)
+    print():
+        void
+    {
+        if (!this.doc)
+        {
+            return;
+        }
+
+        const url =
+            this.router.serializeUrl(
+                this.router.createUrlTree(['/print-viewer', 'product-pricing-motor-bikes', this.doc.PublicId])
+            );
+
+        if (!window.open(url, '_blank'))
+        {
+            this.toast.error('Print Failed', 'The browser blocked the print tab. Allow pop-ups for this site.');
+        }
     }
 
     // Header command : Save / Update (edit) ; History (view)

@@ -19,6 +19,12 @@ import
 }
 from '../text-guard';
 
+import
+{
+    groupTaka
+}
+from '../../../utils/whole-taka';
+
 /* =====================================================
    TEXT CASE
    auto  : 'title', except technical fields (default)
@@ -128,6 +134,14 @@ export class TextboxComponent
 
     @Input()
     textCase: TextboxCase = 'auto';
+
+    /* =====================================================
+       WHOLE TAKA (2026-11-28) : an amount of money; the '.'
+       key and pasted paisa are refused (shared/utils/whole-taka)
+    ====================================================== */
+
+    @Input()
+    taka = false;
 
     /* =====================================================
        BEHAVIOUR
@@ -286,9 +300,18 @@ export class TextboxComponent
         this.value =
             input.value;
 
+        // An amount (taka) : shown with commas, handed over plain
         this.valueChange.emit(
-            this.value
+            this.taka ? String(this.value).replace(/,/g, '') : this.value
         );
+    }
+
+    // What the box shows : an amount with commas
+    get shownValue(): string | number
+    {
+        return this.taka
+            ? groupTaka(this.value)
+            : this.value;
     }
 
     /* =====================================================

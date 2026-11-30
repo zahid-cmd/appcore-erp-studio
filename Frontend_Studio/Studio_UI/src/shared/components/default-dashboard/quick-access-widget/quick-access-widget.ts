@@ -88,7 +88,7 @@ export class QuickAccessWidgetComponent
     get shownItems():
         QuickAccessItem[]
     {
-        return this.moduleSwitch.isOn(MODULE_KEYS.humanResource)
+        return this.moduleSwitch.isFull(MODULE_KEYS.humanResource)
             ? this.quickAccessItems
             : this.quickAccessItems.filter(x => x.iconClass !== 'hr');
     }
@@ -325,4 +325,4 @@ export class QuickAccessWidgetComponent
         );
     }
 
-}
+}

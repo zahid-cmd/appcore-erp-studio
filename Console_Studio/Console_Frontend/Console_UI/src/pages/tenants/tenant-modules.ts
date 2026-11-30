@@ -17,6 +17,14 @@
 // still has something open in it (unpaid salary, PF balances ...),
 // the Save is refused with the list; it goes through only with a
 // written reason (kept in the Audit Log).
+//
+// Packages and Basic (owner 2026-11-28) : VAT, HR and EMI have a
+// Basic part (Full / Basic / Read-only, and Off for EMI; VAT and HR
+// are never Off). A package sets every module to its level (Full,
+// Basic or not in it) and its users and branches. A module set
+// above its package level is marked "+ add-on" (billed extra); one
+// set below it "below package". Going down from Full (Basic too) is
+// checked for open items like Read-only / Off.
 //===============================================================
 
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal } from '@angular/core';
@@ -37,20 +45,24 @@ import { ToastService } from '../../ui/toast';
         :host { display: flex; flex-direction: column; }
         :host > .ac-card { flex: 1; display: flex; flex-direction: column; }
         .tm { display: flex; flex: 1; flex-direction: column; gap: 14px; padding: 14px 18px 16px; }
-        .tm-row { display: grid; grid-template-columns: minmax(0, 1fr) 160px; gap: 10px; align-items: end; }
+        .tm-row { display: grid; grid-template-columns: minmax(0, 1fr) 140px 140px; gap: 10px; align-items: end; }
         .tm-label { display: block; margin-bottom: 6px; color: var(--ac-muted); font-size: 10.5px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; }
         .tm-desc { color: var(--ac-muted); font-size: 12.5px; }
         .tm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 6px; }
         .tm-mod { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 5px 6px 5px 10px; border: 1px solid var(--ac-border-2); border-radius: 9px; background: var(--ac-card-2); font-size: 12.5px; }
         .tm-mod.off { opacity: 0.6; }
         .tm-mod.ro { border-color: #d6b57a; }
-        .tm-mod.extra { border-color: var(--ac-accent); }
+        .tm-mod.extra { border-color: #8fc7b0; background: color-mix(in srgb, #2f8f6b 6%, var(--ac-card-2)); }
+        .tm-badge { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 800; vertical-align: 1px; }
+        .tm-badge.basic { background: #e3ecfa; color: #24508a; }
+        .tm-badge.addon { background: #ddf1e8; color: #1c6150; }
         .tm-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .tm-name small { margin-left: 6px; color: var(--ac-muted); font-size: 11px; }
         .tm-seg { display: inline-flex; flex: 0 0 auto; border: 1px solid var(--ac-border-2); border-radius: 7px; overflow: hidden; }
         .tm-seg button { padding: 3px 8px; border: 0; background: transparent; color: var(--ac-muted); font: inherit; font-size: 11px; font-weight: 700; cursor: pointer; }
         .tm-seg button + button { border-left: 1px solid var(--ac-border-2); }
         .tm-seg button.on { background: var(--ac-accent); color: #fff; }
+        .tm-seg button.basic { background: #3d6db0; color: #fff; }
         .tm-seg button.ro { background: #b8924a; color: #fff; }
         .tm-seg button.off { background: var(--ac-border-2); color: var(--ac-text); }
         .tm-seg button:disabled { cursor: default; }
@@ -86,6 +98,11 @@ import { ToastService } from '../../ui/toast';
                             <input class="ac-input" type="number" min="1" placeholder="No limit" [disabled]="!canManage()"
                                    [ngModel]="maxUsers()" (ngModelChange)="maxUsers.set($event === '' || $event == null ? null : +$event); dirty.set(true)">
                         </div>
+                        <div>
+                            <span class="tm-label">Branches allowed</span>
+                            <input class="ac-input" type="number" min="1" placeholder="No limit" [disabled]="!canManage()"
+                                   [ngModel]="maxBranches()" (ngModelChange)="maxBranches.set($event === '' || $event == null ? null : +$event); dirty.set(true)">
+                        </div>
                     </div>
 
                     @if (packageDesc()) { <div class="tm-desc">{{ packageDesc() }}</div> }
@@ -98,8 +115,9 @@ import { ToastService } from '../../ui/toast';
                                 <div class="tm-mod" [class.off]="stateOf(m.ModuleCode) === 'Off'" [class.ro]="stateOf(m.ModuleCode) === 'ReadOnly'" [class.extra]="isExtra(m.ModuleCode)">
                                     <span class="tm-name" [title]="m.ModuleName">
                                         {{ m.ModuleName }}
-                                        @if (isExtra(m.ModuleCode)) { <small>extra</small> }
-                                        @else if (isRemoved(m.ModuleCode)) { <small>removed</small> }
+                                        @if (stateOf(m.ModuleCode) === 'Basic') { <span class="tm-badge basic">Basic</span> }
+                                        @if (isExtra(m.ModuleCode)) { <span class="tm-badge addon">+ add-on</span> }
+                                        @else if (isRemoved(m.ModuleCode)) { <small>below package</small> }
                                     </span>
 
                                     @if (m.IsCore)
@@ -109,15 +127,22 @@ import { ToastService } from '../../ui/toast';
                                     @else
                                     {
                                         <span class="tm-seg">
-                                            <button type="button" [class.on]="stateOf(m.ModuleCode) === 'On'" [disabled]="!canManage()" (click)="setState(m.ModuleCode, 'On')">On</button>
-                                            <button type="button" [class.ro]="stateOf(m.ModuleCode) === 'ReadOnly'" [disabled]="!canManage()" (click)="setState(m.ModuleCode, 'ReadOnly')" title="Used, then given up : seen and printed, nothing new saved">Read-only</button>
-                                            <button type="button" [class.off]="stateOf(m.ModuleCode) === 'Off'" [disabled]="!canManage()" (click)="setState(m.ModuleCode, 'Off')" title="Never bought : hidden">Off</button>
+                                            <button type="button" [class.on]="stateOf(m.ModuleCode) === 'On'" [disabled]="!canManage()" (click)="setState(m.ModuleCode, 'On')">{{ m.HasBasic ? 'Full' : 'On' }}</button>
+                                            @if (m.HasBasic)
+                                            {
+                                                <button type="button" [class.basic]="stateOf(m.ModuleCode) === 'Basic'" [disabled]="!canManage()" (click)="setState(m.ModuleCode, 'Basic')" title="Only the basic pages">Basic</button>
+                                            }
+                                            <button type="button" [class.ro]="stateOf(m.ModuleCode) === 'ReadOnly'" [disabled]="!canManage()" (click)="setState(m.ModuleCode, 'ReadOnly')" [title]="m.HasBasic ? 'Used, then given up : the basic pages work, the rest is seen and printed only' : 'Used, then given up : seen and printed, nothing new saved'">Read-only</button>
+                                            @if (!m.NeverOff)
+                                            {
+                                                <button type="button" [class.off]="stateOf(m.ModuleCode) === 'Off'" [disabled]="!canManage()" (click)="setState(m.ModuleCode, 'Off')" title="Never bought : hidden">Off</button>
+                                            }
                                         </span>
                                     }
                                 </div>
                             }
                         </div>
-                        <div class="tm-legend">Read-only : a module the client used and gave up (seen and printed, nothing new saved). Off : never bought (hidden). A used module is checked before it goes Read-only or Off.</div>
+                        <div class="tm-legend">Full / On : every page. Basic : only the basic pages (VAT : Sales / Purchase VAT; HR : Department, Designation, Employee Profiles; EMI : Credit Card EMI). Read-only : a module the client used and gave up (its basic pages still work, the rest is seen and printed only). Off : never bought (hidden; VAT and HR are never off). + add-on : above the package (billed extra). A used module is checked before it goes down from Full.</div>
                     </div>
 
                     @if (openItems().length > 0 || checkProblem())
@@ -164,7 +189,7 @@ import { ToastService } from '../../ui/toast';
                     }
 
                     <div class="tm-foot">
-                        <span class="tm-summary">{{ countOf('On') }} on · {{ countOf('ReadOnly') }} read-only · {{ countOf('Off') }} off · {{ maxUsers() ? maxUsers() + ' users' : 'no user limit' }}</span>
+                        <span class="tm-summary">{{ countOf('On') }} on · {{ countOf('Basic') }} basic · {{ countOf('ReadOnly') }} read-only · {{ countOf('Off') }} off · {{ addOnCount() }} add-on · {{ maxUsers() ? maxUsers() + ' users' : 'no user limit' }} · {{ maxBranches() ? maxBranches() + ' branches' : 'no branch limit' }}</span>
                         @if (canManage())
                         {
                             <button class="ac-btn ac-btn-primary" type="button" [disabled]="saving() || !dirty()" (click)="save()">
@@ -200,6 +225,7 @@ export class TenantModulesCard implements OnInit
     readonly pkg = signal<string>('');
     readonly states = signal<Record<string, ModuleState>>({});
     readonly maxUsers = signal<number | null>(null);
+    readonly maxBranches = signal<number | null>(null);
     readonly dirty = signal(false);
     readonly saving = signal(false);
     readonly error = signal('');
@@ -227,6 +253,13 @@ export class TenantModulesCard implements OnInit
     private readonly packageModules = computed(() =>
         new Set((this.data()?.Packages ?? []).find(p => p.PackageCode === this.pkg())?.Modules ?? []));
 
+    // (2026-11-28) the package's modules given Basic only
+    private readonly packageBasic = computed(() =>
+        new Set((this.data()?.Packages ?? []).find(p => p.PackageCode === this.pkg())?.Basic ?? []));
+
+    readonly addOnCount = computed(() =>
+        (this.data()?.Modules ?? []).filter(m => this.isExtra(m.ModuleCode)).length);
+
     readonly packageDesc = computed(() =>
         (this.data()?.Packages ?? []).find(p => p.PackageCode === this.pkg())?.Description ?? '');
 
@@ -247,13 +280,17 @@ export class TenantModulesCard implements OnInit
 
             for (const m of d.Modules)
             {
-                states[m.ModuleCode] = m.IsCore ? 'On' : (m.State ?? (m.Enabled ? 'On' : 'Off'));
+                const state: ModuleState = m.IsCore ? 'On' : (m.State ?? (m.Enabled ? 'On' : 'Off'));
+
+                // VAT / HR are never off : off reads as Basic
+                states[m.ModuleCode] = state === 'Off' && m.NeverOff ? 'Basic' : state;
             }
 
             this.data.set(d);
             this.pkg.set(d.PackageCode ?? '');
             this.states.set(states);
             this.maxUsers.set(d.MaxUsers);
+            this.maxBranches.set(d.MaxBranches ?? null);
             this.dirty.set(false);
             this.askAllOff.set(false);
             this.clearOpen();
@@ -274,8 +311,10 @@ export class TenantModulesCard implements OnInit
         return Object.values(this.states()).filter(s => s === state).length;
     }
 
-    // a package sets exactly its modules On; the others Off, unless
-    // they are Read-only (a used module stays Read-only)
+    // a package sets each module to its level : Full (On), Basic or
+    // not in it (Off; Basic for VAT / HR, never off); a used module
+    // that is Read-only stays Read-only where the package does not
+    // give it Full. It also sets its users and branches.
     choosePackage(code: string): void
     {
         this.pkg.set(code ?? '');
@@ -287,17 +326,30 @@ export class TenantModulesCard implements OnInit
         if (d && code)
         {
             const modules = this.packageModules();
+            const basic = this.packageBasic();
             const next: Record<string, ModuleState> = {};
 
             for (const m of d.Modules)
             {
+                const full = m.IsCore || (modules.has(m.ModuleCode) && !(m.HasBasic && basic.has(m.ModuleCode)));
+                const readOnly = this.stateOf(m.ModuleCode) === 'ReadOnly';
+
                 next[m.ModuleCode] =
-                    m.IsCore || modules.has(m.ModuleCode) ? 'On'
-                    : this.stateOf(m.ModuleCode) === 'ReadOnly' ? 'ReadOnly'
+                    full ? 'On'
+                    : readOnly ? 'ReadOnly'
+                    : modules.has(m.ModuleCode) || m.NeverOff ? 'Basic'
                     : 'Off';
             }
 
             this.states.set(next);
+
+            const p = d.Packages.find(x => x.PackageCode === code);
+
+            if (p)
+            {
+                this.maxUsers.set(p.MaxUsers ?? null);
+                this.maxBranches.set(p.MaxBranches ?? null);
+            }
         }
 
         this.dirty.set(true);
@@ -324,14 +376,35 @@ export class TenantModulesCard implements OnInit
         return optional.length > 0 && optional.every(m => this.stateOf(m.ModuleCode) === 'Off');
     }
 
-    isExtra(code: string): boolean
+    // the package's level of a module : 0 not in it, 1 Basic, 2 Full
+    private packageLevel(code: string): number
     {
-        return !!this.pkg() && this.on().has(code) && !this.packageModules().has(code) && !this.isCore(code);
+        return !this.packageModules().has(code) ? 0 : this.packageBasic().has(code) ? 1 : 2;
     }
 
+    // the module's level now : Off 0, Basic 1, On 2 (Read-only : a
+    // given-up module, neither above nor below)
+    private stateLevel(code: string): number | null
+    {
+        const s = this.stateOf(code);
+
+        return s === 'ReadOnly' ? null : s === 'On' ? 2 : s === 'Basic' ? 1 : 0;
+    }
+
+    // above the package : an add-on (billed extra)
+    isExtra(code: string): boolean
+    {
+        const level = this.stateLevel(code);
+
+        return !!this.pkg() && !this.isCore(code) && level !== null && level > this.packageLevel(code);
+    }
+
+    // below the package
     isRemoved(code: string): boolean
     {
-        return !!this.pkg() && !this.on().has(code) && this.packageModules().has(code);
+        const level = this.stateLevel(code);
+
+        return !!this.pkg() && !this.isCore(code) && level !== null && level < this.packageLevel(code);
     }
 
     private isCore(code: string): boolean
@@ -362,6 +435,14 @@ export class TenantModulesCard implements OnInit
             return;
         }
 
+        const branches = this.maxBranches();
+
+        if (branches != null && (!Number.isInteger(branches) || branches < 1))
+        {
+            this.error.set('Branches allowed : 1 or more, or leave it empty for no limit.');
+            return;
+        }
+
         // everything off : asked once, the next Save confirms
         const allOff = this.allOff();
 
@@ -384,7 +465,9 @@ export class TenantModulesCard implements OnInit
                 PackageCode: this.pkg() || null,
                 EnabledModules: [...this.on()],
                 ReadOnlyModules: Object.entries(this.states()).filter(([, s]) => s === 'ReadOnly').map(([code]) => code),
+                BasicModules: Object.entries(this.states()).filter(([, s]) => s === 'Basic').map(([code]) => code),
                 MaxUsers: users,
+                MaxBranches: branches,
                 ConfirmAllOff: allOff,
                 Reason: reason.length > 0 ? reason : null
             });

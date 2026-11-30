@@ -721,6 +721,35 @@
                                 </span>
                             }
 
+                            <!-- Booking (Booking Management) : the customer's open bookings;
+                                 the advance is paid already (owner 2026-11-30 : moved
+                                 here from the Motor Bike card) -->
+                            @if (canTakeBooking && isBikes)
+                            {
+                                <button
+
+                                    type="button"
+
+                                    class="si-link si-head-link si-book-link"
+
+                                    [class.is-set]="!!bookingId"
+
+                                    [title]="bookingId ? 'Booking ' + bookingNo + ' : advance ' + money(bookingAdvance) + ' (change it)' : 'Take one of the customer\'s open bookings'"
+
+                                    (click)="openBookingPicker()">
+
+                                    <i [class]="bookingId ? 'fas fa-circle-check' : 'fas fa-calendar-check'"></i>
+
+                                    Booking
+
+                                    @if (!bookingId && openBookingCount > 0)
+                                    {
+                                        <b class="si-book-count">{{ openBookingCount }}</b>
+                                    }
+
+                                </button>
+                            }
+
                             <!-- Exchange (owner 2026-11-28) : the customer's old
                                  bike, bought on Purchase - Used Bikes; its value
                                  counts as paid -->
@@ -937,15 +966,11 @@
 
                                     <div class="si-customer-head">
 
-                                        <span class="si-customer-mark">
-
-                                            <i class="fa-regular fa-user"></i>
-
-                                        </span>
+                                        <span class="si-customer-mark">{{ (customer.Name || customer.DisplayName || '?').trim().charAt(0) }}</span>
 
                                         <div class="si-customer-title">
 
-                                            <strong [title]="customer.DisplayName">{{ customer.DisplayName || customer.Name }}</strong>
+                                            <strong [title]="customer.DisplayName">{{ customer.Name || customer.DisplayName }}</strong>
 
                                             @if (customerMessage)
                                             {
@@ -953,7 +978,17 @@
                                             }
                                             @else
                                             {
-                                                <span>{{ customer.CustomerCode }}{{ customer.Phone ? ' · ' + customer.Phone : '' }}{{ customer.IsWalkIn ? ' · cash only' : '' }}</span>
+                                                <span class="si-customer-ids">
+                                                    <em class="si-customer-code">{{ customer.CustomerCode }}</em>
+                                                    @if (customer.Phone)
+                                                    {
+                                                        <em><i class="fas fa-phone"></i>{{ customer.Phone }}</em>
+                                                    }
+                                                    @if (customer.IsWalkIn)
+                                                    {
+                                                        <em>cash only</em>
+                                                    }
+                                                </span>
                                             }
 
                                         </div>
@@ -971,6 +1006,8 @@
 
                                         <div class="si-fact">
 
+                                            <i class="si-fact-ic fas fa-wallet"></i>
+
                                             <span>Receivable</span>
 
                                             <b [class.si-text-rose]="balanceOwed">{{ balanceText }}</b>
@@ -978,6 +1015,8 @@
                                         </div>
 
                                         <div class="si-fact">
+
+                                            <i class="si-fact-ic fas fa-credit-card"></i>
 
                                             <span>Credit Limit</span>
 
@@ -987,17 +1026,13 @@
 
                                         <div class="si-fact si-fact-wide" [style.display]="membershipOn || membershipText ? null : 'none'">
 
+                                            <i class="si-fact-ic fa-regular fa-id-card"></i>
+
                                             <span>Membership</span>
 
                                             @if (membershipText)
                                             {
-                                                <b class="si-text-emerald">
-
-                                                    <i class="fa-regular fa-id-card"></i>
-
-                                                    {{ membershipText }}
-
-                                                </b>
+                                                <b class="si-text-emerald">{{ membershipText }}</b>
 
                                                 @if (membershipSub)
                                                 {
@@ -1250,7 +1285,9 @@
                          default), read only -->
                     @if (viewBikeRow; as vr)
                     {
-                        <div class="si-card si-add-card si-view-bike">
+                        <!-- The same card as Add (owner 2026-12-01) : on the
+                             invoice, so green -->
+                        <div class="si-card si-add-card si-bike-card">
 
                             <div class="si-card-header">
 
@@ -1267,15 +1304,27 @@
 
                             </div>
 
-                            <div class="si-picked si-picked-bike appcore-scrollbar">
+                            <div class="si-picked si-picked-bike si-picked-in appcore-scrollbar">
 
                                 <div class="si-pb-head">
+
+                                    <span class="si-pb-mark"><i class="fas fa-motorcycle"></i></span>
 
                                     <span class="si-picked-name">
 
                                         <b>{{ vr.entry.ProductName }}</b>
 
-                                        <i>{{ vr.entry.ProductCode }}{{ vr.entry.ColorName ? ' · ' + vr.entry.ColorName : '' }}{{ vr.entry.ManufactureYear ? ' · ' + vr.entry.ManufactureYear : '' }}</i>
+                                        <span class="si-pb-ids">
+                                            <em class="si-pb-code">{{ vr.entry.ProductCode }}</em>
+                                            @if (vr.entry.ColorName)
+                                            {
+                                                <em><i class="fas fa-palette"></i>{{ vr.entry.ColorName }}</em>
+                                            }
+                                            @if (vr.entry.ManufactureYear)
+                                            {
+                                                <em><i class="fas fa-calendar"></i>{{ vr.entry.ManufactureYear }}</em>
+                                            }
+                                        </span>
 
                                     </span>
 
@@ -1314,6 +1363,8 @@
 
                                         <div class="si-pb-no">
 
+                                            <i class="si-pb-ic fas fa-barcode"></i>
+
                                             <span>Chassis No</span>
 
                                             <b>{{ vr.entry.ChassisNo }}</b>
@@ -1321,6 +1372,8 @@
                                         </div>
 
                                         <div class="si-pb-no">
+
+                                            <i class="si-pb-ic fas" [class.fa-bolt]="vr.entry.IsElectric" [class.fa-gears]="!vr.entry.IsElectric"></i>
 
                                             <span>{{ vr.entry.IsElectric ? 'Motor No' : 'Engine No' }}</span>
 
@@ -1342,6 +1395,40 @@
 
                             </div>
 
+                            <!-- View : the other bikes of this invoice, one
+                                 after another (a click shows one above) -->
+                            @if (otherInvoiceBikes.length)
+                            {
+                                <div class="si-ib-list si-ib-view">
+
+                                    @for (o of otherInvoiceBikes; track o.index)
+                                    {
+                                        <div class="si-ib" title="Show this bike above" (click)="onRowClick(o)">
+
+                                            <span class="si-ib-no">{{ o.index + 1 }}</span>
+
+                                            <span class="si-ib-main">
+
+                                                <b>{{ o.entry.ProductName }}</b>
+
+                                                <span class="si-ib-nos">
+
+                                                    <em>Chassis</em> {{ o.entry.ChassisNo }}
+
+                                                    <em>{{ o.entry.IsElectric ? 'Motor' : 'Engine' }}</em> {{ o.entry.EngineNo }}
+
+                                                </span>
+
+                                            </span>
+
+                                            <span class="si-ib-price">{{ money(o.priced?.PriceEdited ? o.priced?.UnitPrice : (o.priced?.Mrp || o.entry.Mrp)) }}</span>
+
+                                        </div>
+                                    }
+
+                                </div>
+                            }
+
                         </div>
                     }
 
@@ -1351,7 +1438,7 @@
                     @if (isEditable && isBikes)
                     {
                         <!-- MB : model -> colour -> chassis (one bike per line) -->
-                        <div class="si-card si-add-card" [class.si-add-locked]="!hasCustomer" [class.si-add-view]="bikeViewOnly">
+                        <div class="si-card si-add-card si-bike-card" [class.si-add-locked]="!hasCustomer" [class.si-add-view]="bikeViewOnly">
 
                             <div class="si-card-header">
 
@@ -1363,34 +1450,6 @@
                                      owner 2026-11-27. Double click a line to
                                      edit it) -->
 
-
-                                <!-- Booking (Booking Management) : the customer's
-                                     open bookings; the advance is paid already -->
-                                @if (canTakeBooking)
-                                {
-                                    <button
-
-                                        type="button"
-
-                                        class="si-shelf si-reg-head"
-
-                                        [class.is-set]="!!bookingId"
-
-                                        [title]="bookingId ? 'Booking ' + bookingNo + ' : advance ' + money(bookingAdvance) + ' (change it)' : 'Take one of the customer\'s open bookings'"
-
-                                        (click)="openBookingPicker()">
-
-                                        <i [class]="bookingId ? 'fas fa-circle-check' : 'fas fa-calendar-check'"></i>
-
-                                        Booking
-
-                                        @if (!bookingId && openBookingCount > 0)
-                                        {
-                                            <b class="si-book-count">{{ openBookingCount }}</b>
-                                        }
-
-                                    </button>
-                                }
 
                                 <!-- Motor Bike Shelf : the priced bikes as model
                                      cards, chassis picked after the model -->
@@ -1520,11 +1579,19 @@
 
                                     <div class="si-pb-head">
 
+                                        <span class="si-pb-mark"><i class="fas fa-motorcycle"></i></span>
+
                                         <span class="si-picked-name">
 
                                             <b>{{ b.ProductName }}</b>
 
-                                            <i>{{ b.ProductCode }}{{ b.ColorName ? ' · ' + b.ColorName : '' }}</i>
+                                            <span class="si-pb-ids">
+                                                <em class="si-pb-code">{{ b.ProductCode }}</em>
+                                                @if (b.ColorName)
+                                                {
+                                                    <em><i class="fas fa-palette"></i>{{ b.ColorName }}</em>
+                                                }
+                                            </span>
 
                                         </span>
 
@@ -1607,6 +1674,8 @@
 
                                             <div class="si-pb-no">
 
+                                                <i class="si-pb-ic fas fa-barcode"></i>
+
                                                 <span>Chassis No</span>
 
                                                 <b>{{ b.ChassisNo }}</b>
@@ -1614,6 +1683,8 @@
                                             </div>
 
                                             <div class="si-pb-no">
+
+                                                <i class="si-pb-ic fas" [class.fa-bolt]="b.IsElectric" [class.fa-gears]="!b.IsElectric"></i>
 
                                                 <span>{{ b.IsElectric ? 'Motor No' : 'Engine No' }}</span>
 
@@ -1685,6 +1756,40 @@
                                     <i class="fas fa-circle-info"></i>
 
                                     {{ !hasCustomer ? 'Pick the customer first : the model, colour and Shelf open after that.' : bikeUnitsLoading ? 'Loading the bikes in stock...' : bikeFreeCount + ' priced bike' + (bikeFreeCount === 1 ? '' : 's') + ' in stock here : pick the model, then the colour (the oldest chassis comes first), or open the Shelf.' + (unpricedBikeCount > 0 ? ' ' + unpricedBikeCount + ' not priced (left out).' : '') }}
+
+                                </div>
+                            }
+
+                            <!-- Corporate : the other bikes of this invoice,
+                                 one after another (a click shows one above) -->
+                            @if (otherInvoiceBikes.length)
+                            {
+                                <div class="si-ib-list">
+
+                                    @for (o of otherInvoiceBikes; track o.index)
+                                    {
+                                        <div class="si-ib" title="Show this bike above" (click)="onRowClick(o)">
+
+                                            <span class="si-ib-no">{{ o.index + 1 }}</span>
+
+                                            <span class="si-ib-main">
+
+                                                <b>{{ o.entry.ProductName }}</b>
+
+                                                <span class="si-ib-nos">
+
+                                                    <em>Chassis</em> {{ o.entry.ChassisNo }}
+
+                                                    <em>{{ o.entry.IsElectric ? 'Motor' : 'Engine' }}</em> {{ o.entry.EngineNo }}
+
+                                                </span>
+
+                                            </span>
+
+                                            <span class="si-ib-price">{{ o.entry.Mrp > 0 ? money(o.entry.Mrp) : '' }}</span>
+
+                                        </div>
+                                    }
 
                                 </div>
                             }
@@ -2501,6 +2606,8 @@
                                                         [disabled]="lineSpecialUsed || invoiceSpecialUsed || fractionalUsed"
 
                                                         [value]="row.entry.priceText"
+
+                                                        [taka]="true"
 
                                                         (valueChange)="onLinePrice(row, $event)">
 
@@ -2562,6 +2669,8 @@
                                                                 [disabled]="invoiceSpecialUsed || priceEditUsed || fractionalUsed"
 
                                                                 [value]="row.entry.specialText"
+
+                                                                [taka]="row.entry.specialMode === 'Tk'"
 
                                                                 (valueChange)="onLineSpecial(row, $event)">
 
@@ -2661,6 +2770,65 @@
                                             }
 
                                         </tr>
+
+                                        <!-- MB : free accessories that go with this bike
+                                             (ticked = given when the invoice is approved;
+                                             unticked = kept pending for Bike Delivery) -->
+                                        @for (gift of giftsOf(row); track gift.SchemeCode + '-' + gift.AccessoryId; let first = $first)
+                                        {
+                                            <tr class="si-gift-row" [class.si-gift-first]="first">
+
+                                                <td class="si-c">
+
+                                                    <input
+
+                                                        type="checkbox"
+
+                                                        class="si-gift-check"
+
+                                                        [checked]="giftTicked(row, gift)"
+
+                                                        [disabled]="!giftCanTick(row, gift)"
+
+                                                        [attr.title]="gift.Status ? null : giftCanTick(row, gift) ? 'Ticked : given with the bike. Unticked : kept pending, given later on Bike Delivery.' : 'No stock in this showroom : it stays pending.'"
+
+                                                        (change)="toggleGift(row, gift)">
+
+                                                </td>
+
+                                                <td>
+
+                                                    <div class="si-gift-name">
+
+                                                        <span class="si-gift-tag"><i class="fas fa-gift"></i> Free</span>
+
+                                                        {{ gift.AccessoryName }}
+
+                                                    </div>
+
+                                                    <div class="si-sub">{{ gift.ProductCode }} · {{ gift.SchemeCode }}{{ gift.SchemeKind ? ' · ' + gift.SchemeKind : '' }}</div>
+
+                                                </td>
+
+                                                <td class="si-r si-gift-qty">{{ gift.Quantity }}</td>
+
+                                                <td
+
+                                                    class="si-gift-info"
+
+                                                    [attr.colspan]="4 + (showCampaignColumn ? 1 : 0) + (showSpecialColumn ? 1 : 0) + (isEditable ? 1 : 0)">
+
+                                                    @if (!gift.Status)
+                                                    {
+                                                        <span class="si-gift-stock" title="On hand in this showroom">Stock {{ gift.OnHand }}</span>
+                                                    }
+
+                                                    <span class="si-gift-state" [class]="'si-gift-state si-gift-' + giftState(row, gift)">{{ giftStateText(row, gift) }}</span>
+
+                                                </td>
+
+                                            </tr>
+                                        }
                                     }
 
                                     @if (rows.length === 0)
@@ -2793,6 +2961,8 @@
                                                 [value]="specialValueText"
 
                                                 [disabled]="lineSpecialUsed || priceEditUsed || fractionalUsed"
+
+                                                [taka]="specialType !== 'Percent'"
 
                                                 (valueChange)="onSpecialValueChange($event)">
 
@@ -2966,6 +3136,8 @@
                                             [disabled]="specialAnyUsed"
 
                                             [value]="fractionalText"
+
+                                            [taka]="true"
 
                                             (valueChange)="onFractionalChange($event)">
 
@@ -3188,6 +3360,70 @@
                                     <b [class.si-text-emerald]="figures.Paid > 0">{{ money(figures.Paid) }}</b>
 
                                 </div>
+
+                                <!-- The charges of the MFS / POS / EMI rows : one
+                                     row, a drop-down with a View per payment
+                                     (2026-11-29) -->
+                                @if (chargedPayments.length > 0)
+                                {
+                                    <div class="si-sum-row si-charge-row">
+
+                                        <span>Charges to check</span>
+
+                                        <span class="si-charge-dd">
+
+                                            <button type="button" class="si-charge-toggle" [class.si-charge-toggle-open]="chargeMenuOpen" title="The charge figures of each MFS / POS / EMI payment" (click)="toggleChargeMenu()">
+                                                <i class="fas fa-magnifying-glass-plus"></i>
+                                                View ({{ chargedPayments.length }})
+                                                <i class="fas fa-chevron-down si-charge-caret"></i>
+                                            </button>
+
+                                            @if (chargeMenuOpen)
+                                            {
+                                                <span class="si-charge-shade" (click)="chargeMenuOpen = false; hoverCharge(null)"></span>
+
+                                                <!-- the row under the mouse : its figures beside the list -->
+                                                @if (chargeHoverRow)
+                                                {
+                                                    <span class="si-charge-hovercard">
+                                                        <app-charge-preview
+                                                            mode="card"
+                                                            [row]="chargeHoverRow"
+                                                            [emiClaim]="summaryEmiClaim"
+                                                            [emiNote]="emiSchemeNote">
+                                                        </app-charge-preview>
+                                                    </span>
+                                                }
+
+                                                <span class="si-charge-menu" role="menu" (mouseleave)="hoverCharge(null)">
+                                                    @for (row of chargedPayments; track $index)
+                                                    {
+                                                        <button type="button" class="si-charge-item" role="menuitem" [class.si-charge-item-on]="row === chargeHoverRow" (mouseenter)="hoverCharge(row)" (focus)="hoverCharge(row)" (click)="openChargePreview(row)">
+                                                            <i [class]="row.Mode === 'MFS' ? 'fas fa-mobile-screen-button' : 'fas fa-credit-card'"></i>
+                                                            <span class="si-charge-text">
+                                                                <b>{{ row.Mode }} · {{ row.LedgerName }}</b>
+                                                                <small>
+                                                                    {{ money(row.Amount) }}
+                                                                    @if (paymentOnTop(row) > 0)
+                                                                    {
+                                                                        + {{ money(paymentOnTop(row)) }} on top
+                                                                    }
+                                                                    @if (paymentCharge(row) - paymentOnTop(row) > 0)
+                                                                    {
+                                                                        · company bears {{ money(paymentCharge(row) - paymentOnTop(row)) }}
+                                                                    }
+                                                                </small>
+                                                            </span>
+                                                            <i class="fas fa-chevron-right si-charge-go"></i>
+                                                        </button>
+                                                    }
+                                                </span>
+                                            }
+
+                                        </span>
+
+                                    </div>
+                                }
 
 
                                 @if (creditOnInvoice > 0)
@@ -3680,7 +3916,7 @@
                         {
                             <div class="si-book-empty">
                                 <i class="fas fa-circle-info"></i>
-                                {{ exchangeList.length > 0 ? 'No purchase bought on or before the invoice date (' + bookingDateText(invoiceDate) + ').' : 'No posted purchase from this customer has value left for exchange. Buy the old bike first : Resale & Exchange > Purchase - Used Bikes, then Post it.' }}
+                                {{ exchangeList.length > 0 ? 'No purchase bought on or before the invoice date (' + bookingDateText(invoiceDate) + ').' : 'No posted purchase from this customer has value left for exchange. Press Buy the old bike below, Post the purchase there, then press Refresh.' }}
                             </div>
                         }
                     }
@@ -3713,6 +3949,40 @@
 
                         </button>
                     }
+
+                    <button
+
+                        type="button"
+
+                        class="si-btn si-btn-light"
+
+                        title="Purchase - Used Bikes opens in a new tab with this customer. Post the purchase there, then press Refresh here."
+
+                        (click)="buyOldBike()">
+
+                        <i class="fas fa-motorcycle"></i>
+
+                        Buy the old bike
+
+                    </button>
+
+                    <button
+
+                        type="button"
+
+                        class="si-btn si-btn-light"
+
+                        title="Read this customer's posted purchases again"
+
+                        [disabled]="exchangeLoading"
+
+                        (click)="openExchangePicker()">
+
+                        <i class="fas fa-rotate-right"></i>
+
+                        Refresh
+
+                    </button>
 
                     <span class="si-exch-gap"></span>
 
@@ -3866,6 +4136,8 @@
                                 [disabled]="!regOption?.HasRates"
 
                                 [value]="regDraftAmountText"
+
+                                [taka]="true"
 
                                 (valueChange)="onRegAmountChange($event)"
 
@@ -3923,6 +4195,8 @@
                                     [placeholder]="'Less than ' + money(regOption?.Minimum ?? 0)"
 
                                     [value]="regDraftPartialText"
+
+                                    [taka]="true"
 
                                     (valueChange)="onRegPartialChange($event)"
 
@@ -4180,7 +4454,9 @@
                                     textCase="none"
                                     placeholder="Credit limit"
                                     [disabled]="!creditLimitEdit || creditBusy"
-                                    [value]="creditLimitEdit ? creditLimitInput : money(creditLimit)"
+                                    [value]="creditLimitEdit ? creditLimitInput : money(creditLimit)"
+                                    [taka]="true"
+
                                     (valueChange)="onCreditLimitText($event)">
                                 </app-textbox>
 
@@ -4237,7 +4513,9 @@
                                 textCase="none"
                                 placeholder="Amount left on credit"
                                 [disabled]="creditLimitEdit"
-                                [value]="creditDraftText"
+                                [value]="creditDraftText"
+                                [taka]="true"
+
                                 (valueChange)="onCreditDraft($event)">
                             </app-textbox>
 
@@ -4486,13 +4764,15 @@
 
                                 label="Amount"
 
-                                placeholder="0.00"
+                                placeholder="0"
 
                                 inputMode="decimal"
 
                                 textCase="none"
 
                                 [value]="deskAmountText"
+
+                                [taka]="true"
 
                                 (valueChange)="onDeskAmountChange($event)"
 
@@ -4887,6 +5167,18 @@
     (apply)="onEmiTermsApply($event)"
     (closed)="emiTermsOpen = false">
 </app-emi-terms-dialog>
+
+<!-- The charge figures of a payment row (Summary : View) -->
+@if (chargePreviewRow)
+{
+    <app-charge-preview
+        [rows]="chargedPayments"
+        [row]="chargePreviewRow"
+        [emiClaim]="summaryEmiClaim"
+        [emiNote]="emiSchemeNote"
+        (closed)="closeChargePreview()">
+    </app-charge-preview>
+}
 
 <app-confirm-dialog></app-confirm-dialog>
 

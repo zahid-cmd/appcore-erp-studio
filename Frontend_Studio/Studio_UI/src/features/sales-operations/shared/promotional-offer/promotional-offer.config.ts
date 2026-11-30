@@ -89,8 +89,8 @@ export const PO_SALES_CENTER_PAGE:
     PromotionalOfferPageConfig =
 {
     channel:'SalesCenter',
-    title:'Promotional Offers - Sales Center',
-    docTitle:'Promotional Offer - Sales Center',
+    title:'Promotional Offers - Motor Bikes',
+    docTitle:'Promotional Offer - Motor Bikes',
     subtitle:'Motor bike offers : fixed discounts by model or colour, scratch cards, SMS offers',
     apiPath:'sales-operations/business-promotions/promotional-offers-sales-center',
     icon:'fas fa-motorcycle',
@@ -110,8 +110,8 @@ export const PO_SERVICE_CENTER_PAGE:
     PromotionalOfferPageConfig =
 {
     channel:'ServiceCenter',
-    title:'Promotional Offers - Service Center',
-    docTitle:'Promotional Offer - Service Center',
+    title:'Promotional Offers - Service',
+    docTitle:'Promotional Offer - Service',
     subtitle:'Free service campaigns and spare parts / lubricant discounts by section',
     apiPath:'sales-operations/business-promotions/promotional-offers-service-center',
     icon:'fas fa-screwdriver-wrench',
@@ -132,8 +132,8 @@ export const PO_ACCESSORY_SHOP_PAGE:
     PromotionalOfferPageConfig =
 {
     channel:'AccessoryShop',
-    title:'Promotional Offers - Accessory Shop',
-    docTitle:'Promotional Offer - Accessory Shop',
+    title:'Promotional Offers - Accessories',
+    docTitle:'Promotional Offer - Accessories',
     subtitle:'Accessory offers : direct price discounts and scratch cards',
     apiPath:'sales-operations/business-promotions/promotional-offers-accessory-shop',
     icon:'fas fa-helmet-safety',

@@ -1854,10 +1854,10 @@ public class OpeningStockRepository
                     $"{product.Name} : MRP cannot be below zero.");
             }
 
-            if (input.Mrp != Math.Round(input.Mrp, 2))
+            if (!Taka.IsWhole(input.Mrp))
             {
                 throw new InvalidOperationException(
-                    $"{product.Name} : MRP can have at most 2 decimals.");
+                    $"{product.Name} : MRP must be in whole taka (no paisa).");
             }
 
             if (posting && input.Mrp <= 0)
@@ -2176,8 +2176,8 @@ public class OpeningStockRepository
         entity.CostBasis = input.CostBasis;
         entity.VatIncluded = input.VatIncluded;
         entity.TotalQuantity = input.Lines.Sum(x => x.Input.Quantity);
-        entity.TotalValue = input.Lines.Sum(x => Money(x.Input.Quantity * x.UnitCost));
-        entity.TotalVat = input.Lines.Sum(x => Money(x.Input.Quantity * x.GrossUnitCost) - Money(x.Input.Quantity * x.UnitCost));
+        entity.TotalValue = input.Lines.Sum(x => decimal.Round(x.Input.Quantity * x.UnitCost, 0, MidpointRounding.AwayFromZero));
+        entity.TotalVat = input.Lines.Sum(x => decimal.Round(x.Input.Quantity * x.GrossUnitCost, 0, MidpointRounding.AwayFromZero) - decimal.Round(x.Input.Quantity * x.UnitCost, 0, MidpointRounding.AwayFromZero));
     }
 
     private async Task WriteLinesAsync
@@ -2224,10 +2224,10 @@ public class OpeningStockRepository
                     Unit = Limit(line.Product.Unit, 30),
                     Quantity = line.Input.Quantity,
                     UnitCost = line.UnitCost,
-                    LineValue = Money(line.Input.Quantity * line.UnitCost),
+                    LineValue = decimal.Round(line.Input.Quantity * line.UnitCost, 0, MidpointRounding.AwayFromZero),
                     GrossUnitCost = line.GrossUnitCost,
                     VatRate = line.VatRate,
-                    VatAmount = Money(line.Input.Quantity * line.GrossUnitCost) - Money(line.Input.Quantity * line.UnitCost),
+                    VatAmount = decimal.Round(line.Input.Quantity * line.GrossUnitCost, 0, MidpointRounding.AwayFromZero) - decimal.Round(line.Input.Quantity * line.UnitCost, 0, MidpointRounding.AwayFromZero),
                     Mrp = line.Input.Mrp,
                     MarginPercent = input.CostBasis == BasisMrp ? line.Input.MarginPercent : 0m,
                     RackManagementId = line.Rack?.RackManagementId,
@@ -2581,7 +2581,7 @@ public class OpeningStockRepository
 
                     line.UnitCost = now.UnitCost;
 
-                    line.LineValue = Money(line.Quantity * now.UnitCost);
+                    line.LineValue = decimal.Round(line.Quantity * now.UnitCost, 0, MidpointRounding.AwayFromZero);
 
                     line.GrossUnitCost = now.GrossUnitCost;
 
@@ -2699,30 +2699,8 @@ public class OpeningStockRepository
                 total +=
                     vatLines.Sum(x => x.Debit);
 
-                // Motor bikes : cost as typed above the price card DP :
-                // Dr Opening / Cr Inventory (stock at card DP basis)
-                decimal allowanceTotal =
-                    lines.Sum(x => x.Allowance);
-
-                if (allowanceTotal > 0)
-                {
-                    foreach (var g in lines.Where(x => x.Allowance > 0).GroupBy(x => resolved[x.ProductId].Product.InventoryLedgerCode))
-                    {
-                        journal.Add(
-                            new VoucherPostingLine
-                            {
-                                GroupNo = 1,
-                                LedgerCode = g.Key,
-                                Debit = 0m,
-                                Credit = g.Sum(x => x.Allowance),
-                                Narration = "Price card allowance : cost above the card DP"
-                            });
-                    }
-
-                    total -=
-                        allowanceTotal;
-                }
-
+                // Group 1 : the stock + VAT : the Opening ledger
+                // (many debits : one credit, owner's format 2026-11-29)
                 journal.Add(
                     new VoucherPostingLine
                     {
@@ -2732,6 +2710,38 @@ public class OpeningStockRepository
                         Credit = total,
                         Narration = narration
                     });
+
+                // Motor bikes : cost as typed above the price card DP :
+                // group 2 : Dr Opening / Cr Inventory of each model
+                // (stock at card DP basis; one debit : many credits)
+                decimal allowanceTotal =
+                    lines.Sum(x => x.Allowance);
+
+                if (allowanceTotal > 0)
+                {
+                    journal.Add(
+                        new VoucherPostingLine
+                        {
+                            GroupNo = 2,
+                            LedgerCode = entity.LedgerCode,
+                            Debit = allowanceTotal,
+                            Credit = 0m,
+                            Narration = "Price card allowance : cost above the card DP"
+                        });
+
+                    foreach (var g in lines.Where(x => x.Allowance > 0).GroupBy(x => resolved[x.ProductId].Product.InventoryLedgerCode))
+                    {
+                        journal.Add(
+                            new VoucherPostingLine
+                            {
+                                GroupNo = 2,
+                                LedgerCode = g.Key,
+                                Debit = 0m,
+                                Credit = g.Sum(x => x.Allowance),
+                                Narration = "Price card allowance : cost above the card DP"
+                            });
+                    }
+                }
 
                 // VAT register : opening input credit, one row per line
                 foreach (OpeningStockLines line in lines.Where(x => x.VatAmount > 0))

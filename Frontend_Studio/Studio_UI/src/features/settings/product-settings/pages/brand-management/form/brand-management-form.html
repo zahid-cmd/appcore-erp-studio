@@ -188,7 +188,9 @@
 
                 </div>
 
-                <!-- the two ledgers are made for a motor bike brand only -->
+                <!-- the EMI claim ledger is made for a motor bike brand only
+                     (owner 2026-11-28 : no Offer Adjustment ledger with a
+                     brand - every offer has its own ledger) -->
 
                 @if (forBikes)
                 {
@@ -201,25 +203,11 @@
 
                         <header class="ws-card-head">
                             <i class="fas fa-book"></i>
-                            <span>Brand Ledgers</span>
+                            <span>Brand Ledger</span>
                             <small>Made with the brand</small>
                         </header>
 
                         <div class="ws-grid ws-cols-2">
-                            <app-textbox
-                                label="Offer Adjustment Ledger Code"
-                                placeholder="Created on save"
-                                [value]="offerLedgerCode"
-                                [readonly]="true">
-                            </app-textbox>
-
-                            <app-textbox
-                                label="Offer Adjustment Ledger Name"
-                                placeholder="Follows the brand name"
-                                [value]="offerLedgerName"
-                                [readonly]="true">
-                            </app-textbox>
-
                             <app-textbox
                                 label="EMI Claim Receivable Ledger Code"
                                 placeholder="Created on save"

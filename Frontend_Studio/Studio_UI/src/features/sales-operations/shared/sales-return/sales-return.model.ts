@@ -143,6 +143,8 @@ export interface SalesReturnInvoice
 
     // Paid so far, in its parts
     BookingAdvance:number;
+    ExchangeAmount:number;
+    ExchangePurchaseNo:string;
     PaidOnInvoice:number;
     PaidOnEmi:number;
 

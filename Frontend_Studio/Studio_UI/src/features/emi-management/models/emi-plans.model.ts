@@ -61,6 +61,11 @@ export interface EmiPlan
     // None / Fixed / Percent
     PenaltyType: string;
 
+    // Fixed only (owner 2026-11-29) : the Tk is charged for every
+    // month an installment stays late, not once. The server keeps
+    // it as the penalty type 'FixedMonth'.
+    PenaltyRecurring?: boolean;
+
     // Fixed : Tk for each late instalment; Percent : a month
     PenaltyValue: number;
 
@@ -119,6 +124,7 @@ export function emptyEmiPlan(): EmiPlan
         DownPaymentType:'Percent',
         MinDownPaymentAmount:0,
         PenaltyType:'None',
+        PenaltyRecurring:false,
         PenaltyValue:0,
         GraceDays:0,
         RebatePercent:100,
@@ -170,7 +176,8 @@ export function emiPlanInterestText(plan: EmiPlan): string
 // Tk 500 a late instalment / 2% a month / No penalty
 export function emiPlanPenaltyText(plan: EmiPlan): string
 {
-    return plan.PenaltyType === 'Fixed' ? `Tk ${emiPlanMoney(plan.PenaltyValue)} each`
+    return plan.PenaltyType === 'Fixed' && plan.PenaltyRecurring ? `Tk ${emiPlanMoney(plan.PenaltyValue)} each month late`
+        : plan.PenaltyType === 'Fixed' ? `Tk ${emiPlanMoney(plan.PenaltyValue)} each`
         : plan.PenaltyType === 'Percent' ? `${emiPlanNumber(plan.PenaltyValue)}% a month`
         : 'No penalty';
 }

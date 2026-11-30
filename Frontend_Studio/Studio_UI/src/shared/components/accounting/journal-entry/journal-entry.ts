@@ -1508,7 +1508,7 @@ implements OnInit
         {
             this.credit.amountText =
                 this.balance > 0
-                    ? this.balance.toFixed(2)
+                    ? Math.round(this.balance).toLocaleString('en-US')
                     : '';
 
             this.credit.touched =

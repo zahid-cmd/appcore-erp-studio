@@ -166,6 +166,14 @@ implements OnChanges
         InventoryStockCard | null =
         null;
 
+    // The batch a sale takes first : the oldest one on hand that is
+    // priced (a batch not priced yet is skipped by the sale)
+    get nextOutId():
+        number
+    {
+        return this.card?.Batches.find(x => x.OnHand > 0 && !x.NotPriced)?.StockBatchId ?? 0;
+    }
+
     loading:
         boolean =
         false;

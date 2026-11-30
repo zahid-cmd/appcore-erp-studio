@@ -69,394 +69,268 @@
          SECTION 03 : PAGE CANVAS
     ====================================================== -->
 
-    <app-page-canvas>
+    <app-page-canvas
+        [config]="isScheduleTab ? scheduleConfig : formConfig">
 
-        <!-- Form (Add / Edit / View) or the Service Schedule tab
-             (View / Edit) : one replaces the other in the canvas -->
+        <!-- Assign (owner 2026-11-30) : the card-form workspace layout.
+             Most data comes read-only from the sales invoice, the card
+             setup and the customer form; the Service Schedule tab
+             (View / Edit) replaces it in the canvas -->
 
         @if (!isScheduleTab)
         {
-            <app-form-grid
-
+            <div
                 canvasBody
-
-                [columns]="4">
-
-
-
-                <!-- =============================================
-                     SECTION 01
-                     MEMBERSHIP
-                ============================================== -->
-
-                <app-form-section
-
-                    title="Membership"
-
-                    icon="fas fa-id-badge">
-
-
-                    <!-- Membership No : MEM-000001 (central code generator) -->
-
-                    <app-textbox
-
-                        label="Membership No"
-
-                        placeholder="Auto generated"
-
-                        [value]="entity.MembershipNo"
-
-                        [readonly]="true">
-
-                    </app-textbox>
-
-
-                    <!-- Cards with an active policy -->
-
-                    <app-search-dropdown
-
-                        label="Membership Card"
-
-                        placeholder="Select membership card"
-
-                        [items]="cardItems"
-
-                        [value]="entity.MembershipCardId"
-
-                        (valueChange)="onCardChange($event)"
-
-                        [disabled]="!canEditDetails"
-
-                        [required]="true">
-
-                    </app-search-dropdown>
-
-
-                    <app-textbox
-
-                        label="Policy Code"
-
-                        placeholder="From the card"
-
-                        [value]="entity.PolicyCode"
-
-                        [readonly]="true">
-
-                    </app-textbox>
-
-
-                    <!-- Inbound or Outside customer -->
-
-                    <app-search-dropdown
-
-                        label="Customer"
-
-                        placeholder="Select customer"
-
-                        [items]="customerItems"
-
-                        [value]="entity.CustomerId"
-
-                        (valueChange)="onCustomerChange($event)"
-
-                        [disabled]="!canEditDetails"
-
-                        [required]="true">
-
-                    </app-search-dropdown>
-
-
-                    <app-textbox
-
-                        label="Member Discounts"
-
-                        placeholder="From the policy"
-
-                        [value]="discountDisplay"
-
-                        [readonly]="true">
-
-                    </app-textbox>
-
-                </app-form-section>
-
-
-
-                <!-- =============================================
-                     SECTION 02
-                     MOTOR BIKE (Customer Vehicle linked later)
-                ============================================== -->
-
-                <app-form-section
-
-                    title="Motor Bike"
-
-                    icon="fas fa-motorcycle">
-
-
-                    <!-- Customer Vehicle : linked when Customer Vehicles is built -->
-
-                    <app-textbox
-
-                        label="Customer Vehicle"
-
-                        placeholder="Linked later (Customer Vehicles)"
-
-                        [value]="''"
-
-                        [disabled]="true">
-
-                    </app-textbox>
-
-
-                    <!-- Product Settings > Motor Bikes -->
-
-                    <app-search-dropdown
-
-                        label="Motor Bike"
-
-                        placeholder="Select motor bike"
-
-                        [items]="motorBikeItems"
-
-                        [value]="entity.MotorBikeId"
-
-                        (valueChange)="onMotorBikeChange($event)"
-
-                        [disabled]="!canEditDetails"
-
-                        [required]="true">
-
-                    </app-search-dropdown>
-
-
-                    <!-- Chassis No : UPPERCASE; one open membership per chassis -->
-
-                    <app-textbox
-
-                        label="Chassis No"
-
-                        placeholder="e.g. MD2A11CZ5PWC12345"
-
-                        [(value)]="entity.ChassisNo"
-
-                        (valueChange)="onCodeChange('ChassisNo')"
-
-                        [disabled]="!canEditDetails"
-
-                        [required]="true">
-
-                    </app-textbox>
-
-
-                    <app-textbox
-
-                        [label]="bikeNoLabel"
-
-                        placeholder="Optional"
-
-                        [(value)]="entity.EngineNo"
-
-                        (valueChange)="onCodeChange('EngineNo')"
-
-                        [disabled]="!canEditDetails">
-
-                    </app-textbox>
-
-
-                    <app-textbox
-
-                        label="Free Services"
-
-                        placeholder="From the policy"
-
-                        [value]="freeServiceDisplay"
-
-                        [readonly]="true">
-
-                    </app-textbox>
-
-                </app-form-section>
-
-
-
-                <!-- =============================================
-                     SECTION 03
-                     PERIOD & FEE (copied from the policy)
-                ============================================== -->
-
-                <app-form-section
-
-                    title="Period & Fee"
-
-                    icon="fas fa-calendar-days">
-
-
-                    <!-- Dates : app-datepicker draws its own label, identical to
-                         app-textbox. Do not wrap it in a div or add a separate label. -->
-
-                    <app-datepicker
-
-                        label="Enrollment Date"
-
-                        placeholder="Select date"
-
-                        [required]="true"
-
-                        [value]="$any(enrollmentDateValue)"
-
-                        (valueChange)="onEnrollmentDateChange($event)"
-
-                        [disabled]="!canEditDetails">
-
-                    </app-datepicker>
-
-
-                    <app-datepicker
-
-                        label="Start Date"
-
-                        placeholder="Select date"
-
-                        [required]="true"
-
-                        [value]="$any(startDateValue)"
-
-                        (valueChange)="onStartDateChange($event)"
-
-                        [disabled]="!canEditDetails">
-
-                    </app-datepicker>
-
-
-                    <!-- Expiry : Start + validity months - 1 day -->
-
-                    <app-textbox
-
-                        label="Expiry Date"
-
-                        placeholder="Start + validity"
-
-                        [value]="expiryDisplay"
-
-                        [readonly]="true">
-
-                    </app-textbox>
-
-
-                    <app-textbox
-
-                        label="Fee"
-
-                        placeholder="From the policy"
-
-                        [value]="feeDisplay"
-
-                        [readonly]="true">
-
-                    </app-textbox>
-
-
-                    <app-textbox
-
-                        label="Missed Services"
-
-                        placeholder="From the policy"
-
-                        [value]="missedRuleDisplay"
-
-                        [readonly]="true">
-
-                    </app-textbox>
-
-                </app-form-section>
-
-
-
-                <!-- =============================================
-                     SECTION 04
-                     STATUS & CONTROL
-                ============================================== -->
-
-                <app-form-section
-
-                    title="Status & Control"
-
-                    icon="fas fa-toggle-on">
-
-
-                    <!-- Set by the system : free card -> Active on save; otherwise Pending -> Active in Membership Fees Collection; Expired : automatic -->
-
-                    <app-textbox
-
-                        label="Current Status"
-
-                        placeholder="Pending"
-
-                        [value]="statusDisplay"
-
-                        [readonly]="true">
-
-                    </app-textbox>
-
-
-                    @if (!isAddMode)
-                    {
-                        <app-dropdown
-
-                            label="Change Status"
-
-                            [items]="statusItems"
-
-                            [(value)]="entity.Status"
-
-                            (valueChange)="onStatusChange()"
-
-                            [disabled]="isViewMode || isSaving || isAddMode">
-
-                        </app-dropdown>
-                    }
-
-
-                    @if (needsReason || (isViewMode && entity.StatusReason))
-                    {
-                        <app-textbox
-
-                            label="Status Reason"
-
-                            placeholder="Why is it suspended / cancelled?"
-
-                            [(value)]="entity.StatusReason"
-
+                class="ws-body appcore-scrollbar">
+
+                <!-- ================= LEFT : the fields ================= -->
+
+                <div class="ws-steps">
+
+                    <div class="ws-step">
+
+                        <!-- Customer & Bike -->
+                        <section class="ws-card">
+
+                            <header class="ws-card-head">
+                                <i class="fas fa-motorcycle"></i>
+                                <span>Customer &amp; Bike</span>
+                            </header>
+
+                            <!-- One 4-column grid (owner 2026-11-30 : no scroll) -->
+                            <div class="ws-grid mst-cols-4">
+                                <app-toggle-switch
+                                    label="Customer Type"
+                                    onText="Outside"
+                                    offText="Inbound"
+                                    [value]="isOutsideCustomer"
+                                    (valueChange)="onCustomerTypeChange($event)"
+                                    [disabled]="!canEditDetails">
+                                </app-toggle-switch>
+
+                                @if (!isOutsideCustomer)
+                                {
+                                    <!-- Inbound : a sold chassis fills everything -->
+                                    <app-search-dropdown
+                                        class="mst-span-3"
+                                        label="Sold Bike (Chassis)"
+                                        placeholder="Chassis · customer · model · invoice"
+                                        [items]="soldBikeItems"
+                                        [value]="entity.SalesInvoiceLineId"
+                                        (valueChange)="onSoldBikeChange($event)"
+                                        [disabled]="!canEditDetails"
+                                        [required]="true">
+                                    </app-search-dropdown>
+
+                                    <app-textbox label="Customer" placeholder="From the invoice" [value]="entity.CustomerName" [readonly]="true"></app-textbox>
+                                    <app-textbox label="Phone" placeholder="From the invoice" [value]="entity.CustomerPhone" [readonly]="true"></app-textbox>
+                                    <app-textbox label="Sales Invoice" placeholder="From the invoice" [value]="entity.SalesInvoiceNo" [readonly]="true"></app-textbox>
+                                    <app-textbox label="Model" placeholder="From the invoice" [value]="entity.MotorBikeName" [readonly]="true"></app-textbox>
+                                    <app-textbox label="Chassis No" placeholder="From the invoice" [value]="entity.ChassisNo" [readonly]="true"></app-textbox>
+                                    <app-textbox [label]="bikeNoLabel" placeholder="From the invoice" [value]="entity.EngineNo" [readonly]="true"></app-textbox>
+                                }
+                                @else
+                                {
+                                    <!-- Outside : typed -->
+                                    <app-search-dropdown
+                                        class="ws-span-2"
+                                        label="Customer"
+                                        placeholder="Select Outside customer"
+                                        [items]="customerItems"
+                                        [value]="entity.CustomerId"
+                                        (valueChange)="onCustomerChange($event)"
+                                        [disabled]="!canEditDetails"
+                                        [required]="true">
+                                    </app-search-dropdown>
+
+                                    <app-textbox label="Phone" placeholder="From the customer form" [value]="customerPhoneDisplay" [readonly]="true"></app-textbox>
+
+                                    <app-search-dropdown
+                                        label="Model"
+                                        placeholder="Select motor bike"
+                                        [items]="motorBikeItems"
+                                        [value]="entity.MotorBikeId"
+                                        (valueChange)="onMotorBikeChange($event)"
+                                        [disabled]="!canEditDetails"
+                                        [required]="true">
+                                    </app-search-dropdown>
+
+                                    <app-textbox
+                                        label="Chassis No"
+                                        placeholder="e.g. MD2A11CZ5PWC12345"
+                                        [(value)]="entity.ChassisNo"
+                                        (valueChange)="onCodeChange('ChassisNo')"
+                                        (focusout)="onChassisDone()"
+                                        [disabled]="!canEditDetails"
+                                        [required]="true">
+                                    </app-textbox>
+
+                                    <app-textbox
+                                        [label]="bikeNoLabel"
+                                        placeholder="Optional"
+                                        [(value)]="entity.EngineNo"
+                                        (valueChange)="onCodeChange('EngineNo')"
+                                        [disabled]="!canEditDetails">
+                                    </app-textbox>
+                                }
+
+                                <!-- Purchase / Last Service : from records, typed on Add only when missing -->
+                                <div class="mst-date">
+                                    <app-datepicker
+                                        label="Purchase Date"
+                                        placeholder="Select date"
+                                        [value]="$any(purchaseDateValue)"
+                                        (valueChange)="onPurchaseDateChange($event)"
+                                        [disabled]="!canTypePurchaseDate">
+                                    </app-datepicker>
+                                    @if (entity.PurchaseDateSource)
+                                    {
+                                        <small class="mst-source">{{ sourceText(entity.PurchaseDateSource) }}</small>
+                                    }
+                                </div>
+
+                                <div class="mst-date">
+                                    <app-datepicker
+                                        label="Last Service Date"
+                                        placeholder="No service on record"
+                                        [value]="$any(lastServiceDateValue)"
+                                        (valueChange)="onLastServiceDateChange($event)"
+                                        [disabled]="!canTypeLastService">
+                                    </app-datepicker>
+                                    @if (entity.LastServiceSource)
+                                    {
+                                        <small class="mst-source">{{ sourceText(entity.LastServiceSource) }}</small>
+                                    }
+                                </div>
+                            </div>
+
+                        </section>
+
+                        <!-- Card & Period -->
+                        <section class="ws-card">
+
+                            <header class="ws-card-head">
+                                <i class="fas fa-id-card"></i>
+                                <span>Card &amp; Period</span>
+                            </header>
+
+                            <div class="ws-grid mst-cols-4">
+                                <app-search-dropdown
+                                    class="ws-span-2"
+                                    label="Membership Card"
+                                    placeholder="Select membership card"
+                                    [items]="visibleCardItems"
+                                    labelField="label"
+                                    valueField="value"
+                                    swatchField="picture"
+                                    [value]="entity.MembershipCardId"
+                                    (valueChange)="onCardChange($event)"
+                                    [disabled]="!canEditDetails"
+                                    [required]="true">
+                                </app-search-dropdown>
+
+                                <app-textbox label="Membership No" placeholder="From the card on save" [value]="membershipNoPreview" [readonly]="true"></app-textbox>
+
+                                <app-textbox label="Policy" placeholder="From the card" [value]="entity.PolicyCode" [readonly]="true"></app-textbox>
+
+                                <app-datepicker
+                                    label="Start Date"
+                                    placeholder="Select date"
+                                    [required]="true"
+                                    [value]="$any(startDateValue)"
+                                    (valueChange)="onStartDateChange($event)"
+                                    [disabled]="!canEditDetails">
+                                </app-datepicker>
+
+                                <app-textbox label="Expiry Date" placeholder="Start + validity" [value]="expiryDisplay" [readonly]="true"></app-textbox>
+
+                                <app-textbox label="Fee" placeholder="From the policy" [value]="feeDisplay" [readonly]="true"></app-textbox>
+
+                                <app-textbox label="Free Services" placeholder="From the policy" [value]="freeServiceDisplay" [readonly]="true"></app-textbox>
+
+                                <app-textbox class="ws-span-2" label="Member Discounts" placeholder="From the policy" [value]="discountDisplay" [readonly]="true"></app-textbox>
+
+                                <app-textbox class="ws-span-2" label="Each Service" placeholder="From the policy" [value]="missedRuleDisplay" [readonly]="true"></app-textbox>
+                            </div>
+
+                        </section>
+
+                    </div>
+
+                </div>
+
+                <!-- ================= RIGHT : the member's card ================= -->
+
+                <aside class="ws-panel">
+
+                    <div class="ws-hero">
+
+                        <app-membership-card-face
+                            class="mst-face"
+                            mode="member"
+                            [design]="entity.CardDesign"
+                            [cardName]="entity.CardName"
+                            [cardCode]="entity.CardCode"
+                            [cardRank]="entity.CardRank"
+                            [complimentary]="entity.IsComplimentary"
+                            [memberName]="entity.CustomerName"
+                            [memberNo]="membershipNoPreview"
+                            [validThru]="validThruDisplay"
+                            [chassisNo]="entity.ChassisNo">
+                        </app-membership-card-face>
+
+                        <div class="ws-identity">
+
+                            <b [class.ws-new]="!entity.CustomerName">{{ entity.CustomerName || 'New membership' }}</b>
+
+                            <div class="ws-chips">
+                                <span class="ws-chip" data-tone="info">{{ isOutsideCustomer ? 'Outside' : 'Inbound' }}</span>
+                                @if (entity.MembershipCardId)
+                                {
+                                    <span class="ws-chip">{{ entity.IsComplimentary ? 'Complimentary' : 'Paid' }}</span>
+                                }
+                            </div>
+
+                        </div>
+
+                        <app-textbox label="Status" placeholder="Pending" [value]="statusDisplay" [readonly]="true"></app-textbox>
+
+                        @if (!isAddMode)
+                        {
+                            <app-dropdown
+                                label="Change Status"
+                                [items]="statusItems"
+                                [(value)]="entity.Status"
+                                (valueChange)="onStatusChange()"
+                                [disabled]="isViewMode || isSaving || isAddMode">
+                            </app-dropdown>
+                        }
+
+                        @if (needsReason || (isViewMode && entity.StatusReason))
+                        {
+                            <app-textbox
+                                label="Status Reason"
+                                placeholder="Why is it suspended / cancelled?"
+                                [(value)]="entity.StatusReason"
+                                (valueChange)="onValueChange()"
+                                [disabled]="isViewMode || isSaving">
+                            </app-textbox>
+                        }
+
+                        <app-textarea
+                            label="Remarks"
+                            placeholder="Anything the team should know"
+                            [rows]="2"
+                            [(value)]="entity.Remarks"
                             (valueChange)="onValueChange()"
-
                             [disabled]="isViewMode || isSaving">
+                        </app-textarea>
 
-                        </app-textbox>
-                    }
+                    </div>
 
+                </aside>
 
-                    <app-textarea
-
-                        label="Remarks"
-
-                        placeholder="Enter remarks"
-
-                        [rows]="3"
-
-                        [(value)]="entity.Remarks"
-
-                        (valueChange)="onValueChange()"
-
-                        [disabled]="isViewMode || isSaving">
-
-                    </app-textarea>
-
-                </app-form-section>
-
-
-
-            </app-form-grid>
+            </div>
         }
         @else
         {
@@ -464,13 +338,13 @@
                 canvasBody
                 class="mst-schedule-page">
 
-                <!-- Totals -->
+                <!-- Totals (owner 2026-11-30 : no windows; read only) -->
 
                 <div class="mst-totals">
 
                     <div class="mst-total">
                         <span class="mst-total-value">{{ scheduleTotals.total }}</span>
-                        <span class="mst-total-label">Total Services</span>
+                        <span class="mst-total-label">Free Services</span>
                     </div>
 
                     <div class="mst-total mst-total-taken">
@@ -478,9 +352,14 @@
                         <span class="mst-total-label">Taken</span>
                     </div>
 
+                    <div class="mst-total mst-total-rescheduled">
+                        <span class="mst-total-value">{{ scheduleTotals.inJob }}</span>
+                        <span class="mst-total-label">In Job</span>
+                    </div>
+
                     <div class="mst-total mst-total-available">
-                        <span class="mst-total-value">{{ scheduleTotals.available }}</span>
-                        <span class="mst-total-label">Available</span>
+                        <span class="mst-total-value">{{ scheduleTotals.remaining }}</span>
+                        <span class="mst-total-label">Remaining</span>
                     </div>
 
                     <div class="mst-total mst-total-lapsed">
@@ -488,15 +367,10 @@
                         <span class="mst-total-label">Lapsed</span>
                     </div>
 
-                    <div class="mst-total mst-total-rescheduled">
-                        <span class="mst-total-value">{{ scheduleTotals.rescheduled }} / {{ entity.MaxMissedServices }}</span>
-                        <span class="mst-total-label">Rescheduled ({{ scheduleTotals.rescheduleLeft }} left)</span>
-                    </div>
-
                 </div>
 
 
-                <!-- Windows -->
+                <!-- The free services -->
 
                 <div class="mst-schedule">
 
@@ -504,19 +378,19 @@
 
                         <i class="fas fa-calendar-check"></i>
 
-                        <span>Free Service Schedule</span>
+                        <span>Free Services</span>
 
                         <span class="mst-schedule-count">
-                            {{ entity.MembershipNo }} · {{ freeServiceDisplay }} · {{ missedRuleDisplay }}
+                            {{ entity.MembershipNo }} · {{ freeServiceDisplay }} · {{ nextServiceText }}
                         </span>
 
                     </div>
 
-                    <!-- Only the windows scroll; the totals and this header stay -->
+                    <!-- Only the list scrolls; the totals and this header stay -->
 
                     <div class="mst-schedule-body appcore-scrollbar">
 
-                        @if (entity.Windows.length === 0)
+                        @if (entity.FreeServices.length === 0)
                         {
                             <div class="mst-empty">This membership has no free services.</div>
                         }
@@ -527,127 +401,48 @@
                                 <thead>
                                     <tr>
                                         <th>#</th>
-                                        <th>Window</th>
+                                        <th>Due</th>
+                                        <th>Can Be Taken</th>
                                         <th>Status</th>
-                                        <th>Taken Date</th>
-                                        <th>Reference</th>
-                                        <th>Rescheduled</th>
-                                        <th class="mst-actions-col">Actions</th>
+                                        <th>Taken On</th>
+                                        <th>Job Card</th>
+                                        <th>Invoice</th>
                                     </tr>
                                 </thead>
 
                                 <tbody>
 
-                                    @for (slot of entity.Windows; track slot.MembershipServiceWindowId)
+                                    @for (service of entity.FreeServices; track service.ServiceNo)
                                     {
                                         <tr>
 
                                             <td>
-                                                {{ slot.WindowNo }}
-                                                @if (slot.IsCarriedOver)
+                                                {{ service.ServiceNo }}
+                                                @if (service.IsConverted)
                                                 {
-                                                    <span class="mst-carried">carried</span>
+                                                    <span class="mst-carried">converted</span>
                                                 }
                                             </td>
-
-                                            <td>{{ windowDate(slot.FromDate) }} – {{ windowDate(slot.ToDate) }}</td>
 
                                             <td>
-                                                <span [class]="windowStateClass(slot)">{{ slot.State }}</span>
+                                                {{ windowDate(service.DueDate) }}
+                                                @if (service.IsEstimate)
+                                                {
+                                                    <span class="mst-estimate" title="Moves with the day the earlier service is taken">est.</span>
+                                                }
                                             </td>
 
-                                            <td>{{ takenText(slot) }}</td>
+                                            <td>{{ windowDate(service.FromDate) }} – {{ windowDate(service.ToDate) }}</td>
 
-                                            <td class="mst-note">{{ slot.UsedReference || '-' }}</td>
-
-                                            <td class="mst-note">{{ rescheduleText(slot) }}</td>
-
-                                            <td class="mst-actions-col">
-
-                                                @if (isActionOn(slot))
-                                                {
-                                                    <div class="mst-inline">
-
-                                                        @if (actionKind === 'use')
-                                                        {
-                                                            <input
-                                                                type="date"
-                                                                class="mst-input"
-                                                                [value]="actionDate"
-                                                                (input)="onActionDateInput($event)">
-
-                                                            <input
-                                                                type="text"
-                                                                class="mst-input"
-                                                                placeholder="Reference (job card / slip)"
-                                                                [value]="actionText"
-                                                                (input)="onActionTextInput($event)">
-                                                        }
-                                                        @else
-                                                        {
-                                                            <input
-                                                                type="text"
-                                                                class="mst-input mst-input-wide"
-                                                                placeholder="Reason for rescheduling"
-                                                                [value]="actionText"
-                                                                (input)="onActionTextInput($event)">
-                                                        }
-
-                                                        <button
-                                                            type="button"
-                                                            class="mst-btn mst-btn-primary"
-                                                            [disabled]="isActing"
-                                                            (click)="confirmAction(slot)">
-                                                            {{ actionKind === 'use' ? 'Save' : 'Reschedule' }}
-                                                        </button>
-
-                                                        <button
-                                                            type="button"
-                                                            class="mst-btn"
-                                                            [disabled]="isActing"
-                                                            (click)="cancelAction()">
-                                                            Cancel
-                                                        </button>
-
-                                                    </div>
-                                                }
-                                                @else
-                                                {
-                                                    @if (slot.CanUse)
-                                                    {
-                                                        <button
-                                                            type="button"
-                                                            class="mst-btn mst-btn-primary"
-                                                            [disabled]="isActing"
-                                                            (click)="startUse(slot)">
-                                                            <i class="fas fa-check"></i> Mark Taken
-                                                        </button>
-                                                    }
-
-                                                    @if (slot.CanApprove)
-                                                    {
-                                                        <button
-                                                            type="button"
-                                                            class="mst-btn mst-btn-warn"
-                                                            [disabled]="isActing"
-                                                            (click)="startApprove(slot)">
-                                                            <i class="fas fa-calendar-plus"></i> Reschedule
-                                                        </button>
-                                                    }
-
-                                                    @if (slot.CanUndo)
-                                                    {
-                                                        <button
-                                                            type="button"
-                                                            class="mst-btn"
-                                                            [disabled]="isActing"
-                                                            (click)="undoUse(slot)">
-                                                            <i class="fas fa-rotate-left"></i> Undo
-                                                        </button>
-                                                    }
-                                                }
-
+                                            <td>
+                                                <span [class]="stateClass(service)">{{ service.State }}</span>
                                             </td>
+
+                                            <td>{{ takenText(service) }}</td>
+
+                                            <td>{{ service.JobCardNo || '-' }}</td>
+
+                                            <td>{{ service.InvoiceNo || '-' }}</td>
 
                                         </tr>
                                     }

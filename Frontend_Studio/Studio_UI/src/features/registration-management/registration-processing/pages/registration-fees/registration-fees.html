@@ -362,18 +362,22 @@
                             [value]="isNew ? regFeesText : picked ? money(picked.Amount) : ''"
                             [disabled]="!isNew || !regType"
                             inputMode="decimal"
-                            [maxLength]="15"
+                            [maxLength]="15"
+                            [taka]="true"
+
                             (valueChange)="onRegFees($event)"
                             [required]="true">
                         </app-textbox>
 
                         <app-textbox
                             [label]="nowLabel"
-                            placeholder="0.00"
+                            placeholder="0"
                             [value]="hasMoney ? amountText : picked ? money(picked.Held) : ''"
                             [disabled]="!hasMoney || !picked || (isNew && (!partialOn || !regType))"
                             inputMode="decimal"
-                            [maxLength]="15"
+                            [maxLength]="15"
+                            [taka]="true"
+
                             (valueChange)="onAmount($event)"
                             [required]="true">
                         </app-textbox>
@@ -449,10 +453,12 @@
 
                             <app-textbox
                                 label="Amount (Tk)"
-                                placeholder="0.00"
+                                placeholder="0"
                                 [value]="deskAmountText"
                                 inputMode="decimal"
-                                [maxLength]="15"
+                                [maxLength]="15"
+                                [taka]="true"
+
                                 (valueChange)="onDeskAmount($event)">
                             </app-textbox>
 

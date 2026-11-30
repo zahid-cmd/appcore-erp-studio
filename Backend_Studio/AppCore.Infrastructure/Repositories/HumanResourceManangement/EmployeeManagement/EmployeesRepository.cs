@@ -523,7 +523,7 @@ public class EmployeesRepository
         // (2026-11-27) read-only counts as off here : the HR part
         // is kept as it is saved
         bool hrOn =
-            AppCore.Application.Platform.Tenancy.ModuleSwitch.IsWorking(AppCore.Application.Platform.Tenancy.ModuleKeys.HumanResource);
+            AppCore.Application.Platform.Tenancy.ModuleSwitch.IsFullWorking(AppCore.Application.Platform.Tenancy.ModuleKeys.HumanResource);
 
         if (!hrOn)
         {
@@ -795,7 +795,7 @@ public class EmployeesRepository
 
         // Human Resource Management off or read-only : the salary is
         // not touched
-        if (!AppCore.Application.Platform.Tenancy.ModuleSwitch.IsWorking(AppCore.Application.Platform.Tenancy.ModuleKeys.HumanResource))
+        if (!AppCore.Application.Platform.Tenancy.ModuleSwitch.IsFullWorking(AppCore.Application.Platform.Tenancy.ModuleKeys.HumanResource))
         {
             return;
         }

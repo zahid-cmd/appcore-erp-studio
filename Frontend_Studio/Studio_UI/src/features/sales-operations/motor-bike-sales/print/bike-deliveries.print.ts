@@ -11,7 +11,7 @@
 //                     Officer / Warehouse In-charge - Sales
 //                     Manager signatures; one copy goes with the
 //                     bike, one is kept)
-//   delivery-challan  Delivery Challan / Gate Pass : the bike, the
+//   delivery-challan  Delivery Challan : the bike, the
 //                     accessories that go with it (Additional /
 //                     Promotional, when the bike is covered), the
 //                     warranty, the receiver
@@ -321,17 +321,17 @@ export function blankPdiSheetHtml(sheet: BikeDeliverySheet, kit: PrintKit): stri
 
 
 //===============================================================
-// Delivery Challan / Gate Pass
+// Delivery Challan
 //===============================================================
 
 function accessoryRows(items: BikeDeliveryAccessory[], kit: PrintKit): string
 {
     return items
-        .map((a, i) => `<tr><td class="bdp-c">${i + 1}</td><td>${kit.escape(a.AccessoryName)}<span class="bdp-en"> ${kit.escape(a.ProductCode)}</span></td><td>${kit.escape(a.SchemeName)}</td><td class="bdp-r">${a.Quantity} ${kit.escape(a.Unit)}</td><td class="bdp-c"><span class="bdp-box-tick"></span></td></tr>`)
+        .map((a, i) => `<tr><td class="bdp-c">${i + 1}</td><td>${kit.escape(a.AccessoryName)}<span class="bdp-en"> ${kit.escape(a.ProductCode)}</span></td><td>${kit.escape(a.SchemeName)}</td><td class="bdp-r">${a.Quantity} ${kit.escape(a.Unit)}</td><td class="bdp-c">${a.Given ? '<span class="bdp-box-tick bdp-box-on">&#10003;</span>' : a.GiftStatus === 'Pending' ? '<span class="bdp-gift-wait">Pending</span>' : '<span class="bdp-box-tick"></span>'}</td></tr>`)
         .join('');
 }
 
-function challanHtml(data: BikeDeliveryPrintData, kit: PrintKit): string
+export function challanHtml(data: BikeDeliveryPrintData, kit: PrintKit): string
 {
     const d =
         data.delivery;
@@ -379,7 +379,7 @@ ${w.Parts.length ? `<table class="bdp-table"><thead><tr><th>Part warranty</th><t
 
     return `<section class="pv-flow" data-watermark="${d.Status === 'Undone' ? 'UNDONE' : ''}">
 <div class="pv-run-head">
-<div class="bdp-head${d.Status === 'Undone' ? ' bdp-head-stamp' : ''}">${head(d, kit, 'DELIVERY CHALLAN / GATE PASS', '')}</div>
+<div class="bdp-head${d.Status === 'Undone' ? ' bdp-head-stamp' : ''}">${head(d, kit, 'DELIVERY CHALLAN', '')}</div>
 </div>
 <div class="pv-body">
 <div class="bdp-info bdp-info-3">
@@ -388,7 +388,7 @@ ${w.Parts.length ? `<table class="bdp-table"><thead><tr><th>Part warranty</th><t
   <div><span>Received by</span><b>${e(d.ReceiverName)}</b><i>${e(d.ReceivedBy)}${d.ReceiverPhone ? ' · ' + e(d.ReceiverPhone) : ''}</i></div>
 </div>
 <table class="bdp-table bdp-bike">
-  <colgroup><col style="width:8mm"><col><col style="width:40mm"><col style="width:40mm"><col style="width:14mm"><col style="width:12mm"></colgroup>
+  <colgroup><col style="width:8mm"><col><col style="width:40mm"><col style="width:54mm"><col style="width:14mm"><col style="width:12mm"></colgroup>
   <thead><tr><th class="bdp-c">SL</th><th>Motor Bike</th><th>Chassis No</th><th>${e(word)}</th><th class="bdp-c">Year</th><th class="bdp-c">Qty</th></tr></thead>
   <tbody><tr>
     <td class="bdp-c">1</td>
@@ -442,12 +442,15 @@ td > .bdp-en:first-of-type { display: block; }
 .bdp-top { display: flex; gap: 3mm; margin: 0 0 3mm; }
 .bdp-info { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 1.6mm 3mm; padding: 2mm 3mm; border: 1px solid #dbe3ef; border-radius: 2mm; margin: 0 0 3mm; }
 .bdp-top .bdp-info { margin: 0; }
-.bdp-info-3 { grid-template-columns: 1fr 1.3fr 1fr; }
+/* (as tall as its text only : no stretching down the page) */
+.bdp-info-3 { flex: 0 0 auto; grid-template-columns: 1fr 1.3fr 1fr; align-items: start; }
 .bdp-info > div { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
 .bdp-info span { font-size: 6pt; font-weight: 700; letter-spacing: 0.5pt; text-transform: uppercase; color: #94a3b8; }
 .bdp-info b { font-size: 8.6pt; font-weight: 700; color: #0f172a; overflow-wrap: anywhere; }
 .bdp-info i { font-size: 7pt; font-style: normal; color: #64748b; }
 .bdp-no { font-family: ui-monospace, Consolas, monospace; letter-spacing: 0.4pt; }
+/* a long motor number breaks inside its cell, never over the next one */
+.bdp-bike td.bdp-no { overflow-wrap: anywhere; word-break: break-all; letter-spacing: 0.2pt; }
 .bdp-tail { font-size: 12pt; font-weight: 800; color: #1e3a8a; }
 .bdp-pic { flex: 0 0 46mm; display: flex; align-items: center; justify-content: center; border: 1px solid #eef2f7; border-radius: 2mm; }
 .bdp-pic img { max-width: 44mm; max-height: 34mm; object-fit: contain; }
@@ -470,6 +473,8 @@ td > .bdp-en:first-of-type { display: block; }
 .bdp-box p { margin: 1mm 0 0; font-size: 8pt; color: #0f172a; white-space: pre-wrap; }
 .bdp-sub { margin: 1mm 0 1.6mm; font-size: 7.4pt; font-weight: 800; letter-spacing: 1pt; text-transform: uppercase; color: #1e3a8a; }
 .bdp-box-tick { display: inline-block; width: 3.6mm; height: 3.6mm; border: 1px solid #64748b; border-radius: 0.6mm; }
+.bdp-box-on { font-size: 8pt; line-height: 3.4mm; font-weight: 700; text-align: center; }
+.bdp-gift-wait { font-size: 7.5pt; color: #92400e; }
 .bdp-note { margin: 1mm 0 2mm; font-size: 7.6pt; color: #334155; }
 .bdp-foot { display: flex; flex-direction: column; gap: 0.6mm; margin: 0 0 1.2mm; font-size: 7pt; color: #334155; }
 `;
@@ -522,7 +527,7 @@ export const BIKE_DELIVERIES_PRINT:
     [
         {
             key:'delivery-challan',
-            title:'Delivery Challan / Gate Pass',
+            title:'Delivery Challan',
             icon:'fas fa-truck-ramp-box',
             render:(data, kit) => challanHtml(data, kit),
             css:BIKE_DELIVERY_CSS()

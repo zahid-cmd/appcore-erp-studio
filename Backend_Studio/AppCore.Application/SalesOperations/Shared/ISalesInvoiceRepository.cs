@@ -50,6 +50,15 @@ public interface ISalesInvoiceRepository
         long warehouseId,
         long invoiceId);
 
+    // Sales Invoices - MB : the free accessories that go with the
+    // bikes (schemes valid on the date) and the branch's stock; a
+    // posted invoice : what was given / is pending
+    Task<List<SalesInvoiceBikeGiftDto>> GetBikeGiftsAsync(
+        long warehouseId,
+        string? productIds,
+        string? date,
+        long invoiceId);
+
     // Sales Invoices - MB : the bike's warranty (Warranty
     // Management › Warranty Configuration, the policy in force on
     // the date; null = not a bike / no policy)

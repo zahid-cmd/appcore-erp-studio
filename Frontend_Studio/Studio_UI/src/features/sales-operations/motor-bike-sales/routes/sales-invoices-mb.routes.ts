@@ -40,7 +40,7 @@ Routes =
 
         data:
         {
-            breadcrumb:'Sales Invoices - MB'
+            breadcrumb:'Sales Invoices - Motor Bikes'
         },
 
         loadComponent:() =>
@@ -63,7 +63,7 @@ Routes =
 
         data:
         {
-            breadcrumb:'Add Sales Invoices - MB'
+            breadcrumb:'Add Sales Invoices - Motor Bikes'
         },
 
         loadComponent:() =>
@@ -86,7 +86,7 @@ Routes =
 
         data:
         {
-            breadcrumb:'Edit Sales Invoices - MB'
+            breadcrumb:'Edit Sales Invoices - Motor Bikes'
         },
 
         loadComponent:() =>
@@ -109,7 +109,7 @@ Routes =
 
         data:
         {
-            breadcrumb:'View Sales Invoices - MB'
+            breadcrumb:'View Sales Invoices - Motor Bikes'
         },
 
         loadComponent:() =>

@@ -92,6 +92,19 @@ public static class EmiAgreementWriter
             return EmiPlanMath.Taka(value);
         }
 
+        // Fixed, Recurring (owner 2026-11-29) : the Tk for every
+        // month late. Every 30 days is a month; of the running
+        // month the grace days are free, a day more counts it as a
+        // whole month (10 grace days : day 11 = 1, day 40 = 1, day
+        // 41 = 2).
+        if (type == "FixedMonth")
+        {
+            int months =
+                days / 30 + (days % 30 > Math.Max(0, graceDays) ? 1 : 0);
+
+            return EmiPlanMath.Taka(value) * months;
+        }
+
         if (type == "Percent")
         {
             return EmiPlanMath.Taka(unpaid * value / 100m * (int)Math.Ceiling(days / 30m));

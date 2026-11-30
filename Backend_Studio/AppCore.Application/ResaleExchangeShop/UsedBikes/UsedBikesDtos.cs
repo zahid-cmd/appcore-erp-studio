@@ -102,6 +102,12 @@ public class UsedBikesPageDto
     public List<UsedBikeRowDto> Bikes { get; set; } = new();
 
     public List<UsedBikeAccountDto> Accounts { get; set; } = new();
+
+    // Core business rule (owner 2026-11-28) : the pages of the
+    // module work in a branch that runs Resale & Exchange and show
+    // that branch's bikes only. Not empty = the working branch does
+    // not run it (no bikes are listed).
+    public string BlockMessage { get; set; } = string.Empty;
 }
 
 public class UsedBikeCostDto
@@ -145,23 +151,26 @@ public class AddUsedBikeCostDto
 
 public interface IUsedBikesRepository
 {
-    // Every bike in the Used Bikes stock + the cash / bank accounts
+    // The Used Bikes stock of the working branch (a branch that
+    // runs Resale & Exchange) + the cash / bank accounts
     // withSold (Inventory - Used Bikes) : the sold bikes too
-    Task<UsedBikesPageDto> GetPageAsync(bool withSold = false);
+    // everyBranch (Used Bikes On Hand, the view-only page shown
+    // while the module is off) : every branch, no branch rule
+    Task<UsedBikesPageDto> GetPageAsync(long branchId, bool withSold = false, bool everyBranch = false);
 
-    // The resale price of a bike
-    Task SaveAsync(long usedBikeId, SaveUsedBikeDto dto, long userId, string userName);
+    // The resale price of a bike (of the working branch)
+    Task SaveAsync(long usedBikeId, SaveUsedBikeDto dto, long userId, string userName, long branchId);
 
     // The make-ready costs of a bike (not the removed ones)
     Task<List<UsedBikeCostDto>> GetCostsAsync(long usedBikeId);
 
     // A make-ready cost : posted at once
-    Task AddCostAsync(long usedBikeId, AddUsedBikeCostDto dto, long userId, string userName);
+    Task AddCostAsync(long usedBikeId, AddUsedBikeCostDto dto, long userId, string userName, long branchId);
 
     // A wrong entry : its journal is reversed
-    Task RemoveCostAsync(long usedBikeCostId, long userId, string userName);
+    Task RemoveCostAsync(long usedBikeCostId, long userId, string userName, long branchId);
 
     // An entry changed before the bike is sold : reversed and posted
     // again with the new figures
-    Task UpdateCostAsync(long usedBikeCostId, AddUsedBikeCostDto dto, long userId, string userName);
+    Task UpdateCostAsync(long usedBikeCostId, AddUsedBikeCostDto dto, long userId, string userName, long branchId);
 }

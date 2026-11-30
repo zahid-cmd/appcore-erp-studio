@@ -186,6 +186,12 @@ public class PromotionalOffersRepository
                 }
         };
 
+    // TEST MODE (owner 2026-11-28) : a draft whose period has already
+    // ended may still be activated (back-dated invoices). Set to
+    // false when going live : then only a running / upcoming offer
+    // is activated and the form blocks past end dates.
+    private static readonly bool AllowBackDatedOffers = true;
+
     private const string FreeService = "Free Service";
 
     private const string ServiceCampaign = "Service Campaign";
@@ -787,10 +793,21 @@ public class PromotionalOffersRepository
                 OfferTypes = info.OfferTypes.ToList()
             };
 
+        // Only the brands of this channel's products (MB page : the
+        // motor bike brands) : a brand that owns a category of the
+        // channel's types. No such brand yet : every brand, as before.
+        List<long> channelBrandIds =
+            (await CategoriesAsync(info.CategoryTypes)).Values
+                .Where(x => x.BrandId.HasValue)
+                .Select(x => x.BrandId!.Value)
+                .Distinct()
+                .ToList();
+
         result.Brands =
             await _context.Set<BrandEntity>()
                 .AsNoTracking()
                 .Where(x => !x.IsDeleted && x.Status)
+                .Where(x => channelBrandIds.Count == 0 || channelBrandIds.Contains(x.BrandManagementId))
                 .OrderBy(x => x.BrandName)
                 .Select
                 (
@@ -799,7 +816,7 @@ public class PromotionalOffersRepository
                         {
                             Id = x.BrandManagementId,
                             Name = x.BrandName,
-                            Note = x.OfferAdjustmentLedgerCode == "" ? "no Offer Adjustment ledger" : x.OfferAdjustmentLedgerCode
+                            Note = string.Empty
                         }
                 )
                 .ToListAsync();
@@ -1112,7 +1129,7 @@ public class PromotionalOffersRepository
                 await _context.Set<BrandEntity>()
                     .AsNoTracking()
                     .Where(x => x.BrandManagementId == brandId.Value && !x.IsDeleted)
-                    .Select(x => new { x.BrandName, x.OfferAdjustmentLedgerCode })
+                    .Select(x => new { x.BrandName })
                     .FirstOrDefaultAsync()
                 ?? throw new InvalidOperationException("The brand was not found.");
 
@@ -2148,7 +2165,7 @@ public class PromotionalOffersRepository
             throw new InvalidOperationException("Only a draft offer is activated.");
         }
 
-        if (offer.EndDate < Today)
+        if (!AllowBackDatedOffers && offer.EndDate < Today)
         {
             throw new InvalidOperationException("The offer's end date has passed : change the dates first.");
         }

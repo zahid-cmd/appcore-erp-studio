@@ -1,0 +1,98 @@
+/* Sales Invoice - MB : the other bikes of the invoice, one after
+   another under the Motor Bike card (slim rows, scrolls) */
+
+.si-ib-list
+{
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex: 0 1 auto;
+    min-height: 52px;
+    margin: 0 18px 10px;
+    overflow-y: auto;
+}
+
+.si-ib
+{
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex: 0 0 auto;
+    padding: 6px 10px;
+    border: 1px solid #d9efe2;
+    border-radius: 10px;
+    background: #f6fcf8;
+    cursor: pointer;
+}
+
+.si-ib:hover
+{
+    border-color: #9fd9b8;
+    background: #eefaf3;
+}
+
+.si-ib-no
+{
+    flex: 0 0 22px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 7px;
+    background: #dcf5e6;
+    color: #15803d;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.si-ib-main
+{
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+
+.si-ib-main > b
+{
+    overflow: hidden;
+    color: #0f172a;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.si-ib-nos
+{
+    overflow: hidden;
+    color: #1e293b;
+    font-family: Consolas, 'Courier New', monospace;
+    font-size: 11px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.si-ib-nos > em
+{
+    margin-left: 6px;
+    color: #64748b;
+    font-family: inherit;
+    font-size: 10px;
+    font-style: normal;
+}
+
+.si-ib-nos > em:first-child
+{
+    margin-left: 0;
+}
+
+.si-ib-price
+{
+    flex: 0 0 auto;
+    color: #15803d;
+    font-size: 12.5px;
+    font-weight: 800;
+}

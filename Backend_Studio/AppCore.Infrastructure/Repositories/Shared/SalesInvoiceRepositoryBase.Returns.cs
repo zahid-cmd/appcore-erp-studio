@@ -993,7 +993,9 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             DueAmount = shownDue,
             BookingAdvance = invoice.BookingAdvance,
             PaidOnEmi = paidOnEmi,
-            PaidOnInvoice = Math.Max(0m, invoice.InvoiceTotal - shownDue - invoice.BookingAdvance - paidOnEmi),
+            ExchangeAmount = invoice.ExchangeAmount,
+            ExchangePurchaseNo = invoice.ExchangePurchaseNo ?? string.Empty,
+            PaidOnInvoice = Math.Max(0m, invoice.InvoiceTotal - shownDue - invoice.BookingAdvance - invoice.ExchangeAmount - paidOnEmi),
             AgeDays = AgeOf(invoice.InvoiceDate),
             Blocked = blocked,
             Lines =
@@ -1756,8 +1758,10 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
 
         // The resale branch (checked again : it must still run the
         // line today). The stock is that branch's; the customer's
-        // credit stays in the invoice's branch - the posting engine
-        // adds the Inter-Branch lines between the two
+        // credit stays in the invoice's branch. Owner 2026-11-29 :
+        // never many : many - each branch gets its own entry with its
+        // Inter-Branch line (written here, so the posting engine has
+        // nothing to add into one entry of two debits : two credits)
         (long resaleBranchId, string resaleBranchName) = await ResaleBranchAsync(row.ResaleBranchId);
 
         row.ResaleBranchId = resaleBranchId;
@@ -1791,7 +1795,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             chargeLines.Add(
                 new VoucherPostingLine
                 {
-                    GroupNo = 3,
+                    GroupNo = 4,
                     LedgerCode = receivable,
                     Debit = dueInterest + duePenalty,
                     Credit = 0m,
@@ -1805,7 +1809,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 chargeLines.Add(
                     new VoucherPostingLine
                     {
-                        GroupNo = 3,
+                        GroupNo = 4,
                         LedgerCode = PostingLedgerCodes.Get(_context, PostingPurposes.EmiInterestIncome),
                         Debit = 0m,
                         Credit = dueInterest,
@@ -1820,7 +1824,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 chargeLines.Add(
                     new VoucherPostingLine
                     {
-                        GroupNo = 3,
+                        GroupNo = 4,
                         LedgerCode = PostingLedgerCodes.Get(_context, PostingPurposes.EmiPenaltyIncome),
                         Debit = 0m,
                         Credit = duePenalty,
@@ -1941,7 +1945,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 surplusLines.Add(
                     new VoucherPostingLine
                     {
-                        GroupNo = 2,
+                        GroupNo = 3,
                         LedgerCode = RegistrationOnInvoice.CollectionLedger(_context),
                         Debit = heldCollection,
                         Credit = 0m,
@@ -1956,7 +1960,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 surplusLines.Add(
                     new VoucherPostingLine
                     {
-                        GroupNo = 2,
+                        GroupNo = 3,
                         LedgerCode = RegistrationOnInvoice.CommissionLedger(_context),
                         Debit = heldCommission,
                         Credit = 0m,
@@ -1969,7 +1973,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             surplusLines.Add(
                 new VoucherPostingLine
                 {
-                    GroupNo = 2,
+                    GroupNo = 3,
                     LedgerCode = PostingLedgerCodes.Get(_context, PostingPurposes.RegistrationSurplus),
                     Debit = 0m,
                     Credit = surplus,
@@ -1978,6 +1982,79 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                     PartyCode = string.Empty
                 });
         }
+
+        // Entry 1 : the bike into the Used Bikes stock (resale branch).
+        // Entry 2 : the customer credited (invoice's branch). Same
+        // branch : one entry, stock to the customer
+        bool otherBranch = resaleBranchId != invoice.BranchId;
+
+        string stockNote =
+            Limit($"Used bike taken into stock of {resaleBranchName} at the take-back value ({ItemsTextOf(rlines)})", 500);
+
+        List<VoucherPostingLine> takeBackLines =
+            new()
+            {
+                new()
+                {
+                    GroupNo = 1,
+                    LedgerCode = stockLedger,
+                    Debit = value,
+                    Credit = 0m,
+                    Narration = stockNote,
+                    PartyType = string.Empty,
+                    PartyCode = string.Empty,
+                    BranchId = otherBranch ? resaleBranchId : null
+                }
+            };
+
+        if (otherBranch)
+        {
+            string interLedger = PostingLedgerCodes.Get(_context, PostingPurposes.InterBranch);
+
+            string invoiceBranchName =
+                await _context.Set<BranchesEntity>()
+                    .AsNoTracking()
+                    .Where(x => x.BranchId == invoice.BranchId)
+                    .Select(x => x.BranchName)
+                    .FirstOrDefaultAsync() ?? string.Empty;
+
+            takeBackLines.Add(
+                new VoucherPostingLine
+                {
+                    GroupNo = 1,
+                    LedgerCode = interLedger,
+                    Debit = 0m,
+                    Credit = value,
+                    Narration = Limit($"Inter-branch with {invoiceBranchName}", 500),
+                    PartyType = string.Empty,
+                    PartyCode = string.Empty,
+                    BranchId = resaleBranchId
+                });
+
+            takeBackLines.Add(
+                new VoucherPostingLine
+                {
+                    GroupNo = 2,
+                    LedgerCode = interLedger,
+                    Debit = value,
+                    Credit = 0m,
+                    Narration = Limit($"Inter-branch with {resaleBranchName}", 500),
+                    PartyType = string.Empty,
+                    PartyCode = string.Empty
+                });
+        }
+
+        takeBackLines.Add(
+            new VoucherPostingLine
+            {
+                GroupNo = otherBranch ? 2 : 1,
+                LedgerCode = receivable,
+                Debit = 0m,
+                Credit = value,
+                Narration = narration,
+                PartyType = PartyCustomer,
+                PartyCode = invoice.CustomerCode
+            });
 
         await _postingService.PostAsync(
             new VoucherPostingRequest
@@ -1992,30 +2069,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 ReferenceNo = Limit(invoice.InvoiceNo, 50),
                 Narration = narration,
                 Lines =
-                    new List<VoucherPostingLine>
-                    {
-                        new()
-                        {
-                            GroupNo = 1,
-                            LedgerCode = stockLedger,
-                            Debit = value,
-                            Credit = 0m,
-                            Narration = Limit($"Used bike taken into stock of {resaleBranchName} at the take-back value ({ItemsTextOf(rlines)})", 500),
-                            PartyType = string.Empty,
-                            PartyCode = string.Empty,
-                            BranchId = resaleBranchId == invoice.BranchId ? null : resaleBranchId
-                        },
-                        new()
-                        {
-                            GroupNo = 1,
-                            LedgerCode = receivable,
-                            Debit = 0m,
-                            Credit = value,
-                            Narration = narration,
-                            PartyType = PartyCustomer,
-                            PartyCode = invoice.CustomerCode
-                        }
-                    }
+                    takeBackLines
                     .Concat(surplusLines)
                     .Concat(chargeLines)
                     .ToList()
@@ -2122,6 +2176,10 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
         row.PostedDate = now;
         row.ModifiedBy = userId;
         row.ModifiedDate = now;
+
+        // Exchange (MB) : the returned share of the exchange value
+        // is free again on the customer's purchase
+        await FreeExchangeOnReturnAsync(row, invoice, userId, now);
 
         AddReturnHistory(row, "Post", $"Sales Return {verb}",
             $"Sales return {row.ReturnNo} {verb.ToLowerInvariant()} : bike taken back at {value:N0}, credited to {row.CustomerName}; the bike is in the Used Bikes stock (the sale stays a sale){(surplus > 0m ? $"; registration not started, {surplus:N0} held for it moved to Registration Surplus" : string.Empty)}{(dueInterest + duePenalty > 0m ? $"; overdue EMI interest {dueInterest:N0} and late penalty {duePenalty:N0} charged to the customer" : string.Empty)}.",
@@ -2711,6 +2769,15 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
 
         List<VoucherPostingLine> journal = new();
 
+        // The journal's groups (owner 2026-11-29 : one debit : many
+        // credits, many debits : one credit, or one : one) :
+        //   10 the return : sales, VAT, registration / the customer
+        //   11.. each discount given back / its part of the sales
+        //      (JournalGroupShaper, below)
+        //   20 the deduction : the customer / the deduction ledger
+        //   30.. the stock back, one group per inventory / COGS pair
+        int group = 10;
+
         void Post(string ledger, decimal debit, decimal credit, string text, bool party = false)
         {
             // A negative amount goes to the other side
@@ -2734,7 +2801,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             journal.Add(
                 new VoucherPostingLine
                 {
-                    GroupNo = 1,
+                    GroupNo = group,
                     LedgerCode = ledger,
                     Debit = debit,
                     Credit = credit,
@@ -2829,15 +2896,27 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 $"The deduction ({row.DeductionAmount:N2}) is more than the return ({customerTotal:N2}) : return it to draft and correct it.");
         }
 
-        Post(receivable, 0m, customerTotal - row.DeductionAmount, narration, true);
+        // The customer is credited the whole return; what is kept
+        // back is debited to him again in a group of its own (the
+        // net on his ledger is the return less the deduction)
+        Post(receivable, 0m, customerTotal, narration, true);
 
         if (row.DeductionAmount != 0m)
         {
+            string deductionText =
+                Limit($"Deduction on the sales return : {row.DeductionReason}", 250);
+
+            group = 20;
+
+            Post(receivable, row.DeductionAmount, 0m, deductionText, true);
+
             Post(
                 PostingLedgerCodes.Get(_context, PostingPurposes.SalesReturnDeduction),
                 0m,
                 row.DeductionAmount,
-                Limit($"Deduction on the sales return : {row.DeductionReason}", 250));
+                deductionText);
+
+            group = 10;
         }
 
         foreach (KeyValuePair<string, decimal> offer in campaigns.Where(x => x.Value != 0m))
@@ -2985,6 +3064,9 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
 
         Dictionary<string, decimal> cogs = new(StringComparer.OrdinalIgnoreCase);
 
+        // One group per inventory ledger / COGS ledger pair
+        Dictionary<(string Inventory, string Cogs), decimal> costPairs = new();
+
         foreach (SalesReturnLines rline in rlines)
         {
             TLine source = lines.First(x => x.SalesInvoiceLineId == rline.SalesInvoiceLineId);
@@ -3021,7 +3103,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 decimal value =
                     qty == room
                         ? allocation.Value - backValue
-                        : Money(qty * allocation.UnitCost);
+                        : decimal.Round(qty * allocation.UnitCost, 0, MidpointRounding.AwayFromZero);
 
                 taken.Add(new ReturnRestock { a = allocation.StockAllocationId, b = allocation.StockBatchId, q = qty, v = value });
 
@@ -3077,6 +3159,10 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                     inventory[inventoryLedger] = inventory.GetValueOrDefault(inventoryLedger) + part.v;
 
                     cogs[product.CogsLedgerCode] = cogs.GetValueOrDefault(product.CogsLedgerCode) + part.v;
+
+                    (string, string) pair = (inventoryLedger.ToUpperInvariant(), product.CogsLedgerCode.ToUpperInvariant());
+
+                    costPairs[pair] = costPairs.GetValueOrDefault(pair) + part.v;
                 }
 
                 if (part.a == 0)
@@ -3170,15 +3256,24 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             source.ReturnedQuantity += rline.Quantity;
         }
 
-        foreach (KeyValuePair<string, decimal> ledger in inventory)
+        group = 30;
+
+        foreach (KeyValuePair<(string Inventory, string Cogs), decimal> pair in costPairs)
         {
-            Post(ledger.Key, ledger.Value, 0m, "Goods returned to stock");
+            Post(pair.Key.Inventory, pair.Value, 0m, "Goods returned to stock");
+
+            Post(pair.Key.Cogs, 0m, pair.Value, "Cost of sales returned");
+
+            group++;
         }
 
-        foreach (KeyValuePair<string, decimal> ledger in cogs)
-        {
-            Post(ledger.Key, 0m, ledger.Value, "Cost of sales returned");
-        }
+        // The owner's format : a discount given back beside the
+        // customer becomes a group of its own, against its part of
+        // the sales
+        journal =
+            AppCore.Infrastructure.Platform.Accounting.JournalGroupShaper.Shape(
+                journal,
+                sales.Keys.ToList());
 
         decimal debitTotal = journal.Sum(x => x.Debit);
 
@@ -3287,6 +3382,10 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
         row.PostedDate = now;
         row.ModifiedBy = userId;
         row.ModifiedDate = now;
+
+        // Exchange (MB) : the returned share of the exchange value
+        // is free again on the customer's purchase
+        await FreeExchangeOnReturnAsync(row, invoice, userId, now);
 
         AddReturnHistory(row, "Post", $"Sales Return {verb}",
             $"Sales return {row.ReturnNo} {verb.ToLowerInvariant()} : {row.TotalQuantity:0.##} units, {row.ReturnTotal - row.DeductionAmount:N2} credited to {row.CustomerName}{(row.DeductionAmount > 0m ? $" ({row.ReturnTotal:N2} less deduction {row.DeductionAmount:N2} : {row.DeductionReason})" : string.Empty)}.",

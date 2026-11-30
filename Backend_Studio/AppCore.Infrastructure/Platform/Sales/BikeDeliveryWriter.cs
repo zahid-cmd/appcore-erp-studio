@@ -477,6 +477,15 @@ public static class BikeDeliveryWriter
         await context.SaveChangesAsync();
 
         await CreateWarrantyAsync(context, delivery, userId, now);
+
+        // The gifts the invoice took out of stock go with the bike
+        await BikeGiftWriter.MarkGivenAsync(
+            context,
+            line.SalesInvoiceLineId,
+            delivery.BikeDeliveryId,
+            delivery.DeliveryDate,
+            userId,
+            now);
     }
 
 

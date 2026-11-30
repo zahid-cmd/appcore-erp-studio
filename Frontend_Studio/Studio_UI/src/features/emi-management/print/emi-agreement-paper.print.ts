@@ -427,11 +427,13 @@ function penaltyText(p: EmiAgreementPaper): string
     {
         return p.PenaltyType === 'Percent'
             ? `equal to ${plain(p.PenaltyValue)}% of the unpaid installment (per 30 days)`
+            : p.PenaltyRecurring ? `${takaWords(p.PenaltyValue)} (for every month of delay)`
             : takaWords(p.PenaltyValue);
     }
 
     return p.PenaltyType === 'Percent'
         ? `অনাদায়ী কিস্তির ${plain(p.PenaltyValue)}% (প্রতি ৩০ দিনে) সমপরিমাণ`
+        : p.PenaltyRecurring ? `${takaWords(p.PenaltyValue)} (বিলম্বের প্রতি মাসের জন্য)`
         : takaWords(p.PenaltyValue);
 }
 

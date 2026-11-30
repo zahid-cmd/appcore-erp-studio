@@ -49,7 +49,7 @@
 
             </div>
 
-            <!-- Toolbar : search, model chips -->
+            <!-- Toolbar : search, model dropdown -->
             <div class="ps-bar">
 
                 <label class="ps-search">
@@ -63,28 +63,14 @@
                         (keydown.enter)="onSearchEnter()">
                 </label>
 
-                <div class="ps-chips">
-
-                    <button
-                        type="button"
-                        class="ps-chip"
-                        [class.ps-chip-on]="modelId === null"
-                        (click)="pickModel(null)">
-                        All · {{ allCount }}
-                    </button>
-
-                    @for (chip of chips; track chip.id)
-                    {
-                        <button
-                            type="button"
-                            class="ps-chip"
-                            [class.ps-chip-on]="modelId === chip.id"
-                            (click)="pickModel(chip.id)">
-                            {{ chip.label }} · {{ chip.count }}
-                        </button>
-                    }
-
-                </div>
+                <!-- The model (a dropdown : long model names never clip) -->
+                <app-search-dropdown
+                    class="bs-model"
+                    placeholder="All models"
+                    [items]="modelItems"
+                    [value]="modelId"
+                    (valueChange)="onModel($event)">
+                </app-search-dropdown>
 
             </div>
 

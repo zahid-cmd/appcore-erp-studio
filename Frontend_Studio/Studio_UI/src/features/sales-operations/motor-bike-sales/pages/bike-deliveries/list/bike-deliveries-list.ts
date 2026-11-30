@@ -223,7 +223,7 @@ implements OnInit
         {
             key:'challan',
             icon:'fas fa-print',
-            title:'Print the Delivery Challan / Gate Pass',
+            title:'Print the Delivery Challan',
             tone:'primary',
             visible:(row: BikeDeliveryListRow) => row.Status !== 'Pending'
         }

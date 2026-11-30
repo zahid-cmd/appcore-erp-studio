@@ -132,6 +132,7 @@ export class DailyStatementsService
                         BranchName:text(pick(x, 'BranchName')),
                         ShowCancelled:!!pick(x, 'ShowCancelled'),
                         Message:text(pick(x, 'Message')),
+                        DirectSelling:num(pick(x, 'DirectSelling')),
                         Checks:list(pick(x, 'Checks')).map
                         (
                             c =>
@@ -206,6 +207,17 @@ function toIpRow
         NetSales:num(pick(x, 'NetSales')),
         Cost:num(pick(x, 'Cost')),
         Profit:num(pick(x, 'Profit')),
+        Product:text(pick(x, 'Product')),
+        Price:num(pick(x, 'Price')),
+        OfferClaim:num(pick(x, 'OfferClaim')),
+        Vat:num(pick(x, 'Vat')),
+        DiscCampaign:num(pick(x, 'DiscCampaign')),
+        DiscMembership:num(pick(x, 'DiscMembership')),
+        DiscSpecial:num(pick(x, 'DiscSpecial')),
+        DiscLine:num(pick(x, 'DiscLine')),
+        DiscFraction:num(pick(x, 'DiscFraction')),
+        Gift:num(pick(x, 'Gift')),
+        OtherNote:text(pick(x, 'OtherNote')),
         LinkedVouchers:num(pick(x, 'LinkedVouchers')),
         Lines:list(pick(x, 'Lines')).map(toIpDetail)
     };
@@ -228,6 +240,7 @@ function toIpDetail
         UnitPrice:num(pick(x, 'UnitPrice')),
         Gross:num(pick(x, 'Gross')),
         Discount:num(pick(x, 'Discount')),
+        OfferClaim:num(pick(x, 'OfferClaim')),
         Net:num(pick(x, 'Net')),
         UnitCost:num(pick(x, 'UnitCost')),
         Cost:num(pick(x, 'Cost')),

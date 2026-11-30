@@ -312,7 +312,7 @@
                                         {
                                             <span
                                                 class="aj-src"
-                                                title="Receipt Voucher made by the sale itself">{{ isSub($index) ? 'Receipt of this sale' : 'Auto receipt of ' + journal.AutoFrom }}</span>
+                                                title="Receipt Voucher made by the sale or the booking itself">{{ isSub($index) ? 'Receipt of this sale' : 'Auto receipt of ' + journal.AutoFrom }}</span>
                                         }
 
                                         @if (showSource)
@@ -420,6 +420,16 @@
                                                     <td class="aj-amt-c">{{ money(line.Debit) }}</td>
                                                     <td class="aj-amt-c">{{ money(line.Credit) }}</td>
                                                 </tr>
+
+                                                <!-- Each group of the journal closes with its own subtotal -->
+                                                @if (groupEnds(journal.Lines, $index))
+                                                {
+                                                    <tr class="aj-sub">
+                                                        <td [attr.colspan]="leadCols(journal)" class="r">Entry {{ groupSerial(journal.Lines, $index) }}</td>
+                                                        <td class="aj-amt-c">{{ total2(groupTotal(journal.Lines, $index, 'Debit')) }}</td>
+                                                        <td class="aj-amt-c">{{ total2(groupTotal(journal.Lines, $index, 'Credit')) }}</td>
+                                                    </tr>
+                                                }
                                             }
                                         </tbody>
 

@@ -127,6 +127,7 @@ from '../../../motor-bike-sales/services/bike-deliveries.service';
 
 import
 {
+    BikeDelivery,
     BikeDeliverySheet
 }
 from '../../../motor-bike-sales/models/bike-deliveries.model';
@@ -134,7 +135,8 @@ from '../../../motor-bike-sales/models/bike-deliveries.model';
 import
 {
     BIKE_DELIVERY_CSS,
-    blankPdiSheetHtml
+    blankPdiSheetHtml,
+    challanHtml
 }
 from '../../../motor-bike-sales/print/bike-deliveries.print';
 
@@ -168,11 +170,23 @@ import
 }
 from './sales-invoice-thermal.template';
 
+import
+{
+    hasPerBike,
+    perBikeData,
+    perBikeLines
+}
+from './sales-invoice-per-bike';
+
 
 //===============================================================
 // Money Receipt (2026-11-22) : one design - the Receipt Voucher's
 // Money Receipt (each payment mode on its own line). The invoice
-// adds one line : the booking advance taken on it.
+// adds a line for the booking advance taken on it, and (MB; owner
+// 2026-11-28) a line for the exchange value - the customer's old
+// bike, and a line for the running offer (its name; the amount
+// follows "Show Discount on Print"). None is money received now :
+// the amount of the slip stays the real money.
 //===============================================================
 
 async function loadReceipt
@@ -231,7 +245,9 @@ function invoiceReceiptDocument
     data:
         SalesInvoicePrintData,
     kit:
-        PrintKit
+        PrintKit,
+    showDiscount:
+        boolean = true
 ):
     SlipDocument
 {
@@ -259,6 +275,80 @@ function invoiceReceiptDocument
                 { text:`Tk ${kit.money(advance)} ` },
                 { text:`(${data.invoice.BookingNo || 'booking'}, received before)`, muted:true }
             ]
+        };
+
+        // before "on account of" (the last line)
+        fills.splice(Math.max(fills.length - 1, 0), 0, line);
+    }
+
+    // MB : the exchange value (the customer's old bike), under the
+    // booking advance. (Never the words "used bike" on a print.)
+    const exchange =
+        Number(data.invoice.ExchangeAmount) || 0;
+
+    if
+    (
+        exchange > 0
+        &&
+        doc.slips.length > 0
+    )
+    {
+        const fills =
+            doc.slips[0].fills;
+
+        const line =
+        {
+            label:'exchange value',
+            parts:
+            [
+                { text:`Tk ${kit.money(exchange)} ` },
+                { text:`(${data.invoice.ExchangePurchaseNo ? data.invoice.ExchangePurchaseNo + ', ' : ''}old bike given)`, muted:true }
+            ]
+        };
+
+        // before "on account of" (the last line)
+        fills.splice(Math.max(fills.length - 1, 0), 0, line);
+    }
+
+    // The running offer taken on the invoice (owner 2026-11-28) :
+    // its name, and the discount it gave when discounts print
+    const offers =
+        (data.invoice.Lines ?? [])
+            .filter(x => x.DiscountSource === 'Campaign' && (Number(x.CampaignMembershipAmount) || 0) > 0);
+
+    if
+    (
+        offers.length > 0
+        &&
+        doc.slips.length > 0
+    )
+    {
+        const fills =
+            doc.slips[0].fills;
+
+        const names =
+            Array.from(
+                new Set(
+                    offers
+                        .map(x => (x.DiscountLabel || '').replace(/^Offer\s+/i, '').trim())
+                        .filter(x => !!x)))
+                .join(', ') || 'Offer';
+
+        const amount =
+            offers.reduce((sum, x) => sum + (Number(x.CampaignMembershipAmount) || 0), 0);
+
+        const line =
+        {
+            label:'running offer',
+            parts:
+                showDiscount
+                    ? [
+                        { text:`${names} ` },
+                        { text:`(discount Tk ${kit.money(amount)}, already in the price)`, muted:true }
+                    ]
+                    : [
+                        { text:names }
+                    ]
         };
 
         // before "on account of" (the last line)
@@ -484,6 +574,75 @@ function pdiBlockHtml
 
 
 //===============================================================
+// Corporate (several bikes) : the deliveries already made, for
+// the per bike Delivery Challans. Not readable : none are offered.
+//===============================================================
+
+async function loadDeliveries
+(
+    injector:
+        Injector,
+    invoice:
+        SalesInvoice
+):
+    Promise<BikeDelivery[]>
+{
+    const lines =
+        perBikeLines(invoice);
+
+    if
+    (
+        lines.length < 2
+        ||
+        !lines.some(line => String(line.DeliveryStatus ?? '') === 'Delivered')
+    )
+    {
+        return [];
+    }
+
+    try
+    {
+        const service =
+            injector.get(BikeDeliveriesService);
+
+        const ids =
+            lines.map(line => Number(line.SalesInvoiceLineId));
+
+        const pick =
+            async (search: string) =>
+                (await firstValueFrom(service.getList('All', search))).Rows
+                    .filter(row => row.Status === 'Delivered' && !!row.DeliveryPublicId && ids.includes(Number(row.SalesInvoiceLineId)));
+
+        let rows =
+            await pick(invoice.InvoiceNo);
+
+        if (rows.length === 0)
+        {
+            rows =
+                await pick('');
+        }
+
+        // in the invoice's line order
+        rows.sort((a, b) => ids.indexOf(Number(a.SalesInvoiceLineId)) - ids.indexOf(Number(b.SalesInvoiceLineId)));
+
+        const deliveries: BikeDelivery[] = [];
+
+        for (const row of rows)
+        {
+            deliveries.push(
+                await firstValueFrom(service.getById(row.DeliveryPublicId)));
+        }
+
+        return deliveries;
+    }
+    catch
+    {
+        return [];
+    }
+}
+
+
+//===============================================================
 // Source
 //===============================================================
 
@@ -538,7 +697,9 @@ export function salesInvoicePrintSource
                 pdiSheets:
                     pdi.sheets,
                 pdiNotes:
-                    pdi.notes
+                    pdi.notes,
+                deliveries:
+                    await loadDeliveries(injector, invoice)
             };
         },
 
@@ -688,7 +849,12 @@ export function salesInvoicePrintSource
                 render:
                     (data, kit) =>
                         data.receipt
-                            ? slipDocumentHtml(invoiceReceiptDocument(data, kit), kit)
+                            ? slipDocumentHtml(
+                                invoiceReceiptDocument(
+                                    data,
+                                    kit,
+                                    !page.switches.PRINT_SHOW_DISCOUNT || kit.isOn(page.switches.PRINT_SHOW_DISCOUNT, true)),
+                                kit)
                             : salesMoneyReceiptHtml(
                                 data,
                                 kit,
@@ -705,6 +871,113 @@ export function salesInvoicePrintSource
                 // was received
                 css:
                     SLIP_DOCUMENT_CSS() + SALES_INVOICE_DOCUMENT_CSS()
+            },
+
+            // Corporate (several bikes; owner 2026-12-01) : each bike's
+            // own invoice, money receipt and delivery challan - one
+            // after another, chosen from the list (not in All
+            // Documents). The numbers carry the line : ".. / 2".
+            {
+                key:'bike-invoices',
+
+                title:'Per Bike - Sales Invoices',
+
+                icon:'fas fa-motorcycle',
+
+                listOnly:true,
+
+                // held (PDI pending) : left out, like the invoice
+                available:
+                    data =>
+                        hasPerBike(data) && pdiBlock(data).length === 0,
+
+                render:
+                    (data, kit) =>
+                        perBikeData(data)
+                            .map(
+                                bike =>
+                                    salesInvoiceDocumentHtml(
+                                        bike,
+                                        kit,
+                                        {
+                                            logo:kit.isOn(VOUCHER_SWITCH.PRINT_LOGO, true),
+                                            legal:kit.isOn(VOUCHER_SWITCH.PRINT_BIN_TIN, true),
+                                            stamp:kit.isOn(VOUCHER_SWITCH.PRINT_STAMP, true),
+                                            customerPayments:!!page.switches.PRINT_CUSTOMER_PAYMENTS && kit.isOn(page.switches.PRINT_CUSTOMER_PAYMENTS, false),
+                                            showDiscount:!page.switches.PRINT_SHOW_DISCOUNT || kit.isOn(page.switches.PRINT_SHOW_DISCOUNT, true),
+                                            showRegistration:!page.switches.PRINT_SHOW_REGISTRATION || kit.isOn(page.switches.PRINT_SHOW_REGISTRATION, true)
+                                        },
+                                        'customer'))
+                            .join('\n'),
+
+                css:
+                    SALES_INVOICE_DOCUMENT_CSS()
+            },
+
+            {
+                key:'bike-receipts',
+
+                title:'Per Bike - Money Receipts',
+
+                icon:'fas fa-hand-holding-dollar',
+
+                listOnly:true,
+
+                available:
+                    data =>
+                        hasPerBike(data) && (Number(data.invoice.PaidAmount) || 0) > 0,
+
+                render:
+                    (data, kit) =>
+                        perBikeData(data)
+                            .filter(bike => (Number(bike.invoice.PaidAmount) || 0) > 0)
+                            .map(
+                                bike =>
+                                    bike.receipt
+                                        ? slipDocumentHtml(
+                                            invoiceReceiptDocument(
+                                                bike,
+                                                kit,
+                                                !page.switches.PRINT_SHOW_DISCOUNT || kit.isOn(page.switches.PRINT_SHOW_DISCOUNT, true)),
+                                            kit)
+                                        : salesMoneyReceiptHtml(
+                                            bike,
+                                            kit,
+                                            {
+                                                logo:kit.isOn(VOUCHER_SWITCH.PRINT_LOGO, true),
+                                                legal:kit.isOn(VOUCHER_SWITCH.PRINT_BIN_TIN, true),
+                                                stamp:kit.isOn(VOUCHER_SWITCH.PRINT_STAMP, true),
+                                                showDiscount:!page.switches.PRINT_SHOW_DISCOUNT || kit.isOn(page.switches.PRINT_SHOW_DISCOUNT, true),
+                                                showRegistration:!page.switches.PRINT_SHOW_REGISTRATION || kit.isOn(page.switches.PRINT_SHOW_REGISTRATION, true)
+                                            }))
+                            .join('\n'),
+
+                css:
+                    SLIP_DOCUMENT_CSS() + SALES_INVOICE_DOCUMENT_CSS()
+            },
+
+            // only the bikes already delivered (Bike Deliveries)
+            {
+                key:'bike-challans',
+
+                title:'Per Bike - Delivery Challans',
+
+                icon:'fas fa-truck-ramp-box',
+
+                listOnly:true,
+
+                available:
+                    data =>
+                        hasPerBike(data) && (data.deliveries ?? []).length > 0,
+
+                render:
+                    (data, kit) =>
+                        (data.deliveries ?? [])
+                            .map(delivery => challanHtml({ delivery }, kit))
+                            .join('\n'),
+
+                css:
+                    BIKE_DELIVERY_CSS()
             },
 
             {

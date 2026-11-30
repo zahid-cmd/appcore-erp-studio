@@ -31,6 +31,11 @@ public class ProductModule
     public string ModuleName { get; set; } = string.Empty;
     public bool IsCore { get; set; }
     public int DisplayOrder { get; set; }
+    // (17_Packages_Basic_Modules.sql, 2026-11-28) the module has a
+    // Basic part (VAT, HR, EMI); NeverOff : Basic is its lowest
+    // state (VAT, HR)
+    public bool HasBasic { get; set; }
+    public bool NeverOff { get; set; }
 }
 
 public class ProductTemplate
@@ -112,6 +117,10 @@ public class Tenant
     // that are READ-ONLY (used, then given up : seen, not saved),
     // comma separated; never also in DisabledModules
     public string ReadOnlyModules { get; set; } = string.Empty;
+    // (17_Packages_Basic_Modules.sql, 2026-11-28) the module route
+    // keys set BASIC (only their basic pages), comma separated;
+    // never also off or read-only
+    public string BasicModules { get; set; } = string.Empty;
 
     public string? AppVersion { get; set; }
     public string? SchemaVersion { get; set; }
@@ -247,12 +256,17 @@ public class ProductPackage
     public string PackageName { get; set; } = string.Empty;
     public string? Description { get; set; }
     public int DisplayOrder { get; set; }
+    // (2026-11-28) the package's users and branches (null = no limit)
+    public int? MaxUsers { get; set; }
+    public int? MaxBranches { get; set; }
 }
 
 public class ProductPackageModule
 {
     public long ProductPackageId { get; set; }
     public long ProductModuleId { get; set; }
+    // (2026-11-28) Full or Basic
+    public string Level { get; set; } = "Full";
 }
 
 // Brands a tenant carries (brand packs, filled later)

@@ -259,6 +259,10 @@
 
                                 class="dropdown-badge"
 
+                                [class.dropdown-badge-good]="!!badgeToneField && option[badgeToneField] === 'good'"
+
+                                [class.dropdown-badge-bad]="!!badgeToneField && option[badgeToneField] === 'bad'"
+
                                 *ngIf="
                                     badgeField
                                     &&

@@ -920,3 +920,41 @@
         animation:none;
     }
 }
+
+
+/* ============================================================
+   PACKAGES (2026-11-28) : Basic / Read-only badge on a module,
+   eye on a view-only page
+============================================================ */
+
+.module-title .module-badge
+{
+    flex: 0 0 auto;
+    margin-left: 6px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: #bfd3ff;
+    color: #1b2550;
+    font-size: 9.5px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    line-height: 1.5;
+    text-transform: uppercase;
+}
+
+.module-title .module-badge.module-badge-ro
+{
+    background: #ffd98a;
+    color: #3d2a00;
+}
+
+.page-button .page-view-only
+{
+    flex: 0 0 auto;
+    width: auto;
+    margin-left: auto;
+    color: #ffd98a;
+    font-size: 11px;
+    opacity: 0.9;
+}
+

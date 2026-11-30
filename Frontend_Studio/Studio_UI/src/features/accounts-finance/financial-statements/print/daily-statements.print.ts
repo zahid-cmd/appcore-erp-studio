@@ -143,6 +143,13 @@ const DAILY_PRINT_CSS =
 .ip-dayhead td { background: #e9f0fb; font-weight: 800; color: #0b2a5b; text-transform: uppercase; letter-spacing: 0.4pt; font-size: 7pt; }
 .ip-daytot td { background: #f8fafd; font-weight: 700; color: #1e3a8a; }
 .ip-ret td { background: #fff7f7; }
+.ip-flat { table-layout: fixed; width: 100%; }
+.ip-flat th { white-space: normal; line-height: 1.2; vertical-align: bottom; letter-spacing: 0; overflow-wrap: normal !important; }
+.ip-flat th, .ip-flat td { padding-left: 1.2mm; padding-right: 1.2mm; overflow-wrap: anywhere; }
+.ip-flat td.fa-r { white-space: nowrap; overflow-wrap: normal; }
+.ip-flat td.fa-r .dc-sub { white-space: normal; }
+.ip-tight td { font-size: 6.6pt; }
+.ip-tight td b { font-size: 6.6pt; }
 `;
 
 function shell
@@ -569,7 +576,9 @@ function tabLabel
 ):
     string
 {
-    return IP_TABS.find(x => x.key === (request.tab ?? 'mb'))?.label ?? '';
+    return request.tab === 'all'
+        ? 'All Lines'
+        : IP_TABS.find(x => x.key === (request.tab ?? 'mb'))?.label ?? '';
 }
 
 function invoiceProfitHtml
@@ -615,57 +624,65 @@ function invoiceProfitHtml
             ]);
 
     const figures =
-        (x: { quantity:number; sales:number; discount:number; netSales:number; cost:number; profit:number }, strong: boolean) =>
+        (x: { quantity:number; price:number; claim:number; vat:number; sales:number; discount:number; other:number; netSales:number; cost:number; profit:number }, strong: boolean, tip = '') =>
             `<td class="fa-r fa-rule">${e(qty(x.quantity))}</td>`
+            + `<td class="fa-r fa-rule">${e(amountOf(kit, x.price, strong))}</td>`
+            + `<td class="fa-r fa-rule">${e(amountOf(kit, x.claim, strong))}</td>`
+            + `<td class="fa-r fa-rule">${e(amountOf(kit, x.vat, strong))}</td>`
             + `<td class="fa-r fa-rule">${e(amountOf(kit, x.sales, strong))}</td>`
-            + `<td class="fa-r fa-rule dc-neg">${e(amountOf(kit, x.discount, strong))}</td>`
-            + `<td class="fa-r fa-rule">${e(amountOf(kit, x.netSales, strong))}</td>`
             + `<td class="fa-r fa-rule">${e(amountOf(kit, x.cost, strong))}</td>`
+            + `<td class="fa-r fa-rule">${x.sales || x.cost ? e(amountOf(kit, x.sales - x.cost, true)) : ''}</td>`
+            + `<td class="fa-r fa-rule dc-neg">${e(amountOf(kit, x.discount, strong))}${tip ? `<span class="dc-sub">${e(tip)}</span>` : ''}${x.other ? `<span class="dc-sub">Other income ${e(amountOf(kit, x.other, false))}</span>` : ''}</td>`
             + `<td class="fa-r fa-rule dc-net${x.profit < 0 ? ' dc-neg' : ''}">${e(amountOf(kit, x.profit, true))}</td>`
-            + `<td class="fa-r fa-rule">${e(faPct(ipMargin(x.profit, x.netSales)))}</td>`;
+            + `<td class="fa-r fa-rule">${e(faPct(ipMargin(x.profit, x.sales ? x.netSales : 0)))}</td>`;
+
+    // The company's own discounts of the document, short (the
+    // screen shows them as a tooltip)
+    const discountNote =
+        (row: InvoiceProfitPrintData['days'][number]['rows'][number]): string =>
+            [
+                ['Campaign', row.DiscCampaign],
+                ['Membership', row.DiscMembership],
+                ['Special', row.DiscSpecial],
+                ['Line', row.DiscLine],
+                ['Fraction', row.DiscFraction],
+                ['Gift', row.Gift]
+            ]
+                .filter(x => !!x[1])
+                .map(x => `${x[0]} ${amountOf(kit, x[1] as number, false)}`)
+                .join(' · ');
 
     const body =
         data.days
             .map
             (
                 day =>
-                    `<tr class="ip-dayhead"><td colspan="9">${e(kit.date(day.date))}</td></tr>`
+                    `<tr class="ip-dayhead"><td colspan="11">${e(kit.date(day.date))}</td></tr>`
                     + day.rows
                         .map
                         (
                             row =>
-                                `<tr class="${row.Kind === 'return' ? 'ip-ret' : ''}"><td><b>${e(row.DocumentNo)}</b>${row.Kind === 'return' ? `<span class="dc-sub">Return of ${e(row.InvoiceNo || '—')}</span>` : ''}</td>`
-                                + `<td>${e(row.Customer || '—')}${row.SalesPerson || row.Chassis ? `<span class="dc-sub">${e([row.SalesPerson, row.Chassis].filter(x => !!x).join(' · '))}</span>` : ''}</td>`
+                                `<tr class="${row.Kind === 'return' ? 'ip-ret' : ''}"><td><b>${e(row.DocumentNo)}</b>${row.Kind === 'return' ? `<span class="dc-sub">Return of ${e(row.InvoiceNo || '—')}</span>` : ''}`
+                                + `<span class="dc-sub">${e([row.Customer || '—', row.SalesPerson].filter(x => !!x).join(' · '))}</span>${row.Product || row.Chassis ? `<span class="dc-sub">${e([row.Product, row.Chassis].filter(x => !!x).join(' · '))}</span>` : ''}</td>`
                                 + figures(
                                     {
                                         quantity:row.Quantity,
+                                        price:row.Price,
+                                        claim:row.OfferClaim,
+                                        vat:row.Vat,
                                         sales:row.Sales,
                                         discount:row.Discount,
+                                        other:row.Other,
                                         netSales:row.NetSales,
                                         cost:row.Cost,
                                         profit:row.Profit
                                     },
-                                    false)
+                                    false,
+                                    discountNote(row))
                                 + '</tr>'
-                                + (data.request.withDetail
-                                    ? row.Lines
-                                        .map
-                                        (
-                                            l =>
-                                                `<tr class="dc-det"><td colspan="2">${e(l.ProductName)}${l.ChassisNo ? ` · ${e(l.ChassisNo)}` : ''}</td>`
-                                                + `<td class="fa-r fa-rule">${e(qty(l.Quantity))}</td>`
-                                                + `<td class="fa-r fa-rule">${e(amountOf(kit, l.Gross, false))}</td>`
-                                                + `<td class="fa-r fa-rule">${e(amountOf(kit, l.Discount, false))}</td>`
-                                                + `<td class="fa-r fa-rule">${e(amountOf(kit, l.Net, false))}</td>`
-                                                + `<td class="fa-r fa-rule">${e(amountOf(kit, l.Cost, false))}</td>`
-                                                + `<td class="fa-r fa-rule">${e(amountOf(kit, l.Profit, false))}</td>`
-                                                + '<td class="fa-r fa-rule"></td></tr>'
-                                        )
-                                        .join('')
-                                    : '')
                         )
                         .join('')
-                    + `<tr class="ip-daytot"><td colspan="2" class="fa-r">Day total · ${day.totals.count}</td>${figures(day.totals, true)}</tr>`
+                    + `<tr class="ip-daytot"><td class="fa-r">Day total · ${day.totals.count}</td>${figures(day.totals, true)}</tr>`
             )
             .join('');
 
@@ -680,26 +697,27 @@ function invoiceProfitHtml
             const c =
                 ipCheck(r, data.request.tab ?? 'mb');
 
-            return `<div class="fa-fine">Profit &amp; Loss · ${e(tabLabel(data.request))} : Sales ${e(amountOf(kit, c.plSales, true))} · Cost ${e(amountOf(kit, c.plCost, true))} · `
+            return `<div class="fa-fine">Profit &amp; Loss · ${e(tabLabel(data.request))} : Sales ${e(amountOf(kit, c.plSales, true))} · Cost ${e(amountOf(kit, c.plCost, true))}${c.plDirect !== null ? ` · Direct selling expenses ${e(amountOf(kit, c.plDirect, true))}` : ''} · `
                 + (c.agrees
                     ? '<b>agrees with the invoices</b>'
-                    : `<b class="dc-neg">not on invoices : Sales ${e(amountOf(kit, c.salesGap, true))} · Cost ${e(amountOf(kit, c.costGap, true))}</b>`)
+                    : `<b class="dc-neg">not on invoices : Sales ${e(amountOf(kit, c.salesGap, true))} · Cost ${e(amountOf(kit, c.costGap, true))}${c.plDirect !== null ? ` · Direct selling expenses ${e(amountOf(kit, c.directGap, true))}` : ''}</b>`)
                 + '</div>';
         };
 
     const content =
         `<div class="fa-band">
-  <div><span>Net sales</span><b>${e(amountOf(kit, t.netSales, true))}</b></div>
+  <div><span>Sales</span><b>${e(amountOf(kit, t.sales, true))}</b></div>
   <div><span>Cost</span><b>${e(amountOf(kit, t.cost, true))}</b></div>
+  <div><span>Gross profit</span><b>${e(amountOf(kit, t.sales - t.cost, true))}</b></div>
   <div class="${t.profit < 0 ? 'bad' : 'ok'}"><span>Profit${faPct(ipMargin(t.profit, t.netSales)) ? ' · ' + faPct(ipMargin(t.profit, t.netSales)) : ''}</span><b>${e(amountOf(kit, t.profit, true))}</b></div>
 </div>
-<table class="pv-split fa-lines">
-  <colgroup><col style="width:${landscape ? '44mm' : '30mm'}"><col><col style="width:11mm">${Array(5).fill(`<col style="width:${landscape ? '26mm' : '19mm'}">`).join('')}<col style="width:13mm"></colgroup>
-  <thead><tr><th>Invoice</th><th>Customer · sales person</th><th class="fa-r fa-rule">Qty</th><th class="fa-r fa-rule">Sales</th><th class="fa-r fa-rule">Discount</th><th class="fa-r fa-rule">Net sales</th><th class="fa-r fa-rule">Cost</th><th class="fa-r fa-rule">Profit</th><th class="fa-r fa-rule">Margin</th></tr></thead>
-  <tbody>${body || '<tr><td colspan="9" class="fa-none">No posted invoice in this period.</td></tr>'}</tbody>
-  <tfoot><tr class="dc-tot"><td colspan="2">Total · ${t.count} document${t.count === 1 ? '' : 's'}</td>${figures(t, true)}</tr></tfoot>
+<table class="pv-split fa-lines ip-flat${landscape ? '' : ' ip-tight'}">
+  <colgroup><col><col style="width:${landscape ? '10mm' : '8mm'}">${Array(8).fill(`<col style="width:${landscape ? '22mm' : '15.5mm'}">`).join('')}<col style="width:${landscape ? '14mm' : '12mm'}"></colgroup>
+  <thead><tr><th>Invoice · customer · product</th><th class="fa-r fa-rule">Qty</th><th class="fa-r fa-rule">Rate</th><th class="fa-r fa-rule">Offer Claim</th><th class="fa-r fa-rule">VAT</th><th class="fa-r fa-rule">Sales</th><th class="fa-r fa-rule">Cost</th><th class="fa-r fa-rule">Gross Profit</th><th class="fa-r fa-rule">Selling Expenses</th><th class="fa-r fa-rule">Profit</th><th class="fa-r fa-rule">Margin</th></tr></thead>
+  <tbody>${body || '<tr><td colspan="11" class="fa-none">No posted invoice in this period.</td></tr>'}</tbody>
+  <tfoot><tr class="dc-tot"><td>Total · ${t.count} document${t.count === 1 ? '' : 's'}</td>${figures(t, true)}</tr></tfoot>
 </table>
-<div class="fa-fine">Figures from each invoice's journal (and later vouchers under its number) : sales without VAT; discount = discount / promotion / price-reduction ledgers; net sales also holds other income on the invoice (price increase, commission); cost = FIFO cost of goods sold. Returns are negative.</div>
+<div class="fa-fine">Rate, offer claim and VAT from the document; the other figures from its journal (and later vouchers under its number) : sales without VAT; offer claim = campaign discount the distributor pays back (it does not lower the profit); cost = FIFO cost of goods sold; gross profit = sales - cost (as on the Profit &amp; Loss); selling expenses = the company's own discounts on the invoice and the gifts given with the bike (the Direct Selling Expenses of the Profit &amp; Loss); profit = gross profit - selling expenses (the Profit after Direct Selling Expenses). Other income and other expenses are not on this sheet. Returns are negative.</div>
 ${checkLine()}
 ${r.Message ? `<div class="fa-fine">${e(r.Message)}</div>` : ''}`;
 
@@ -733,14 +751,24 @@ function invoiceProfitSheet
                     row.Customer,
                     row.SalesPerson,
                     row.Chassis,
+                    row.Product,
                     row.Quantity,
+                    money(row.Price),
+                    money(row.OfferClaim),
+                    money(row.Vat),
                     money(row.Sales),
+                    money(row.Cost),
+                    row.Sales || row.Cost ? money(row.Sales - row.Cost) : null,
+                    money(row.DiscCampaign),
+                    money(row.DiscMembership),
+                    money(row.DiscSpecial),
+                    money(row.DiscLine),
+                    money(row.DiscFraction),
+                    money(row.Gift),
                     money(row.Discount),
                     money(row.Other),
-                    money(row.NetSales),
-                    money(row.Cost),
                     money(row.Profit, true),
-                    faPct(ipMargin(row.Profit, row.NetSales))
+                    faPct(ipMargin(row.Profit, row.Sales ? row.NetSales : 0))
                 ]);
         }
 
@@ -748,7 +776,7 @@ function invoiceProfitSheet
             day.totals;
 
         rows.push(
-            [bold(`Day total ${kit.date(day.date)}`), null, null, null, null, null, t.quantity, money(t.sales, true), money(t.discount, true), money(t.other, true), money(t.netSales, true), money(t.cost, true), money(t.profit, true), faPct(ipMargin(t.profit, t.netSales))]);
+            [bold(`Day total ${kit.date(day.date)}`), null, null, null, null, null, null, t.quantity, money(t.price, true), money(t.claim, true), money(t.vat, true), money(t.sales, true), money(t.cost, true), money(t.sales - t.cost, true), null, null, null, null, null, null, money(t.discount, true), money(t.other, true), money(t.profit, true), faPct(ipMargin(t.profit, t.netSales))]);
     }
 
     const t =
@@ -756,16 +784,16 @@ function invoiceProfitSheet
 
     return {
         name:'Invoice Profit',
-        columns:[14, 26, 22, 32, 20, 26, 8, 14, 14, 14, 14, 14, 14, 10],
+        columns:[14, 26, 22, 32, 20, 26, 34, 8, 14, 14, 14, 14, 14, 14, 13, 13, 13, 13, 13, 13, 16, 14, 14, 10],
         rows:
         [
             [{ v:kit.company?.CompanyName ?? '', s:'title' }],
             [bold(`INVOICE-WISE PROFIT & LOSS : ${tabLabel(data.request).toUpperCase()}`)],
             [bold('Period'), `${kit.date(r.From)} - ${kit.date(r.To)}`, bold('Branch'), r.BranchName],
             [],
-            [bold('Date'), bold('Document'), bold('Kind'), bold('Customer'), bold('Sales person'), bold('Chassis'), bold('Qty'), bold('Sales'), bold('Discount'), bold('Other income'), bold('Net sales'), bold('Cost'), bold('Profit'), bold('Margin')],
+            [bold('Date'), bold('Document'), bold('Kind'), bold('Customer'), bold('Sales person'), bold('Chassis'), bold('Product'), bold('Qty'), bold('Rate'), bold('Offer claim'), bold('VAT'), bold('Sales'), bold('Cost'), bold('Gross profit'), bold('Disc. campaign'), bold('Disc. membership'), bold('Disc. special'), bold('Disc. line'), bold('Disc. fraction'), bold('Gift'), bold('Selling expenses'), bold('Other income'), bold('Profit'), bold('Margin')],
             ...rows,
-            [bold('Total'), null, null, null, null, null, t.quantity, money(t.sales, true), money(t.discount, true), money(t.other, true), money(t.netSales, true), money(t.cost, true), money(t.profit, true), faPct(ipMargin(t.profit, t.netSales))]
+            [bold('Total'), null, null, null, null, null, null, t.quantity, money(t.price, true), money(t.claim, true), money(t.vat, true), money(t.sales, true), money(t.cost, true), money(t.sales - t.cost, true), null, null, null, null, null, null, money(t.discount, true), money(t.other, true), money(t.profit, true), faPct(ipMargin(t.profit, t.netSales))]
         ]
     };
 }

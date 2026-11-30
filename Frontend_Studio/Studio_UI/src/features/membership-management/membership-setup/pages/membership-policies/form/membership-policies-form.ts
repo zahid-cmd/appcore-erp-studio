@@ -131,6 +131,12 @@ import
 }
 from '../../../../../../shared/components/controls/search-dropdown/search-dropdown';
 
+import
+{
+    membershipCardPicture
+}
+from '../../../../../../shared/components/membership/membership-card-face/membership-card-face';
+
 
 //===============================================================
 // Utilities
@@ -582,11 +588,16 @@ implements OnInit, OnDestroy
             SparePartsDiscountPercent:0,
             AccessoriesDiscountPercent:0,
             ServiceChargeDiscountPercent:0,
+            OutsideEnrollmentFee:0,
+            OutsideRenewalFee:0,
+            OutsideSparePartsDiscountPercent:0,
+            OutsideAccessoriesDiscountPercent:0,
+            OutsideServiceChargeDiscountPercent:0,
             FreeServiceCount:0,
             ServiceInterval:0,
             ServiceIntervalUnit:'',
             MissedServiceGraceDays:0,
-            MaxMissedServices:0,
+            EarlyAllowanceDays:0,
             Remarks:'',
             IsActive:true
         };
@@ -603,10 +614,15 @@ implements OnInit, OnDestroy
             SparePartsDiscountPercent:'',
             AccessoriesDiscountPercent:'',
             ServiceChargeDiscountPercent:'',
+            OutsideEnrollmentFee:'',
+            OutsideRenewalFee:'',
+            OutsideSparePartsDiscountPercent:'',
+            OutsideAccessoriesDiscountPercent:'',
+            OutsideServiceChargeDiscountPercent:'',
             FreeServiceCount:'',
             ServiceInterval:'',
             MissedServiceGraceDays:'',
-            MaxMissedServices:''
+            EarlyAllowanceDays:''
         };
     }
 
@@ -850,7 +866,11 @@ implements OnInit, OnDestroy
                             `${card.CardCode} - ${card.CardName}${card.IsActive ? '' : ' (inactive)'}`,
 
                         value:
-                            Number(card.MembershipCardId)
+                            Number(card.MembershipCardId),
+
+                        // the card's picture at the right (2026-11-30)
+                        picture:
+                            membershipCardPicture(card.CardDesign)
                     })
                 );
 
@@ -865,7 +885,10 @@ implements OnInit, OnDestroy
                             `${this.entity.CardCode} - ${this.entity.CardName}`,
 
                         value:
-                            Number(this.entity.MembershipCardId)
+                            Number(this.entity.MembershipCardId),
+
+                        picture:
+                            membershipCardPicture(this.entity.CardDesign)
                     }
                 ]
                 : [];
@@ -945,10 +968,15 @@ implements OnInit, OnDestroy
         SparePartsDiscountPercent:'percent',
         AccessoriesDiscountPercent:'percent',
         ServiceChargeDiscountPercent:'percent',
+        OutsideEnrollmentFee:'amount',
+        OutsideRenewalFee:'amount',
+        OutsideSparePartsDiscountPercent:'percent',
+        OutsideAccessoriesDiscountPercent:'percent',
+        OutsideServiceChargeDiscountPercent:'percent',
         FreeServiceCount:'int',
         ServiceInterval:'int',
         MissedServiceGraceDays:'int',
-        MaxMissedServices:'int'
+        EarlyAllowanceDays:'int'
     };
 
 
@@ -958,6 +986,11 @@ implements OnInit, OnDestroy
         const amount =
             (value: number): string =>
                 Number(value ?? 0).toFixed(2);
+
+        // Fees : whole taka (2026-11-30)
+        const taka =
+            (value: number): string =>
+                String(Math.round(Number(value ?? 0)));
 
         const int =
             (value: number): string =>
@@ -969,10 +1002,10 @@ implements OnInit, OnDestroy
                 int(this.entity.ValidityMonths),
 
             EnrollmentFee:
-                amount(this.entity.EnrollmentFee),
+                taka(this.entity.EnrollmentFee),
 
             RenewalFee:
-                amount(this.entity.RenewalFee),
+                taka(this.entity.RenewalFee),
 
             SparePartsDiscountPercent:
                 amount(this.entity.SparePartsDiscountPercent),
@@ -982,6 +1015,21 @@ implements OnInit, OnDestroy
 
             ServiceChargeDiscountPercent:
                 amount(this.entity.ServiceChargeDiscountPercent),
+
+            OutsideEnrollmentFee:
+                taka(this.entity.OutsideEnrollmentFee),
+
+            OutsideRenewalFee:
+                taka(this.entity.OutsideRenewalFee),
+
+            OutsideSparePartsDiscountPercent:
+                amount(this.entity.OutsideSparePartsDiscountPercent),
+
+            OutsideAccessoriesDiscountPercent:
+                amount(this.entity.OutsideAccessoriesDiscountPercent),
+
+            OutsideServiceChargeDiscountPercent:
+                amount(this.entity.OutsideServiceChargeDiscountPercent),
 
             FreeServiceCount:
                 int(this.entity.FreeServiceCount),
@@ -994,8 +1042,8 @@ implements OnInit, OnDestroy
             MissedServiceGraceDays:
                 int(this.entity.MissedServiceGraceDays),
 
-            MaxMissedServices:
-                int(this.entity.MaxMissedServices)
+            EarlyAllowanceDays:
+                int(this.entity.EarlyAllowanceDays)
         };
     }
 
@@ -1021,6 +1069,18 @@ implements OnInit, OnDestroy
             return raw
                 .replace(/[^0-9]/g, '')
                 .slice(0, 3);
+        }
+
+        // Fees : whole taka, no paisa (2026-11-30)
+        if
+        (
+            kind === 'amount'
+        )
+        {
+            return raw
+                .split('.')[0]
+                .replace(/[^0-9]/g, '')
+                .slice(0, 8);
         }
 
         const cleaned =
@@ -1074,7 +1134,7 @@ implements OnInit, OnDestroy
                 ? Number(text)
                 : 0;
 
-        // No free services : the window settings do not apply
+        // No free services : the service settings do not apply
         if
         (
             field === 'FreeServiceCount'
@@ -1091,7 +1151,7 @@ implements OnInit, OnDestroy
             this.entity.MissedServiceGraceDays =
                 0;
 
-            this.entity.MaxMissedServices =
+            this.entity.EarlyAllowanceDays =
                 0;
 
             this.texts.ServiceInterval =
@@ -1100,11 +1160,57 @@ implements OnInit, OnDestroy
             this.texts.MissedServiceGraceDays =
                 '0';
 
-            this.texts.MaxMissedServices =
+            this.texts.EarlyAllowanceDays =
                 '0';
         }
 
         this.onValueChange();
+    }
+
+
+    //===========================================================
+    // Fees & Discounts : Inbound | Outside rows (2026-11-30)
+    //===========================================================
+
+    readonly feeRows:
+        { label: string; unit: string; inbound: NumberField; outside: NumberField; hint: string }[] =
+    [
+        { label:'Enrollment Fee',          unit:'Tk', inbound:'EnrollmentFee',                outside:'OutsideEnrollmentFee',                hint:'0' },
+        { label:'Renewal Fee',             unit:'Tk', inbound:'RenewalFee',                   outside:'OutsideRenewalFee',                   hint:'0' },
+        { label:'Spare Parts Discount',    unit:'%',  inbound:'SparePartsDiscountPercent',    outside:'OutsideSparePartsDiscountPercent',    hint:'0 - 100' },
+        { label:'Accessories Discount',    unit:'%',  inbound:'AccessoriesDiscountPercent',   outside:'OutsideAccessoriesDiscountPercent',   hint:'0 - 100' },
+        { label:'Service Charge Discount', unit:'%',  inbound:'ServiceChargeDiscountPercent', outside:'OutsideServiceChargeDiscountPercent', hint:'0 - 100' }
+    ];
+
+    // Outside = Inbound, then type only what differs
+    onCopyInbound():
+        void
+    {
+        if
+        (
+            this.isViewMode
+            ||
+            this.isSaving
+        )
+        {
+            return;
+        }
+
+        for
+        (
+            const row of this.feeRows
+        )
+        {
+            this.entity[row.outside] =
+                this.entity[row.inbound];
+
+            this.texts[row.outside] =
+                this.texts[row.inbound];
+        }
+
+        this.onValueChange();
+
+        this.cdr.detectChanges();
     }
 
 
@@ -1135,7 +1241,7 @@ implements OnInit, OnDestroy
     }
 
 
-    // "6 free services, one every 2 months (12 months)"
+    // "4 free services, 2 months apart; from 3 days early to 7 days late"
     get freeServiceSummary():
         string
     {
@@ -1166,7 +1272,13 @@ implements OnInit, OnDestroy
             return `${count} free service${count === 1 ? '' : 's'}`;
         }
 
-        return `${count} free service${count === 1 ? '' : 's'}, one every ${interval} ${unit} (${count * interval} ${unit})`;
+        const early =
+            Number(this.entity.EarlyAllowanceDays) || 0;
+
+        const grace =
+            Number(this.entity.MissedServiceGraceDays) || 0;
+
+        return `${count} free service${count === 1 ? '' : 's'}, ${interval} ${unit} apart; from ${early} day${early === 1 ? '' : 's'} early to ${grace} day${grace === 1 ? '' : 's'} late`;
     }
 
 
@@ -1337,12 +1449,16 @@ implements OnInit, OnDestroy
             },
             {
                 failed:
-                    !(e.EnrollmentFee >= 0)
-                    ||
-                    !(e.RenewalFee >= 0),
+                    [e.EnrollmentFee, e.RenewalFee, e.OutsideEnrollmentFee, e.OutsideRenewalFee]
+                        .some(
+                            fee =>
+                                !(fee >= 0)
+                                ||
+                                fee !== Math.floor(fee)
+                        ),
 
                 message:
-                    'Enrollment Fee and Renewal Fee must be 0.00 or more.'
+                    'Enrollment and Renewal Fees (Inbound and Outside) must be whole taka, 0 or more.'
             },
             {
                 failed:
@@ -1350,7 +1466,13 @@ implements OnInit, OnDestroy
                     ||
                     !percentOk(e.AccessoriesDiscountPercent)
                     ||
-                    !percentOk(e.ServiceChargeDiscountPercent),
+                    !percentOk(e.ServiceChargeDiscountPercent)
+                    ||
+                    !percentOk(e.OutsideSparePartsDiscountPercent)
+                    ||
+                    !percentOk(e.OutsideAccessoriesDiscountPercent)
+                    ||
+                    !percentOk(e.OutsideServiceChargeDiscountPercent),
 
                 message:
                     'Every discount must be from 0 to 100 %.'
@@ -1400,16 +1522,32 @@ implements OnInit, OnDestroy
                     !(e.MissedServiceGraceDays >= 0 && e.MissedServiceGraceDays <= 365),
 
                 message:
-                    'Grace Period After Expiry must be from 0 to 365 days.'
+                    'Grace Period must be from 0 to 365 days.'
             },
             {
                 failed:
                     count > 0
                     &&
-                    e.MaxMissedServices > count,
+                    !(e.EarlyAllowanceDays >= 0 && e.EarlyAllowanceDays <= 365),
 
                 message:
-                    `Max Missed Services Allowed cannot be more than ${count} (the No. of Free Services).`
+                    'Early Allowance must be from 0 to 365 days.'
+            },
+            {
+                // Two free services are never open at once (a month
+                // counted as 28 days, as on the server)
+                failed:
+                    count > 0
+                    &&
+                    interval >= 1
+                    &&
+                    !!e.ServiceIntervalUnit
+                    &&
+                    Number(e.EarlyAllowanceDays) + Number(e.MissedServiceGraceDays)
+                        >= (e.ServiceIntervalUnit === 'Months' ? interval * 28 : interval),
+
+                message:
+                    `Early Allowance + Grace Period must be shorter than the Service Interval (${e.ServiceIntervalUnit === 'Months' ? interval * 28 : interval} days).`
             },
             {
                 failed:
@@ -1490,6 +1628,21 @@ implements OnInit, OnDestroy
             ServiceChargeDiscountPercent:
                 Number(e.ServiceChargeDiscountPercent),
 
+            OutsideEnrollmentFee:
+                Number(e.OutsideEnrollmentFee),
+
+            OutsideRenewalFee:
+                Number(e.OutsideRenewalFee),
+
+            OutsideSparePartsDiscountPercent:
+                Number(e.OutsideSparePartsDiscountPercent),
+
+            OutsideAccessoriesDiscountPercent:
+                Number(e.OutsideAccessoriesDiscountPercent),
+
+            OutsideServiceChargeDiscountPercent:
+                Number(e.OutsideServiceChargeDiscountPercent),
+
             FreeServiceCount:
                 Number(e.FreeServiceCount),
 
@@ -1502,8 +1655,8 @@ implements OnInit, OnDestroy
             MissedServiceGraceDays:
                 free ? Number(e.MissedServiceGraceDays) : 0,
 
-            MaxMissedServices:
-                free ? Number(e.MaxMissedServices) : 0,
+            EarlyAllowanceDays:
+                free ? Number(e.EarlyAllowanceDays) : 0,
 
             Remarks:
                 e.Remarks?.trim()
@@ -2103,7 +2256,12 @@ type NumberField =
     | 'SparePartsDiscountPercent'
     | 'AccessoriesDiscountPercent'
     | 'ServiceChargeDiscountPercent'
+    | 'OutsideEnrollmentFee'
+    | 'OutsideRenewalFee'
+    | 'OutsideSparePartsDiscountPercent'
+    | 'OutsideAccessoriesDiscountPercent'
+    | 'OutsideServiceChargeDiscountPercent'
     | 'FreeServiceCount'
     | 'ServiceInterval'
     | 'MissedServiceGraceDays'
-    | 'MaxMissedServices';
+    | 'EarlyAllowanceDays';

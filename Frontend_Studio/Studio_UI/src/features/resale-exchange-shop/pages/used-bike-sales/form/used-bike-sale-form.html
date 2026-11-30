@@ -64,13 +64,14 @@
 
         <app-command-center
             pageHeaderRight
-            [command1Text]="isView ? 'Edit' : (mode === 'edit' ? 'Update' : 'Save')"
-            [command1Icon]="isView ? 'fas fa-pen' : 'fas fa-floppy-disk'"
+            [command1Text]="isView ? (sale?.Status === 'Posted' ? 'Cancel' : 'Edit') : (mode === 'edit' ? 'Update' : 'Save')"
+            [command1Icon]="isView ? (sale?.Status === 'Posted' ? 'fas fa-ban' : 'fas fa-pen') : 'fas fa-floppy-disk'"
             [command1Permission]="mode === 'add' ? 'add' : 'update'"
-            [command1Visible]="ready && (!isView || sale?.Status === 'Draft')"
+            [command1Activity]="isView && sale?.Status === 'Posted' ? 'Cancel' : ''"
+            [command1Visible]="ready && (!isView || sale?.Status === 'Draft' || sale?.Status === 'Posted')"
             [command1Disabled]="!isView && !!blockMessage"
-            [command1Title]="isView ? 'Edit the draft' : 'Save as a draft (post it from View)'"
-            (command1Click)="isView ? edit() : save()"
+            [command1Title]="isView ? (sale?.Status === 'Posted' ? 'Cancel this posted sale' : 'Edit the draft') : 'Save as a draft (post it from View)'"
+            (command1Click)="isView ? viewFirstCommand() : save()"
             command2Text="Checkout"
             command2Icon="fas fa-cash-register"
             [command2Visible]="ready && (!isView || hasBike)"
@@ -78,7 +79,7 @@
             (command2Click)="openCheckout()"
             [command3Text]="!isView ? 'Clear' : (sale?.Status === 'Posted' ? 'Print' : 'Post')"
             [command3Icon]="!isView ? 'fas fa-eraser' : (sale?.Status === 'Posted' ? 'fas fa-print' : 'fas fa-circle-check')"
-            [command3Visible]="ready && (!isView || !!sale)"
+            [command3Visible]="ready && (!isView || (!!sale && sale.Status !== 'Cancelled'))"
             [command3Title]="!isView ? 'Clear the page and start again' : (sale?.Status === 'Posted' ? 'Print Sales Invoice' : 'Post the sale')"
             (command3Click)="isView ? viewCommand() : clear()"
             rightCommandIcon="fas fa-arrow-left"
@@ -114,6 +115,30 @@
         }
         @else
         {
+            <!-- Cancelled : journal reversed, the bike In Stock again -->
+            @if (sale && sale.Status === 'Cancelled')
+            {
+                <div class="si-line si-line-error">
+                    <i class="fas fa-ban"></i>
+                    <span>
+                        Cancelled{{ sale.CancelledDate ? ' on ' + dateText(sale.CancelledDate) : '' }}
+                        @if (sale.SaleNo)
+                        {
+                            · Invoice <strong>{{ sale.SaleNo }}</strong>
+                        }
+                        · Its journal is reversed and the bike is in the Used Bikes stock again.
+                        @if (sale.ReceiptVoucherNo)
+                        {
+                            Receipt <strong>{{ sale.ReceiptVoucherNo }}</strong> stays on the customer's ledger.
+                        }
+                        @if (sale.CancelReason)
+                        {
+                            Reason : <strong>{{ sale.CancelReason }}</strong>
+                        }
+                    </span>
+                </div>
+            }
+
             @if (sale && sale.Status === 'Posted')
             {
                 <div class="si-line si-line-ok">
@@ -306,7 +331,7 @@
                                             <i class="fa-regular fa-user"></i>
                                         </span>
                                         <div class="si-customer-title">
-                                            <strong [title]="customerName">{{ customerName }}</strong>
+                                            <strong [title]="customer?.Address ? customerName + ' - ' + customer?.Address : customerName">{{ customerName }}</strong>
                                             <span>{{ customerCode }}{{ customerPhone ? ' · ' + customerPhone : '' }}{{ customer?.IsWalkIn ? ' · cash only' : '' }}</span>
                                         </div>
                                         <span class="si-cust-tag" [class.is-walkin]="customer?.IsWalkIn">
@@ -316,12 +341,12 @@
 
                                     <div class="si-customer-facts">
                                         <div class="si-fact">
-                                            <span>Phone</span>
-                                            <b>{{ customerPhone || '-' }}</b>
+                                            <span>Receivable</span>
+                                            <b [class.si-text-rose]="balanceOwed">{{ balanceText }}</b>
                                         </div>
                                         <div class="si-fact">
-                                            <span>Address</span>
-                                            <b [title]="customer?.Address || ''">{{ customer?.Address || '-' }}</b>
+                                            <span>Credit Limit</span>
+                                            <b>{{ creditLimitText }}</b>
                                         </div>
                                     </div>
 
@@ -384,6 +409,9 @@
                                     title="Used bike"
                                     [items]="bikes"
                                     labelField="Label"
+                                    codeField="ChassisNo"
+                                    badgeField="PriceText"
+                                    badgeToneField="PriceTone"
                                     valueField="UsedBikeId"
                                     [value]="$any(pickId)"
                                     [disabled]="bikes.length === 0"
@@ -745,12 +773,32 @@
                                     <b [class.si-text-emerald]="hasBike && received > 0">{{ money2(hasBike ? received : 0) }}</b>
                                 </div>
 
-                                <div
-                                    class="si-sum-row si-sum-due"
-                                    [class.si-sum-due-open]="hasBike && due > 0">
-                                    <span>Balance {{ term === 'Credit' && hasBike && due > 0 ? '(credit)' : '' }}</span>
-                                    <b>{{ money2(hasBike ? due : 0) }}</b>
-                                </div>
+                                <!-- Credit sale with the credit applied on the pop-up :
+                                     what stays on credit and what is collected now
+                                     (2026-11-30) -->
+                                @if (hasBike && creditOnInvoice > 0)
+                                {
+                                    <div class="si-sum-row">
+                                        <span>On credit</span>
+                                        <b>{{ money2(creditOnInvoice) }}</b>
+                                    </div>
+
+                                    <div
+                                        class="si-sum-row si-sum-due"
+                                        [class.si-sum-due-open]="collectNow > 0">
+                                        <span>To collect now</span>
+                                        <b>{{ money2(collectNow) }}</b>
+                                    </div>
+                                }
+                                @else
+                                {
+                                    <div
+                                        class="si-sum-row si-sum-due"
+                                        [class.si-sum-due-open]="hasBike && due > 0">
+                                        <span>Balance {{ term === 'Credit' && hasBike && due > 0 ? '(credit)' : '' }}</span>
+                                        <b>{{ money2(hasBike ? due : 0) }}</b>
+                                    </div>
+                                }
 
                                 <!-- Outside the sale : charges the customer pays on top
                                      (posted to the charges recovery ledger) -->
@@ -861,7 +909,9 @@
                                     textCase="none"
                                     placeholder="Credit limit"
                                     [disabled]="!creditLimitEdit || creditBusy"
-                                    [value]="creditLimitEdit ? creditLimitInput : money2(creditLimit)"
+                                    [value]="creditLimitEdit ? creditLimitInput : money2(creditLimit)"
+                                    [taka]="true"
+
                                     (valueChange)="onCreditLimitText($event)">
                                 </app-textbox>
 
@@ -918,7 +968,9 @@
                                 textCase="none"
                                 placeholder="Amount left on credit"
                                 [disabled]="creditLimitEdit"
-                                [value]="creditDraftText"
+                                [value]="creditDraftText"
+                                [taka]="true"
+
                                 (valueChange)="onCreditDraft($event)">
                             </app-textbox>
 
@@ -1162,13 +1214,15 @@
 
                                 label="Amount"
 
-                                placeholder="0.00"
+                                placeholder="0"
 
                                 inputMode="decimal"
 
                                 textCase="none"
 
                                 [value]="deskAmountText"
+
+                                [taka]="true"
 
                                 (valueChange)="onDeskAmountChange($event)"
 
@@ -1469,6 +1523,54 @@
         </div>
     }
 </div>
+
+<!-- =====================================================
+     CANCEL (pop-up) : the reason
+====================================================== -->
+
+<app-form-modal
+    [opened]="cancelOpen"
+    [title]="'Cancel ' + (sale?.SaleNo || 'Sale')"
+    [subtitle]="'Chassis ' + (sale?.ChassisNo || '') + ' : ' + (sale?.CustomerName || '')"
+    icon="fas fa-ban"
+    width="560px"
+    saveText="Cancel It"
+    saveIcon="fas fa-ban"
+    cancelText="Keep It"
+    [saveDisabled]="!cancelReason.trim()"
+    [closeOnBackdrop]="false"
+    (save)="confirmCancel()"
+    (closed)="closeCancel()">
+
+    <p class="ubc-note">
+        The sale journal is reversed and the bike is In Stock again at the same value.
+        The sale stays in the list, marked Cancelled.
+        @if ((sale?.ReceivedAmount || 0) > 0)
+        {
+            The money already received stays on the customer's ledger : refund it by a Payment Voucher.
+        }
+        @if (sale?.PaymentTerm === 'CardEmi')
+        {
+            Card EMI : the bank still sends the money less its charge. The bank's charge stays as the company's expense.
+        }
+        @if (sale?.TransferStatus === 'Done')
+        {
+            <span class="ubc-note-warn">The ownership is already transferred to the buyer.</span>
+        }
+    </p>
+
+    <app-textbox
+        label="Reason"
+        placeholder="Why the sale is cancelled"
+        textCase="sentence"
+        [value]="cancelReason"
+        [maxLength]="300"
+        (valueChange)="onCancelReason($event)"
+        (enterPressed)="confirmCancel()"
+        [required]="true">
+    </app-textbox>
+
+</app-form-modal>
 
 <app-toast></app-toast>
 

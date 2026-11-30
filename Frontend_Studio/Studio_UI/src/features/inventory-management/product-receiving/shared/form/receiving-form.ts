@@ -186,6 +186,22 @@ import
 }
 from '../../../../../shared/inventory/storage-labels';
 
+import
+{
+    ProductShelfComponent
+}
+from '../../../../procurement/shared/product-shelf/product-shelf';
+
+import
+{
+    ShelfOptions,
+    ShelfPick,
+    ShelfPlaceApi,
+    ShelfPlaced,
+    ShelfProduct
+}
+from '../../../../procurement/shared/product-shelf/product-shelf.model';
+
 
 //===============================================================
 // Form rows
@@ -306,7 +322,8 @@ type UnitField =
         CheckboxComponent,
         YearPickerComponent,
         ToastComponent,
-        ProgressDialogComponent
+        ProgressDialogComponent,
+        ProductShelfComponent
     ],
 
     templateUrl:'./receiving-form.html',
@@ -980,6 +997,342 @@ export class ReceivingForm
         this.buildPurchaseFacts();
 
         this.updateDateLimits();
+
+        // SP / AC : the Product Shelf opens with the invoice's items
+        if
+        (
+            this.hasProductShelf && this.lines.length > 0
+        )
+        {
+            this.openShelf();
+        }
+    }
+
+
+    //===========================================================
+    // Product Shelf (SP / AC, owner 2026-11-30) : the items of the
+    // purchase invoice still to receive, as cards. A pick is a
+    // quantity (at most what is still in transit); Add puts the
+    // lines in the summary at their default place, as Add All did.
+    //===========================================================
+
+    get hasProductShelf():
+        boolean
+    {
+        return !this.page.wholeUnits;
+    }
+
+    shelfOpen =
+        false;
+
+    shelfProducts:
+        ShelfProduct[] = [];
+
+    get shelfOptions():
+        ShelfOptions
+    {
+        return this.shelfOptionsValue;
+    }
+
+    private shelfOptionsValue:
+        ShelfOptions =
+    {
+        showMrp:false,
+        showMargin:false,
+        showFree:false,
+        mrpRequired:false,
+        priceWord:'DP',
+        itemWord:'item',
+        itemsWord:'items',
+        icon:'fa-box',
+        docWord:'receiving',
+        qtyOnly:true,
+        roomWord:'still in transit'
+    };
+
+    get shelfSubtitle():
+        string
+    {
+        const purchase =
+            this.purchase;
+
+        return purchase
+            ? `${purchase.PurchaseNo} · ${purchase.SupplierName}`
+            : '';
+    }
+
+    // Rack / Shelf / Bin on every picked row of the shelf (owner
+    // 2026-11-30) : the same racks, free shelves and free bins as the
+    // Add card
+    get shelfPlace():
+        ShelfPlaceApi | null
+    {
+        return this.page.hasShelves ? this.shelfPlaceApi : null;
+    }
+
+    private shelfLine
+    (
+        code:
+            string
+    ):
+        FormLine | null
+    {
+        return this.lines.find(x => this.shelfKey(x) === code) ?? null;
+    }
+
+    private shelfProductId
+    (
+        code:
+            string
+    ):
+        number
+    {
+        return this.shelfLine(code)?.ProductId ?? 0;
+    }
+
+    // Bins the other picked rows of OTHER products hold
+    private shelfTaken
+    (
+        code:
+            string,
+        others:
+            ShelfPlaced[]
+    ):
+        Set<string>
+    {
+        const productId =
+            this.shelfProductId(code);
+
+        return new Set(
+            others
+                .filter(x => x.rackId > 0 && x.shelf > 0 && x.bin > 0 && this.shelfProductId(x.code) !== productId)
+                .map(x => binKey(x.rackId, x.shelf, x.bin)));
+    }
+
+    private readonly shelfPlaceApi:
+        ShelfPlaceApi =
+    {
+        required:
+            () => !!this.defaults?.ShelfRequired,
+
+        racks:
+            (code, others) =>
+            {
+                const taken =
+                    this.shelfTaken(code, others);
+
+                const productId =
+                    this.shelfProductId(code);
+
+                return (this.defaults?.Racks ?? [])
+                    .filter(x => x.WarehouseId === this.warehouseId)
+                    .map
+                    (
+                        x =>
+                        ({
+                            label:`${x.Code}${x.Name && x.Name !== x.Code ? ' · ' + x.Name : ''}${x.ZoneCode ? ' · ' + x.ZoneCode : ''}`,
+                            value:x.Id,
+                            count:String(mapRackFreeCount(this.binRack(x.Id), this.itemType, productId, taken))
+                        })
+                    );
+            },
+
+        shelves:
+            (code, rackId, others) =>
+                mapShelfItems(
+                    this.binRack(rackId),
+                    this.rackById(rackId)?.Name ?? '',
+                    this.itemType,
+                    this.shelfProductId(code),
+                    this.shelfTaken(code, others)),
+
+        bins:
+            (code, rackId, shelf, picked, others) =>
+                mapBinItems(
+                    this.binRack(rackId),
+                    this.rackById(rackId)?.Name ?? '',
+                    shelf,
+                    this.itemType,
+                    this.shelfProductId(code),
+                    this.shelfTaken(code, others),
+                    picked),
+
+        first:
+            (code, rackId, others) =>
+                mapFirstFree(this.binRack(rackId), this.itemType, this.shelfProductId(code), this.shelfTaken(code, others)),
+
+        firstBin:
+            (code, rackId, shelf, others) =>
+                mapFreeBins(this.binRack(rackId), shelf, this.itemType, this.shelfProductId(code), this.shelfTaken(code, others))[0] ?? 0
+    };
+
+    // One card per line of the invoice; the key is the line (the
+    // same product may be on two lines)
+    private shelfKey
+    (
+        line:
+            FormLine
+    ):
+        string
+    {
+        const same =
+            this.lines.filter(x => x.ProductCode === line.ProductCode);
+
+        return same.length > 1
+            ? `${line.ProductCode} #${line.LineNo}`
+            : line.ProductCode;
+    }
+
+    openShelf():
+        void
+    {
+        if
+        (
+            !this.purchase || this.isView || !this.hasProductShelf
+        )
+        {
+            return;
+        }
+
+        this.shelfOptionsValue =
+        {
+            ...this.shelfOptionsValue,
+            itemWord:this.page.itemLower,
+            itemsWord:this.page.itemLower,
+            icon:this.page.itemIcon.replace(/^fa[srb]?\s+/, '')
+        };
+
+        this.shelfProducts =
+            this.lines.map
+            (
+                line =>
+                ({
+                    code:this.shelfKey(line),
+                    name:line.ProductName,
+                    unit:line.Unit,
+                    categoryId:null,
+                    categoryName:'',
+                    subCategoryId:null,
+                    subCategoryName:'',
+                    imageUrl:'',
+                    lastText:'',
+                    boughtBefore:false,
+                    mrpText:'',
+                    stockText:
+                        `To receive ${formatReceivingQty(line.Pending)} ${line.Unit}`
+                        + (line.ReceivedBefore > 0 ? ` · Received ${formatReceivingQty(line.ReceivedBefore)}` : '')
+                        + (line.BatchNo ? ` · Batch ${line.BatchNo}` : ''),
+                    stockTone:'' as const,
+                    room:line.Pending,
+                    inOrderQty:line.Added ? line.Quantity : 0,
+                    startPlace:
+                    {
+                        rackId:line.RackId ?? 0,
+                        shelf:line.RackId ? line.Shelf : 0,
+                        bin:line.RackId ? line.Bin : 0
+                    },
+                    start:
+                    {
+                        qty:line.Added ? line.Quantity : line.Pending,
+                        free:0,
+                        mrp:0,
+                        margin:null,
+                        dp:0
+                    }
+                })
+            );
+
+        // Who holds which bin (free shelves / bins of the boxes)
+        this.loadBinMap();
+
+        this.shelfOpen =
+            true;
+
+        this.refreshView();
+    }
+
+    closeShelf():
+        void
+    {
+        this.shelfOpen =
+            false;
+
+        this.refreshView();
+    }
+
+    onShelfAdd
+    (
+        picks:
+            ShelfPick[]
+    ):
+        void
+    {
+        let added =
+            0;
+
+        for (const pick of picks ?? [])
+        {
+            const line =
+                this.lines.find(x => this.shelfKey(x) === pick.code);
+
+            const quantity =
+                Number(pick.figures?.qty) || 0;
+
+            if
+            (
+                !line || !(quantity > 0)
+            )
+            {
+                continue;
+            }
+
+            line.Added = true;
+            line.Quantity = Math.min(quantity, line.Pending);
+
+            // The place chosen on the shelf; a product with no default
+            // place in this warehouse keeps it as its default
+            if
+            (
+                pick.place && this.page.hasShelves
+            )
+            {
+                line.RackId = pick.place.rackId || null;
+                line.Shelf = line.RackId ? pick.place.shelf : 0;
+                line.Bin = line.RackId ? pick.place.bin : 0;
+                line.SaveDefault =
+                    !!line.RackId && !line.Shelves.some(x => x.WarehouseId === this.warehouseId);
+            }
+
+            this.fitUnits(line);
+
+            added++;
+        }
+
+        this.shelfOpen =
+            false;
+
+        this.resetPick();
+
+        this.buildLists();
+
+        if
+        (
+            added > 0 && this.page.hasShelves && this.defaults?.ShelfRequired
+        )
+        {
+            const missing =
+                this.addedLines.find(x => !x.RackId);
+
+            if
+            (
+                missing
+            )
+            {
+                this.toast.warning('Rack Needed', `${missing.ProductName} has no default place here : double-click it to choose the rack, shelf and bin.`);
+            }
+        }
+
+        this.refreshView();
     }
 
     // Racks of the warehouse; badge = free bins for the picked

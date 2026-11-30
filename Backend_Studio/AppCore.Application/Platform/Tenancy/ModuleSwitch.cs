@@ -68,6 +68,11 @@ public static class ModuleSwitch
 {
     private static readonly AsyncLocal<HashSet<string>?> Current = new();
 
+    // (2026-11-28, packages) modules set BASIC in the Console : only
+    // their basic pages (BasicPages below) are there; the rest of
+    // the module is not part of the package
+    private static readonly AsyncLocal<HashSet<string>?> CurrentBasic = new();
+
     // (2026-11-27) modules set READ-ONLY in the Console : their old
     // documents are seen and printed, nothing new is saved (the
     // module gate refuses the saves; a job skips them)
@@ -78,6 +83,8 @@ public static class ModuleSwitch
     public static void Set(HashSet<string>? offModules)
     {
         CurrentReadOnly.Value = null;
+
+        CurrentBasic.Value = null;
 
         Current.Value =
             offModules is { Count: > 0 }
@@ -96,6 +103,37 @@ public static class ModuleSwitch
                 ? new HashSet<string>(readOnlyModules, StringComparer.OrdinalIgnoreCase)
                 : null;
     }
+
+    // the off, the read-only and the basic modules of the company
+    // now being served (2026-11-28)
+    public static void Set(HashSet<string>? offModules, HashSet<string>? readOnlyModules, HashSet<string>? basicModules)
+    {
+        Set(offModules, readOnlyModules);
+
+        CurrentBasic.Value =
+            basicModules is { Count: > 0 }
+                ? new HashSet<string>(basicModules, StringComparer.OrdinalIgnoreCase)
+                : null;
+    }
+
+    // (2026-11-28) basic : only the module's basic pages are there
+    // (VAT : Sales / Purchase VAT; HR : Department, Designation,
+    // Employee Profiles; EMI : Credit Card EMI). A module that may
+    // never be off (VAT, HR) and is off counts as basic.
+    public static bool IsBasic(string routeKey) =>
+        (CurrentBasic.Value is { } basic && basic.Contains(routeKey))
+        || (NeverOff.Contains(routeKey) && IsOff(routeKey));
+
+    // the whole module is there (on or read-only, not basic)
+    public static bool IsFull(string routeKey) => !IsOff(routeKey) && !IsBasic(routeKey);
+
+    // the whole module is there and new work may be done in all of it
+    public static bool IsFullWorking(string routeKey) => IsFull(routeKey) && !IsReadOnly(routeKey);
+
+    public static List<string> BasicModules =>
+        CurrentBasic.Value is { } basic
+            ? basic.OrderBy(x => x).ToList()
+            : new List<string>();
 
     // read-only : the module is not off, but nothing new is saved
     // in it (a job leaves it alone; a page shows, does not offer new)
@@ -144,33 +182,65 @@ public static class ModuleSwitch
             ["used-bikes-on-hand"] = ModuleKeys.ResaleExchange
         };
 
-    // (2026-11-27) The pages of a switchable module that stay ON
-    // while the module is off : module route key -> page route keys.
-    // The sidebar then shows the module with these pages only, the
-    // permissions keep them, and the module gate lets their
-    // addresses save (ModuleGate.OwnersOf).
+    // (2026-11-27; 2026-11-28 packages) The BASIC pages of a module :
+    // module route key -> page route keys (NavigationSubmenus.RouteKey).
+    // A module set Basic (or VAT / HR switched off) shows these pages
+    // only; the permissions keep them; the module gate lets them
+    // save. A module set Read-only keeps them working (the rest is
+    // view and print only).
     //
     //   Human Resource Management > Human Resource Setup :
     //   Department, Designation, Employee Profiles - used by the
     //   whole ERP (technicians, custodians, users)
-    private static readonly Dictionary<string, string[]> KeptPages =
+    //   VAT Management > VAT Setup : Sales VAT, Purchase VAT - the
+    //   rates every invoice and purchase uses
+    //   EMI Management : Credit Card EMI - EMI Reimbursement Schemes,
+    //   EMI Claims (Claim Sheets, Claim Collections), the Credit
+    //   Card EMI menu
+    private static readonly Dictionary<string, string[]> BasicPages =
         new(StringComparer.OrdinalIgnoreCase)
         {
-            [ModuleKeys.HumanResource] = ["department", "designation", "employees"]
+            [ModuleKeys.HumanResource] = ["department", "designation", "employees"],
+
+            [ModuleKeys.Vat] = ["sales-vat", "purchase-vat"],
+
+            [ModuleKeys.Emi] =
+            [
+                "emi-reimbursement-schemes", "emi-claim-sheets", "emi-claim-collections",
+                "credit-card-emi-sales", "credit-card-emi-settlements"
+            ]
         };
 
-    // the page route keys (lower case) of an off module that stay
-    // on; empty = the whole module is off
+    // The modules that are never off (the rest of the ERP needs
+    // their basic pages) : Off is read as Basic
+    private static readonly HashSet<string> NeverOff =
+        new(StringComparer.OrdinalIgnoreCase)
+        {
+            ModuleKeys.HumanResource,
+            ModuleKeys.Vat
+        };
+
+    public static bool HasBasic(string routeKey) =>
+        BasicPages.ContainsKey(routeKey ?? string.Empty);
+
+    // the basic page route keys (lower case) of a module; empty =
+    // the module has no basic part
     public static List<string> KeptPagesOf(string moduleRouteKey) =>
-        KeptPages.TryGetValue(moduleRouteKey ?? string.Empty, out string[]? pages)
+        BasicPages.TryGetValue(moduleRouteKey ?? string.Empty, out string[]? pages)
             ? pages.Select(x => x.ToLowerInvariant()).ToList()
             : new List<string>();
 
-    // the off modules (lower case) that still show some pages
-    public static List<string> PartlyOn(IEnumerable<string> offModules) =>
+    public static List<string> BasicPagesOf(string moduleRouteKey) => KeptPagesOf(moduleRouteKey);
+
+    // the modules (lower case) shown with their basic pages only :
+    // the basic ones, and VAT / HR when off
+    public static List<string> PartlyOn(IEnumerable<string> offModules, IEnumerable<string>? basicModules = null) =>
         offModules
-            .Where(x => KeptPages.ContainsKey(x))
+            .Where(x => NeverOff.Contains(x))
+            .Concat(basicModules ?? Enumerable.Empty<string>())
+            .Where(x => BasicPages.ContainsKey(x))
             .Select(x => x.ToLowerInvariant())
+            .Distinct()
             .ToList();
 
     // the page route keys (lower case) hidden for these off modules

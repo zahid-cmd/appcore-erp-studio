@@ -6,9 +6,9 @@
 
     <app-page-header
 
-        title="Bike Accessory Schemes"
+        [title]="pageTitle"
 
-        subtitle="Accessories given with motor bikes"
+        [subtitle]="pageSubtitle"
 
         icon="fas fa-gift">
 
@@ -18,7 +18,7 @@
 
                 [(value)]="searchText"
 
-                placeholder="Search schemes, models, accessories..."
+                [placeholder]="searchHint"
 
                 (valueChange)="onSearch($event)">
 
@@ -36,6 +36,10 @@
                 command1Icon="fas fa-plus"
 
                 (command1Click)="add()"
+
+                [command1Visible]="!itemsMode"
+
+                [command3Visible]="!itemsMode"
 
                 command2Text="Refresh"
 
@@ -84,21 +88,55 @@
              FILTER : Brand
         ================================================== -->
 
-        <app-search-dropdown
+        <!-- Schemes : Product List button, then the type and
+             brand dropdowns. Product List : Back to Schemes. -->
 
-            pageToolbarRight
+        <div pageToolbarRight class="bas-tools">
 
-            placeholder="All Brands"
+            @if (!itemsMode)
+            {
+                <button type="button" class="bas-btn" (click)="openProductList()">
+                    <i class="fas fa-list-ul"></i>
+                    <span>Product List</span>
+                </button>
 
-            [items]="brandFilterItems"
+                <app-search-dropdown
 
-            minWidth="220px"
+                    placeholder="All Types"
 
-            [value]="selectedBrandId"
+                    [items]="kindFilterItems"
 
-            (valueChange)="onBrandFilterChange($event)">
+                    minWidth="170px"
 
-        </app-search-dropdown>
+                    [value]="selectedKind"
+
+                    (valueChange)="onKindFilterChange($event)">
+
+                </app-search-dropdown>
+
+                <app-search-dropdown
+
+                    placeholder="All Brands"
+
+                    [items]="brandFilterItems"
+
+                    minWidth="220px"
+
+                    [value]="selectedBrandId"
+
+                    (valueChange)="onBrandFilterChange($event)">
+
+                </app-search-dropdown>
+            }
+            @else
+            {
+                <button type="button" class="bas-btn" (click)="backToSchemes()">
+                    <i class="fas fa-arrow-left"></i>
+                    <span>Back to Schemes</span>
+                </button>
+            }
+
+        </div>
 
     </app-page-toolbar>
 
@@ -121,7 +159,7 @@
 
             <app-list-table
 
-                [columns]="columns"
+                [columns]="tableColumns"
 
                 [rows]="rows"
 
@@ -173,24 +211,12 @@
 
     @if (summaryItems.length > 0)
     {
-        <div class="bmd-summary">
-
-            @for (item of summaryItems; track item.label)
-            {
-                <span class="bmd-summary-item">
-                    <span class="bmd-summary-label">{{ item.label }}</span>
-                    <b
-                        class="bmd-summary-value"
-                        [class.bmd-ok]="item.tone === 'ok'"
-                        [class.bmd-bad]="item.tone === 'bad'">{{ item.value }}</b>
-                </span>
-            }
-
-            <span class="bmd-summary-note">
-                Matching the search
-            </span>
-
-        </div>
+        <app-summary-line
+            [items]="summaryItems"
+            [noun]="summaryNoun"
+            art="helmet"
+            [note]="summaryNote">
+        </app-summary-line>
     }
 
 

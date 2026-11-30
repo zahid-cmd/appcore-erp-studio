@@ -136,6 +136,9 @@ export class MembershipPoliciesService
             CardRank:
                 num('CardRank'),
 
+            CardDesign:
+                text('CardDesign'),
+
             CardIsActive:
                 Boolean(this.pick(item, 'CardIsActive') ?? true),
 
@@ -157,6 +160,21 @@ export class MembershipPoliciesService
             ServiceChargeDiscountPercent:
                 num('ServiceChargeDiscountPercent'),
 
+            OutsideEnrollmentFee:
+                num('OutsideEnrollmentFee'),
+
+            OutsideRenewalFee:
+                num('OutsideRenewalFee'),
+
+            OutsideSparePartsDiscountPercent:
+                num('OutsideSparePartsDiscountPercent'),
+
+            OutsideAccessoriesDiscountPercent:
+                num('OutsideAccessoriesDiscountPercent'),
+
+            OutsideServiceChargeDiscountPercent:
+                num('OutsideServiceChargeDiscountPercent'),
+
             FreeServiceCount:
                 num('FreeServiceCount'),
 
@@ -169,8 +187,8 @@ export class MembershipPoliciesService
             MissedServiceGraceDays:
                 num('MissedServiceGraceDays'),
 
-            MaxMissedServices:
-                num('MaxMissedServices'),
+            EarlyAllowanceDays:
+                num('EarlyAllowanceDays'),
 
             Remarks:
                 text('Remarks'),
@@ -208,6 +226,9 @@ export class MembershipPoliciesService
 
             CardRank:
                 Number(this.pick(item, 'CardRank') ?? 0),
+
+            CardDesign:
+                String(this.pick(item, 'CardDesign') ?? ''),
 
             IsActive:
                 Boolean(this.pick(item, 'IsActive') ?? true)

@@ -26,6 +26,10 @@ public interface IMembershipStatusRepository
 
     Task<MembershipStatusDefaultsDto> GetDefaultsAsync();
 
+    // The latest posted service invoice of a chassis (2026-11-30)
+    Task<MembershipStatusLastServiceDto> GetLastServiceAsync(
+        string chassisNo);
+
 
     //===========================================================
     // Write
@@ -44,28 +48,6 @@ public interface IMembershipStatusRepository
         long userId);
 
     Task<bool> RestoreAsync(
-        long userId);
-
-
-    //===========================================================
-    // Free Service Windows (manual until job cards exist)
-    //===========================================================
-
-    Task UseWindowAsync(
-        long membershipId,
-        long windowId,
-        UseMembershipServiceDto dto,
-        long userId);
-
-    Task UndoUseWindowAsync(
-        long membershipId,
-        long windowId,
-        long userId);
-
-    Task ApproveWindowAsync(
-        long membershipId,
-        long windowId,
-        ApproveMembershipServiceDto dto,
         long userId);
 
 

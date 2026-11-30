@@ -40,7 +40,7 @@ Routes =
 
         data:
         {
-            breadcrumb:'Sales Quotations - MB'
+            breadcrumb:'Sales Quotations - Motor Bikes'
         },
 
         loadComponent:() =>
@@ -63,7 +63,7 @@ Routes =
 
         data:
         {
-            breadcrumb:'Add Sales Quotations - MB'
+            breadcrumb:'Add Sales Quotations - Motor Bikes'
         },
 
         loadComponent:() =>
@@ -86,7 +86,7 @@ Routes =
 
         data:
         {
-            breadcrumb:'Edit Sales Quotations - MB'
+            breadcrumb:'Edit Sales Quotations - Motor Bikes'
         },
 
         loadComponent:() =>
@@ -109,7 +109,7 @@ Routes =
 
         data:
         {
-            breadcrumb:'View Sales Quotations - MB'
+            breadcrumb:'View Sales Quotations - Motor Bikes'
         },
 
         loadComponent:() =>

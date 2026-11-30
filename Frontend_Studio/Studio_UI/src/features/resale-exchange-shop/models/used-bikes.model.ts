@@ -67,6 +67,10 @@ export interface UsedBikesPage
     Bikes:UsedBikeRow[];
 
     Accounts:UsedBikeAccount[];
+
+    // Core business rule : not empty = the working branch does not
+    // run Resale & Exchange (no bikes are listed)
+    BlockMessage:string;
 }
 
 // One make-ready cost of a bike
@@ -194,8 +198,13 @@ export interface UsedBikeSaleRow
 
     TransferDate:string;
 
-    // Draft / Posted
+    // Draft / Posted / Cancelled
     Status:string;
+
+    // Cancelled : why, and when (yyyy-MM-dd)
+    CancelReason:string;
+
+    CancelledDate:string;
 }
 
 export interface UsedBikeSaleBike
@@ -213,6 +222,14 @@ export interface UsedBikeSaleBike
     TotalCost:number;
 
     ResalePrice:number;
+
+    // Shown at the right of the bike in the list of Sales - Used
+    // Bikes : "Tk 50,000", or "No price" (such a bike cannot be
+    // picked - owner 2026-11-30)
+    PriceText?:string;
+
+    // 'good' (has a price, green) / 'bad' (no price, red)
+    PriceTone?:string;
 }
 
 

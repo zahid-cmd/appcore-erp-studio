@@ -119,6 +119,12 @@ from '../../../../../shared/components/utilities/progress-dialog/progress-runner
 
 import
 {
+    FormModalComponent
+}
+from '../../../../../shared/components/utilities/form-modal/form-modal';
+
+import
+{
     ConfirmDialogComponent
 }
 from '../../../../../shared/components/utilities/confirm-dialog/confirm-dialog';
@@ -240,6 +246,7 @@ const sentence =
         CommandCenterComponent,
         OrbitLoaderComponent,
         ConfirmDialogComponent,
+        FormModalComponent,
         ProgressDialogComponent,
         ToastComponent,
         TextboxComponent,
@@ -404,7 +411,9 @@ export class UsedBikePurchaseForm
     {
         return this.purchase?.Status === 'Posted'
             ? 'pof-status pof-status-posted'
-            : 'pof-status pof-status-draft';
+            : this.purchase?.Status === 'Cancelled'
+                ? 'pof-status pof-status-cancelled'
+                : 'pof-status pof-status-draft';
     }
 
     // Brand + Model + Color
@@ -745,7 +754,12 @@ export class UsedBikePurchaseForm
         const phone =
             String(this.route.snapshot.queryParamMap.get('customerPhone') ?? '').trim();
 
-        if (!phone)
+        // Opened from the Exchange box of a Sales Invoice - MB
+        // ("Buy the old bike", 2026-11-29) : ?customerId=
+        const id =
+            Number(this.route.snapshot.queryParamMap.get('customerId') ?? 0) || 0;
+
+        if (!phone && !id)
         {
             return;
         }
@@ -754,12 +768,14 @@ export class UsedBikePurchaseForm
             [],
             {
                 relativeTo:this.route,
-                queryParams:{ customerPhone:null },
+                queryParams:{ customerPhone:null, customerId:null },
                 queryParamsHandling:'merge',
                 replaceUrl:true
             });
 
-        const found = this.sellers.find(x => x.Phone === phone);
+        const found =
+            (id ? this.sellers.find(x => x.CustomerId === id) : undefined)
+            ?? (phone ? this.sellers.find(x => x.Phone === phone) : undefined);
 
         if (found)
         {
@@ -1192,6 +1208,73 @@ export class UsedBikePurchaseForm
             'Close',
             'primary' as any
         );
+    }
+
+    //===========================================================
+    // View : Cancel of a posted purchase (owner 2026-11-28). The
+    // reason is asked on a pop-up; the server refuses when a bike
+    // is sold, has make-ready cost, or the purchase is used as
+    // exchange value.
+    //===========================================================
+
+    cancelOpen = false;
+
+    cancelReason = '';
+
+    openCancel(): void
+    {
+        if (!this.purchase || this.purchase.Status !== 'Posted' || this.progress.busy)
+        {
+            return;
+        }
+
+        this.cancelReason = '';
+        this.cancelOpen = true;
+        this.cdr.detectChanges();
+    }
+
+    closeCancel(): void
+    {
+        this.cancelOpen = false;
+        this.cdr.detectChanges();
+    }
+
+    onCancelReason(value: unknown): void
+    {
+        this.cancelReason = sentence(String(value ?? ''));
+    }
+
+    confirmCancel(): void
+    {
+        const row = this.purchase;
+
+        const reason = oneLine(this.cancelReason);
+
+        if (!row || row.Status !== 'Posted' || !reason || this.progress.busy)
+        {
+            return;
+        }
+
+        this.cancelOpen = false;
+        this.cdr.detectChanges();
+
+        setTimeout(
+            () =>
+                this.progress
+                    .run<any>(
+                        'Cancelling Purchase',
+                        `Please wait while ${row.PurchaseNo} is cancelled...`,
+                        'Purchase cancelled.',
+                        this.service.cancel(row.UsedBikePurchaseId, reason) as any)
+                    .subscribe
+                    ({
+                        next:
+                            () => this.goToList(`${row.PurchaseNo} : purchase cancelled. ${row.BikeCount === 1 ? 'The bike is' : 'The bikes are'} out of the Used Bikes stock.`),
+
+                        error:
+                            error =>
+                                this.toast.error('Cancel Purchase Failed', this.errorText(error, 'The purchase could not be cancelled.'))
+                    }));
     }
 
     // View : the Purchase Invoice of a posted purchase (Print

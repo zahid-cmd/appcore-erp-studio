@@ -224,6 +224,30 @@
 
                             </app-textbox>
 
+                            <!-- Owner 2026-11-28 : the offer's own ledger is
+                                 created on save in this name -->
+                            <app-textbox
+
+                                class="po-span-all"
+
+                                label="Ledger Name (auto)"
+
+                                placeholder="Follows the offer name"
+
+                                [value]="ledgerNameDisplay"
+
+                                [readonly]="true">
+
+                            </app-textbox>
+
+                            <div class="po-span-all po-ledger-note">
+
+                                <i class="fas fa-circle-exclamation"></i>
+
+                                <span>A ledger is created in this name when the offer is saved. Type the Offer Name carefully.</span>
+
+                            </div>
+
                             <app-dropdown
 
                                 label="Offer Type"
@@ -509,7 +533,7 @@
                                                     </app-search-dropdown>
                                                 </td>
                                                 <td>
-                                                    <input
+                                                    <input data-taka
                                                         type="text"
                                                         inputmode="decimal"
                                                         class="po-input po-input-num"
@@ -844,6 +868,8 @@
                                     inputMode="decimal"
 
                                     [value]="pickDiscountText"
+
+                                    [taka]="pickDiscountType !== 'Percent'"
 
                                     (valueChange)="onPickDiscountText($event)"
 

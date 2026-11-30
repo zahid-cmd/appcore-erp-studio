@@ -126,6 +126,10 @@ public class ShellController : ControllerBase
         row.ReadOnlyModules =
             AppCore.Application.Platform.Tenancy.ModuleSwitch.ReadOnlyModules;
 
+        // (2026-11-28) set Basic in the Console (badge in the sidebar)
+        row.BasicModules =
+            AppCore.Application.Platform.Tenancy.ModuleSwitch.BasicModules;
+
         return Ok(row);
     }
-}
+}

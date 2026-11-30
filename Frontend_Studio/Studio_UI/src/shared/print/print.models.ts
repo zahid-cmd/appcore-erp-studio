@@ -219,6 +219,10 @@ export interface PrintDocumentDef<T = any>
     // "All Documents"; chosen from the document list
     separate?: boolean;
 
+    // Chosen from the document list only (a Corporate invoice's per
+    // bike papers) : left out of "All Documents", no button of its own
+    listOnly?: boolean;
+
     // On / off choices of this document (print page buttons)
     toggles?: PrintToggleDef[];
 

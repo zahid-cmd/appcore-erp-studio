@@ -185,9 +185,18 @@ from '../../../services/membership-cards.service';
 
 import
 {
-    WorkspaceArtComponent
+    MembershipCardDesignUse
 }
-from '../../../../../../shared/components/layout/workspace-art/workspace-art';
+from '../../../models/membership-cards.model';
+
+import
+{
+    MEMBERSHIP_CARD_DESIGNS,
+    MembershipCardFaceComponent,
+    membershipCardDesignOf,
+    membershipCardCode
+}
+from '../../../../../../shared/components/membership/membership-card-face/membership-card-face';
 
 import
 {
@@ -240,7 +249,7 @@ from '../../../../../../shared/components/controls/note-pad/note-pad';
         ToggleSwitchComponent,
         StepNavComponent,
         StepTabsComponent,
-        WorkspaceArtComponent,
+        MembershipCardFaceComponent,
 
         //=======================================================
         // Form Controls
@@ -398,7 +407,7 @@ implements OnInit, OnDestroy
     readonly formSteps =
     [
         { id:'general', label:'Card Information' },
-        { id:'step2', label:'Expense Ledgers' }
+        { id:'step2', label:'Discount Ledger' }
     ];
 
     get tabs():
@@ -573,6 +582,8 @@ implements OnInit, OnDestroy
             CardCode:'',
             CardName:'',
             CardRank:0,
+            CardDesign:'Gold',
+            IsComplimentary:false,
             FeeLedgerCode:'',
             FeeLedgerName:'',
             DiscountLedgerCode:'',
@@ -758,13 +769,13 @@ implements OnInit, OnDestroy
                     this.serviceExpenseSubGroupName =
                         response.ServiceExpenseAccount.SubGroupName;
 
+                    // The card stands on its own (2026-11-29) : only its
+                    // fee and discount ledgers must be ready; the
+                    // services come later on Membership Services
                     this.setupMessage =
                         [
                             response.FeeAccount.Message,
-                            response.DiscountAccount.Message,
-                            response.ServiceIncomeAccount.Message,
-                            response.ServiceExpenseAccount.Message,
-                            response.ServiceMessage
+                            response.DiscountAccount.Message
                         ]
                         .find(
                             message =>
@@ -858,8 +869,8 @@ implements OnInit, OnDestroy
         const defaults =
             this.defaults;
 
-        this.entity.CardCode =
-            defaults?.NextCardCode ?? '';
+        // The first design with no card of this type, then its code
+        this.pickFreeDesign();
 
         if
         (
@@ -1004,6 +1015,139 @@ implements OnInit, OnDestroy
 
 
     //===========================================================
+    // Card Design : the look of the card (2026-11-29)
+    //===========================================================
+
+    readonly cardDesigns =
+        MEMBERSHIP_CARD_DESIGNS;
+
+    // One look, one live card (owner 2026-11-30) : the other card
+    // using this look, null when it is free for this card
+    usedBy
+    (
+        code:
+            string
+    ):
+        MembershipCardDesignUse | null
+    {
+        // a design is taken per type : one Complimentary, one Paid
+        return (this.defaults?.UsedDesigns ?? [])
+            .find(
+                x =>
+                    x.CardDesign === code
+                    &&
+                    !!x.IsComplimentary === !!this.entity.IsComplimentary
+                    &&
+                    x.MembershipCardId !== this.entityId
+            )
+            ??
+            null;
+    }
+
+
+    // Add : keep the design free for the type, and the code in step
+    private pickFreeDesign():
+        void
+    {
+        if
+        (
+            !this.isAddMode
+        )
+        {
+            return;
+        }
+
+        if
+        (
+            !this.entity.CardDesign
+            ||
+            !!this.usedBy(this.entity.CardDesign)
+        )
+        {
+            this.entity.CardDesign =
+                this.cardDesigns.find(
+                    d =>
+                        !this.usedBy(d.Code)
+                )?.Code
+                ??
+                '';
+        }
+
+        this.entity.CardCode =
+            this.entity.CardDesign
+                ? membershipCardCode(this.entity.CardDesign, this.entity.IsComplimentary)
+                : '';
+    }
+
+
+    // Add : Paid / Complimentary changes which designs are free
+    onTypeChange():
+        void
+    {
+        this.pickFreeDesign();
+
+        this.onValueChange();
+
+        this.cdr.detectChanges();
+    }
+
+    designTitle
+    (
+        code:
+            string
+    ):
+        string
+    {
+        const user =
+            this.usedBy(code);
+
+        return user
+            ? `Used by ${user.CardName} (${user.CardCode})`
+            : code;
+    }
+
+    get allDesignsUsed():
+        boolean
+    {
+        return this.cardDesigns.every(
+            d =>
+                !!this.usedBy(d.Code)
+        );
+    }
+
+    onDesignChange
+    (
+        code:
+            string
+    ):
+        void
+    {
+        // design and type make the code : chosen on Add only
+        if
+        (
+            !this.isAddMode
+            ||
+            this.isSaving
+            ||
+            !!this.usedBy(code)
+        )
+        {
+            return;
+        }
+
+        this.entity.CardDesign =
+            code;
+
+        this.entity.CardCode =
+            membershipCardCode(code, this.entity.IsComplimentary);
+
+        this.onValueChange();
+
+        this.cdr.detectChanges();
+    }
+
+
+    //===========================================================
     // Card Rank : digits only (1 - 999)
     //===========================================================
 
@@ -1079,6 +1223,10 @@ implements OnInit, OnDestroy
                     {
                         ...response
                     };
+
+                    // A card saved before the looks : Gold
+                    this.entity.CardDesign =
+                        membershipCardDesignOf(response.CardDesign).Code;
 
                     this.cardRankText =
                         response.CardRank > 0
@@ -1263,10 +1411,19 @@ implements OnInit, OnDestroy
             CardRank:
                 Number(this.entity.CardRank),
 
+            // '' : all six looks are used (the server says so)
+            CardDesign:
+                this.entity.CardDesign
+                    ? membershipCardDesignOf(this.entity.CardDesign).Code
+                    : '',
+
             Remarks:
                 this.entity.Remarks?.trim()
                 ??
                 '',
+
+            IsComplimentary:
+                !!this.entity.IsComplimentary,
 
             IsActive:
                 this.entity.IsActive

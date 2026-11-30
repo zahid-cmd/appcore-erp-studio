@@ -87,6 +87,15 @@ public class MembershipCardsConfiguration
         builder.Property(x => x.CardRank)
                .IsRequired();
 
+        builder.Property(x => x.CardDesign)
+               .IsRequired()
+               .HasMaxLength(20)
+               .HasDefaultValue("Gold");
+
+        builder.Property(x => x.IsComplimentary)
+               .IsRequired()
+               .HasDefaultValue(false);
+
         builder.HasIndex(x => x.CardRank)
                .IsUnique()
                .HasFilter("\"IsDeleted\" = false")

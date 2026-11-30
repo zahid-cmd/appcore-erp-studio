@@ -30,7 +30,7 @@ Routes =
 
         data:
         {
-            breadcrumb:'Sales Returns - SP'
+            breadcrumb:'Sales Returns - Spare Parts'
         },
 
         loadComponent:() =>
@@ -48,7 +48,7 @@ Routes =
 
         data:
         {
-            breadcrumb:'Add Sales Returns - SP'
+            breadcrumb:'Add Sales Returns - Spare Parts'
         },
 
         loadComponent:() =>
@@ -66,7 +66,7 @@ Routes =
 
         data:
         {
-            breadcrumb:'Edit Sales Returns - SP'
+            breadcrumb:'Edit Sales Returns - Spare Parts'
         },
 
         loadComponent:() =>
@@ -84,7 +84,7 @@ Routes =
 
         data:
         {
-            breadcrumb:'View Sales Returns - SP'
+            breadcrumb:'View Sales Returns - Spare Parts'
         },
 
         loadComponent:() =>

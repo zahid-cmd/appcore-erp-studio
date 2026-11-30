@@ -91,6 +91,7 @@ public class UsedBikeSalesConfiguration
         builder.Property(x => x.TransferStatus).IsRequired().HasMaxLength(10);
         builder.Property(x => x.TransferDate).HasColumnType("date");
         builder.Property(x => x.Status).IsRequired().HasMaxLength(15);
+        builder.Property(x => x.CancelReason).IsRequired().HasMaxLength(300);
         builder.Property(x => x.IsDeleted).IsRequired();
     }
 }

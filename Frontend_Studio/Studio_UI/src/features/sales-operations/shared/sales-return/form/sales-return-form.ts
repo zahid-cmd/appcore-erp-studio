@@ -466,6 +466,22 @@ export class SalesReturnForm
         return this.page.pageType === 'MB';
     }
 
+    // A posted return shows the invoice as it was before the return
+    get beforeReturn(): boolean
+    {
+        return this.isView && this.saved?.Status === 'Posted';
+    }
+
+    get agreementStatusText(): string
+    {
+        const status =
+            this.invoice?.AgreementStatus ?? '';
+
+        return this.beforeReturn && status === 'Active'
+            ? 'Active before this return'
+            : status;
+    }
+
     get isView(): boolean
     {
         return this.mode === 'view';
@@ -822,6 +838,15 @@ export class SalesReturnForm
 
                         this.invoice = invoice;
 
+                        // Owner 2026-11-29 : a new return starts on Regular
+                        // Stock whenever it is open (inside the Return
+                        // Window, the bike not registered ...); only a
+                        // locked one starts on Used Bikes Stock
+                        if (!editing)
+                        {
+                            this.toRegularStock = this.isMb && !this.regularLock;
+                        }
+
                         this.entries =
                             invoice.Lines.map
                             (
@@ -1041,8 +1066,11 @@ export class SalesReturnForm
 
     get returnValueText(): string
     {
+        // Owner 2026-11-29 : shown without typing - the return's own
+        // amount (the sale price of the goods ticked), less the
+        // deduction as soon as one is typed
         return this.valueTyped
-            ?? (this.deduction > 0 ? String(Math.round((this.totalCredit - this.deduction) * 100) / 100) : '');
+            ?? (this.totalCredit > 0 ? (Math.round((this.totalCredit - this.deduction) * 100) / 100).toFixed(2) : '');
     }
 
     private get returnValue(): number | null

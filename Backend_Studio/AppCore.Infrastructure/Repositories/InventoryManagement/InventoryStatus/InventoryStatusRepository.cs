@@ -724,7 +724,8 @@ public class InventoryStatusRepository
                             InTransit = inTransit,
                             OnHand = onHand,
                             Value = canViewCost ? Money((inTransit + onHand) * costs.GetValueOrDefault(batch.StockBatchId, batch.UnitCost)) : 0m,
-                            AgeDays = Math.Max(0, today.DayNumber - batch.SourceDate.DayNumber)
+                            AgeDays = Math.Max(0, today.DayNumber - batch.SourceDate.DayNumber),
+                            NotPriced = batch.ProductType != PageMotorBikes && onHand > 0m && !(batch.Mrp > 0m)
                         };
                     }
                 )

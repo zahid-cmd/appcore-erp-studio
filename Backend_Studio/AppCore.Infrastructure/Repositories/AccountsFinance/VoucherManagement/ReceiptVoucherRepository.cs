@@ -129,6 +129,21 @@ public class ReceiptVoucherRepository : IReceiptVoucherRepository
     private string EmiChargesLedger =>
         PostingLedgerCodes.Get(_context, PostingPurposes.EmiCharges);
 
+    // MFS / POS charge accrual (owner 2026-11-29, matching rule) :
+    // on the receipt day the expected charge is booked as an
+    // expense against a payable; the settlement clears it with the
+    // real fee. '' payable ledger in Posting Setup = no accrual
+    // (the settlement books the fee as before).
+    private string ChargeExpenseLedgerOf(string mode) =>
+        mode == "MFS"
+            ? PostingLedgerCodes.Get(_context, PostingPurposes.MfsCharges)
+            : PostingLedgerCodes.Get(_context, PostingPurposes.PosCharges);
+
+    private string ChargePayableLedgerOf(string mode) =>
+        mode == "MFS"
+            ? PostingLedgerCodes.TryGet(_context, PostingPurposes.MfsChargesPayable)
+            : PostingLedgerCodes.TryGet(_context, PostingPurposes.PosChargesPayable);
+
     // Credit side ledger types
     private static readonly string[] CreditLedgerTypes =
     {
@@ -792,12 +807,13 @@ public class ReceiptVoucherRepository : IReceiptVoucherRepository
             : text.Substring(0, maxLength);
     }
 
+    // Typed amounts : whole taka, no paisa (owner 2026-11-28)
     private static bool IsMoney
     (
         decimal value
     )
     {
-        return decimal.Round(value, 2) == value;
+        return decimal.Truncate(value) == value;
     }
 
 
@@ -1111,7 +1127,7 @@ public class ReceiptVoucherRepository : IReceiptVoucherRepository
             if (!(credit.Amount > 0) || !IsMoney(credit.Amount))
             {
                 throw new InvalidOperationException(
-                    $"Credit {lineNo} : amount must be more than 0 with at most 2 decimals.");
+                    $"Credit {lineNo} : amount must be more than 0 in whole taka (no paisa).");
             }
 
             input.Lines.Add(
@@ -1204,7 +1220,7 @@ public class ReceiptVoucherRepository : IReceiptVoucherRepository
             if (!(debit.Amount > 0) || !IsMoney(debit.Amount))
             {
                 throw new InvalidOperationException(
-                    $"Debit {debitNo} : amount must be more than 0 with at most 2 decimals.");
+                    $"Debit {debitNo} : amount must be more than 0 in whole taka (no paisa).");
             }
 
             ReceiptVoucherPayments row =
@@ -1530,12 +1546,12 @@ public class ReceiptVoucherRepository : IReceiptVoucherRepository
         }
 
         // Charge amount and % must agree (the page keeps them in
-        // step; % is rounded to 2 decimals, so allow that much)
+        // step; the amount is whole taka, so allow half a taka)
         decimal expected =
             row.Amount * percent / 100m;
 
         decimal tolerance =
-            0.01m + row.Amount * 0.00005m;
+            0.5m + row.Amount * 0.00005m;
 
         if (Math.Abs(amount - expected) > tolerance)
         {
@@ -2453,11 +2469,17 @@ public class ReceiptVoucherRepository : IReceiptVoucherRepository
         // Debits : money accounts
         //=======================================================
 
-        // The charge the customer pays on top is a line of its own
-        // (2026-11-23), after the money lines : the journal reads
-        // like the Receipt Voucher's print (amount, then "Charge")
-        List<VoucherPostingLine> chargeDebits =
+        // Journal groups in the owner's format (2026-11-29) :
+        //   group 1   : the money received : the credited rows
+        //               (many debits : one credit, or one : many)
+        //   group 2.. : each charge the customer pays on top, its
+        //               own pair : Dr the money account / Cr its
+        //               recovery ledger (one : one)
+        // Totals of every ledger are the same as before.
+        List<VoucherPostingLine> chargePairs =
             new();
+
+        int chargeGroup = 1;
 
         foreach (ReceiptVoucherPayments payment in received)
         {
@@ -2466,14 +2488,43 @@ public class ReceiptVoucherRepository : IReceiptVoucherRepository
 
             if (customerCharge > 0)
             {
-                chargeDebits.Add(
+                chargeGroup++;
+
+                string recovery =
+                    payment.Mode switch
+                    {
+                        "MFS" => MfsRecoveryLedger,
+                        "POS" => PosRecoveryLedger,
+                        // EMI (2026-11-23) : the customer's part goes
+                        // against EMI Charges itself, so that ledger
+                        // shows the company's net cost (bank's
+                        // deduction - supplier claim - customer's
+                        // part), not to EMI Charges Recovery
+                        "EMI" => EmiChargesLedger,
+                        _ => throw new InvalidOperationException(
+                            $"No charge recovery ledger for {payment.Mode}.")
+                    };
+
+                chargePairs.Add(
                     new VoucherPostingLine
                     {
-                        GroupNo = 1,
+                        GroupNo = chargeGroup,
                         LedgerCode = payment.LedgerCode,
                         Debit = customerCharge,
                         Credit = 0,
                         Narration = $"{payment.Mode} charges paid by the customer ({entity.PartyName})"
+                    });
+
+                chargePairs.Add(
+                    new VoucherPostingLine
+                    {
+                        GroupNo = chargeGroup,
+                        LedgerCode = recovery,
+                        Debit = 0,
+                        Credit = customerCharge,
+                        Narration = payment.Mode == "EMI"
+                            ? $"EMI charges paid by the customer ({entity.PartyName})"
+                            : $"{payment.Mode} charges recovered from {entity.PartyName}"
                     });
             }
 
@@ -2494,8 +2545,6 @@ public class ReceiptVoucherRepository : IReceiptVoucherRepository
                         : payment.ShortNotes
                 });
         }
-
-        result.AddRange(chargeDebits);
 
         //=======================================================
         // Credits : the credit rows, up to what was received now
@@ -2538,39 +2587,73 @@ public class ReceiptVoucherRepository : IReceiptVoucherRepository
         }
 
         //=======================================================
-        // Credits : charge recovery (customer bears)
+        // Credits : charge recovery (customer bears), one pair
+        // per charge, after the money group
         //=======================================================
 
-        foreach (IGrouping<string, ReceiptVoucherPayments> group in received
-                     .Where(x => x.CustomerOnTop() > 0)
-                     .GroupBy(x => x.Mode))
+        result.AddRange(chargePairs);
+
+        //=======================================================
+        // MFS / POS : the expected charge accrued on the receipt
+        // day (owner 2026-11-29), its own group per row :
+        //   Dr MFS / POS Charges  /  Cr MFS / POS Charges Payable
+        // whoever bears it (the customer's part is the recovery
+        // above). Saved on the row (AccruedCharge) : the MFS / POS
+        // settlement clears the payable with the real fee; 0 = a
+        // row posted before (or no payable ledger) : the fee goes
+        // straight to expense as before. EMI is not accrued (its
+        // bank charges are booked on the sale).
+        //=======================================================
+
+        int accrualGroup =
+            result.Count > 0 ? result.Max(x => x.GroupNo) : 0;
+
+        foreach (ReceiptVoucherPayments payment in payments)
         {
-            string ledger =
-                group.Key switch
-                {
-                    "MFS" => MfsRecoveryLedger,
-                    "POS" => PosRecoveryLedger,
-                    // EMI (2026-11-23) : the customer's part goes
-                    // against EMI Charges itself, so that ledger
-                    // shows the company's net cost (bank's deduction
-                    // - supplier claim - customer's part), not to
-                    // EMI Charges Recovery
-                    "EMI" => EmiChargesLedger,
-                    _ => throw new InvalidOperationException(
-                        $"No charge recovery ledger for {group.Key}.")
-                };
+            payment.AccruedCharge = 0;
+        }
+
+        foreach (ReceiptVoucherPayments payment in received.Where(x => (x.Mode == "MFS" || x.Mode == "POS") && x.ChargeAmount > 0))
+        {
+            string payable =
+                ChargePayableLedgerOf(payment.Mode);
+
+            if (payable.Length == 0)
+            {
+                continue;
+            }
+
+            accrualGroup++;
+
+            string reference =
+                string.IsNullOrWhiteSpace(payment.TransactionRef)
+                    ? string.Empty
+                    : $" ({payment.TransactionRef})";
+
+            string text =
+                $"{payment.Mode} charge expected on {payment.LedgerName}{reference}, {entity.PartyName}";
 
             result.Add(
                 new VoucherPostingLine
                 {
-                    GroupNo = 1,
-                    LedgerCode = ledger,
-                    Debit = 0,
-                    Credit = group.Sum(x => x.CustomerOnTop()),
-                    Narration = group.Key == "EMI"
-                        ? $"EMI charges paid by the customer ({entity.PartyName})"
-                        : $"{group.Key} charges recovered from {entity.PartyName}"
+                    GroupNo = accrualGroup,
+                    LedgerCode = ChargeExpenseLedgerOf(payment.Mode),
+                    Debit = payment.ChargeAmount,
+                    Credit = 0,
+                    Narration = text
                 });
+
+            result.Add(
+                new VoucherPostingLine
+                {
+                    GroupNo = accrualGroup,
+                    LedgerCode = payable,
+                    Debit = 0,
+                    Credit = payment.ChargeAmount,
+                    Narration = text
+                });
+
+            payment.AccruedCharge = payment.ChargeAmount;
         }
 
         // EMI settled at the sale : the bank's deduction (Dr EMI
@@ -2579,7 +2662,9 @@ public class ReceiptVoucherRepository : IReceiptVoucherRepository
         // Invoice's journal (2026-11-23), not here. The receipt keeps
         // the money : Dr EMI account (amount + the customer's part).
 
-        return result;
+        // Whatever is still many : many in the money group (several
+        // modes against several rows) is split by the shaper
+        return AppCore.Infrastructure.Platform.Accounting.JournalGroupShaper.Shape(result);
     }
 
 

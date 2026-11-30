@@ -449,6 +449,63 @@
     white-space: nowrap;
 }
 
+/* Gifts with a bike : given / pending tag, Give Pending Gifts */
+.bdf-acc em
+{
+    margin-right: 8px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-style: normal;
+    font-weight: 700;
+}
+
+.bdf-acc em.bdf-gift-ok
+{
+    background: #dcfce7;
+    color: #166534;
+}
+
+.bdf-acc em.bdf-gift-wait
+{
+    background: #fef3c7;
+    color: #92400e;
+}
+
+.bdf-acc em.bdf-gift-ready
+{
+    background: #e0f2fe;
+    color: #075985;
+}
+
+.bdf-gift-btn
+{
+    margin-left: auto;
+    padding: 4px 10px;
+    border: 1px solid #fcd34d;
+    border-radius: 8px;
+    background: #fffbeb;
+    color: #92400e;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.bdf-gift-btn:hover
+{
+    background: #fef3c7;
+}
+
+.bdf-gift-warn
+{
+    padding: 6px 9px;
+    border: 1px solid #fde68a;
+    border-radius: 8px;
+    background: #fffbeb;
+    color: #92400e;
+    font-size: 12.5px;
+}
+
 .bdf-undo
 {
     border-color: #fecdd3;
@@ -765,4 +822,641 @@
 {
     background: #d1fae5;
     border-color: #6ee7b7;
+}
+
+
+/*===============================================================
+  Left column without a scroll (owner 2026-11-30) : tighter
+  cards, the chassis / motor numbers beside the bike
+===============================================================*/
+
+.bdf-body
+{
+    padding: 8px;
+}
+
+.bdf-left
+{
+    gap: 6px;
+}
+
+.bdf-left > .bdf-card
+{
+    gap: 6px;
+    padding: 7px 12px 8px;
+}
+
+.bdf-left .bdf-head
+{
+    font-size: 14.5px;
+}
+
+.bdf-left .bdf-grid-2
+{
+    gap: 8px 10px;
+}
+
+.bdf-left .bdf-field
+{
+    gap: 3px;
+}
+
+.bdf-left .bdf-field label
+{
+    font-size: 13.5px;
+}
+
+.bdf-bike
+{
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 7px 10px;
+}
+
+.bdf-bike-img
+{
+    width: 62px;
+    height: 44px;
+}
+
+.bdf-bike-text
+{
+    gap: 0;
+}
+
+.bdf-bike-text b
+{
+    font-size: 15px;
+    line-height: 1.2;
+}
+
+.bdf-bike-text span
+{
+    overflow: hidden;
+    font-size: 12.5px;
+    line-height: 1.3;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Chassis / motor : their own row, the longer motor number wider;
+   a very long number breaks inside its box, never over the edge */
+.bdf-bike .bdf-nos
+{
+    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+    gap: 8px;
+}
+
+.bdf-bike .bdf-nos > div
+{
+    padding: 3px 10px 4px;
+    overflow: hidden;
+}
+
+.bdf-bike .bdf-nos b
+{
+    font-size: 13px;
+    letter-spacing: 0.01em;
+    overflow-wrap: anywhere;
+}
+
+/* PDI date + technician : a strip at the top of the sheet */
+.bdf-pdi-strip
+{
+    grid-template-columns: minmax(0, 220px) minmax(0, 320px);
+    justify-content: start;
+}
+
+/* Warranty parts : chips on a line */
+.bdf-chips
+{
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px 6px;
+}
+
+.bdf-chip
+{
+    padding: 1px 9px;
+    border: 1px solid #e2e8f0;
+    border-radius: 999px;
+    background: #f8fafc;
+    color: #334155;
+    font-size: 12.5px;
+    white-space: nowrap;
+}
+
+.bdf-chip b
+{
+    color: #0f172a;
+    font-weight: 600;
+}
+
+.bdf-left .bdf-facts > div
+{
+    padding: 4px 10px;
+}
+
+.bdf-left .bdf-acc
+{
+    padding: 2px 0;
+}
+
+.bdf-left .bdf-acc-kind
+{
+    margin-top: 0;
+}
+
+
+/*===============================================================
+  Polished (owner 2026-12-01) : the PDI band at the top of the
+  sheet (title, template, progress, date / technician), icon
+  marks on the card heads, a cleaner check-point table
+===============================================================*/
+
+/* Card heads : the icon as a small mark */
+.bdf-head > i
+{
+    flex: 0 0 24px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
+    background: #eef4ff;
+    color: #2563eb;
+    font-size: 11.5px;
+}
+
+.bdf-tag
+{
+    border-color: transparent;
+    background: #d1fae5;
+    color: #047857;
+}
+
+.bdf-tag.bdf-tag-bad
+{
+    border-color: transparent;
+    background: #ffe4e6;
+}
+
+/* Left : the number boxes and the facts as soft tiles */
+.bdf-nos > div,
+.bdf-facts > div
+{
+    border-color: #e6edf7;
+    border-radius: 10px;
+    background: linear-gradient(180deg, #fbfdff 0%, #f4f8fe 100%);
+}
+
+.bdf-nos span,
+.bdf-facts span
+{
+    font-size: 10px;
+    letter-spacing: .06em;
+}
+
+.bdf-bike-img
+{
+    border-color: #e6edf7;
+    background: linear-gradient(180deg, #ffffff 0%, #f1f5fb 100%);
+}
+
+.bdf-acc-kind
+{
+    font-size: 10.5px;
+    letter-spacing: .08em;
+}
+
+/* ---------- The PDI band ---------- */
+
+.bdf-pdi-band
+{
+    position: relative;
+    display: flex;
+    flex: 0 0 auto;
+    flex-direction: column;
+    gap: 10px;
+    margin: -2px -2px 0;
+    padding: 12px 14px;
+    border: 1px solid #d6e4fb;
+    border-radius: 14px;
+    background: linear-gradient(125deg, #ffffff 0%, #f3f7ff 55%, #e8f0ff 100%);
+    box-shadow: 0 10px 22px -18px rgba(30, 58, 138, .45);
+    overflow: hidden;
+    isolation: isolate;
+}
+
+/* a soft ring in the corner */
+.bdf-pdi-band::after
+{
+    content: '';
+    position: absolute;
+    z-index: -1;
+    top: -70px;
+    right: -40px;
+    width: 190px;
+    height: 190px;
+    border: 24px solid rgba(37, 99, 235, .05);
+    border-radius: 50%;
+    pointer-events: none;
+}
+
+.bdf-pdi-band.bdf-pdi-band-bad
+{
+    border-color: #fecdd3;
+    background: linear-gradient(125deg, #ffffff 0%, #fff7f8 55%, #ffeef0 100%);
+}
+
+.bdf-sheet-head
+{
+    gap: 12px;
+}
+
+.bdf-head-mark
+{
+    flex: 0 0 38px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%);
+    color: #ffffff;
+    font-size: 16px;
+    box-shadow: 0 8px 14px -8px rgba(37, 99, 235, .7);
+}
+
+.bdf-pdi-band-bad .bdf-head-mark
+{
+    background: linear-gradient(135deg, #9f1239 0%, #e11d48 100%);
+    box-shadow: 0 8px 14px -8px rgba(225, 29, 72, .6);
+}
+
+.bdf-sheet-title
+{
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.25;
+}
+
+.bdf-sheet-title > b
+{
+    color: #0f172a;
+    font-size: 16px;
+    font-weight: 700;
+}
+
+.bdf-sheet-title > small
+{
+    overflow: hidden;
+    color: #64748b;
+    font-size: 12.5px;
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* the progress : three pills */
+.bdf-stats
+{
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 6px;
+}
+
+.bdf-stat
+{
+    display: inline-flex;
+    align-items: baseline;
+    gap: 5px;
+    padding: 4px 11px;
+    border: 1px solid #d6e4fb;
+    border-radius: 999px;
+    background: #ffffff;
+    color: #64748b;
+    font-size: 11.5px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.bdf-stat > b
+{
+    color: #1e3a8a;
+    font-size: 14px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+.bdf-stat > b > i
+{
+    color: #94a3b8;
+    font-size: 11.5px;
+    font-style: normal;
+    font-weight: 700;
+}
+
+.bdf-stat.bdf-stat-ok
+{
+    border-color: #a7f3d0;
+    background: #ecfdf5;
+    color: #047857;
+}
+
+.bdf-stat.bdf-stat-ok > b
+{
+    color: #047857;
+}
+
+.bdf-stat.bdf-stat-bad
+{
+    border-color: #fecdd3;
+    background: #fff1f2;
+    color: #be123c;
+}
+
+.bdf-stat.bdf-stat-bad > b
+{
+    color: #be123c;
+}
+
+.bdf-stat.bdf-stat-bad.bdf-stat-zero
+{
+    border-color: #e2e8f0;
+    background: #ffffff;
+    color: #94a3b8;
+}
+
+.bdf-stat.bdf-stat-bad.bdf-stat-zero > b
+{
+    color: #94a3b8;
+}
+
+.bdf-progress
+{
+    height: 6px;
+    border-radius: 999px;
+    background: #dbe6f7;
+    overflow: hidden;
+}
+
+.bdf-progress > span
+{
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #10b981 0%, #059669 100%);
+    transition: width .35s ease;
+}
+
+.bdf-pdi-band-bad .bdf-progress
+{
+    background: #fde2e6;
+}
+
+/* View : date, technician, delivered as tiles */
+.bdf-pdi-facts
+{
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.bdf-pdi-fact
+{
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    padding: 7px 12px;
+    border: 1px solid #e2eaf6;
+    border-radius: 11px;
+    background: rgba(255, 255, 255, .9);
+}
+
+.bdf-pdi-fact > i
+{
+    flex: 0 0 28px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 9px;
+    background: #eef4ff;
+    color: #2563eb;
+    font-size: 12px;
+}
+
+.bdf-pdi-fact > span
+{
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.25;
+}
+
+.bdf-pdi-fact small
+{
+    color: #64748b;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+}
+
+.bdf-pdi-fact b
+{
+    overflow: hidden;
+    color: #0f172a;
+    font-size: 14px;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Add : the date and technician boxes inside the band */
+.bdf-pdi-band .bdf-pdi-strip
+{
+    grid-template-columns: minmax(0, 220px) minmax(0, 340px);
+}
+
+.bdf-pdi-band .bdf-field label
+{
+    font-size: 13.5px;
+}
+
+/* ---------- The sections and check points ---------- */
+
+.bdf-sec
+{
+    gap: 8px;
+}
+
+.bdf-sec-head
+{
+    padding: 2px 0 6px;
+    border-bottom: 1px dashed #dbe4f1;
+}
+
+.bdf-no
+{
+    flex: 0 0 28px;
+    height: 28px;
+    border-radius: 9px;
+    background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%);
+    box-shadow: 0 6px 12px -7px rgba(37, 99, 235, .7);
+}
+
+.bdf-items
+{
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+.bdf-items th
+{
+    padding: 7px 8px;
+    border-bottom: 1px solid #e2eaf5;
+    background: #f3f7fd;
+    color: #64748b;
+    font-size: 10.5px;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+}
+
+.bdf-items th:first-child
+{
+    border-radius: 9px 0 0 9px;
+}
+
+.bdf-items th:last-child
+{
+    border-radius: 0 9px 9px 0;
+}
+
+.bdf-items td
+{
+    padding: 4px 8px;
+    border-bottom: 1px solid #f1f5f9;
+}
+
+.bdf-items tbody tr:hover td
+{
+    background: #f8fbff;
+}
+
+.bdf-items tr.bdf-row-bad td
+{
+    background: #fff5f6;
+}
+
+.bdf-items tr.bdf-row-bad td:first-child
+{
+    box-shadow: inset 3px 0 0 #e11d48;
+}
+
+.bdf-c-no
+{
+    font-size: 12.5px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+/* the answers : one segmented control */
+.bdf-ans
+{
+    gap: 2px;
+    padding: 2px;
+    border: 1px solid #e2eaf5;
+    border-radius: 9px;
+    background: #f5f8fc;
+}
+
+.bdf-ans button
+{
+    min-width: 54px;
+    height: 26px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: #64748b;
+    transition: background .15s ease, color .15s ease;
+}
+
+.bdf-ans button:hover:not(:disabled)
+{
+    background: #ffffff;
+    color: #1e293b;
+}
+
+.bdf-ans button.on
+{
+    background: #475569;
+    color: #ffffff;
+    box-shadow: 0 3px 8px -4px rgba(15, 23, 42, .45);
+}
+
+.bdf-ans button.ok.on
+{
+    background: linear-gradient(180deg, #059669 0%, #047857 100%);
+}
+
+.bdf-ans button.bad.on
+{
+    background: linear-gradient(180deg, #e11d48 0%, #be123c 100%);
+}
+
+.bdf-items .bdf-input
+{
+    border-color: #e2eaf5;
+    border-radius: 8px;
+}
+
+.bdf-items .bdf-input:disabled
+{
+    border-color: #eef2f7;
+    background: #fafcff;
+}
+
+.bdf-reading .bdf-input
+{
+    max-width: 120px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+/* the notes at the end */
+.bdf-sheet-body > .bdf-grid-2
+{
+    padding: 10px 12px;
+    border: 1px solid #e6edf7;
+    border-radius: 12px;
+    background: #fbfcfe;
+}
+
+.bdf-sheet-body > .bdf-grid-2 .bdf-field label
+{
+    font-size: 13.5px;
+}
+
+@media (max-width: 1400px)
+{
+    .bdf-sheet-head
+    {
+        flex-wrap: wrap;
+    }
+
+    .bdf-stats
+    {
+        flex: 1 1 100%;
+    }
 }

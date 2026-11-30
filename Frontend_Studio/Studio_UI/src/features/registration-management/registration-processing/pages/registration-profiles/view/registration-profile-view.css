@@ -1,10 +1,21 @@
 @import '../../../../../../shared/styles/app-list-page.css';
 
 /* =====================================================
-   REGISTRATION PROFILE : full page view (2026-11-23).
-   A status line, then three sections side by side :
-   Sale | Registration Processing | Delivery
-   ===================================================== */
+   REGISTRATION PROFILE : full page view
+   (redesigned 2026-11-29 : the look of the EMI Agreement view)
+
+   top    : the profile at a glance (light band : number,
+            status, customer, the ring of the steps done, what
+            is charged), its facts and the bike, the money
+            (tiles, a bar of what the cost is made of, the costs)
+   bottom : the six steps from the sale to the delivery, one
+            row a step
+
+   The page header carries no number : the number is on the band.
+   No surplus on this page (owner 2026-11-29).
+   No scroll (owner 2026-11-29) : the page fills the canvas; only
+   a small screen scrolls, with no bar shown.
+===================================================== */
 
 .rpv-body
 {
@@ -13,9 +24,54 @@
     gap: 10px;
     height: 100%;
     min-height: 0;
-    padding: 12px;
+    padding: 10px 12px;
+    box-sizing: border-box;
     overflow-y: auto;
+    scrollbar-width: none;
     background: #f6f8fc;
+}
+
+.rpv-body::-webkit-scrollbar
+{
+    display: none;
+}
+
+.rpv-top
+{
+    flex: 0 0 auto;
+    display: grid;
+    grid-template-columns: minmax(0, 380px) minmax(0, 1fr) minmax(0, 340px);
+    gap: 10px;
+}
+
+@media (max-width: 1280px)
+{
+    .rpv-top
+    {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+
+    .rpv-top > .rpv-money
+    {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (max-width: 900px)
+{
+    .rpv-top
+    {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.rpv-card
+{
+    min-width: 0;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    background: #ffffff;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
 }
 
 .rpv-empty
@@ -26,187 +82,788 @@
     font-size: 13px;
 }
 
-/* Status line */
+/* =====================================================
+   The band : the profile at a glance
+===================================================== */
 
-.rpv-strip
+.rpv-hero
+{
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+    padding: 12px 16px;
+    border-radius: 16px;
+    border: 1px solid #d6e4fb;
+    background: linear-gradient(125deg, #ffffff 0%, #f1f6ff 50%, #e3ecff 100%);
+    color: #0f172a;
+    overflow: hidden;
+    isolation: isolate;
+    box-shadow: 0 10px 22px -16px rgba(30, 58, 138, .4);
+}
+
+.rpv-hero.rpv-hero-bad
+{
+    border-color: #fde68a;
+    background: linear-gradient(125deg, #ffffff 0%, #fffbeb 50%, #fef3c7 100%);
+}
+
+.rpv-hero.rpv-hero-done
+{
+    border-color: #a7f3d0;
+    background: linear-gradient(125deg, #ffffff 0%, #f0fdf7 50%, #d1fae5 100%);
+}
+
+.rpv-hero.rpv-hero-off
+{
+    border-color: #cbd5e1;
+    background: linear-gradient(125deg, #ffffff 0%, #f8fafc 50%, #e2e8f0 100%);
+}
+
+.rpv-hero-glow
+{
+    position: absolute;
+    z-index: -1;
+    border-radius: 50%;
+    pointer-events: none;
+}
+
+.rpv-hero-glow-a
+{
+    top: -70px;
+    right: -50px;
+    width: 210px;
+    height: 210px;
+    border: 26px solid rgba(37, 99, 235, .06);
+}
+
+.rpv-hero-glow-b
+{
+    bottom: -90px;
+    left: 34%;
+    width: 180px;
+    height: 180px;
+    background: rgba(37, 99, 235, .05);
+}
+
+.rpv-hero-top
 {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: 8px 18px;
-    padding: 9px 12px;
-    border: 1px solid #e0e7ff;
-    border-radius: 10px;
-    background: linear-gradient(120deg, #eef2ff 0%, #f5f3ff 100%);
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.rpv-no
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    padding: 3px 10px;
+    border: 1px solid #c7d7f5;
+    border-radius: 999px;
+    background: #ffffff;
+    color: #1e3a8a;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .02em;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .rpv-pill
 {
-    padding: 4px 12px;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 3px 10px;
+    border: 1px solid #bfdbfe;
     border-radius: 999px;
-    background: #dcfce7;
-    color: #166534;
-    font-size: 12px;
-    font-weight: 700;
+    background: #eff6ff;
+    color: #1d4ed8;
+    font-size: 11.5px;
+    font-weight: 800;
+    letter-spacing: .04em;
+    text-transform: uppercase;
     white-space: nowrap;
 }
 
-.rpv-pill-late
+.rpv-pill-dot
 {
-    background: #fef3c7;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, .22);
+}
+
+.rpv-hero-done .rpv-pill
+{
+    border-color: #a7f3d0;
+    background: #ecfdf5;
+    color: #047857;
+}
+
+.rpv-hero-done .rpv-pill-dot
+{
+    background: #10b981;
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, .22);
+}
+
+.rpv-hero-bad .rpv-pill
+{
+    border-color: #fde68a;
+    background: #ffffff;
     color: #92400e;
 }
 
-.rpv-pill-off
+.rpv-hero-bad .rpv-pill-dot
 {
-    background: #fee2e2;
-    color: #991b1b;
+    background: #f59e0b;
+    box-shadow: 0 0 0 3px rgba(245, 158, 11, .22);
+    animation: rpv-beat 1.6s ease-in-out infinite;
 }
 
-.rpv-strip-item
+.rpv-hero-off .rpv-pill
+{
+    border-color: #cbd5e1;
+    background: #ffffff;
+    color: #475569;
+}
+
+.rpv-hero-off .rpv-pill-dot
+{
+    background: #94a3b8;
+    box-shadow: none;
+}
+
+@keyframes rpv-beat
+{
+    50%
+    {
+        box-shadow: 0 0 0 6px rgba(245, 158, 11, 0);
+    }
+}
+
+.rpv-who
+{
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+}
+
+.rpv-who > b
+{
+    font-size: 15.5px;
+    font-weight: 700;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+}
+
+.rpv-who > small
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: #64748b;
+    font-size: 12px;
+}
+
+.rpv-who > small > i
+{
+    font-size: 10px;
+}
+
+.rpv-who > small > em
+{
+    margin-left: 6px;
+    padding: 0 8px;
+    border: 1px solid #d6e4fb;
+    border-radius: 999px;
+    background: #ffffff;
+    color: #1e3a8a;
+    font-style: normal;
+    font-size: 11px;
+}
+
+.rpv-who > small > em:empty
+{
+    display: none;
+}
+
+.rpv-hero-main
+{
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding-top: 8px;
+    border-top: 1px dashed #c7d7f5;
+}
+
+/* the ring : the steps done */
+
+.rpv-ring
+{
+    position: relative;
+    flex: 0 0 66px;
+    width: 66px;
+    height: 66px;
+}
+
+.rpv-ring > svg
+{
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+}
+
+.rpv-ring-track,
+.rpv-ring-bar
+{
+    fill: none;
+    stroke-width: 8;
+}
+
+.rpv-ring-track
+{
+    stroke: #dbe6f7;
+}
+
+.rpv-ring-bar
+{
+    stroke: #10b981;
+    stroke-linecap: round;
+    transition: stroke-dasharray .5s ease;
+}
+
+.rpv-ring-text
+{
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    line-height: 1.1;
+}
+
+.rpv-ring-text > b
+{
+    font-size: 15px;
+    font-weight: 800;
+}
+
+.rpv-ring-text > small
+{
+    color: #64748b;
+    font-size: 10px;
+}
+
+.rpv-balance
+{
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+}
+
+.rpv-balance > small
+{
+    color: #64748b;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+}
+
+.rpv-balance > b
+{
+    color: #1e3a8a;
+    font-size: 23px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.15;
+    white-space: nowrap;
+}
+
+.rpv-balance > span
+{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    color: #475569;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+}
+
+.rpv-balance > span > i
+{
+    padding: 0 9px;
+    border: 1px solid #d6e4fb;
+    border-radius: 999px;
+    background: #ffffff;
+    color: #1e3a8a;
+    font-style: normal;
+}
+
+/* =====================================================
+   The facts and the bike : six columns, a fact takes two
+===================================================== */
+
+.rpv-facts
+{
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    align-content: center;
+    gap: 8px 12px;
+    padding: 10px 14px;
+}
+
+.rpv-fact
+{
+    grid-column: span 2;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+}
+
+.rpv-fact-two
+{
+    grid-column: span 4;
+}
+
+.rpv-fact-wide-half
+{
+    grid-column: span 3;
+}
+
+.rpv-fact-wide
+{
+    grid-column: 1 / -1;
+}
+
+.rpv-fact > i
+{
+    flex: 0 0 26px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    background: #eef4ff;
+    color: #2563eb;
+    font-size: 11px;
+}
+
+.rpv-fact > span
 {
     display: flex;
     flex-direction: column;
     min-width: 0;
+    line-height: 1.25;
 }
 
-.rpv-strip-item i
+.rpv-fact small
 {
-    font-style: normal;
-    font-size: 10.5px;
     color: #64748b;
-}
-
-.rpv-strip-item b
-{
-    font-size: 13px;
+    font-size: 10px;
     font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+}
+
+.rpv-fact b
+{
     color: #0f172a;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
-.rpv-next
+/* =====================================================
+   The money
+===================================================== */
+
+.rpv-money
 {
-    flex: 1 1 260px;
-    text-align: right;
-    font-size: 12px;
-    color: #475569;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 14px;
 }
 
-.rpv-next i
-{
-    margin-right: 4px;
-    color: #4338ca;
-}
-
-/* Three sections */
-
-.rpv-cols
+.rpv-tiles
 {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 10px;
-    align-items: start;
+    gap: 8px;
 }
 
-.rpv-card
+.rpv-tile
 {
-    padding: 0 12px 12px;
-    border: 1px solid #e6ecf5;
-    border-radius: 10px;
-    background: #ffffff;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+    padding: 6px 10px;
+    border: 1px solid #e8eef7;
+    border-radius: 12px;
+    background: #f8fafc;
+}
+
+.rpv-tile > small
+{
+    color: #64748b;
+    font-size: 10.5px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.rpv-tile > b
+{
+    color: #0f172a;
+    font-size: 13.5px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.rpv-tile-key
+{
+    border-color: #bfdbfe;
+    background: #eff6ff;
+}
+
+.rpv-tile-key > b
+{
+    color: #1e3a8a;
+}
+
+.rpv-tile-due
+{
+    border-color: #fecdd3;
+    background: #fff1f2;
+}
+
+.rpv-tile-due > b
+{
+    color: #be123c;
+}
+
+.rpv-flow
+{
+    display: flex;
+    gap: 3px;
+    height: 10px;
+}
+
+.rpv-flow > span
+{
+    flex: 0 1 0;
+    min-width: 0;
+    border-radius: 999px;
+}
+
+.rpv-flow-fees
+{
+    background: #3b82f6;
+}
+
+.rpv-flow-sub
+{
+    background: #93c5fd;
+}
+
+.rpv-flow-tips
+{
+    background: #f59e0b;
+}
+
+.rpv-flow-com
+{
+    background: #a78bfa;
+}
+
+.rpv-cost
+{
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+}
+
+.rpv-cost td
+{
+    padding: 3px 0;
+    border-bottom: 1px solid #f1f5f9;
+    color: #475569;
+}
+
+.rpv-cost tr:last-child td
+{
+    border-bottom: 0;
+}
+
+.rpv-cost td > i
+{
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 8px;
+    border-radius: 50%;
+}
+
+.rpv-cost td:last-child
+{
+    text-align: right;
+    color: #0f172a;
+    font-weight: 600;
+}
+
+/* =====================================================
+   The steps : one row a step, the rows share the height
+===================================================== */
+
+.rpv-steps
+{
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
 }
 
 .rpv-head
 {
     display: flex;
     align-items: center;
-    gap: 8px;
-    margin: 0 -12px;
-    padding: 9px 12px;
-    border-bottom: 1px solid #e0e7ff;
-    border-radius: 10px 10px 0 0;
-    background: #f5f7ff;
+    gap: 10px;
+    padding: 9px 16px;
+    border-bottom: 1px solid #eef2f7;
+    color: #1e3a8a;
+    font-size: 14px;
+    font-weight: 700;
+    white-space: nowrap;
 }
 
-.rpv-head b
+.rpv-head > i
 {
-    font-size: 13.5px;
-    color: #312e81;
+    color: #2563eb;
 }
 
-.rpv-no
+.rpv-next
 {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    margin-left: 8px;
+    padding: 3px 12px;
+    border: 1px solid #dbeafe;
+    border-radius: 999px;
+    background: #f5f9ff;
+    color: #1e3a8a;
+    font-size: 12px;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.rpv-next > i
+{
+    color: #2563eb;
+}
+
+.rpv-next.rpv-next-off
+{
+    border-color: #fecdd3;
+    background: #fff1f2;
+    color: #be123c;
+}
+
+.rpv-next.rpv-next-off > i
+{
+    color: #be123c;
+}
+
+.rpv-dots
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: auto;
+}
+
+.rpv-dot
+{
+    width: 18px;
+    height: 8px;
+    border-radius: 999px;
+    background: #cbd5e1;
+}
+
+.rpv-dot.rpv-on
+{
+    background: #10b981;
+}
+
+.rpv-line
+{
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    margin: 0;
+    padding: 4px 16px;
+    list-style: none;
+}
+
+.rpv-step
+{
+    position: relative;
+    flex: 1 1 0;
     display: grid;
-    place-items: center;
-    width: 22px;
-    height: 22px;
-    border-radius: 50%;
-    background: #4338ca;
-    color: #ffffff;
-    font-size: 11.5px;
+    grid-template-columns: 28px minmax(0, 250px) minmax(0, 1fr);
+    align-items: center;
+    gap: 14px;
+    min-height: 42px;
+    border-bottom: 1px solid #f1f5f9;
+}
+
+.rpv-step:last-child
+{
+    border-bottom: 0;
+}
+
+/* the line between the numbers */
+.rpv-step:not(:last-child)::before
+{
+    content: '';
+    position: absolute;
+    top: calc(50% + 15px);
+    bottom: calc(-50% + 15px);
+    left: 13px;
+    width: 2px;
+    border-radius: 2px;
+    background: #e2e8f0;
+}
+
+.rpv-step.rpv-done:not(:last-child)::before
+{
+    background: #a7f3d0;
+}
+
+.rpv-badge
+{
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    box-sizing: border-box;
+    border: 2px solid #e2e8f0;
+    border-radius: 9px;
+    background: #ffffff;
+    color: #64748b;
+    font-size: 12.5px;
     font-weight: 800;
 }
 
-.rpv-card h5
+.rpv-done .rpv-badge
+{
+    border-color: #10b981;
+    background: #d1fae5;
+    color: #047857;
+}
+
+.rpv-step-head
 {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
-    margin: 11px 0 5px;
-    padding-bottom: 4px;
-    border-bottom: 1px solid #eef2f7;
-    color: #4338ca;
-    font-size: 11px;
-    font-weight: 800;
-    letter-spacing: 0.7px;
-    text-transform: uppercase;
+    gap: 10px;
+    min-width: 0;
+}
+
+.rpv-step-head > b
+{
+    color: #64748b;
+    font-size: 13.5px;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.rpv-done .rpv-step-head > b
+{
+    color: #0f172a;
 }
 
 .rpv-tag
 {
-    padding: 2px 9px;
+    padding: 2px 10px;
     border-radius: 999px;
     background: #f1f5f9;
     color: #64748b;
-    font-size: 10.5px;
+    font-size: 11px;
     font-weight: 700;
-    letter-spacing: 0;
-    text-transform: none;
+    white-space: nowrap;
 }
 
-.rpv-tag-on
+.rpv-done .rpv-tag
 {
-    background: #dcfce7;
-    color: #166534;
+    background: #d1fae5;
+    color: #047857;
 }
 
-.rpv-facts
+.rpv-step-facts
 {
     display: grid;
-    grid-template-columns: minmax(96px, 42%) minmax(0, 1fr);
-    gap: 4px 10px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: center;
+    gap: 4px 14px;
     margin: 0;
-    font-size: 12.5px;
 }
 
-.rpv-facts dt
+.rpv-step-facts > div
+{
+    min-width: 0;
+    line-height: 1.25;
+}
+
+.rpv-step-facts dt
 {
     color: #64748b;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .05em;
+    text-transform: uppercase;
 }
 
-.rpv-facts dd
+.rpv-step-facts dd
 {
     margin: 0;
     color: #0f172a;
+    font-size: 13px;
     font-weight: 600;
-    overflow-wrap: anywhere;
-}
-
-.rpv-facts dd.rpv-strong
-{
-    font-weight: 800;
-    color: #1e3a8a;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .rpv-num
@@ -214,9 +871,16 @@
     font-variant-numeric: tabular-nums;
 }
 
-.rpv-due
+.rpv-step-facts dd.rpv-due
 {
     color: #be123c;
+}
+
+.rpv-wait
+{
+    color: #94a3b8;
+    font-size: 12px;
+    font-style: italic;
 }
 
 .rpv-link
@@ -224,76 +888,39 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    margin-top: 9px;
-    padding: 0;
-    border: 0;
-    background: transparent;
+    padding: 4px 10px;
+    border: 1px solid #dbeafe;
+    border-radius: 999px;
+    background: #f5f9ff;
     color: #1d4ed8;
     font-size: 12px;
     font-weight: 700;
+    white-space: nowrap;
     cursor: pointer;
 }
 
 .rpv-link:hover
 {
-    text-decoration: underline;
-}
-
-.rpv-money
-{
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 12.5px;
-}
-
-.rpv-money td
-{
-    padding: 4px 0;
-    border-bottom: 1px solid #f1f5f9;
-}
-
-.rpv-money td:last-child
-{
-    text-align: right;
-    font-variant-numeric: tabular-nums;
-    font-weight: 600;
-}
-
-.rpv-money .rpv-sub td
-{
-    padding-left: 12px;
-    color: #64748b;
-    font-weight: 400;
-}
-
-.rpv-money .rpv-total td
-{
-    padding: 7px 10px;
-    border-bottom: 0;
-    background: #eef2ff;
-    color: #312e81;
-    font-weight: 800;
-}
-
-.rpv-money .rpv-total td:first-child
-{
-    border-radius: 8px 0 0 8px;
-}
-
-.rpv-money .rpv-total td:last-child
-{
-    border-radius: 0 8px 8px 0;
+    background: #eaf2ff;
 }
 
 @media (max-width: 1100px)
 {
-    .rpv-cols
+    .rpv-step
     {
-        grid-template-columns: minmax(0, 1fr);
+        grid-template-columns: 28px minmax(0, 1fr);
+        padding: 6px 0;
     }
 
-    .rpv-next
+    .rpv-step-facts,
+    .rpv-wait
     {
-        text-align: left;
+        grid-column: 2;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .rpv-step:not(:last-child)::before
+    {
+        display: none;
     }
 }

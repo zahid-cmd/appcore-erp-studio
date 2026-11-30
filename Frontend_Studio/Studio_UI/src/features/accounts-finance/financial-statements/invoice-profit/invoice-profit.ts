@@ -198,7 +198,7 @@ export class InvoiceProfitPage
     //===========================================================
 
     tab:
-        IpLine = 'mb';
+        IpLine = 'all';
 
     // Documents opened (number)
     openDocs =
@@ -301,7 +301,7 @@ export class InvoiceProfitPage
     ):
         number
     {
-        return this.report?.Rows.filter(x => x.Line === tab).length ?? 0;
+        return this.report?.Rows.filter(x => tab === 'all' || x.Line === tab).length ?? 0;
     }
 
     //===========================================================
@@ -354,6 +354,54 @@ export class InvoiceProfitPage
                 showCancelled:this.report.ShowCancelled
             }
             : null;
+    }
+
+    // The company's own discounts on the document, one per line :
+    // the tooltip of the Discount figure (owner 2026-11-30)
+    discountTip
+    (
+        row:
+            IpRow
+    ):
+        string
+    {
+        const parts:
+            string[] = [];
+
+        const add =
+            (label: string, value: number): void =>
+            {
+                if (value)
+                {
+                    parts.push(`${label} : ${this.money(value)}`);
+                }
+            };
+
+        add('Campaign (company)', row.DiscCampaign);
+        add('Membership', row.DiscMembership);
+        add('Special', row.DiscSpecial);
+        add('Line', row.DiscLine);
+        add('Fraction', row.DiscFraction);
+
+        const lines:
+            string[] = [];
+
+        if (parts.length > 0)
+        {
+            lines.push('Discounts on the invoice (with VAT) :', ...parts);
+        }
+
+        if (row.Gift)
+        {
+            lines.push(`Gifts with the bike (at cost) : ${this.money(row.Gift)}`);
+        }
+
+        if (lines.length === 0)
+        {
+            return row.Discount ? 'Posted to the selling expense ledgers on this document' : '';
+        }
+
+        return lines.join('\n');
     }
 
     isOpenDoc
@@ -430,7 +478,9 @@ export class InvoiceProfitPage
     get tabLabel():
         string
     {
-        return this.tabs.find(x => x.key === this.tab)?.label ?? '';
+        return this.tab === 'all'
+            ? 'All Lines'
+            : this.tabs.find(x => x.key === this.tab)?.label ?? '';
     }
 
     //===========================================================
@@ -515,7 +565,7 @@ export class InvoiceProfitPage
 
         this.salesPeople = [{ label:'All sales people', value:'' }];
 
-        this.tab = 'mb';
+        this.tab = 'all';
 
         this.showCodes = true;
 

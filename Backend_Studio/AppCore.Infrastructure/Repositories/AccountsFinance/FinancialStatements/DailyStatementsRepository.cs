@@ -109,6 +109,9 @@ public class DailyStatementsRepository
 
     private const string LineService = "service";
 
+    // Resale & Exchange (used bikes)
+    private const string LineResale = "rx";
+
     private const string LineOther = "other";
 
     // Money from a customer ledger with no invoice behind it (due
@@ -139,7 +142,11 @@ public class DailyStatementsRepository
         "SIAC",
         "SRMB",
         "SRSP",
-        "SRAC"
+        "SRAC",
+
+        // Sales - Used Bikes (owner 2026-11-30 : its own tab on the
+        // Invoice-wise Profit & Loss)
+        "RSMB"
     };
 
     private static readonly Dictionary<string, string> DocumentNames =
@@ -294,6 +301,7 @@ public class DailyStatementsRepository
             BusinessLines.SpareParts => LineParts,
             BusinessLines.Accessories => LineAccessories,
             BusinessLines.Service => LineService,
+            BusinessLines.Resale => LineResale,
             _ => string.Empty
         };
 
@@ -313,12 +321,15 @@ public class DailyStatementsRepository
     }
 
 
-    // MB / SP / AC from a sales document prefix ("" = none)
+    // MB / SP / AC from a sales document prefix ("" = none);
+    // RSMB (Sales - Used Bikes) : Resale & Exchange
     private static string LineOfPrefix
     (
         string prefix
     ) =>
-        prefix.Length == 4 && (prefix.StartsWith("SI") || prefix.StartsWith("SR"))
+        prefix == "RSMB"
+            ? LineResale
+            : prefix.Length == 4 && (prefix.StartsWith("SI") || prefix.StartsWith("SR"))
             ? prefix[2..] switch
             {
                 "MB" => LineBikes,
@@ -703,6 +714,25 @@ public class DailyStatementsRepository
         Dictionary<string, TrialBalanceRowDto> chart =
             ChartOf(tb);
 
+        // Discount = the Direct Selling Expenses of the Profit & Loss
+        // (owner 2026-11-30) : the company's own invoice discounts,
+        // by their Posting Setup purpose. Any other expense on the
+        // voucher (a bank's EMI charge, ...) is not an invoice
+        // discount and stays out.
+        HashSet<string> directSelling =
+            await AppCore.Infrastructure.Platform.Accounting.DirectSellingLedgers.CodesAsync(_context);
+
+        // The gifts given with a bike : shown on their own in the
+        // breakdown of the row ("" : no ledger chosen)
+        string giftLedger =
+            AppCore.Infrastructure.Platform.Accounting.PostingLedgerCodes.TryGet(
+                _context,
+                AppCore.Infrastructure.Platform.Accounting.DirectSellingLedgers.PromotionalExpenses);
+
+        bool IsGift(string? ledgerCode) =>
+            giftLedger.Length > 0
+            && string.Equals(Clean(ledgerCode), giftLedger, StringComparison.OrdinalIgnoreCase);
+
         List<long> branchIds =
             await BranchIdsAsync(userId, branchId);
 
@@ -732,6 +762,11 @@ public class DailyStatementsRepository
 
         List<InvoiceProfitRowDto> rows =
             new();
+
+        // The other-income ledgers on each voucher (name, amount) :
+        // the lines under a row must add up to the row
+        Dictionary<string, List<(string Name, decimal Amount)>> otherIncome =
+            new(StringComparer.OrdinalIgnoreCase);
 
         foreach (var voucher in entries.GroupBy(x => x.VoucherNo))
         {
@@ -768,8 +803,25 @@ public class DailyStatementsRepository
                 {
                     case Sales: row.Sales -= debit; break;
                     case OtherIncome: row.Other -= debit; break;
-                    case Expense: row.Discount += debit; break;
+                    case Expense when directSelling.Contains(Clean(line.LedgerCode)): row.Discount += debit; break;
                     case Cogs: row.Cost += debit; break;
+                }
+
+                if (section == Expense && IsGift(line.LedgerCode))
+                {
+                    row.Gift += debit;
+                }
+
+                if (section == OtherIncome && debit != 0m)
+                {
+                    if (!otherIncome.TryGetValue(first.VoucherNo, out List<(string Name, decimal Amount)>? incomes))
+                    {
+                        incomes = new List<(string Name, decimal Amount)>();
+
+                        otherIncome[first.VoucherNo] = incomes;
+                    }
+
+                    incomes.Add((Clean(line.LedgerName), -debit));
                 }
             }
 
@@ -845,11 +897,17 @@ public class DailyStatementsRepository
                     decimal debit =
                         line.Debit - line.Credit;
 
+                    if (IsGift(line.LedgerCode)
+                        && SectionOf(chart.GetValueOrDefault(Clean(line.LedgerCode))) == Expense)
+                    {
+                        row.Gift += debit;
+                    }
+
                     switch (SectionOf(chart.GetValueOrDefault(Clean(line.LedgerCode))))
                     {
                         case Sales: row.Sales -= debit; break;
                         case OtherIncome: row.Other -= debit; break;
-                        case Expense: row.Discount += debit; break;
+                        case Expense when directSelling.Contains(Clean(line.LedgerCode)): row.Discount += debit; break;
                         case Cogs: row.Cost += debit; break;
                     }
                 }
@@ -873,7 +931,47 @@ public class DailyStatementsRepository
 
         await InvoiceDetailsAsync<SalesInvoicesAcEntity, SalesInvoicesAcLinesEntity>(rows, LineAccessories, false);
 
-        await ReturnDetailsAsync(rows);
+        await ReturnDetailsAsync(rows, otherIncome);
+
+        await UsedBikeDetailsAsync(rows);
+
+        // Owner 2026-11-30 : non-operating income (EMI interest, late
+        // penalty, ...) is not an invoice's operating profit : this
+        // sheet ignores it fully. Profit = sales - cost - discount
+        foreach (InvoiceProfitRowDto row in rows)
+        {
+            row.Other = 0m;
+
+            row.OtherNote = string.Empty;
+
+            row.Gift = Money(row.Gift);
+
+            row.NetSales = Money(row.Sales - row.Discount);
+
+            row.Profit = Money(row.NetSales - row.Cost);
+        }
+
+        // A voucher under a document's number that is no document
+        // itself and touches no income or cost (e.g. "<return no>-EX" :
+        // an exchange value set free again, customer and inter-branch
+        // lines only) has nothing to show : an empty row with "lines
+        // not found" only confuses (owner 2026-11-30). The same for
+        // a bike taken back into the Used Bikes stock : the sale stays
+        // a sale, the row has no figure left
+        rows.RemoveAll(
+            x => x.Sales == 0m
+                 && x.Cost == 0m
+                 && x.Discount == 0m);
+
+        // "<sale no>-BC" : the bank's EMI charge kept on a cancelled
+        // Card EMI used bike sale. The customer paid that charge (on
+        // the sale's receipt voucher, which this sheet does not read),
+        // so it is no expense of ours : EMI Charges nets to zero in
+        // the Profit & Loss. A cancelled sale has no row here
+        // (owner 2026-11-30)
+        rows.RemoveAll(
+            x => x.Line == LineResale
+                 && x.DocumentNo.EndsWith("-BC", StringComparison.OrdinalIgnoreCase));
 
         return new InvoiceProfitDto
         {
@@ -883,6 +981,14 @@ public class DailyStatementsRepository
             BranchName = tb.BranchName,
             ShowCancelled = showCancelled,
             Checks = await ProfitLossLinesAsync(tb),
+            DirectSelling =
+                Money(
+                    tb.Rows
+                        .Where(
+                            x => x.IsNominal
+                                 && SectionOf(x) == Expense
+                                 && directSelling.Contains(Clean(x.LedgerCode)))
+                        .Sum(x => x.Debit - x.Credit)),
             Rows =
                 rows
                     .OrderBy(x => x.Date)
@@ -927,7 +1033,7 @@ public class DailyStatementsRepository
         }
 
         Dictionary<string, InvoiceProfitCheckDto> checks =
-            new[] { LineBikes, LineParts, LineAccessories }
+            new[] { LineBikes, LineParts, LineAccessories, LineResale }
                 .ToDictionary(x => x, x => new InvoiceProfitCheckDto { Line = x });
 
         foreach (TrialBalanceRowDto row in tb.Rows.Where(x => x.IsNominal))
@@ -1020,12 +1126,40 @@ public class DailyStatementsRepository
                             x.UnitPrice,
                             x.GrossAmount,
                             Discount = x.CampaignMembershipAmount + x.SpecialAmount + x.FractionalShare,
+                            x.DiscountSource,
+                            x.CampaignMembershipAmount,
+                            x.SpecialAmount,
+                            x.SpecialDiscountPercent,
+                            x.SpecialDiscountTk,
+                            x.FractionalShare,
+                            x.PromotionalOfferId,
                             x.LineTotal,
                             x.VatInside,
                             x.CostAmount
                         }
                 )
                 .ToListAsync();
+
+        // Owner 2026-11-29 : an offer the distributor pays is a
+        // receivable from the distributor, not a discount of the
+        // company. Read from the offer (Funded By), not from a name.
+        List<long> offerIds =
+            lines
+                .Where(x => x.PromotionalOfferId.HasValue && x.PromotionalOfferId.Value > 0)
+                .Select(x => x.PromotionalOfferId!.Value)
+                .Distinct()
+                .ToList();
+
+        HashSet<long> distributorOffers =
+            offerIds.Count == 0
+                ? new HashSet<long>()
+                : (await _context
+                        .Set<PromotionalOffers>()
+                        .AsNoTracking()
+                        .Where(x => offerIds.Contains(x.PromotionalOfferId) && x.FundedBy == "Distributor")
+                        .Select(x => x.PromotionalOfferId)
+                        .ToListAsync())
+                    .ToHashSet();
 
         // MB : chassis / engine / colour of each line
         Dictionary<long, (string Chassis, string Detail)> bikesOf =
@@ -1073,6 +1207,62 @@ public class DailyStatementsRepository
 
             row.Quantity = head.TotalQuantity;
 
+            // The flat row (owner 2026-11-30) : from the document
+            var mine =
+                lines.Where(x => x.SalesInvoiceId == head.SalesInvoiceId).OrderBy(x => x.LineNo).ToList();
+
+            row.Product =
+                mine.Count == 1 ? Clean(mine[0].ProductName) : $"{mine.Count} items";
+
+            row.Price = Money(mine.Sum(x => x.GrossAmount));
+
+            row.Vat = Money(mine.Sum(x => x.VatInside));
+
+            foreach (var x in mine)
+            {
+                bool campaign =
+                    x.DiscountSource == "Campaign";
+
+                bool reimbursable =
+                    campaign
+                    && x.PromotionalOfferId.HasValue
+                    && distributorOffers.Contains(x.PromotionalOfferId.Value);
+
+                if (reimbursable)
+                {
+                    row.OfferClaim += x.CampaignMembershipAmount;
+                }
+                else if (campaign)
+                {
+                    row.DiscCampaign += x.CampaignMembershipAmount;
+                }
+                else
+                {
+                    // (membership : the other source of this amount)
+                    row.DiscMembership += x.CampaignMembershipAmount;
+                }
+
+                // Special : typed on the line (% or Tk), else the
+                // line's share of the invoice's special discount
+                if (x.SpecialDiscountPercent > 0m || x.SpecialDiscountTk > 0m)
+                {
+                    row.DiscLine += x.SpecialAmount;
+                }
+                else
+                {
+                    row.DiscSpecial += x.SpecialAmount;
+                }
+
+                row.DiscFraction += x.FractionalShare;
+            }
+
+            row.OfferClaim = Money(row.OfferClaim);
+            row.DiscCampaign = Money(row.DiscCampaign);
+            row.DiscMembership = Money(row.DiscMembership);
+            row.DiscSpecial = Money(row.DiscSpecial);
+            row.DiscLine = Money(row.DiscLine);
+            row.DiscFraction = Money(row.DiscFraction);
+
             row.Lines =
                 lines
                     .Where(x => x.SalesInvoiceId == head.SalesInvoiceId)
@@ -1084,11 +1274,19 @@ public class DailyStatementsRepository
                             (string Chassis, string Detail) bike =
                                 bikesOf.GetValueOrDefault(x.SalesInvoiceLineId);
 
+                            decimal claim =
+                                x.DiscountSource == "Campaign"
+                                && x.PromotionalOfferId.HasValue
+                                && distributorOffers.Contains(x.PromotionalOfferId.Value)
+                                    ? Money(x.CampaignMembershipAmount)
+                                    : 0m;
+
                             decimal net =
-                                Money(x.LineTotal - x.VatInside);
+                                Money(x.LineTotal - x.VatInside + claim);
 
                             return new InvoiceProfitLineDto
                             {
+                                OfferClaim = claim,
                                 LineNo = x.LineNo,
                                 ProductCode = x.ProductCode,
                                 ProductName = x.ProductName,
@@ -1097,7 +1295,7 @@ public class DailyStatementsRepository
                                 Quantity = x.Quantity,
                                 UnitPrice = x.UnitPrice,
                                 Gross = x.GrossAmount,
-                                Discount = Money(x.Discount),
+                                Discount = Money(x.Discount - claim),
                                 Net = net,
                                 UnitCost = x.Quantity == 0m ? 0m : Money(x.CostAmount / x.Quantity),
                                 Cost = Money(x.CostAmount),
@@ -1113,9 +1311,130 @@ public class DailyStatementsRepository
     }
 
 
-    private async Task ReturnDetailsAsync
+    // Sales - Used Bikes : the customer, the chassis and the one
+    // line of each sale. A used bike's discount is taken off before
+    // the journal, so Sales on the row is already the net price.
+    // "<sale no>-BC" is the bank's EMI charge kept on a cancelled
+    // Card EMI sale : a row of its own, no bike on it
+    private async Task UsedBikeDetailsAsync
     (
         List<InvoiceProfitRowDto> rows
+    )
+    {
+        const string kept = "-BC";
+
+        List<InvoiceProfitRowDto> own =
+            rows.Where(x => x.Line == LineResale).ToList();
+
+        if (own.Count == 0)
+        {
+            return;
+        }
+
+        string SaleNoOf(string documentNo) =>
+            documentNo.EndsWith(kept, StringComparison.OrdinalIgnoreCase)
+                ? documentNo[..^kept.Length]
+                : documentNo;
+
+        List<string> numbers =
+            own.Select(x => SaleNoOf(x.DocumentNo)).Distinct().ToList();
+
+        var heads =
+            await _context
+                .Set<AppCore.Domain.Entities.ResaleExchangeShop.UsedBikeSales>()
+                .AsNoTracking()
+                .Where(x => numbers.Contains(x.SaleNo))
+                .Select
+                (
+                    x =>
+                        new
+                        {
+                            x.SaleNo,
+                            x.CustomerName,
+                            x.CustomerPhone,
+                            x.ProductName,
+                            x.ChassisNo,
+                            x.EngineNo,
+                            x.ListPrice,
+                            x.DiscountAmount,
+                            x.SalePrice,
+                            x.CostAmount
+                        }
+                )
+                .ToListAsync();
+
+        foreach (InvoiceProfitRowDto row in own)
+        {
+            string saleNo =
+                SaleNoOf(row.DocumentNo);
+
+            var head =
+                heads.FirstOrDefault(x => string.Equals(x.SaleNo, saleNo, StringComparison.OrdinalIgnoreCase));
+
+            if (head == null)
+            {
+                continue;
+            }
+
+            string customer =
+                string.Join(" - ", new[] { Clean(head.CustomerName), Clean(head.CustomerPhone) }.Where(x => x.Length > 0));
+
+            if (customer.Length > 0)
+            {
+                row.Customer = customer;
+            }
+
+            row.Chassis = Clean(head.ChassisNo);
+
+            if (!string.Equals(saleNo, row.DocumentNo, StringComparison.OrdinalIgnoreCase))
+            {
+                // (the kept charge of the cancelled sale)
+                row.InvoiceNo = saleNo;
+
+                row.Product = "Bank's EMI charge kept on the cancelled sale";
+
+                continue;
+            }
+
+            row.Quantity = 1m;
+
+            // (a used bike's discount is off before the journal : the
+            // price shown is the price sold at; no VAT on a used bike)
+            row.Product =
+                Clean(head.ProductName)
+                + (head.DiscountAmount > 0m
+                    ? $" (list price {Money(head.ListPrice):#,##0}, discount {Money(head.DiscountAmount):#,##0})"
+                    : string.Empty);
+
+            row.Price = Money(head.SalePrice);
+
+            row.Lines =
+                new List<InvoiceProfitLineDto>
+                {
+                    new()
+                    {
+                        LineNo = 1,
+                        ProductName = Clean(head.ProductName),
+                        ChassisNo = Clean(head.ChassisNo),
+                        Detail = Clean(head.EngineNo),
+                        Quantity = 1m,
+                        UnitPrice = Money(head.ListPrice),
+                        Gross = Money(head.ListPrice),
+                        Discount = Money(head.DiscountAmount),
+                        Net = Money(head.SalePrice),
+                        UnitCost = Money(head.CostAmount),
+                        Cost = Money(head.CostAmount),
+                        Profit = Money(head.SalePrice - head.CostAmount)
+                    }
+                };
+        }
+    }
+
+
+    private async Task ReturnDetailsAsync
+    (
+        List<InvoiceProfitRowDto> rows,
+        Dictionary<string, List<(string Name, decimal Amount)>> otherIncome
     )
     {
         List<InvoiceProfitRowDto> own =
@@ -1134,7 +1453,7 @@ public class DailyStatementsRepository
                 .Set<SalesReturns>()
                 .AsNoTracking()
                 .Where(x => numbers.Contains(x.ReturnNo))
-                .Select(x => new { x.SalesReturnId, x.ReturnNo, x.SalesInvoiceNo, x.CustomerName, x.TotalQuantity })
+                .Select(x => new { x.SalesReturnId, x.ReturnNo, x.SalesInvoiceNo, x.CustomerName, x.TotalQuantity, x.IsTakeBack, x.TakeBackValue })
                 .ToListAsync();
 
         List<long> ids =
@@ -1161,6 +1480,10 @@ public class DailyStatementsRepository
                             x.UnitPrice,
                             x.GrossAmount,
                             Discount = x.CampaignMembershipAmount + x.SpecialAmount + x.FractionalShare,
+                            x.DiscountSource,
+                            x.CampaignMembershipAmount,
+                            x.SpecialAmount,
+                            x.FractionalShare,
                             x.LineTotal,
                             x.VatInside,
                             x.CostAmount
@@ -1185,7 +1508,101 @@ public class DailyStatementsRepository
                 row.Customer = Clean(head.CustomerName);
             }
 
+            // A bike taken back into the Used Bikes stock (owner
+            // 2026-11-27) : the sale stays a sale - no sales and no
+            // cost come back, so the line shows the bike and its
+            // take-back value only (CostAmount holds that value, it
+            // is not a cost of this return)
+            if (head.IsTakeBack)
+            {
+                row.Quantity = 0m;
+
+                row.Product =
+                    string.Join(
+                        ", ",
+                        lines
+                            .Where(x => x.SalesReturnId == head.SalesReturnId)
+                            .OrderBy(x => x.LineNo)
+                            .Select(x => Clean(x.ProductName))
+                            .Distinct())
+                    + $" (taken back into the Used Bikes stock at Tk {Money(head.TakeBackValue):#,##0} : the sale stays a sale)";
+
+                row.Lines =
+                    lines
+                        .Where(x => x.SalesReturnId == head.SalesReturnId)
+                        .OrderBy(x => x.LineNo)
+                        .Select
+                        (
+                            x =>
+                                new InvoiceProfitLineDto
+                                {
+                                    LineNo = x.LineNo,
+                                    ProductCode = x.ProductCode,
+                                    ProductName = x.ProductName,
+                                    ChassisNo = Clean(x.ChassisNo),
+                                    Detail =
+                                        string.Join(
+                                            " · ",
+                                            new[]
+                                            {
+                                                Clean(x.EngineNo),
+                                                Clean(x.ColorName),
+                                                $"Taken back into the Used Bikes stock at Tk {Money(x.CostAmount):#,##0} : the sale stays a sale"
+                                            }
+                                            .Where(v => v.Length > 0))
+                                }
+                        )
+                        .ToList();
+
+                row.Chassis =
+                    string.Join(", ", row.Lines.Select(x => x.ChassisNo).Where(x => x.Length > 0));
+
+                // What the take-back charged the customer (EMI
+                // interest, late penalty) : one line each, so the
+                // lines add up to the Profit of the row
+                int lineNo =
+                    row.Lines.Count;
+
+                foreach (var income in
+                    otherIncome
+                        .GetValueOrDefault(row.DocumentNo, new List<(string Name, decimal Amount)>())
+                        .GroupBy(x => x.Name)
+                        .Select(g => new { Name = g.Key, Amount = Money(g.Sum(v => v.Amount)) })
+                        .Where(x => x.Amount != 0m))
+                {
+                    row.Lines.Add(
+                        new InvoiceProfitLineDto
+                        {
+                            LineNo = ++lineNo,
+                            ProductName = income.Name,
+                            Detail = "Charged to the customer when the bike was taken back",
+                            Profit = income.Amount
+                        });
+                }
+
+                continue;
+            }
+
             row.Quantity = -head.TotalQuantity;
+
+            // The flat row : the document's own figures, negative
+            var back =
+                lines.Where(x => x.SalesReturnId == head.SalesReturnId).OrderBy(x => x.LineNo).ToList();
+
+            row.Product =
+                back.Count == 1 ? Clean(back[0].ProductName) : $"{back.Count} items";
+
+            row.Price = -Money(back.Sum(x => x.GrossAmount));
+
+            row.Vat = -Money(back.Sum(x => x.VatInside));
+
+            row.DiscCampaign = -Money(back.Where(x => x.DiscountSource == "Campaign").Sum(x => x.CampaignMembershipAmount));
+
+            row.DiscMembership = -Money(back.Where(x => x.DiscountSource != "Campaign").Sum(x => x.CampaignMembershipAmount));
+
+            row.DiscSpecial = -Money(back.Sum(x => x.SpecialAmount));
+
+            row.DiscFraction = -Money(back.Sum(x => x.FractionalShare));
 
             // A return takes the figures back : negative
             row.Lines =

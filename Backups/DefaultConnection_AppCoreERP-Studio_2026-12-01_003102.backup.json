@@ -1,0 +1,15 @@
+{
+  "FileName": "DefaultConnection_AppCoreERP-Studio_2026-12-01_003102.backup",
+  "ConnectionName": "DefaultConnection",
+  "Host": "100.117.11.97",
+  "Database": "AppCoreERP_Studio",
+  "SizeBytes": 84057589,
+  "Kind": "Monthly",
+  "Note": "Month start Dec 2026",
+  "TakenBy": "System (Nightly Backup)",
+  "TakenDate": "2026-12-01T00:32:38.7352809+06:00",
+  "ToolsVersion": "18.6",
+  "TakenOn": "MY-VIVOBOOK",
+  "OnThisPc": true,
+  "OnOtherPc": false
+}

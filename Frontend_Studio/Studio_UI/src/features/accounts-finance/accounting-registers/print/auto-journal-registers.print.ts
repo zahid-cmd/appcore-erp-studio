@@ -109,6 +109,15 @@ export function saveJournalPrintRequest
     return token;
 }
 
+// Journals as the register counts them : a sale's own receipt
+// follows its invoice inside the same block, so it is not counted
+// (the top line and the Grand Total say the same number)
+function journalCount(journals: { VoucherNo: string; AutoFrom?: string | null }[]): number
+{
+    return journals.filter((x, i) => !(i > 0 && !!x.AutoFrom && journals[i - 1].VoucherNo === x.AutoFrom)).length;
+}
+
+
 function readJournalPrintRequest
 (
     token:
@@ -199,6 +208,8 @@ table.vd-lines { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .jr-narr td { padding: 0.8mm 1.6mm 0.4mm 6.6mm; font-size: 7pt; color: #64748b; }
 .jr-line td { border-bottom: 1px solid #f1f4f9; }
 .jr-line.jr-cr td:first-child { padding-left: 5mm; }
+.jr-entry td { padding-top: 0.6mm; padding-bottom: 1mm; border-bottom: 1px solid #94a3b8; background: #f6f9ff; font-size: 7.2pt; font-weight: 700; color: #334155; }
+.jr-rev-entry td { color: #7f1d1d; background: #fff5f5; }
 .jr-ledger { font-weight: 600; color: #0f172a; }
 .jr-code { margin-top: 0.2mm; font-size: 6.6pt; color: #64748b; }
 .jr-soft { color: #475569; font-size: 7.4pt; }
@@ -406,8 +417,8 @@ function registerHead
             ...(data.request.voucherNo ? [['Journal', data.request.voucherNo]] : []),
             ...(data.request.search ? [['Search', data.request.search]] : []),
             ['Journals', data.list.Truncated && !data.request.voucherNo
-                ? `${data.journals.length} of ${data.list.Total}`
-                : `${data.journals.length}`]
+                ? `${journalCount(data.journals)} of ${data.list.Total}`
+                : `${journalCount(data.journals)}`]
         ]
         .map(([label, value]) => `<span><i>${e(label)}</i>${e(value)}</span>`)
         .join('');
@@ -482,9 +493,22 @@ function registerHtml
         (value: number) =>
             value ? kit.money(value) : '';
 
+    // Group-wise (owner 2026-11-30) : a journal of several entries
+    // closes each of them with its own "Entry n" totals, as the
+    // page shows them; a journal of one entry has its Total only
+    const sum =
+        (lines: AutoJournalLine[], side: 'Debit' | 'Credit') =>
+            lines.reduce((t, x) => t + x[side], 0);
+
     const lineRows =
         (journal: AutoJournal, lines: AutoJournalLine[], reversal: boolean) =>
-            lines
+        {
+            const grouped =
+                lines.some(x => x.GroupNo !== lines[0].GroupNo);
+
+            let entry = 0;
+
+            return lines
                 .map
                 (
                     (line, at) =>
@@ -492,20 +516,29 @@ function registerHtml
                         const note =
                             lineNote(line, journal, reversal);
 
+                        const last =
+                            grouped && (at === lines.length - 1 || lines[at + 1].GroupNo !== line.GroupNo);
+
+                        const mine =
+                            last ? lines.filter(x => x.GroupNo === line.GroupNo) : [];
+
+                        const closing =
+                            last
+                                ? `
+<tr class="jr-entry${reversal ? ' jr-rev-entry' : ''}"><td colspan="${lead}" class="vd-r">Entry ${++entry}</td><td class="vd-r">${kit.money(sum(mine, 'Debit'))}</td><td class="vd-r">${kit.money(sum(mine, 'Credit'))}</td></tr>`
+                                : '';
+
                         return `<tr class="jr-line${at > 0 && line.GroupNo !== lines[at - 1].GroupNo ? ' jr-grp' : ''}${reversal ? ' jr-rev-line' : ''}${line.Credit > 0 && !line.Debit ? ' jr-cr' : ''}">
   <td><div class="jr-ledger">${e(line.LedgerName)}</div><div class="jr-code">${e(line.LedgerCode)}${!withNotes && note ? ` · ${e(note)}` : ''}</div></td>
   ${withParty ? `<td class="jr-soft">${e(lineParty(line, journal))}</td>` : ''}
   ${withNotes ? `<td class="jr-soft">${e(note)}</td>` : ''}
   <td class="vd-r">${money(line.Debit)}</td>
   <td class="vd-r">${money(line.Credit)}</td>
-</tr>`;
+</tr>${closing}`;
                     }
                 )
                 .join('');
-
-    const sum =
-        (lines: AutoJournalLine[], side: 'Debit' | 'Credit') =>
-            lines.reduce((t, x) => t + x[side], 0);
+        };
 
     // A sale's own receipt follows its invoice as a part of the
     // same block : no serial of its own
@@ -652,7 +685,7 @@ function registerSheet
             [{ v:kit.company?.CompanyName ?? '', s:'title' }],
             [bold(`${TITLE.toUpperCase()} - JOURNAL REGISTER`)],
             [bold('Source'), data.list.NodePath || 'All Auto Journals', null, bold('Branch'), data.list.BranchName || 'All Branches'],
-            [bold('Period'), `${kit.date(data.list.From)} - ${kit.date(data.list.To)}`, null, bold('Journals'), data.journals.length],
+            [bold('Period'), `${kit.date(data.list.From)} - ${kit.date(data.list.To)}`, null, bold('Journals'), journalCount(data.journals)],
             [],
             [
                 bold('Voucher No'),

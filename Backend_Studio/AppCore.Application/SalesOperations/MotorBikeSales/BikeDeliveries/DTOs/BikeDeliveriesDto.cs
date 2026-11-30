@@ -98,6 +98,17 @@ public class BikeDeliveryAccessoryDto
     public string Unit { get; set; } = string.Empty;
 
     public int Quantity { get; set; }
+
+    // Gifts with a bike (owner 2026-11-30) :
+    //   ""       an invoice from before the gift records
+    //   Issued   out of stock for this invoice
+    //   Pending  the showroom had no stock : to give later
+    public string GiftStatus { get; set; } = string.Empty;
+
+    // Handed to the customer (Bike Delivery)
+    public bool Given { get; set; }
+
+    public string GivenDate { get; set; } = string.Empty;
 }
 
 
@@ -292,4 +303,8 @@ public class BikeDeliveryDto
     public BikeDeliveryWarrantyDto? Warranty { get; set; }
 
     public bool CanUndo { get; set; }
+
+    // A gift of this bike is still waiting (Pending / not given) :
+    // "Give Pending Gifts" is offered
+    public bool CanGiveGifts { get; set; }
 }

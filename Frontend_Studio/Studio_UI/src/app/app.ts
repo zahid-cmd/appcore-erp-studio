@@ -20,6 +20,12 @@ import
 }
 from '../shared/components/layout/branch-switch/branch-switch-dialog';
 
+import
+{
+    installWholeTakaGuard
+}
+from '../shared/utils/whole-taka';
+
 
 //===============================================================
 // Component
@@ -52,4 +58,9 @@ from '../shared/components/layout/branch-switch/branch-switch-dialog';
 
 export class App
 {
+    constructor()
+    {
+        // Amount boxes (data-taka) take whole taka only (2026-11-28)
+        installWholeTakaGuard();
+    }
 }

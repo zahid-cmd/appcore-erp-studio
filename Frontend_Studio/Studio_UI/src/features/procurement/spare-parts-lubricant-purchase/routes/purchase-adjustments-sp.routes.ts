@@ -40,7 +40,7 @@ Routes =
 
         data:
         {
-            breadcrumb:'Purchase Adjustments - SP'
+            breadcrumb:'Purchase Adjustments - Spare Parts'
         },
 
         loadComponent:() =>
@@ -63,7 +63,7 @@ Routes =
 
         data:
         {
-            breadcrumb:'Add Purchase Adjustments - SP'
+            breadcrumb:'Add Purchase Adjustments - Spare Parts'
         },
 
         loadComponent:() =>
@@ -86,7 +86,7 @@ Routes =
 
         data:
         {
-            breadcrumb:'Edit Purchase Adjustments - SP'
+            breadcrumb:'Edit Purchase Adjustments - Spare Parts'
         },
 
         loadComponent:() =>
@@ -109,7 +109,7 @@ Routes =
 
         data:
         {
-            breadcrumb:'View Purchase Adjustments - SP'
+            breadcrumb:'View Purchase Adjustments - Spare Parts'
         },
 
         loadComponent:() =>

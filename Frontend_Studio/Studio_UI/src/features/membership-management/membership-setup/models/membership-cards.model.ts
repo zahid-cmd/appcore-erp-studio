@@ -32,6 +32,14 @@ export interface MembershipCard
     CardRank:
         number;
 
+    // The look : Silver / Gold / Platinum / Blue / Emerald / Black
+    CardDesign:
+        string;
+
+    // Given free with a brand-new bike (2026-11-30)
+    IsComplimentary:
+        boolean;
+
     // Fee Ledger
     FeeSubGroupCode?:
         string;
@@ -114,6 +122,14 @@ export interface CreateMembershipCard
     CardRank:
         number;
 
+    // The look : Silver / Gold / Platinum / Blue / Emerald / Black
+    CardDesign:
+        string;
+
+    // Given free with a brand-new bike (2026-11-30)
+    IsComplimentary:
+        boolean;
+
     Remarks:
         string;
 
@@ -152,6 +168,24 @@ export interface MembershipCardAccountOption
 
 
 /* ============================================================
+   A card look and the live card using it
+============================================================ */
+export interface MembershipCardDesignUse
+{
+    CardDesign:
+        string;
+    MembershipCardId:
+        number;
+    CardCode:
+        string;
+    CardName:
+        string;
+
+    IsComplimentary:
+        boolean;
+}
+
+/* ============================================================
    Membership Cards Defaults (preview of the next card)
 ============================================================ */
 
@@ -162,6 +196,12 @@ export interface MembershipCardsDefaults
 
     NextCardRank:
         number;
+    // The first look no live card uses ('' = all six used)
+    NextCardDesign:
+        string;
+    // One look, one live card (2026-11-30)
+    UsedDesigns:
+        MembershipCardDesignUse[];
 
     FeeAccount:
         MembershipCardAccountOption;

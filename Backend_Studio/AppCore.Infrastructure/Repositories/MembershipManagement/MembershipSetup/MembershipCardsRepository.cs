@@ -33,14 +33,16 @@ namespace AppCore.Infrastructure.Configurations.MembershipManagement.MembershipS
 //===============================================================
 // Membership Cards Repository
 //
-// Saving a card creates, in one transaction :
+// Saving a card creates, in one transaction (owner 2026-11-29 :
+// the card stands on its own; then a policy per card; then the
+// services per card) :
 //   the card                 MCD-001 (central CodeGenerator)
 //   its Fee Ledger           under SUB-009-003-001
 //   its Discount Ledger      under SUB-004-002-002
-//   its Membership Services row (Service Settings), Pending until
-//   a Service Value is set there, with
-//     an Income Ledger       under SUB-007-005-001
-//     an Expense Ledger      under SUB-004-002-001
+// The card's Membership Services row (with its service income /
+// expense ledgers) is made later, on the Membership Services step.
+// A card made before 2026-11-29 already has that row : its name
+// and status still follow the card here.
 //
 // Every ledger : "<Sub Group Name> - <Card Name>". All of them are
 // renamed, (de)activated, deleted and restored with the card
@@ -67,6 +69,136 @@ public class MembershipCardsRepository :
 
     private const int MaxCardRank =
         999;
+
+    // The looks a card can have (2026-11-29)
+    private static readonly string[] CardDesigns =
+    {
+        "Silver", "Gold", "Platinum", "Blue", "Emerald", "Black"
+    };
+
+    private static string DesignOf
+    (
+        string? design
+    )
+    {
+        string value =
+            (design ?? string.Empty).Trim();
+
+        return CardDesigns.FirstOrDefault(x => string.Equals(x, value, StringComparison.OrdinalIgnoreCase))
+            ?? "Gold";
+    }
+
+    //===========================================================
+    // Card code by design and type (owner 2026-11-30) :
+    //   MC-<design no>-<001 Complimentary | 002 Paid>
+    //   Silver 01, Gold 02, Platinum 03, Blue 04, Emerald 05,
+    //   Black 06 : MC-01-001 Silver Complimentary, MC-01-002
+    //   Silver Paid ... At most two cards per design, one per type.
+    //===========================================================
+
+    private static string CodeOf
+    (
+        string design,
+        bool complimentary
+    )
+    {
+        int number =
+            Array.FindIndex(
+                CardDesigns,
+                x => string.Equals(x, design, StringComparison.OrdinalIgnoreCase))
+            + 1;
+
+        return $"MC-{number:00}-{(complimentary ? "001" : "002")}";
+    }
+
+    private static string TypeText
+    (
+        bool complimentary
+    ) =>
+        complimentary
+            ? "Complimentary"
+            : "Paid";
+
+    // The live cards of one type, but the card excludeId
+    private async Task<List<MembershipCardEntity>> CardsUsingDesignsAsync
+    (
+        long excludeId,
+        bool? complimentary = null
+    )
+    {
+        return await _context
+            .Set<MembershipCardEntity>()
+            .AsNoTracking()
+            .Where
+            (
+                x =>
+                    !x.IsDeleted
+                    &&
+                    x.MembershipCardId != excludeId
+                    &&
+                    (
+                        complimentary == null
+                        ||
+                        x.IsComplimentary == complimentary
+                    )
+            )
+            .ToListAsync();
+    }
+
+    // The first design with no live card of this type ('' = none)
+    private async Task<string> FirstFreeDesignAsync
+    (
+        long excludeId,
+        bool complimentary
+    )
+    {
+        List<MembershipCardEntity> cards =
+            await CardsUsingDesignsAsync(excludeId, complimentary);
+
+        return CardDesigns.FirstOrDefault(d => !cards.Any(c => string.Equals(c.CardDesign, d, StringComparison.OrdinalIgnoreCase)))
+            ?? string.Empty;
+    }
+
+    // The design asked for, refused when it already has a live card
+    // of this type; nothing asked : the first free design
+    private async Task<string> CheckedDesignAsync
+    (
+        string? asked,
+        long excludeId,
+        bool complimentary
+    )
+    {
+        if (string.IsNullOrWhiteSpace(asked))
+        {
+            string free =
+                await FirstFreeDesignAsync(excludeId, complimentary);
+
+            if (free.Length == 0)
+            {
+                throw new InvalidOperationException(
+                    $"Every design already has its {TypeText(complimentary)} card.");
+            }
+
+            return free;
+        }
+
+        string design =
+            DesignOf(asked);
+
+        List<MembershipCardEntity> cards =
+            await CardsUsingDesignsAsync(excludeId, complimentary);
+
+        MembershipCardEntity? user =
+            cards.FirstOrDefault(c => string.Equals(c.CardDesign, design, StringComparison.OrdinalIgnoreCase));
+
+        if (user != null)
+        {
+            throw new InvalidOperationException(
+                $"{design} already has its {TypeText(complimentary)} card : '{user.CardName}' ({user.CardCode}). Choose another design or type.");
+        }
+
+        return design;
+    }
 
 
     //===========================================================
@@ -251,6 +383,12 @@ public class MembershipCardsRepository :
                     CardRank =
                         card.CardRank,
 
+                    CardDesign =
+                        card.CardDesign,
+
+                    IsComplimentary =
+                        card.IsComplimentary,
+
                     FeeSubGroupCode =
                         MembershipCardAccounts.FeeSubGroupCode,
 
@@ -370,11 +508,25 @@ public class MembershipCardsRepository :
         MembershipCardsDefaultsDto result =
             new MembershipCardsDefaultsDto
             {
-                NextCardCode =
-                    await NextCardCodeAsync(),
-
                 NextCardRank =
                     await NextCardRankAsync(),
+
+                // a new card starts as Paid
+                NextCardDesign =
+                    await FirstFreeDesignAsync(0, false),
+
+                UsedDesigns =
+                    (await CardsUsingDesignsAsync(0))
+                        .OrderBy(x => x.CardRank)
+                        .Select(x => new MembershipCardDesignUseDto
+                        {
+                            CardDesign = DesignOf(x.CardDesign),
+                            MembershipCardId = x.MembershipCardId,
+                            CardCode = x.CardCode,
+                            CardName = x.CardName,
+                            IsComplimentary = x.IsComplimentary
+                        })
+                        .ToList(),
 
                 FeeAccount =
                     await AccountOptionAsync(
@@ -709,20 +861,21 @@ public class MembershipCardsRepository :
 
         public MembershipLedgerParent Discount { get; set; } = null!;
 
-        public MembershipLedgerParent ServiceIncome { get; set; } = null!;
+        // only when the card has a service row
+        public MembershipLedgerParent? ServiceIncome { get; set; }
 
-        public MembershipLedgerParent ServiceExpense { get; set; } = null!;
+        public MembershipLedgerParent? ServiceExpense { get; set; }
     }
 
 
     private async Task<CardParents>
         ResolveParentsAsync
         (
-            ServiceSubCategoryEntity subCategory,
+            ServiceSubCategoryEntity? subCategory,
             bool requireActive
         )
     {
-        return new CardParents
+        CardParents parents = new CardParents
         {
             Fee =
                 await MembershipCardAccounts.ResolveParentAsync(
@@ -738,20 +891,26 @@ public class MembershipCardsRepository :
                     "Membership Discount",
                     requireActive),
 
-            ServiceIncome =
+        };
+
+        if (subCategory != null)
+        {
+            parents.ServiceIncome =
                 await MembershipCardAccounts.ResolveParentAsync(
                     _context,
                     subCategory.IncomeSubGroupCode,
                     "Membership Services income",
-                    requireActive),
+                    requireActive);
 
-            ServiceExpense =
+            parents.ServiceExpense =
                 await MembershipCardAccounts.ResolveParentAsync(
                     _context,
                     MembershipCardAccounts.ServiceExpenseSubGroupCode,
                     "Membership Service Charges",
-                    requireActive)
-        };
+                    requireActive);
+        }
+
+        return parents;
     }
 
 
@@ -780,6 +939,8 @@ public class MembershipCardsRepository :
 
     //===========================================================
     // New service row for a card (Pending : no Service Value yet)
+    // (not used by the card any more since 2026-11-29 : kept for
+    // the Membership Services step)
     //===========================================================
 
     private async Task<MembershipServiceEntity>
@@ -823,21 +984,21 @@ public class MembershipCardsRepository :
             IncomeLedgerCode =
                 await MembershipCardAccounts.NextLedgerCodeAsync(
                     _context,
-                    parents.ServiceIncome),
+                    parents.ServiceIncome!),
 
             IncomeLedgerName =
                 CheckedLedgerName(
-                    parents.ServiceIncome.SubGroup.SubGroupName,
+                    parents.ServiceIncome!.SubGroup.SubGroupName,
                     card.CardName),
 
             ExpenseLedgerCode =
                 await MembershipCardAccounts.NextLedgerCodeAsync(
                     _context,
-                    parents.ServiceExpense),
+                    parents.ServiceExpense!),
 
             ExpenseLedgerName =
                 CheckedLedgerName(
-                    parents.ServiceExpense.SubGroup.SubGroupName,
+                    parents.ServiceExpense!.SubGroup.SubGroupName,
                     card.CardName),
 
             Remarks =
@@ -866,7 +1027,7 @@ public class MembershipCardsRepository :
         SyncLedgersAsync
         (
             MembershipCardEntity card,
-            MembershipServiceEntity row,
+            MembershipServiceEntity? row,
             CardParents parents,
             long userId
         )
@@ -888,6 +1049,12 @@ public class MembershipCardsRepository :
             $"System generated from Membership Cards {card.CardCode} (member discounts).",
             parents.Discount,
             userId);
+
+        // the service ledgers : only once the card has its service row
+        if (row == null || parents.ServiceIncome == null || parents.ServiceExpense == null)
+        {
+            return;
+        }
 
         await MembershipCardAccounts.SyncLedgerAsync(
             _context,
@@ -933,27 +1100,38 @@ public class MembershipCardsRepository :
             cardRank,
             0);
 
-        ServiceSubCategoryEntity subCategory =
-            await MembershipCardAccounts.ResolveServiceSubCategoryAsync(
-                _context,
-                true);
+        string cardDesign =
+            await CheckedDesignAsync(
+                dto.CardDesign,
+                0,
+                dto.IsComplimentary);
 
+        // the card on its own : fee and discount ledgers only
         CardParents parents =
             await ResolveParentsAsync(
-                subCategory,
+                null,
                 true);
 
         MembershipCardEntity card =
             new MembershipCardEntity
             {
+                // MC-<design no>-<001 Complimentary | 002 Paid>
                 CardCode =
-                    await NextCardCodeAsync(),
+                    CodeOf(
+                        cardDesign,
+                        dto.IsComplimentary),
 
                 CardName =
                     cardName,
 
                 CardRank =
                     cardRank,
+
+                CardDesign =
+                    cardDesign,
+
+                IsComplimentary =
+                    dto.IsComplimentary,
 
                 FeeLedgerCode =
                     await MembershipCardAccounts.NextLedgerCodeAsync(
@@ -1002,24 +1180,11 @@ public class MembershipCardsRepository :
             .Add(
                 card);
 
-        // The card id is needed by its service row
         await _context.SaveChangesAsync();
-
-        MembershipServiceEntity row =
-            await NewServiceRowAsync(
-                card,
-                subCategory,
-                parents,
-                userId);
-
-        _context
-            .Set<MembershipServiceEntity>()
-            .Add(
-                row);
 
         await SyncLedgersAsync(
             card,
-            row,
+            null,
             parents,
             userId);
 
@@ -1086,6 +1251,22 @@ public class MembershipCardsRepository :
             cardRank,
             card.MembershipCardId);
 
+        // Design and type make the code : fixed once saved
+        if
+        (
+            !string.Equals(
+                DesignOf(dto.CardDesign),
+                card.CardDesign,
+                StringComparison.OrdinalIgnoreCase)
+            ||
+            dto.IsComplimentary !=
+            card.IsComplimentary
+        )
+        {
+            throw new InvalidOperationException(
+                "Card Design and Card Type are fixed once the card is saved (they make its code).");
+        }
+
         MembershipServiceEntity? row =
             await _context
                 .Set<MembershipServiceEntity>()
@@ -1098,12 +1279,11 @@ public class MembershipCardsRepository :
                         !x.IsDeleted
                 );
 
-        // A card without a service row (should not happen) gets one now
-        ServiceSubCategoryEntity subCategory =
+        // A card without a service row stays so : the row is made on
+        // the Membership Services step (owner 2026-11-29)
+        ServiceSubCategoryEntity? subCategory =
             row == null
-                ? await MembershipCardAccounts.ResolveServiceSubCategoryAsync(
-                    _context,
-                    true)
+                ? null
                 : await LoadSubCategoryAsync(
                     row.ServiceSubCategoryId);
 
@@ -1121,6 +1301,7 @@ public class MembershipCardsRepository :
 
         card.CardRank =
             cardRank;
+
 
         card.FeeLedgerName =
             CheckedLedgerName(
@@ -1152,22 +1333,10 @@ public class MembershipCardsRepository :
 
         if
         (
-            row == null
+            row != null
+            &&
+            subCategory != null
         )
-        {
-            row =
-                await NewServiceRowAsync(
-                    card,
-                    subCategory,
-                    parents,
-                    userId);
-
-            _context
-                .Set<MembershipServiceEntity>()
-                .Add(
-                    row);
-        }
-        else
         {
             string serviceName =
                 MembershipCardAccounts.Clean(
@@ -1184,12 +1353,12 @@ public class MembershipCardsRepository :
 
             row.IncomeLedgerName =
                 CheckedLedgerName(
-                    parents.ServiceIncome.SubGroup.SubGroupName,
+                    parents.ServiceIncome!.SubGroup.SubGroupName,
                     cardName);
 
             row.ExpenseLedgerName =
                 CheckedLedgerName(
-                    parents.ServiceExpense.SubGroup.SubGroupName,
+                    parents.ServiceExpense!.SubGroup.SubGroupName,
                     cardName);
 
             if
@@ -1445,6 +1614,11 @@ public class MembershipCardsRepository :
                         card.MembershipCardId
                         &&
                         x.IsDeleted
+                        &&
+                        // only the row deleted together with the card
+                        // (a service deleted on its own page stays deleted)
+                        x.DeletedDate ==
+                        card.DeletedDate
                 )
                 .OrderByDescending
                 (
@@ -1460,11 +1634,20 @@ public class MembershipCardsRepository :
                 card.CardRank,
                 card.MembershipCardId);
 
-            ServiceSubCategoryEntity subCategory =
+            // Its design / type taken meanwhile : not restored
+            MembershipCardEntity? other =
+                (await CardsUsingDesignsAsync(card.MembershipCardId, card.IsComplimentary))
+                    .FirstOrDefault(c => string.Equals(c.CardDesign, card.CardDesign, StringComparison.OrdinalIgnoreCase));
+
+            if (other != null)
+            {
+                throw new InvalidOperationException(
+                    $"{card.CardCode} ({card.CardDesign} {TypeText(card.IsComplimentary)}) is now used by '{other.CardName}'.");
+            }
+
+            ServiceSubCategoryEntity? subCategory =
                 row == null
-                    ? await MembershipCardAccounts.ResolveServiceSubCategoryAsync(
-                        _context,
-                        false)
+                    ? null
                     : await LoadSubCategoryAsync(
                         row.ServiceSubCategoryId);
 

@@ -132,7 +132,9 @@
                             placeholder="100,000"
                             [value]="lumpBox(entity.LumpBaseAmount)"
                             inputMode="decimal"
-                            [maxLength]="15"
+                            [maxLength]="15"
+                            [taka]="true"
+
                             (valueChange)="onNumber('LumpBaseAmount', $event)"
                             [disabled]="isViewMode"
                             [required]="true">
@@ -143,7 +145,9 @@
                             placeholder="1,000"
                             [value]="lumpBox(entity.LumpInterestAmount)"
                             inputMode="decimal"
-                            [maxLength]="15"
+                            [maxLength]="15"
+                            [taka]="true"
+
                             (valueChange)="onNumber('LumpInterestAmount', $event)"
                             [disabled]="isViewMode"
                             [required]="true">
@@ -234,7 +238,9 @@
                             placeholder="0"
                             [value]="entity.MinDownPaymentAmount || ''"
                             inputMode="decimal"
-                            [maxLength]="12"
+                            [maxLength]="12"
+                            [taka]="true"
+
                             (valueChange)="onNumber('MinDownPaymentAmount', $event)"
                             [disabled]="isViewMode">
                         </app-textbox>
@@ -258,7 +264,7 @@
 
                 <div class="epl-part epl-rule">
                     <span class="epl-title">Late Penalty</span>
-                    <span class="epl-formula">Added to an installment that is paid late</span>
+                    <span class="epl-formula">{{ penaltyFormula }}</span>
                 </div>
 
                 <div class="epl-grid">
@@ -279,7 +285,9 @@
                             placeholder="0"
                             [value]="entity.PenaltyValue || ''"
                             inputMode="decimal"
-                            [maxLength]="10"
+                            [maxLength]="10"
+                            [taka]="entity.PenaltyType === 'Fixed'"
+
                             (valueChange)="onNumber('PenaltyValue', $event)"
                             [disabled]="isViewMode"
                             [required]="true">
@@ -294,6 +302,19 @@
                             (valueChange)="onNumber('GraceDays', $event)"
                             [disabled]="isViewMode">
                         </app-textbox>
+                    }
+
+                    <!-- Recurring (owner 2026-11-29) : a fixed penalty for every month late -->
+                    @if (entity.PenaltyType === 'Fixed')
+                    {
+                        <app-toggle-switch
+                            label="Recurring"
+                            onText="Every month late"
+                            offText="Once only"
+                            [value]="!!entity.PenaltyRecurring"
+                            (valueChange)="onRecurring($event)"
+                            [disabled]="isViewMode">
+                        </app-toggle-switch>
                     }
 
                 </div>
@@ -333,7 +354,7 @@
 
                     <label class="epl-try-field">
                         <span>Price (Tk)</span>
-                        <input
+                        <input data-taka
                             class="epl-try-input"
                             inputmode="decimal"
                             maxlength="15"

@@ -99,8 +99,10 @@ public class PublicWebsiteController : ControllerBase
 
         site.EnquiryOff = EnquiryOff;
 
+        // (2026-11-28) the calculator is for In-House EMI : not with
+        // EMI off or Basic (Credit Card EMI only)
         site.EmiOff =
-            AppCore.Application.Platform.Tenancy.ModuleSwitch.IsOff(AppCore.Application.Platform.Tenancy.ModuleKeys.Emi);
+            !AppCore.Application.Platform.Tenancy.ModuleSwitch.IsFull(AppCore.Application.Platform.Tenancy.ModuleKeys.Emi);
 
         return Ok(site);
     }

@@ -66,6 +66,18 @@ from '../accounting-lookup.service';
 
 import
 {
+    LedgerRegistersService
+}
+from '../../../../features/accounts-finance/accounting-registers/services/ledger-registers.service';
+
+import
+{
+    formatBalance
+}
+from '../../../../features/accounts-finance/accounting-registers/models/ledger-registers.model';
+
+import
+{
     VoucherLedger,
     PartyOption,
     VoucherMode,
@@ -153,22 +165,24 @@ interface CreditOption
 // Voucher Master Data (Receipt Voucher / Payment Voucher)
 //
 // [mode] decides the sides :
-//   receipt : money (Receipt Mode) = DEBIT, entered first;
-//             accounts (Account Details) = CREDIT
+//   receipt : money (Receipt Mode) = DEBIT;
+//             accounts (Account Details) = CREDIT, entered first
 //   payment : accounts (Pay To) = DEBIT, entered first;
 //             money (Payment Mode) = CREDIT
+// Both vouchers : accounts are entered first (freely), the money
+// side follows the balance.
 // Inside the component data.Debits are always the money rows and
 // data.Credits the account rows; the page maps them to its own
 // debit / credit tables.
 //
 //   LEFT
 //     1. Voucher Information : Voucher Date, Voucher No (preview)
-//     2. Receipt Mode (DEBIT, entered first) :
+//     2. Receipt Mode (DEBIT, entered second) :
 //          Mode → Account Sub-Group → Account Ledger, Amount,
 //          Short Notes, + Add
 //     3. Account Details (CREDIT) :
 //          Ledger Type → Account Sub-Group → Account Ledger,
-//          Amount (= balance by default), Short Notes, + Add
+//          Amount, Short Notes, + Add (entered first, shown on top)
 //   RIGHT
 //     Detail Narration (one line), then Transaction Summary (debits first,
 //     then credits, Total, Balance Remaining)
@@ -220,6 +234,105 @@ implements OnInit
 
     private readonly cdr =
         inject(ChangeDetectorRef);
+
+    private readonly registers =
+        inject(LedgerRegistersService);
+
+
+    //===========================================================
+    // Current balance of the picked party / account ledger
+    // (owner 2026-11-29) : beside Ledger Type, all branches, up to
+    // today
+    //===========================================================
+
+    creditBalanceText =
+        '';
+
+    creditBalanceSide:
+        'Dr' | 'Cr' | '' = '';
+
+    creditBalanceLoading =
+        false;
+
+    private creditBalanceFor =
+        '';
+
+    private loadCreditBalance():
+        void
+    {
+        const code =
+            this.creditLedger.trim();
+
+        this.creditBalanceFor =
+            code;
+
+        this.creditBalanceText =
+            '';
+
+        this.creditBalanceSide =
+            '';
+
+        if (!code)
+        {
+            this.creditBalanceLoading = false;
+
+            return;
+        }
+
+        this.creditBalanceLoading =
+            true;
+
+        this.cdr.detectChanges();
+
+        const d =
+            new Date();
+
+        const today =
+            `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+        this.registers
+            .getStatement({ apiType:'general-ledger', ledgerCode:code, from:today, to:today, branchId:0, showCancelled:false } as any)
+            .subscribe(
+                {
+                    next:
+                        x =>
+                        {
+                            // a newer pick wins
+                            if (this.creditBalanceFor !== code)
+                            {
+                                return;
+                            }
+
+                            this.creditBalanceText =
+                                formatBalance(x.Closing).replace(/\.00\b/, '');
+
+                            this.creditBalanceSide =
+                                x.Closing > 0 ? 'Dr' : x.Closing < 0 ? 'Cr' : '';
+
+                            this.creditBalanceLoading =
+                                false;
+
+                            this.cdr.detectChanges();
+                        },
+                    error:
+                        () =>
+                        {
+                            if (this.creditBalanceFor !== code)
+                            {
+                                return;
+                            }
+
+                            this.creditBalanceText =
+                                'not available';
+
+                            this.creditBalanceLoading =
+                                false;
+
+                            this.cdr.detectChanges();
+                        }
+                }
+            );
+    }
 
 
     //===========================================================
@@ -565,11 +678,6 @@ implements OnInit
         string =
         '';
 
-    // The user typed an amount : stop following the balance
-    private creditAmountTouched:
-        boolean =
-        false;
-
 
     //===========================================================
     // Initialize
@@ -806,8 +914,8 @@ implements OnInit
     //===========================================================
     // Totals / rules
     //
-    // "First" side = entered first (receipt : money, payment :
-    // accounts); "second" side = the other one.
+    // "First" side = entered first : the accounts (both vouchers);
+    // "second" side = the money rows.
     //   • 2+ first rows → ONE second row, equal to the balance
     //   • 1 first row   → several second rows, up to the balance
     //   • once a second row exists the first side is locked
@@ -845,17 +953,14 @@ implements OnInit
     private get firstCount():
         number
     {
-        return this.isPayment
-            ? this.data.Credits.length
-            : this.data.Debits.length;
+        // Both vouchers : the account side (data.Credits) first
+        return this.data.Credits.length;
     }
 
     private get secondCount():
         number
     {
-        return this.isPayment
-            ? this.data.Debits.length
-            : this.data.Credits.length;
+        return this.data.Debits.length;
     }
 
     // First side − second side (left to enter on the second side)
@@ -863,9 +968,7 @@ implements OnInit
         number
     {
         return roundMoney(
-            this.isPayment
-                ? this.totalCredit - this.totalDebit
-                : this.totalDebit - this.totalCredit
+            this.totalCredit - this.totalDebit
         );
     }
 
@@ -891,7 +994,7 @@ implements OnInit
     {
         return this.isPayment
             ? 'pay-to account (debit)'
-            : 'receipt mode (debit)';
+            : 'account (credit)';
     }
 
     private get secondName():
@@ -899,7 +1002,7 @@ implements OnInit
     {
         return this.isPayment
             ? 'payment mode (credit)'
-            : 'account (credit)';
+            : 'receipt mode (debit)';
     }
 
     // Debit + credit rows entered
@@ -1064,7 +1167,7 @@ implements OnInit
         {
             return this.isPayment
                 ? 'Locked : remove the payment rows to change the pay-to accounts.'
-                : 'Locked : remove the credits to change the receipt modes.';
+                : 'Locked : remove the receipt modes to change the accounts.';
         }
 
         return '';
@@ -1106,7 +1209,7 @@ implements OnInit
         {
             return this.isPayment
                 ? 'Balanced : nothing left to pay.'
-                : 'Balanced : nothing left to credit.';
+                : 'Balanced : nothing left to receive.';
         }
 
         if
@@ -1115,13 +1218,13 @@ implements OnInit
         )
         {
             return this.secondCount === 0
-                ? `Several debits : one ${this.secondName} for the full balance.`
-                : `Several debits allow only one ${this.secondName}.`;
+                ? `Several ${this.isPayment ? 'pay-to rows' : 'accounts'} : one ${this.secondName} for the full balance.`
+                : `Several ${this.isPayment ? 'pay-to rows' : 'accounts'} allow only one ${this.secondName}.`;
         }
 
         return this.isPayment
             ? `Up to ${this.money(this.balance)} left to pay.`
-            : `Up to ${this.money(this.balance)} left to credit.`;
+            : `Up to ${this.money(this.balance)} left to receive.`;
     }
 
     //-----------------------------------------------------------
@@ -1131,9 +1234,7 @@ implements OnInit
     get canAddDebit():
         boolean
     {
-        return this.isPayment
-            ? this.canAddSecond
-            : this.canAddFirst;
+        return this.canAddSecond;
     }
 
     // Payment Voucher : several pay-to rows → one payment row for
@@ -1141,17 +1242,13 @@ implements OnInit
     get debitAmountLocked():
         boolean
     {
-        return this.isPayment
-            &&
-            this.secondAmountLocked;
+        return this.secondAmountLocked;
     }
 
     get debitHintWarn():
         boolean
     {
-        return this.isPayment
-            ? this.secondHintWarn
-            : this.firstHintWarn;
+        return this.secondHintWarn;
     }
 
     // Money rows can be removed while no account row depends on
@@ -1159,9 +1256,7 @@ implements OnInit
     get debitRemoveLocked():
         boolean
     {
-        return !this.isPayment
-            &&
-            this.data.Credits.length > 0;
+        return false;
     }
 
     //-----------------------------------------------------------
@@ -1171,35 +1266,26 @@ implements OnInit
     get canAddCredit():
         boolean
     {
-        return this.isPayment
-            ? this.canAddFirst
-            : this.canAddSecond;
+        return this.canAddFirst;
     }
 
-    // Receipt Voucher : several receipt modes → one account row for
-    // the full balance
+    // The account side is entered first : its amount is free
     get creditAmountLocked():
         boolean
     {
-        return !this.isPayment
-            &&
-            this.secondAmountLocked;
+        return false;
     }
 
     get creditHintWarn():
         boolean
     {
-        return this.isPayment
-            ? this.firstHintWarn
-            : this.secondHintWarn;
+        return this.firstHintWarn;
     }
 
     get creditRemoveLocked():
         boolean
     {
-        return this.isPayment
-            &&
-            this.data.Debits.length > 0;
+        return this.data.Debits.length > 0;
     }
 
     get ledgerTypeLocked():
@@ -1213,9 +1299,7 @@ implements OnInit
     get creditHint():
         string
     {
-        return this.isPayment
-            ? this.firstHint
-            : this.secondHint;
+        return this.firstHint;
     }
 
     // One mode per voucher (multi mode OFF) : fixed by the first
@@ -1232,9 +1316,7 @@ implements OnInit
         string
     {
         const side =
-            this.isPayment
-                ? this.secondHint
-                : this.firstHint;
+            this.secondHint;
 
         if
         (
@@ -1687,8 +1769,6 @@ implements OnInit
         // Payment Voucher : the money side follows the pay-to total
         if
         (
-            this.isPayment
-            &&
             amount > this.balance
         )
         {
@@ -1700,8 +1780,6 @@ implements OnInit
 
         if
         (
-            this.isPayment
-            &&
             this.nextSecondIsLast
             &&
             amount !== this.balance
@@ -2196,6 +2274,8 @@ implements OnInit
         this.creditError =
             '';
 
+        this.loadCreditBalance();
+
         this.followBalance();
     }
 
@@ -2209,8 +2289,6 @@ implements OnInit
         this.creditAmountText =
             String(input ?? '');
 
-        this.creditAmountTouched =
-            true;
 
         this.creditError =
             '';
@@ -2233,43 +2311,22 @@ implements OnInit
     {
         const text =
             this.balance > 0
-                ? this.balance.toFixed(2)
+                ? Math.round(this.balance).toLocaleString('en-US')
                 : '';
 
-        // Payment Voucher : the money side is the second side
+        // Both vouchers : the money side is the second side and
+        // follows what is left of the accounts
         if
         (
-            this.isPayment
-        )
-        {
-            if
-            (
-                this.debitAmountLocked
-                ||
-                !this.debitAmountTouched
-            )
-            {
-                this.debitAmountText =
-                    text;
-
-                this.debitAmountTouched =
-                    false;
-            }
-
-            return;
-        }
-
-        if
-        (
-            this.creditAmountLocked
+            this.debitAmountLocked
             ||
-            !this.creditAmountTouched
+            !this.debitAmountTouched
         )
         {
-            this.creditAmountText =
+            this.debitAmountText =
                 text;
 
-            this.creditAmountTouched =
+            this.debitAmountTouched =
                 false;
         }
     }
@@ -2343,33 +2400,7 @@ implements OnInit
             return;
         }
 
-        if
-        (
-            !this.isPayment
-            &&
-            amount > this.balance
-        )
-        {
-            this.creditError =
-                `Amount cannot be more than the balance ${this.money(this.balance)}.`;
 
-            return;
-        }
-
-        if
-        (
-            !this.isPayment
-            &&
-            this.nextSecondIsLast
-            &&
-            amount !== this.balance
-        )
-        {
-            this.creditError =
-                `Last line : the amount must be the full balance ${this.money(this.balance)}.`;
-
-            return;
-        }
 
         const line:
             VoucherCreditLine =
@@ -2414,8 +2445,6 @@ implements OnInit
         this.creditError =
             '';
 
-        this.creditAmountTouched =
-            false;
 
         this.buildCreditLedgerItems();
 
@@ -2479,8 +2508,6 @@ implements OnInit
         this.creditError =
             '';
 
-        this.creditAmountTouched =
-            false;
 
         this.followBalance();
     }

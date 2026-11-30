@@ -144,7 +144,8 @@ internal static class Fa
                     ? (cost - residual) / (lifeYears * 12m)
                     : cost * ratePercent / 100m / 12m;
 
-        charge = Round(charge);
+        // whole taka (owner 2026-11-28); the last month takes what is left
+        charge = Math.Round(charge, 0, MidpointRounding.AwayFromZero);
 
         return charge <= 0 ? 0 : Math.Min(charge, left);
     }

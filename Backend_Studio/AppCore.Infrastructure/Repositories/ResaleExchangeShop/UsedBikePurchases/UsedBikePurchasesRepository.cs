@@ -54,8 +54,12 @@ namespace AppCore.Infrastructure.Repositories.ResaleExchangeShop.UsedBikePurchas
 //   Cr the customer's own ledger (the whole invoice)
 // A Payment Voucher pays the customer later.
 // On Post each bike comes into the Used Bikes stock (UsedBikes,
-// Source "Purchase") of the branch. A posted purchase is not
-// undone here.
+// Source "Purchase") of the branch.
+// Cancel (owner 2026-11-28) : a posted purchase is cancelled as a
+// whole - the journal reversed, its bikes out of the stock. Refused
+// when a bike is sold or on a sale, has make-ready cost on it (the
+// company has put money in it), or the purchase is used / held as
+// exchange value on a Sales Invoice - MB.
 //===============================================================
 
 public class UsedBikePurchasesRepository
@@ -155,7 +159,9 @@ public class UsedBikePurchasesRepository
         if (purchase.Status != UsedBikePurchaseStatuses.Draft)
         {
             throw new InvalidOperationException(
-                $"This purchase is already posted ({purchase.PurchaseNo}) : it cannot be {what}.");
+                purchase.Status == UsedBikePurchaseStatuses.Cancelled
+                    ? $"This purchase is cancelled ({purchase.PurchaseNo}) : it cannot be {what}."
+                    : $"This purchase is already posted ({purchase.PurchaseNo}) : it cannot be {what}.");
         }
 
         return purchase;
@@ -286,6 +292,11 @@ public class UsedBikePurchasesRepository
                                 PostedDate =
                                     x.PostedDate is DateTime posted
                                         ? Day(DateOnly.FromDateTime(posted.AddHours(6)))
+                                        : string.Empty,
+                                CancelReason = x.CancelReason,
+                                CancelledDate =
+                                    x.CancelledDate is DateTime cancelled
+                                        ? Day(DateOnly.FromDateTime(cancelled.AddHours(6)))
                                         : string.Empty,
                                 ExchangeInvoiceNo = x.ExchangeSalesInvoiceId != null ? x.ExchangeSalesInvoiceNo : string.Empty,
                                 ExchangeAmount = x.ExchangeSalesInvoiceId != null ? x.ExchangeAmount : 0m,
@@ -988,6 +999,170 @@ public class UsedBikePurchasesRepository
             "Post",
             "Used Bike Purchase Posted",
             $"{purchase.PurchaseNo} : {Summary(purchase)}. The amount is on the customer's ledger (paid later by a Payment Voucher); the bikes are in the Used Bikes stock.",
+            userId,
+            userName);
+
+        await _context.SaveChangesAsync();
+
+        await transaction.CommitAsync();
+    }
+
+    //===========================================================
+    // Cancel of a posted purchase (the whole invoice)
+    //===========================================================
+    public async Task CancelAsync
+    (
+        long usedBikePurchaseId,
+        string? reason,
+        long userId,
+        string userName
+    )
+    {
+        string why = OneLine(reason, 300);
+
+        if (why.Length == 0)
+        {
+            throw new InvalidOperationException("Write the reason of the cancel.");
+        }
+
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+
+        UsedBikePurchasesEntity purchase =
+            await _context.Set<UsedBikePurchasesEntity>()
+                .FirstOrDefaultAsync(x => x.UsedBikePurchaseId == usedBikePurchaseId && !x.IsDeleted)
+            ?? throw new KeyNotFoundException("The purchase was not found.");
+
+        if (purchase.Status != UsedBikePurchaseStatuses.Posted)
+        {
+            throw new InvalidOperationException(
+                purchase.Status == UsedBikePurchaseStatuses.Cancelled
+                    ? $"This purchase is already cancelled ({purchase.PurchaseNo})."
+                    : "This purchase is still a draft : delete it instead.");
+        }
+
+        // Exchange : used on a posted invoice, or held by a draft
+        List<string> usedOn =
+            await _context.Set<UsedBikePurchaseExchangesEntity>()
+                .AsNoTracking()
+                .Where(x => x.UsedBikePurchaseId == purchase.UsedBikePurchaseId)
+                .Select(x => x.SalesInvoiceNo)
+                .ToListAsync();
+
+        if (usedOn.Count > 0)
+        {
+            throw new InvalidOperationException(
+                $"{purchase.PurchaseNo} is used as exchange value on Sales Invoice - MB {string.Join(", ", usedOn)} : it cannot be cancelled.");
+        }
+
+        var held =
+            await _context.Set<SalesInvoicesMbEntity>()
+                .AsNoTracking()
+                .Where(x => !x.IsDeleted
+                            && x.ExchangePurchaseId == purchase.UsedBikePurchaseId
+                            && (x.Status == "Draft" || x.Status == "Approved"))
+                .Select(x => new { x.InvoiceNo })
+                .FirstOrDefaultAsync();
+
+        if (held != null)
+        {
+            throw new InvalidOperationException(
+                $"{purchase.PurchaseNo} is taken as exchange value on a Sales Invoice - MB that is not posted yet{(string.IsNullOrWhiteSpace(held.InvoiceNo) ? string.Empty : " (" + held.InvoiceNo + ")")} : remove it there first.");
+        }
+
+        List<UsedBikePurchaseLinesEntity> lines =
+            await _context.Set<UsedBikePurchaseLinesEntity>()
+                .AsNoTracking()
+                .Where(x => x.UsedBikePurchaseId == purchase.UsedBikePurchaseId)
+                .OrderBy(x => x.LineNo)
+                .ToListAsync();
+
+        List<long> bikeIds =
+            lines
+                .Where(x => x.UsedBikeId is > 0)
+                .Select(x => x.UsedBikeId!.Value)
+                .ToList();
+
+        List<UsedBikesEntity> bikes =
+            await _context.Set<UsedBikesEntity>()
+                .Where(x => bikeIds.Contains(x.UsedBikeId) && !x.IsDeleted)
+                .ToListAsync();
+
+        if (bikes.Count != lines.Count)
+        {
+            throw new InvalidOperationException(
+                "A bike of this purchase was not found in the Used Bikes stock : the purchase cannot be cancelled.");
+        }
+
+        foreach (UsedBikesEntity bike in bikes)
+        {
+            if (bike.Status != UsedBikeStatuses.InStock)
+            {
+                throw new InvalidOperationException(
+                    $"Chassis {bike.ChassisNo} is already sold : cancel its sale first.");
+            }
+
+            // Money was put in the bike : the purchase stays
+            if (bike.MakeReadyCost > 0m)
+            {
+                throw new InvalidOperationException(
+                    $"Chassis {bike.ChassisNo} has make-ready cost of Tk {Taka(bike.MakeReadyCost)} on it : the purchase cannot be cancelled.");
+            }
+        }
+
+        // On a sale that is not posted yet
+        string? onDraftSale =
+            await _context.Set<AppCore.Domain.Entities.ResaleExchangeShop.UsedBikeSales>()
+                .AsNoTracking()
+                .Where(x => !x.IsDeleted && x.Status == "Draft" && bikeIds.Contains(x.UsedBikeId))
+                .Select(x => x.ChassisNo)
+                .FirstOrDefaultAsync();
+
+        if (onDraftSale != null)
+        {
+            throw new InvalidOperationException(
+                $"Chassis {onDraftSale} is on a draft of Sales - Used Bikes : delete that draft first.");
+        }
+
+        DateTime now = DateTime.UtcNow;
+
+        DateOnly cancelDate = Today() < purchase.PurchaseDate ? purchase.PurchaseDate : Today();
+
+        await _posting.ReverseAsync(purchase.PurchaseNo, cancelDate, why, userId);
+
+        purchase.Status = UsedBikePurchaseStatuses.Cancelled;
+        purchase.CancelReason = why;
+        purchase.CancelledBy = userId;
+        purchase.CancelledDate = now;
+        purchase.ModifiedBy = userId;
+        purchase.ModifiedDate = now;
+
+        // The bikes leave the Used Bikes stock
+        foreach (UsedBikesEntity bike in bikes)
+        {
+            bike.IsDeleted = true;
+            bike.ModifiedBy = userId;
+            bike.ModifiedDate = now;
+
+            _context.ActivityHistories.Add(
+                new ActivityHistory
+                {
+                    Module = UsedBikeHistory.Module,
+                    EntityName = UsedBikeHistory.Entity,
+                    EntityId = bike.UsedBikeId,
+                    ActivityType = "Delete",
+                    ActivityTitle = "Purchase Cancelled",
+                    ActivityDescription = $"Chassis {bike.ChassisNo} ({bike.ProductName}) : purchase {purchase.PurchaseNo} from {purchase.CustomerName} cancelled, the bike is out of the Used Bikes stock. Reason : {why}",
+                    PerformedBy = userId,
+                    PerformedByName = string.IsNullOrWhiteSpace(userName) ? "System" : userName,
+                    PerformedDate = now
+                });
+        }
+
+        AddHistory(
+            purchase,
+            "Cancel",
+            "Used Bike Purchase Cancelled",
+            $"{purchase.PurchaseNo} : {Summary(purchase)} - journal reversed, the bikes are out of the Used Bikes stock. If the customer was already paid, he owes that money back. Reason : {why}",
             userId,
             userName);
 

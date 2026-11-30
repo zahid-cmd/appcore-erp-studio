@@ -388,18 +388,18 @@ public class EmiCollectionsRepository
             throw new InvalidOperationException("The collection date cannot be in the future.");
         }
 
-        decimal amount = decimal.Round(dto.Amount, 2);
+        decimal amount = decimal.Round(dto.Amount, 0);
 
         if (amount <= 0m || amount != dto.Amount)
         {
-            throw new InvalidOperationException("The amount must be more than 0 with at most 2 decimals.");
+            throw new InvalidOperationException("The amount must be more than 0, in whole taka (no paisa).");
         }
 
-        decimal penaltyTaken = decimal.Round(dto.Penalty, 2);
+        decimal penaltyTaken = decimal.Round(dto.Penalty, 0);
 
         if (penaltyTaken < 0m || penaltyTaken != dto.Penalty)
         {
-            throw new InvalidOperationException("The late penalty cannot be less than 0, with at most 2 decimals.");
+            throw new InvalidOperationException("The late penalty cannot be less than 0, in whole taka (no paisa).");
         }
 
         //-------------------------------------------------------

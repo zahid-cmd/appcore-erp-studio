@@ -99,6 +99,12 @@ import
 }
 from '../accounting.models';
 
+import
+{
+    ChargePreviewComponent
+}
+from '../charge-preview/charge-preview';
+
 
 //===============================================================
 // Local Types
@@ -153,7 +159,8 @@ interface SelectItem
         TextboxComponent,
         DropdownComponent,
         SearchDropdownComponent,
-        DatepickerComponent
+        DatepickerComponent,
+        ChargePreviewComponent
     ],
 
     templateUrl:'./payment-desk.html',
@@ -1259,7 +1266,7 @@ implements OnInit, OnDestroy
         const show =
             (value: number, decimals: boolean): string =>
                 value
-                    ? (decimals ? value.toFixed(2) : String(value))
+                    ? (decimals ? Math.round(value).toLocaleString('en-US') : String(value))
                     : '';
 
         this.chargePercentText =
@@ -1753,7 +1760,7 @@ implements OnInit, OnDestroy
             );
 
         row.ChargeAmount =
-            roundMoney(
+            Math.round(
                 row.Amount * row.ChargePercent / 100
             );
 
@@ -1764,7 +1771,7 @@ implements OnInit, OnDestroy
 
         this.chargeAmountText =
             row.ChargeAmount
-                ? row.ChargeAmount.toFixed(2)
+                ? Math.round(row.ChargeAmount).toLocaleString('en-US')
                 : '';
 
         this.syncCustomer(row);
@@ -1792,13 +1799,13 @@ implements OnInit, OnDestroy
                     );
 
                 row.ChargeAmount =
-                    roundMoney(
+                    Math.round(
                         row.Amount * row.ChargePercent / 100
                     );
 
                 this.chargeAmountText =
                     row.ChargeAmount
-                        ? row.ChargeAmount.toFixed(2)
+                        ? Math.round(row.ChargeAmount).toLocaleString('en-US')
                         : '';
 
                 this.syncCustomer(row);
@@ -2229,12 +2236,12 @@ implements OnInit, OnDestroy
         {
             this.customerInterestText =
                 row.CustomerInterestAmount
-                    ? row.CustomerInterestAmount.toFixed(2)
+                    ? Math.round(row.CustomerInterestAmount).toLocaleString('en-US')
                     : '';
 
             this.customerChargeText =
                 row.CustomerChargeAmount
-                    ? row.CustomerChargeAmount.toFixed(2)
+                    ? Math.round(row.CustomerChargeAmount).toLocaleString('en-US')
                     : '';
         }
     }
@@ -2297,7 +2304,7 @@ implements OnInit, OnDestroy
                     String(row.InterestPercent);
 
                 this.interestAmountText =
-                    row.InterestAmount.toFixed(2);
+                    Math.round(row.InterestAmount).toLocaleString('en-US');
             }
         }
 
@@ -2348,14 +2355,14 @@ implements OnInit, OnDestroy
         {
             this.schemeInterestText =
                 row.EmiSchemeInterestAmount
-                    ? row.EmiSchemeInterestAmount.toFixed(2)
+                    ? Math.round(row.EmiSchemeInterestAmount).toLocaleString('en-US')
                     : '';
 
             if (extra !== before)
             {
                 this.customerInterestText =
                     extra
-                        ? extra.toFixed(2)
+                        ? Math.round(extra).toLocaleString('en-US')
                         : '';
             }
         }
@@ -2393,7 +2400,7 @@ implements OnInit, OnDestroy
 
                     this.customerInterestText =
                         extra
-                            ? extra.toFixed(2)
+                            ? Math.round(extra).toLocaleString('en-US')
                             : '';
                 }
 
@@ -2431,13 +2438,13 @@ implements OnInit, OnDestroy
                     );
 
                 row.InterestAmount =
-                    roundMoney(
+                    Math.round(
                         row.Amount * row.InterestPercent / 100
                     );
 
                 this.interestAmountText =
                     row.InterestAmount
-                        ? row.InterestAmount.toFixed(2)
+                        ? Math.round(row.InterestAmount).toLocaleString('en-US')
                         : '';
 
                 this.recalcTotalCharged(row);
@@ -2523,7 +2530,7 @@ implements OnInit, OnDestroy
 
             this.customerInterestText =
                 row.CustomerInterestAmount
-                    ? row.CustomerInterestAmount.toFixed(2)
+                    ? Math.round(row.CustomerInterestAmount).toLocaleString('en-US')
                     : '';
         }
 
@@ -2533,7 +2540,7 @@ implements OnInit, OnDestroy
 
             this.customerChargeText =
                 row.CustomerChargeAmount
-                    ? row.CustomerChargeAmount.toFixed(2)
+                    ? Math.round(row.CustomerChargeAmount).toLocaleString('en-US')
                     : '';
         }
 
@@ -2545,7 +2552,7 @@ implements OnInit, OnDestroy
 
         this.totalChargedText =
             row.TotalCharged
-                ? row.TotalCharged.toFixed(2)
+                ? Math.round(row.TotalCharged).toLocaleString('en-US')
                 : '';
 
         if (row.Mode === 'EMI')
@@ -2694,6 +2701,112 @@ implements OnInit, OnDestroy
         boolean =
         false;
 
+    // The row on the preview (EMI, POS or MFS : any row the
+    // customer pays a charge on top of, 2026-11-29)
+    previewRow:
+        VoucherDebitLine | null =
+        null;
+
+    // POS / MFS : the same figures as EMI (no interest)
+    chargeFigures
+    (
+        row:
+            VoucherDebitLine
+    ):
+        {
+            amount: number;
+            charge: number;
+            onTop: number;
+            swiped: number;
+            keeps: number;
+            sends: number;
+            company: number;
+        }
+    {
+        const amount =
+            roundMoney(Number(row.Amount) || 0);
+
+        const charge =
+            roundMoney(Number(row.ChargeAmount) || 0);
+
+        const onTop =
+            customerOnTop(row);
+
+        return {
+            amount,
+            charge,
+            onTop,
+            swiped:roundMoney(amount + onTop),
+            keeps:charge,
+            sends:roundMoney(amount + onTop - charge),
+            company:roundMoney(Math.max(charge - onTop, 0))
+        };
+    }
+
+    // A row with figures to check : EMI with a bank deduction, or
+    // POS / MFS with a charge the customer pays on top
+    hasOnTop
+    (
+        row:
+            VoucherDebitLine | null | undefined
+    ):
+        boolean
+    {
+        if (!row || this.isPayment)
+        {
+            return false;
+        }
+
+        return row.Mode === 'EMI'
+            ? this.emiSummary(row).length > 0
+            : (row.Mode === 'POS' || row.Mode === 'MFS') && customerOnTop(row) > 0;
+    }
+
+    get onTopRows():
+        VoucherDebitLine[]
+    {
+        return this.rows.filter(row => this.hasOnTop(row));
+    }
+
+    // The page has its own bell (Sales Invoice : [emiPreviewTick]
+    // bound) : the desk's bell then shows only for POS / MFS
+    private hostBell = false;
+
+    private bellSeenKey = '';
+
+    private get bellKey():
+        string
+    {
+        return this.onTopRows
+            .map(row => [row.Mode, row.LedgerCode, row.Amount, row.ChargeAmount, row.InterestAmount, row.ChargeBorneBy, row.CustomerChargeAmount ?? 0, row.CustomerInterestAmount ?? 0].join(':'))
+            .join('|');
+    }
+
+    get deskBell():
+        boolean
+    {
+        const rows = this.onTopRows;
+
+        return rows.length > 0
+            &&
+            !(this.hostBell && rows.every(row => row.Mode === 'EMI'));
+    }
+
+    get deskBellBlink():
+        boolean
+    {
+        return this.bellKey !== this.bellSeenKey;
+    }
+
+    get deskBellText():
+        string
+    {
+        const modes =
+            [...new Set(this.onTopRows.map(row => row.Mode))];
+
+        return modes.join(' · ');
+    }
+
     // The EMI row of the desk (the preview shows it whichever row
     // is selected)
     get emiRow():
@@ -2711,6 +2824,10 @@ implements OnInit, OnDestroy
             number
     )
     {
+        // (bound by the page : the page has its own bell)
+        this.hostBell =
+            true;
+
         if
         (
             value > 0
@@ -2720,6 +2837,9 @@ implements OnInit, OnDestroy
             this.emiRow
         )
         {
+            this.previewRow =
+                this.emiRow;
+
             this.emiPreviewOpen =
                 true;
 
@@ -2732,11 +2852,48 @@ implements OnInit, OnDestroy
 
     private emiPreviewSeen = 0;
 
-    openEmiPreview():
+    // View (a row) or the desk's bell (no row : the selected row
+    // when it has figures, else the first one that has)
+    openEmiPreview
+    (
+        row?:
+            VoucherDebitLine
+    ):
         void
     {
+        const selected =
+            this.selectedIndex >= 0 ? this.rows[this.selectedIndex] : null;
+
+        this.previewRow =
+            row
+            ?? (this.hasOnTop(selected) ? selected : null)
+            ?? this.onTopRows[0]
+            ?? this.emiRow;
+
+        if (!this.previewRow)
+        {
+            return;
+        }
+
+        this.bellSeenKey =
+            this.bellKey;
+
         this.emiPreviewOpen =
             true;
+
+        this.cdr.markForCheck();
+    }
+
+    // Several rows with figures : switch on the preview
+    showPreviewOf
+    (
+        row:
+            VoucherDebitLine
+    ):
+        void
+    {
+        this.previewRow =
+            row;
 
         this.cdr.markForCheck();
     }

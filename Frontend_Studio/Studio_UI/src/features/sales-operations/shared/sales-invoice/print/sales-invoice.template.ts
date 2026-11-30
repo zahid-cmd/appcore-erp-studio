@@ -71,6 +71,7 @@ from '../../../../accounts-finance/voucher-management/print/receipt-voucher-prin
 
 import
 {
+    BikeDelivery,
     BikeDeliverySheet
 }
 from '../../../motor-bike-sales/models/bike-deliveries.model';
@@ -103,6 +104,16 @@ export interface SalesInvoicePrintData
     // why a blank sheet could not be made (shown on the notice)
     pdiNotes?:
         string[];
+
+    // Corporate (several bikes) : the deliveries made, for the per
+    // bike Delivery Challans
+    deliveries?:
+        BikeDelivery[];
+
+    // Set on a per bike paper (sales-invoice-per-bike.ts) : bike no
+    // of how many; the chassis and motor number print under the bike
+    perBike?:
+        { no: number; of: number };
 }
 
 
@@ -434,7 +445,7 @@ function salesInvoiceCopyHtml
 
                     return `<tr>
 <td class="vd-c vd-sl">${index + 1}</td>
-<td><div class="vd-main">${e(part.name)}</div><div class="vd-sub">${part.part ? `${e(part.part)} <span class="si-div">||</span> ` : ''}${e(line.ProductCode)}</div>${!shown.hide && line.DiscountLabel && line.CampaignMembershipAmount > 0 ? `<div class="si-disc-label">${e(line.DiscountLabel)}</div>` : ''}</td>
+<td><div class="vd-main">${e(part.name)}</div><div class="vd-sub">${part.part ? `${e(part.part)} <span class="si-div">||</span> ` : ''}${e(line.ProductCode)}</div>${data.perBike && line.ChassisNo ? `<div class="vd-sub">Chassis <b>${e(line.ChassisNo)}</b>${line.EngineNo ? ` <span class="si-div">||</span> ${line.IsElectric ? 'Motor' : 'Engine'} <b>${e(line.EngineNo)}</b>` : ''}</div>` : ''}${!shown.hide && line.DiscountLabel && line.CampaignMembershipAmount > 0 ? `<div class="si-disc-label">${e(line.DiscountLabel)}</div>` : ''}</td>
 <td class="vd-r">${e(salesInvoiceQty(line.Quantity))} <span class="si-unit">${e(line.Unit)}</span></td>
 <td class="vd-r">${e(line.MrpText || kit.money(line.Mrp))}${line.PriceEdited ? `<div class="si-small">@ ${kit.money(line.UnitPrice)}</div>` : mixed ? '<div class="si-small">batch MRPs</div>' : ''}</td>
 <td class="vd-r">${kit.money(line.GrossAmount)}</td>
@@ -448,8 +459,13 @@ ${showSpecial ? `<td class="vd-r">${line.SpecialAmount > 0 ? kit.money(-line.Spe
 
     // MB : the Registration line (switch "Show Registration on
     // Print"; the office copy always)
+    // (owner 2026-12-01 : the registration is not a product line -
+    // it shows once, in the totals : "Add Registration")
+    const registrationInLines =
+        false;
+
     const registrationRow =
-        shown.registration > 0
+        registrationInLines && shown.registration > 0
             ? `<tr>
 <td class="vd-c vd-sl">${lines.length + 1}</td>
 <td><div class="vd-main">Registration${(invoice.RegistrationPartialAmount ?? 0) > 0 ? ' (partial payment)' : ''}</div><div class="vd-sub">${e(invoice.RegistrationTypeName ?? '')}${(invoice.RegistrationPartialAmount ?? 0) > 0 ? ` <span class="si-div">||</span> fees ${kit.money(invoice.RegistrationAmount ?? 0)}, due ${kit.money((invoice.RegistrationAmount ?? 0) - (invoice.RegistrationPartialAmount ?? 0))} per chassis` : ''}${invoice.RegistrationStatus === 'Reversed' ? ' <span class="si-div">||</span> reversed' : ''}</div></td>
@@ -494,7 +510,7 @@ ${showSpecial ? '<td class="vd-r">-</td>' : ''}
             !shown.hide && invoice.MembershipDiscount > 0 ? sum(`Less Membership Discount${invoice.MembershipCardName ? ` (${invoice.MembershipCardName})` : ''}`, -invoice.MembershipDiscount) : '',
             !shown.hide && invoice.SpecialDiscount > 0 ? sum(`Less Special Discount${invoice.InvoiceSpecialType === 'Percent' ? ` (${invoice.InvoiceSpecialValue}%)` : ''}`, -invoice.SpecialDiscount) : '',
             !shown.hide && invoice.FractionalDiscount > 0 ? sum('Less Fractional Discount', -invoice.FractionalDiscount) : '',
-            shown.registration > 0 ? sum('Add Registration', shown.registration) : '',
+            shown.registration > 0 ? sum(`Add Registration${(invoice.RegistrationPartialAmount ?? 0) > 0 ? ' (partial payment)' : ''}${invoice.RegistrationTypeName ? ` : ${invoice.RegistrationTypeName}` : ''}${(invoice.RegistrationCount ?? 0) > 1 ? ` x ${salesInvoiceQty(invoice.RegistrationCount ?? 0)} chassis` : ''}`, shown.registration) : '',
             sum('Invoice Total', shown.total, 'vd-total')
         ]
         .join('');
@@ -555,7 +571,7 @@ ${showSpecial ? '<td class="vd-r">-</td>' : ''}
     const head =
         kit.voucherHead(
         {
-            copy:office ? 'Office Copy' : 'Customer Copy',
+            copy:data.perBike ? `Bike ${data.perBike.no} of ${data.perBike.of}` : office ? 'Office Copy' : 'Customer Copy',
             title:salesInvoiceTitle(invoice),
             numberLabel:'Invoice No',
             number:invoice.InvoiceNo,

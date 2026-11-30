@@ -82,11 +82,16 @@ export interface UsedBikePurchaseRow
 
     Narration:string;
 
-    // Draft / Posted
+    // Draft / Posted / Cancelled
     Status:string;
 
     // yyyy-MM-dd, '' = not posted
     PostedDate:string;
+
+    // Cancelled : why, and when (yyyy-MM-dd)
+    CancelReason:string;
+
+    CancelledDate:string;
 
     // Exchange : the LAST Sales Invoice - MB it was used on ('' =
     // not used), the total used so far, the last invoice date

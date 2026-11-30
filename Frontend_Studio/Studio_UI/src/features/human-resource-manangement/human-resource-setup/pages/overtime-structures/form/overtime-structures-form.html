@@ -175,10 +175,12 @@
                     {
                         <app-textbox
                             label="Fixed Rate (Tk an hour)"
-                            placeholder="0.00"
+                            placeholder="0"
                             [value]="entity.FixedHourRate || ''"
                             inputMode="decimal"
-                            [maxLength]="12"
+                            [maxLength]="12"
+                            [taka]="true"
+
                             (valueChange)="onNumber('FixedHourRate', $event)"
                             [disabled]="isViewMode"
                             [required]="true">

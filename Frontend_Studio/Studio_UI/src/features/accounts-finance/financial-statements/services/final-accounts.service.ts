@@ -306,6 +306,8 @@ function toPlTotals
         Sales:num(pick(x, 'Sales')),
         Cogs:num(pick(x, 'Cogs')),
         GrossProfit:num(pick(x, 'GrossProfit')),
+        DirectSelling:num(pick(x, 'DirectSelling')),
+        ProfitAfterDirect:num(pick(x, 'ProfitAfterDirect')),
         OtherIncome:num(pick(x, 'OtherIncome')),
         Expenses:num(pick(x, 'Expenses')),
         NetProfit:num(pick(x, 'NetProfit'))

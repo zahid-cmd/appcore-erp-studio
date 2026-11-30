@@ -194,7 +194,9 @@
                                 inputMode="decimal"
                                 [value]="priceText"
                                 [maxLength]="18"
-                                [required]="kind === 'Sale'"
+                                [required]="kind === 'Sale'"
+                                [taka]="true"
+
                                 (valueChange)="onPrice($event)">
                             </app-textbox>
                         }

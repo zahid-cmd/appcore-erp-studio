@@ -52,6 +52,7 @@ from 'rxjs';
 import
 {
     BikeAccessorySchemes,
+    BikeAccessorySchemeAccessoryOption,
     BikeAccessorySchemesDefaults,
     BikeAccessorySchemesPageQuery
 }
@@ -118,6 +119,12 @@ import
     PaginationComponent
 }
 from '../../../../../../shared/components/controls/pagination/pagination';
+
+import
+{
+    SummaryLineComponent
+}
+from '../../../../../../shared/components/layout/summary-line/summary-line';
 
 import
 {
@@ -237,6 +244,7 @@ function showDay
         PageCanvasComponent,
         ListTableComponent,
         PaginationComponent,
+        SummaryLineComponent,
         HistoryDrawerComponent,
         ConfirmDialogComponent,
         ProgressDialogComponent,
@@ -288,14 +296,235 @@ implements OnInit, OnDestroy
     // Page Tabs : All / Additional / Promotional / Expired
     //===========================================================
 
-    tabs:
+    // Schemes : one tab; Additional / Promotional / Expired are
+    // in the dropdown on the right (owner 2026-11-30)
+    private readonly schemeTabs:
         ControlTab[] =
     [
-        { id:'all', label:'All Schemes' },
-        { id:'Additional', label:'Additional' },
-        { id:'Promotional', label:'Promotional' },
-        { id:'Expired', label:'Expired' }
+        { id:'all', label:'All Schemes' }
     ];
+
+    // Product List (the "Product List" button) : the items a
+    // scheme takes from, the accessories of Accessories setup with
+    // that use, view only. The tab id is the accessory's use.
+    private readonly itemTabs:
+        ControlTab[] =
+    [
+        { id:'Additional Accessories', label:'Additional Accessories' },
+        { id:'Promotional Accessories', label:'Promotional Accessories' }
+    ];
+
+    // false : the schemes; true : the Product List
+    itemsMode =
+        false;
+
+    get tabs():
+        ControlTab[]
+    {
+        return this.itemsMode ? this.itemTabs : this.schemeTabs;
+    }
+
+    get pageTitle():
+        string
+    {
+        return this.itemsMode ? 'Product List' : 'Bike Accessory Schemes';
+    }
+
+    get pageSubtitle():
+        string
+    {
+        return this.itemsMode
+            ? 'Accessories given with motor bikes : from Accessories setup'
+            : 'Accessories given with motor bikes';
+    }
+
+    get searchHint():
+        string
+    {
+        return this.itemsMode
+            ? 'Search code, name, sub group...'
+            : 'Search schemes, models, accessories...';
+    }
+
+    // Schemes : Additional / Promotional / Expired (null : all)
+    kindFilterItems:
+        any[] =
+    [
+        { label:'All Types', value:null },
+        { label:'Additional', value:'Additional' },
+        { label:'Promotional', value:'Promotional' },
+        { label:'Expired', value:'Expired' }
+    ];
+
+    selectedKind:
+        string | null =
+        null;
+
+    onKindFilterChange
+    (
+        value:
+            string | null
+    ):
+        void
+    {
+        this.selectedKind =
+            value ? String(value) : null;
+
+        this.reload();
+    }
+
+    private resetView():
+        void
+    {
+        this.clearSearchTimer();
+
+        this.searchText =
+            '';
+
+        this.sortField =
+            '';
+
+        this.sortDirection =
+            'asc';
+    }
+
+    openProductList():
+        void
+    {
+        this.resetView();
+
+        this.itemsMode =
+            true;
+
+        this.selectedTab =
+            'Additional Accessories';
+
+        this.reload();
+    }
+
+    backToSchemes():
+        void
+    {
+        this.resetView();
+
+        this.itemsMode =
+            false;
+
+        this.selectedTab =
+            'all';
+
+        this.reload();
+    }
+
+    // The two item tabs (their id is the accessory's use)
+    private accessoryItems:
+        BikeAccessorySchemeAccessoryOption[] =
+    [];
+
+    get isItemsTab():
+        boolean
+    {
+        return this.itemsMode;
+    }
+
+    readonly itemColumns:
+        ListTableColumn[] =
+    [
+        { header:'#', field:'serial', type:'serial', width:'60px', align:'center' },
+        { header:'Code', field:'ProductCode', width:'190px', align:'center' },
+        { header:'Accessory Name', field:'AccessoryName', align:'left' },
+        { header:'Sub Group', field:'SubCategoryName', width:'320px', align:'left' },
+        { header:'Status', field:'Status', type:'status', width:'130px', align:'center' }
+    ];
+
+    get tableColumns():
+        ListTableColumn[]
+    {
+        return this.isItemsTab ? this.itemColumns : this.columns;
+    }
+
+    get summaryNoun():
+        string
+    {
+        return this.isItemsTab ? 'items' : 'schemes';
+    }
+
+    get summaryNote():
+        string
+    {
+        return this.isItemsTab ? this.selectedTab : 'Matching the search';
+    }
+
+    // An item tab : the list is small, so tab / search / sort /
+    // paging are done here on the items Defaults gave
+    private showItems():
+        void
+    {
+        this.loadSubscription?.unsubscribe();
+
+        const words =
+            this.searchText.trim().toLowerCase();
+
+        const found =
+            this.accessoryItems
+                .filter(x => String(x.AccessoryUse ?? '').trim() === this.selectedTab)
+                .filter(
+                    x =>
+                        !words
+                        || `${x.ProductCode} ${x.AccessoryName} ${x.SubCategoryName}`.toLowerCase().includes(words));
+
+        const field =
+            this.sortField as 'ProductCode' | 'AccessoryName' | 'SubCategoryName';
+
+        if (field === 'ProductCode' || field === 'AccessoryName' || field === 'SubCategoryName')
+        {
+            const way =
+                this.sortDirection === 'desc' ? -1 : 1;
+
+            found.sort((a, b) => way * String(a[field] ?? '').localeCompare(String(b[field] ?? '')));
+        }
+
+        const pages =
+            Math.max(1, Math.ceil(found.length / this.pageSize));
+
+        if (this.currentPage > pages)
+        {
+            this.currentPage = pages;
+        }
+
+        const start =
+            (this.currentPage - 1) * this.pageSize;
+
+        this.rows =
+            found
+                .slice(start, start + this.pageSize)
+                .map(
+                    x =>
+                    ({
+                        ProductCode:x.ProductCode,
+                        AccessoryName:x.AccessoryName,
+                        SubCategoryName:x.SubCategoryName,
+                        Status:x.IsActive
+                    })) as any[];
+
+        this.totalRecords =
+            found.length;
+
+        this.updateSummary(
+        {
+            Total:found.length,
+            Active:found.filter(x => x.IsActive).length,
+            Inactive:found.filter(x => !x.IsActive).length
+        });
+
+        this.loading =
+            false;
+
+        this.loadFailed =
+            false;
+
+        this.cdr.detectChanges();
+    }
 
     selectedTab:
         string =
@@ -546,6 +775,14 @@ implements OnInit, OnDestroy
                             .filter(x => x.value > 0)
                     ];
 
+                    this.accessoryItems =
+                        defaults.Accessories ?? [];
+
+                    if (this.isItemsTab)
+                    {
+                        this.showItems();
+                    }
+
                     this.cdr.detectChanges();
                 },
 
@@ -582,8 +819,20 @@ implements OnInit, OnDestroy
     ):
         void
     {
-        this.selectedTab =
-            tabId || 'all';
+        if (this.itemsMode)
+        {
+            this.selectedTab =
+                tabId || 'Additional Accessories';
+        }
+        else
+        {
+            // "All Schemes" : the type dropdown is cleared
+            this.selectedTab =
+                'all';
+
+            this.selectedKind =
+                null;
+        }
 
         this.reload();
     }
@@ -792,6 +1041,13 @@ implements OnInit, OnDestroy
     loadItems():
         void
     {
+        if (this.isItemsTab)
+        {
+            this.showItems();
+
+            return;
+        }
+
         this.loadSubscription?.unsubscribe();
 
         this.loading =
@@ -803,7 +1059,7 @@ implements OnInit, OnDestroy
         this.cdr.detectChanges();
 
         const tab =
-            this.selectedTab;
+            this.selectedKind ?? 'all';
 
         const query:
             BikeAccessorySchemesPageQuery =
@@ -1043,8 +1299,22 @@ implements OnInit, OnDestroy
         this.selectedBrandId =
             null;
 
+        // An item tab stays open : its items are read again
+        if (this.isItemsTab)
+        {
+            this.currentPage =
+                1;
+
+            this.loadFilterLookups();
+
+            return;
+        }
+
         this.selectedTab =
             'all';
+
+        this.selectedKind =
+            null;
 
         this.reload();
     }

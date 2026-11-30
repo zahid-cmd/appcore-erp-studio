@@ -199,12 +199,60 @@ export class RegistrationProfileView
     // Display helpers
     //===========================================================
 
+    // The page header carries no number (owner 2026-11-29) : the
+    // profile number is shown on the band of the page
     get title():
         string
     {
-        return this.record
-            ? `Registration Profile ${this.record.Profile.ProfileNo}`
-            : 'Registration Profile';
+        return 'Registration Profile';
+    }
+
+    // The band's colour : late, cancelled, delivered or on its way
+    get heroTone():
+        string
+    {
+        const p = this.record?.Profile;
+
+        if (!p)
+        {
+            return '';
+        }
+
+        return p.Status === 'Cancelled' ? 'off' : p.Status === 'Delivered' ? 'done' : p.Overdue ? 'bad' : '';
+    }
+
+    // The six steps, from the sale to the delivery : how many are done
+    get doneCount():
+        number
+    {
+        const r = this.record;
+
+        if (!r)
+        {
+            return 0;
+        }
+
+        return 1
+            + (this.payment('Fees') ? 1 : 0)
+            + (this.payment('Tips') ? 1 : 0)
+            + (r.Completion ? 1 : 0)
+            + (this.payment('Commission') ? 1 : 0)
+            + (r.Delivery ? 1 : 0);
+    }
+
+    get donePercent():
+        number
+    {
+        return Math.round(this.doneCount * 100 / 6);
+    }
+
+    // The ring : r = 34, the full circle 213.6
+    get ringDash():
+        string
+    {
+        const full = 2 * Math.PI * 34;
+
+        return `${(full * this.doneCount / 6).toFixed(1)} ${full.toFixed(1)}`;
     }
 
     get statusText():

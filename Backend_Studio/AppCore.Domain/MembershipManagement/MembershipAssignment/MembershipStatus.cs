@@ -120,6 +120,87 @@ public class MembershipStatus
 
 
     //===========================================================
+    // Assignment (owner 2026-11-30)
+    //===========================================================
+
+    // Inbound (sold by us : from the sales invoice) / Outside (typed)
+    public string CustomerType
+    {
+        get;
+        set;
+    } = "Inbound";
+
+
+    // The card was Complimentary (fee 0; Inbound only)
+    public bool IsComplimentary
+    {
+        get;
+        set;
+    }
+
+
+    // Inbound : the Motor Bike sales invoice and its chassis line
+    public long? SalesInvoiceId
+    {
+        get;
+        set;
+    }
+
+
+    public long? SalesInvoiceLineId
+    {
+        get;
+        set;
+    }
+
+
+    public string SalesInvoiceNo
+    {
+        get;
+        set;
+    } = string.Empty;
+
+
+    public string CustomerPhone
+    {
+        get;
+        set;
+    } = string.Empty;
+
+
+    // Inbound : the invoice date; Outside : typed on Add
+    public DateOnly? PurchaseDate
+    {
+        get;
+        set;
+    }
+
+
+    // "SI-000123" / "Entered"
+    public string PurchaseDateSource
+    {
+        get;
+        set;
+    } = string.Empty;
+
+
+    // The latest posted service invoice of the chassis, else typed on Add
+    public DateOnly? LastServiceDate
+    {
+        get;
+        set;
+    }
+
+
+    // "SVI-000045" / "Entered"
+    public string LastServiceSource
+    {
+        get;
+        set;
+    } = string.Empty;
+
+
+    //===========================================================
     // Period & Fee
     //===========================================================
 
@@ -229,6 +310,8 @@ public class MembershipStatus
     } = string.Empty;
 
 
+    // Grace days after each service's due date (owner 2026-11-30 :
+    // per service; the column keeps its old name)
     public int MissedServiceGraceDays
     {
         get;
@@ -236,6 +319,15 @@ public class MembershipStatus
     }
 
 
+    // Days before each service's due date it may already be taken
+    public int EarlyAllowanceDays
+    {
+        get;
+        set;
+    }
+
+
+    // Not used since 2026-11-30 (no missed / rescheduled services)
     public int MaxMissedServices
     {
         get;

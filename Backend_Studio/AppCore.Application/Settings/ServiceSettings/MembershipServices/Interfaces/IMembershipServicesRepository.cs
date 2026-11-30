@@ -48,6 +48,21 @@ public interface IMembershipServicesRepository
 
 
     //===========================================================
+    // Add / Delete (2026-11-30 : one service per card, made here)
+    //===========================================================
+
+    // Returns the new row's id
+    Task<long> CreateAsync(
+        CreateMembershipServicesDto dto,
+        long userId);
+
+    // Only while no job card has used it
+    Task DeleteAsync(
+        long id,
+        long userId);
+
+
+    //===========================================================
     // Exists
     //===========================================================
 

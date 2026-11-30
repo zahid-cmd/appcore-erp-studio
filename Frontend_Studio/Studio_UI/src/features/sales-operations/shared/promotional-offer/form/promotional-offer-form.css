@@ -1231,3 +1231,19 @@
 {
     font-size: 14px !important;
 }
+
+/* The offer's ledger is created in the name typed (owner 2026-11-28) */
+.po-ledger-note
+{
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    border: 1px solid #fed7aa;
+    border-radius: 8px;
+    background: #fff7ed;
+    color: #9a3412;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.35;
+}

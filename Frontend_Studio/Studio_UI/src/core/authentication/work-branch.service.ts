@@ -104,7 +104,10 @@ export function workLineOf(path: string): WorkLine | null
     // Resale & Exchange Shop > Resale (Used Bike Sales, owner
     // 2026-11-27) : the resale shop (wing 04), or a branch given
     // the line as Extra Business
-    if (/^\/resale-exchange-shop\/resale\//.test(p))
+    // ... and its stock pages (owner 2026-11-30 : Inventory - Used
+    // Bikes, Pricing & Costing - Used Bikes work in the resale shop
+    // by themselves, like the Purchase and the Sales pages)
+    if (/^\/resale-exchange-shop\/(resale|used-bike-stock)\//.test(p))
     {
         return 'Resale & Exchange';
     }

@@ -2587,10 +2587,10 @@ public abstract class PurchaseRepositoryBase<THeader, TLine, TPoHeader, TPoLine>
                 ? 0m
                 : dto.AdditionalDiscountValue;
 
-        if (input.AdditionalDiscountValue < 0 || !IsMoney(input.AdditionalDiscountValue) || input.AdditionalDiscountValue > MaxMoney)
+        if (input.AdditionalDiscountValue < 0 || !(input.AdditionalDiscountType == DiscountAmount ? Taka.IsWhole(input.AdditionalDiscountValue) : IsMoney(input.AdditionalDiscountValue)) || input.AdditionalDiscountValue > MaxMoney)
         {
             throw new InvalidOperationException(
-                "Additional Discount must be 0 or more with at most 2 decimals.");
+                "Additional Discount must be 0 or more (Tk : whole taka, no paisa; % : at most 2 decimals).");
         }
 
         if (input.AdditionalDiscountType == DiscountPercent && input.AdditionalDiscountValue >= 100)
@@ -2865,10 +2865,10 @@ public abstract class PurchaseRepositoryBase<THeader, TLine, TPoHeader, TPoLine>
                 campaignDiscount =
                     row.CampaignDiscount;
 
-                if (campaignDiscount < 0 || !IsMoney(campaignDiscount) || campaignDiscount > card.Dp)
+                if (campaignDiscount < 0 || !Taka.IsWhole(campaignDiscount) || campaignDiscount > card.Dp)
                 {
                     throw new InvalidOperationException(
-                        $"{label} : the campaign discount must be from 0 to the card DP ({card.Dp:N2}) with at most 2 decimals.");
+                        $"{label} : the campaign discount must be from 0 to the card DP ({card.Dp:N0}), in whole taka (no paisa).");
                 }
             }
 
@@ -2977,10 +2977,10 @@ public abstract class PurchaseRepositoryBase<THeader, TLine, TPoHeader, TPoLine>
             decimal mrp =
                 row.Mrp;
 
-            if (mrp < 0 || !IsMoney(mrp) || mrp > MaxMoney)
+            if (mrp < 0 || !Taka.IsWhole(mrp) || mrp > MaxMoney)
             {
                 throw new InvalidOperationException(
-                    $"{label} : MRP must be 0 or more with at most 2 decimals.");
+                    $"{label} : MRP must be 0 or more, in whole taka (no paisa).");
             }
 
             if (input.InvoicePriceBasis == BasisMrp && !(mrp > 0))
@@ -3002,10 +3002,10 @@ public abstract class PurchaseRepositoryBase<THeader, TLine, TPoHeader, TPoLine>
 
             if (row.IsTotalTyped)
             {
-                if (!(row.DpAmount > 0) || !IsMoney(row.DpAmount) || row.DpAmount > MaxMoney)
+                if (!(row.DpAmount > 0) || !Taka.IsWhole(row.DpAmount) || row.DpAmount > MaxMoney)
                 {
                     throw new InvalidOperationException(
-                        $"{label} : line total must be more than 0 with at most 2 decimals.");
+                        $"{label} : line total must be more than 0, in whole taka (no paisa).");
                 }
 
                 dpAmount =
@@ -3417,7 +3417,7 @@ public abstract class PurchaseRepositoryBase<THeader, TLine, TPoHeader, TPoLine>
         decimal discount =
             input.AdditionalDiscountType switch
             {
-                DiscountPercent => Money(totalDp * input.AdditionalDiscountValue / 100m),
+                DiscountPercent => Whole(totalDp * input.AdditionalDiscountValue / 100m),
                 DiscountAmount => input.AdditionalDiscountValue,
                 _ => 0m
             };
@@ -3442,7 +3442,7 @@ public abstract class PurchaseRepositoryBase<THeader, TLine, TPoHeader, TPoLine>
                 i == input.Lines.Count - 1
                     ? discount - given
                     : totalDp > 0
-                        ? Money(discount * line.DpAmount / totalDp)
+                        ? Whole(discount * line.DpAmount / totalDp)
                         : 0m;
 
             given += share;
@@ -5078,6 +5078,10 @@ public abstract class PurchaseRepositoryBase<THeader, TLine, TPoHeader, TPoLine>
         //   Inventory (the stock's cost = card DP basis)
         //   campaign discount : Dr Supplier / Cr Campaign Discount
         //   (a special income, not the stock's cost)
+        // Journal groups in the owner's format (2026-11-29) :
+        //   group 1 : the bikes + VAT : the supplier (many : one)
+        //   group 2 : the supplier : each bike's allowance (one : many)
+        //   group 3 : the supplier : campaign discount (one : one)
         //=======================================================
 
         if (Page.PageType == "MB")
@@ -5090,7 +5094,7 @@ public abstract class PurchaseRepositoryBase<THeader, TLine, TPoHeader, TPoLine>
                 journal.Add(
                     new VoucherPostingLine
                     {
-                        GroupNo = 1,
+                        GroupNo = 2,
                         LedgerCode = payableLedger,
                         Debit = allowance,
                         Credit = 0m,
@@ -5104,7 +5108,7 @@ public abstract class PurchaseRepositoryBase<THeader, TLine, TPoHeader, TPoLine>
                     journal.Add(
                         new VoucherPostingLine
                         {
-                            GroupNo = 1,
+                            GroupNo = 2,
                             LedgerCode = inventoryLedgers[line.ProductId],
                             Debit = 0m,
                             Credit = line.Allowance,
@@ -5131,7 +5135,7 @@ public abstract class PurchaseRepositoryBase<THeader, TLine, TPoHeader, TPoLine>
                 journal.Add(
                     new VoucherPostingLine
                     {
-                        GroupNo = 1,
+                        GroupNo = 3,
                         LedgerCode = payableLedger,
                         Debit = campaign,
                         Credit = 0m,
@@ -5143,7 +5147,7 @@ public abstract class PurchaseRepositoryBase<THeader, TLine, TPoHeader, TPoLine>
                 journal.Add(
                     new VoucherPostingLine
                     {
-                        GroupNo = 1,
+                        GroupNo = 3,
                         LedgerCode = campaignLedger,
                         Debit = 0m,
                         Credit = campaign,

@@ -430,7 +430,8 @@ function toBatch
         InTransit:num(pick(x, 'InTransit')),
         OnHand:num(pick(x, 'OnHand')),
         Value:num(pick(x, 'Value')),
-        AgeDays:num(pick(x, 'AgeDays'))
+        AgeDays:num(pick(x, 'AgeDays')),
+        NotPriced:pick(x, 'NotPriced') === true
     };
 }
 

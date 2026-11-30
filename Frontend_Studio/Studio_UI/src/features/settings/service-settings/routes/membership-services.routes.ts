@@ -12,7 +12,7 @@ from '@angular/router';
 //===============================================================
 // Submenu Routes
 //
-// Configure-only : no Add route (rows come from Membership Cards)
+// Add (2026-11-30) : one complimentary service per card
 //===============================================================
 
 export const MembershipServicesRoutes:
@@ -55,6 +55,26 @@ Routes =
             )
     },
 
+
+    //===========================================================
+    // Add (2026-11-30)
+    //===========================================================
+
+    {
+        path:'add',
+        data:
+        {
+            breadcrumb:'Add Membership Service'
+        },
+        loadComponent:() =>
+            import(
+                '../pages/membership-services/form/membership-services-form'
+            )
+            .then(
+                m =>
+                    m.MembershipServicesForm
+            )
+    },
 
     //===========================================================
     // Edit

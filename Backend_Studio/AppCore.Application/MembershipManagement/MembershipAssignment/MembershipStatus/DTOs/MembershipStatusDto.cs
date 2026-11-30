@@ -140,6 +140,7 @@ public class MembershipStatusDto
     }
 
 
+    // Lapsed free services
     public int MissedCount
     {
         get;
@@ -147,11 +148,49 @@ public class MembershipStatusDto
     }
 
 
-    public int ApprovedCount
+    // Free services left (Available + Upcoming)
+    public int RemainingCount
     {
         get;
         set;
     }
+
+
+    // The next open free service (0 : none)
+    public int NextServiceNo
+    {
+        get;
+        set;
+    }
+
+
+    public DateOnly? NextDueDate
+    {
+        get;
+        set;
+    }
+
+
+    public DateOnly? NextFromDate
+    {
+        get;
+        set;
+    }
+
+
+    public DateOnly? NextToDate
+    {
+        get;
+        set;
+    }
+
+
+    // Available / Upcoming / In Job ("" : none)
+    public string NextState
+    {
+        get;
+        set;
+    } = string.Empty;
 
 
     // Pending : every field; otherwise remarks / status only
@@ -163,7 +202,7 @@ public class MembershipStatusDto
 
 
     // Only filled by Get By Id
-    public List<MembershipServiceWindowDto> Windows
+    public List<MembershipFreeServiceDto> FreeServices
     {
         get;
         set;
@@ -206,6 +245,94 @@ public class MembershipStatusDto
 
 
     //===========================================================
+    // Assignment (owner 2026-11-30)
+    //===========================================================
+
+    // The card was Complimentary (fee 0; Inbound only)
+    public bool IsComplimentary
+    {
+        get;
+        set;
+    }
+
+
+    // Inbound : the Motor Bike sales invoice and its chassis line
+    public long? SalesInvoiceId
+    {
+        get;
+        set;
+    }
+
+
+    public long? SalesInvoiceLineId
+    {
+        get;
+        set;
+    }
+
+
+    public string SalesInvoiceNo
+    {
+        get;
+        set;
+    } = string.Empty;
+
+
+    public string CustomerPhone
+    {
+        get;
+        set;
+    } = string.Empty;
+
+
+    // Inbound : the invoice date; Outside : typed on Add
+    public DateOnly? PurchaseDate
+    {
+        get;
+        set;
+    }
+
+
+    // "SI-000123" / "Entered"
+    public string PurchaseDateSource
+    {
+        get;
+        set;
+    } = string.Empty;
+
+
+    // The latest posted service invoice of the chassis, else typed on Add
+    public DateOnly? LastServiceDate
+    {
+        get;
+        set;
+    }
+
+
+    // "SVI-000045" / "Entered"
+    public string LastServiceSource
+    {
+        get;
+        set;
+    } = string.Empty;
+
+
+    // The card picture
+    public string CardDesign
+    {
+        get;
+        set;
+    } = "Gold";
+
+
+    public int CardRank
+    {
+        get;
+        set;
+    }
+
+
+    //===========================================================
     // Period & Fee
     //===========================================================
 
@@ -223,7 +350,7 @@ public class MembershipStatusDto
     }
 
 
-    // Start + validity - 1 day (+ carried-over windows on upgrade)
+    // Start + validity - 1 day
     public DateOnly ExpiryDate
     {
         get;
@@ -316,6 +443,13 @@ public class MembershipStatusDto
 
 
     public int MissedServiceGraceDays
+    {
+        get;
+        set;
+    }
+
+
+    public int EarlyAllowanceDays
     {
         get;
         set;
@@ -421,25 +555,27 @@ public class MembershipStatusDto
 
 
 //===============================================================
-// Free service window (with what can be done now)
+// One free service (owner 2026-11-30 : no windows; worked out from
+// the used services, see MembershipFreeServices)
 //===============================================================
 
-public class MembershipServiceWindowDto
+public class MembershipFreeServiceDto
 {
-    public long MembershipServiceWindowId
+    public int ServiceNo
     {
         get;
         set;
     }
 
 
-    public int WindowNo
+    public DateOnly DueDate
     {
         get;
         set;
     }
 
 
+    // Due - Early Allowance
     public DateOnly FromDate
     {
         get;
@@ -447,6 +583,7 @@ public class MembershipServiceWindowDto
     }
 
 
+    // Due + Grace (then it lapses)
     public DateOnly ToDate
     {
         get;
@@ -454,19 +591,20 @@ public class MembershipServiceWindowDto
     }
 
 
-    public bool IsCarriedOver
-    {
-        get;
-        set;
-    }
-
-
-    // Upcoming / Available / Used / Missed / Approved
+    // Taken / In Job / Available / Upcoming / Lapsed / Out of Period
     public string State
     {
         get;
         set;
     } = string.Empty;
+
+
+    // The dates move with the day an earlier service is taken
+    public bool IsEstimate
+    {
+        get;
+        set;
+    }
 
 
     public DateOnly? UsedDate
@@ -476,49 +614,22 @@ public class MembershipServiceWindowDto
     }
 
 
-    public string UsedReference
+    public string JobCardNo
     {
         get;
         set;
     } = string.Empty;
 
 
-    public bool IsApproved
-    {
-        get;
-        set;
-    }
-
-
-    public DateOnly? ApprovedDate
-    {
-        get;
-        set;
-    }
-
-
-    public string ApprovalReason
+    public string InvoiceNo
     {
         get;
         set;
     } = string.Empty;
 
 
-    public bool CanUse
-    {
-        get;
-        set;
-    }
-
-
-    public bool CanUndo
-    {
-        get;
-        set;
-    }
-
-
-    public bool CanApprove
+    // Paid the job's paid regular service (Convert)
+    public bool IsConverted
     {
         get;
         set;

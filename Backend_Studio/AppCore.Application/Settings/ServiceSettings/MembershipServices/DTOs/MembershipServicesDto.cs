@@ -81,6 +81,14 @@ public class MembershipServicesDto
     }
 
 
+    // The card's look (its picture on the form)
+    public string CardDesign
+    {
+        get;
+        set;
+    } = "Gold";
+
+
     // The card name
     public string MembershipType
     {

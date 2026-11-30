@@ -1,9 +1,10 @@
 /* ============================================================
-   Membership Service (configure-only)
+   Membership Service
 
-   One complimentary service per membership card. Rows are
-   created, renamed, deleted and restored by Membership Cards;
-   this page only sets the Service Value, status and remarks.
+   One complimentary service (labour) per membership card,
+   ADDED on this page since 2026-11-30 (pick a card without one);
+   renamed / (de)activated with the card; deleted with the card
+   or here while no job card used it.
    Billed on the invoice at the Service Value, then discounted :
    income ledger + expense ledger, each
    "<Sub Group Name> - <Card Name>".
@@ -39,6 +40,10 @@ export interface MembershipService
 
     CardRank?:
         number;
+
+    // The card's look (its picture)
+    CardDesign?:
+        string;
 
     // The card name
     MembershipType:
@@ -127,6 +132,9 @@ export interface MembershipServiceCardOption
     CardRank:
         number;
 
+    CardDesign?:
+        string;
+
     IsActive:
         boolean;
 }
@@ -163,4 +171,51 @@ export interface MembershipServicesDefaults
 
     ExpenseSubGroupName:
         string;
+
+    // Add (2026-11-30)
+    AvailableCards:
+        MembershipServiceCardOption[];
+
+    NextSubCategoryId:
+        number;
+
+    NextSubCategoryCode:
+        string;
+
+    NextSubCategoryName:
+        string;
+
+    NextServiceCode:
+        string;
+
+    IncomeSubGroupCode:
+        string;
+
+    IncomeSubGroupName:
+        string;
+
+    // Why a service cannot be added yet ('' = fine)
+    SetupMessage:
+        string;
+}
+
+
+/* ============================================================
+   Create Membership Service (2026-11-30)
+============================================================ */
+
+export interface CreateMembershipService
+{
+    MembershipCardId:
+        number;
+
+    // whole taka, > 0
+    ServiceValue:
+        number;
+
+    Remarks:
+        string;
+
+    IsActive:
+        boolean;
 }

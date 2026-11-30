@@ -1161,7 +1161,77 @@
 /* Registers : the letterhead eyebrow names the book, not a statement */
 .lr-page.tb-page.lr-reg .lr-head-info::before
 {
-    content: 'Accounting register';
+    content: 'Account register';
+}
+
+
+/* Head (2026-11-29) : the ledger name (never cut) and under it the
+   period on one line; the four figures at the top right */
+.lr-page.tb-page.lr-reg .lr-head
+{
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+        "info figs"
+        "period figs";
+    align-items: center;
+    column-gap: 18px;
+    row-gap: 12px;
+}
+
+.lr-page.tb-page.lr-reg .lr-head-info
+{
+    grid-area: info;
+    min-width: 0;
+    max-width: none;
+    width: 100%;
+}
+
+.lr-page.tb-page.lr-reg .lr-head-title
+{
+    flex-wrap: wrap;
+}
+
+.lr-page.tb-page.lr-reg .lr-head-title b
+{
+    max-width: none;
+    overflow: visible;
+    white-space: normal;
+    text-overflow: clip;
+}
+
+.lr-page.tb-page.lr-reg .lr-head-sub,
+.lr-page.tb-page.lr-reg .lr-head-sub .lr-clip
+{
+    max-width: none;
+}
+
+/* The four figures : top right, beside the name */
+.lr-page.tb-page.lr-reg .lr-figs
+{
+    grid-area: figs;
+    justify-self: end;
+    align-self: center;
+}
+
+/* Period and branch : one line, under the name */
+.lr-page.tb-page.lr-reg .lr-head-period
+{
+    grid-area: period;
+    justify-self: start;
+    display: flex;
+    flex-direction: row;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 10px;
+    text-align: left;
+}
+
+.lr-page.tb-page.lr-reg .lr-head-period span::before
+{
+    content: '·';
+    margin-right: 10px;
+    color: #94a3b8;
 }
 
 

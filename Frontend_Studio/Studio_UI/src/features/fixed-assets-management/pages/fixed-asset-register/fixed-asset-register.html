@@ -756,7 +756,9 @@
                             inputMode="decimal"
                             [value]="cost"
                             [maxLength]="16"
-                            [disabled]="moneyLocked"
+                            [disabled]="moneyLocked"
+                            [taka]="true"
+
                             (valueChange)="onText('cost', $event)">
                         </app-textbox>
 
@@ -765,7 +767,9 @@
                             inputMode="decimal"
                             [value]="residual"
                             [maxLength]="16"
-                            [disabled]="moneyLocked || noDepreciation"
+                            [disabled]="moneyLocked || noDepreciation"
+                            [taka]="true"
+
                             (valueChange)="onText('residual', $event)">
                         </app-textbox>
 
@@ -774,7 +778,9 @@
                             inputMode="decimal"
                             [value]="opening"
                             [maxLength]="16"
-                            [disabled]="moneyLocked"
+                            [disabled]="moneyLocked"
+                            [taka]="true"
+
                             (valueChange)="onText('opening', $event)">
                         </app-textbox>
 

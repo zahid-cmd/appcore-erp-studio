@@ -69,17 +69,17 @@
     {
         <div class="sc-figures">
 
-            <div class="sc-fig">
+            <div class="sc-fig sc-fig-qty">
                 <span>In Transit</span>
                 <b>{{ qty(card.Product.InTransit) }}</b>
             </div>
 
-            <div class="sc-fig">
+            <div class="sc-fig sc-fig-qty">
                 <span>On Hand</span>
                 <b>{{ qty(card.Product.OnHand) }}</b>
             </div>
 
-            <div class="sc-fig sc-fig-total">
+            <div class="sc-fig sc-fig-qty sc-fig-total">
                 <span>Total</span>
                 <b>{{ qty(card.Product.Total) }}</b>
             </div>
@@ -91,7 +91,7 @@
                     <b>{{ money(card.Product.AverageCost) }}</b>
                 </div>
 
-                <div class="sc-fig">
+                <div class="sc-fig sc-fig-value">
                     <span>Stock Value</span>
                     <b>{{ money(card.Product.StockValue) }}</b>
                 </div>
@@ -177,15 +177,19 @@
                             </tr>
                         </thead>
                         <tbody>
-                            @for (batch of card.Batches; track batch.StockBatchId; let first = $first)
+                            @for (batch of card.Batches; track batch.StockBatchId)
                             {
                                 <tr>
                                     <td>
                                         <div class="sc-main">
                                             {{ batch.SourceNo || batch.BatchNo }}
-                                            @if (first)
+                                            @if (batch.NotPriced)
                                             {
-                                                <span class="sc-chip" title="Oldest batch : sold first">next out</span>
+                                                <span class="sc-chip sc-chip-red" title="Received, its price is not set yet : it cannot be sold">Not Priced</span>
+                                            }
+                                            @else if (batch.StockBatchId === nextOutId)
+                                            {
+                                                <span class="sc-chip" title="Oldest batch that can be sold : sold first">next out</span>
                                             }
                                         </div>
                                         <div class="sc-dim">{{ batch.BatchNo }} · {{ date(batch.SourceDate) }}</div>

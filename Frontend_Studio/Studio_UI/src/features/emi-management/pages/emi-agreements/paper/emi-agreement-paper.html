@@ -885,11 +885,13 @@
                                                         @if (row.ChequeType !== 'Blank')
                                                         {
                                                             <app-textbox
-                                                                placeholder="0.00"
+                                                                placeholder="0"
                                                                 inputMode="decimal"
                                                                 [maxLength]="18"
                                                                 [value]="row.AmountText"
-                                                                [disabled]="!isOpen('cheques')"
+                                                                [disabled]="!isOpen('cheques')"
+                                                                [taka]="true"
+
                                                                 (valueChange)="onChequeAmount(row, $event)">
                                                             </app-textbox>
                                                         }

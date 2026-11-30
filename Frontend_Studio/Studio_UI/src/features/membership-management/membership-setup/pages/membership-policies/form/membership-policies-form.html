@@ -111,7 +111,8 @@
                             <span>Policy Information</span>
                         </header>
 
-                        <div class="ws-grid ws-cols-2">
+                        <!-- one row of four (2026-11-30 : the step fits one screen) -->
+                        <div class="ws-grid mp-info-grid">
                             <app-textbox
                                 label="Policy Code"
                                 placeholder="Auto generated"
@@ -125,6 +126,7 @@
                                 [items]="cardItems"
                                 labelField="label"
                                 valueField="value"
+                                swatchField="picture"
                                 [value]="entity.MembershipCardId"
                                 (valueChange)="onCardChange($event)"
                                 [disabled]="isViewMode || isSaving || !isAddMode"
@@ -155,53 +157,84 @@
                         <header class="ws-card-head">
                             <i class="fas fa-percent"></i>
                             <span>Fees & Discounts</span>
+                            <small class="mp-head-note">Fees in whole taka &middot; discounts 0 to 100 % &middot; validity and free services are the same for both</small>
                         </header>
 
-                        <div class="ws-grid ws-cols-3">
-                            <app-textbox
-                                label="Enrollment Fee"
-                                placeholder="0.00"
-                                [value]="texts.EnrollmentFee"
-                                (valueChange)="onNumberChange('EnrollmentFee', $event)"
-                                [disabled]="isViewMode || isSaving"
-                                [required]="true">
-                            </app-textbox>
+                        <!-- Inbound | Outside (owner 2026-11-30) : one row per
+                             figure; the customer's type on the day picks the column -->
+                        <!-- Inbound | Outside (owner 2026-11-30) : two panels side by
+                             side; the customer's type on the day picks the panel -->
+                        <div class="mp-fees">
 
-                            <app-textbox
-                                label="Renewal Fee"
-                                placeholder="0.00"
-                                [value]="texts.RenewalFee"
-                                (valueChange)="onNumberChange('RenewalFee', $event)"
-                                [disabled]="isViewMode || isSaving"
-                                [required]="true">
-                            </app-textbox>
+                            <div class="mp-fees-panel" data-kind="in">
 
-                            <app-textbox
-                                label="Spare Parts Discount %"
-                                placeholder="0 to 100"
-                                [value]="texts.SparePartsDiscountPercent"
-                                (valueChange)="onNumberChange('SparePartsDiscountPercent', $event)"
-                                [disabled]="isViewMode || isSaving"
-                                [required]="true">
-                            </app-textbox>
+                                <div class="mp-fees-head">
+                                    <span class="mp-fees-icon"><i class="fas fa-motorcycle"></i></span>
+                                    <span class="mp-fees-title">
+                                        <b>Inbound</b>
+                                        <small>Bought the bike from us</small>
+                                    </span>
+                                </div>
 
-                            <app-textbox
-                                label="Accessories Discount %"
-                                placeholder="0 to 100"
-                                [value]="texts.AccessoriesDiscountPercent"
-                                (valueChange)="onNumberChange('AccessoriesDiscountPercent', $event)"
-                                [disabled]="isViewMode || isSaving"
-                                [required]="true">
-                            </app-textbox>
+                                @for (row of feeRows; track row.inbound)
+                                {
+                                    <div class="mp-fees-row">
 
-                            <app-textbox
-                                label="Service Charge Discount %"
-                                placeholder="0 to 100"
-                                [value]="texts.ServiceChargeDiscountPercent"
-                                (valueChange)="onNumberChange('ServiceChargeDiscountPercent', $event)"
-                                [disabled]="isViewMode || isSaving"
-                                [required]="true">
-                            </app-textbox>
+                                        <span class="mp-fees-label">
+                                            {{ row.label }}<em>*</em>
+                                            <small>{{ row.unit }}</small>
+                                        </span>
+
+                                        <app-textbox
+                                            [placeholder]="row.hint"
+                                            [value]="texts[row.inbound]"
+                                            (valueChange)="onNumberChange(row.inbound, $event)"
+                                            [disabled]="isViewMode || isSaving">
+                                        </app-textbox>
+
+                                    </div>
+                                }
+
+                            </div>
+
+                            <div class="mp-fees-panel" data-kind="out">
+
+                                <div class="mp-fees-head">
+                                    <span class="mp-fees-icon"><i class="fas fa-user-plus"></i></span>
+                                    <span class="mp-fees-title">
+                                        <b>Outside</b>
+                                        <small>Everyone else</small>
+                                    </span>
+
+                                    @if (!isViewMode)
+                                    {
+                                        <button type="button" class="mp-copy" (click)="onCopyInbound()" [disabled]="isSaving" title="Copy the Inbound figures here">
+                                            <i class="fas fa-copy"></i> Same as Inbound
+                                        </button>
+                                    }
+                                </div>
+
+                                @for (row of feeRows; track row.inbound)
+                                {
+                                    <div class="mp-fees-row">
+
+                                        <span class="mp-fees-label">
+                                            {{ row.label }}<em>*</em>
+                                            <small>{{ row.unit }}</small>
+                                        </span>
+
+                                        <app-textbox
+                                            [placeholder]="row.hint"
+                                            [value]="texts[row.outside]"
+                                            (valueChange)="onNumberChange(row.outside, $event)"
+                                            [disabled]="isViewMode || isSaving">
+                                        </app-textbox>
+
+                                    </div>
+                                }
+
+                            </div>
+
                         </div>
 
                     </section>
@@ -245,19 +278,21 @@
                                 [disabled]="isViewMode || isSaving || !hasFreeServices">
                             </app-textbox>
 
+                            <!-- Owner 2026-11-30 : each service from due - early
+                                 to due + grace, then it lapses -->
                             <app-textbox
-                                label="Grace Period After Expiry (Days)"
-                                placeholder="0 to 365"
-                                [value]="texts.MissedServiceGraceDays"
-                                (valueChange)="onNumberChange('MissedServiceGraceDays', $event)"
+                                label="Early Allowance (Days)"
+                                placeholder="Days before the due date"
+                                [value]="texts.EarlyAllowanceDays"
+                                (valueChange)="onNumberChange('EarlyAllowanceDays', $event)"
                                 [disabled]="isViewMode || isSaving || !hasFreeServices">
                             </app-textbox>
 
                             <app-textbox
-                                label="Max Missed Services Allowed"
-                                placeholder="0 to No. of Free Services"
-                                [value]="texts.MaxMissedServices"
-                                (valueChange)="onNumberChange('MaxMissedServices', $event)"
+                                label="Grace Period (Days)"
+                                placeholder="Days after the due date"
+                                [value]="texts.MissedServiceGraceDays"
+                                (valueChange)="onNumberChange('MissedServiceGraceDays', $event)"
                                 [disabled]="isViewMode || isSaving || !hasFreeServices">
                             </app-textbox>
                         </div>

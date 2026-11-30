@@ -110,4 +110,40 @@ public class UpdateMembershipStatusDto
         get;
         set;
     } = string.Empty;
+
+
+    //===========================================================
+    // Assignment (owner 2026-11-30)
+    //===========================================================
+
+    // Inbound / Outside
+    public string CustomerType
+    {
+        get;
+        set;
+    } = "Inbound";
+
+
+    // Inbound : the sold chassis line (customer, bike, chassis, engine, purchase date come from it)
+    public long? SalesInvoiceLineId
+    {
+        get;
+        set;
+    }
+
+
+    // Outside : typed (Add only)
+    public DateOnly? PurchaseDate
+    {
+        get;
+        set;
+    }
+
+
+    // Only when no service invoice exists for the chassis (Add only)
+    public DateOnly? LastServiceDate
+    {
+        get;
+        set;
+    }
 }

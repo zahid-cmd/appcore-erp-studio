@@ -29,6 +29,8 @@ namespace AppCore.Api.Controllers.ResaleExchangeShop.Resale;
 //   PUT    {id}           change a draft         (Update)
 //   DELETE {id}           delete a draft         (Delete)
 //   POST   {id}/post      Draft -> Posted        (Post)
+//   POST   {id}/cancel    Posted -> Cancelled    (Cancel)
+//                         { Reason }
 //   GET    open-for-exchange?customerId=&invoiceNo=
 //                         Exchange : the posted purchases of a
 //                         customer free to take on a Sales
@@ -212,5 +214,19 @@ public class UsedBikePurchasesController
                 return NoContent();
             },
             "The purchase could not be posted.");
+    }
+
+    [HttpPost("{id:long}/cancel")]
+    public Task<IActionResult> Cancel(long id, [FromBody] CancelUsedBikePurchaseDto? dto)
+    {
+        return Change(
+            "Cancel",
+            async (userId, userName) =>
+            {
+                await _repository.CancelAsync(id, dto?.Reason, userId, userName);
+
+                return NoContent();
+            },
+            "The purchase could not be cancelled.");
     }
 }

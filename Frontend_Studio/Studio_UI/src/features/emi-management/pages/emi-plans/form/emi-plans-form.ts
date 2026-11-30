@@ -36,6 +36,7 @@ import { PageCanvasComponent, PageCanvasConfig } from '../../../../../shared/com
 import { CommandCenterComponent } from '../../../../../shared/components/utilities/command-center/command-center';
 import { TextboxComponent } from '../../../../../shared/components/controls/textbox/textbox';
 import { DropdownComponent } from '../../../../../shared/components/controls/dropdown/dropdown';
+import { ToggleSwitchComponent } from '../../../../../shared/components/controls/toggle-switch/toggle-switch';
 import { ToastComponent } from '../../../../../shared/components/utilities/toast/toast';
 import { ToastService } from '../../../../../shared/components/utilities/toast/toast.service';
 import { ConfirmDialogService } from '../../../../../shared/components/utilities/confirm-dialog/confirm-dialog.service';
@@ -99,6 +100,7 @@ const WHOLE_FIELDS: NumberField[] =
         CommandCenterComponent,
         TextboxComponent,
         DropdownComponent,
+        ToggleSwitchComponent,
         ToastComponent,
         ConfirmDialogComponent,
         ProgressDialogComponent
@@ -275,9 +277,26 @@ implements OnInit
 
     get penaltyLabel(): string
     {
-        return this.entity.PenaltyType === 'Percent'
-            ? 'Penalty (% a month)'
+        return this.entity.PenaltyType === 'Percent' ? 'Penalty (% a month)'
+            : this.entity.PenaltyRecurring ? 'Penalty (Tk each month late)'
             : 'Penalty (Tk each late installment)';
+    }
+
+    // Under the title "Late Penalty"
+    get penaltyFormula(): string
+    {
+        return this.entity.PenaltyType === 'Fixed' && this.entity.PenaltyRecurring
+            ? 'Added for every month an installment stays late : every 30 days is a month, the grace days of the running month are free'
+            : 'Added to an installment that is paid late';
+    }
+
+    // Recurring (owner 2026-11-29) : only with a fixed penalty
+    onRecurring(value: any):
+        void
+    {
+        this.entity.PenaltyRecurring = !!value;
+
+        this.changed();
     }
 
     // The interest, in words
@@ -426,6 +445,7 @@ implements OnInit
                 DownNote:this.exampleDownNote,
                 Months:this.exampleMonths,
                 PenaltyType:e.PenaltyType,
+                PenaltyRecurring:!!e.PenaltyRecurring,
                 PenaltyValue:e.PenaltyValue,
                 GraceDays:e.GraceDays,
                 RebatePercent:e.RebatePercent
@@ -617,6 +637,11 @@ implements OnInit
         {
             this.entity.PenaltyValue = 0;
             this.entity.GraceDays = 0;
+        }
+
+        if (this.entity.PenaltyType !== 'Fixed')
+        {
+            this.entity.PenaltyRecurring = false;
         }
 
         this.changed();

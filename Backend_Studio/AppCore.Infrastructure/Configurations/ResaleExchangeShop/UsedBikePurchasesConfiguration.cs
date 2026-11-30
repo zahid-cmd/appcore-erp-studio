@@ -44,6 +44,7 @@ public class UsedBikePurchasesConfiguration
         builder.Property(x => x.TotalAmount).IsRequired().HasPrecision(18, 2);
         builder.Property(x => x.Narration).IsRequired().HasMaxLength(1000);
         builder.Property(x => x.Status).IsRequired().HasMaxLength(15);
+        builder.Property(x => x.CancelReason).IsRequired().HasMaxLength(300);
 
         // Exchange (UsedBikeExchange_Engine.sql)
         builder.Property(x => x.ExchangeSalesInvoiceNo).IsRequired().HasMaxLength(50);

@@ -587,26 +587,9 @@ public class BrandManagementRepository : IBrandManagementRepository
         List<string> problems =
             new();
 
-        try
-        {
-            LedgerParent offer =
-                await ResolveLedgerParentAsync(
-                    OfferAdjustmentSubGroupCode,
-                    "Offer Adjustment Account",
-                    false);
-
-            dto.OfferAdjustmentSubGroupName =
-                Clean(offer.SubGroup.SubGroupName);
-
-            dto.NextOfferAdjustmentLedgerCode =
-                await NextLedgerCodeAsync(
-                    offer,
-                    null);
-        }
-        catch (InvalidOperationException ex)
-        {
-            problems.Add(ex.Message);
-        }
+        // (Owner 2026-11-28 : no Offer Adjustment ledger is made
+        // with a brand any more - every offer has its own ledger,
+        // created when the offer is saved.)
 
         try
         {
@@ -1702,19 +1685,27 @@ public class BrandManagementRepository : IBrandManagementRepository
             return;
         }
 
-        (string offerCode, string offerName) =
-            await EnsureOneLedgerAsync(
-                OfferAdjustmentSubGroupCode,
-                "Offer Adjustment Account",
-                entity.OfferAdjustmentLedgerCode,
-                entity,
-                userId);
+        // Offer Adjustment Account (owner 2026-11-28) : not made
+        // with the brand any more - every offer has its own ledger
+        // (Promotional Offers). Only a brand that still has one (it
+        // has postings; Brand_OfferAdjustmentLedger_Remove.sql kept
+        // it) has its name and active state followed.
+        if (!string.IsNullOrWhiteSpace(entity.OfferAdjustmentLedgerCode))
+        {
+            (string offerCode, string offerName) =
+                await EnsureOneLedgerAsync(
+                    OfferAdjustmentSubGroupCode,
+                    "Offer Adjustment Account",
+                    entity.OfferAdjustmentLedgerCode,
+                    entity,
+                    userId);
 
-        entity.OfferAdjustmentLedgerCode =
-            offerCode;
+            entity.OfferAdjustmentLedgerCode =
+                offerCode;
 
-        entity.OfferAdjustmentLedgerName =
-            offerName;
+            entity.OfferAdjustmentLedgerName =
+                offerName;
+        }
 
         (string claimCode, string claimName) =
             await EnsureOneLedgerAsync(

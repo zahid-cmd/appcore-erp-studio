@@ -76,6 +76,46 @@ public class CreateMembershipPoliciesDto
 
 
     //===========================================================
+    // Outside customers (owner 2026-11-30) : the same five figures
+    // for an Outside customer; the ones above are for Inbound
+    //===========================================================
+
+    public decimal OutsideEnrollmentFee
+    {
+        get;
+        set;
+    }
+
+
+    public decimal OutsideRenewalFee
+    {
+        get;
+        set;
+    }
+
+
+    public decimal OutsideSparePartsDiscountPercent
+    {
+        get;
+        set;
+    }
+
+
+    public decimal OutsideAccessoriesDiscountPercent
+    {
+        get;
+        set;
+    }
+
+
+    public decimal OutsideServiceChargeDiscountPercent
+    {
+        get;
+        set;
+    }
+
+
+    //===========================================================
     // Free Services (fixed windows from the membership start)
     //===========================================================
 
@@ -103,7 +143,7 @@ public class CreateMembershipPoliciesDto
     } = string.Empty;
 
 
-    // Days after expiry a missed service can still be approved (0 - 365)
+    // Grace days after each service's due date (0 - 365)
     public int MissedServiceGraceDays
     {
         get;
@@ -111,7 +151,15 @@ public class CreateMembershipPoliciesDto
     }
 
 
-    // Missed services that can be given with approval per period (0 - count)
+    // Days before each service's due date it may already be taken (0 - 365)
+    public int EarlyAllowanceDays
+    {
+        get;
+        set;
+    }
+
+
+    // Not used since 2026-11-30 (always 0)
     public int MaxMissedServices
     {
         get;

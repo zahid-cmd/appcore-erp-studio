@@ -27,6 +27,10 @@ public static class FinalAccountsSections
 
     public const string Cogs = "cogs";
 
+    // The company's own discounts on the invoices (owner
+    // 2026-11-30) : under Gross Profit, before Other Income
+    public const string DirectSelling = "direct-selling";
+
     public const string OtherIncome = "other-income";
 
     public const string Expense = "expense";
@@ -121,11 +125,19 @@ public class ProfitLossTotalsDto
     // Sales - Cogs
     public decimal GrossProfit { get; set; }
 
+    // Direct Selling Expenses (owner 2026-11-30) : the company's
+    // own invoice discounts, and GrossProfit - DirectSelling : the
+    // level the Invoice-wise Profit & Loss agrees with
+    public decimal DirectSelling { get; set; }
+
+    public decimal ProfitAfterDirect { get; set; }
+
     public decimal OtherIncome { get; set; }
 
+    // Operating expenses (the direct selling ones are not in it)
     public decimal Expenses { get; set; }
 
-    // GrossProfit + OtherIncome - Expenses (negative = loss)
+    // ProfitAfterDirect + OtherIncome - Expenses (negative = loss)
     public decimal NetProfit { get; set; }
 }
 

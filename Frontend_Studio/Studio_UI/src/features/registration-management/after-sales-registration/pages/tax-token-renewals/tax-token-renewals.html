@@ -28,10 +28,12 @@
 
             <app-textbox
                 label="Amount (Tk)"
-                placeholder="0.00"
+                placeholder="0"
                 [value]="deskAmountText"
                 inputMode="decimal"
-                [maxLength]="15"
+                [maxLength]="15"
+                [taka]="true"
+
                 (valueChange)="onDeskAmount($event)">
             </app-textbox>
 
@@ -300,7 +302,9 @@
                             placeholder="From BRTA's assessment"
                             [value]="brtaText"
                             inputMode="decimal"
-                            [maxLength]="15"
+                            [maxLength]="15"
+                            [taka]="true"
+
                             (valueChange)="onBrta($event)"
                             [required]="true">
                         </app-textbox>
@@ -310,7 +314,9 @@
                             placeholder="0.00 (when the token has run out)"
                             [value]="fineText"
                             inputMode="decimal"
-                            [maxLength]="15"
+                            [maxLength]="15"
+                            [taka]="true"
+
                             (valueChange)="onFine($event)">
                         </app-textbox>
                     </div>
@@ -318,10 +324,12 @@
                     <div class="rgf-row">
                         <app-textbox
                             label="Service charge (Tk)"
-                            placeholder="0.00"
+                            placeholder="0"
                             [value]="serviceText"
                             inputMode="decimal"
-                            [maxLength]="15"
+                            [maxLength]="15"
+                            [taka]="true"
+
                             (valueChange)="onService($event)">
                         </app-textbox>
 

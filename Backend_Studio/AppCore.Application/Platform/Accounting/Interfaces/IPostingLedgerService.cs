@@ -36,6 +36,12 @@ public static class PostingPurposes
 
     public const string PosCharges = "POS-CHARGES";
 
+    // MFS / POS charges accrued on the receipt day, cleared by the
+    // settlement (owner 2026-11-29). No ledger = no accrual.
+    public const string MfsChargesPayable = "MFS-CHARGES-PAYABLE";
+
+    public const string PosChargesPayable = "POS-CHARGES-PAYABLE";
+
     public const string EmiCharges = "EMI-CHARGES";
 
     // In-House EMI (EMI Collections) : income when an instalment

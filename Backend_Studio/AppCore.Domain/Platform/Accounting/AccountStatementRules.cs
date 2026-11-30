@@ -14,7 +14,9 @@ namespace AppCore.Domain.Platform.Accounting;
 //   Account Class . StatementType     Asset / Liability / Equity /
 //                                     Income / Other Income /
 //                                     Cost of Goods Sold / Expense
-//   Account Class . BusinessLine      MB / SP / AC / SV ("" : none);
+//   Account Class . BusinessLine      MB / SP / AC / SV / RX ("" :
+//                                     none; RX = Resale & Exchange,
+//                                     owner 2026-11-28);
 //   General Ledger . BusinessLine     a ledger may have its own
 //   Account Group . CashFlowActivity  Operating / Investing /
 //                                     Financing
@@ -127,12 +129,17 @@ public static class BusinessLines
 
     public const string Service = "SV";
 
+    // Resale & Exchange (used bikes; owner 2026-11-28). Set on the
+    // used bike ledgers by Accounts_BusinessLine_RX.sql
+    public const string Resale = "RX";
+
     public static readonly string[] All =
     {
         MotorBikes,
         SpareParts,
         Accessories,
-        Service
+        Service,
+        Resale
     };
 
     // One of the list, or "" (none)

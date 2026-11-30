@@ -171,9 +171,11 @@ public class UsedBikeSalesRepository
         if (sale.Status != status)
         {
             throw new InvalidOperationException(
-                status == UsedBikeSaleStatuses.Draft
-                    ? $"This sale is already posted ({sale.SaleNo}) : it cannot be {what}."
-                    : $"This sale is still a draft : it cannot be {what}.");
+                sale.Status == UsedBikeSaleStatuses.Cancelled
+                    ? $"This sale is cancelled ({sale.SaleNo}) : it cannot be {what}."
+                    : status == UsedBikeSaleStatuses.Draft
+                        ? $"This sale is already posted ({sale.SaleNo}) : it cannot be {what}."
+                        : $"This sale is still a draft : it cannot be {what}.");
         }
 
         return sale;
@@ -370,10 +372,10 @@ public class UsedBikeSalesRepository
                     : PaymentModes.FirstOrDefault(x => string.Equals(x, typedMode, StringComparison.OrdinalIgnoreCase))
                       ?? throw new InvalidOperationException($"Payment {no} : unknown receipt mode '{row.Mode}'.");
 
-            if (!(row.Amount > 0m) || decimal.Round(row.Amount, 2) != row.Amount || row.Amount > 999_999_999_999m)
+            if (!(row.Amount > 0m) || !AppCore.Domain.Common.Taka.IsWhole(row.Amount) || row.Amount > 999_999_999_999m)
             {
                 throw new InvalidOperationException(
-                    $"Payment {no} ({mode}) : amount must be more than 0 with at most 2 decimals.");
+                    $"Payment {no} ({mode}) : amount must be more than 0, in whole taka (no paisa).");
             }
 
             DateOnly? checkDate = null;
@@ -798,7 +800,7 @@ public class UsedBikeSalesRepository
                                 SalePrice = x.SalePrice,
                                 CostAmount =
 
-                                    x.Status == UsedBikeSaleStatuses.Posted
+                                    x.Status != UsedBikeSaleStatuses.Draft
                                         ? x.CostAmount
                                         : costNow.GetValueOrDefault(x.UsedBikeId, 0m),
                                 ReceivedAmount = x.ReceivedAmount,
@@ -810,7 +812,12 @@ public class UsedBikeSalesRepository
                                 Note = x.Note,
                                 TransferStatus = x.TransferStatus,
                                 TransferDate = x.TransferDate.HasValue ? Day(x.TransferDate.Value) : string.Empty,
-                                Status = x.Status
+                                Status = x.Status,
+                                CancelReason = x.CancelReason,
+                                CancelledDate =
+                                    x.CancelledDate is DateTime cancelled
+                                        ? Day(DateOnly.FromDateTime(cancelled.AddHours(6)))
+                                        : string.Empty
                             })
                     .ToList()
         };
@@ -864,6 +871,7 @@ public class UsedBikeSalesRepository
                 .AnyAsync(
                     x =>
                         !x.IsDeleted
+                        && x.Status != UsedBikeSaleStatuses.Cancelled
                         && x.UsedBikeId == bike.UsedBikeId
                         && x.UsedBikeSaleId != sale.UsedBikeSaleId);
 
@@ -1325,19 +1333,32 @@ public class UsedBikeSalesRepository
         // the bank's whole deduction (card charge + interest), so
         // the EMI account shows what the bank sends. The customer's
         // part on top comes in with the Receipt Voucher.
-        foreach (UsedBikeSalePaymentsEntity payment in payments.Where(x => x.Mode == LedgerTypeEmi && x.EmiDeductionAmount > 0m))
-        {
-            string detail =
-                $"{payment.CardName} {payment.TenureMonths} months : card charge {payment.ChargeAmount:N2}, interest {payment.InterestAmount:N2}";
+        // Group 3 in the owner's format (2026-11-29) : ONE debit of
+        // EMI Charges (the total) against each EMI account (one :
+        // many); group 3 is read back by the cancel (the bank's cut)
+        List<UsedBikeSalePaymentsEntity> emiCuts =
+            payments.Where(x => x.Mode == LedgerTypeEmi && x.EmiDeductionAmount > 0m).ToList();
 
+        if (emiCuts.Count > 0)
+        {
             lines.Add(
                 new VoucherPostingLine
                 {
                     GroupNo = 3,
                     LedgerCode = emiChargesLedger,
-                    Debit = payment.EmiDeductionAmount,
-                    Narration = OneLine($"EMI charges of the bank ({detail})", 500)
+                    Debit = emiCuts.Sum(x => x.EmiDeductionAmount),
+                    Narration = OneLine(
+                        emiCuts.Count == 1
+                            ? $"EMI charges of the bank ({emiCuts[0].CardName} {emiCuts[0].TenureMonths} months : card charge {emiCuts[0].ChargeAmount:N2}, interest {emiCuts[0].InterestAmount:N2})"
+                            : $"EMI charges of the bank ({emiCuts.Count} EMI payments)",
+                        500)
                 });
+        }
+
+        foreach (UsedBikeSalePaymentsEntity payment in emiCuts)
+        {
+            string detail =
+                $"{payment.CardName} {payment.TenureMonths} months : card charge {payment.ChargeAmount:N2}, interest {payment.InterestAmount:N2}";
 
             lines.Add(
                 new VoucherPostingLine
@@ -1409,6 +1430,155 @@ public class UsedBikeSalesRepository
                 ActivityType = "Update",
                 ActivityTitle = "Sold",
                 ActivityDescription = $"Chassis {bike.ChassisNo} sold to {sale.CustomerName} on {sale.SaleNo} for Tk {Taka(sale.SalePrice)} (cost Tk {Taka(cost)}).",
+                PerformedBy = userId,
+                PerformedByName = string.IsNullOrWhiteSpace(userName) ? "System" : userName,
+                PerformedDate = now
+            });
+
+        await _context.SaveChangesAsync();
+
+        await transaction.CommitAsync();
+    }
+
+    //===========================================================
+    // Cancel of a posted sale (owner 2026-11-28 : a used bike is
+    // never "returned" - the sale is cancelled).
+    //   - the sale journal is reversed under the same number
+    //   - the bike is In Stock again at the same value
+    //   - the money received (the sale's Receipt Voucher) stays on
+    //     the customer's ledger : refunded by a Payment Voucher
+    // Card EMI (owner 2026-11-28, "option 1") : the bank does not
+    // undo the card transaction - it still sends the money less its
+    // cut. So the bank's cut stays the company's expense and the EMI
+    // account is not touched : the sale journal is reversed as a
+    // whole (a voucher is cancelled as a whole in the statements),
+    // then the cut (group 3 : Dr EMI Charges / Cr the EMI account)
+    // is posted again under <sale no>-BC.
+    //===========================================================
+    public async Task CancelAsync
+    (
+        long usedBikeSaleId,
+        string? reason,
+        long userId,
+        string userName
+    )
+    {
+        string why = OneLine(reason, 300);
+
+        if (why.Length == 0)
+        {
+            throw new InvalidOperationException("Write the reason of the cancel.");
+        }
+
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+
+        UsedBikeSalesEntity sale = await SaleAsync(usedBikeSaleId, UsedBikeSaleStatuses.Posted, "cancelled");
+
+        // Card EMI : the bank's cut as it was posted (group 3)
+        List<VoucherEntries> bankCut =
+            await _context.Set<VoucherEntries>()
+                .AsNoTracking()
+                .Where(x => x.VoucherNo == sale.SaleNo && !x.IsReversal && x.GroupNo == 3)
+                .OrderBy(x => x.LineNo)
+                .ToListAsync();
+
+        decimal bankCutAmount = bankCut.Sum(x => x.Debit);
+
+        string bankCutNo = sale.SaleNo + "-BC";
+
+        if (bankCutAmount > 0m && bankCutNo.Length > 40)
+        {
+            throw new InvalidOperationException("The invoice number is too long to keep the bank's EMI charge : the sale cannot be cancelled.");
+        }
+
+        UsedBikesEntity bike =
+            await _context.Set<UsedBikesEntity>()
+                .FirstOrDefaultAsync(x => x.UsedBikeId == sale.UsedBikeId && !x.IsDeleted)
+            ?? throw new InvalidOperationException("The used bike of this sale was not found.");
+
+        if (bike.Status != UsedBikeStatuses.Sold)
+        {
+            throw new InvalidOperationException($"Chassis {bike.ChassisNo} is not marked as sold : the sale cannot be cancelled.");
+        }
+
+        DateTime now = DateTime.UtcNow;
+
+        DateOnly cancelDate = Today() < sale.SaleDate ? sale.SaleDate : Today();
+
+        await _posting.ReverseAsync(sale.SaleNo, cancelDate, why, userId);
+
+        // Card EMI : the bank's cut stays the company's expense
+        if (bankCutAmount > 0m)
+        {
+            string cutNarration =
+                OneLine($"EMI charges of the bank kept on cancelled sale {sale.SaleNo} (chassis {sale.ChassisNo}, {sale.CustomerName})", 500);
+
+            await _posting.PostAsync(
+                new VoucherPostingRequest
+                {
+                    VoucherType = VoucherTypes.UsedBikeSale,
+                    VoucherId = sale.UsedBikeSaleId,
+                    VoucherNo = bankCutNo,
+                    VoucherDate = cancelDate,
+                    BranchId = sale.BranchId,
+                    PartyType = PartyCustomer,
+                    PartyCode = sale.CustomerCode,
+                    ReferenceNo = OneLine(sale.SaleNo, 50),
+                    Narration = cutNarration,
+                    // (one line per ledger and side : a sale posted
+                    // before 2026-11-29 with two EMI rows had two EMI
+                    // Charges debits; summed here so the group stays
+                    // one : many)
+                    Lines =
+                        bankCut
+                            .GroupBy(x => new { Ledger = x.LedgerCode.Trim(), IsDebit = x.Debit > 0m })
+                            .Select(
+                                g =>
+                                    new VoucherPostingLine
+                                    {
+                                        GroupNo = 1,
+                                        LedgerCode = g.Key.Ledger,
+                                        Debit = g.Sum(x => x.Debit),
+                                        Credit = g.Sum(x => x.Credit),
+                                        Narration = cutNarration
+                                    })
+                            .ToList()
+                },
+                userId);
+        }
+
+        sale.Status = UsedBikeSaleStatuses.Cancelled;
+        sale.CancelReason = why;
+        sale.CancelledBy = userId;
+        sale.CancelledDate = now;
+        sale.ModifiedBy = userId;
+        sale.ModifiedDate = now;
+
+        bike.Status = UsedBikeStatuses.InStock;
+        bike.ModifiedBy = userId;
+        bike.ModifiedDate = now;
+
+        AddHistory(
+            sale,
+            "Cancel",
+            "Used Bike Sale Cancelled",
+            $"{sale.SaleNo} : chassis {sale.ChassisNo} to {sale.CustomerName}, price Tk {Taka(sale.SalePrice)} - journal reversed, the bike is in the Used Bikes stock again at Tk {Taka(sale.CostAmount)}."
+            + (sale.ReceivedAmount > 0m ? $" Received Tk {Taka(sale.ReceivedAmount)}{(sale.ReceiptVoucherNo.Length > 0 ? " (" + sale.ReceiptVoucherNo + ")" : string.Empty)} stays on the customer's ledger (refund by Payment Voucher)." : string.Empty)
+            + (bankCutAmount > 0m ? $" Card EMI : the bank's charge Tk {bankCutAmount:N2} stays as the company's expense ({bankCutNo}); the EMI account is not changed." : string.Empty)
+            + (sale.TransferStatus == UsedBikeSaleStatuses.TransferDone ? " The ownership was already transferred to the buyer." : string.Empty)
+            + $" Reason : {why}",
+            userId,
+            userName);
+
+        _context.ActivityHistories.Add(
+            new ActivityHistory
+            {
+                Module = UsedBikeHistory.Module,
+                EntityName = UsedBikeHistory.Entity,
+                EntityId = bike.UsedBikeId,
+                ActivityType = "Update",
+                ActivityTitle = "Sale Cancelled",
+                ActivityDescription = $"Chassis {bike.ChassisNo} : sale {sale.SaleNo} to {sale.CustomerName} cancelled, the bike is in stock again. Reason : {why}",
                 PerformedBy = userId,
                 PerformedByName = string.IsNullOrWhiteSpace(userName) ? "System" : userName,
                 PerformedDate = now

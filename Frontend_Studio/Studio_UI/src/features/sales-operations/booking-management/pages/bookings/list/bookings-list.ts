@@ -126,6 +126,14 @@ from '../../../print/booking-slip.print';
 
 import
 {
+    BOOKING_LIST_DOC_KEY,
+    bookingListPrintKey,
+    saveBookingListPrintRequest
+}
+from '../../../print/booking-list.print';
+
+import
+{
     PaymentDeskComponent
 }
 from '../../../../../../shared/components/accounting/payment-desk/payment-desk';
@@ -1221,6 +1229,112 @@ export class BookingsList
         {
             this.toast.error('Print', 'The print tab was blocked by the browser. Allow pop-ups for this site and try again.');
         }
+    }
+
+
+    //===========================================================
+    // Booking List (owner, 2026-11-29) : a period by booking date
+    // (this calendar month by default), the status and branch the
+    // list shows; printed by the Print Viewer in a new tab
+    //===========================================================
+
+    printOpen = false;
+
+    printFrom: Date = new Date();
+
+    printTo: Date = new Date();
+
+    printError = '';
+
+    openPrint(): void
+    {
+        const base = this.todayDate;
+
+        this.printFrom = new Date(base.getFullYear(), base.getMonth(), 1);
+
+        this.printTo = new Date(base.getFullYear(), base.getMonth() + 1, 0);
+
+        this.printError = '';
+
+        this.printOpen = true;
+    }
+
+    closePrint(): void
+    {
+        this.printOpen = false;
+    }
+
+    onPrintFrom(date: Date): void
+    {
+        this.printFrom = date ?? this.printFrom;
+
+        this.printError = '';
+    }
+
+    onPrintTo(date: Date): void
+    {
+        this.printTo = date ?? this.printTo;
+
+        this.printError = '';
+    }
+
+    get printStatusText(): string
+    {
+        return this.statusItems.find(x => x.value === this.statusFilter)?.label ?? 'All Bookings';
+    }
+
+    get printBranchText(): string
+    {
+        return this.branchItems.find(x => x.value === this.branchFilter)?.label ?? 'All Branches';
+    }
+
+    printList(): void
+    {
+        const from = this.isoDate(this.printFrom);
+
+        const to = this.isoDate(this.printTo);
+
+        if (!from || !to)
+        {
+            this.printError = 'Choose both dates.';
+
+            return;
+        }
+
+        if (from > to)
+        {
+            this.printError = 'From cannot be after To.';
+
+            return;
+        }
+
+        const token =
+            saveBookingListPrintRequest(
+                {
+                    from,
+                    to,
+                    status:this.statusFilter,
+                    branchId:this.branchFilter,
+                    branchName:this.branchFilter ? this.printBranchText : ''
+                }
+            );
+
+        const url =
+            this.router.serializeUrl(
+                this.router.createUrlTree(
+                    ['/print-viewer', bookingListPrintKey(this.type), token],
+                    { queryParams:{ doc:BOOKING_LIST_DOC_KEY, orient:'landscape' } }
+                )
+            );
+
+        if (!window.open(url, '_blank'))
+        {
+            this.toast.error('Print', 'The print tab was blocked by the browser. Allow pop-ups for this site and try again.');
+
+            return;
+        }
+
+        this.printOpen = false;
     }
 
 

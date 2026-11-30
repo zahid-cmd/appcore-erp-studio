@@ -11,6 +11,14 @@ namespace AppCore.Application.Settings.ServiceSettings;
 
 public class CreateMembershipServicesDto
 {
+    // The card that gets this service (one live service per card)
+    public long MembershipCardId
+    {
+        get;
+        set;
+    }
+
+
     //===========================================================
     // Basic Information
     //===========================================================

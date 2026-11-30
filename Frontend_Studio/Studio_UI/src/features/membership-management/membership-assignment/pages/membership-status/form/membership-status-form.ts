@@ -91,9 +91,23 @@ from '../../../../../../shared/components/controls/control-tabs/control-tabs';
 
 import
 {
-    PageCanvasComponent
+    PageCanvasComponent,
+    PageCanvasConfig
 }
 from '../../../../../../shared/components/layout/page-canvas/page-canvas';
+
+import
+{
+    ToggleSwitchComponent
+}
+from '../../../../../../shared/components/controls/toggle-switch/toggle-switch';
+
+import
+{
+    MembershipCardFaceComponent,
+    membershipCardPicture
+}
+from '../../../../../../shared/components/membership/membership-card-face/membership-card-face';
 
 import
 {
@@ -191,7 +205,9 @@ from '../../../../../../shared/components/utilities/progress-dialog/progress-dia
 import
 {
     Membership,
-    MembershipServiceWindow,
+    MembershipFreeService,
+    MembershipSoldBike,
+    MembershipCustomerOption,
     CreateMembership,
     UpdateMembership,
     MembershipStatusDefaults,
@@ -331,6 +347,8 @@ function dateText
         DropdownComponent,
         SearchDropdownComponent,
         DatepickerComponent,
+        ToggleSwitchComponent,
+        MembershipCardFaceComponent,
 
         //=======================================================
         // Utilities
@@ -577,6 +595,60 @@ implements OnInit, OnDestroy
         =
         [];
 
+    // Inbound : the sold bikes, one per chassis (2026-11-30)
+    soldBikeItems:
+        any[]
+        =
+        [];
+
+    private soldBikes:
+        MembershipSoldBike[]
+        =
+        [];
+
+    private customers:
+        MembershipCustomerOption[]
+        =
+        [];
+
+    // Workspace layout (like the card form)
+    readonly formConfig:
+        PageCanvasConfig =
+    {
+        mode:'list',
+        showHeader:false,
+        showFooter:false,
+        reserveFooterSpace:false,
+        bodyScrollable:true,
+        fixedHeight:true
+    };
+
+    // The Service Schedule tab keeps the canvas defaults
+    readonly scheduleConfig:
+        PageCanvasConfig =
+    {
+        mode:'list',
+        showHeader:true,
+        showFooter:true,
+        reserveFooterSpace:false,
+        bodyScrollable:true,
+        fixedHeight:true,
+        loading:false,
+        visibleRows:10,
+        rowHeight:36,
+        headerHeight:36,
+        footerHeight:56
+    };
+
+    // Purchase / Last Service datepickers
+    purchaseDateValue:
+        Date | null =
+        null;
+
+    lastServiceDateValue:
+        Date | null =
+        null;
+
     // Status changes allowed by hand (from the saved status)
     statusItems:
         any[]
@@ -619,31 +691,6 @@ implements OnInit, OnDestroy
     startDateValue:
         Date | null =
         null;
-
-
-    //===========================================================
-    // Free service schedule : inline action on one window
-    //===========================================================
-
-    actionWindowId:
-        number =
-        0;
-
-    actionKind:
-        'use' | 'approve' | '' =
-        '';
-
-    actionDate:
-        string =
-        '';
-
-    actionText:
-        string =
-        '';
-
-    isActing:
-        boolean =
-        false;
 
 
     //===========================================================
@@ -710,13 +757,18 @@ implements OnInit, OnDestroy
             PolicyCode:'',
             CustomerCode:'',
             CustomerName:'',
-            CustomerType:'',
+            CustomerType:'Inbound',
             MotorBikeName:'',
             UsedCount:0,
             MissedCount:0,
-            ApprovedCount:0,
+            RemainingCount:0,
+            NextServiceNo:0,
+            NextDueDate:'',
+            NextFromDate:'',
+            NextToDate:'',
+            NextState:'',
             IsEditable:true,
-            Windows:[],
+            FreeServices:[],
             CustomerVehicleId:null,
             MotorBikeId:0,
             ChassisNo:'',
@@ -735,11 +787,22 @@ implements OnInit, OnDestroy
             ServiceInterval:0,
             ServiceIntervalUnit:'',
             MissedServiceGraceDays:0,
-            MaxMissedServices:0,
+            EarlyAllowanceDays:0,
             Status:'Pending',
             StatusReason:'',
             StatusDate:'',
-            Remarks:''
+            Remarks:'',
+            IsComplimentary:false,
+            SalesInvoiceId:null,
+            SalesInvoiceLineId:null,
+            SalesInvoiceNo:'',
+            CustomerPhone:'',
+            PurchaseDate:'',
+            PurchaseDateSource:'',
+            LastServiceDate:'',
+            LastServiceSource:'',
+            CardDesign:'',
+            CardRank:0
         };
     }
 
@@ -855,6 +918,8 @@ implements OnInit, OnDestroy
 
         this.syncDates();
 
+        this.syncExtraDates();
+
         this.applyCard();
 
         this.buildStatusItems();
@@ -901,15 +966,57 @@ implements OnInit, OnDestroy
                             card =>
                             ({
                                 label:
-                                    `${card.CardCode} - ${card.CardName}`,
+                                    `${card.CardCode} - ${card.CardName} (${card.IsComplimentary ? 'Complimentary' : 'Paid'})`,
 
                                 value:
-                                    Number(card.MembershipCardId)
+                                    Number(card.MembershipCardId),
+
+                                picture:
+                                    membershipCardPicture(card.CardDesign),
+
+                                complimentary:
+                                    !!card.IsComplimentary
                             })
                         );
 
+                    this.customers =
+                        response.Customers ?? [];
+
+                    this.soldBikes =
+                        response.SoldBikes ?? [];
+
+                    this.soldBikeItems =
+                        this.soldBikes.map(
+                            bike =>
+                            ({
+                                label:
+                                    `${bike.ChassisNo} · ${bike.CustomerName} · ${bike.ProductName} · ${bike.InvoiceNo}`,
+
+                                value:
+                                    Number(bike.SalesInvoiceLineId)
+                            })
+                        );
+
+                    // Inbound / Outside per customer (2026-11-30)
+                    this.customerTypes =
+                        new Map(
+                            (response.Customers ?? []).map(
+                                customer =>
+                                [
+                                    Number(customer.CustomerId),
+                                    String(customer.CustomerType ?? '')
+                                ] as [number, string]
+                            )
+                        );
+
+                    // Outside : the Outside customers (customer form)
                     this.customerItems =
-                        (response.Customers ?? []).map(
+                        (response.Customers ?? [])
+                        .filter(
+                            customer =>
+                                (customer.CustomerType ?? '').toLowerCase() === 'outside'
+                        )
+                        .map(
                             customer =>
                             ({
                                 label:
@@ -1056,6 +1163,13 @@ implements OnInit, OnDestroy
                 this.motorBikeItems,
                 Number(this.entity.MotorBikeId),
                 this.entity.MotorBikeName
+            );
+
+        this.soldBikeItems =
+            add(
+                this.soldBikeItems,
+                Number(this.entity.SalesInvoiceLineId ?? 0),
+                `${this.entity.ChassisNo} · ${this.entity.CustomerName} · ${this.entity.MotorBikeName} · ${this.entity.SalesInvoiceNo}`
             );
     }
 
@@ -1209,6 +1323,318 @@ implements OnInit, OnDestroy
     }
 
 
+    // Customer Id -> Inbound / Outside
+    private customerTypes =
+        new Map<number, string>();
+
+    // Inbound / Outside : chosen on the form (2026-11-30)
+    get isOutsideCustomer():
+        boolean
+    {
+        return (this.entity.CustomerType ?? '').toLowerCase() === 'outside';
+    }
+
+
+    // Outside : Paid cards only (Complimentary goes with a sold bike)
+    get visibleCardItems():
+        any[]
+    {
+        return this.isOutsideCustomer
+            ? this.cardItems.filter(item => !item.complimentary)
+            : this.cardItems;
+    }
+
+
+    onCustomerTypeChange
+    (
+        outside:
+            boolean
+    ):
+        void
+    {
+        if
+        (
+            !this.canEditDetails
+        )
+        {
+            return;
+        }
+
+        this.entity.CustomerType =
+            outside
+                ? 'Outside'
+                : 'Inbound';
+
+        // a fresh start for the bike / customer
+        this.entity.SalesInvoiceLineId = null;
+        this.entity.SalesInvoiceId = null;
+        this.entity.SalesInvoiceNo = '';
+        this.entity.CustomerId = 0;
+        this.entity.CustomerName = '';
+        this.entity.CustomerPhone = '';
+        this.entity.MotorBikeId = 0;
+        this.entity.MotorBikeName = '';
+        this.entity.ChassisNo = '';
+        this.entity.EngineNo = '';
+        this.entity.PurchaseDate = '';
+        this.entity.PurchaseDateSource = '';
+        this.entity.LastServiceDate = '';
+        this.entity.LastServiceSource = '';
+
+        if
+        (
+            outside
+            &&
+            this.selectedCard?.IsComplimentary
+        )
+        {
+            this.entity.MembershipCardId = 0;
+        }
+
+        this.syncExtraDates();
+
+        this.applyCard();
+
+        this.onValueChange();
+    }
+
+
+    // Inbound : the sold chassis fills the rest
+    onSoldBikeChange
+    (
+        value:
+            any
+    ):
+        void
+    {
+        const id =
+            Number(this.unwrapValue(value) ?? 0);
+
+        const bike =
+            this.soldBikes.find(
+                x =>
+                    Number(x.SalesInvoiceLineId) === id
+            );
+
+        this.entity.SalesInvoiceLineId = bike ? id : null;
+        this.entity.SalesInvoiceId = bike?.SalesInvoiceId ?? null;
+        this.entity.SalesInvoiceNo = bike?.InvoiceNo ?? '';
+        this.entity.CustomerId = bike?.CustomerId ?? 0;
+        this.entity.CustomerCode = bike?.CustomerCode ?? '';
+        this.entity.CustomerName = bike?.CustomerName ?? '';
+        this.entity.CustomerPhone = bike?.CustomerPhone ?? '';
+        this.entity.MotorBikeId = bike?.MotorBikeId ?? 0;
+        this.entity.MotorBikeName = bike ? `${bike.ProductCode} - ${bike.ProductName}` : '';
+        this.entity.ChassisNo = bike?.ChassisNo ?? '';
+        this.entity.EngineNo = bike?.EngineNo ?? '';
+        this.entity.PurchaseDate = bike?.InvoiceDate ?? '';
+        this.entity.PurchaseDateSource = bike?.InvoiceNo ?? '';
+        this.entity.LastServiceDate = bike?.LastServiceDate ?? '';
+        this.entity.LastServiceSource = bike?.LastServiceInvoiceNo ?? '';
+
+        this.syncExtraDates();
+
+        this.onValueChange();
+    }
+
+
+    // Outside : the chassis may already have service records
+    onChassisDone():
+        void
+    {
+        const chassis =
+            (this.entity.ChassisNo ?? '').trim();
+
+        if
+        (
+            !this.isAddMode
+            ||
+            !this.isOutsideCustomer
+            ||
+            !chassis
+        )
+        {
+            return;
+        }
+
+        this.membershipStatusService
+            .getLastService(
+                chassis
+            )
+            .subscribe
+            ({
+                next:
+                    (found): void =>
+                    {
+                        if
+                        (
+                            found.InvoiceNo
+                        )
+                        {
+                            this.entity.LastServiceDate = found.LastServiceDate;
+                            this.entity.LastServiceSource = found.InvoiceNo;
+                        }
+                        else if
+                        (
+                            this.entity.LastServiceSource
+                            &&
+                            this.entity.LastServiceSource !== 'Entered'
+                        )
+                        {
+                            this.entity.LastServiceDate = '';
+                            this.entity.LastServiceSource = '';
+                        }
+
+                        this.syncExtraDates();
+
+                        this.cdr.detectChanges();
+                    }
+            });
+    }
+
+
+    // Typed only on Add, and only when no record gives it
+    get canTypePurchaseDate():
+        boolean
+    {
+        return this.isAddMode
+            &&
+            !this.isSaving
+            &&
+            this.isOutsideCustomer;
+    }
+
+
+    get canTypeLastService():
+        boolean
+    {
+        return this.isAddMode
+            &&
+            !this.isSaving
+            &&
+            (
+                !this.entity.LastServiceSource
+                ||
+                this.entity.LastServiceSource === 'Entered'
+            );
+    }
+
+
+    onPurchaseDateChange
+    (
+        value:
+            Date | null
+    ):
+        void
+    {
+        this.entity.PurchaseDate =
+            dateToIso(value);
+
+        this.entity.PurchaseDateSource =
+            this.entity.PurchaseDate
+                ? 'Entered'
+                : '';
+
+        this.onValueChange();
+    }
+
+
+    onLastServiceDateChange
+    (
+        value:
+            Date | null
+    ):
+        void
+    {
+        this.entity.LastServiceDate =
+            dateToIso(value);
+
+        this.entity.LastServiceSource =
+            this.entity.LastServiceDate
+                ? 'Entered'
+                : '';
+
+        this.onValueChange();
+    }
+
+
+    private syncExtraDates():
+        void
+    {
+        this.purchaseDateValue =
+            isoToDate(this.entity.PurchaseDate);
+
+        this.lastServiceDateValue =
+            isoToDate(this.entity.LastServiceDate);
+    }
+
+
+    sourceText
+    (
+        source:
+            string
+    ):
+        string
+    {
+        return !source
+            ? ''
+            : source === 'Entered'
+                ? 'entered by hand'
+                : `from ${source}`;
+    }
+
+
+    // Outside : the phone of the chosen customer
+    get customerPhoneDisplay():
+        string
+    {
+        return this.customers.find(
+            x =>
+                Number(x.CustomerId) === Number(this.entity.CustomerId)
+        )?.Phone
+        ??
+        this.entity.CustomerPhone
+        ??
+        '';
+    }
+
+
+    // MM/YY of the expiry, for the card
+    get validThruDisplay():
+        string
+    {
+        const iso =
+            this.entity.ExpiryDate ?? '';
+
+        return /^\d{4}-\d{2}-\d{2}/.test(iso)
+            ? `${iso.substring(5, 7)}/${iso.substring(2, 4)}`
+            : '';
+    }
+
+
+    // The number the card will carry (built by the server on save)
+    get membershipNoPreview():
+        string
+    {
+        if
+        (
+            this.entity.MembershipNo
+            &&
+            !this.isAddMode
+        )
+        {
+            return this.entity.MembershipNo;
+        }
+
+        const card =
+            this.selectedCard;
+
+        return card
+            ? `${card.CardCode}-#####`
+            : '';
+    }
+
+
     // Add / Pending : the card's current policy (preview; the server
     // copies it on save)
     private applyCard():
@@ -1246,18 +1672,35 @@ implements OnInit, OnDestroy
 
         this.entity.CardCode = card.CardCode;
         this.entity.CardName = card.CardName;
+        this.entity.CardDesign = card.CardDesign;
+        this.entity.CardRank = card.CardRank;
+        this.entity.IsComplimentary = !!card.IsComplimentary;
         this.entity.MembershipPolicyId = card.MembershipPolicyId;
         this.entity.PolicyCode = card.PolicyCode;
         this.entity.ValidityMonths = card.ValidityMonths;
-        this.entity.FeeAmount = card.EnrollmentFee;
-        this.entity.SparePartsDiscountPercent = card.SparePartsDiscountPercent;
-        this.entity.AccessoriesDiscountPercent = card.AccessoriesDiscountPercent;
-        this.entity.ServiceChargeDiscountPercent = card.ServiceChargeDiscountPercent;
+        // Inbound / Outside (2026-11-30) : the customer's type picks
+        // the policy's column (the server does the same on save)
+        const outside =
+            this.isOutsideCustomer;
+
+        this.entity.FeeAmount = outside ? card.OutsideEnrollmentFee : card.EnrollmentFee;
+        this.entity.SparePartsDiscountPercent = outside ? card.OutsideSparePartsDiscountPercent : card.SparePartsDiscountPercent;
+        this.entity.AccessoriesDiscountPercent = outside ? card.OutsideAccessoriesDiscountPercent : card.AccessoriesDiscountPercent;
+        this.entity.ServiceChargeDiscountPercent = outside ? card.OutsideServiceChargeDiscountPercent : card.ServiceChargeDiscountPercent;
         this.entity.FreeServiceCount = card.FreeServiceCount;
         this.entity.ServiceInterval = card.ServiceInterval;
         this.entity.ServiceIntervalUnit = card.ServiceIntervalUnit;
         this.entity.MissedServiceGraceDays = card.MissedServiceGraceDays;
-        this.entity.MaxMissedServices = card.MaxMissedServices;
+        this.entity.EarlyAllowanceDays = card.EarlyAllowanceDays;
+
+        // Complimentary : no fee
+        if
+        (
+            card.IsComplimentary
+        )
+        {
+            this.entity.FeeAmount = 0;
+        }
 
         this.refreshExpiry();
     }
@@ -1285,6 +1728,9 @@ implements OnInit, OnDestroy
     {
         this.entity.CustomerId =
             Number(this.unwrapValue(value) ?? 0);
+
+        // the fee and discounts follow the customer's type
+        this.applyCard();
 
         this.onValueChange();
     }
@@ -1393,6 +1839,22 @@ implements OnInit, OnDestroy
             dateToIso(
                 value
             );
+
+        // the enrollment date is not on the page : never after the start
+        if
+        (
+            this.entity.StartDate
+            &&
+            (
+                !this.entity.EnrollmentDate
+                ||
+                this.entity.StartDate < this.entity.EnrollmentDate
+            )
+        )
+        {
+            this.entity.EnrollmentDate =
+                this.entity.StartDate;
+        }
 
         this.refreshExpiry();
 
@@ -1524,7 +1986,7 @@ implements OnInit, OnDestroy
                 ? ` + ${e.CarriedServiceCount} carried over`
                 : '';
 
-        return `${e.FreeServiceCount}${carried}, one every ${e.ServiceInterval} ${(e.ServiceIntervalUnit || '').toLowerCase()}`;
+        return `${e.FreeServiceCount}${carried}, ${e.ServiceInterval} ${(e.ServiceIntervalUnit || '').toLowerCase()} apart`;
     }
 
 
@@ -1542,7 +2004,13 @@ implements OnInit, OnDestroy
             return '-';
         }
 
-        return `Up to ${e.MaxMissedServices} with approval, until ${e.MissedServiceGraceDays} days after expiry`;
+        const early =
+            Number(e.EarlyAllowanceDays) || 0;
+
+        const grace =
+            Number(e.MissedServiceGraceDays) || 0;
+
+        return `${early} day${early === 1 ? '' : 's'} early to ${grace} day${grace === 1 ? '' : 's'} late, then it lapses`;
     }
 
 
@@ -1612,7 +2080,7 @@ implements OnInit, OnDestroy
 
 
     //===========================================================
-    // Load Entity (with the free service windows)
+    // Load Entity (with the free services)
     //===========================================================
 
     private loadEntity():
@@ -1647,11 +2115,11 @@ implements OnInit, OnDestroy
 
                     this.syncDates();
 
+                    this.syncExtraDates();
+
                     this.ensureSavedItems();
 
                     this.buildStatusItems();
-
-                    this.cancelAction();
 
                     this.setInitialFormState();
                 },
@@ -1682,12 +2150,14 @@ implements OnInit, OnDestroy
 
 
     //===========================================================
-    // Free service schedule : Mark Used / Undo / Approve
+    // Free services (owner 2026-11-30 : no windows)
     //
-    // Saved at once (not with the form). Shown in view and edit.
+    // Read only : worked out by the server from the services
+    // claimed on job cards (Job Card Opening). Nothing is marked
+    // by hand.
     //===========================================================
 
-    // Totals shown above the schedule
+    // Totals shown above the list
     get scheduleTotals():
         {
             total:
@@ -1696,396 +2166,91 @@ implements OnInit, OnDestroy
             taken:
                 number;
 
-            available:
+            inJob:
+                number;
+
+            remaining:
                 number;
 
             lapsed:
-                number;
-
-            rescheduled:
-                number;
-
-            rescheduleLeft:
                 number;
         }
     {
-        const windows =
-            this.entity.Windows ?? [];
+        const services =
+            this.entity.FreeServices ?? [];
 
         const count =
-            (test: (slot: MembershipServiceWindow) => boolean): number =>
-                windows.filter(test).length;
-
-        const rescheduled =
-            count(slot => slot.IsApproved);
+            (state: string): number =>
+                services.filter(x => x.State === state).length;
 
         return {
             total:
-                windows.length,
+                services.filter(x => x.State !== 'Out of Period').length,
 
             taken:
-                count(slot => slot.State === 'Taken'),
+                count('Taken'),
 
-            // Not taken and still possible : in a window, coming, or rescheduled
-            available:
-                count(
-                    slot =>
-                        slot.State === 'Available'
-                        ||
-                        slot.State === 'Upcoming'
-                        ||
-                        slot.State === 'Rescheduled'
-                ),
+            inJob:
+                count('In Job'),
+
+            remaining:
+                count('Available') + count('Upcoming'),
 
             lapsed:
-                count(slot => slot.State === 'Lapsed'),
-
-            rescheduled:
-                rescheduled,
-
-            rescheduleLeft:
-                Math.max(
-                    0,
-                    Number(this.entity.MaxMissedServices) - rescheduled
-                )
+                count('Lapsed')
         };
     }
 
 
-    windowStateClass
-    (
-        slot:
-            MembershipServiceWindow
-    ):
+    // "Next : service 2 from 02-Mar-2027 to 12-Mar-2027"
+    get nextServiceText():
         string
     {
-        return `mst-state mst-state-${slot.State.toLowerCase()}`;
+        const e =
+            this.entity;
+
+        if
+        (
+            !(Number(e.NextServiceNo) > 0)
+        )
+        {
+            return 'No free service left';
+        }
+
+        if
+        (
+            e.NextState === 'In Job'
+        )
+        {
+            return `Service ${e.NextServiceNo} is on a job card`;
+        }
+
+        return `Next : service ${e.NextServiceNo}, ${dateText(e.NextFromDate)} to ${dateText(e.NextToDate)}`;
     }
 
 
-    // "Taken" column : the date the service was taken
+    stateClass
+    (
+        service:
+            MembershipFreeService
+    ):
+        string
+    {
+        return `mst-state mst-state-${service.State.toLowerCase().replace(/ /g, '-')}`;
+    }
+
+
+    // "Taken" column : the job date
     takenText
     (
-        slot:
-            MembershipServiceWindow
+        service:
+            MembershipFreeService
     ):
         string
     {
-        return slot.UsedDate
-            ? dateText(slot.UsedDate)
+        return service.UsedDate
+            ? dateText(service.UsedDate)
             : '-';
-    }
-
-
-    // "Rescheduled" column : approval date and reason
-    rescheduleText
-    (
-        slot:
-            MembershipServiceWindow
-    ):
-        string
-    {
-        return slot.IsApproved
-            ? `${dateText(slot.ApprovedDate)} : ${slot.ApprovalReason}`
-            : '-';
-    }
-
-
-    startUse
-    (
-        window:
-            MembershipServiceWindow
-    ):
-        void
-    {
-        this.actionWindowId =
-            window.MembershipServiceWindowId;
-
-        this.actionKind =
-            'use';
-
-        this.actionDate =
-            this.today;
-
-        this.actionText =
-            '';
-    }
-
-
-    startApprove
-    (
-        window:
-            MembershipServiceWindow
-    ):
-        void
-    {
-        this.actionWindowId =
-            window.MembershipServiceWindowId;
-
-        this.actionKind =
-            'approve';
-
-        this.actionDate =
-            '';
-
-        this.actionText =
-            '';
-    }
-
-
-    cancelAction():
-        void
-    {
-        this.actionWindowId =
-            0;
-
-        this.actionKind =
-            '';
-
-        this.actionDate =
-            '';
-
-        this.actionText =
-            '';
-    }
-
-
-    isActionOn
-    (
-        window:
-            MembershipServiceWindow
-    ):
-        boolean
-    {
-        return this.actionWindowId ===
-            window.MembershipServiceWindowId;
-    }
-
-
-    onActionDateInput
-    (
-        event:
-            Event
-    ):
-        void
-    {
-        this.actionDate =
-            (event.target as HTMLInputElement).value;
-    }
-
-
-    onActionTextInput
-    (
-        event:
-            Event
-    ):
-        void
-    {
-        this.actionText =
-            (event.target as HTMLInputElement).value;
-    }
-
-
-    confirmAction
-    (
-        window:
-            MembershipServiceWindow
-    ):
-        void
-    {
-        if
-        (
-            this.isActing
-        )
-        {
-            return;
-        }
-
-        if
-        (
-            this.actionKind === 'approve'
-            &&
-            !this.actionText.trim()
-        )
-        {
-            this.toast.error(
-                'Validation',
-                'A reason is required to reschedule a lapsed service.'
-            );
-
-            return;
-        }
-
-        if
-        (
-            this.actionKind === 'use'
-            &&
-            !this.actionDate
-        )
-        {
-            this.toast.error(
-                'Validation',
-                'Taken Date is required.'
-            );
-
-            return;
-        }
-
-        const request =
-            this.actionKind === 'use'
-                ? this.membershipStatusService.useWindow(
-                    this.routePublicId,
-                    window.MembershipServiceWindowId,
-                    this.actionDate,
-                    this.actionText.trim()
-                )
-                : this.membershipStatusService.approveWindow(
-                    this.routePublicId,
-                    window.MembershipServiceWindowId,
-                    this.actionText.trim()
-                );
-
-        const done =
-            this.actionKind === 'use'
-                ? `Free service ${window.WindowNo} marked taken.`
-                : `Lapsed free service ${window.WindowNo} rescheduled.`;
-
-        this.runWindowAction(
-            request,
-            done
-        );
-    }
-
-
-    undoUse
-    (
-        window:
-            MembershipServiceWindow
-    ):
-        void
-    {
-        this.confirmDialog.open(
-            'Undo Free Service',
-            `Undo the taken free service ${window.WindowNo}?`,
-            () =>
-            {
-                this.runWindowAction(
-                    this.membershipStatusService.undoUseWindow(
-                        this.routePublicId,
-                        window.MembershipServiceWindowId
-                    ),
-                    `Free service ${window.WindowNo} is not taken any more.`
-                );
-            },
-            'Undo',
-            'Cancel',
-            'primary'
-        );
-    }
-
-
-    private runWindowAction
-    (
-        request:
-            Observable<void>,
-        message:
-            string
-    ):
-        void
-    {
-        this.isActing =
-            true;
-
-        request.subscribe
-        ({
-            next:
-            ():
-                void =>
-            {
-                this.isActing =
-                    false;
-
-                this.toast.success(
-                    'Free Services',
-                    message
-                );
-
-                this.reloadWindows();
-            },
-
-            error:
-            (
-                error:
-                    unknown
-            ):
-                void =>
-            {
-                this.isActing =
-                    false;
-
-                this.toast.error(
-                    'Free Services',
-                    this.extractErrorMessage(
-                        error,
-                        'The free service could not be updated.'
-                    )
-                );
-
-                this.cdr.detectChanges();
-            }
-        });
-    }
-
-
-    // Refresh the schedule without losing unsaved form edits
-    private reloadWindows():
-        void
-    {
-        this.membershipStatusService
-            .getById(
-                this.routePublicId
-            )
-            .subscribe
-            ({
-                next:
-                (
-                    response:
-                        Membership
-                ): void =>
-                {
-                    const original =
-                        JSON.parse(
-                            this.originalEntity || '{}'
-                        );
-
-                    this.entity.Windows = response.Windows;
-                    this.entity.UsedCount = response.UsedCount;
-                    this.entity.MissedCount = response.MissedCount;
-                    this.entity.ApprovedCount = response.ApprovedCount;
-
-                    original.Windows = response.Windows;
-                    original.UsedCount = response.UsedCount;
-                    original.MissedCount = response.MissedCount;
-                    original.ApprovedCount = response.ApprovedCount;
-
-                    this.originalEntity =
-                        JSON.stringify(
-                            original
-                        );
-
-                    this.cancelAction();
-
-                    this.checkForChanges();
-
-                    this.cdr.detectChanges();
-                },
-
-                error:
-                (): void =>
-                {
-                    this.cdr.detectChanges();
-                }
-            });
     }
 
 
@@ -2140,6 +2305,24 @@ implements OnInit, OnDestroy
 
                 message:
                     'Membership Card is required.'
+            },
+            {
+                failed:
+                    !this.isOutsideCustomer
+                    &&
+                    !(Number(e.SalesInvoiceLineId ?? 0) > 0),
+
+                message:
+                    'Choose the sold bike (chassis).'
+            },
+            {
+                failed:
+                    this.isOutsideCustomer
+                    &&
+                    !!this.selectedCard?.IsComplimentary,
+
+                message:
+                    'A Complimentary card is given with a bike sold by us (Inbound) only.'
             },
             {
                 failed:
@@ -2261,7 +2444,27 @@ implements OnInit, OnDestroy
             Remarks:
                 e.Remarks?.trim()
                 ??
-                ''
+                '',
+
+            CustomerType:
+                this.isOutsideCustomer
+                    ? 'Outside'
+                    : 'Inbound',
+
+            SalesInvoiceLineId:
+                this.isOutsideCustomer
+                    ? null
+                    : Number(e.SalesInvoiceLineId ?? 0) || null,
+
+            PurchaseDate:
+                this.isOutsideCustomer && e.PurchaseDateSource === 'Entered' && e.PurchaseDate
+                    ? e.PurchaseDate
+                    : null,
+
+            LastServiceDate:
+                e.LastServiceSource === 'Entered' && e.LastServiceDate
+                    ? e.LastServiceDate
+                    : null
         };
     }
 
@@ -2864,4 +3067,4 @@ type NumberField =
     | 'FreeServiceCount'
     | 'ServiceInterval'
     | 'MissedServiceGraceDays'
-    | 'MaxMissedServices';
+    | 'EarlyAllowanceDays';

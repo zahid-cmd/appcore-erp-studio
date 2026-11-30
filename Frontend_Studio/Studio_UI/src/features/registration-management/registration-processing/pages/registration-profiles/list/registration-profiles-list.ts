@@ -348,16 +348,16 @@ export class RegistrationProfilesList
         // two lines per row : the date under the profile, the phone
         // under the customer, the colour under the model, the engine /
         // motor number under the chassis
-        { header:'Profile No / Date', field:'ProfileNo', width:'215px', align:'left', sortable:true, subField:'ProfileDateText' },
+        { header:'Profile No / Date', field:'ProfileNo', width:'240px', align:'left', sortable:true, subField:'ProfileDateText' },
         { header:'Customer', field:'CustomerName', align:'left', sortable:true, subField:'CustomerSub' },
-        { header:'Model', field:'ModelName', width:'205px', align:'left', sortable:true, priority:2, subField:'ColorName' },
-        { header:'Chassis / Engine No', field:'ChassisNo', width:'220px', align:'left', sortable:true, subField:'EngineNo' },
-        { header:'CKD', field:'CkdText', width:'80px', align:'left', sortable:true, link:true, linkTitle:'Click to change the CKD documents status : Yes / No' },
+        { header:'Model', field:'ModelName', width:'225px', align:'left', sortable:true, priority:2, subField:'ColorName' },
+        { header:'Chassis / Engine No', field:'ChassisNo', width:'190px', align:'left', sortable:true, subField:'EngineNo' },
+        { header:'CKD', field:'CkdText', width:'64px', align:'left', sortable:true, link:true, linkTitle:'Click to change the CKD documents status : Yes / No' },
         // hover : the registration type (no column of its own)
         { header:'Amount', field:'AmountText', width:'105px', align:'right', sortable:true, titleField:'AmountTitle' },
-        { header:'Days', field:'DaysText', width:'62px', align:'center', sortable:true, priority:3 },
-        { header:'Status', field:'StatusText', type:'status', width:'180px', align:'center', sortable:true },
-        { header:'Actions', field:'actions', type:'actions', width:'160px', align:'center' }
+        { header:'Days', field:'DaysText', width:'56px', align:'center', sortable:true, priority:3 },
+        { header:'Status', field:'StatusText', type:'status', width:'150px', align:'center', sortable:true },
+        { header:'Actions', field:'actions', type:'actions', width:'150px', align:'center' }
     ];
 
     // Row buttons : Registration Completed (a profile Submitted To
@@ -971,7 +971,7 @@ export class RegistrationProfilesList
             AmountTitle:x.RegistrationTypeName ? `Registration type : ${x.RegistrationTypeName}` : '',
             CostText:formatMoney(x.TotalCost),
             SurplusText:formatMoney(x.Surplus),
-            StatusText:this.stageName(x.Status),
+            StatusText:x.Status === 'RegistrationCompleted' ? 'Reg Completed' : this.stageName(x.Status),
             DaysText:open ? `${x.DaysInStatus}${x.Overdue ? ' !' : ''}` : '-'
             ,CkdText:x.CkdStatus === 'Yes' ? 'Yes' : 'No',
             CkdDot:x.CkdStatus === 'Yes' ? '#059669' : '#be123c'

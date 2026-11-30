@@ -139,8 +139,8 @@ implements OnInit
         }
 
         const rule =
-            a.PenaltyType === 'Fixed'
-                ? `Tk ${this.money(a.PenaltyValue)} each late installment`
+            a.PenaltyType === 'Fixed' && a.PenaltyRecurring ? `Tk ${this.money(a.PenaltyValue)} every month an installment is late`
+                : a.PenaltyType === 'Fixed' ? `Tk ${this.money(a.PenaltyValue)} each late installment`
                 : `${a.PenaltyValue}% of the unpaid installment for every started 30 days`;
 
         return a.GraceDays > 0 ? `${rule}, after ${a.GraceDays} days` : rule;

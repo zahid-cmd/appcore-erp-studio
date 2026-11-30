@@ -587,22 +587,18 @@ implements OnInit, OnDestroy
             width:'56px',
             align:'center'
         },
+        // the date on top, the purchase number under it
         {
-            header:'Purchase No',
-            field:'PurchaseNo',
+            header:'Date / Purchase No',
+            field:'PurchaseDateText',
+            subField:'PurchaseNo',
             width:'170px',
             align:'left'
         },
         {
-            header:'Date',
-            field:'PurchaseDateText',
-            width:'120px',
-            align:'center'
-        },
-        {
             header:'Supplier',
             field:'SupplierName',
-            width:'230px',
+            width:'500px',
             align:'left'
         },
         // How the supplier bills : DP / MRP invoice (MB : always DP)
@@ -610,18 +606,14 @@ implements OnInit, OnDestroy
             header:'Invoice',
             field:'InvoiceText',
             width:'150px',
-            align:'left'
+            align:'center'
         },
+        // the invoice / mushak on top, the PO number under it
         {
-            header:'Invoice / Mushak',
+            header:'Invoice / Mushak / PO No',
             field:'DocumentText',
-            width:'170px',
-            align:'left'
-        },
-        {
-            header:'PO No',
-            field:'OrderNo',
-            width:'170px',
+            subField:'OrderNo',
+            width:'190px',
             align:'left'
         },
         {

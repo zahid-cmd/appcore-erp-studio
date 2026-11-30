@@ -196,8 +196,8 @@ export const PUR_MB_PAGE:
     PurchasePageConfig =
 {
     pageType:'MB',
-    title:'Purchase - MB',
-    listTitle:'Purchases - MB',
+    title:'Purchase - Motor Bikes',
+    listTitle:'Purchases - Motor Bikes',
     apiPath:'procurement/motor-bike-purchase/purchases-mb',
     printKey:'purchases-mb',
     vatTypes:['Motor Bikes'],
@@ -242,8 +242,8 @@ export const PUR_SP_PAGE:
     PurchasePageConfig =
 {
     pageType:'SP',
-    title:'Purchase - SP',
-    listTitle:'Purchases - SP',
+    title:'Purchase - Spare Parts',
+    listTitle:'Purchases - Spare Parts',
     apiPath:'procurement/spare-parts-lubricant-purchase/purchases-sp',
     printKey:'purchases-sp',
     vatTypes:['Spare Parts', 'Lubricants'],
@@ -288,8 +288,8 @@ export const PUR_AC_PAGE:
     PurchasePageConfig =
 {
     pageType:'AC',
-    title:'Purchase - AC',
-    listTitle:'Purchases - AC',
+    title:'Purchase - Accessories',
+    listTitle:'Purchases - Accessories',
     apiPath:'procurement/accessories-purchase/purchases-ac',
     printKey:'purchases-ac',
     vatTypes:['Accessories'],

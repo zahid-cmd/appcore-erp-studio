@@ -25,4 +25,8 @@ public interface IBikeDeliveriesRepository
     Task<BikeDeliveryDto> CreateAsync(SaveBikeDeliveryDto dto, long? branchId, long userId);
 
     Task UndoAsync(Guid publicId, string reason, long userId);
+
+    // A gift that was Pending at the delivery, given now (stock
+    // has come); refused when the branch still has none
+    Task<BikeDeliveryDto> GiveGiftsAsync(Guid publicId, long userId);
 }

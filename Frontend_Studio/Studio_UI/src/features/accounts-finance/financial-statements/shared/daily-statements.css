@@ -361,3 +361,62 @@
 {
     color:#b45309;
 }
+
+/* Invoice-wise Profit & Loss : one flat row (owner 2026-11-30) */
+
+.dc-table.ip-flat
+{
+    min-width:1284px;
+}
+
+.dc-table.ip-flat th
+{
+    white-space:normal;
+    line-height:1.25;
+    vertical-align:bottom;
+}
+
+.dc-table.ip-flat col.c-doc
+{
+    width:168px;
+}
+
+.dc-table.ip-flat col.c-qty
+{
+    width:38px;
+}
+
+.dc-table.ip-flat col.c-amt3
+{
+    width:90px;
+}
+
+.dc-table.ip-flat col.c-pct
+{
+    width:64px;
+}
+
+.dc-table.ip-flat th,
+.dc-table.ip-flat td
+{
+    padding-left:6px;
+    padding-right:6px;
+    font-size:11.5px;
+}
+
+.dc-table.ip-flat td .lr-mono
+{
+    font-size:11px;
+    letter-spacing:-.2px;
+}
+
+.dc-table.ip-flat .ip-tip[title]:not([title=""])
+{
+    cursor:help;
+    border-bottom:1px dotted currentColor;
+}
+
+.dc-table.ip-flat span.dc-sub.ip-tip
+{
+    border-bottom:0;
+}

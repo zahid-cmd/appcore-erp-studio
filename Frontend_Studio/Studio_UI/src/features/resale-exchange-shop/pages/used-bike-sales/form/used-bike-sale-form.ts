@@ -123,6 +123,12 @@ from '../../../../../shared/components/utilities/progress-dialog/progress-runner
 
 import
 {
+    FormModalComponent
+}
+from '../../../../../shared/components/utilities/form-modal/form-modal';
+
+import
+{
     ConfirmDialogComponent
 }
 from '../../../../../shared/components/utilities/confirm-dialog/confirm-dialog';
@@ -288,6 +294,7 @@ const dateOf =
         CommandCenterComponent,
         OrbitLoaderComponent,
         ConfirmDialogComponent,
+        FormModalComponent,
         ProgressDialogComponent,
         ToastComponent,
         TextboxComponent,
@@ -656,6 +663,29 @@ export class UsedBikeSaleForm
     get creditUsed(): number
     {
         return roundMoney(Math.max(0, this.creditInfo?.Balance ?? 0));
+    }
+
+    // The customer's card (as on Sales Invoice - MB, owner
+    // 2026-11-30) : Receivable + Dr (owes us) / - Cr, Credit Limit
+    get balanceText(): string
+    {
+        const balance = roundMoney(this.creditInfo?.Balance ?? 0);
+
+        return balance
+            ? `${formatMoney(Math.abs(balance))} ${balance > 0 ? 'Dr' : 'Cr'}`
+            : '0.00';
+    }
+
+    get balanceOwed(): boolean
+    {
+        return (this.creditInfo?.Balance ?? 0) > 0;
+    }
+
+    get creditLimitText(): string
+    {
+        return this.creditLimit > 0 && !this.customer?.IsWalkIn
+            ? formatMoney(this.creditLimit)
+            : 'Cash only';
     }
 
     get creditAvailable(): number
@@ -1976,7 +2006,7 @@ export class UsedBikeSaleForm
     // The resale price of the bike (a posted sale : as it was sold)
     get listPrice(): number
     {
-        if (this.sale && this.sale.Status === 'Posted')
+        if (this.sale && this.sale.Status !== 'Draft')
         {
             return this.sale.ListPrice;
         }
@@ -2014,7 +2044,7 @@ export class UsedBikeSaleForm
 
     get cost(): number
     {
-        if (this.sale && this.sale.Status === 'Posted')
+        if (this.sale && this.sale.Status !== 'Draft')
         {
             return this.sale.CostAmount;
         }
@@ -2153,6 +2183,9 @@ export class UsedBikeSaleForm
         this.hasChanges = false;
 
         this.loadPeriod();
+
+        // (the card shows the receivable and the limit)
+        this.loadCredit();
     }
 
     // Ribbon : the branch of the login and the financial year of
@@ -2280,6 +2313,9 @@ export class UsedBikeSaleForm
 
         // (the credit was of the other customer)
         this.dropCredit();
+
+        // (the card shows the receivable and the limit)
+        this.loadCredit();
         this.customerQuery = '';
         this.customerOpen = false;
         this.formError = '';
@@ -2312,6 +2348,18 @@ export class UsedBikeSaleForm
         this.pickId = value === null || value === '' ? null : Number(value);
         this.formError = '';
         this.cdr.detectChanges();
+
+        // A bike with no resale price shows in the list ("No price")
+        // but cannot be picked (owner 2026-11-30)
+        const bike = this.pickId === null ? null : this.bikes.find(x => x.UsedBikeId === this.pickId) ?? null;
+
+        if (bike && !(bike.ResalePrice > 0) && bike.UsedBikeId !== this.bikeId)
+        {
+            this.toast.error('Used Bike', `Chassis ${bike.ChassisNo} has no resale price : set it on Inventory & Pricing > Pricing & Costing - Used Bikes first.`);
+
+            this.pickId = null;
+            this.cdr.detectChanges();
+        }
     }
 
     addBike(): void
@@ -2662,6 +2710,86 @@ export class UsedBikeSaleForm
             'Close',
             'primary' as any
         );
+    }
+
+    //===========================================================
+    // View : Cancel of a posted sale (owner 2026-11-28 : a used
+    // bike is never "returned" - the sale is cancelled). The reason
+    // is asked on a pop-up. Journal reversed, the bike In Stock
+    // again; the money received stays on the customer's ledger.
+    //===========================================================
+
+    cancelOpen = false;
+
+    cancelReason = '';
+
+    // View : command 1 is Edit on a draft, Cancel on a posted sale
+    viewFirstCommand(): void
+    {
+        if (this.sale?.Status === 'Posted')
+        {
+            this.openCancel();
+        }
+        else
+        {
+            this.edit();
+        }
+    }
+
+    openCancel(): void
+    {
+        if (!this.sale || this.sale.Status !== 'Posted' || this.progress.busy)
+        {
+            return;
+        }
+
+        this.cancelReason = '';
+        this.cancelOpen = true;
+        this.cdr.detectChanges();
+    }
+
+    closeCancel(): void
+    {
+        this.cancelOpen = false;
+        this.cdr.detectChanges();
+    }
+
+    onCancelReason(value: unknown): void
+    {
+        this.cancelReason =
+            String(value ?? '').replace(/^(\s*)([a-z])/, (_all, space: string, letter: string) => space + letter.toUpperCase());
+    }
+
+    confirmCancel(): void
+    {
+        const row = this.sale;
+
+        const reason = this.cancelReason.replace(/\s+/g, ' ').trim();
+
+        if (!row || row.Status !== 'Posted' || !reason || this.progress.busy)
+        {
+            return;
+        }
+
+        this.cancelOpen = false;
+        this.cdr.detectChanges();
+
+        setTimeout(
+            () =>
+                this.progress
+                    .run<any>(
+                        'Cancelling Sale',
+                        `Please wait while ${row.SaleNo} is cancelled...`,
+                        'Sale cancelled.',
+                        this.service.cancel(row.UsedBikeSaleId, reason) as any)
+                    .subscribe
+                    ({
+                        next:
+                            () => this.goToList(`${row.SaleNo} : sale cancelled. Chassis ${row.ChassisNo} is in the Used Bikes stock again.`),
+                        error:
+                            error =>
+                                this.toast.error('Cancel Sale Failed', this.errorText(error, 'The sale could not be cancelled.'))
+                    }));
     }
 
     // View : the Sales Invoice of a posted sale (Print Engine, a

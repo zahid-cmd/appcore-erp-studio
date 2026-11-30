@@ -36,6 +36,8 @@ export
 export type FaSection =
     'sales'
     | 'cogs'
+    // The company's own invoice discounts (owner 2026-11-30)
+    | 'direct-selling'
     | 'other-income'
     | 'expense'
     | 'asset'
@@ -45,7 +47,7 @@ export type FaSection =
 // Business line : Motor Bikes / Spare Parts & Lubricants /
 // Accessories / Service / none
 export type FaBusinessLineKey =
-    'mb' | 'sp' | 'ac' | 'service' | '';
+    'mb' | 'sp' | 'ac' | 'service' | 'rx' | '';
 
 // none · Same period last year · Previous period (P&L) ·
 // End of the previous financial year (Balance Sheet)
@@ -78,6 +80,10 @@ export interface ProfitLossTotals
     Sales:number;
     Cogs:number;
     GrossProfit:number;
+    // Direct Selling Expenses and Gross Profit less them : the
+    // level the Invoice-wise Profit & Loss agrees with
+    DirectSelling:number;
+    ProfitAfterDirect:number;
     OtherIncome:number;
     Expenses:number;
     NetProfit:number;
@@ -183,6 +189,7 @@ export const BUSINESS_LINES:
     { key:'sp', name:'Spare Parts & Lubricants', icon:'fas fa-gears' },
     { key:'ac', name:'Accessories', icon:'fas fa-helmet-safety' },
     { key:'service', name:'Service', icon:'fas fa-screwdriver-wrench' },
+    { key:'rx', name:'Resale & Exchange', icon:'fas fa-arrows-rotate' },
     { key:'', name:'Not linked to a line', icon:'fas fa-circle-question' }
 ];
 
@@ -191,6 +198,7 @@ export const SECTION_TITLES:
 {
     sales:'Sales',
     cogs:'Cost of Goods Sold',
+    'direct-selling':'Direct Selling Expenses',
     'other-income':'Other Income',
     expense:'Operating Expenses',
     asset:'Assets',
@@ -315,6 +323,7 @@ const UP_IS:
 {
     sales:'good',
     cogs:'bad',
+    'direct-selling':'bad',
     'other-income':'good',
     expense:'bad',
     asset:'',
@@ -569,6 +578,29 @@ export function buildProfitLossLines
             upIs:'good'
         });
 
+    // Direct Selling Expenses (owner 2026-11-30) : the company's
+    // own discounts on the invoices, then the profit the
+    // Invoice-wise Profit & Loss agrees with
+    section('direct-selling', t.DirectSelling, c.DirectSelling);
+
+    lines.push(
+        {
+            key:'r|direct',
+            kind:'result',
+            level:0,
+            parentKeys:[],
+            code:'',
+            name:t.ProfitAfterDirect < 0 ? 'Loss after Direct Selling Expenses' : 'Profit after Direct Selling Expenses',
+            hint:'Gross Profit − Direct Selling Expenses : agrees with the Invoice-wise Profit & Loss',
+            count:0,
+            amount:t.ProfitAfterDirect,
+            compare:c.ProfitAfterDirect,
+            margin:marginOf(t.ProfitAfterDirect, t.Sales),
+            compareMargin:marginOf(c.ProfitAfterDirect, c.Sales),
+            tone:t.ProfitAfterDirect < 0 ? 'bad' : 'good',
+            upIs:'good'
+        });
+
     section('other-income', t.OtherIncome, c.OtherIncome);
 
     section('expense', t.Expenses, c.Expenses);
@@ -581,7 +613,7 @@ export function buildProfitLossLines
             parentKeys:[],
             code:'',
             name:t.NetProfit < 0 ? 'Net Loss' : 'Net Profit',
-            hint:'Gross Profit + Other Income − Operating Expenses',
+            hint:'Profit after Direct Selling Expenses + Other Income − Operating Expenses',
             count:0,
             amount:t.NetProfit,
             compare:c.NetProfit,
@@ -712,6 +744,7 @@ export function buildProfitLossTForm
     const plDr =
         [
             ...(gross < 0 ? [carried('t|gl-bd', 'To Gross Loss b/d', -gross)] : []),
+            ...(isZero(t.DirectSelling) ? [] : sideItems(report, 'direct-selling', 'To', options, t.DirectSelling)),
             ...sideItems(report, 'expense', 'To', options, t.Expenses),
             ...(net > 0 ? [carried('t|np', 'To Net Profit', net)] : [])
         ];
@@ -734,7 +767,7 @@ export function buildProfitLossTForm
             title:'Profit & Loss Account',
             dr:plDr,
             cr:plCr,
-            total:round2(Math.max(Math.max(-gross, 0) + t.Expenses + Math.max(net, 0), Math.max(gross, 0) + t.OtherIncome + Math.max(-net, 0)))
+            total:round2(Math.max(Math.max(-gross, 0) + t.DirectSelling + t.Expenses + Math.max(net, 0), Math.max(gross, 0) + t.OtherIncome + Math.max(-net, 0)))
         }
     ];
 }

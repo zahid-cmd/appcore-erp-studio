@@ -1,0 +1,156 @@
+<!-- =============================================================
+     Charge Preview (redesign 2026-11-29) : the figures of an EMI /
+     POS / MFS row to check before Verify / Save.
+       modal : backdrop, tabs (several rows) and Okay - the
+               Payment Desk's View / bell, the Sales Invoice's
+               Summary (click)
+       card  : the figures only, floating - the Sales Invoice's
+               Summary drop-down (hover)
+============================================================== -->
+
+<!-- The figures (both modes) -->
+<ng-template #body let-row>
+
+    @let f = figures(row);
+
+    <div class="cp-head">
+
+        <span class="cp-icon"><i [class]="modeIcon(row)"></i></span>
+
+        <span class="cp-title">
+            <b>{{ row.Mode }} · {{ row.LedgerName }}</b>
+            @if (subText(row))
+            {
+                <small>{{ subText(row) }}</small>
+            }
+        </span>
+
+    </div>
+
+    <!-- The figure keyed on the machine / received in the wallet -->
+    <div class="cp-hero">
+
+        <span class="cp-hero-text">
+            <span>{{ swipeLabel(row) }}</span>
+            <small>{{ swipeHint(row) }}</small>
+        </span>
+
+        <b class="cp-hero-amount">{{ money(f.swiped) }}</b>
+
+    </div>
+
+    <!-- Where the money goes -->
+    <div class="cp-flow">
+
+        <span class="cp-step">
+            <small>Customer pays</small>
+            <b>{{ money(f.swiped) }}</b>
+        </span>
+
+        <i class="fas fa-arrow-right cp-arrow"></i>
+
+        <span class="cp-step cp-step-keep">
+            <small>{{ keeperLabel(row) }}</small>
+            <b>- {{ money(f.keeps) }}</b>
+        </span>
+
+        <i class="fas fa-arrow-right cp-arrow"></i>
+
+        <span class="cp-step cp-step-send">
+            <small>{{ senderLabel(row) }}</small>
+            <b>{{ money(f.sends) }}</b>
+        </span>
+
+    </div>
+
+    <div class="cp-boxes">
+
+        <span class="cp-box">
+            <small>On the invoice + on top</small>
+            <b>{{ money(f.amount) }} <em>+ {{ money(f.onTop) }}</em></b>
+            <i>{{ f.onTopText }}</i>
+        </span>
+
+        <span class="cp-box cp-box-company" [class.cp-box-zero]="f.company === 0">
+            <small>Company bears</small>
+            <b>{{ money(f.company) }}</b>
+            <i>{{ f.companyText }}</i>
+        </span>
+
+    </div>
+
+    <!-- EMI : the reimbursement scheme -->
+    @if (row.Mode === 'EMI' && emiClaim !== null)
+    {
+        <div class="cp-boxes">
+
+            <span class="cp-box">
+                <small>Supplier pays back</small>
+                <b>- {{ money(emiClaim) }}</b>
+                <i>the claim of the reimbursement scheme</i>
+            </span>
+
+            <span class="cp-box cp-box-net" [class.cp-box-net-zero]="emiNetCost(row) === 0">
+                <small>Company's net cost</small>
+                <b>{{ money(emiNetCost(row)) }}</b>
+                <i>{{ emiNetCost(row) === 0 ? 'nothing is left on the company' : 'not paid by the customer, not claimed' }}</i>
+            </span>
+
+        </div>
+    }
+
+    @if (row.Mode === 'EMI' && emiNote)
+    {
+        <div class="cp-note"><i class="fas fa-hand-holding-dollar"></i> {{ emiNote }}</div>
+    }
+
+</ng-template>
+
+
+@if (current)
+{
+    @if (mode === 'card')
+    {
+        <div class="cp-panel cp-panel-card" role="tooltip">
+
+            <ng-container *ngTemplateOutlet="body; context: { $implicit: current }"></ng-container>
+
+        </div>
+    }
+    @else
+    {
+        <div class="cp-backdrop" (click)="close()">
+
+            <div class="cp-panel cp-panel-modal" role="dialog" [attr.aria-label]="current.Mode + ' figures'" (click)="$event.stopPropagation()">
+
+                <div class="cp-modal-head">
+
+                    <span>{{ current.Mode }} : check before you verify</span>
+
+                    <button type="button" class="cp-close" title="Close" (click)="close()"><i class="fas fa-xmark"></i></button>
+
+                </div>
+
+                @if (rows.length > 1)
+                {
+                    <div class="cp-tabs">
+                        @for (other of rows; track $index)
+                        {
+                            <button type="button" class="cp-tab" [class.cp-tab-on]="other === current" (click)="show(other)">{{ other.Mode }} · {{ money(other.Amount) }}</button>
+                        }
+                    </div>
+                }
+
+                <ng-container *ngTemplateOutlet="body; context: { $implicit: current }"></ng-container>
+
+                <div class="cp-foot">
+
+                    <button type="button" class="cp-ok" (click)="close()">Okay</button>
+
+                </div>
+
+            </div>
+
+        </div>
+    }
+}

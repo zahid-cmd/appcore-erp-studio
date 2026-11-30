@@ -129,6 +129,16 @@ export class MembershipCardsService
             CardRank:
                 num('CardRank'),
 
+            CardDesign:
+                text('CardDesign'),
+
+            IsComplimentary:
+                Boolean(
+                    this.pick(item, 'IsComplimentary')
+                    ??
+                    false
+                ),
+
             FeeSubGroupCode:
                 text('FeeSubGroupCode'),
 
@@ -273,6 +283,31 @@ export class MembershipCardsService
 
                         NextCardRank:
                             Number(this.pick(response, 'NextCardRank') ?? 1),
+
+                        NextCardDesign:
+                            String(this.pick(response, 'NextCardDesign') ?? ''),
+
+                        UsedDesigns:
+                            (this.pick(response, 'UsedDesigns') ?? [])
+                                .map(
+                                    (x: any) =>
+                                    ({
+                                        CardDesign:
+                                            String(this.pick(x, 'CardDesign') ?? ''),
+
+                                        MembershipCardId:
+                                            Number(this.pick(x, 'MembershipCardId') ?? 0),
+
+                                        CardCode:
+                                            String(this.pick(x, 'CardCode') ?? ''),
+
+                                        CardName:
+                                            String(this.pick(x, 'CardName') ?? ''),
+
+                                        IsComplimentary:
+                                            Boolean(this.pick(x, 'IsComplimentary') ?? false)
+                                    })
+                                ),
 
                         FeeAccount:
                             this.normalizeAccount(

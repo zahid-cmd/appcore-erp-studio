@@ -126,6 +126,8 @@ export class UsedBikePurchasesService
                                     Narration:text(x, 'Narration'),
                                     Status:text(x, 'Status'),
                                     PostedDate:text(x, 'PostedDate').slice(0, 10),
+                                    CancelReason:text(x, 'CancelReason'),
+                                    CancelledDate:text(x, 'CancelledDate').slice(0, 10),
                                     ExchangeInvoiceNo:text(x, 'ExchangeInvoiceNo'),
                                     ExchangeAmount:num(x, 'ExchangeAmount'),
                                     ExchangeDate:text(x, 'ExchangeDate').slice(0, 10),
@@ -195,6 +197,18 @@ export class UsedBikePurchasesService
         Observable<void>
     {
         return this.http.post<void>(`${this.apiUrl}/${usedBikePurchaseId}/post`, {});
+    }
+
+    // Posted -> Cancelled : the journal reversed, the bikes out of
+    // the Used Bikes stock
+    cancel
+    (
+        usedBikePurchaseId: number,
+        reason: string
+    ):
+        Observable<void>
+    {
+        return this.http.post<void>(`${this.apiUrl}/${usedBikePurchaseId}/cancel`, { Reason:reason });
     }
 
     getHistory

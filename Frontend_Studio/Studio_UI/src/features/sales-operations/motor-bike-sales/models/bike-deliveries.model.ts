@@ -71,6 +71,12 @@ export interface BikeDeliveryAccessory
     AccessoryName: string;
     Unit: string;
     Quantity: number;
+    // Gifts with a bike : '' (an older invoice) / Issued (out of
+    // stock for the invoice) / Pending (no stock : to give later)
+    GiftStatus: string;
+    // Handed to the customer
+    Given: boolean;
+    GivenDate: string;
 }
 
 export interface BikeDeliveryWarrantyPart
@@ -177,6 +183,8 @@ export interface BikeDelivery
     Accessories: BikeDeliveryAccessory[];
     Warranty: BikeDeliveryWarranty | null;
     CanUndo: boolean;
+    // A gift of this bike is still waiting to be given
+    CanGiveGifts: boolean;
 }
 
 // One PDI item as the form fills it

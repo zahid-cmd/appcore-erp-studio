@@ -167,8 +167,8 @@ export const PO_MB_PAGE:
     PurchaseOrderPageConfig =
 {
     pageType:'MB',
-    title:'Purchase Order - MB',
-    listTitle:'Purchase Orders - MB',
+    title:'Purchase Order - Motor Bikes',
+    listTitle:'Purchase Orders - Motor Bikes',
     apiPath:'procurement/motor-bike-purchase/purchase-orders-mb',
     printKey:'purchase-orders-mb',
     vatTypes:['Motor Bikes'],
@@ -203,8 +203,8 @@ export const PO_SP_PAGE:
     PurchaseOrderPageConfig =
 {
     pageType:'SP',
-    title:'Purchase Order - SP',
-    listTitle:'Purchase Orders - SP',
+    title:'Purchase Order - Spare Parts',
+    listTitle:'Purchase Orders - Spare Parts',
     apiPath:'procurement/spare-parts-lubricant-purchase/purchase-orders-sp',
     printKey:'purchase-orders-sp',
     vatTypes:['Spare Parts', 'Lubricants'],
@@ -239,8 +239,8 @@ export const PO_AC_PAGE:
     PurchaseOrderPageConfig =
 {
     pageType:'AC',
-    title:'Purchase Order - AC',
-    listTitle:'Purchase Orders - AC',
+    title:'Purchase Order - Accessories',
+    listTitle:'Purchase Orders - Accessories',
     apiPath:'procurement/accessories-purchase/purchase-orders-ac',
     printKey:'purchase-orders-ac',
     vatTypes:['Accessories'],

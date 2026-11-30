@@ -105,6 +105,11 @@ public sealed class SalesInvoicePage
     public string? SwitchSellAtBatchMrp { get; init; }
 
     public string? SwitchRoundDownWholeTaka { get; init; }
+
+    // AC only (owner 2026-11-30) : Allow Sale of Gift Accessories.
+    // OFF (default) = an Additional / Promotional accessory is kept
+    // for the bikes and cannot be sold on the invoice
+    public string? SwitchAllowGiftAccessorySale { get; init; }
 }
 
 
@@ -178,7 +183,8 @@ public static class SalesInvoicePages
             SwitchPrintAfterPosting = "CFG-MOD-008-0050",
             SwitchAllowWalkIn = "CFG-MOD-008-0051",
             SwitchSellAtBatchMrp = "CFG-MOD-008-0052",
-            SwitchRoundDownWholeTaka = "CFG-MOD-008-0053"
+            SwitchRoundDownWholeTaka = "CFG-MOD-008-0053",
+            SwitchAllowGiftAccessorySale = "CFG-MOD-008-0110"
         };
 
 

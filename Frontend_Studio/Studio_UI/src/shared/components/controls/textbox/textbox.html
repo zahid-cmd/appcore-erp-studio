@@ -72,7 +72,7 @@
 
             [type]="type"
 
-            [value]="value"
+            [value]="shownValue"
 
             [placeholder]="placeholder"
 
@@ -90,7 +90,11 @@
 
             [autocomplete]="autocomplete"
 
-            [attr.inputmode]="inputMode"
+            [attr.inputmode]="taka ? 'numeric' : inputMode"
+
+            [attr.data-taka]="taka ? '' : null"
+
+            [attr.data-taka-group]="taka ? '' : null"
 
             [attr.autocapitalize]="autoCapitalize"
 

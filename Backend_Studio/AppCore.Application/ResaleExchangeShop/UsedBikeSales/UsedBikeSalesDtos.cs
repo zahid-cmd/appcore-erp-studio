@@ -38,6 +38,10 @@ public static class UsedBikeSaleStatuses
 
     public const string Posted = "Posted";
 
+    // A posted sale cancelled (owner 2026-11-28) : its journal is
+    // reversed, the bike is In Stock again
+    public const string Cancelled = "Cancelled";
+
     public const string TransferPending = "Pending";
 
     public const string TransferDone = "Done";
@@ -123,8 +127,19 @@ public class UsedBikeSaleRowDto
     // yyyy-MM-dd or empty
     public string TransferDate { get; set; } = string.Empty;
 
-    // Draft / Posted
+    // Draft / Posted / Cancelled
     public string Status { get; set; } = string.Empty;
+
+    // Cancelled : why, and when (yyyy-MM-dd)
+    public string CancelReason { get; set; } = string.Empty;
+
+    public string CancelledDate { get; set; } = string.Empty;
+}
+
+// Cancel of a posted sale
+public class CancelUsedBikeSaleDto
+{
+    public string Reason { get; set; } = string.Empty;
 }
 
 // A bike that can be sold (in the Used Bikes stock)
@@ -303,6 +318,11 @@ public interface IUsedBikeSalesRepository
 
     // Draft -> Posted : the journal, the bike becomes Sold
     Task PostAsync(long usedBikeSaleId, long userId, string userName);
+
+    // Posted -> Cancelled : the journal reversed, the bike In
+    // Stock again (the money received stays on the customer's
+    // ledger)
+    Task CancelAsync(long usedBikeSaleId, string? reason, long userId, string userName);
 
     // The ownership transfer to the buyer is done
     Task TransferDoneAsync(long usedBikeSaleId, long userId, string userName);

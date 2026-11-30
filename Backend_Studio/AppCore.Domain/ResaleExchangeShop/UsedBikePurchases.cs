@@ -15,7 +15,11 @@ namespace AppCore.Domain.Entities.ResaleExchangeShop;
 // ledger (no payment here; a Payment Voucher pays it later).
 //
 //   PurchaseNo   RSPI-..., taken when the draft is saved
-//   Status       Draft / Posted
+//   Status       Draft / Posted / Cancelled
+//   Cancel       (posted) the journal is reversed, the bikes leave
+//                the Used Bikes stock - refused when a bike is sold,
+//                has make-ready cost, or the purchase is used as
+//                exchange value
 //   Posting      Dr Used Bikes Stock / Cr the customer's ledger
 //   On Post      each bike (line) comes into the Used Bikes stock
 //                (UsedBikes, Source "Purchase") at its price
@@ -51,12 +55,20 @@ public class UsedBikePurchases
 
     public string Narration { get; set; } = string.Empty;
 
-    // Draft / Posted
+    // Draft / Posted / Cancelled
     public string Status { get; set; } = "Draft";
 
     public long? PostedBy { get; set; }
 
     public DateTime? PostedDate { get; set; }
+
+    // Cancelled (UsedBikeCancel_Engine.sql; owner 2026-11-28) : why,
+    // by whom, when
+    public string CancelReason { get; set; } = string.Empty;
+
+    public long? CancelledBy { get; set; }
+
+    public DateTime? CancelledDate { get; set; }
 
     // Exchange (UsedBikeExchange_Engine.sql, UsedBikeExchange_Uses
     // .sql) : a purchase can be used on several Sales Invoices - MB

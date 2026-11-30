@@ -1244,3 +1244,89 @@
     bottom: 0;
     height: 8px;
 }
+
+
+/* Line 3 : the place (Rack / Shelf / Bin), Product Receiving */
+
+.ps-row-place
+{
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 6px;
+    margin-top: 6px;
+}
+
+/* Rack : a row of its own; Shelf and Bin share the next row */
+.ps-row-place .ps-place-rack
+{
+    grid-column: 1 / -1;
+}
+
+.ps-row-place app-search-dropdown
+{
+    display: block;
+    min-width: 0;
+}
+
+.ps-field.ps-field-pick
+{
+    cursor: pointer;
+}
+
+.ps-field select
+{
+    flex: 1;
+    width: 100%;
+    min-width: 0;
+    height: 100%;
+    padding: 0 2px 0 4px;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: #0f172a;
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.ps-field select:disabled
+{
+    color: #94a3b8;
+    cursor: default;
+}
+
+
+/* A card shown only (Not Priced) : red mark, cannot be picked */
+
+.ps-card.ps-card-off
+{
+    border-color: #fecaca;
+    cursor: not-allowed;
+}
+
+.ps-card.ps-card-off:hover
+{
+    transform: none;
+}
+
+.ps-card.ps-card-off .ps-card-img
+{
+    opacity: 0.55;
+    filter: grayscale(0.5);
+}
+
+.ps-card-off-mark
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 9px;
+    border: 1px solid #fecaca;
+    border-radius: 999px;
+    background: #fef2f2;
+    color: #b91c1c;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+}

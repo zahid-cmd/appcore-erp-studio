@@ -2395,24 +2395,6 @@ model
         return `${subGroup} - ${brand}`;
     }
 
-    get offerLedgerCode():
-        string
-    {
-        return this.entity.OfferAdjustmentLedgerCode
-            ||
-            this.defaults?.NextOfferAdjustmentLedgerCode
-            ||
-            '';
-    }
-
-    get offerLedgerName():
-        string
-    {
-        return this.ledgerName(
-            this.defaults?.OfferAdjustmentSubGroupName,
-            this.entity.OfferAdjustmentLedgerName);
-    }
-
     get emiClaimLedgerCode():
         string
     {

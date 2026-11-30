@@ -184,6 +184,12 @@ type SaleRow =
         PriceText:string;
         ReceivedText:string;
         DueText:string;
+
+        // 'danger' while the sale has a due : the figure is red
+        DueTone:string;
+
+        // 'danger' on a cancelled sale : the status is red
+        StatusTone:string;
         TransferText:string;
     };
 
@@ -292,7 +298,8 @@ export class UsedBikeSalesList
         { id:'all', label:'All' },
         { id:'draft', label:'Draft' },
         { id:'posted', label:'Posted' },
-        { id:'transfer', label:'Transfer Pending' }
+        { id:'transfer', label:'Transfer Pending' },
+        { id:'cancelled', label:'Cancelled' }
     ];
 
     readonly canvasConfig: PageCanvasConfig =
@@ -317,8 +324,8 @@ export class UsedBikeSalesList
         { header:'Customer', field:'CustomerName', subField:'CustomerPhone', width:'220px', align:'left', sortable:true },
         { header:'Price (Tk)', field:'PriceText', width:'115px', align:'right', sortable:true },
         { header:'Received (Tk)', field:'ReceivedText', width:'120px', align:'right', sortable:true, priority:2 },
-        { header:'Due (Tk)', field:'DueText', width:'110px', align:'right', sortable:true },
-        { header:'Status', field:'Status', width:'90px', align:'center', sortable:true },
+        { header:'Due (Tk)', field:'DueText', width:'110px', align:'right', sortable:true, toneField:'DueTone' },
+        { header:'Status', field:'Status', width:'90px', align:'center', sortable:true, toneField:'StatusTone' },
         { header:'Transfer', field:'TransferText', width:'100px', align:'center', sortable:true, priority:3 },
         { header:'Actions', field:'actions', type:'actions', width:'200px', align:'center' }
 
@@ -430,6 +437,8 @@ export class UsedBikeSalesList
                                     PriceText:taka(x.SalePrice),
                                     ReceivedText:taka(x.ReceivedAmount),
                                     DueText:x.DueAmount > 0 ? taka(x.DueAmount) : '-',
+                                    DueTone:x.DueAmount > 0 ? 'danger' : '',
+                                    StatusTone:x.Status === 'Cancelled' ? 'danger' : '',
                                     TransferText:x.Status === 'Posted' ? x.TransferStatus : '-'
                                 })
                             );
@@ -465,7 +474,8 @@ export class UsedBikeSalesList
             all:() => true,
             draft:x => x.Status === 'Draft',
             posted:x => x.Status === 'Posted',
-            transfer:x => x.Status === 'Posted' && x.TransferStatus !== 'Done'
+            transfer:x => x.Status === 'Posted' && x.TransferStatus !== 'Done',
+            cancelled:x => x.Status === 'Cancelled'
         };
 
         this.filteredRows =
@@ -758,7 +768,7 @@ export class UsedBikeSalesList
         const v: string[] =
         [
             String(posted.length),
-            String(this.rows.length - posted.length),
+            String(this.rows.filter(x => x.Status === 'Draft').length),
             taka(posted.reduce((sum, x) => sum + x.SalePrice, 0)),
             taka(posted.reduce((sum, x) => sum + x.SalePrice - x.CostAmount, 0)),
             String(posted.filter(x => x.TransferStatus !== 'Done').length)

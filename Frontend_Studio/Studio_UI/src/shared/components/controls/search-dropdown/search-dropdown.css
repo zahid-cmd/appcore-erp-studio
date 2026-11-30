@@ -624,6 +624,26 @@
         tabular-nums;
 }
 
+/* badgeToneField : 'good' / 'bad' */
+
+.dropdown-badge.dropdown-badge-good
+{
+    background:
+        #dcfce7;
+
+    color:
+        #15803d;
+}
+
+.dropdown-badge.dropdown-badge-bad
+{
+    background:
+        #fee2e2;
+
+    color:
+        #b91c1c;
+}
+
 
 /* =====================================================
    SELECTED ICON

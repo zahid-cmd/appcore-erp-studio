@@ -49,13 +49,25 @@ export const MODULE_KEYS =
 } as const;
 
 
-// The pages a module keeps while it is off or read-only (the same
-// list as ModuleSwitch.KeptPages in the API, 2026-11-27)
+// The BASIC pages of a module (the same list as
+// ModuleSwitch.BasicPages in the API; 2026-11-27, VAT and EMI
+// 2026-11-28). A module set Basic shows only these; set Read-only,
+// these still work and the rest is view and print only.
 export const KEPT_PAGES:
     Record<string, string[]> =
 {
-    'human-resource-manangement': ['department', 'designation', 'employees']
+    'human-resource-manangement': ['department', 'designation', 'employees'],
+    'vat-management': ['sales-vat', 'purchase-vat'],
+    'emi-management':
+    [
+        'emi-reimbursement-schemes', 'emi-claim-sheets', 'emi-claim-collections',
+        'credit-card-emi-sales', 'credit-card-emi-settlements'
+    ]
 };
+
+// The modules that are never off (VAT, HR) : off reads as Basic
+const NEVER_OFF =
+    new Set<string>(['human-resource-manangement', 'vat-management']);
 
 
 @Injectable(
@@ -101,6 +113,23 @@ export class ModuleSwitchService
                         .map(x => String(x).toLowerCase()));
             });
 
+    // (2026-11-28, packages) set BASIC in the Console : only the
+    // module's basic pages; the sidebar shows a Basic badge
+    private readonly basic =
+        computed(
+            () =>
+            {
+                const row =
+                    this.shell.context() as unknown as Record<string, unknown> | null;
+
+                const list =
+                    (row?.['basicModules'] ?? row?.['BasicModules'] ?? []) as string[];
+
+                return new Set<string>(
+                    (Array.isArray(list) ? list : [])
+                        .map(x => String(x).toLowerCase()));
+            });
+
     isReadOnly
     (
         routeKey:
@@ -109,6 +138,62 @@ export class ModuleSwitchService
         boolean
     {
         return this.readOnly().has(routeKey.toLowerCase());
+    }
+
+    // only the basic pages (VAT / HR off also counts)
+    isBasic
+    (
+        routeKey:
+            string
+    ):
+        boolean
+    {
+        const key =
+            routeKey.toLowerCase();
+
+        return this.basic().has(key) || (NEVER_OFF.has(key) && this.isOff(key));
+    }
+
+    // the whole module is there (on or read-only, not basic)
+    isFull
+    (
+        routeKey:
+            string
+    ):
+        boolean
+    {
+        return !this.isOff(routeKey) && !this.isBasic(routeKey);
+    }
+
+    // the whole module is there and new work may be done in all of it
+    isFullWorking
+    (
+        routeKey:
+            string
+    ):
+        boolean
+    {
+        return this.isFull(routeKey) && !this.isReadOnly(routeKey);
+    }
+
+    // The sidebar badge of a module (by any of its page addresses) :
+    // 'Basic', 'Read-only' or ''
+    badgeOf
+    (
+        url:
+            string
+    ):
+        string
+    {
+        const module =
+            ((url ?? '').split('?')[0].split('/').filter(x => !!x)[0] ?? '').toLowerCase();
+
+        if (!module)
+        {
+            return '';
+        }
+
+        return this.isReadOnly(module) ? 'Read-only' : this.isBasic(module) ? 'Basic' : '';
     }
 
     // on and not read-only : new work may be done in it

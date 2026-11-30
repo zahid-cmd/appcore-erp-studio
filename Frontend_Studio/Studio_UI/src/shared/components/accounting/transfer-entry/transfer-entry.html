@@ -235,9 +235,11 @@
 
                     label="Amount"
 
-                    placeholder="0.00"
+                    placeholder="0"
 
                     inputMode="decimal"
+
+                    [taka]="true"
 
                     [value]="from.amountText"
 
@@ -493,9 +495,11 @@
 
                     label="Amount"
 
-                    placeholder="0.00"
+                    placeholder="0"
 
                     inputMode="decimal"
+
+                    [taka]="true"
 
                     [value]="to.amountText"
 
@@ -1005,9 +1009,11 @@
 
                 label="Charge (company pays)"
 
-                placeholder="0.00"
+                placeholder="0"
 
                 inputMode="decimal"
+
+                [taka]="true"
 
                 [value]="fromChargeText"
 

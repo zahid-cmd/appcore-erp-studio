@@ -40,7 +40,7 @@ Routes =
 
         data:
         {
-            breadcrumb:'Purchase Adjustments - MB'
+            breadcrumb:'Purchase Adjustments - Motor Bikes'
         },
 
         loadComponent:() =>
@@ -63,7 +63,7 @@ Routes =
 
         data:
         {
-            breadcrumb:'Add Purchase Adjustments - MB'
+            breadcrumb:'Add Purchase Adjustments - Motor Bikes'
         },
 
         loadComponent:() =>
@@ -86,7 +86,7 @@ Routes =
 
         data:
         {
-            breadcrumb:'Edit Purchase Adjustments - MB'
+            breadcrumb:'Edit Purchase Adjustments - Motor Bikes'
         },
 
         loadComponent:() =>
@@ -109,7 +109,7 @@ Routes =
 
         data:
         {
-            breadcrumb:'View Purchase Adjustments - MB'
+            breadcrumb:'View Purchase Adjustments - Motor Bikes'
         },
 
         loadComponent:() =>

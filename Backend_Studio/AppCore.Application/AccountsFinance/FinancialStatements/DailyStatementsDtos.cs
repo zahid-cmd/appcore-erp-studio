@@ -125,9 +125,16 @@ public class InvoiceProfitLineDto
 
     public decimal Gross { get; set; }
 
+    // The company's own discounts (an offer the distributor pays
+    // is not in it : see OfferClaim)
     public decimal Discount { get; set; }
 
-    // After discount, without the VAT inside the price
+    // Owner 2026-11-29 : the offer amount the distributor pays
+    // back (a receivable, not a discount)
+    public decimal OfferClaim { get; set; }
+
+    // After the company's discounts, without the VAT inside the
+    // price (the distributor's offer claim stays in it)
     public decimal Net { get; set; }
 
     public decimal UnitCost { get; set; }
@@ -184,6 +191,42 @@ public class InvoiceProfitRowDto
 
     public decimal Profit { get; set; }
 
+    // Owner 2026-11-30 : one flat row, nothing to open. From the
+    // document itself (a return : negative) :
+    //   Product       the product (one line) or "5 items"
+    //   Price         the price with VAT, before any discount
+    //   OfferClaim    the campaign discount the distributor pays
+    //                 back (reimbursable : it does not lower the
+    //                 profit, shown before the gross profit)
+    //   Vat           the VAT inside the price
+    //   Disc...       the company's own discounts on the document :
+    //                 the breakdown shown on the Discount figure
+    //   OtherNote     the other-income ledgers on it, with amounts
+    public string Product { get; set; } = string.Empty;
+
+    public decimal Price { get; set; }
+
+    public decimal OfferClaim { get; set; }
+
+    public decimal Vat { get; set; }
+
+    public decimal DiscCampaign { get; set; }
+
+    public decimal DiscMembership { get; set; }
+
+    public decimal DiscSpecial { get; set; }
+
+    public decimal DiscLine { get; set; }
+
+    public decimal DiscFraction { get; set; }
+
+    // The cost of the gifts given with the bike (Promotional
+    // Expenses) : a part of Discount, shown on its own in the
+    // breakdown
+    public decimal Gift { get; set; }
+
+    public string OtherNote { get; set; } = string.Empty;
+
     // Other vouchers under this invoice's number added to it
     // (free accessories' promotional expense, registration
     // reversal ...)
@@ -210,6 +253,10 @@ public class InvoiceProfitDto
     // The Profit & Loss of the same period by business line
     // (mb / sp / ac) : the page compares the invoices with it
     public List<InvoiceProfitCheckDto> Checks { get; set; } = new();
+
+    // The Direct Selling Expenses of the Profit & Loss of the same
+    // period (all lines) : the Discount of the All tab agrees with it
+    public decimal DirectSelling { get; set; }
 
     public List<InvoiceProfitRowDto> Rows { get; set; } = new();
 }

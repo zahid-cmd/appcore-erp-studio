@@ -35,16 +35,19 @@ namespace AppCore.Infrastructure.Configurations.MembershipManagement.MembershipS
 //   Enrollment / Renewal Fee   >= 0 (0 = free)
 //   Discounts %                Spare Parts / Accessories / Service
 //                              Charge, 0 - 100
-//   Free Services              count 0 - 99 per validity period, in
-//                              FIXED windows of Service Interval
-//                              (Days / Months) from the membership
-//                              start; count x interval must fit the
-//                              validity (12 months = 365 days).
-//                              A missed window can be given later
-//                              only with approval, up to
-//                              MaxMissedServices per period and until
-//                              MissedServiceGraceDays after expiry;
-//                              the other windows never move.
+//   Free Services              count 0 - 99 per validity period;
+//                              owner 2026-11-30 (no windows) :
+//                              service 1 due on the start date, each
+//                              next one Service Interval (Days /
+//                              Months) after the previous one is
+//                              taken (or after its due date when it
+//                              lapsed); each can be taken from due -
+//                              Early Allowance to due + Grace days,
+//                              then it lapses. count x interval must
+//                              fit the validity (12 months = 365
+//                              days); Early + Grace must be shorter
+//                              than the interval. Max Missed Services
+//                              is no longer used (always 0).
 //
 // No ledgers here : fees post to the card's Fee Ledger, discounts
 // to its Discount Ledger. Enrollment / renewal copy these values.
@@ -76,7 +79,7 @@ public class MembershipPoliciesRepository :
         365;
 
     private const decimal MaxAmount =
-        99999999.99m;
+        99999999m;
 
     public const string Days =
         "Days";
@@ -240,6 +243,11 @@ public class MembershipPoliciesRepository :
                             ??
                             0,
 
+                        CardDesign =
+                            card?.CardDesign
+                            ??
+                            "Gold",
+
                         CardIsActive =
                             card != null
                             &&
@@ -265,6 +273,21 @@ public class MembershipPoliciesRepository :
                         ServiceChargeDiscountPercent =
                             x.ServiceChargeDiscountPercent,
 
+                        OutsideEnrollmentFee =
+                            x.OutsideEnrollmentFee,
+
+                        OutsideRenewalFee =
+                            x.OutsideRenewalFee,
+
+                        OutsideSparePartsDiscountPercent =
+                            x.OutsideSparePartsDiscountPercent,
+
+                        OutsideAccessoriesDiscountPercent =
+                            x.OutsideAccessoriesDiscountPercent,
+
+                        OutsideServiceChargeDiscountPercent =
+                            x.OutsideServiceChargeDiscountPercent,
+
                         FreeServiceCount =
                             x.FreeServiceCount,
 
@@ -276,6 +299,9 @@ public class MembershipPoliciesRepository :
 
                         MissedServiceGraceDays =
                             x.MissedServiceGraceDays,
+
+                        EarlyAllowanceDays =
+                            x.EarlyAllowanceDays,
 
                         MaxMissedServices =
                             x.MaxMissedServices,
@@ -374,6 +400,9 @@ public class MembershipPoliciesRepository :
                                 CardRank =
                                     x.CardRank,
 
+                                CardDesign =
+                                    x.CardDesign,
+
                                 IsActive =
                                     x.IsActive
                             }
@@ -457,6 +486,16 @@ public class MembershipPoliciesRepository :
 
         public decimal ServiceChargeDiscountPercent { get; set; }
 
+        public decimal OutsideEnrollmentFee { get; set; }
+
+        public decimal OutsideRenewalFee { get; set; }
+
+        public decimal OutsideSparePartsDiscountPercent { get; set; }
+
+        public decimal OutsideAccessoriesDiscountPercent { get; set; }
+
+        public decimal OutsideServiceChargeDiscountPercent { get; set; }
+
         public int FreeServiceCount { get; set; }
 
         public int ServiceInterval { get; set; }
@@ -464,6 +503,8 @@ public class MembershipPoliciesRepository :
         public string ServiceIntervalUnit { get; set; } = string.Empty;
 
         public int MissedServiceGraceDays { get; set; }
+
+        public int EarlyAllowanceDays { get; set; }
 
         public int MaxMissedServices { get; set; }
 
@@ -490,7 +531,18 @@ public class MembershipPoliciesRepository :
         )
         {
             throw new InvalidOperationException(
-                $"{label} must be from 0.00 to {MaxAmount:N2}.");
+                $"{label} must be from 0 to {MaxAmount:N0}.");
+        }
+
+        // Whole taka only (owner rule)
+        if
+        (
+            amount !=
+            Math.Floor(amount)
+        )
+        {
+            throw new InvalidOperationException(
+                $"{label} must be in whole taka (no paisa).");
         }
 
         return amount;
@@ -560,6 +612,21 @@ public class MembershipPoliciesRepository :
                 ServiceChargeDiscountPercent =
                     Percent(dto.ServiceChargeDiscountPercent, "Service Charge Discount %"),
 
+                OutsideEnrollmentFee =
+                    Amount(dto.OutsideEnrollmentFee, "Outside Enrollment Fee"),
+
+                OutsideRenewalFee =
+                    Amount(dto.OutsideRenewalFee, "Outside Renewal Fee"),
+
+                OutsideSparePartsDiscountPercent =
+                    Percent(dto.OutsideSparePartsDiscountPercent, "Outside Spare Parts Discount %"),
+
+                OutsideAccessoriesDiscountPercent =
+                    Percent(dto.OutsideAccessoriesDiscountPercent, "Outside Accessories Discount %"),
+
+                OutsideServiceChargeDiscountPercent =
+                    Percent(dto.OutsideServiceChargeDiscountPercent, "Outside Service Charge Discount %"),
+
                 Remarks =
                     dto.Remarks?.Trim()
                     ??
@@ -580,7 +647,7 @@ public class MembershipPoliciesRepository :
         values.FreeServiceCount =
             dto.FreeServiceCount;
 
-        // No free services : the window settings do not apply
+        // No free services : the service settings do not apply
         if
         (
             values.FreeServiceCount == 0
@@ -593,6 +660,9 @@ public class MembershipPoliciesRepository :
                 string.Empty;
 
             values.MissedServiceGraceDays =
+                0;
+
+            values.EarlyAllowanceDays =
                 0;
 
             values.MaxMissedServices =
@@ -623,7 +693,7 @@ public class MembershipPoliciesRepository :
                 "Service Interval must be at least 1.");
         }
 
-        // The windows must fit the validity (12 months = 365 days)
+        // The services must fit the validity (12 months = 365 days)
         int validityDays =
             (int)Math.Floor(
                 values.ValidityMonths * 365m / 12m);
@@ -652,18 +722,34 @@ public class MembershipPoliciesRepository :
         )
         {
             throw new InvalidOperationException(
-                $"Grace Period After Expiry must be from 0 to {MaxGraceDays} days.");
+                $"Grace Period must be from 0 to {MaxGraceDays} days.");
         }
 
         if
         (
-            dto.MaxMissedServices < 0
+            dto.EarlyAllowanceDays < 0
             ||
-            dto.MaxMissedServices > values.FreeServiceCount
+            dto.EarlyAllowanceDays > MaxGraceDays
         )
         {
             throw new InvalidOperationException(
-                $"Max Missed Services Allowed must be from 0 to {values.FreeServiceCount} (the No. of Free Services).");
+                $"Early Allowance must be from 0 to {MaxGraceDays} days.");
+        }
+
+        // Early + Grace must stay inside one interval, so two free
+        // services are never open at once (a month counted as 28 days)
+        int intervalDays =
+            unit == Months
+                ? dto.ServiceInterval * 28
+                : dto.ServiceInterval;
+
+        if
+        (
+            dto.EarlyAllowanceDays + dto.MissedServiceGraceDays >= intervalDays
+        )
+        {
+            throw new InvalidOperationException(
+                $"Early Allowance + Grace Period ({dto.EarlyAllowanceDays + dto.MissedServiceGraceDays} days) must be shorter than the Service Interval ({intervalDays} days).");
         }
 
         values.ServiceInterval =
@@ -675,8 +761,11 @@ public class MembershipPoliciesRepository :
         values.MissedServiceGraceDays =
             dto.MissedServiceGraceDays;
 
+        values.EarlyAllowanceDays =
+            dto.EarlyAllowanceDays;
+
         values.MaxMissedServices =
-            dto.MaxMissedServices;
+            0;
 
         return values;
     }
@@ -711,6 +800,21 @@ public class MembershipPoliciesRepository :
             ServiceChargeDiscountPercent =
                 dto.ServiceChargeDiscountPercent,
 
+            OutsideEnrollmentFee =
+                dto.OutsideEnrollmentFee,
+
+            OutsideRenewalFee =
+                dto.OutsideRenewalFee,
+
+            OutsideSparePartsDiscountPercent =
+                dto.OutsideSparePartsDiscountPercent,
+
+            OutsideAccessoriesDiscountPercent =
+                dto.OutsideAccessoriesDiscountPercent,
+
+            OutsideServiceChargeDiscountPercent =
+                dto.OutsideServiceChargeDiscountPercent,
+
             FreeServiceCount =
                 dto.FreeServiceCount,
 
@@ -723,8 +827,11 @@ public class MembershipPoliciesRepository :
             MissedServiceGraceDays =
                 dto.MissedServiceGraceDays,
 
+            EarlyAllowanceDays =
+                dto.EarlyAllowanceDays,
+
             MaxMissedServices =
-                dto.MaxMissedServices,
+                0,
 
             Remarks =
                 dto.Remarks,
@@ -759,6 +866,21 @@ public class MembershipPoliciesRepository :
         entity.ServiceChargeDiscountPercent =
             values.ServiceChargeDiscountPercent;
 
+        entity.OutsideEnrollmentFee =
+            values.OutsideEnrollmentFee;
+
+        entity.OutsideRenewalFee =
+            values.OutsideRenewalFee;
+
+        entity.OutsideSparePartsDiscountPercent =
+            values.OutsideSparePartsDiscountPercent;
+
+        entity.OutsideAccessoriesDiscountPercent =
+            values.OutsideAccessoriesDiscountPercent;
+
+        entity.OutsideServiceChargeDiscountPercent =
+            values.OutsideServiceChargeDiscountPercent;
+
         entity.FreeServiceCount =
             values.FreeServiceCount;
 
@@ -770,6 +892,9 @@ public class MembershipPoliciesRepository :
 
         entity.MissedServiceGraceDays =
             values.MissedServiceGraceDays;
+
+        entity.EarlyAllowanceDays =
+            values.EarlyAllowanceDays;
 
         entity.MaxMissedServices =
             values.MaxMissedServices;

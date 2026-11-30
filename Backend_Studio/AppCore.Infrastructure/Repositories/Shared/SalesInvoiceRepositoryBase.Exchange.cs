@@ -3,6 +3,7 @@
 //===============================================================
 
 using Microsoft.EntityFrameworkCore;
+using AppCore.Application.Platform.Accounting;
 using AppCore.Domain.Common;
 using AppCore.Domain.Entities.SalesOperations.Shared;
 using AppCore.Domain.Platform.Accounting;
@@ -50,6 +51,23 @@ namespace AppCore.Infrastructure.Repositories.SalesOperations.Shared;
 //   Post   : one use row (UsedBikePurchaseExchanges); the purchase
 //            keeps the total used and the last invoice.
 //   Cancel : (posted invoice) its use is taken back.
+//   Another branch (owner 2026-11-28 : "it may happen so we get
+//            prepared") : the old bike was bought in branch R and
+//            the new bike is sold in branch S. The customer's ledger
+//            is one for the company, so it nets by itself - but
+//            branch by branch R shows a payable and S a receivable.
+//            The invoice's journal gets a group of its own (5) :
+//              Dr the customer in R / Cr the customer in S
+//            and the posting engine adds the Inter-Branch Current
+//            Account lines (R owes S). Cancel of the invoice
+//            reverses it with the voucher. A Sales Return moves the
+//            freed part back (voucher <return no>-EX).
+//   Return : (Sales Return posted; owner 2026-11-28) the returned
+//            share of the exchange value is free again on the
+//            purchase - for the customer's next invoice, or a
+//            refund by Payment Voucher. The old bike stays in the
+//            Used Bikes stock; the return's journal is unchanged
+//            (it credits the customer's ledger with the goods).
 //
 // All sale types (Cash / Credit / Card EMI / In-House EMI : it
 // counts in the down payment).
@@ -286,6 +304,11 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 PerformedByName = "System",
                 PerformedDate = now
             });
+
+        // (2026-11-29) saved here : nothing after it in the post
+        // saves for a plain invoice (no quotation, no In-House EMI),
+        // so the mark was lost
+        await _context.SaveChangesAsync();
     }
 
 
@@ -357,5 +380,362 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 PerformedByName = "System",
                 PerformedDate = now
             });
+    }
+
+
+    // Sales Return posted : the returned share of the exchange
+    // value is free again on the purchase (every posted return of
+    // the invoice counts; a full return frees all of it)
+    private async Task
+        FreeExchangeOnReturnAsync
+        (
+            SalesReturns row,
+            THeader invoice,
+            long userId,
+            DateTime now
+        )
+    {
+        if (invoice.ExchangePurchaseId is not > 0 || invoice.ExchangeAmount <= 0m)
+        {
+            return;
+        }
+
+        List<UsedBikePurchaseExchangesEntity> uses =
+            await _context
+                .Set<UsedBikePurchaseExchangesEntity>()
+                .Where(x => x.UsedBikePurchaseId == invoice.ExchangePurchaseId)
+                .ToListAsync();
+
+        UsedBikePurchaseExchangesEntity? own =
+            uses.FirstOrDefault(x => x.SalesInvoiceId == invoice.SalesInvoiceId);
+
+        if (own == null || own.Amount <= 0m)
+        {
+            return;
+        }
+
+        // Returned so far (the other posted returns + this one)
+        decimal before =
+            await _context
+                .Set<SalesReturns>()
+                .AsNoTracking()
+                .Where(x => !x.IsDeleted
+                            && x.ProductType == Page.PageType
+                            && x.SalesInvoiceId == invoice.SalesInvoiceId
+                            && x.Status == StatusPosted
+                            && x.SalesReturnId != row.SalesReturnId)
+                .SumAsync(x => (decimal?)x.ReturnTotal)
+            ?? 0m;
+
+        decimal returned =
+            before + row.ReturnTotal;
+
+        // What the invoice still holds of the exchange value
+        decimal keep =
+            invoice.InvoiceTotal <= 0m || returned >= invoice.InvoiceTotal
+                ? 0m
+                : Math.Round(invoice.ExchangeAmount * (1m - returned / invoice.InvoiceTotal), 2, MidpointRounding.AwayFromZero);
+
+        if (keep >= own.Amount)
+        {
+            return;
+        }
+
+        decimal freed =
+            own.Amount - keep;
+
+        if (keep <= 0m)
+        {
+            _context.Set<UsedBikePurchaseExchangesEntity>().Remove(own);
+
+            uses.Remove(own);
+        }
+        else
+        {
+            own.Amount = keep;
+        }
+
+        UsedBikePurchasesEntity? purchase =
+            await _context
+                .Set<UsedBikePurchasesEntity>()
+                .FirstOrDefaultAsync(x => x.UsedBikePurchaseId == invoice.ExchangePurchaseId && !x.IsDeleted);
+
+        if (purchase == null)
+        {
+            return;
+        }
+
+        UsedBikePurchaseExchangesEntity? last =
+            uses
+                .OrderByDescending(x => x.ExchangeDate)
+                .ThenByDescending(x => x.UsedBikePurchaseExchangeId)
+                .FirstOrDefault();
+
+        purchase.ExchangeSalesInvoiceId = last?.SalesInvoiceId;
+        purchase.ExchangeSalesInvoiceNo = last?.SalesInvoiceNo ?? string.Empty;
+        purchase.ExchangeAmount = uses.Sum(x => x.Amount);
+        purchase.ExchangeDate = last?.ExchangeDate;
+        purchase.ModifiedBy = userId;
+        purchase.ModifiedDate = now;
+
+        // Another branch : the freed part moves back (only when the
+        // invoice's journal moved it - group 5)
+        await ExchangeBranchBackAsync(row, invoice, purchase, freed, userId);
+
+        _context.ActivityHistories.Add(
+            new ActivityHistory
+            {
+                Module = ExchangeModule,
+                EntityName = ExchangeEntity,
+                EntityId = purchase.UsedBikePurchaseId,
+                ActivityType = "Update",
+                ActivityTitle = "Exchange Value Freed",
+                ActivityDescription = $"{purchase.PurchaseNo} : {freed:N2} is free again - Sales Return {row.ReturnNo} on Sales Invoice - {Page.PageType} {invoice.InvoiceNo}; left {Math.Max(0m, purchase.TotalAmount - purchase.ExchangeAmount):N2} (next invoice, or refund by Payment Voucher).",
+                PerformedBy = userId,
+                PerformedByName = "System",
+                PerformedDate = now
+            });
+    }
+
+
+    //===========================================================
+    // Another branch (owner 2026-11-28)
+    //===========================================================
+
+    // The journal group of an invoice whose exchange purchase was
+    // posted in another branch
+    // (50 since 2026-11-29 : the groups of the invoice's journal
+    // are numbered 10, 20, 30, 40, 50; older invoices have 5)
+    private const int ExchangeBranchGroup = 50;
+
+    private const int ExchangeBranchGroupOld = 5;
+
+    // (owner 2026-11-29 : never many debits to many credits) the
+    // invoice's own branch has a group of its own
+    private const int ExchangeBranchGroupOwn = 55;
+
+    // Post of the invoice, one entry per branch :
+    //   the purchase's branch : Dr the customer / Cr Inter-Branch
+    //                           Current Account
+    //   the invoice's branch  : Dr Inter-Branch Current Account /
+    //                           Cr the customer
+    // Nothing when both are the same branch.
+    private async Task<List<VoucherPostingLine>>
+        ExchangeBranchLinesAsync
+        (
+            THeader entity,
+            string receivable
+        )
+    {
+        List<VoucherPostingLine> lines =
+            new();
+
+        if (entity.ExchangePurchaseId is not > 0 || entity.ExchangeAmount <= 0m)
+        {
+            return lines;
+        }
+
+        var bought =
+            await _context
+                .Set<UsedBikePurchasesEntity>()
+                .AsNoTracking()
+                .Where(x => x.UsedBikePurchaseId == entity.ExchangePurchaseId && !x.IsDeleted)
+                .Select(x => new { x.BranchId, x.PurchaseNo, x.CustomerLedgerCode })
+                .FirstOrDefaultAsync();
+
+        if (bought == null || bought.BranchId <= 0 || bought.BranchId == entity.BranchId)
+        {
+            return lines;
+        }
+
+        string theirLedger =
+            string.IsNullOrWhiteSpace(bought.CustomerLedgerCode)
+                ? receivable
+                : bought.CustomerLedgerCode.Trim();
+
+        string text =
+            Limit($"Exchange value of purchase {bought.PurchaseNo} (bought in another branch) taken on this invoice", 500);
+
+        // Inter-Branch Current Account (Posting Setup : set, or a
+        // message)
+        string interBranch =
+            AppCore.Infrastructure.Platform.Accounting.PostingLedgerCodes.Get(
+                _context,
+                PostingPurposes.InterBranch);
+
+        lines.Add(
+            new VoucherPostingLine
+            {
+                GroupNo = ExchangeBranchGroup,
+                LedgerCode = theirLedger,
+                Debit = entity.ExchangeAmount,
+                Credit = 0m,
+                Narration = text,
+                PartyType = PartyCustomer,
+                PartyCode = entity.CustomerCode,
+                BranchId = bought.BranchId
+            });
+
+        lines.Add(
+            new VoucherPostingLine
+            {
+                GroupNo = ExchangeBranchGroup,
+                LedgerCode = interBranch,
+                Debit = 0m,
+                Credit = entity.ExchangeAmount,
+                Narration = Limit($"Inter-branch : exchange value of purchase {bought.PurchaseNo} taken on invoice {entity.InvoiceNo}", 500),
+                BranchId = bought.BranchId
+            });
+
+        lines.Add(
+            new VoucherPostingLine
+            {
+                GroupNo = ExchangeBranchGroupOwn,
+                LedgerCode = interBranch,
+                Debit = entity.ExchangeAmount,
+                Credit = 0m,
+                Narration = Limit($"Inter-branch : exchange value of purchase {bought.PurchaseNo} taken on invoice {entity.InvoiceNo}", 500),
+                BranchId = entity.BranchId
+            });
+
+        lines.Add(
+            new VoucherPostingLine
+            {
+                GroupNo = ExchangeBranchGroupOwn,
+                LedgerCode = receivable,
+                Debit = 0m,
+                Credit = entity.ExchangeAmount,
+                Narration = text,
+                PartyType = PartyCustomer,
+                PartyCode = entity.CustomerCode,
+                BranchId = entity.BranchId
+            });
+
+        return lines;
+    }
+
+
+    // Sales Return posted : the freed part of the exchange value
+    // moves back between the two branches (voucher <return no>-EX),
+    // only when the invoice's journal has the group
+    private async Task
+        ExchangeBranchBackAsync
+        (
+            SalesReturns row,
+            THeader invoice,
+            UsedBikePurchasesEntity purchase,
+            decimal freed,
+            long userId
+        )
+    {
+        if (freed <= 0m || purchase.BranchId <= 0 || purchase.BranchId == invoice.BranchId)
+        {
+            return;
+        }
+
+        // Inter-Branch Current Account : its lines carry the
+        // customer too (the voucher's party), so they are left out
+        // of the search for the customer's own lines
+        string interBranch =
+            AppCore.Infrastructure.Platform.Accounting.PostingLedgerCodes.Get(
+                _context,
+                PostingPurposes.InterBranch);
+
+        List<VoucherEntries> moved =
+            await _context
+                .Set<VoucherEntries>()
+                .AsNoTracking()
+                .Where(x => x.VoucherNo == invoice.InvoiceNo
+                            && !x.IsReversal
+                            && x.LedgerCode != interBranch
+                            && (x.GroupNo == ExchangeBranchGroup || x.GroupNo == ExchangeBranchGroupOwn || x.GroupNo == ExchangeBranchGroupOld)
+                            && x.PartyCode == invoice.CustomerCode)
+                .ToListAsync();
+
+        string theirLedger =
+            moved.Where(x => x.Debit > 0m).Select(x => x.LedgerCode).FirstOrDefault() ?? string.Empty;
+
+        string ownLedger =
+            moved.Where(x => x.Credit > 0m).Select(x => x.LedgerCode).FirstOrDefault() ?? string.Empty;
+
+        // (an invoice posted before the two branches were linked)
+        if (theirLedger.Length == 0 || ownLedger.Length == 0)
+        {
+            return;
+        }
+
+        string number =
+            row.ReturnNo + "-EX";
+
+        if (number.Length > 40)
+        {
+            throw new InvalidOperationException("The return number is too long to move the exchange value back between the branches.");
+        }
+
+        string text =
+            Limit($"Exchange value of purchase {purchase.PurchaseNo} free again : Sales Return {row.ReturnNo} on invoice {invoice.InvoiceNo}", 500);
+
+        // One entry per branch (owner 2026-11-29), like the invoice
+        string interText =
+            Limit($"Inter-branch : exchange value of purchase {purchase.PurchaseNo} free again, Sales Return {row.ReturnNo}", 500);
+
+        await _postingService.PostAsync(
+            new VoucherPostingRequest
+            {
+                VoucherType = ReturnPrefix,
+                VoucherId = row.SalesReturnId,
+                VoucherNo = number,
+                VoucherDate = row.ReturnDate,
+                BranchId = invoice.BranchId,
+                PartyType = PartyCustomer,
+                PartyCode = invoice.CustomerCode,
+                ReferenceNo = Limit(row.ReturnNo, 50),
+                Narration = text,
+                Lines =
+                    new List<VoucherPostingLine>
+                    {
+                        new()
+                        {
+                            GroupNo = 1,
+                            LedgerCode = ownLedger,
+                            Debit = freed,
+                            Credit = 0m,
+                            Narration = text,
+                            PartyType = PartyCustomer,
+                            PartyCode = invoice.CustomerCode,
+                            BranchId = invoice.BranchId
+                        },
+                        new()
+                        {
+                            GroupNo = 1,
+                            LedgerCode = interBranch,
+                            Debit = 0m,
+                            Credit = freed,
+                            Narration = interText,
+                            BranchId = invoice.BranchId
+                        },
+                        new()
+                        {
+                            GroupNo = 2,
+                            LedgerCode = interBranch,
+                            Debit = freed,
+                            Credit = 0m,
+                            Narration = interText,
+                            BranchId = purchase.BranchId
+                        },
+                        new()
+                        {
+                            GroupNo = 2,
+                            LedgerCode = theirLedger,
+                            Debit = 0m,
+                            Credit = freed,
+                            Narration = text,
+                            PartyType = PartyCustomer,
+                            PartyCode = invoice.CustomerCode,
+                            BranchId = purchase.BranchId
+                        }
+                    }
+            },
+            userId);
     }
 }

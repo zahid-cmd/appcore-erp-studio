@@ -27,6 +27,12 @@ ROLLBACK;
 --   salary advances not paid out / not recovered
 --   provident fund : member balances, loans not paid out / not
 --                    recovered, settlements not paid
+-- EMI Management (emi-management), 2026-11-28 (packages : before EMI
+-- goes from Full to Basic / Read-only / Off) :
+--   In-House EMI agreements still running   financed - principal paid
+--   instalments not paid on them            amount - paid
+--   (view vw_ModuleOpenItemsEmi : empty on a database without the
+--   In-House EMI tables)
 -- Other modules are added to this view later, one by one.
 --
 -- Run on EACH client / template database :
@@ -36,6 +42,46 @@ ROLLBACK;
 -- =====================================================================
 
 BEGIN;
+
+-- EMI Management : In-House EMI still running (2026-11-28) ----------
+DO $$
+BEGIN
+    IF to_regclass('public."EmiAgreements"') IS NOT NULL
+       AND to_regclass('public."EmiAgreementInstalments"') IS NOT NULL THEN
+        EXECUTE $v$
+        CREATE OR REPLACE VIEW public."vw_ModuleOpenItemsEmi" AS
+        SELECT 'emi-management'::text AS "Module", x."ItemKey"::text AS "ItemKey", x."Item"::text AS "Item",
+               x."Count"::int AS "Count", ROUND(x."Amount", 2)::numeric AS "Amount", x."Advice"::text AS "Advice", x."Ord"::int AS "Ord"
+        FROM (
+            SELECT 1 AS "Ord", 'emi-agreements-active' AS "ItemKey",
+                   'In-House EMI agreements still running' AS "Item",
+                   COUNT(*) AS "Count",
+                   COALESCE(SUM(GREATEST(0, a."FinancedAmount" - a."PrincipalPaid")), 0) AS "Amount",
+                   'Collect them to the end, or close them (In-House EMI > EMI Agreements / EMI Collections).' AS "Advice"
+            FROM   public."EmiAgreements" a
+            WHERE  a."Status" = 'Active'
+            UNION ALL
+            SELECT 2, 'emi-instalments-unpaid',
+                   'Instalments not paid (running agreements)',
+                   COUNT(*),
+                   COALESCE(SUM(GREATEST(0, i."Amount" - i."PrincipalPaid" - i."InterestPaid")), 0),
+                   'Collect them (In-House EMI > EMI Collections).'
+            FROM   public."EmiAgreementInstalments" i
+            JOIN   public."EmiAgreements" a ON a."EmiAgreementId" = i."EmiAgreementId"
+            WHERE  a."Status" = 'Active'
+            AND    i."Status" NOT IN ('Paid', 'Cancelled', 'Rescheduled')
+        ) x
+        WHERE x."Count" > 0
+        $v$;
+    ELSE
+        EXECUTE $v$
+        CREATE OR REPLACE VIEW public."vw_ModuleOpenItemsEmi" AS
+        SELECT ''::text AS "Module", ''::text AS "ItemKey", ''::text AS "Item",
+               0::int AS "Count", 0::numeric AS "Amount", ''::text AS "Advice", 0::int AS "Ord"
+        WHERE  false
+        $v$;
+    END IF;
+END $$;
 
 CREATE OR REPLACE VIEW public."vw_ModuleOpenItems" AS
 WITH
@@ -175,9 +221,13 @@ items AS (
     FROM   pf_settle WHERE "Due" > 0
 )
 SELECT 'human-resource-manangement'::text AS "Module",
-       "ItemKey", "Item", "Count", ROUND("Amount", 2) AS "Amount", "Advice", "Ord"
+       "ItemKey"::text AS "ItemKey", "Item"::text AS "Item", "Count"::int AS "Count",
+       ROUND("Amount", 2)::numeric AS "Amount", "Advice"::text AS "Advice", "Ord"::int AS "Ord"
 FROM   items
-WHERE  "Count" > 0;
+WHERE  "Count" > 0
+UNION ALL
+SELECT "Module", "ItemKey", "Item", "Count", "Amount", "Advice", "Ord"
+FROM   public."vw_ModuleOpenItemsEmi";
 
 COMMENT ON VIEW public."vw_ModuleOpenItems" IS
     'Money / work still open per module : read by the Console before a module is set to Read-only or Off (2026-11-27).';

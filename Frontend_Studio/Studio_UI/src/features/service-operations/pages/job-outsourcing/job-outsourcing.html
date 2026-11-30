@@ -530,7 +530,9 @@
                                 inputMode="decimal"
                                 [value]="outCost"
                                 [maxLength]="12"
-                                [required]="true"
+                                [required]="true"
+                                [taka]="true"
+
                                 (valueChange)="onOutText('outCost', $event)">
                             </app-textbox>
 
@@ -540,7 +542,9 @@
                                 inputMode="decimal"
                                 [value]="outSell"
                                 [maxLength]="12"
-                                [required]="true"
+                                [required]="true"
+                                [taka]="true"
+
                                 (valueChange)="onOutText('outSell', $event)">
                             </app-textbox>
 

@@ -28,6 +28,8 @@ namespace AppCore.Api.Controllers.ResaleExchangeShop.Resale;
 //   PUT    {id}                 change a draft         (Update)
 //   DELETE {id}                 delete a draft         (Delete)
 //   POST   {id}/post            Draft -> Posted        (Post)
+//   POST   {id}/cancel          Posted -> Cancelled    (Cancel)
+//                               { Reason }
 //   POST   {id}/transfer-done   ownership transferred  (Update)
 //   GET    customer-credit/{id} the customer's credit limit
 //   PUT    customer-credit/{id} change the credit limit (Add)
@@ -202,6 +204,20 @@ public class UsedBikeSalesController
                 return NoContent();
             },
             "The used bike sale could not be posted.");
+    }
+
+    [HttpPost("{id:long}/cancel")]
+    public Task<IActionResult> Cancel(long id, [FromBody] CancelUsedBikeSaleDto? dto)
+    {
+        return Change(
+            "Cancel",
+            async (userId, userName) =>
+            {
+                await _repository.CancelAsync(id, dto?.Reason, userId, userName);
+
+                return NoContent();
+            },
+            "The used bike sale could not be cancelled.");
     }
 
     // Credit Sale pop-up : the customer's credit limit and receivable

@@ -100,6 +100,76 @@ export interface ShelfProduct
 
     start:
         ShelfFigures;
+
+    // Shown but cannot be picked : the red mark on the card says
+    // why ("Not Priced" : received, its price is not set yet)
+    blockedText?:
+        string;
+
+    // Place boxes (Product Receiving) : the place the row starts at
+    startPlace?:
+        ShelfPlace;
+}
+
+
+// A place in the warehouse : rack · shelf · bin (0 = none)
+export interface ShelfPlace
+{
+    rackId:
+        number;
+
+    shelf:
+        number;
+
+    bin:
+        number;
+}
+
+// The place another picked row holds
+export interface ShelfPlaced
+extends ShelfPlace
+{
+    code:
+        string;
+}
+
+export interface ShelfPlaceItem
+{
+    label:
+        string;
+
+    value:
+        number;
+
+    // Badge : free bins
+    count?:
+        string;
+}
+
+// Place boxes (Rack / Shelf / Bin) on every picked row (Product
+// Receiving, owner 2026-11-30). The page answers what may be chosen;
+// "others" = the places the other picked rows hold.
+export interface ShelfPlaceApi
+{
+    required:
+        () => boolean;
+
+    racks:
+        (code:string, others:ShelfPlaced[]) => ShelfPlaceItem[];
+
+    shelves:
+        (code:string, rackId:number, others:ShelfPlaced[]) => ShelfPlaceItem[];
+
+    bins:
+        (code:string, rackId:number, shelf:number, picked:number, others:ShelfPlaced[]) => ShelfPlaceItem[];
+
+    // First free shelf · bin of a rack
+    first:
+        (code:string, rackId:number, others:ShelfPlaced[]) => { shelf:number; bin:number } | null;
+
+    // First free bin of a shelf (0 = none)
+    firstBin:
+        (code:string, rackId:number, shelf:number, others:ShelfPlaced[]) => number;
 }
 
 
@@ -146,6 +216,17 @@ export interface ShelfOptions
     salesMode?:
         boolean;
 
+    // Quantity only (Product Receiving, 2026-11-30) : no price box,
+    // no amounts, no "last from this supplier" strip; the pick is
+    // just a quantity (capped by room)
+    qtyOnly?:
+        boolean;
+
+    // What the cap (room) is called in its message; default
+    // "Max Stock Level"
+    roomWord?:
+        string;
+
     // A click on a card already picked adds one to its quantity
     // (Job Card Requirements, 2026-11-18); off = the click does nothing
     reclickAddsQty?:
@@ -165,4 +246,8 @@ export interface ShelfPick
     // out from MRP and Margin %
     dpTyped:
         boolean;
+
+    // Place boxes on : the rack · shelf · bin chosen
+    place?:
+        ShelfPlace;
 }

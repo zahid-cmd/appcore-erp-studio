@@ -1097,7 +1097,9 @@
                                 <app-textbox
                                     label="Example Price (When No Bike Has An MRP)"
                                     inputMode="decimal"
-                                    [value]="m.emiExamplePrice || ''"
+                                    [value]="m.emiExamplePrice || ''"
+                                    [taka]="true"
+
                                     (valueChange)="m.emiExamplePrice = num($event)">
                                 </app-textbox>
 

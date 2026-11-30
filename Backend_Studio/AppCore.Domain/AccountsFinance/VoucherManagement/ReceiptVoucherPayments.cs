@@ -66,6 +66,13 @@ public class ReceiptVoucherPayments
     // Customer / Company ('' when no charge)
     public string ChargeBorneBy { get; set; } = string.Empty;
 
+    // MFS / POS : the charge accrued on the receipt day (Dr MFS /
+    // POS Charges / Cr MFS / POS Charges Payable, owner 2026-11-29).
+    // The settlement clears the payable with it. 0 = no accrual
+    // (posted before the change, or no payable ledger) : the
+    // settlement books the whole fee as expense, as before.
+    public decimal AccruedCharge { get; set; }
+
 
     //===========================================================
     // Card (POS / EMI)

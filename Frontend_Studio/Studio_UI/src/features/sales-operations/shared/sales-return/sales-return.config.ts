@@ -82,9 +82,9 @@ export const SR_SP_PAGE:
     SalesReturnPageConfig =
 {
     pageType:'SP',
-    title:'Sales Returns - SP',
+    title:'Sales Returns - Spare Parts',
     fullTitle:'Sales Return - Spare Parts & Lubricants',
-    docTitle:'Sales Return - SP',
+    docTitle:'Sales Return - Spare Parts',
     prefix:'SRSP',
     apiPath:'sales-operations/spare-parts-lubricant-sales/sales-returns-sp',
     route:'service-operations/spare-parts-lubricant-sales/sales-returns-sp',
@@ -102,9 +102,9 @@ export const SR_AC_PAGE:
     SalesReturnPageConfig =
 {
     pageType:'AC',
-    title:'Sales Returns - AC',
+    title:'Sales Returns - Accessories',
     fullTitle:'Sales Return - Accessories',
-    docTitle:'Sales Return - AC',
+    docTitle:'Sales Return - Accessories',
     prefix:'SRAC',
     apiPath:'sales-operations/accessories-sales/sales-returns-ac',
     route:'accessories-operations/accessories-sales/sales-returns-ac',
@@ -124,9 +124,9 @@ export const SR_MB_PAGE:
     SalesReturnPageConfig =
 {
     pageType:'MB',
-    title:'Sales Returns - MB',
+    title:'Sales Returns - Motor Bikes',
     fullTitle:'Sales Return - Motor Bikes',
-    docTitle:'Sales Return - MB',
+    docTitle:'Sales Return - Motor Bikes',
     prefix:'SRMB',
     apiPath:'sales-operations/motor-bike-sales/sales-returns-mb',
     route:'sales-operations/motor-bike-sales/sales-returns-mb',

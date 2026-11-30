@@ -432,6 +432,7 @@ implements OnChanges
                 DownNote:'agreed with the customer',
                 Months:this.monthCount,
                 PenaltyType:plan.PenaltyType,
+                PenaltyRecurring:!!plan.PenaltyRecurring,
                 PenaltyValue:plan.PenaltyValue,
                 GraceDays:plan.GraceDays,
                 RebatePercent:plan.RebatePercent

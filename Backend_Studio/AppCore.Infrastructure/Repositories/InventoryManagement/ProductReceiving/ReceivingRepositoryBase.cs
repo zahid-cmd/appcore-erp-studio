@@ -1870,7 +1870,7 @@ public abstract class ReceivingRepositoryBase<THeader, TLine, TPurchase, TPurcha
                 foreach ((TLine line, StockBatchesEntity batch) in posted)
                 {
                     decimal value =
-                        Money(line.Quantity * batch.UnitCost);
+                        decimal.Round(line.Quantity * batch.UnitCost, 0, MidpointRounding.AwayFromZero);
 
                     _context.Set<StockMovementsEntity>().Add(
                         Movement(entity, line, batch, BatchInTransit, null, 0m, line.Quantity, value, MoveReceive, false, narration, userId, now));
@@ -2333,7 +2333,7 @@ public abstract class ReceivingRepositoryBase<THeader, TLine, TPurchase, TPurcha
                         batches[line.StockBatchId];
 
                     decimal value =
-                        Money(line.Quantity * batch.UnitCost);
+                        decimal.Round(line.Quantity * batch.UnitCost, 0, MidpointRounding.AwayFromZero);
 
                     _context.Set<StockMovementsEntity>().Add(
                         Movement(entity, line, batch, BatchOnHand, entity.WarehouseId, 0m, line.Quantity, value, MoveReceiveCancel, true, narration, userId, now));

@@ -50,6 +50,15 @@ public class MembershipStatusDefaultsDto
     } = new();
 
 
+    // Inbound : the sold bikes, one per chassis (posted Motor Bike
+    // sales invoices, not returned / cancelled, no open membership)
+    public List<MembershipStatusSoldBikeDto> SoldBikes
+    {
+        get;
+        set;
+    } = new();
+
+
     public List<string> Statuses
     {
         get;
@@ -86,6 +95,21 @@ public class MembershipStatusCardOptionDto
 
 
     public int CardRank
+    {
+        get;
+        set;
+    }
+
+
+    public string CardDesign
+    {
+        get;
+        set;
+    } = "Gold";
+
+
+    // Complimentary : fee 0, Inbound only
+    public bool IsComplimentary
     {
         get;
         set;
@@ -141,6 +165,35 @@ public class MembershipStatusCardOptionDto
     }
 
 
+    // Outside customers (2026-11-30)
+    public decimal OutsideEnrollmentFee
+    {
+        get;
+        set;
+    }
+
+
+    public decimal OutsideSparePartsDiscountPercent
+    {
+        get;
+        set;
+    }
+
+
+    public decimal OutsideAccessoriesDiscountPercent
+    {
+        get;
+        set;
+    }
+
+
+    public decimal OutsideServiceChargeDiscountPercent
+    {
+        get;
+        set;
+    }
+
+
     public int FreeServiceCount
     {
         get;
@@ -169,6 +222,13 @@ public class MembershipStatusCardOptionDto
     }
 
 
+    public int EarlyAllowanceDays
+    {
+        get;
+        set;
+    }
+
+
     public int MaxMissedServices
     {
         get;
@@ -180,6 +240,132 @@ public class MembershipStatusCardOptionDto
 //===============================================================
 // Customer option
 //===============================================================
+
+public class MembershipStatusSoldBikeDto
+{
+    public long SalesInvoiceLineId
+    {
+        get;
+        set;
+    }
+
+
+    public long SalesInvoiceId
+    {
+        get;
+        set;
+    }
+
+
+    public string InvoiceNo
+    {
+        get;
+        set;
+    } = string.Empty;
+
+
+    public DateOnly InvoiceDate
+    {
+        get;
+        set;
+    }
+
+
+    public long CustomerId
+    {
+        get;
+        set;
+    }
+
+
+    public string CustomerCode
+    {
+        get;
+        set;
+    } = string.Empty;
+
+
+    public string CustomerName
+    {
+        get;
+        set;
+    } = string.Empty;
+
+
+    public string CustomerPhone
+    {
+        get;
+        set;
+    } = string.Empty;
+
+
+    public long MotorBikeId
+    {
+        get;
+        set;
+    }
+
+
+    public string ProductCode
+    {
+        get;
+        set;
+    } = string.Empty;
+
+
+    public string ProductName
+    {
+        get;
+        set;
+    } = string.Empty;
+
+
+    public string ChassisNo
+    {
+        get;
+        set;
+    } = string.Empty;
+
+
+    public string EngineNo
+    {
+        get;
+        set;
+    } = string.Empty;
+
+
+    public DateOnly? LastServiceDate
+    {
+        get;
+        set;
+    }
+
+
+    public string LastServiceInvoiceNo
+    {
+        get;
+        set;
+    } = string.Empty;
+}
+
+
+// The latest posted service invoice of a chassis (null = none)
+public class MembershipStatusLastServiceDto
+{
+    public DateOnly? LastServiceDate
+    {
+        get;
+        set;
+    }
+
+
+    public string InvoiceNo
+    {
+        get;
+        set;
+    } = string.Empty;
+}
+
 
 public class MembershipStatusCustomerOptionDto
 {
@@ -205,6 +391,13 @@ public class MembershipStatusCustomerOptionDto
 
 
     public string CustomerType
+    {
+        get;
+        set;
+    } = string.Empty;
+
+
+    public string Phone
     {
         get;
         set;

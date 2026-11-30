@@ -564,8 +564,9 @@ export interface PurchaseOrderDefaults
 
 //===============================================================
 // Line amounts (same rule as the server)
-//   Inclusive : Amount = round(gross × 100 / (100 + VAT))
-//   Exclusive : VAT = round(gross × VAT %)
+//   Inclusive : VAT = whole(gross × VAT / (100 + VAT)), Amount = gross - VAT
+//   Exclusive : VAT = whole(gross × VAT %)
+//   (owner 2026-11-28 : VAT in whole taka)
 //===============================================================
 
 export function purchaseOrderLineAmounts
@@ -593,18 +594,18 @@ export function purchaseOrderLineAmounts
         priceIncludesVat
     )
     {
-        const amount =
-            round(gross * 100 / (100 + vatRate));
+        const vatIn =
+            poRound(gross * vatRate / (100 + vatRate), 0);
 
         return {
-            Amount:amount,
-            VatAmount:round(gross - amount),
+            Amount:round(gross - vatIn),
+            VatAmount:vatIn,
             LineTotal:gross
         };
     }
 
     const vat =
-        round(gross * vatRate / 100);
+        poRound(gross * vatRate / 100, 0);
 
     return {
         Amount:gross,
@@ -787,8 +788,8 @@ export function poDpFromMrp
     number
 {
     return basis === 'DP'
-        ? poRound(mrp / (1 + percent / 100), 2)
-        : poRound(mrp * (1 - percent / 100), 2);
+        ? poRound(mrp / (1 + percent / 100), 0)
+        : poRound(mrp * (1 - percent / 100), 0);
 }
 
 export function poMrpFromDp
@@ -807,11 +808,11 @@ export function poMrpFromDp
         basis === 'DP'
     )
     {
-        return poRound(dp * (1 + percent / 100), 2);
+        return poRound(dp * (1 + percent / 100), 0);
     }
 
     return percent < 100
-        ? poRound(dp / (1 - percent / 100), 2)
+        ? poRound(dp / (1 - percent / 100), 0)
         : 0;
 }
 
@@ -935,7 +936,7 @@ export function pricePurchaseOrder
 
     let discount =
         terms.AdditionalDiscountType === 'Percent'
-            ? money(totalDp * terms.AdditionalDiscountValue / 100)
+            ? poRound(totalDp * terms.AdditionalDiscountValue / 100, 0)
             : terms.AdditionalDiscountType === 'Amount'
                 ? money(terms.AdditionalDiscountValue)
                 : 0;
@@ -965,7 +966,7 @@ export function pricePurchaseOrder
                 index === lines.length - 1
                     ? money(discount - given)
                     : totalDp > 0
-                        ? money(discount * line.DpAmount / totalDp)
+                        ? poRound(discount * line.DpAmount / totalDp, 0)
                         : 0;
 
             given =
@@ -988,11 +989,11 @@ export function pricePurchaseOrder
                 terms.PriceIncludesVat
             )
             {
-                amount =
-                    money(net * 100 / (100 + line.VatRate));
-
                 vat =
-                    money(net - amount);
+                    poRound(net * line.VatRate / (100 + line.VatRate), 0);
+
+                amount =
+                    money(net - vat);
 
                 total =
                     net;
@@ -1000,7 +1001,7 @@ export function pricePurchaseOrder
             else
             {
                 vat =
-                    money(net * line.VatRate / 100);
+                    poRound(net * line.VatRate / 100, 0);
 
                 amount =
                     net;

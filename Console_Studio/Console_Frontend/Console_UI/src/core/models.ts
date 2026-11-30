@@ -379,13 +379,30 @@ export interface TenantModules
 {
     PackageCode: string | null;
     MaxUsers: number | null;
-    Packages: { PackageCode: string; PackageName: string; Description: string | null; Modules: string[] }[];
-    Modules: { ModuleCode: string; ModuleName: string; IsCore: boolean; Enabled: boolean; State?: ModuleState }[];
+    // (2026-11-28) branches allowed (null = no limit)
+    MaxBranches?: number | null;
+    // Basic : the package's modules given Basic only; MaxUsers /
+    // MaxBranches : the package's (null = no limit)
+    Packages: { PackageCode: string; PackageName: string; Description: string | null; Modules: string[]; Basic?: string[]; MaxUsers?: number | null; MaxBranches?: number | null }[];
+    // HasBasic : VAT, HR, EMI (Full / Basic); NeverOff : VAT, HR
+    Modules: { ModuleCode: string; ModuleName: string; IsCore: boolean; Enabled: boolean; State?: ModuleState; HasBasic?: boolean; NeverOff?: boolean }[];
+}
+
+// A product's packages side by side (api/products/{code}/packages,
+// 2026-11-28). Levels : package code -> 'Full' | 'Basic' | ''
+export interface ProductPackages
+{
+    ProductCode: string;
+    ProductName: string;
+    Packages: { PackageCode: string; PackageName: string; Description: string | null; MaxUsers: number | null; MaxBranches: number | null }[];
+    Modules: { ModuleCode: string; ModuleName: string; IsCore: boolean; HasBasic: boolean; NeverOff: boolean; Levels: Record<string, string> }[];
 }
 
 // (2026-11-27) On / Read-only (used, then given up : seen, not
 // saved) / Off (never bought)
-export type ModuleState = 'On' | 'ReadOnly' | 'Off';
+// (2026-11-28) Basic : only the module's basic pages (VAT, HR, EMI);
+// On is shown as "Full" for those
+export type ModuleState = 'On' | 'Basic' | 'ReadOnly' | 'Off';
 
 // what is still open in a module (the client database's
 // vw_ModuleOpenItems), sent back when a used module goes
@@ -413,4 +430,8 @@ export interface TenantModulesSave
     // goes Read-only / Off while something is still open in it
     ReadOnlyModules?: string[];
     Reason?: string | null;
+
+    // (2026-11-28) the modules set Basic, and the branches allowed
+    BasicModules?: string[];
+    MaxBranches?: number | null;
 }

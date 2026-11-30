@@ -636,8 +636,8 @@
                                             {
                                                 <app-textbox
                                                     class="ccc-input ccc-input-money"
-                                                    placeholder="0.00"
-                                                    inputMode="decimal"
+                                                    placeholder="0"
+                                                    [taka]="true"
                                                     [value]="line.fee"
                                                     (valueChange)="onLine(line, 'fee', $event)"
                                                     [disabled]="busy">

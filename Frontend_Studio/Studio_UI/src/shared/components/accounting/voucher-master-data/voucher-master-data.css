@@ -94,7 +94,15 @@
     overflow: visible;
 }
 
-.vmd-entry-col > .vmd-card:last-child
+/* (2026-11-29) Account card on top at its own height; the money
+   card below takes the rest, so both columns end on one line */
+.vmd-entry-col > .vmd-card-account
+{
+    order: -1;
+    flex: 0 0 auto;
+}
+
+.vmd-entry-col > .vmd-card-money
 {
     flex: 1 1 auto;
 }
@@ -636,4 +644,39 @@
 {
     color: #dc2626;
     font-weight: 600;
+}
+
+
+/* Current balance of the picked ledger (beside Ledger Type) */
+.vmd-curbal
+{
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 6px;
+    min-width: 0;
+    padding-bottom: 2px;
+}
+
+.vmd-curbal-label
+{
+    color: #475569;
+    font-size: 12.5px;
+    font-weight: 600;
+}
+
+.vmd-curbal-value
+{
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+    height: 38px;
+    padding: 0 14px;
+    border: 1px solid #dbe3ef;
+    border-radius: 8px;
+    background: #f8fafc;
+    color: #1e293b;
+    font-size: 15px;
+    font-weight: 700;
+    white-space: nowrap;
 }

@@ -766,12 +766,13 @@ public class PaymentVoucherRepository : IPaymentVoucherRepository
             : text.Substring(0, maxLength);
     }
 
+    // Typed amounts : whole taka, no paisa (owner 2026-11-28)
     private static bool IsMoney
     (
         decimal value
     )
     {
-        return decimal.Round(value, 2) == value;
+        return decimal.Truncate(value) == value;
     }
 
 
@@ -1083,7 +1084,7 @@ public class PaymentVoucherRepository : IPaymentVoucherRepository
             if (!(party.Amount > 0) || !IsMoney(party.Amount))
             {
                 throw new InvalidOperationException(
-                    $"Debit {lineNo} : amount must be more than 0 with at most 2 decimals.");
+                    $"Debit {lineNo} : amount must be more than 0 in whole taka (no paisa).");
             }
 
             input.Lines.Add(
@@ -1173,7 +1174,7 @@ public class PaymentVoucherRepository : IPaymentVoucherRepository
             if (!(pay.Amount > 0) || !IsMoney(pay.Amount))
             {
                 throw new InvalidOperationException(
-                    $"Credit {creditNo} : amount must be more than 0 with at most 2 decimals.");
+                    $"Credit {creditNo} : amount must be more than 0 in whole taka (no paisa).");
             }
 
             PaymentVoucherPayments row =
@@ -1372,12 +1373,12 @@ public class PaymentVoucherRepository : IPaymentVoucherRepository
         }
 
         // Charge amount and % must agree (the page keeps them in
-        // step; % is rounded to 2 decimals, so allow that much)
+        // step; the amount is whole taka, so allow half a taka)
         decimal expected =
             row.Amount * percent / 100m;
 
         decimal tolerance =
-            0.01m + row.Amount * 0.00005m;
+            0.5m + row.Amount * 0.00005m;
 
         if (Math.Abs(amount - expected) > tolerance)
         {
@@ -2420,35 +2421,19 @@ public class PaymentVoucherRepository : IPaymentVoucherRepository
         }
 
         //=======================================================
-        // Debits : charge expense (company bears)
+        // Credits : money accounts (the amount paid; the charge is
+        // its own pair below)
         //=======================================================
 
-        foreach (IGrouping<string, PaymentVoucherPayments> group in paid
-                     .Where(x => x.ChargeBorneBy == "Company" && x.ChargeAmount > 0)
-                     .GroupBy(x => x.Mode))
-        {
-            string ledger =
-                group.Key switch
-                {
-                    "MFS" => MfsChargeLedger,
-                    _ => throw new InvalidOperationException(
-                        $"No charge expense ledger for {group.Key}.")
-                };
+        // Journal groups in the owner's format (2026-11-29) :
+        //   group 1   : the pay-to rows : the money paid
+        //   group 2.. : each charge the company bears, its own pair :
+        //               Dr the charge expense / Cr the money account
+        // Totals of every ledger are the same as before.
+        List<VoucherPostingLine> chargePairs =
+            new();
 
-            result.Add(
-                new VoucherPostingLine
-                {
-                    GroupNo = 1,
-                    LedgerCode = ledger,
-                    Debit = group.Sum(x => x.ChargeAmount),
-                    Credit = 0,
-                    Narration = $"{group.Key} charges on payment to {entity.PartyName}"
-                });
-        }
-
-        //=======================================================
-        // Credits : money accounts
-        //=======================================================
+        int chargeGroup = 1;
 
         foreach (PaymentVoucherPayments payment in paid)
         {
@@ -2468,14 +2453,52 @@ public class PaymentVoucherRepository : IPaymentVoucherRepository
                     GroupNo = 1,
                     LedgerCode = payment.LedgerCode,
                     Debit = 0,
-                    Credit = payment.Amount + companyCharge,
+                    Credit = payment.Amount,
                     Narration = string.IsNullOrWhiteSpace(payment.ShortNotes)
                         ? $"{payment.Mode} paid to {entity.PartyName}{reference}"
                         : payment.ShortNotes
                 });
+
+            if (companyCharge > 0)
+            {
+                chargeGroup++;
+
+                string ledger =
+                    payment.Mode switch
+                    {
+                        "MFS" => MfsChargeLedger,
+                        _ => throw new InvalidOperationException(
+                            $"No charge expense ledger for {payment.Mode}.")
+                    };
+
+                chargePairs.Add(
+                    new VoucherPostingLine
+                    {
+                        GroupNo = chargeGroup,
+                        LedgerCode = ledger,
+                        Debit = companyCharge,
+                        Credit = 0,
+                        Narration = $"{payment.Mode} charges on payment to {entity.PartyName}"
+                    });
+
+                chargePairs.Add(
+                    new VoucherPostingLine
+                    {
+                        GroupNo = chargeGroup,
+                        LedgerCode = payment.LedgerCode,
+                        Debit = 0,
+                        Credit = companyCharge,
+                        Narration = $"{payment.Mode} charges on payment to {entity.PartyName}{reference}"
+                    });
+            }
         }
 
-        return result;
+        result.AddRange(chargePairs);
+
+        // Whatever is still many : many in the payment group
+        // (several pay-to rows against several modes) is split by
+        // the shaper
+        return AppCore.Infrastructure.Platform.Accounting.JournalGroupShaper.Shape(result);
     }
 
 

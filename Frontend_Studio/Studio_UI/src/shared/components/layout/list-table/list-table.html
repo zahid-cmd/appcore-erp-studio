@@ -161,6 +161,7 @@
                         [style.width]="colWidth(ci, column)"
                         [class.lt-serial]="column.type==='serial'"
                         [class.status-cell]="column.type==='status'"
+                        [class.lt-tone-danger]="isDanger(row, column)"
                         [attr.title]="getCellTitle(row, column)"
                         [class.left]="(column.cellAlign || column.align)==='left'"
                         [class.center]="(column.cellAlign || column.align)==='center'"
@@ -707,7 +708,7 @@
                                 *ngIf="!column.dotIcon && (getSubValue(row, column) || getSubFigure(row, column))"
                                 class="list-table-stack">
                                 <span class="list-table-stack-main">{{ getCellValue(row, column) }}</span>
-                                <small class="list-table-stack-sub">{{ getSubValue(row, column) }}<ng-container *ngIf="getSubFigure(row, column)"><span *ngIf="getSubValue(row, column)" class="list-table-stack-bar">||</span><span class="list-table-stack-figure"><small>{{ getSubFigureLead(row, column) }}</small><b>{{ getSubFigureTail(row, column) }}</b></span></ng-container></small>
+                                <small class="list-table-stack-sub">{{ getSubValue(row, column) }}<ng-container *ngIf="getSubFigure(row, column)"><span *ngIf="getSubValue(row, column)" class="list-table-stack-bar">||</span><span class="list-table-stack-figure"><small>{{ getSubFigureLead(row, column) }}</small><b>{{ getSubFigureTail(row, column) }}</b></span></ng-container><span *ngIf="getTag(row, column)" class="list-table-tag" [attr.data-tone]="getTagTone(row, column)">{{ getTag(row, column) }}</span></small>
                             </span>
 
                             <ng-container *ngIf="!column.dotIcon && !getSubValue(row, column) && !getSubFigure(row, column)">

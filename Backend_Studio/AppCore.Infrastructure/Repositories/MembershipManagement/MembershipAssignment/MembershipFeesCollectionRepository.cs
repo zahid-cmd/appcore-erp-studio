@@ -16,8 +16,6 @@ using AppCore.Infrastructure.Persistence;
 using MembershipEntity =
     AppCore.Domain.Entities.MembershipManagement.MembershipAssignment.MembershipStatus;
 
-using WindowEntity =
-    AppCore.Domain.Entities.MembershipManagement.MembershipAssignment.MembershipServiceWindows;
 
 using MembershipCardEntity =
     AppCore.Domain.Entities.MembershipManagement.MembershipSetup.MembershipCards;
@@ -250,13 +248,12 @@ public class MembershipFeesCollectionRepository
             return used;
         }
 
+        // Claimed on a job card (cancelled job cards left out)
         var services =
-            await _context.Set<WindowEntity>()
-                .AsNoTracking()
-                .Where(x => membershipIds.Contains(x.MembershipId) && x.UsedDate != null)
-                .GroupBy(x => x.MembershipId)
-                .Select(g => new { Id = g.Key, Count = g.Count() })
-                .ToListAsync();
+            (await MembershipFreeServices.UsesAsync(_context, membershipIds))
+                .Select(g => new { Id = g.Key, Count = g.Value.Count })
+                .Where(x => x.Count > 0)
+                .ToList();
 
         foreach (var s in services)
         {

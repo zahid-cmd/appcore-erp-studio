@@ -43,6 +43,7 @@ import { SearchBoxComponent } from '../../../../../shared/components/utilities/s
 import { CommandCenterComponent } from '../../../../../shared/components/utilities/command-center/command-center';
 import { ListTableActions, ListTableColumn, ListTableComponent, ListTableRowAction, ListTableRowActionEvent } from '../../../../../shared/components/layout/list-table/list-table';
 import { PaginationComponent } from '../../../../../shared/components/controls/pagination/pagination';
+import { SummaryLineComponent } from '../../../../../shared/components/layout/summary-line/summary-line';
 import { ToastComponent } from '../../../../../shared/components/utilities/toast/toast';
 import { ToastService } from '../../../../../shared/components/utilities/toast/toast.service';
 import { ConfirmDialogComponent } from '../../../../../shared/components/utilities/confirm-dialog/confirm-dialog';
@@ -164,6 +165,7 @@ const money2 =
         CommandCenterComponent,
         ListTableComponent,
         PaginationComponent,
+        SummaryLineComponent,
         PaymentDeskComponent,
         ToastComponent,
         ConfirmDialogComponent,
@@ -325,7 +327,7 @@ implements OnInit
     ];
 
     summaryItems:
-        { label: string; value: string }[] = [];
+        { label: string; value: string; tone?: 'ok' | 'bad' | 'warn' | ''; share?: boolean }[] = [];
 
     readonly actions:
         ListTableActions =
@@ -774,8 +776,8 @@ implements OnInit
         this.summaryItems =
         [
             { label:'Payments', value:live.length.toLocaleString('en-US') },
-            { label:'Cancelled', value:(matched.length - live.length).toLocaleString('en-US') },
-            { label:'Paid', value:`Tk ${regPayMoney(live.reduce((sum, x) => sum + x.TotalAmount, 0))}` }
+            { label:'Cancelled', value:(matched.length - live.length).toLocaleString('en-US'), tone:'warn', share:false },
+            { label:'Paid', value:`Tk ${regPayMoney(live.reduce((sum, x) => sum + x.TotalAmount, 0))}`, tone:'ok', share:false }
         ];
 
         this.cdr.detectChanges();

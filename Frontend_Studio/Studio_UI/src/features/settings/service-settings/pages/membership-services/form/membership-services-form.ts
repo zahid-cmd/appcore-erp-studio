@@ -92,9 +92,16 @@ from '../../../../../../shared/components/layout/page-canvas/page-canvas';
 
 import
 {
-    WorkspaceArtComponent
+    SearchDropdownComponent
 }
-from '../../../../../../shared/components/layout/workspace-art/workspace-art';
+from '../../../../../../shared/components/controls/search-dropdown/search-dropdown';
+
+import
+{
+    MembershipCardFaceComponent,
+    membershipCardPicture
+}
+from '../../../../../../shared/components/membership/membership-card-face/membership-card-face';
 
 import
 {
@@ -195,7 +202,10 @@ from '../../../../../../shared/components/utilities/progress-dialog/progress-dia
 import
 {
     MembershipService,
-    UpdateMembershipService
+    UpdateMembershipService,
+    CreateMembershipService,
+    MembershipServicesDefaults,
+    MembershipServiceCardOption
 }
 from '../../../models/membership-services.model';
 
@@ -228,7 +238,8 @@ from '../../../services/membership-services.service';
         PageToolbarComponent,
         CommandCenterComponent,
         PageCanvasComponent,
-        WorkspaceArtComponent,
+        MembershipCardFaceComponent,
+        SearchDropdownComponent,
         StepTabsComponent,
         StepNavComponent,
         ToggleSwitchComponent,
@@ -258,10 +269,11 @@ from '../../../services/membership-services.service';
 })
 
 //===============================================================
-// Membership Services Form (configure-only)
+// Membership Services Form
 //
-// The row is created by Membership Cards. Only the Service Value,
-// Status and Remarks can be changed; everything else is read only.
+// Add (2026-11-30) : pick a card without a service, set its Service
+// Value (whole taka); the server builds the code, names and the two
+// ledgers. Edit : Service Value, Status and Remarks only.
 //===============================================================
 
 export class MembershipServicesForm
@@ -337,8 +349,26 @@ implements OnInit, OnDestroy
     //===========================================================
 
     mode:
-        'edit' | 'view' =
+        'add' | 'edit' | 'view' =
         'edit';
+
+
+    //===========================================================
+    // Add : the cards without a service (2026-11-30)
+    //===========================================================
+
+    defaults:
+        MembershipServicesDefaults | null =
+        null;
+
+    cardItems:
+        any[] =
+        [];
+
+    // Why a service cannot be added yet ('' = fine)
+    setupMessage:
+        string =
+        '';
 
     entityId:
         string =
@@ -561,10 +591,25 @@ implements OnInit, OnDestroy
     private initializeMode():
         void
     {
+        const url =
+            this.router.url.toLowerCase();
+
         this.mode =
-            this.router.url.toLowerCase().includes('/view/')
+            url.includes('/view/')
                 ? 'view'
-                : 'edit';
+                : url.includes('/add')
+                    ? 'add'
+                    : 'edit';
+
+        if
+        (
+            this.isAddMode
+        )
+        {
+            this.loadDefaults();
+
+            return;
+        }
 
         const id =
             this.resolveEntityId();
@@ -581,11 +626,6 @@ implements OnInit, OnDestroy
 
             return;
         }
-
-        this.toast.info(
-            'Membership Services',
-            'Membership services are created by Membership Cards.'
-        );
 
         this.onBackToList();
     }
@@ -635,7 +675,7 @@ implements OnInit, OnDestroy
     {
         this.serviceValueText =
             this.entity.ServiceValue > 0
-                ? Number(this.entity.ServiceValue).toFixed(2)
+                ? String(Math.round(Number(this.entity.ServiceValue)))
                 : '';
     }
 
@@ -647,20 +687,22 @@ implements OnInit, OnDestroy
     ):
         void
     {
+        // whole taka : digits only (2026-11-30)
         this.serviceValueText =
             String(value ?? '');
 
-        const text =
-            this.serviceValueText
-                .replace(/,/g, '')
-                .trim();
+        this.cdr.detectChanges();
+
+        this.serviceValueText =
+            String(value ?? '')
+                .split('.')[0]
+                .replace(/[^0-9]/g, '')
+                .slice(0, 8);
 
         this.entity.ServiceValue =
-            !text
-                ? 0
-                : /^\d+(\.\d{0,2})?$/.test(text)
-                    ? Number(text)
-                    : -1;
+            this.serviceValueText
+                ? Number(this.serviceValueText)
+                : 0;
 
         this.onValueChange();
     }
@@ -819,13 +861,55 @@ implements OnInit, OnDestroy
 
         if
         (
-            !(this.entity.ServiceValue > 0)
+            this.isAddMode
+            &&
+            this.setupMessage
+        )
+        {
+            this.toast.error(
+                'Membership Services',
+                this.setupMessage
+            );
+
+            return;
+        }
+
+        if
+        (
+            this.isAddMode
+            &&
+            !(Number(this.entity.MembershipCardId) > 0)
         )
         {
             this.toast.error(
                 'Validation',
-                'Service Value must be an amount more than 0 (e.g. 300 or 300.50).'
+                'Membership Card is required.'
             );
+
+            return;
+        }
+
+        if
+        (
+            !(this.entity.ServiceValue > 0)
+            ||
+            this.entity.ServiceValue !== Math.floor(this.entity.ServiceValue)
+        )
+        {
+            this.toast.error(
+                'Validation',
+                'Service Value must be whole taka, more than 0 (e.g. 500).'
+            );
+
+            return;
+        }
+
+        if
+        (
+            this.isAddMode
+        )
+        {
+            this.saveCreate();
 
             return;
         }
@@ -1211,6 +1295,27 @@ model
             return;
         }
 
+        if
+        (
+            this.isAddMode
+        )
+        {
+            this.entity =
+                this.createEmptyEntity();
+
+            this.serviceValueText =
+                '';
+
+            this.cardDisplay =
+                '';
+
+            this.applyDefaults();
+
+            this.setInitialFormState();
+
+            return;
+        }
+
         this.loadEntity();
     }
 
@@ -1277,7 +1382,9 @@ model
     get saveButtonText():
         string
     {
-        return 'Update';
+        return this.isAddMode
+            ? 'Save'
+            : 'Update';
     }
 
 
@@ -1296,6 +1403,312 @@ model
         boolean
     {
         return this.mode === 'edit';
+    }
+
+
+    get isAddMode():
+        boolean
+    {
+        return this.mode === 'add';
+    }
+
+
+    //===========================================================
+    // Add (2026-11-30)
+    //===========================================================
+
+    private loadDefaults():
+        void
+    {
+        this.membershipServicesService
+            .getDefaults()
+            .subscribe
+            ({
+                next:
+                    (response: MembershipServicesDefaults): void =>
+                    {
+                        this.defaults =
+                            response;
+
+                        this.setupMessage =
+                            response.SetupMessage
+                            ||
+                            (
+                                response.AvailableCards.length === 0
+                                    ? 'Every membership card already has its service.'
+                                    : ''
+                            );
+
+                        this.cardItems =
+                            response.AvailableCards.map(
+                                card =>
+                                ({
+                                    label:
+                                        `${card.CardCode} - ${card.CardName}${card.IsActive ? '' : ' (inactive)'}`,
+
+                                    value:
+                                        Number(card.MembershipCardId),
+
+                                    picture:
+                                        membershipCardPicture(card.CardDesign)
+                                })
+                            );
+
+                        if
+                        (
+                            this.setupMessage
+                        )
+                        {
+                            this.toast.info(
+                                'Membership Services',
+                                this.setupMessage
+                            );
+                        }
+
+                        this.applyDefaults();
+
+                        this.setInitialFormState();
+                    },
+
+                error:
+                    (error: unknown): void =>
+                    {
+                        console.error(
+                            'Load Membership Services Defaults Error',
+                            error
+                        );
+
+                        this.toast.error(
+                            'Error',
+                            this.extractErrorMessage(
+                                error,
+                                'Failed to load the membership cards.'
+                            )
+                        );
+                    }
+            });
+    }
+
+
+    // The previews of a new service (the server builds the real ones)
+    private applyDefaults():
+        void
+    {
+        const d =
+            this.defaults;
+
+        if
+        (
+            !d
+        )
+        {
+            return;
+        }
+
+        this.entity.ServiceCode =
+            d.NextServiceCode;
+
+        this.entity.ServiceSubCategoryId =
+            d.NextSubCategoryId;
+
+        this.subCategoryDisplay =
+            [
+                d.NextSubCategoryCode,
+                d.NextSubCategoryName
+            ]
+            .filter(
+                value =>
+                    !!value
+            )
+            .join(' - ');
+
+        this.incomeSubGroupDisplay =
+            d.IncomeSubGroupCode;
+
+        this.expenseSubGroupDisplay =
+            d.ExpenseSubGroupCode;
+
+        this.refreshNames();
+    }
+
+
+    private get selectedCard():
+        MembershipServiceCardOption | null
+    {
+        return (this.defaults?.AvailableCards ?? [])
+            .find(
+                card =>
+                    Number(card.MembershipCardId) === Number(this.entity.MembershipCardId)
+            )
+            ??
+            null;
+    }
+
+
+    onCardChange
+    (
+        value:
+            any
+    ):
+        void
+    {
+        const raw =
+            value && typeof value === 'object'
+                ? value.value
+                : value;
+
+        this.entity.MembershipCardId =
+            Number(raw ?? 0) || null;
+
+        const card =
+            this.selectedCard;
+
+        this.entity.MembershipType =
+            card?.CardName ?? '';
+
+        this.entity.CardCode =
+            card?.CardCode ?? '';
+
+        this.entity.CardRank =
+            card?.CardRank ?? 0;
+
+        this.entity.CardDesign =
+            card?.CardDesign ?? '';
+
+        // an inactive card gets an inactive service
+        this.entity.IsActive =
+            card ? card.IsActive : true;
+
+        this.cardDisplay =
+            card
+                ? `${card.CardCode} - ${card.CardName}`
+                : '';
+
+        this.refreshNames();
+
+        this.onValueChange();
+    }
+
+
+    // "<Sub Category> - <Card>", "<Sub Group> - <Card>"
+    private refreshNames():
+        void
+    {
+        const d =
+            this.defaults;
+
+        const cardName =
+            this.entity.MembershipType;
+
+        const join =
+            (first: string | undefined): string =>
+                cardName && first
+                    ? `${first} - ${cardName}`
+                    : '';
+
+        this.entity.ServiceName =
+            d?.NextSubCategoryName ?? '';
+
+        this.entity.DisplayName =
+            join(d?.NextSubCategoryName);
+
+        this.entity.IncomeLedgerName =
+            join(d?.IncomeSubGroupName);
+
+        this.entity.ExpenseLedgerName =
+            join(d?.ExpenseSubGroupName);
+    }
+
+
+    private saveCreate():
+        void
+    {
+        const model:
+            CreateMembershipService =
+        {
+            MembershipCardId:
+                Number(this.entity.MembershipCardId),
+
+            ServiceValue:
+                this.entity.ServiceValue,
+
+            Remarks:
+                this.entity.Remarks?.trim()
+                ??
+                '',
+
+            IsActive:
+                this.entity.IsActive
+        };
+
+        this.isSaving =
+            true;
+
+        this.startProgress(
+            'Saving Membership Service',
+            'Creating the service and its two ledgers...'
+        );
+
+        this.withMinimumDuration(
+            this.membershipServicesService.create(
+                model
+            ),
+            this.minimumSaveDurationMs
+        )
+        .subscribe
+        ({
+            next:
+                (): void =>
+                {
+                    this.completeProgress(
+                        'Membership Service saved successfully.',
+                        (): void =>
+                        {
+                            this.isSaving =
+                                false;
+
+                            this.hasChanges =
+                                false;
+
+                            this.toast.success(
+                                'Success',
+                                'Membership Service saved successfully.'
+                            );
+
+                            this.cdr.detectChanges();
+
+                            this.onBackToList();
+                        }
+                    );
+                },
+
+            error:
+                (error: unknown): void =>
+                {
+                    console.error(
+                        'Create Membership Service Error',
+                        error
+                    );
+
+                    this.failProgress(
+                        (): void =>
+                        {
+                            this.isSaving =
+                                false;
+
+                            this.toast.error(
+                                'Validation',
+                                this.extractErrorMessage(
+                                    error,
+                                    'Failed to save Membership Service.'
+                                )
+                            );
+
+                            this.cdr.detectChanges();
+                        }
+                    );
+                }
+        });
     }
 
 

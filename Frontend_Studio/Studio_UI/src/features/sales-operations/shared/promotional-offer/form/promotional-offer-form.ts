@@ -642,6 +642,30 @@ export class PromotionalOfferForm
         return this.saved?.OfferNo || '';
     }
 
+    // The name of the offer's own ledger, as the API makes it on
+    // save : "<Offer No> - <Offer Name>" (+ " (<Brand>)" when the
+    // distributor pays). Owner 2026-11-28 : shown while typing.
+    get ledgerNameDisplay(): string
+    {
+        const name =
+            (this.offerName ?? '').replace(/\s+/g, ' ').trim();
+
+        if (!name)
+        {
+            return this.saved?.LedgerName ?? '';
+        }
+
+        const no =
+            this.saved?.OfferNo || this.defaults?.NextOfferNo || '';
+
+        const brand =
+            this.fundedBy === 'Distributor' && this.brandId
+                ? this.brandItems.find(x => x.value === this.brandId)?.label ?? ''
+                : '';
+
+        return `${no ? no + ' - ' : ''}${name}${brand ? ` (${brand})` : ''}`;
+    }
+
     get offerNoPlaceholder(): string
     {
         return this.defaults?.NextOfferNo

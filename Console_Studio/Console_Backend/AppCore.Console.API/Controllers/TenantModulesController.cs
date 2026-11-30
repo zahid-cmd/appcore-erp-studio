@@ -21,6 +21,17 @@
 //   characters) goes through; the reason and the items are kept
 //   in the Audit Log. A client database that cannot be read is
 //   treated the same way (the reason is asked).
+//
+// Basic (owner 2026-11-28, packages; 17_Packages_Basic_Modules.sql) :
+//   a module with a Basic part (VAT, HR, EMI : ProductModules.
+//   HasBasic) can be Full (On), Basic, Read-only or Off. Basic : only
+//   its basic pages (Tenants.BasicModules). Read-only : its basic
+//   pages still work, the rest is view and print only. VAT and HR
+//   are never Off (NeverOff). Going down from Full (to Basic,
+//   Read-only or Off) is checked like Read-only / Off above.
+//   A package gives each module Full or Basic and its users and
+//   branches; a module set above the package is an add-on (the
+//   Console page marks it).
 //===============================================================
 
 using Microsoft.AspNetCore.Authorization;
@@ -46,7 +57,13 @@ public record TenantModulesSave(
     // EnabledModules), and why a used module is set Read-only / Off
     // while something is still open in it
     List<string>? ReadOnlyModules = null,
-    string? Reason = null);
+    string? Reason = null,
+
+    // (2026-11-28) the modules to set BASIC (only modules with a
+    // basic part; not in EnabledModules / ReadOnlyModules), and the
+    // branches allowed (null = no limit)
+    List<string>? BasicModules = null,
+    int? MaxBranches = null);
 
 
 // one line of the client database's vw_ModuleOpenItems
@@ -105,16 +122,28 @@ public class TenantModulesController : ControllerBase
 
         HashSet<string> readOnly = Split(t.ReadOnlyModules);
 
+        HashSet<string> basic = Split(t.BasicModules);
+
         return Ok(new
         {
             t.PackageCode,
             t.MaxUsers,
+            t.MaxBranches,
             Packages = packages.Select(p => new
             {
                 p.PackageCode,
                 p.PackageName,
                 p.Description,
+                p.MaxUsers,
+                p.MaxBranches,
                 Modules = links.Where(l => l.ProductPackageId == p.ProductPackageId)
+                    .Select(l => modules.FirstOrDefault(m => m.ProductModuleId == l.ProductModuleId)?.ModuleCode)
+                    .Where(c => c != null)
+                    .ToList(),
+
+                // (2026-11-28) the modules the package gives Basic only
+                Basic = links.Where(l => l.ProductPackageId == p.ProductPackageId
+                                         && string.Equals(l.Level, "Basic", StringComparison.OrdinalIgnoreCase))
                     .Select(l => modules.FirstOrDefault(m => m.ProductModuleId == l.ProductModuleId)?.ModuleCode)
                     .Where(c => c != null)
                     .ToList()
@@ -124,13 +153,19 @@ public class TenantModulesController : ControllerBase
                 m.ModuleCode,
                 m.ModuleName,
                 m.IsCore,
+                m.HasBasic,
+                m.NeverOff,
                 Enabled = m.IsCore || (!off.Contains(m.ModuleCode.ToLowerInvariant()) && !readOnly.Contains(m.ModuleCode.ToLowerInvariant())),
 
-                // On / ReadOnly / Off (2026-11-27)
+                // On / Basic / ReadOnly / Off (2026-11-27; Basic
+                // 2026-11-28). VAT / HR off (never allowed now) reads
+                // as Basic.
                 State =
                     m.IsCore ? "On"
-                    : off.Contains(m.ModuleCode.ToLowerInvariant()) ? "Off"
                     : readOnly.Contains(m.ModuleCode.ToLowerInvariant()) ? "ReadOnly"
+                    : m.HasBasic && (basic.Contains(m.ModuleCode.ToLowerInvariant())
+                                     || (m.NeverOff && off.Contains(m.ModuleCode.ToLowerInvariant()))) ? "Basic"
+                    : off.Contains(m.ModuleCode.ToLowerInvariant()) ? "Off"
                     : "On"
             })
         });
@@ -160,6 +195,11 @@ public class TenantModulesController : ControllerBase
         if (request.MaxUsers is < 1 or > 100000)
         {
             return BadRequest(new { message = "Users allowed : 1 or more, or leave it empty for no limit." });
+        }
+
+        if (request.MaxBranches is < 1 or > 100000)
+        {
+            return BadRequest(new { message = "Branches allowed : 1 or more, or leave it empty for no limit." });
         }
 
         // no list at all is a broken request, not "everything off"
@@ -197,15 +237,39 @@ public class TenantModulesController : ControllerBase
             .Select(m => m.ModuleCode.ToLowerInvariant())
             .ToList();
 
-        List<string> off = modules
-            .Where(m => !m.IsCore && !on.Contains(m.ModuleCode.ToLowerInvariant()) && !readOnly.Contains(m.ModuleCode.ToLowerInvariant()))
+        // (2026-11-28) basic : only a module with a basic part, not
+        // on, not read-only
+        HashSet<string> wantBasic = (request.BasicModules ?? new())
+            .Select(x => x.Trim().ToLowerInvariant())
+            .Where(x => !on.Contains(x) && !wantReadOnly.Contains(x))
+            .ToHashSet();
+
+        List<string> basic = modules
+            .Where(m => !m.IsCore && m.HasBasic && wantBasic.Contains(m.ModuleCode.ToLowerInvariant()))
             .OrderBy(m => m.DisplayOrder)
             .Select(m => m.ModuleCode.ToLowerInvariant())
             .ToList();
 
+        List<string> off = modules
+            .Where(m => !m.IsCore && !on.Contains(m.ModuleCode.ToLowerInvariant()) && !readOnly.Contains(m.ModuleCode.ToLowerInvariant())
+                        && !basic.Contains(m.ModuleCode.ToLowerInvariant()))
+            .OrderBy(m => m.DisplayOrder)
+            .Select(m => m.ModuleCode.ToLowerInvariant())
+            .ToList();
+
+        // VAT and HR are never off : the rest of the ERP needs their
+        // basic pages (2026-11-28)
+        ProductModule? neverOff = modules.FirstOrDefault(m => m.NeverOff && off.Contains(m.ModuleCode.ToLowerInvariant()));
+
+        if (neverOff is not null)
+        {
+            return BadRequest(new { message = $"{neverOff.ModuleName} can not be Off : the rest of the ERP needs its basic pages. Choose Full, Basic or Read-only." });
+        }
+
         // every optional module off : only when confirmed (B4)
         if (off.Count > 0
             && readOnly.Count == 0
+            && basic.Count == 0
             && off.Count == modules.Count(m => !m.IsCore)
             && request.ConfirmAllOff != true)
         {
@@ -235,12 +299,15 @@ public class TenantModulesController : ControllerBase
 
         HashSet<string> wasOff = Split(t.DisabledModules);
         HashSet<string> wasReadOnly = Split(t.ReadOnlyModules);
+        HashSet<string> wasBasic = Split(t.BasicModules);
 
+        // was Full (on) and goes Basic, Read-only or Off (2026-11-28 :
+        // Basic too)
         List<string> leaving = modules
             .Where(m => !m.IsCore)
             .Select(m => m.ModuleCode.ToLowerInvariant())
-            .Where(code => !wasOff.Contains(code) && !wasReadOnly.Contains(code)
-                           && (off.Contains(code) || readOnly.Contains(code)))
+            .Where(code => !wasOff.Contains(code) && !wasReadOnly.Contains(code) && !wasBasic.Contains(code)
+                           && (off.Contains(code) || readOnly.Contains(code) || basic.Contains(code)))
             .ToList();
 
         string reason = (request.Reason ?? string.Empty).Trim();
@@ -259,8 +326,8 @@ public class TenantModulesController : ControllerBase
                 return BadRequest(new
                 {
                     message = problem is not null
-                        ? $"The client database could not be checked ({problem}). Write why the module(s) may still go Read-only / Off (at least 10 characters), then Save again."
-                        : "Something is still open in the module(s) you are switching to Read-only / Off. Settle it in the ERP first, or write why it may go now (at least 10 characters) and Save again.",
+                        ? $"The client database could not be checked ({problem}). Write why the module(s) may still go Basic / Read-only / Off (at least 10 characters), then Save again."
+                        : "Something is still open in the module(s) you are taking down from Full. Settle it in the ERP first, or write why it may go now (at least 10 characters) and Save again.",
                     NeedsReason = true,
                     OpenItems = open,
                     CheckProblem = problem
@@ -270,13 +337,15 @@ public class TenantModulesController : ControllerBase
 
         t.PackageCode = package;
         t.MaxUsers = request.MaxUsers;
+        t.MaxBranches = request.MaxBranches;
         t.DisabledModules = string.Join(",", off);
         t.ReadOnlyModules = string.Join(",", readOnly);
+        t.BasicModules = string.Join(",", basic);
         t.ModifiedDate = DateTime.UtcNow;
         t.ModifiedBy = User.StaffId();
 
         _audit.Add("Tenant.Modules", "Tenant", t.TenantCode, t.TenantId,
-            $"package {package ?? "-"}; users {request.MaxUsers?.ToString() ?? "no limit"}; off : {(off.Count == 0 ? "none" : string.Join(", ", off))}; read-only : {(readOnly.Count == 0 ? "none" : string.Join(", ", readOnly))}"
+            $"package {package ?? "-"}; users {request.MaxUsers?.ToString() ?? "no limit"}; branches {request.MaxBranches?.ToString() ?? "no limit"}; off : {(off.Count == 0 ? "none" : string.Join(", ", off))}; basic : {(basic.Count == 0 ? "none" : string.Join(", ", basic))}; read-only : {(readOnly.Count == 0 ? "none" : string.Join(", ", readOnly))}"
             + (leaving.Count > 0 ? $"; switched from On : {string.Join(", ", leaving)}" : string.Empty)
             + (open.Count > 0 ? $"; still open : {string.Join("; ", open.Select(x => $"{x.Item} {x.Count} / Tk {x.Amount:#,0.00}"))}" : string.Empty)
             + (reason.Length > 0 ? $"; reason : {reason}" : string.Empty));
@@ -285,9 +354,9 @@ public class TenantModulesController : ControllerBase
 
         return Ok(new
         {
-            Message = off.Count == 0 && readOnly.Count == 0
+            Message = off.Count == 0 && readOnly.Count == 0 && basic.Count == 0
                 ? "Saved : every module is on. The ERP shows it within a minute."
-                : $"Saved : {off.Count} module(s) off, {readOnly.Count} read-only. The ERP shows it within a minute."
+                : $"Saved : {basic.Count} basic, {readOnly.Count} read-only, {off.Count} off. The ERP shows it within a minute."
         });
     }
 

@@ -7,3 +7,10 @@
 {
     flex: 1 1 auto;
 }
+
+/* The card face in place of the drawing (2026-11-30) */
+.ws-hero > .msv-face
+{
+    align-self: center;
+    margin: 4px 0 6px;
+}

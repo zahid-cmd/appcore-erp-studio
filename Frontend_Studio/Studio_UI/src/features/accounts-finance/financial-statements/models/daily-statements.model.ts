@@ -22,7 +22,7 @@ from './final-accounts.model';
 //===============================================================
 
 export type DcLine =
-    'mb' | 'sp' | 'ac' | 'service' | 'customer' | 'other';
+    'mb' | 'sp' | 'ac' | 'service' | 'rx' | 'customer' | 'other';
 
 export interface DcRow
 {
@@ -73,6 +73,7 @@ export const DC_LINES:
     { value:'sp', label:'Spare Parts & Lubricants' },
     { value:'ac', label:'Accessories' },
     { value:'service', label:'Service' },
+    { value:'rx', label:'Resale & Exchange' },
     { value:'customer', label:'Customer receipts (no invoice)' },
     { value:'other', label:'Other money in' }
 ];
@@ -391,8 +392,23 @@ export function buildDcTotals
 // Invoice-wise Daily Profit & Loss : API shapes
 //===============================================================
 
+// 'all' : the All tab only (owner 2026-11-30) - every line on one
+// sheet, so its gross profit is the one of the Profit & Loss; a
+// row's own Line is never 'all'
 export type IpLine =
-    'mb' | 'sp' | 'ac';
+    'all' | 'mb' | 'sp' | 'ac' | 'rx';
+
+function inLine
+(
+    row:
+        { Line:IpLine },
+    line:
+        IpLine
+):
+    boolean
+{
+    return line === 'all' || row.Line === line;
+}
 
 export interface IpDetail
 {
@@ -405,6 +421,8 @@ export interface IpDetail
     UnitPrice:number;
     Gross:number;
     Discount:number;
+    // The offer amount the distributor pays back (a receivable)
+    OfferClaim:number;
     Net:number;
     UnitCost:number;
     Cost:number;
@@ -428,6 +446,19 @@ export interface IpRow
     NetSales:number;
     Cost:number;
     Profit:number;
+    // The flat row (owner 2026-11-30) : from the document itself
+    Product:string;
+    Price:number;
+    OfferClaim:number;
+    Vat:number;
+    DiscCampaign:number;
+    DiscMembership:number;
+    DiscSpecial:number;
+    DiscLine:number;
+    DiscFraction:number;
+    // Gifts given with the bike, at cost (a part of Discount)
+    Gift:number;
+    OtherNote:string;
     // Other vouchers under the invoice number added to it
     LinkedVouchers:number;
     Lines:IpDetail[];
@@ -450,21 +481,28 @@ export interface InvoiceProfit
     ShowCancelled:boolean;
     Message:string;
     Checks:IpCheck[];
+    // Direct Selling Expenses of the Profit & Loss (all lines)
+    DirectSelling:number;
     Rows:IpRow[];
 }
 
 export const IP_TABS:
     { key:IpLine; label:string; icon:string }[] =
 [
+    { key:'all', label:'All', icon:'fas fa-layer-group' },
     { key:'mb', label:'Motor Bikes', icon:'fas fa-motorcycle' },
     { key:'sp', label:'Spare Parts & Lubricants', icon:'fas fa-gears' },
-    { key:'ac', label:'Accessories', icon:'fas fa-helmet-safety' }
+    { key:'ac', label:'Accessories', icon:'fas fa-helmet-safety' },
+    { key:'rx', label:'Resale & Exchange', icon:'fas fa-handshake' }
 ];
 
 export interface IpTotals
 {
     count:number;
     quantity:number;
+    price:number;
+    claim:number;
+    vat:number;
     sales:number;
     discount:number;
     other:number;
@@ -483,7 +521,7 @@ export interface IpDay
 function emptyTotals():
     IpTotals
 {
-    return { count:0, quantity:0, sales:0, discount:0, other:0, netSales:0, cost:0, profit:0 };
+    return { count:0, quantity:0, price:0, claim:0, vat:0, sales:0, discount:0, other:0, netSales:0, cost:0, profit:0 };
 }
 
 function addRow
@@ -498,6 +536,12 @@ function addRow
     totals.count++;
 
     totals.quantity += row.Quantity;
+
+    totals.price += row.Price;
+
+    totals.claim += row.OfferClaim;
+
+    totals.vat += row.Vat;
 
     totals.sales += row.Sales;
 
@@ -522,6 +566,9 @@ function roundTotals
     return {
         count:totals.count,
         quantity:round2(totals.quantity),
+        price:round2(totals.price),
+        claim:round2(totals.claim),
+        vat:round2(totals.vat),
         sales:round2(totals.sales),
         discount:round2(totals.discount),
         other:round2(totals.other),
@@ -550,7 +597,7 @@ export function ipRowsShown
     return report.Rows.filter
     (
         x =>
-            x.Line === filter.line
+            inLine(x, filter.line)
             && (!filter.salesPerson || x.SalesPerson === filter.salesPerson)
             && matches([x.DocumentNo, x.InvoiceNo, x.Customer, x.SalesPerson, x.Chassis, ...x.Lines.map(l => `${l.ProductCode} ${l.ProductName}`)], filter.search)
     );
@@ -606,6 +653,10 @@ export interface IpCheckResult
     plCost:number;
     salesGap:number;
     costGap:number;
+    // The All tab only : Direct Selling Expenses of the Profit &
+    // Loss against the Discount of the invoices (null : a line tab)
+    plDirect:number | null;
+    directGap:number;
     agrees:boolean;
 }
 
@@ -618,11 +669,11 @@ export function ipCheck
 ):
     IpCheckResult
 {
-    const check =
-        report.Checks.find(x => x.Line === line);
+    const checks =
+        report.Checks.filter(x => inLine(x, line));
 
     const rows =
-        report.Rows.filter(x => x.Line === line);
+        report.Rows.filter(x => inLine(x, line));
 
     const sales =
         round2(rows.reduce((sum, x) => sum + x.Sales, 0));
@@ -631,10 +682,10 @@ export function ipCheck
         round2(rows.reduce((sum, x) => sum + x.Cost, 0));
 
     const plSales =
-        check?.Sales ?? 0;
+        round2(checks.reduce((sum, x) => sum + x.Sales, 0));
 
     const plCost =
-        check?.Cost ?? 0;
+        round2(checks.reduce((sum, x) => sum + x.Cost, 0));
 
     const salesGap =
         round2(plSales - sales);
@@ -642,12 +693,22 @@ export function ipCheck
     const costGap =
         round2(plCost - cost);
 
+    const plDirect =
+        line === 'all' ? round2(report.DirectSelling) : null;
+
+    const directGap =
+        plDirect === null
+            ? 0
+            : round2(plDirect - rows.reduce((sum, x) => sum + x.Discount, 0));
+
     return {
         plSales,
         plCost,
         salesGap,
         costGap,
-        agrees:isZero(salesGap) && isZero(costGap)
+        plDirect,
+        directGap,
+        agrees:isZero(salesGap) && isZero(costGap) && isZero(directGap)
     };
 }
 
@@ -675,7 +736,7 @@ export function ipSalesPeople
 ):
     string[]
 {
-    return [...new Set(report.Rows.filter(x => x.Line === line && !!x.SalesPerson).map(x => x.SalesPerson))].sort();
+    return [...new Set(report.Rows.filter(x => inLine(x, line) && !!x.SalesPerson).map(x => x.SalesPerson))].sort();
 }
 
 export function dayText

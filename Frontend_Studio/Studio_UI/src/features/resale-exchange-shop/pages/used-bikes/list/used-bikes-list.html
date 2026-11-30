@@ -84,9 +84,9 @@
 
                 emptyArt="bike"
 
-                emptyTitle="No used bikes"
+                [emptyTitle]="blockMessage ? 'Not available in this branch' : 'No used bikes'"
 
-                emptySubtitle="A bike taken back on a Sales Return - MB will appear here"
+                [emptySubtitle]="blockMessage || 'A used bike bought or taken back in this branch will appear here'"
 
                 [rows]="pagedRows"
 

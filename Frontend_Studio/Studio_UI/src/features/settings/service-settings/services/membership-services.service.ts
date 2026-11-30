@@ -42,7 +42,8 @@ import
     UpdateMembershipService,
     MembershipServicesDefaults,
     MembershipServiceCardOption,
-    MembershipServiceSubCategoryOption
+    MembershipServiceSubCategoryOption,
+    CreateMembershipService
 }
 from '../models/membership-services.model';
 
@@ -151,6 +152,9 @@ export class MembershipServicesService
             CardRank:
                 num('CardRank'),
 
+            CardDesign:
+                text('CardDesign'),
+
             MembershipType:
                 text('MembershipType'),
 
@@ -226,6 +230,9 @@ export class MembershipServicesService
 
             CardRank:
                 Number(this.pick(item, 'CardRank') ?? 0),
+
+            CardDesign:
+                String(this.pick(item, 'CardDesign') ?? ''),
 
             IsActive:
                 Boolean(this.pick(item, 'IsActive') ?? true)
@@ -313,7 +320,36 @@ export class MembershipServicesService
                             String(this.pick(response, 'ExpenseSubGroupCode') ?? ''),
 
                         ExpenseSubGroupName:
-                            String(this.pick(response, 'ExpenseSubGroupName') ?? '')
+                            String(this.pick(response, 'ExpenseSubGroupName') ?? ''),
+
+                        AvailableCards:
+                            (this.pick(response, 'AvailableCards') ?? []).map(
+                                (item: any) =>
+                                    this.normalizeCard(
+                                        item
+                                    )
+                            ),
+
+                        NextSubCategoryId:
+                            Number(this.pick(response, 'NextSubCategoryId') ?? 0),
+
+                        NextSubCategoryCode:
+                            String(this.pick(response, 'NextSubCategoryCode') ?? ''),
+
+                        NextSubCategoryName:
+                            String(this.pick(response, 'NextSubCategoryName') ?? ''),
+
+                        NextServiceCode:
+                            String(this.pick(response, 'NextServiceCode') ?? ''),
+
+                        IncomeSubGroupCode:
+                            String(this.pick(response, 'IncomeSubGroupCode') ?? ''),
+
+                        IncomeSubGroupName:
+                            String(this.pick(response, 'IncomeSubGroupName') ?? ''),
+
+                        SetupMessage:
+                            String(this.pick(response, 'SetupMessage') ?? '')
                     })
                 )
             );
@@ -348,9 +384,6 @@ export class MembershipServicesService
 
     //===========================================================
     // Configure (Service Value, status, remarks)
-    //
-    // There is no create / delete / restore : rows come from
-    // Membership Cards.
     //===========================================================
 
     update
@@ -366,6 +399,48 @@ export class MembershipServicesService
         return this.http.put<void>(
             `${this.apiUrl}/${publicId}`,
             model
+        );
+    }
+
+
+    //===========================================================
+    // Create (2026-11-30) : returns the new row's Public Id
+    //===========================================================
+
+    create
+    (
+        model:
+            CreateMembershipService
+    ):
+        Observable<string>
+    {
+        return this.http
+            .post<any>(
+                this.apiUrl,
+                model
+            )
+            .pipe(
+                map(
+                    response =>
+                        String(response ?? '')
+                )
+            );
+    }
+
+
+    //===========================================================
+    // Delete (2026-11-30) : 409 when a job card has used it
+    //===========================================================
+
+    delete
+    (
+        publicId:
+            string
+    ):
+        Observable<void>
+    {
+        return this.http.delete<void>(
+            `${this.apiUrl}/${publicId}`
         );
     }
 
