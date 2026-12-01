@@ -3114,18 +3114,20 @@ public abstract class PurchaseOrderRepositoryBase<THeader, TLine>
         DateOnly? to =
             ListDate(request.To);
 
+        // (owner 2026-12-01) an order still open (Draft, Approved,
+        // Placed : not received in full yet) shows whatever its date
         if (from.HasValue)
         {
             DateOnly fromDay = from.Value;
 
-            query = query.Where(x => x.OrderDate >= fromDay);
+            query = query.Where(x => x.Status == StatusDraft || x.Status == StatusApproved || x.Status == StatusPlaced || x.OrderDate >= fromDay);
         }
 
         if (to.HasValue)
         {
             DateOnly toDay = to.Value;
 
-            query = query.Where(x => x.OrderDate <= toDay);
+            query = query.Where(x => x.Status == StatusDraft || x.Status == StatusApproved || x.Status == StatusPlaced || x.OrderDate <= toDay);
         }
 
         foreach

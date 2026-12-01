@@ -30,6 +30,13 @@ import
 from './product-transfer.model';
 
 
+import
+{
+    pricingTypeName,
+    pricingTypeSlug
+}
+from '../../pricing-labels/models/product-pricing.model';
+
 export type MassStoringType =
     'SP' | 'AC';
 
@@ -350,9 +357,29 @@ export function massStoringType
     return MASS_STORING_TYPES.find(x => x.type === key) ?? MASS_STORING_TYPES[0];
 }
 
-// Menu route of the page
-export const MASS_STORING_ROUTE =
-    '/inventory-management/stock-movement/mass-storing';
+// Menu route of the page of a product type : Mass Storing - <type>,
+// one page per product type (owner 2026-12-01). The address of
+// the page fixes the type, never a query parameter.
+export function massStoringRoute
+(
+    type:
+        string
+):
+    string
+{
+    return '/inventory-management/mass-storing/mass-storing-' + pricingTypeSlug(type);
+}
+
+// The page name of a product type
+export function massStoringPageName
+(
+    type:
+        string
+):
+    string
+{
+    return 'Mass Storing - ' + pricingTypeName(type);
+}
 
 export const MASS_STORING_PRINT_KEY =
     'mass-storing';

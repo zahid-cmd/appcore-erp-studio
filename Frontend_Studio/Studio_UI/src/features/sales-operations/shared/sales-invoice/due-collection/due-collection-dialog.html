@@ -1,0 +1,286 @@
+<!-- =====================================================
+     DUE COLLECTION (pop-up, fixed size)
+       the due of one posted invoice, received at the
+       invoice's own branch : a posted Receipt Voucher
+====================================================== -->
+
+<div class="hp-modal-backdrop">
+
+    <div
+        class="hp-modal dcl-modal"
+        role="dialog"
+        aria-modal="true">
+
+        <header class="hp-modal-head">
+
+            <span class="hp-modal-icon"><i class="fas fa-hand-holding-dollar"></i></span>
+
+            <span class="hp-modal-title">
+                <b>Receive Payment</b>
+                <small>{{ target.InvoiceNo }} : {{ target.CustomerText }}</small>
+            </span>
+
+            <button
+                type="button"
+                class="hp-x"
+                title="Close"
+                (click)="onClose()">
+                <i class="fas fa-xmark"></i>
+            </button>
+
+        </header>
+
+        <div class="hp-modal-body dcl-body">
+
+            <!-- the invoice and its branch -->
+            <div class="dcl-facts">
+
+                <div class="dcl-fact">
+                    <span>Received At</span>
+                    <b>{{ target.BranchName }}</b>
+                </div>
+
+                <div class="dcl-fact">
+                    <span>Due</span>
+                    <b class="dcl-due">Tk {{ money(due) }}</b>
+                </div>
+
+                <div class="dcl-fact">
+                    <span>Receiving Now</span>
+                    <b>Tk {{ money(total) }}</b>
+                </div>
+
+                <div class="dcl-fact">
+                    <span>Stays Due</span>
+                    <b>Tk {{ money(remaining) }}</b>
+                </div>
+
+            </div>
+
+            <!-- how the money came -->
+            <div class="hp-mode">
+
+                <app-dropdown
+                    label="Mode"
+                    [items]="modeItems"
+                    [value]="mode"
+                    (valueChange)="onMode($event)">
+                </app-dropdown>
+
+                <app-search-dropdown
+                    label="Received In"
+                    [placeholder]="ledgersLoading ? 'Loading...' : 'Select account'"
+                    [items]="ledgerItems"
+                    labelField="label"
+                    valueField="value"
+                    [value]="ledgerCode"
+                    (valueChange)="onLedger($event)">
+                </app-search-dropdown>
+
+                <app-textbox
+                    label="Amount (Tk)"
+                    placeholder="0"
+                    [value]="amountText"
+                    inputMode="decimal"
+                    [maxLength]="15"
+                    [taka]="true"
+                    (valueChange)="onAmount($event)">
+                </app-textbox>
+
+                <button
+                    type="button"
+                    class="hp-add"
+                    [disabled]="remaining <= 0"
+                    (click)="addRow()">
+                    <i class="fas fa-plus"></i>
+                    Add
+                </button>
+
+            </div>
+
+            @if (error)
+            {
+                <div class="dcl-error">
+                    <i class="fas fa-triangle-exclamation"></i>
+                    {{ error }}
+                </div>
+            }
+
+            <div class="dcl-rows appcore-scrollbar">
+
+                @if (rows.length === 0)
+                {
+                    <div class="pfx-empty">Pick the mode and the account of {{ target.BranchName }}, then Add. Cash, bank, check, MFS and POS can share one collection; a smaller amount is a part payment.</div>
+                }
+                @else
+                {
+                    <table class="pfx-table">
+
+                        <thead>
+                            <tr>
+                                <th class="pfx-no">#</th>
+                                <th>Mode</th>
+                                <th>Account</th>
+                                <th class="pfx-num">Amount</th>
+                                <th>Details</th>
+                                <th class="pfx-no"></th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+
+                            @for (row of rows; track $index; let i = $index)
+                            {
+                                <tr>
+
+                                    <td class="pfx-no">{{ i + 1 }}</td>
+
+                                    <td>{{ row.Mode }}</td>
+
+                                    <td>{{ row.LedgerName }}</td>
+
+                                    <td class="pfx-num">{{ money(row.Amount) }}</td>
+
+                                    <td>
+
+                                        <span
+                                            class="hp-state"
+                                            [class.hp-ok]="rowState(row) === 'Ready' || rowState(row) === 'Verified'">{{ rowState(row) }}</span>
+
+                                        @if (needsDesk(row))
+                                        {
+                                            <button
+                                                type="button"
+                                                class="hp-link hp-gap"
+                                                (click)="openDesk()">Open the Payment Desk</button>
+                                        }
+
+                                    </td>
+
+                                    <td class="pfx-no">
+
+                                        <button
+                                            type="button"
+                                            class="hp-x"
+                                            title="Remove this mode"
+                                            (click)="removeRow(i)">
+                                            <i class="fas fa-xmark"></i>
+                                        </button>
+
+                                    </td>
+
+                                </tr>
+                            }
+
+                        </tbody>
+
+                        <tfoot>
+                            <tr>
+                                <td colspan="3">Total</td>
+                                <td class="pfx-num">{{ money(total) }}</td>
+                                <td colspan="2"></td>
+                            </tr>
+                        </tfoot>
+
+                    </table>
+                }
+
+            </div>
+
+        </div>
+
+        <footer class="hp-modal-foot">
+
+            <span class="hp-note">{{ footNote }} The Receipt Voucher is posted at once.</span>
+
+            <button
+                type="button"
+                class="hp-btn"
+                (click)="onClose()">Close</button>
+
+            <button
+                type="button"
+                class="hp-add"
+                [disabled]="!canCollect"
+                (click)="onCollect()">
+                <i class="fas fa-check"></i>
+                Receive Tk {{ money(total) }}
+            </button>
+
+        </footer>
+
+    </div>
+
+</div>
+
+
+<!-- =====================================================
+     PAYMENT DESK (pop-up) : the details of the Check / MFS /
+     POS rows
+       Okay  : keeps the details
+       Close : leaves without what was changed here
+====================================================== -->
+
+@if (deskOpen)
+{
+    <div class="hp-modal-backdrop dcl-desk">
+
+        <div
+            class="hp-modal"
+            role="dialog"
+            aria-modal="true">
+
+            <header class="hp-modal-head">
+
+                <span class="hp-modal-icon"><i class="fas fa-clipboard-check"></i></span>
+
+                <span class="hp-modal-title">
+                    <b>Payment Desk</b>
+                    <small>The details of the payment rows : verify each one</small>
+                </span>
+
+                <span
+                    class="hp-state"
+                    [class.hp-ok]="allReady">{{ deskVerified }} of {{ deskDetailCount }} verified</span>
+
+                <button
+                    type="button"
+                    class="hp-x"
+                    title="Close"
+                    (click)="closeDesk()">
+                    <i class="fas fa-xmark"></i>
+                </button>
+
+            </header>
+
+            <div class="hp-modal-body appcore-scrollbar">
+
+                <app-payment-desk
+                    kind="receipt"
+                    [lines]="deskInput"
+                    (linesChange)="onDeskChange($event)"
+                    (validChange)="onDeskValidChange($event)">
+                </app-payment-desk>
+
+            </div>
+
+            <footer class="hp-modal-foot">
+
+                <span class="hp-note">{{ allReady ? 'Every row is verified.' : 'Fill the details of each row and tick Verify Row.' }}</span>
+
+                <button
+                    type="button"
+                    class="hp-btn"
+                    (click)="closeDesk()">Close</button>
+
+                <button
+                    type="button"
+                    class="hp-add"
+                    (click)="okDesk()">Okay</button>
+
+            </footer>
+
+        </div>
+
+    </div>
+}

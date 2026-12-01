@@ -38,10 +38,17 @@
 
         <app-control-tabs
             pageToolbarLeft
-            [tabs]="tabs"
-            [(selectedTab)]="statusFilter"
-            (selectedTabChange)="onTabChange($event)">
+            [tabs]="pageTabs"
+            selectedTab="list">
         </app-control-tabs>
+
+        <app-date-range
+            pageToolbarLeft
+            [from]="dateFrom"
+            [to]="dateTo"
+            [searching]="!!searchText.trim()"
+            (rangeChange)="onRangeChange($event)">
+        </app-date-range>
 
         <span
             pageToolbarRight
@@ -49,6 +56,19 @@
             <i class="fas fa-cart-flatbed"></i>
             {{ totalRecords }} purchase{{ totalRecords === 1 ? '' : 's' }}
         </span>
+
+        <!-- status (was the tabs) -->
+        <app-search-dropdown
+            pageToolbarRight
+            class="ul-status-dd"
+            placeholder="All Statuses"
+            [items]="statusFilterItems"
+            labelField="label"
+            valueField="value"
+            [value]="statusFilter"
+            (valueChange)="onTabChange($event || 'all')">
+
+        </app-search-dropdown>
 
     </app-page-toolbar>
 

@@ -36,6 +36,7 @@ import { TextboxComponent } from '../../../../shared/components/controls/textbox
 import { DatepickerComponent } from '../../../../shared/components/controls/datepicker/datepicker';
 import { PaginationComponent } from '../../../../shared/components/controls/pagination/pagination';
 import { SearchBoxComponent } from '../../../../shared/components/utilities/search-box/search-box';
+import { DateRange, DateRangeComponent, currentMonthRange, inDateRange } from '../../../../shared/components/controls/date-range/date-range';
 import { CommandCenterComponent } from '../../../../shared/components/utilities/command-center/command-center';
 import { ListTableColumn, ListTableComponent, ListTableRowAction, ListTableRowActionEvent } from '../../../../shared/components/layout/list-table/list-table';
 import { ToastComponent } from '../../../../shared/components/utilities/toast/toast';
@@ -126,6 +127,7 @@ interface LineGroup
         DatepickerComponent,
         PaginationComponent,
         SearchBoxComponent,
+        DateRangeComponent,
         CommandCenterComponent,
         ListTableComponent,
         ToastComponent,
@@ -286,6 +288,9 @@ implements OnInit
     {
         const find = this.searchText.trim().toLowerCase();
 
+        const range: DateRange =
+            { from:this.dateFrom, to:this.dateTo };
+
         const rows: any[] =
             this.selectedTab === 'open'
                 ? this.jobs.map(x => ({
@@ -294,7 +299,9 @@ implements OnInit
                     StatusColor:wsStatusColor(x.Status),
                     UnissuedText:x.UnissuedParts > 0 ? `${x.UnissuedParts} part(s)` : '-'
                 }))
-                : this.closed.map(x => ({
+                : this.closed
+                    .filter(x => !!find || x.DueAmount > 0 || inDateRange(String(x.InvoiceDate ?? ''), range))
+                    .map(x => ({
                     ...x,
                     DateText:wsDay(x.InvoiceDate),
                     LabourText:wsMoney(x.LabourTotal),
@@ -497,6 +504,24 @@ implements OnInit
         void
     {
         this.selectedTab = value || 'open';
+        this.currentPage = 1;
+        this.cdr.detectChanges();
+    }
+
+    // the list opens on the current calendar month; a search text
+    // looks in all the data, and open work always shows (owner
+    // 2026-12-01)
+    dateFrom:
+        Date | null = currentMonthRange().from;
+
+    dateTo:
+        Date | null = currentMonthRange().to;
+
+    onRangeChange(range: DateRange):
+        void
+    {
+        this.dateFrom = range.from;
+        this.dateTo = range.to;
         this.currentPage = 1;
         this.cdr.detectChanges();
     }

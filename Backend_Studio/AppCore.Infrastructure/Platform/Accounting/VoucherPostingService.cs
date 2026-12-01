@@ -451,6 +451,28 @@ public class VoucherPostingService : IVoucherPostingService
 
 
     //===========================================================
+    // A money account of ONE branch : Bank / MFS / POS / EMI with
+    // Branch Exclusive, and every Cash account (cash is always in
+    // the hand of its own branch - owner 2026-12-02 : a branch
+    // sending cash to the Central Cash of another branch gets the
+    // Inter-Branch Current Account lines)
+    //===========================================================
+
+    private static bool OwnedByOneBranch
+    (
+        VoucherLedgerDto ledger
+    )
+    {
+        return ledger.BranchExclusive
+               ||
+               string.Equals(
+                   (ledger.LedgerType ?? string.Empty).Trim(),
+                   "Cash",
+                   StringComparison.OrdinalIgnoreCase);
+    }
+
+
+    //===========================================================
     // Resolve Branches
     //
     // 1. Each line : the branch of its money account when that
@@ -494,7 +516,7 @@ public class VoucherPostingService : IVoucherPostingService
 
             if (ledger.IsMoneyLedger
                 &&
-                ledger.BranchExclusive
+                OwnedByOneBranch(ledger)
                 &&
                 accountBranch.Length > 0
                 &&
@@ -620,7 +642,7 @@ public class VoucherPostingService : IVoucherPostingService
             bool other =
                 ledger.IsMoneyLedger
                 &&
-                ledger.BranchExclusive
+                OwnedByOneBranch(ledger)
                 &&
                 otherNames.Contains(accountBranch);
 

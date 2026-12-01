@@ -360,94 +360,99 @@
             {
                 <div class="si-cancel-back" (click)="closeCancel()">
 
-                <div class="si-card si-cancel si-cancel-pop" (click)="$event.stopPropagation()">
+                    <!-- the page canvas : the pop-up sits in its centre -->
+                    <div
+                        class="si-cancel-frame"
+                        [style.left.px]="cancelBox.left"
+                        [style.top.px]="cancelBox.top"
+                        [style.width.px]="cancelBox.width"
+                        [style.height.px]="cancelBox.height">
 
-                    <div class="si-card-header si-card-header-danger">
+                    <div class="si-cancel-pop" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
 
-                        <i class="fa-regular fa-circle-xmark"></i>
+                        <!-- head : icon badge, title, the invoice, close -->
+                        <div class="scp-head">
 
-                        <span>Cancel {{ invoice.InvoiceNo }}</span>
-
-                    </div>
-
-                    <div class="si-cancel-body">
-
-                        <p class="si-cancel-note">
-
-                            <i class="fas fa-triangle-exclamation"></i>
-
-                            {{ cancelNote }}
-
-                        </p>
-
-                        <div class="si-cancel-row">
-
-                            <app-textbox
-
-                                class="si-cancel-reason"
-
-                                label="Reason"
-
-                                placeholder="Why is this invoice cancelled? (at least 5 characters)"
-
-                                textCase="none"
-
-                                [required]="true"
-
-                                [maxLength]="500"
-
-                                [value]="cancelReason"
-
-                                (valueChange)="onCancelReasonChange($event)"
-
-                                (enterPressed)="confirmCancel()">
-
-                            </app-textbox>
-
-                            <button
-
-                                type="button"
-
-                                class="si-btn si-btn-light"
-
-                                (click)="closeCancel()">
-
-                                <i class="fas fa-arrow-left"></i>
-
-                                Keep Invoice
-
-                            </button>
-
-                            <button
-
-                                type="button"
-
-                                class="si-btn si-btn-danger"
-
-                                (click)="confirmCancel()">
-
+                            <span class="scp-badge">
                                 <i class="fas fa-ban"></i>
+                            </span>
 
-                                Cancel Invoice
+                            <div class="scp-titles">
+                                <div class="scp-title">Cancel Invoice</div>
+                                <div class="scp-sub">{{ invoice.InvoiceNo }}</div>
+                            </div>
 
+                            <button
+                                type="button"
+                                class="scp-x"
+                                title="Close"
+                                aria-label="Close"
+                                (click)="closeCancel()">
+                                <i class="fas fa-xmark"></i>
                             </button>
 
                         </div>
 
-                        @if (cancelError)
-                        {
-                            <div class="si-field-error">
+                        <!-- body : what happens, then the reason -->
+                        <div class="scp-body">
 
-                                <i class="fas fa-circle-exclamation"></i>
+                            <div class="scp-note">
 
-                                {{ cancelError }}
+                                <i class="fas fa-triangle-exclamation"></i>
+
+                                <span>{{ cancelNote }}</span>
 
                             </div>
-                        }
+
+                            <app-textbox
+                                class="scp-reason"
+                                label="Reason"
+                                placeholder="Why is this invoice cancelled? (at least 5 characters)"
+                                textCase="none"
+                                [required]="true"
+                                [maxLength]="500"
+                                [value]="cancelReason"
+                                (valueChange)="onCancelReasonChange($event)"
+                                (enterPressed)="confirmCancel()">
+                            </app-textbox>
+
+                            @if (cancelError)
+                            {
+                                <div class="si-field-error scp-error">
+
+                                    <i class="fas fa-circle-exclamation"></i>
+
+                                    {{ cancelError }}
+
+                                </div>
+                            }
+
+                        </div>
+
+                        <!-- foot : keep on the left of the danger button -->
+                        <div class="scp-foot">
+
+                            <button
+                                type="button"
+                                class="si-btn si-btn-light"
+                                (click)="closeCancel()">
+                                <i class="fas fa-arrow-left"></i>
+                                Keep Invoice
+                            </button>
+
+                            <button
+                                type="button"
+                                class="si-btn si-btn-danger"
+                                (click)="confirmCancel()">
+                                <i class="fas fa-ban"></i>
+                                Cancel Invoice
+                            </button>
+
+                        </div>
 
                     </div>
 
-                </div>
+                    </div>
 
                 </div>
             }
@@ -561,7 +566,7 @@
 
                                     class="si-emi-account"
 
-                                    [items]="emiTypeItems"
+                                    [items]="emiTypeOptions"
 
                                     [value]="emiType"
 
@@ -619,7 +624,7 @@
                                         title="Credit Sale : the limit, what is available, the credit on this invoice"
                                         (click)="openCredit()">
                                         <i class="fas fa-pen"></i>
-                                        Credit
+                                        Credit details
                                     </button>
                                 }
 
@@ -727,8 +732,9 @@
 
                             <!-- Booking (Booking Management) : the customer's open bookings;
                                  the advance is paid already (owner 2026-11-30 : moved
-                                 here from the Motor Bike card) -->
-                            @if (canTakeBooking && isBikes)
+                                 here from the Motor Bike card; 2026-12-01 : the Add
+                                 Items card of SP / AC too) -->
+                            @if (canTakeBooking)
                             {
                                 <button
 
@@ -1012,7 +1018,7 @@
 
                                             <i class="si-fact-ic fas fa-wallet"></i>
 
-                                            <span>Receivable</span>
+                                            <span [class.si-text-rose]="balanceOwed">{{ balanceLabel }}</span>
 
                                             <b [class.si-text-rose]="balanceOwed">{{ balanceText }}</b>
 
@@ -1810,34 +1816,6 @@
 
                                     <span>Add Items</span>
 
-                                    <!-- Booking (Bookings - SP / AC) : the customer's
-                                         open bookings; their items come on the invoice -->
-                                    @if (canTakeBooking)
-                                    {
-                                        <button
-
-                                            type="button"
-
-                                            class="si-add-clear si-book-head"
-
-                                            [class.is-set]="!!bookingId"
-
-                                            [title]="bookingId ? 'Booking ' + bookingNo + ' : advance ' + money(bookingAdvance) + ' (change it)' : 'Take one of the customer\'s open bookings'"
-
-                                            (click)="openBookingPicker()">
-
-                                            <i [class]="bookingId ? 'fas fa-circle-check' : 'fas fa-calendar-check'"></i>
-
-                                        Booking
-
-                                        @if (!bookingId && openBookingCount > 0)
-                                        {
-                                            <b class="si-book-count">{{ openBookingCount }}</b>
-                                        }
-
-                                    </button>
-                                    }
-
                                     <!-- MB quotation : name the exact bikes -->
                                     @if (isMbQuotation)
                                     {
@@ -2046,7 +2024,7 @@
 
                                         <i class="fas fa-circle-info"></i>
 
-                                        Pick the customer first : search and add open after that.
+                                        {{ saleStopped ? 'No sale for this customer until his due is cleared : nothing can be added.' : 'Pick the customer first : search and add open after that.' }}
 
                                     </div>
                                 }
@@ -2610,7 +2588,7 @@
                                                         [disabled]="lineSpecialUsed || invoiceSpecialUsed || fractionalUsed"
 
                                                         [value]="row.entry.priceText"
-
+
                                                         [taka]="true"
 
                                                         (valueChange)="onLinePrice(row, $event)">
@@ -2673,7 +2651,7 @@
                                                                 [disabled]="invoiceSpecialUsed || priceEditUsed || fractionalUsed"
 
                                                                 [value]="row.entry.specialText"
-
+
                                                                 [taka]="row.entry.specialMode === 'Tk'"
 
                                                                 (valueChange)="onLineSpecial(row, $event)">
@@ -2965,7 +2943,7 @@
                                                 [value]="specialValueText"
 
                                                 [disabled]="lineSpecialUsed || priceEditUsed || fractionalUsed"
-
+
                                                 [taka]="specialType !== 'Percent'"
 
                                                 (valueChange)="onSpecialValueChange($event)">
@@ -3140,7 +3118,7 @@
                                             [disabled]="specialAnyUsed"
 
                                             [value]="fractionalText"
-
+
                                             [taka]="true"
 
                                             (valueChange)="onFractionalChange($event)">
@@ -4140,7 +4118,7 @@
                                 [disabled]="!regOption?.HasRates"
 
                                 [value]="regDraftAmountText"
-
+
                                 [taka]="true"
 
                                 (valueChange)="onRegAmountChange($event)"
@@ -4199,7 +4177,7 @@
                                     [placeholder]="'Less than ' + money(regOption?.Minimum ?? 0)"
 
                                     [value]="regDraftPartialText"
-
+
                                     [taka]="true"
 
                                     (valueChange)="onRegPartialChange($event)"
@@ -4458,7 +4436,7 @@
                                     textCase="none"
                                     placeholder="Credit limit"
                                     [disabled]="!creditLimitEdit || creditBusy"
-                                    [value]="creditLimitEdit ? creditLimitInput : money(creditLimit)"
+                                    [value]="creditLimitEdit ? creditLimitInput : money(creditLimit)"
                                     [taka]="true"
 
                                     (valueChange)="onCreditLimitText($event)">
@@ -4517,7 +4495,7 @@
                                 textCase="none"
                                 placeholder="Amount left on credit"
                                 [disabled]="creditLimitEdit"
-                                [value]="creditDraftText"
+                                [value]="creditDraftText"
                                 [taka]="true"
 
                                 (valueChange)="onCreditDraft($event)">
@@ -4775,7 +4753,7 @@
                                 textCase="none"
 
                                 [value]="deskAmountText"
-
+
                                 [taka]="true"
 
                                 (valueChange)="onDeskAmountChange($event)"

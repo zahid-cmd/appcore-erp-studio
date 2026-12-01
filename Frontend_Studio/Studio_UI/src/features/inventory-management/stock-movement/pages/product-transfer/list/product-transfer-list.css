@@ -179,3 +179,8 @@ app-list-table ::ng-deep .list-table-stack-sub
     font-weight: 500;
     letter-spacing: .15px;
 }
+
+.il-status-dd
+{
+    width:210px;
+}

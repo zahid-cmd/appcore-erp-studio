@@ -613,3 +613,144 @@
     font-size:9px;
     margin-right:3px;
 }
+
+
+/* =====================================================
+   Batches · Stock Ledger rearranged (owner 2026-12-01) :
+   two lines a row, nothing wraps; the move as one signed
+   figure; the bucket as a tag
+===================================================== */
+
+.sc-table-2l td
+{
+    padding:8px 10px;
+    vertical-align:middle;
+}
+
+.sc-table-2l td > div + div
+{
+    margin-top:3px;
+}
+
+.sc-table-2l .sc-main
+{
+    color:#0f172a;
+    line-height:1.25;
+}
+
+.sc-table-2l .sc-dim
+{
+    line-height:1.2;
+}
+
+.sc-line
+{
+    display:flex;
+    align-items:center;
+    gap:6px;
+    min-width:0;
+    white-space:nowrap;
+}
+
+.sc-line > .sc-chip
+{
+    flex:0 0 auto;
+    margin-left:0;
+}
+
+.sc-table-2l .sc-clip
+{
+    max-width:100%;
+}
+
+.sc-batches td:nth-child(1)
+{
+    width:34%;
+    max-width:0;
+}
+
+.sc-batches td:nth-child(2)
+{
+    max-width:0;
+}
+
+.sc-big
+{
+    font-size:14.5px;
+    font-weight:800;
+}
+
+.sc-age
+{
+    padding:0 7px;
+    border:1px solid #e2e8f0;
+    border-radius:999px;
+    background:#f8fafc;
+    color:#475569;
+    font-size:10px;
+    font-weight:700;
+}
+
+.sc-row-next td
+{
+    background:#fffdf5;
+}
+
+.sc-row-next td:first-child
+{
+    box-shadow:inset 3px 0 0 #f59e0b;
+}
+
+.sc-chip-green
+{
+    margin-left:0;
+    border-color:#bbf7d0;
+    background:#f0fdf4;
+    color:#15803d;
+}
+
+.sc-ledger td:nth-child(1)
+{
+    width:118px;
+}
+
+.sc-ledger td:nth-child(2)
+{
+    max-width:0;
+}
+
+.sc-ledger td:nth-child(3)
+{
+    width:90px;
+}
+
+.sc-ledger td:nth-child(4)
+{
+    width:80px;
+    font-size:14px;
+}
+
+.sc-move
+{
+    display:inline-block;
+    min-width:44px;
+    padding:2px 8px;
+    border-radius:8px;
+    font-size:13px;
+    text-align:right;
+}
+
+.sc-move.sc-in
+{
+    background:#f0fdf4;
+}
+
+.sc-move.sc-out
+{
+    background:#fef2f2;
+}
+
+.sc-move + .sc-move
+{
+    margin-left:4px;
+}

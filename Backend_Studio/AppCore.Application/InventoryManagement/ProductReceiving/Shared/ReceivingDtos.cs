@@ -421,4 +421,10 @@ public class ReceivingUnitTakenDto
 public class ReceivingPageRequest : AppCore.Application.Common.Paging.PagedRequest
 {
     public string? Tab { get; set; }
+
+    // Date range (yyyy-MM-dd; empty = no limit). The list sends
+    // none while a search text is typed.
+    public string? From { get; set; }
+
+    public string? To { get; set; }
 }

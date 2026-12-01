@@ -12,17 +12,24 @@ from '@angular/router';
 //===============================================================
 // Submenu Routes
 //
-// Barcode Management (hand-written : utility page, no Code Sync).
-// ?type=MB|SP|AC opens on that product type (default SP).
+// Barcode & Label (hand-written : utility page, no Code Sync).
+// One page per product type (owner 2026-12-01) : the same screen
+// under three addresses, the address fixes the type.
+//   name : the page name (breadcrumb)
 //===============================================================
 
-export const BarcodeManagementRoutes:
-Routes =
-[
+export function barcodeLabelRoutes
+(
+    name:
+        string
+):
+    Routes
+{
+    return [
 
 
     //===========================================================
-    // Barcode Management
+    // Barcode & Label
     //===========================================================
 
     {
@@ -30,7 +37,7 @@ Routes =
 
         data:
         {
-            breadcrumb:'Barcode Management'
+            breadcrumb:name
         },
 
         loadComponent:() =>
@@ -43,4 +50,5 @@ Routes =
             )
     }
 
-];
+    ];
+}

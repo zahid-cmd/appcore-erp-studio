@@ -210,6 +210,39 @@ public class CancelSalesInvoiceDto
 
 
 //===============================================================
+// Due Collection (owner 2026-12-01) : the Receive Payment icon of
+// a row on the list. The due of a posted credit invoice, received
+// at the invoice's own branch; a posted Receipt Voucher at once.
+//===============================================================
+
+public class CollectSalesInvoiceDueDto
+{
+    // The payment rows (Cash / Bank / MFS); their total is the
+    // amount received, never more than the due that is left
+    public List<ReceiptVoucherDebitDto> Debits { get; set; } = new();
+}
+
+
+public class SalesInvoiceDueCollectedDto
+{
+    public string InvoiceNo { get; set; } = string.Empty;
+
+    public string ReceiptVoucherNo { get; set; } = string.Empty;
+
+    public decimal Amount { get; set; }
+
+    public decimal DueLeft { get; set; }
+}
+
+
+public class SalesInvoiceDueAccessDto
+{
+    // Receipt Voucher page : Add
+    public bool Allowed { get; set; }
+}
+
+
+//===============================================================
 // Saved (create / update / post)
 //===============================================================
 
@@ -547,6 +580,9 @@ public class SalesInvoiceCustomerDto
 
     // Dr / Cr / ''
     public string BalanceSide { get; set; } = string.Empty;
+
+    // Customer Profiles : Stop Sale Until Due Cleared
+    public bool StopSaleOnDue { get; set; }
 
     // 0 = cash only
     public decimal CreditLimit { get; set; }
@@ -1337,6 +1373,12 @@ public class SalesInvoiceDto
 public class SalesInvoicePageRequest : AppCore.Application.Common.Paging.PagedRequest
 {
     public string? Tab { get; set; }
+
+    // Invoice date range (yyyy-MM-dd, both ends included; empty =
+    // open). The page sends none while a search text is typed.
+    public string? From { get; set; }
+
+    public string? To { get; set; }
 }
 
 

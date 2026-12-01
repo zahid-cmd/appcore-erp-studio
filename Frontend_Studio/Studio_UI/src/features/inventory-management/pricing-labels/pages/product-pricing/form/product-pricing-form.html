@@ -639,7 +639,7 @@
         <app-page-header
             icon="fas fa-tags"
             [title]="pageTitle"
-            subtitle="Pricing &amp; Labels : the MRP (VAT inclusive) is the sale price of the stock batches">
+            subtitle="The MRP (VAT inclusive) is the sale price of the stock batches">
 
             <div
                 pageHeaderCenter
@@ -766,7 +766,7 @@
                             <span>Price Change Information</span>
                         </div>
 
-                        <div class="pof-grid-3 pof-fields">
+                        <div class="pof-grid-3 pof-fields pp-info-fields">
 
                             <app-textbox
                                 class="pof-order-no"
@@ -820,7 +820,7 @@
                                     [items]="typeItems"
                                     [value]="type"
                                     [required]="true"
-                                    [disabled]="mode !== 'add' || lines.length > 0 || rows.length > 0"
+                                    [disabled]="true"
                                     (valueChange)="onTypeChange($event)">
                                 </app-search-dropdown>
 
@@ -880,19 +880,14 @@
 
                             <div class="pp-info-body">
 
-                                <!-- One line : the suggested MRP for the picked
-                                     product (its stock shows in the Add header) -->
-                                <div class="pp-info-line">
-                                    <i class="fas fa-lightbulb"></i>
-                                    <span class="pp-info-text">
-                                        @if (!pick) { Pick a product : its suggested MRP shows here. }
-                                        @else if (pickSuggested > 0)
-                                        {
-                                            Suggested {{ money(pickSuggested) }} : {{ pickNote }}.
-                                            @if (pickMrpValue !== pickSuggested) { <button type="button" class="pp-link" (click)="useSuggested()">Use it</button> }
-                                        }
-                                        @else { No suggestion for this product. }
-                                    </span>
+                                <!-- One plain line (owner 2026-12-01) : what the
+                                     new MRP does to the picked product's stock -->
+                                <div
+                                    class="pp-info-line"
+                                    [class.pp-info-ok]="pickEffect.tone === 'ok'"
+                                    [class.pp-info-bad]="pickEffect.tone === 'bad'">
+                                    <i [class]="pickEffect.tone === 'bad' ? 'fas fa-circle-exclamation' : pickEffect.tone === 'ok' ? 'fas fa-circle-check' : 'fas fa-circle-info'"></i>
+                                    <span class="pp-info-text" [title]="pickEffect.text">{{ pickEffect.text }}</span>
                                 </div>
 
                             </div>
@@ -1014,7 +1009,7 @@
                                     type="button"
                                     class="pof-terms-toggle"
                                     [title]="basisOpen ? 'Close the pricing basis' : 'Change the basis or the %'"
-                                    (click)="basisOpen = !basisOpen">
+                                    (click)="toggleBasis()">
                                     <i [class]="basisOpen ? 'fas fa-check' : 'fas fa-pen'"></i>
                                     {{ basisOpen ? 'Done' : 'Change' }}
                                 </button>
@@ -1108,6 +1103,18 @@
                                     <span class="pp-inv-no">{{ invoice.Invoice.PurchaseNo }}</span>
                                     <span class="pp-inv-supplier" [title]="invoice.Invoice.SupplierName">{{ invoice.Invoice.SupplierName }}</span>
                                 }
+                                @if (gridEditable)
+                                {
+                                    <button
+                                        type="button"
+                                        class="pp-inv-last"
+                                        title="Every ticked line takes its Last MRP as the New MRP. A line with no last MRP is marked red and must be typed."
+                                        [disabled]="!includedRows.length"
+                                        (click)="applyLastMrp()">
+                                        <i class="fas fa-clock-rotate-left"></i>
+                                        Apply Last MRP
+                                    </button>
+                                }
                                 <span class="pof-count">
                                     {{ includedRows.length }} of {{ rows.length }} {{ rows.length === 1 ? 'line' : 'lines' }}
                                     @if (invoice?.Invoice?.PendingLines) { · {{ invoice?.Invoice?.PendingLines }} not received yet }
@@ -1184,7 +1191,7 @@
                                         {
                                             @for (row of rows; track row.StockBatchId)
                                             {
-                                                <tr [class.pp-im-off]="!row.Include">
+                                                <tr [class.pp-im-off]="!row.Include" [class.pp-inv-nolast]="rowNoLastMrp(row)">
                                                     <td class="pp-im-tick">
                                                         <app-checkbox
                                                             [value]="row.Include"
@@ -1233,7 +1240,7 @@
                                                             class="pp-in pp-in-mrp"
                                                             inputmode="decimal"
                                                             placeholder="0"
-                                                            [class.pp-bad]="rowBelowCost(row)"
+                                                            [class.pp-bad]="rowBelowCost(row) || rowNoLastMrp(row)"
                                                             [readonly]="!gridEditable"
                                                             [disabled]="!row.Include"
                                                             [value]="row.NewMrp"
@@ -1357,20 +1364,11 @@
 
                                 <span>{{ editingId ? 'Edit Product' : 'Add Products' }}</span>
 
-                                <!-- The picked product's stock : which batches
-                                     take the new MRP (the rule as a tip) -->
-                                @if (pick && !batchesLoading)
-                                {
-                                    <span class="pof-count pp-stock-chip" [title]="pickRuleText">
-                                        @if (!pickBatches.length) { No stock }
-                                        @else { {{ qty(quantityOf(pickBatches)) }} {{ pick.Unit }} · {{ pickBatches.length }} {{ pickBatches.length === 1 ? 'batch' : 'batches' }}@if (pickMrpValue > 0) { · {{ pickChanging.length }} take new MRP } }
-                                    </span>
-                                }
-
                                 <span class="pur-hd-notes">
                                     @if (lineError)
                                     {
-                                        <span class="pof-tip-wrap">
+                                        <!-- at the card's right edge : the tip opens to the left (owner 2026-12-01) -->
+                                        <span class="pof-tip-wrap pof-tip-right">
                                             <span class="pur-hd-ico pur-hd-red" [attr.aria-label]="lineError">
                                                 <i class="fas fa-circle-exclamation"></i>
                                             </span>
@@ -1378,6 +1376,33 @@
                                         </span>
                                     }
                                 </span>
+
+                                <!-- Add All : what it leaves out (owner 2026-12-01) -->
+                                @if (usesBasis && !editingId)
+                                {
+                                    <div class="pp-hd-actions">
+                                        <button
+                                            type="button"
+                                            class="pp-ex-btn"
+                                            [class.pp-ex-on]="excludeZeroStock"
+                                            [attr.aria-pressed]="excludeZeroStock"
+                                            title="Add All leaves out the products with no stock"
+                                            (click)="excludeZeroStock = !excludeZeroStock">
+                                            <i [class]="excludeZeroStock ? 'fas fa-square-check' : 'fa-regular fa-square'"></i>
+                                            Exclude Zero Stock
+                                        </button>
+                                        <button
+                                            type="button"
+                                            class="pp-ex-btn"
+                                            [class.pp-ex-on]="excludeNeverPriced"
+                                            [attr.aria-pressed]="excludeNeverPriced"
+                                            title="Add All leaves out the products that never had an MRP"
+                                            (click)="excludeNeverPriced = !excludeNeverPriced">
+                                            <i [class]="excludeNeverPriced ? 'fas fa-square-check' : 'fa-regular fa-square'"></i>
+                                            Exclude Never Priced
+                                        </button>
+                                    </div>
+                                }
 
                                 @if (editingId)
                                 {
@@ -1437,12 +1462,37 @@
                             }
                             @else
                             {
-                            <div class="pof-grid-3 pof-fields">
+                            <div class="pof-grid-3 pof-fields pp-add-fields">
+
+                                <!-- Category, Sub Category and the product : each
+                                     on its own full line, no label above (the box
+                                     says what it is) to keep the section short
+                                     (owner 2026-12-01); each free to pick, the
+                                     other two follow -->
+                                <app-search-dropdown
+                                    class="pof-span-all"
+                                    title="Category"
+                                    placeholder="All categories"
+                                    [items]="categoryItems"
+                                    [value]="categoryId || null"
+                                    [disabled]="!!editingId"
+                                    (valueChange)="onCategoryFilter($event)">
+                                </app-search-dropdown>
 
                                 <app-search-dropdown
-                                    class="pof-span-two"
-                                    [label]="info.item"
-                                    [placeholder]="productItems.length ? 'Search code or name' : 'No product'"
+                                    class="pof-span-all"
+                                    title="Sub Category"
+                                    placeholder="All sub categories"
+                                    [items]="subCategoryItems"
+                                    [value]="subCategoryId || null"
+                                    [disabled]="!!editingId"
+                                    (valueChange)="onSubCategoryFilter($event)">
+                                </app-search-dropdown>
+
+                                <app-search-dropdown
+                                    class="pof-span-all"
+                                    [title]="info.item"
+                                    [placeholder]="productItems.length ? 'All products : search code or name' : 'No product'"
                                     [items]="productItems"
                                     [value]="pickId || null"
                                     [required]="true"
@@ -1450,14 +1500,20 @@
                                     (valueChange)="onPickChange($event)">
                                 </app-search-dropdown>
 
+                                <!-- One line of four : New MRP | Last MRP |
+                                     Net Sale | Profit -->
+                                <div class="pof-span-all pp-add-four">
+
                                 <app-textbox
                                     class="rc-num"
-                                    label="New MRP (incl. VAT)"
+                                    label="New MRP"
+                                    title="New MRP (VAT inclusive)"
                                     inputMode="decimal"
                                     placeholder="0"
                                     [required]="true"
                                     [disabled]="!pick"
-                                    [value]="pickMrp"
+                                    [value]="pickMrp"
+                                    [class.pp-mrp-bad]="pickBelowCost"
                                     [taka]="true"
 
                                     (valueChange)="pickMrp = '' + $event"
@@ -1474,24 +1530,30 @@
 
                                 <app-textbox
                                     class="rc-num"
-                                    label="Net Sale (excl. VAT)"
+                                    [label]="pick && !pickBatches.length && pickLastCost > 0 ? 'Last Cost' : 'Cost'"
+                                    title="The highest unit cost of its stock (no stock : the cost of its latest batch) : the MRP is never below it"
                                     placeholder="—"
-                                    [value]="pickNetSale ? money(pickNetSale) : ''"
+                                    [value]="pickCost ? cost(pickCost) : ''"
                                     [readonly]="true">
                                 </app-textbox>
 
                                 <app-textbox
                                     class="rc-num"
-                                    [label]="profitLabel"
+                                    [label]="profitOnSale ? 'Profit (Sale)' : 'Profit (Cost)'"
+                                    [title]="profitLabel"
                                     placeholder="—"
                                     [value]="pickProfit === null ? '' : pct(pickProfit)"
                                     [readonly]="true">
                                 </app-textbox>
 
+                                </div>
+
+                                <!-- Last line : Notes and Add / Update -->
+                                <div class="pof-span-all pp-add-last">
+
                                 <app-textbox
-                                    class="pof-span-all"
-                                    label="Notes"
-                                    placeholder="Why the price changes …"
+                                    title="Notes"
+                                    placeholder="Notes : why the price changes …"
                                     [maxLength]="200"
                                     [disabled]="!pick"
                                     [value]="pickNotes"
@@ -1499,16 +1561,15 @@
                                     (enterPressed)="onAddLine()">
                                 </app-textbox>
 
-                                <!-- Add / Update : at the very bottom, after Notes -->
-                                <div class="pof-span-all pp-add-cell">
                                     <button
                                         type="button"
                                         class="pof-add"
                                         [disabled]="!defaults || batchesLoading"
                                         (click)="onAddLine()">
                                         <i [class]="editingId ? 'fas fa-check' : 'fas fa-plus'"></i>
-                                        {{ editingId ? 'Update' : 'Add' }}
+                                        {{ editingId ? 'Update' : addAllProducts.length ? 'Add All (' + addAllProducts.length + ')' : 'Add' }}
                                     </button>
+
                                 </div>
 
                             </div>
@@ -1530,9 +1591,34 @@
                             <div class="pof-card-header">
                                 <i class="fas fa-list-check"></i>
                                 <span>Price Change Summary</span>
-                                <span class="pof-count">
+                                <!-- the count beside the title; the % control on the right (owner 2026-12-01) -->
+                                <span class="pof-count pp-sum-count">
                                     {{ rowCount }} {{ rowCount === 1 ? 'product' : 'products' }} · {{ batchCount }} {{ batchCount === 1 ? 'batch' : 'batches' }}
                                 </span>
+                                @if (!isView && usesBasis)
+                                {
+                                    <!-- One profit % for all the rows -->
+                                    <span class="pp-sum-pct">
+                                        <span class="pp-sum-pct-label"><i class="fas fa-percent"></i>{{ profitOnSale ? 'Profit % (Sale)' : 'Profit % (Cost)' }}</span>
+                                        <input
+                                            class="pp-in"
+                                            inputmode="decimal"
+                                            placeholder="0"
+                                            aria-label="Profit % for all the rows"
+                                            [value]="summaryPercent"
+                                            (input)="summaryPercent = $any($event.target).value"
+                                            (keydown.enter)="applySummaryPercent()">
+                                        <button
+                                            type="button"
+                                            class="pp-inv-last pp-sum-apply"
+                                            title="Apply to all rows : every row's New MRP is worked out from its cost and this %"
+                                            [disabled]="!lines.length"
+                                            (click)="applySummaryPercent()">
+                                            <i class="fas fa-wand-magic-sparkles"></i>
+                                            Apply
+                                        </button>
+                                    </span>
+                                }
                             </div>
 
                             <div class="pof-table-scroll appcore-scrollbar">
@@ -1544,6 +1630,10 @@
                                         <col>
                                         <col class="pp-sum-c-bat">
                                         <col class="pp-im-c-num">
+                                        @if (!isView && usesBasis)
+                                        {
+                                            <col class="pp-im-c-num">
+                                        }
                                         <col class="pp-sum-c-old">
                                         <col class="pp-im-c-num">
                                         <col class="pp-sum-c-profit">
@@ -1563,6 +1653,10 @@
                                             <th>{{ info.item }}</th>
                                             <th class="pof-num" title="Batches taking the new MRP / in stock">Batches</th>
                                             <th class="pof-num">In Stock</th>
+                                            @if (!isView && usesBasis)
+                                            {
+                                                <th class="pof-num" title="The highest unit cost of its stock; no stock : the cost of its latest batch">Cost</th>
+                                            }
                                             <th class="pof-num">Old MRP</th>
                                             <th class="pof-num">New MRP</th>
                                             <th class="pof-num" [title]="profitLabel">{{ profitOnSale ? 'Profit (Sale)' : 'Profit (Cost)' }}</th>
@@ -1678,25 +1772,23 @@
                                                         }
                                                     </td>
                                                     <td class="pof-num">{{ qty(quantityOf(line.Ticked.length ? tickedOf(line) : line.Batches)) }} <span class="pof-unit">{{ line.Unit }}</span></td>
+                                                    @if (usesBasis)
+                                                    {
+                                                        <td class="pof-num pp-im-dim" [title]="line.Batches.length ? '' : 'No stock : the cost of its latest batch'">{{ lineCost(line) > 0 ? cost(lineCost(line)) : '—' }}</td>
+                                                    }
                                                     <td class="pof-num pp-im-dim">{{ line.Ticked.length ? mrpRange(oldMrps(line)) : (line.LastMrp ? money(line.LastMrp) : 'none') }}</td>
                                                     <td class="pof-num">
-                                                        @if (!usesBasis)
-                                                        {
-                                                            <input data-taka
-                                                                class="pp-in pp-in-mrp"
-                                                                inputmode="decimal"
-                                                                placeholder="0"
-                                                                title="The new MRP : left at its MRP, the model is not saved"
-                                                                [value]="line.NewMrp || ''"
-                                                                (dblclick)="$event.stopPropagation()"
-                                                                (change)="onLineMrp(line, $any($event.target).value)">
-                                                        }
-                                                        @else
-                                                        {
-                                                            <span class="pp-sum-mrp">{{ money(line.NewMrp) }}</span>
-                                                        }
+                                                        <input data-taka
+                                                            class="pp-in pp-in-mrp"
+                                                            inputmode="decimal"
+                                                            placeholder="0"
+                                                            [title]="usesBasis ? 'The new MRP : left empty or at its MRP, the product is not saved' : 'The new MRP : left at its MRP, the model is not saved'"
+                                                            [class.pp-bad]="lineBelowCost(line)"
+                                                            [value]="line.NewMrp || ''"
+                                                            (dblclick)="$event.stopPropagation()"
+                                                            (change)="onLineMrp(line, $any($event.target).value)">
                                                     </td>
-                                                    <td class="pof-num">{{ pct(lineProfit(line)) }}</td>
+                                                    <td class="pof-num" [class.os-missing]="lineBelowCost(line)">{{ pct(lineProfit(line)) }}</td>
                                                     @if (!usesBasis)
                                                     {
                                                         <td>
@@ -1727,7 +1819,7 @@
                                         {
                                             <tr>
                                                 <td
-                                                    [attr.colspan]="isView ? 7 : (usesBasis ? 8 : 9)"
+                                                    [attr.colspan]="isView ? 7 : 9"
                                                     class="pof-empty">
                                                     @if (usesBasis) { No {{ info.itemLower }} yet. Pick one above, enter its new MRP and press Add, or import the list from Excel. Double-click a product to edit it. }
                                                     @else { No motor bikes yet. Pick a brand and a model (or All models) above and press Add; then type the new MRPs here. }

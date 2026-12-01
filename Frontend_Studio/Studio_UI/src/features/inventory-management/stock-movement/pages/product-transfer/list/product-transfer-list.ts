@@ -56,11 +56,22 @@ import
 }
 from '../../../../../../shared/components/controls/control-tabs/control-tabs';
 
+import { SearchDropdownComponent } from '../../../../../../shared/components/controls/search-dropdown/search-dropdown';
+
 import
 {
     SearchBoxComponent
 }
 from '../../../../../../shared/components/utilities/search-box/search-box';
+
+import
+{
+    DateRange,
+    DateRangeComponent,
+    currentMonthRange,
+    rangeForQuery
+}
+from '../../../../../../shared/components/controls/date-range/date-range';
 
 import
 {
@@ -128,16 +139,22 @@ from '../../../../../../shared/components/utilities/progress-dialog/progress-run
 import
 {
     PRODUCT_TRANSFER_PRINT_KEY,
-    PRODUCT_TRANSFER_ROUTE,
-    PRODUCT_TRANSFER_TYPES,
     ProductTransferListRow,
     formatTransferDate,
     formatTransferMoney,
     formatTransferQty,
+    productTransferPageName,
+    productTransferRoute,
     productTransferType,
     warehouseText
 }
 from '../../../models/product-transfer.model';
+
+import
+{
+    pricingTypeOfUrl
+}
+from '../../../../pricing-labels/models/product-pricing.model';
 
 import
 {
@@ -199,7 +216,9 @@ interface ListNotice
         PageToolbarComponent,
         PageCanvasComponent,
         ControlTabsComponent,
+        SearchDropdownComponent,
         SearchBoxComponent,
+        DateRangeComponent,
         CommandCenterComponent,
         ListTableComponent,
         PaginationComponent,
@@ -280,14 +299,26 @@ export class ProductTransferList
     selectedTab:
         string = 'all';
 
-    readonly types =
-        [
-            { id:'', label:'All Types', icon:'fas fa-layer-group' },
-            ...PRODUCT_TRANSFER_TYPES.map(x => ({ id:x.type as string, label:x.title, icon:x.icon }))
-        ];
+    // One tab (the page); the statuses sit in a dropdown on the right
+    readonly pageTabs: ControlTab[] = [{ id:'list', label:'Product Transfers' }];
+
+    get statusFilterItems() { if (this.statusItemsFor !== this.tabs) { this.statusItemsFor = this.tabs; this.statusItemsCache = this.tabs.map(x => ({ label:x.id === 'all' ? 'All Statuses' : x.label, value:x.id })); } return this.statusItemsCache; }
+    private statusItemsCache: { label:string; value:string }[] = [];
+    private statusItemsFor?: ControlTab[];
+
+    // One page per product type (owner 2026-12-01) : the address of
+    // the page fixes the type; the list shows that type only
+    readonly pageType:
+        string = pricingTypeOfUrl(this.router.url);
+
+    readonly pageName:
+        string = productTransferPageName(this.pageType);
+
+    readonly pageRoute:
+        string = productTransferRoute(this.pageType);
 
     selectedType:
-        string = '';
+        string = this.pageType;
 
     //===========================================================
     // Data
@@ -432,7 +463,8 @@ export class ProductTransferList
                 type:
                     this.selectedType,
                 tab:
-                    this.selectedTab
+                    this.selectedTab,
+                ...rangeForQuery(this.searchText, { from:this.dateFrom, to:this.dateTo })
             })
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe
@@ -638,6 +670,33 @@ export class ProductTransferList
             );
     }
 
+    //===========================================================
+    // Date range : the current month by default; not sent while
+    // a search text is typed (search looks in all data)
+    //===========================================================
+
+    dateFrom:
+        Date | null =
+        currentMonthRange().from;
+
+    dateTo:
+        Date | null =
+        currentMonthRange().to;
+
+    onRangeChange
+    (
+        range:
+            DateRange
+    ):
+        void
+    {
+        this.dateFrom = range.from;
+
+        this.dateTo = range.to;
+
+        this.reload();
+    }
+
     // Back to page 1 and load
     private reload():
         void
@@ -713,7 +772,7 @@ export class ProductTransferList
     get summaryNote():
         string
     {
-        return this.searchText.trim() || this.selectedType
+        return this.searchText.trim()
             ? 'Filtered records'
             : 'All records';
     }
@@ -733,9 +792,7 @@ export class ProductTransferList
     add():
         void
     {
-        this.router.navigate(
-            [PRODUCT_TRANSFER_ROUTE, 'add'],
-            this.selectedType ? { queryParams:{ type:this.selectedType } } : {});
+        this.router.navigate([this.pageRoute, 'add']);
     }
 
     refresh():
@@ -749,7 +806,7 @@ export class ProductTransferList
 
         this.selectedTab = 'all';
 
-        this.selectedType = '';
+        this.selectedType = this.pageType;
 
         this.notice = null;
 
@@ -781,7 +838,7 @@ export class ProductTransferList
             return;
         }
 
-        this.router.navigate([PRODUCT_TRANSFER_ROUTE, 'view', row.PublicId]);
+        this.router.navigate([this.pageRoute, 'view', row.PublicId]);
     }
 
     // Only a draft is edited; any other opens to view
@@ -815,12 +872,12 @@ export class ProductTransferList
             row.Status !== 'Draft'
         )
         {
-            this.router.navigate([PRODUCT_TRANSFER_ROUTE, 'view', row.PublicId]);
+            this.router.navigate([this.pageRoute, 'view', row.PublicId]);
 
             return;
         }
 
-        this.router.navigate([PRODUCT_TRANSFER_ROUTE, 'edit', row.PublicId]);
+        this.router.navigate([this.pageRoute, 'edit', row.PublicId]);
     }
 
     onRowAction
@@ -1081,7 +1138,7 @@ export class ProductTransferList
         void
     {
         this.service
-            .getHistory()
+            .getHistory(this.pageType)
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe
             ({

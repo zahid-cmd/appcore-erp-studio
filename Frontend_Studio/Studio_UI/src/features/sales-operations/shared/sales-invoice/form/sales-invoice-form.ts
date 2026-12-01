@@ -849,7 +849,20 @@ implements OnInit, OnDestroy
     get canAddLines():
         boolean
     {
-        return this.hasCustomer || this.isQuotation;
+        return (this.hasCustomer && !this.saleStopped) || this.isQuotation;
+    }
+
+    // (owner 2026-12-01) Customer Profiles : Stop Sale Until Due
+    // Cleared, and he owes - no sale at all, so nothing is added
+    // (the Shelf, Add and the search are closed). A quotation is
+    // not a sale; a saved invoice being read is not touched.
+    get saleStopped():
+        boolean
+    {
+        return !this.isQuotation
+            && !this.isReadonly
+            && !!this.customer?.StopSaleOnDue
+            && (this.customer?.Balance ?? 0) > 0;
     }
 
     customerLoading:
@@ -996,6 +1009,13 @@ implements OnInit, OnDestroy
 
     subCategoryId:
         number | null =
+        null;
+
+    // A picked item shows its own category / sub category; the
+    // filters that were set before it come back when it goes
+    // (owner 2026-12-01)
+    private followedFilter:
+        { categoryId:number | null; subCategoryId:number | null } | null =
         null;
 
     categoryItems:
@@ -1712,8 +1732,8 @@ implements OnInit, OnDestroy
             {
                 icon: 'fa-regular fa-credit-card',
                 label: 'Credit Sale',
-                value: s.AllowCreditSale ? (s.EnforceCreditLimit ? 'Within credit limit' : 'Allowed') : 'Cash only',
-                tone: s.AllowCreditSale ? 'ok' : 'off'
+                value: !s.AllowCreditSale ? 'Cash only' : this.owesBlockText ? 'Blocked : customer owes' : (s.EnforceCreditLimit ? 'Within credit limit' : 'Allowed'),
+                tone: s.AllowCreditSale && !this.owesBlockText ? 'ok' : 'off'
             },
             {
                 icon: 'fa-regular fa-pen-to-square',
@@ -3806,6 +3826,18 @@ implements OnInit, OnDestroy
         return (this.customer?.Balance ?? 0) > 0;
     }
 
+    // (owner 2026-12-01) the head of the Receivable figure : what a
+    // due means for this sale
+    get balanceLabel():
+        string
+    {
+        return !this.balanceOwed
+            ? 'Receivable'
+            : this.customer?.StopSaleOnDue
+                ? 'Owes : No Sale'
+                : 'Owes : No New Credit';
+    }
+
     get creditLimitText():
         string
     {
@@ -4067,6 +4099,8 @@ implements OnInit, OnDestroy
         this.selectedProduct =
             null;
 
+        this.releaseFollow();
+
         this.clearTimer('search');
 
         const term =
@@ -4136,6 +4170,10 @@ implements OnInit, OnDestroy
         const id =
             Number(value) || null;
 
+        // chosen by hand : it stays
+        this.followedFilter =
+            null;
+
         if
         (
             id === this.categoryId
@@ -4182,6 +4220,10 @@ implements OnInit, OnDestroy
         const id =
             Number(value) || null;
 
+        // chosen by hand : it stays
+        this.followedFilter =
+            null;
+
         if
         (
             id === this.subCategoryId
@@ -4216,6 +4258,80 @@ implements OnInit, OnDestroy
         this.loadProductList();
 
         this.refilter();
+    }
+
+    // A picked item : the Category and Sub Category boxes show
+    // its own. The item list is not narrowed, so any other item
+    // can still be picked (owner 2026-12-01)
+    private followProduct
+    (
+        product:
+            SalesInvoiceProduct
+    ):
+        void
+    {
+        const categoryId =
+            product.ProductCategoryId || null;
+
+        const subCategoryId =
+            product.ProductSubCategoryId || null;
+
+        if
+        (
+            !categoryId
+            ||
+            (
+                categoryId === this.categoryId
+                &&
+                subCategoryId === this.subCategoryId
+            )
+        )
+        {
+            return;
+        }
+
+        if (!this.followedFilter)
+        {
+            this.followedFilter =
+            {
+                categoryId:
+                    this.categoryId,
+                subCategoryId:
+                    this.subCategoryId
+            };
+        }
+
+        this.categoryId =
+            categoryId;
+
+        this.subCategoryId =
+            subCategoryId;
+
+        this.buildSubCategoryItems();
+    }
+
+    // The picked item went : the boxes go back to what they were
+    private releaseFollow():
+        void
+    {
+        const before =
+            this.followedFilter;
+
+        if (!before)
+        {
+            return;
+        }
+
+        this.followedFilter =
+            null;
+
+        this.categoryId =
+            before.categoryId;
+
+        this.subCategoryId =
+            before.subCategoryId;
+
+        this.buildSubCategoryItems();
     }
 
     // A filter changed : only narrows the search; the list is
@@ -4671,6 +4787,8 @@ implements OnInit, OnDestroy
         this.selectedProduct =
             product;
 
+        this.followProduct(product);
+
         this.searchOpen =
             false;
 
@@ -4750,6 +4868,8 @@ implements OnInit, OnDestroy
 
         this.selectedProduct =
             null;
+
+        this.releaseFollow();
 
         this.qtyText =
             '1';
@@ -5588,7 +5708,8 @@ implements OnInit, OnDestroy
         }
 
         // An item added : the customer card minimizes (more room)
-        if (this.customer) { this.customerCollapsed = true; }
+        // Motor Bikes only : SP / AC keep the full customer card (owner 2026-12-01)
+        if (this.customer && this.isBikes) { this.customerCollapsed = true; }
 
         this.lines =
         [
@@ -5800,6 +5921,16 @@ implements OnInit, OnDestroy
             { label:'Credit Card EMI', value:'CreditCard' },
             { label:'In-House EMI', value:'InHouse' }
         ];
+
+    // SP / AC (owner 2026-12-02) : Credit Card EMI only; In-House
+    // EMI stays a motor bike sale
+    get emiTypeOptions():
+        SelectItem[]
+    {
+        return this.page.pageType === 'MB'
+            ? this.emiTypeItems
+            : this.emiTypeItems.filter(x => x.value === 'CreditCard');
+    }
 
     onEmiTypeChange
     (
@@ -6203,10 +6334,23 @@ implements OnInit, OnDestroy
         return roundMoney(Math.max(0, this.customer?.Balance ?? 0));
     }
 
+    // (owner 2026-12-01) one due at a time : while the customer
+    // owes anything - at any branch - nothing is available
     get creditAvailable():
         number
     {
-        return roundMoney(Math.max(0, this.creditLimit - this.creditUsed));
+        return this.creditUsed > 0
+            ? 0
+            : roundMoney(Math.max(0, this.creditLimit - this.creditUsed));
+    }
+
+    // The server refuses the same (not a switch)
+    get owesBlockText():
+        string
+    {
+        return this.creditUsed > 0 && !this.isReadonly
+            ? `The customer already owes ${formatMoney(this.creditUsed)} : no new credit until it is cleared. Cash sale only.`
+            : '';
     }
 
     get creditDraft():
@@ -6246,6 +6390,11 @@ implements OnInit, OnDestroy
     get creditIssue():
         string
     {
+        if (this.owesBlockText)
+        {
+            return this.owesBlockText;
+        }
+
         if (this.creditEnforced)
         {
             if (!(this.creditLimit > 0))
@@ -6527,7 +6676,8 @@ implements OnInit, OnDestroy
             return 'Walk-in customers are cash only.';
         }
 
-        return '';
+        // (owner 2026-12-01) he owes : no new credit
+        return this.owesBlockText;
     }
 
     // Why EMI is closed ('' = open)
@@ -6536,7 +6686,14 @@ implements OnInit, OnDestroy
     {
         if (!this.defaults?.EmiAvailable)
         {
-            return 'EMI : only motor bikes are sold on EMI.';
+            return 'EMI sales are not part of this company\'s package.';
+        }
+
+        // SP / AC (owner 2026-12-02) : Credit Card EMI only, on the
+        // page's own switch
+        if (this.page.pageType !== 'MB' && !this.switches?.AllowCreditCardEmi)
+        {
+            return 'Credit Card EMI is OFF (System Configuration \u203A Allow Credit Card EMI).';
         }
 
         // each EMI sale type has its own switch (2026-11-27)
@@ -7056,6 +7213,11 @@ implements OnInit, OnDestroy
                 : '';
         }
 
+        if (this.saleStopped)
+        {
+            return `No sale for this customer : he owes ${formatMoney(this.customer?.Balance ?? 0)} and Stop Sale Until Due Cleared is ON (Customer Profiles). Receive the due first.`;
+        }
+
         const due =
             this.figures.Due;
 
@@ -7175,9 +7337,34 @@ implements OnInit, OnDestroy
             return;
         }
 
+        // Credit : the term is taken at once, like the Credit tab of
+        // the MB invoice (owner 2026-12-01), then the credit terms
+        // open. Before, the term stayed Cash until OK on the pop-up :
+        // closing it left the Credit button lit on a cash sale, and
+        // the pop-up could not be opened again. Nothing given on the
+        // pop-up = the whole balance on credit.
         if (next === 'Credit' && !this.creditBlockText)
         {
-            this.openCredit();
+            this.paymentTerm = 'Credit';
+            this.creditAmount = 0;
+
+            if (this.payments.some(row => row.Mode === 'EMI'))
+            {
+                this.payments =
+                    this.payments.filter(row => row.Mode !== 'EMI');
+
+                this.toast.info('Checkout', 'The EMI row was removed : it is taken only with payment term EMI.');
+            }
+
+            this.syncEmiAccount();
+
+            this.onChanged();
+
+            if (this.customer && this.customer.CustomerId > 0)
+            {
+                this.openCredit();
+            }
+
             return;
         }
         const blocked =
@@ -7506,7 +7693,7 @@ implements OnInit, OnDestroy
         if (added.length > 0)
         {
             // An item added : the customer card minimizes (more room)
-            if (this.customer) { this.customerCollapsed = true; }
+            if (this.customer && this.isBikes) { this.customerCollapsed = true; }
 
             this.lines =
             [
@@ -7931,7 +8118,7 @@ implements OnInit, OnDestroy
         else
         {
             // An item added : the customer card minimizes (more room)
-            if (this.customer) { this.customerCollapsed = true; }
+            if (this.customer && this.isBikes) { this.customerCollapsed = true; }
 
             this.lines =
             [
@@ -8536,7 +8723,7 @@ implements OnInit, OnDestroy
             }
             else
             {
-                if (this.customer) { this.customerCollapsed = true; }
+                if (this.customer && this.isBikes) { this.customerCollapsed = true; }
 
                 this.lines =
                 [
@@ -12756,6 +12943,35 @@ implements OnInit, OnDestroy
     // Cancel (inline panel; reason at least 5 characters)
     //===========================================================
 
+    // The page area of the layout (right of the sidebar, under the
+    // top bar, above the footer) : the cancel pop-up is centred in it
+    cancelBox:
+        { left:number | null; top:number | null; width:number | null; height:number | null } =
+        { left:null, top:null, width:null, height:null };
+
+    private pageCanvasBox():
+        { left:number | null; top:number | null; width:number | null; height:number | null }
+    {
+        const canvas =
+            document.querySelector('main.content') as HTMLElement | null;
+
+        if (!canvas)
+        {
+            return { left:null, top:null, width:null, height:null };
+        }
+
+        const box =
+            canvas.getBoundingClientRect();
+
+        const top =
+            Math.max(box.top, 0);
+
+        const bottom =
+            Math.min(box.bottom, window.innerHeight);
+
+        return { left:box.left, top, width:box.width, height:Math.max(bottom - top, 0) };
+    }
+
     openCancel():
         void
     {
@@ -12766,6 +12982,10 @@ implements OnInit, OnDestroy
         {
             return;
         }
+
+        // the pop-up sits in the centre of the page canvas
+        this.cancelBox =
+            this.pageCanvasBox();
 
         this.cancelOpen =
             true;
@@ -12816,7 +13036,7 @@ implements OnInit, OnDestroy
             return 'Nothing was posted : the invoice is only marked Cancelled.';
         }
 
-        return 'The journal, the receipt, the stock and the VAT are reversed and the invoice becomes Cancelled. This cannot be undone. Not allowed when anything was returned or a Price Adjustment was released by it.';
+        return 'The journal, the stock and the VAT are reversed and the invoice becomes Cancelled. The money received stays : it becomes the customer\'s credit, refunded by Accounts. This cannot be undone. Not allowed when anything was returned or a Price Adjustment was released by it.';
     }
 
     confirmCancel():
@@ -14451,6 +14671,8 @@ implements OnInit, OnDestroy
                             this.lines.length > 0
                             &&
                             this.customer
+                            &&
+                            this.isBikes
                         )
                         {
                             this.customerCollapsed =

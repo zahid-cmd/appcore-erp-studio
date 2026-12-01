@@ -108,6 +108,33 @@ public class ServiceInvoicesController
     [HttpPut("{publicId:guid}/deliver")]
     public Task<IActionResult> Deliver(Guid publicId) =>
         Save("Update", userId => _repository.DeliverAsync(publicId, userId), "The delivery could not be saved.");
+
+    // Due Collection (owner 2026-12-01) : the Receive Payment icon
+    // of a row on the list. The permission is the Receipt Voucher
+    // page's own Add : without it the icon is not shown and the
+    // call is refused.
+    private const string ReceiptVoucherRoute = "/%/receipt-voucher";
+
+    [HttpGet("due-collection-access")]
+    public Task<IActionResult> GetDueCollectionAccess() =>
+        Run(
+            async () => Ok(new AppCore.Application.SalesOperations.Shared.SalesInvoiceDueAccessDto { Allowed = await CanOn(ReceiptVoucherRoute, "Add") }),
+            "The due collection permission could not be read.");
+
+    [HttpPut("{publicId:guid}/collect-due")]
+    public async Task<IActionResult> CollectDue(Guid publicId, [FromBody] AppCore.Application.SalesOperations.Shared.CollectSalesInvoiceDueDto? dto)
+    {
+        if (!await CanOn(ReceiptVoucherRoute, "Add"))
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, "You do not have the Add permission on the Receipt Voucher page.");
+        }
+
+        long userId = UserId;
+
+        return await Run(
+            async () => Ok(await _repository.CollectDueAsync(publicId, dto ?? new AppCore.Application.SalesOperations.Shared.CollectSalesInvoiceDueDto(), userId)),
+            "The due could not be collected.");
+    }
 }
 
 

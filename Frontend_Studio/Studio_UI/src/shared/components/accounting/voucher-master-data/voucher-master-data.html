@@ -169,25 +169,9 @@
 
                 </span>
 
-                <button
-
-                    type="button"
-
-                    class="vmd-add"
-
-                    [disabled]="!canAddDebit || loading"
-
-                    (click)="addDebit()">
-
-                    <i class="fas fa-plus"></i>
-
-                    Add
-
-                </button>
-
             </div>
 
-            <div class="vmd-grid vmd-grid-2">
+            <div class="vmd-grid vmd-grid-3 vmd-grid-entry vmd-grid-money">
 
                 <app-search-dropdown
 
@@ -265,6 +249,17 @@
 
                 </app-textbox>
 
+                <div class="vmd-add-cell">
+                    <button
+                        type="button"
+                        class="vmd-add"
+                        [disabled]="!canAddDebit || loading"
+                        (click)="addDebit()">
+                        <i class="fas fa-plus"></i>
+                        Add
+                    </button>
+                </div>
+
             </div>
 
             @if (debitError)
@@ -322,26 +317,27 @@
                     {{ isPayment ? 'Debit' : 'Credit' }}
 
                 </span>
-
-                <button
-
-                    type="button"
-
-                    class="vmd-add"
-
-                    [disabled]="!canAddCredit || loading"
-
-                    (click)="addCredit()">
-
-                    <i class="fas fa-plus"></i>
-
-                    Add
-
-                </button>
+                <!-- Current balance of the picked ledger (2026-11-29) -->
+                <div class="vmd-curbal vmd-curbal-head">
+                    @if (creditLedger)
+                    {
+                        <span class="vmd-curbal-label">Current Balance</span>
+                        @if (creditBalanceLoading)
+                        {
+                            <b class="vmd-curbal-value"><i class="fas fa-spinner fa-spin"></i></b>
+                        }
+                        @else
+                        {
+                            <b class="vmd-curbal-value"
+                               [class.vmd-dr]="creditBalanceSide === 'Dr'"
+                               [class.vmd-cr]="creditBalanceSide === 'Cr'">{{ creditBalanceText }}</b>
+                        }
+                    }
+                </div>
 
             </div>
 
-            <div class="vmd-grid vmd-grid-2">
+            <div class="vmd-grid vmd-grid-3 vmd-grid-entry">
 
                 <app-dropdown
 
@@ -360,24 +356,6 @@
                     [required]="true">
 
                 </app-dropdown>
-
-                <!-- Current balance of the picked ledger (2026-11-29) -->
-                <div class="vmd-curbal">
-                    @if (creditLedger)
-                    {
-                        <span class="vmd-curbal-label">Current Balance</span>
-                        @if (creditBalanceLoading)
-                        {
-                            <b class="vmd-curbal-value"><i class="fas fa-spinner fa-spin"></i></b>
-                        }
-                        @else
-                        {
-                            <b class="vmd-curbal-value"
-                               [class.vmd-dr]="creditBalanceSide === 'Dr'"
-                               [class.vmd-cr]="creditBalanceSide === 'Cr'">{{ creditBalanceText }}</b>
-                        }
-                    }
-                </div>
 
                 <app-search-dropdown
 
@@ -454,6 +432,17 @@
                     [disabled]="!canAddCredit">
 
                 </app-textbox>
+
+                <div class="vmd-add-cell">
+                    <button
+                        type="button"
+                        class="vmd-add"
+                        [disabled]="!canAddCredit || loading"
+                        (click)="addCredit()">
+                        <i class="fas fa-plus"></i>
+                        Add
+                    </button>
+                </div>
 
             </div>
 

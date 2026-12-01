@@ -38,6 +38,10 @@
 
                 command1Permission="add"
 
+                [command1Disabled]="!!cash?.Blocked"
+
+                [command1Title]="cash?.Blocked ? 'Sales are blocked : remit the branch cash first' : ''"
+
                 (command1Click)="add()"
 
                 command2Text="Refresh"
@@ -77,19 +81,52 @@
 
             pageToolbarLeft
 
-            [tabs]="tabs"
+            [tabs]="pageTabs"
 
-            [(selectedTab)]="selectedTab"
-
-            (selectedTabChange)="onTabChange($event)">
+            selectedTab="list">
 
         </app-control-tabs>
 
+        <app-date-range
+            pageToolbarLeft
+            [from]="dateFrom"
+            [to]="dateTo"
+            [searching]="!!searchText.trim()"
+            (rangeChange)="onRangeChange($event)">
+        </app-date-range>
+
+        <!-- Status : a dropdown on the right (owner 2026-12-01); one tab on the left -->
+        <app-search-dropdown
+            pageToolbarRight
+            class="sl-status-dd"
+            placeholder="All Statuses"
+            [items]="statusFilterItems"
+            labelField="label"
+            valueField="value"
+            [value]="selectedTab"
+            (valueChange)="onTabChange($event || 'all')">
+        </app-search-dropdown>
+
         <div
 
             pageToolbarRight
 
             class="si-list-tools">
+
+            <!-- Daily Cash Remittance : the branch's cash (red while
+                 cash of an earlier day is not remitted) -->
+            @if (cash)
+            {
+                <button
+                    type="button"
+                    class="si-cash-btn"
+                    [class.si-cash-btn-bad]="cash.Blocked"
+                    [title]="cashTitle"
+                    (click)="openCash()">
+                    <i class="fas fa-vault"></i>
+                    Cash Tk {{ money(cash.Balance) }}
+                </button>
+            }
 
             @if (notice)
             {
@@ -287,5 +324,33 @@
     <app-confirm-dialog></app-confirm-dialog>
 
     <app-progress-dialog></app-progress-dialog>
+
+
+    <!-- =====================================================
+         DUE COLLECTION (the Receive Payment icon of a row)
+    ====================================================== -->
+
+    @if (collectTarget)
+    {
+        <app-due-collection-dialog
+            [target]="collectTarget"
+            (collect)="onCollectDue($event)"
+            (closed)="closeCollect()">
+        </app-due-collection-dialog>
+    }
+
+
+    <!-- =====================================================
+         DAILY CASH REMITTANCE (the Cash button of the toolbar)
+    ====================================================== -->
+
+    @if (cashOpen && cash)
+    {
+        <app-cash-remittance-dialog
+            [status]="cash"
+            (transfer)="onCashTransfer($event)"
+            (closed)="closeCash()">
+        </app-cash-remittance-dialog>
+    }
 
 </div>

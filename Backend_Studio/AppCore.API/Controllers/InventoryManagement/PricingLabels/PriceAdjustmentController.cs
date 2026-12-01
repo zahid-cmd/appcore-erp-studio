@@ -45,8 +45,32 @@ namespace AppCore.Api.Controllers.InventoryManagement.PricingLabels;
 public class PriceAdjustmentController
     : ControllerBase
 {
+    // One page per product type (owner 2026-12-01) : each checks
+    // its own page's permission. An unknown type = any of the three.
     private const string PageRoute =
-        "/inventory-management/%/price-adjustment";
+        "/inventory-management/%/price-stock-adjustment-";
+
+    private static string RouteOf(string? type)
+    {
+        switch ((type ?? string.Empty).Trim().ToUpperInvariant())
+        {
+            case "MB": return PageRoute + "motor-bikes";
+            case "SP": return PageRoute + "spare-parts";
+            case "AC": return PageRoute + "accessories";
+            default: return PageRoute + "%";
+        }
+    }
+
+    private static string PageNameOf(string? type)
+    {
+        switch ((type ?? string.Empty).Trim().ToUpperInvariant())
+        {
+            case "MB": return "Price & Stock Adjustment - Motor Bikes";
+            case "SP": return "Price & Stock Adjustment - Spare Parts";
+            case "AC": return "Price & Stock Adjustment - Accessories";
+            default: return "Price & Stock Adjustment";
+        }
+    }
 
     private readonly IPriceAdjustmentRepository _repository;
 
@@ -92,20 +116,21 @@ public class PriceAdjustmentController
 
     private async Task<IActionResult?> DenyAsync
     (
-        string activity
+        string activity,
+        string? type
     )
     {
         bool allowed =
             await _effectiveAccess.HasActivityAsync(
                 UserId,
-                PageRoute,
+                RouteOf(type),
                 activity);
 
         return allowed
             ? null
             : Fail(
                 StatusCodes.Status403Forbidden,
-                $"You do not have the \"{activity}\" permission on Price Adjustment.");
+                $"You do not have the \"{activity}\" permission on {PageNameOf(type)}.");
     }
 
 
@@ -144,12 +169,13 @@ public class PriceAdjustmentController
     private async Task<IActionResult> Guarded
     (
         string activity,
+        string? type,
         Func<Task<IActionResult>> action,
         string failure
     )
     {
         IActionResult? denied =
-            await DenyAsync(activity);
+            await DenyAsync(activity, type);
 
         return denied ?? await Run(action, failure);
     }
@@ -240,6 +266,7 @@ public class PriceAdjustmentController
 
         return Guarded(
             "Add",
+            dto?.Type,
             async () =>
             {
                 long id =
@@ -274,6 +301,7 @@ public class PriceAdjustmentController
 
         return await Guarded(
             "Update",
+            await _repository.GetPageTypeAsync(id),
             async () =>
             {
                 await _repository.UpdateAsync(id, dto ?? new UpdatePriceAdjustmentDto(), userId);
@@ -302,6 +330,7 @@ public class PriceAdjustmentController
 
         return await Guarded(
             "Delete",
+            await _repository.GetPageTypeAsync(id),
             async () =>
             {
                 await _repository.DeleteAsync(id, userId);
@@ -330,6 +359,7 @@ public class PriceAdjustmentController
 
         return await Guarded(
             "Restore",
+            await _repository.GetPageTypeAsync(id),
             async () =>
             {
                 await _repository.RestoreAsync(id, userId);
@@ -363,6 +393,7 @@ public class PriceAdjustmentController
 
         return await Guarded(
             "Post",
+            await _repository.GetPageTypeAsync(id),
             async () =>
             {
                 await _repository.PostAsync(id, userId);
@@ -392,6 +423,7 @@ public class PriceAdjustmentController
 
         return await Guarded(
             "Cancel",
+            await _repository.GetPageTypeAsync(id),
             async () =>
             {
                 await _repository.CancelAsync(id, dto ?? new CancelPriceAdjustmentDto(), userId);
@@ -407,10 +439,11 @@ public class PriceAdjustmentController
     //===========================================================
 
     [HttpGet("history")]
-    public Task<IActionResult> GetHistory()
+    public Task<IActionResult> GetHistory(
+        [FromQuery] string? type)
     {
         return Run(
-            async () => Ok(await _repository.GetHistoryAsync()),
+            async () => Ok(await _repository.GetHistoryAsync(type)),
             "Failed to load the price adjustment history.");
     }
 

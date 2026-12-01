@@ -81,6 +81,13 @@ public class CashAccounts
 
     public bool PaymentAccount { get; set; }
 
+    //===============================================================
+    // Central Cash (owner 2026-12-02) : the one cash account the
+    // branches remit their daily cash to (Daily Cash Remittance)
+    //===============================================================
+
+    public bool IsCentralCash { get; set; }
+
     //===========================================================
     // Soft Delete
     //===========================================================

@@ -4,7 +4,9 @@
 
 import
 {
-    ProductPricingType
+    ProductPricingType,
+    pricingTypeName,
+    pricingTypeSlug
 }
 from './product-pricing.model';
 
@@ -24,9 +26,28 @@ from '../../../../environments/environment';
 // Motor Bikes print a hang-tag per bike (QR adds the chassis no).
 //===============================================================
 
-// Menu route of the page
-export const BARCODE_MANAGEMENT_ROUTE =
-    '/inventory-management/pricing-labels/barcode-management';
+// Menu route of the page of a product type : Barcode & Label -
+// Motor Bikes / - Spare Parts / - Accessories (owner 2026-12-01)
+export function barcodeLabelRoute
+(
+    type:
+        string
+):
+    string
+{
+    return '/inventory-management/barcode-label/barcode-label-' + pricingTypeSlug(type);
+}
+
+// The page name of a product type
+export function barcodeLabelPageName
+(
+    type:
+        string
+):
+    string
+{
+    return 'Barcode & Label - ' + pricingTypeName(type);
+}
 
 
 //===============================================================

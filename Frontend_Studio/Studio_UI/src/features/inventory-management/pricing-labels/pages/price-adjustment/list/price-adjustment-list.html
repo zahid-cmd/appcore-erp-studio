@@ -5,8 +5,8 @@
     ====================================================== -->
 
     <app-page-header
-        title="Price &amp; Stock Adjustment"
-        subtitle="Pricing &amp; Labels : a price circular revalues the stock on hand on its cut-off date"
+        [title]="pageName"
+        subtitle="A price circular revalues the stock on hand on its cut-off date"
         icon="fas fa-scale-unbalanced"
         art="catalog">
 
@@ -55,11 +55,18 @@
 
         <app-control-tabs
             pageToolbarLeft
-            [tabs]="tabs"
-            [selectedTab]="selectedTab"
-            (selectedTabChange)="onTabChange($event)">
+            [tabs]="pageTabs"
+            selectedTab="list">
 
         </app-control-tabs>
+
+        <app-date-range
+            pageToolbarLeft
+            [from]="dateFrom"
+            [to]="dateTo"
+            [searching]="!!searchText.trim()"
+            (rangeChange)="onRangeChange($event)">
+        </app-date-range>
 
         <div
             pageToolbarRight
@@ -85,28 +92,20 @@
                 </div>
             }
 
-            <div
-                class="os-types"
-                role="group"
-                aria-label="Product type">
-
-                @for (type of types; track type.id)
-                {
-                    <button
-                        type="button"
-                        class="os-type"
-                        [class.is-on]="selectedType === type.id"
-                        [attr.aria-pressed]="selectedType === type.id"
-                        (click)="onTypeChange(type.id)">
-                        <i [class]="type.icon"></i>
-                        {{ type.label }}
-                        <b>{{ typeCount(type.id) }}</b>
-                    </button>
-                }
-
-            </div>
-
         </div>
+
+        <!-- status (was the tabs) -->
+        <app-search-dropdown
+            pageToolbarRight
+            class="il-status-dd"
+            placeholder="All Statuses"
+            [items]="statusFilterItems"
+            labelField="label"
+            valueField="value"
+            [value]="selectedTab"
+            (valueChange)="onTabChange($event || 'all')">
+
+        </app-search-dropdown>
 
     </app-page-toolbar>
 

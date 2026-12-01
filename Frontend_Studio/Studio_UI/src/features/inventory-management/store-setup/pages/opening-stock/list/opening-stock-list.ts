@@ -56,11 +56,22 @@ import
 }
 from '../../../../../../shared/components/controls/control-tabs/control-tabs';
 
+import { SearchDropdownComponent } from '../../../../../../shared/components/controls/search-dropdown/search-dropdown';
+
 import
 {
     SearchBoxComponent
 }
 from '../../../../../../shared/components/utilities/search-box/search-box';
+
+import
+{
+    DateRange,
+    DateRangeComponent,
+    currentMonthRange,
+    rangeForQuery
+}
+from '../../../../../../shared/components/controls/date-range/date-range';
 
 import
 {
@@ -186,7 +197,9 @@ type OpeningStockRow =
         PageToolbarComponent,
         PageCanvasComponent,
         ControlTabsComponent,
+        SearchDropdownComponent,
         SearchBoxComponent,
+        DateRangeComponent,
         CommandCenterComponent,
         ListTableComponent,
         PaginationComponent,
@@ -256,6 +269,13 @@ export class OpeningStockList
 
     selectedTab:
         string = 'all';
+
+    // One tab (the page); the statuses sit in a dropdown on the right
+    readonly pageTabs: ControlTab[] = [{ id:'list', label:'Opening Stock' }];
+
+    get statusFilterItems() { if (this.statusItemsFor !== this.tabs) { this.statusItemsFor = this.tabs; this.statusItemsCache = this.tabs.map(x => ({ label:x.id === 'all' ? 'All Statuses' : x.label, value:x.id })); } return this.statusItemsCache; }
+    private statusItemsCache: { label:string; value:string }[] = [];
+    private statusItemsFor?: ControlTab[];
 
     readonly types =
         [
@@ -377,7 +397,8 @@ export class OpeningStockList
                 sort:this.sortField,
                 dir:this.sortDirection,
                 type:this.selectedType,
-                tab:this.selectedTab
+                tab:this.selectedTab,
+                ...rangeForQuery(this.searchText, { from:this.dateFrom, to:this.dateTo })
             })
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe
@@ -510,6 +531,33 @@ export class OpeningStockList
         number
     {
         return Number(this.counts['Type_' + (type || 'All')] ?? 0);
+    }
+
+    //===========================================================
+    // Date range : the current month by default; not sent while
+    // a search text is typed (search looks in all data)
+    //===========================================================
+
+    dateFrom:
+        Date | null =
+        currentMonthRange().from;
+
+    dateTo:
+        Date | null =
+        currentMonthRange().to;
+
+    onRangeChange
+    (
+        range:
+            DateRange
+    ):
+        void
+    {
+        this.dateFrom = range.from;
+
+        this.dateTo = range.to;
+
+        this.reload();
     }
 
     // Back to page 1 and load (search, filters, paging on the server)

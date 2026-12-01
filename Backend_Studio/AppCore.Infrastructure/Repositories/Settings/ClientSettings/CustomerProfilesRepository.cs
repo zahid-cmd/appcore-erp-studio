@@ -217,6 +217,7 @@ public class CustomerProfilesRepository :
                         ReceivableLedgerCode = x.ReceivableLedgerCode,
                         ReceivableLedgerName = x.ReceivableLedgerName,
                         CreditLimit = x.CreditLimit,
+                        StopSaleOnDue = x.StopSaleOnDue,
                         IsWalkIn = x.IsWalkIn,
                         IsCorporate = x.IsCorporate,
                         TinNo = x.TinNo,
@@ -764,6 +765,9 @@ public class CustomerProfilesRepository :
 
         public decimal CreditLimit { get; init; }
 
+        // null : kept as it is
+        public bool? StopSaleOnDue { get; init; }
+
         // Outside only
         public bool IsWalkIn { get; init; }
 
@@ -972,6 +976,7 @@ public class CustomerProfilesRepository :
             ReceivableLedgerCode = dto.ReceivableLedgerCode,
             ReceivableLedgerName = dto.ReceivableLedgerName,
             CreditLimit = dto.CreditLimit,
+            StopSaleOnDue = dto.StopSaleOnDue,
             // null (an older page) keeps the tag : the update can
             // only clear it
             IsWalkIn = dto.IsWalkIn ?? true,
@@ -1273,6 +1278,9 @@ public class CustomerProfilesRepository :
 
             CreditLimit =
                 Math.Round(dto.CreditLimit, 2),
+
+            StopSaleOnDue =
+                dto.StopSaleOnDue,
 
             IsWalkIn =
                 !inbound
@@ -1842,6 +1850,11 @@ public class CustomerProfilesRepository :
         entity.LocationId = input.LocationId;
         entity.ReceivableLedgerName = entity.DisplayName;
         entity.CreditLimit = input.CreditLimit;
+
+        if (input.StopSaleOnDue.HasValue)
+        {
+            entity.StopSaleOnDue = input.StopSaleOnDue.Value;
+        }
         entity.IsWalkIn = input.IsWalkIn;
         entity.IsCorporate = input.IsCorporate;
         entity.TinNo = input.TinNo;

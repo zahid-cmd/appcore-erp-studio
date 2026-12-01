@@ -977,10 +977,11 @@ export class ProductShelfComponent
             return;
         }
 
-        // Picked already, clicked again : one more of it (only the
-        // pages that ask for it : options.reclickAddsQty)
+        // Picked already, clicked again : one more of it. On every
+        // page that uses the shelf (owner 2026-12-01); a page can
+        // still turn it off with options.reclickAddsQty = false
         const picked =
-            this.options.reclickAddsQty
+            this.options.reclickAddsQty !== false
                 ? this.tray.find(x => x.product.code === item.code)
                 : undefined;
 
@@ -989,8 +990,26 @@ export class ProductShelfComponent
             picked
         )
         {
+            // never past the cap of the item (the stock on hand on a
+            // sales page, Max Stock Level on a purchase) : owner 2026-12-02
+            const next =
+                poRound(this.num(picked.qtyText) + 1, 2);
+
+            const free =
+                this.options.showFree ? this.num(picked.freeText) : 0;
+
+            if
+            (
+                picked.product.room !== null
+                &&
+                next + (free > 0 ? free : 0) > picked.product.room
+            )
+            {
+                return;
+            }
+
             picked.qtyText =
-                String(poRound(this.num(picked.qtyText) + 1, 2));
+                String(next);
 
             this.confirmDiscard =
                 false;
@@ -1016,6 +1035,13 @@ export class ProductShelfComponent
 
         this.confirmDiscard =
             false;
+
+        // The first click is one of it; each click after adds one
+        // (the Qty box is selected : typing still replaces it)
+        if (this.options.reclickAddsQty !== false && !this.tray[0].qtyText)
+        {
+            this.tray[0].qtyText = '1';
+        }
 
         // Margin given, no DP yet : worked out from MRP
         this.derive(this.tray[0], 'margin');

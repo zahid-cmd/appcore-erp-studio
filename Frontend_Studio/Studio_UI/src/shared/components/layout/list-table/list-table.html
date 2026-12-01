@@ -59,11 +59,14 @@
              LOADING
         ===================================================== -->
 
+        <!-- The loader sits in the centre of the table body, under
+             the header (owner 2026-12-01) : not the page canvas, where
+             it ran into the column header -->
         <div
             *ngIf="loading"
             class="table-state">
 
-            <app-orbit-loader>
+            <app-orbit-loader place="inline">
 
             </app-orbit-loader>
 

@@ -197,6 +197,21 @@
                                         </span>
                                     }
 
+                                    <!-- Stock : a big round badge on the picture
+                                         (owner 2026-12-02) -->
+                                    @if (item.stockQty !== undefined && item.stockQty !== null)
+                                    {
+                                        <span
+                                            class="ps-stock-badge"
+                                            [class.ps-tone-red]="item.stockTone === 'red'"
+                                            [class.ps-tone-amber]="item.stockTone === 'amber'"
+                                            [class.ps-tone-green]="item.stockTone === 'green'"
+                                            [title]="item.stockText">
+                                            <b>{{ item.stockQty }}</b>
+                                            <small>Stock</small>
+                                        </span>
+                                    }
+
                                     <!-- Top right : on the record already (green,
                                          with its quantity) / picked now (blue) -->
                                     @if (item.inOrderQty > 0)
@@ -231,7 +246,7 @@
                                     </div>
 
                                     <!-- Stock line, with the status dot -->
-                                    @if (item.stockText)
+                                    @if (item.stockText && (item.stockQty === undefined || item.stockQty === null || item.stockText.includes('·') || !item.stockText.startsWith('Stock')))
                                     {
                                         <div
                                             class="ps-card-stock"

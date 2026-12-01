@@ -59,6 +59,16 @@
 
         </app-control-tabs>
 
+        <!-- Date range : the current month when the page opens -->
+        <app-date-range
+            pageToolbarLeft
+            [from]="dateFrom"
+            [to]="dateTo"
+            [searching]="!!searchText.trim()"
+            (rangeChange)="onRangeChange($event)">
+
+        </app-date-range>
+
         <div
             pageToolbarRight
             class="mfr-filters">

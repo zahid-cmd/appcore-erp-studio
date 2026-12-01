@@ -103,6 +103,15 @@ from '../../../../../../shared/components/utilities/search-box/search-box';
 
 import
 {
+    DateRange,
+    DateRangeComponent,
+    currentMonthRange,
+    inDateRange
+}
+from '../../../../../../shared/components/controls/date-range/date-range';
+
+import
+{
     CommandCenterComponent
 }
 from '../../../../../../shared/components/utilities/command-center/command-center';
@@ -259,6 +268,7 @@ interface StatusChip
         PageToolbarComponent,
         ControlTabsComponent,
         SearchBoxComponent,
+        DateRangeComponent,
         CommandCenterComponent,
         PageCanvasComponent,
         PaginationComponent,
@@ -380,6 +390,16 @@ implements OnInit
     statusFilter:
         string =
         'open';
+
+    // Date range : the current month when the page opens; not
+    // used while a search text is typed
+    dateFrom:
+        Date | null =
+        currentMonthRange().from;
+
+    dateTo:
+        Date | null =
+        currentMonthRange().to;
 
     statusChips:
         StatusChip[] =
@@ -846,12 +866,23 @@ implements OnInit
         const keyword =
             this.searchText.trim().toLowerCase();
 
+        // Date range : not used while a search text is typed;
+        // rows still to work on show whatever their date
+        const range:
+            DateRange =
+        {
+            from:this.dateFrom,
+            to:this.dateTo
+        };
+
         const scoped =
             this.rows.filter(
                 row =>
                     (this.branchFilter === null || row.BranchId === this.branchFilter)
                     &&
                     (!this.walletFilter || row.WalletCode === this.walletFilter)
+                    &&
+                    (!!keyword || row.Status === 'Pending' || inDateRange(row.ReceiptDate, range))
             );
 
         this.statusChips =
@@ -1011,6 +1042,26 @@ implements OnInit
         chips.push({ id:'all', label:'All', count:rows.length });
 
         return chips;
+    }
+
+    //===========================================================
+    // Date Range
+    //===========================================================
+
+    onRangeChange
+    (
+        range:
+            DateRange
+    ):
+        void
+    {
+        this.dateFrom =
+            range.from;
+
+        this.dateTo =
+            range.to;
+
+        this.applyFilters();
     }
 
     get filteredTotalText():

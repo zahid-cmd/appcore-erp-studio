@@ -9,7 +9,7 @@
 //===============================================================
 
 export const PRODUCT_PRICING_MB_ROUTE =
-    '/inventory-management/pricing-labels/product-pricing-motor-bikes';
+    '/inventory-management/product-pricing/product-pricing-motor-bikes';
 
 export type PriceCardType =
     'Regular' | 'Campaign';

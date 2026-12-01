@@ -51,6 +51,7 @@ import { TextboxComponent } from '../../../../shared/components/controls/textbox
 import { DatepickerComponent } from '../../../../shared/components/controls/datepicker/datepicker';
 import { ToggleSwitchComponent } from '../../../../shared/components/controls/toggle-switch/toggle-switch';
 import { SearchBoxComponent } from '../../../../shared/components/utilities/search-box/search-box';
+import { DateRange, DateRangeComponent, currentMonthRange, inDateRange } from '../../../../shared/components/controls/date-range/date-range';
 import { CommandCenterComponent } from '../../../../shared/components/utilities/command-center/command-center';
 import { ListTableColumn, ListTableComponent, ListTableRowAction, ListTableRowActionEvent } from '../../../../shared/components/layout/list-table/list-table';
 import { PaginationComponent } from '../../../../shared/components/controls/pagination/pagination';
@@ -177,6 +178,7 @@ interface CustomerHit
         DatepickerComponent,
         ToggleSwitchComponent,
         SearchBoxComponent,
+        DateRangeComponent,
         CommandCenterComponent,
         ListTableComponent,
         PaginationComponent,
@@ -766,6 +768,9 @@ implements OnInit
         { id:'Cancelled', label:'Cancelled' }
     ];
 
+    // the statuses sit in a dropdown on the right (one tab : the page)
+    readonly statusFilterItems = this.tabs.map(x => ({ label:x.id === 'all' ? 'All Statuses' : x.label, value:x.id }));
+
     selectedTab =
         'all';
 
@@ -1296,8 +1301,19 @@ implements OnInit
         const today =
             hrToText(new Date());
 
+        const range: DateRange =
+            { from:this.dateFrom, to:this.dateTo };
+
+        // in the date range, or searched, or still open
+        const shown =
+            (x: any): boolean =>
+                !!find
+                || this.selectedTab === 'today'
+                || !['Delivered', 'Cancelled'].includes(x.Status)
+                || inDateRange(String(x.JobDate ?? ''), range);
+
         const matched =
-            this.all.filter(x =>
+            this.all.filter(shown).filter(x =>
                 (this.selectedTab === 'all'
                     || (this.selectedTab === 'today'
                         ? String(x.JobDate ?? '').substring(0, 10) === today
@@ -1326,6 +1342,24 @@ implements OnInit
         void
     {
         this.selectedTab = value || 'all';
+        this.currentPage = 1;
+        this.apply();
+    }
+
+    // the list opens on the current calendar month; a search text
+    // looks in all the data, and open work always shows (owner
+    // 2026-12-01)
+    dateFrom:
+        Date | null = currentMonthRange().from;
+
+    dateTo:
+        Date | null = currentMonthRange().to;
+
+    onRangeChange(range: DateRange):
+        void
+    {
+        this.dateFrom = range.from;
+        this.dateTo = range.to;
         this.currentPage = 1;
         this.apply();
     }

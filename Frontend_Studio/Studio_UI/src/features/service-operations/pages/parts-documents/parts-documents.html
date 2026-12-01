@@ -37,19 +37,38 @@
 
         </app-page-header>
 
-        @if (kind === 'requisition')
-        {
-            <app-page-toolbar>
+        <app-page-toolbar>
 
-                <app-control-tabs
-                    pageToolbarLeft
-                    [tabs]="tabs"
-                    [selectedTab]="selectedTab"
-                    (selectedTabChange)="onTab($event)">
-                </app-control-tabs>
+            <app-control-tabs
+                pageToolbarLeft
+                [tabs]="[{ id:'list', label:words.title }]"
+                selectedTab="list">
+            </app-control-tabs>
 
-            </app-page-toolbar>
-        }
+            <app-date-range
+                pageToolbarLeft
+                [from]="dateFrom"
+                [to]="dateTo"
+                [searching]="!!searchText.trim()"
+                (rangeChange)="onRangeChange($event)">
+            </app-date-range>
+
+            @if (kind === 'requisition')
+            {
+                <!-- status (was the tabs) -->
+                <app-search-dropdown
+                    pageToolbarRight
+                    class="so-status-dd"
+                    placeholder="All Statuses"
+                    [items]="statusFilterItems"
+                    labelField="label"
+                    valueField="value"
+                    [value]="selectedTab"
+                    (valueChange)="onTab($event || 'all')">
+                </app-search-dropdown>
+            }
+
+        </app-page-toolbar>
 
         <app-page-canvas
             [config]="listConfig">

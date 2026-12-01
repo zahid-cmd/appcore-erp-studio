@@ -229,3 +229,8 @@
 {
     grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.7fr) 80px 80px 100px 90px auto;
 }
+
+.so-status-dd
+{
+    width:210px;
+}

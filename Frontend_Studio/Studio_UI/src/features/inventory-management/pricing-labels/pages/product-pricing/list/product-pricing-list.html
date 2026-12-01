@@ -5,8 +5,8 @@
     ====================================================== -->
 
     <app-page-header
-        title="Product Pricing"
-        subtitle="Pricing &amp; Labels : the MRP (sale price) of the stock batches, by price change"
+        [title]="pageName"
+        subtitle="The MRP (sale price) of the stock batches, by price change"
         icon="fas fa-tags"
         art="catalog">
 
@@ -55,33 +55,34 @@
 
         <app-control-tabs
             pageToolbarLeft
-            [tabs]="tabs"
-            [selectedTab]="selectedTab"
-            (selectedTabChange)="onTabChange($event)">
+            [tabs]="pageTabs"
+            selectedTab="list">
 
         </app-control-tabs>
 
-        <div
+        <app-date-range
+            pageToolbarLeft
+            [from]="dateFrom"
+            [to]="dateTo"
+            [searching]="!!searchText.trim()"
+            (rangeChange)="onRangeChange($event)">
+        </app-date-range>
+
+        <!-- One product type per page : no type filter
+             (Product Pricing - Spare Parts / - Accessories) -->
+
+        <!-- status (was the tabs) -->
+        <app-search-dropdown
             pageToolbarRight
-            class="os-types"
-            role="group"
-            aria-label="Product type">
+            class="il-status-dd"
+            placeholder="All Statuses"
+            [items]="statusFilterItems"
+            labelField="label"
+            valueField="value"
+            [value]="selectedTab"
+            (valueChange)="onTabChange($event || 'all')">
 
-            @for (type of types; track type.id)
-            {
-                <button
-                    type="button"
-                    class="os-type"
-                    [class.is-on]="selectedType === type.id"
-                    [attr.aria-pressed]="selectedType === type.id"
-                    (click)="onTypeChange(type.id)">
-                    <i [class]="type.icon"></i>
-                    {{ type.label }}
-                    <b>{{ typeCount(type.id) }}</b>
-                </button>
-            }
-
-        </div>
+        </app-search-dropdown>
 
     </app-page-toolbar>
 

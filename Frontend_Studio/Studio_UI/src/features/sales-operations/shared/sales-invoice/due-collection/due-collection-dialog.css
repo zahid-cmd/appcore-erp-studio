@@ -1,0 +1,85 @@
+/* Due Collection : the pop-up of the Receive Payment icon on a
+   sales list row (the look of the payment pages) */
+
+@import '../../../../registration-management/registration-processing/pages/registration-payments/registration-payments.css';
+
+
+/* fixed size : the rows scroll inside, the pop-up never grows */
+
+.hp-modal.dcl-modal
+{
+    width: min(920px, 100%);
+    height: min(560px, calc(100vh - 48px));
+}
+
+.dcl-body
+{
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.dcl-facts
+{
+    display: grid;
+    grid-template-columns: 1.4fr 1fr 1fr 1fr;
+    gap: 10px;
+}
+
+.dcl-fact
+{
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 9px 12px;
+    border: 1px solid #e3e9f3;
+    border-radius: 10px;
+    background: #f8fbff;
+}
+
+.dcl-fact span
+{
+    color: #64748b;
+    font-size: 11.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .03em;
+}
+
+.dcl-fact b
+{
+    color: #0f172a;
+    font-size: 14px;
+}
+
+.dcl-fact .dcl-due
+{
+    color: #b4232c;
+}
+
+.dcl-error
+{
+    padding: 8px 12px;
+    border: 1px solid #f3c6c9;
+    border-radius: 10px;
+    background: #fef2f2;
+    color: #b4232c;
+    font-size: 12.5px;
+    font-weight: 600;
+}
+
+.dcl-rows
+{
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+/* the Payment Desk opens over the collection pop-up */
+
+.hp-modal-backdrop.dcl-desk
+{
+    z-index: 1210;
+}

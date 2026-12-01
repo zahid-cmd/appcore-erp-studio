@@ -3306,3 +3306,60 @@ td.bkm-col-qty app-textbox
 
     flex:none;
 }
+
+/* =====================================================
+   New Booking (SP / AC) : balanced, no empty corners (2026-12-02)
+   - Booking Information : one row (customer, delivery, sales
+     person, amount), the customer card, then the item search in
+     one line over the items; the card fills the left side
+   - Right : Narration, Receipt Mode, Payment Summary
+===================================================== */
+.bkm-as-page .bkm-details-grid.bkm-details-grid-sp
+{
+    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.9fr);
+}
+
+.bkm-as-page .bkm-details-grid.bkm-details-grid-sp > *
+{
+    grid-column: auto;
+}
+
+/* the item search : search, category, sub category in one line */
+.bkm-item-row > .bkm-customer
+{
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 2fr);
+    align-items: end;
+    gap: 14px;
+    --textbox-height: 36px;
+}
+
+.bkm-item-row .bkm-item-filters
+{
+    margin-top: 0;
+}
+
+/* the items fill what is left of the card */
+.bkm-as-page .bkv-left > .bkv-card-fill
+{
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+.bkm-as-page .bkv-left > .bkv-card-fill > .bkv-card-body
+{
+    flex: 1 1 auto;
+}
+
+.bkm-as-page .bkv-card-fill .bkm-items
+{
+    flex: 1 1 auto;
+    max-height: none;
+    min-height: 120px;
+}
+
+/* the receipt entry in the right column : a little tighter */
+.bkm-as-page .bkv-right .bkm-entry
+{
+    grid-template-columns: 140px minmax(0, 1fr) 130px auto;
+}

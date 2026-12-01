@@ -1063,6 +1063,7 @@ implements OnInit, OnDestroy
             ReceivableLedgerCode:'',
             ReceivableLedgerName:'',
             CreditLimit:0,
+            StopSaleOnDue:false,
             Remarks:'',
             IsActive:true,
             IsWalkIn:false,
@@ -2812,6 +2813,9 @@ implements OnInit, OnDestroy
 
             CreditLimit:
                 this.entity.CreditLimit,
+
+            StopSaleOnDue:
+                !!this.entity.StopSaleOnDue,
 
             Remarks:
                 this.entity.Remarks?.trim() ?? '',

@@ -128,57 +128,108 @@ export const inventoryManagementRoutes:
 
     // AUTO-END : MNU-012-002
 
-    // AUTO-BEGIN : MNU-012-004
-
     //===========================================================
-    // Pricing & Labels
+    // Product Pricing / Barcode & Label / Price & Stock Adjustment
+    // (owner 2026-12-01 : the old menu Pricing & Labels, MNU-012-004,
+    // split in three menus). Hand-written : never run Menu Sync for
+    // them. Price List moved to Settings > Product Settings.
     //===========================================================
 
     {
-        path:'pricing-labels',
+        path:'product-pricing',
 
         data:
         {
-            breadcrumb:'Pricing & Labels'
+            breadcrumb:'Product Pricing'
         },
 
         loadChildren:() =>
             import(
-                '../pricing-labels/routes/pricing-labels.routes'
+                '../pricing-labels/routes/product-pricing-menu.routes'
             )
             .then(
                 m =>
-                    m.mnu012004Routes
+                    m.ProductPricingMenuRoutes
             )
     },
 
-    // AUTO-END : MNU-012-004
-
-    // AUTO-BEGIN : MNU-012-003
-
-    //===========================================================
-    // Stock Movement
-    //===========================================================
-
     {
-        path:'stock-movement',
+        path:'barcode-label',
 
         data:
         {
-            breadcrumb:'Stock Movement'
+            breadcrumb:'Barcode & Label'
         },
 
         loadChildren:() =>
             import(
-                '../stock-movement/routes/stock-movement.routes'
+                '../pricing-labels/routes/barcode-label-menu.routes'
             )
             .then(
                 m =>
-                    m.mnu012003Routes
+                    m.BarcodeLabelMenuRoutes
             )
     },
 
-    // AUTO-END : MNU-012-003
+    {
+        path:'price-stock-adjustment',
+
+        data:
+        {
+            breadcrumb:'Price & Stock Adjustment'
+        },
+
+        loadChildren:() =>
+            import(
+                '../pricing-labels/routes/price-stock-adjustment-menu.routes'
+            )
+            .then(
+                m =>
+                    m.PriceStockAdjustmentMenuRoutes
+            )
+    },
+
+    //===========================================================
+    // Product Transfer / Mass Storing (owner 2026-12-01 : the old
+    // menu Stock Movement, MNU-012-003, split in two menus).
+    // Hand-written : never run Menu Sync for them.
+    //===========================================================
+
+    {
+        path:'product-transfer',
+
+        data:
+        {
+            breadcrumb:'Product Transfer'
+        },
+
+        loadChildren:() =>
+            import(
+                '../stock-movement/routes/product-transfer-menu.routes'
+            )
+            .then(
+                m =>
+                    m.ProductTransferMenuRoutes
+            )
+    },
+
+    {
+        path:'mass-storing',
+
+        data:
+        {
+            breadcrumb:'Mass Storing'
+        },
+
+        loadChildren:() =>
+            import(
+                '../stock-movement/routes/mass-storing-menu.routes'
+            )
+            .then(
+                m =>
+                    m.MassStoringMenuRoutes
+            )
+    },
 
     // AUTO-BEGIN : MNU-012-005
 

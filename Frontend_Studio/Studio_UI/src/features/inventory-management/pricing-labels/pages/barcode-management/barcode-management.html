@@ -81,7 +81,7 @@
         {
             <div class="bm-loading">
                 <app-orbit-loader
-                    title="Loading Barcode Management"
+                    title="Loading Barcode &amp; Label"
                     message="Please wait while the label settings are being loaded."
                     size="medium"
                     [showMessage]="true"
@@ -114,16 +114,6 @@
                         <i class="fas fa-database"></i>
                         Source
                     </span>
-
-                    <span class="bm-tb-sep"></span>
-
-                    <app-control-segment
-                        class="bm-seg"
-                        name="bm-type"
-                        [items]="typeItems"
-                        [value]="type"
-                        (valueChange)="onTypeChange($event)">
-                    </app-control-segment>
 
                     <span class="bm-tb-sep"></span>
 

@@ -96,6 +96,11 @@ export interface Customer
     CreditLimit:
         number;
 
+    // Stop Sale Until Due Cleared : while he owes anything, no sale
+    // at all (cash too), at any branch
+    StopSaleOnDue:
+        boolean;
+
     Remarks:
         string;
 
@@ -219,6 +224,10 @@ export interface CreateCustomer
     // 0 = cash only
     CreditLimit:
         number;
+
+    // Stop Sale Until Due Cleared
+    StopSaleOnDue:
+        boolean;
 
     Remarks:
         string;

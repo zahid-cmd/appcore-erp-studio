@@ -1,0 +1,98 @@
+/* ============================================================
+   Date Range (shared) : From / To of a list page
+   A small label, the two dates, then its small buttons
+============================================================ */
+
+:host
+{
+    display: flex;
+    align-items: center;
+    flex: 0 0 auto;
+}
+
+.dr
+{
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 0 0 6px;
+}
+
+.dr-label
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    color: #475569;
+    font-size: 12.5px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.dr-label i
+{
+    color: #6366f1;
+    font-size: 13px;
+}
+
+/* A search is typed : the dates are not used */
+.dr.dr-off .dr-date,
+.dr.dr-off .dr-sep,
+.dr.dr-off .dr-label
+{
+    opacity: 0.45;
+}
+
+.dr-date
+{
+    display: block;
+    width: 205px;
+}
+
+.dr-sep
+{
+    color: #94a3b8;
+    font-size: 12.5px;
+    font-weight: 600;
+}
+
+.dr-btns
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.dr-btn
+{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border: 1px solid #e2e8f0;
+    border-radius: 9px;
+    background: #ffffff;
+    color: #4f46e5;
+    font-size: 13px;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.dr-btn:hover
+{
+    border-color: #a5b4fc;
+    background: #eef2ff;
+}
+
+.dr-btn.dr-clear
+{
+    color: #64748b;
+}
+
+.dr-btn.dr-clear:hover
+{
+    border-color: #fca5a5;
+    background: #fef2f2;
+    color: #dc2626;
+}

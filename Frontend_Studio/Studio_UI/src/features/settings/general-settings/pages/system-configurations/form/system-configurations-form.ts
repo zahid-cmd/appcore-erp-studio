@@ -2320,20 +2320,29 @@ implements OnInit, OnDestroy
             return;
         }
 
+        // Back to the page the form was opened from (a module's
+        // own Configuration page) - owner 2026-12-01; else the
+        // System Configurations list. Only an address of this app.
+        const from =
+            this.route.snapshot.queryParamMap.get('returnUrl') ?? '';
+
         const listRoute =
-        [
-            '/infrastructure-control',
-            'navigation-management',
-            'system-configurations',
-            'list'
-        ];
+            from.startsWith('/') && !from.startsWith('//')
+                ? this.router.parseUrl(from)
+                : this.router.createUrlTree(
+                    [
+                        '/infrastructure-control',
+                        'navigation-management',
+                        'system-configurations',
+                        'list'
+                    ]);
 
         if
         (
             !this.hasChanges
         )
         {
-            void this.router.navigate(
+            void this.router.navigateByUrl(
                 listRoute
             );
 
@@ -2345,7 +2354,7 @@ implements OnInit, OnDestroy
             'Any unsaved changes will be lost. Do you want to leave this page?',
             () =>
             {
-                void this.router.navigate(
+                void this.router.navigateByUrl(
                     listRoute
                 );
             },

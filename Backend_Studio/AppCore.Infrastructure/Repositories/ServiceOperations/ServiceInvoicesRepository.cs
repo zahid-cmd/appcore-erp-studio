@@ -1542,7 +1542,202 @@ public class ServiceInvoicesRepository
 
         Dictionary<long, string> branches = await Ws.BranchNamesAsync(_context);
 
-        return rows.Select(x => Head(x, cards.TryGetValue(x.JobCardId, out JobCards? card) ? card : null, branches)).ToList();
+        List<ServiceInvoiceDto> list =
+            rows.Select(x => Head(x, cards.TryGetValue(x.JobCardId, out JobCards? card) ? card : null, branches)).ToList();
+
+        await FillDueLeftAsync(list, rows);
+
+        return list;
+    }
+
+    //===========================================================
+    // The due that is left (owner 2026-12-01; as on Sales Invoices)
+    //   Paid / the due of an invoice are saved when it is posted; a
+    //   receipt taken later only credits the customer's ledger. So
+    //   the due is read from that ledger : what the customer owes
+    //   now is given to his posted invoices with a due, the newest
+    //   first - the oldest are the ones paid first. Never more than
+    //   the due saved on the invoice. Worked out when read.
+    //===========================================================
+
+    private async Task<Dictionary<long, decimal>> DueLeftAsync(IReadOnlyCollection<ServiceInvoices> rows)
+    {
+        Dictionary<long, decimal> result = new();
+
+        List<string> ledgers =
+            rows
+                .Where(x => x.Status == Sb.Posted && x.GrandTotal - x.PaidAmount > 0m)
+                .Select(x => (x.ReceivableLedgerCode ?? string.Empty).Trim())
+                .Where(x => x.Length > 0)
+                .Distinct()
+                .ToList();
+
+        if (ledgers.Count == 0)
+        {
+            return result;
+        }
+
+        var balances =
+            await _context
+                .Set<VoucherEntries>()
+                .AsNoTracking()
+                .Where(x => ledgers.Contains(x.LedgerCode))
+                .GroupBy(x => x.LedgerCode)
+                .Select(g => new { Code = g.Key, Balance = g.Sum(x => x.Debit - x.Credit) })
+                .ToListAsync();
+
+        // Every posted invoice of these customers with a due (not
+        // only the ones asked for)
+        var open =
+            (await Invoices
+                .AsNoTracking()
+                .Where(x => x.Status == Sb.Posted && x.GrandTotal - x.PaidAmount > 0m && ledgers.Contains(x.ReceivableLedgerCode))
+                .OrderByDescending(x => x.InvoiceDate)
+                .ThenByDescending(x => x.ServiceInvoiceId)
+                .Select(x => new { x.ServiceInvoiceId, x.ReceivableLedgerCode, Due = x.GrandTotal - x.PaidAmount })
+                .ToListAsync());
+
+        foreach (string code in ledgers)
+        {
+            decimal left =
+                Math.Max(0m, balances.FirstOrDefault(x => x.Code == code)?.Balance ?? 0m);
+
+            foreach (var invoice in open.Where(x => (x.ReceivableLedgerCode ?? string.Empty).Trim() == code))
+            {
+                decimal due = Math.Min(left, invoice.Due);
+
+                left -= due;
+
+                result[invoice.ServiceInvoiceId] = due;
+            }
+        }
+
+        return result;
+    }
+
+    private async Task FillDueLeftAsync(List<ServiceInvoiceDto> items, List<ServiceInvoices> rows)
+    {
+        if (items.Count == 0)
+        {
+            return;
+        }
+
+        Dictionary<long, decimal> dues = await DueLeftAsync(rows);
+
+        Dictionary<Guid, long> ids = rows.ToDictionary(x => x.PublicId, x => x.ServiceInvoiceId);
+
+        foreach (ServiceInvoiceDto item in items)
+        {
+            if (ids.TryGetValue(item.PublicId, out long id) && dues.TryGetValue(id, out decimal due))
+            {
+                item.PaidAmount += item.DueAmount - due;
+                item.DueAmount = due;
+            }
+        }
+    }
+
+    //===========================================================
+    // Due Collection (owner 2026-12-01)
+    //   The Receive Payment icon of a row on the list : the due of
+    //   a posted invoice (a credit invoice, or the bill a Job
+    //   Closing left on the receivable) is received at the
+    //   invoice's OWN branch. A Receipt Voucher is saved, approved
+    //   and posted at once - no switch : debits = the payment rows,
+    //   credit = the customer's receivable. Never more than the
+    //   due that is left.
+    //===========================================================
+
+    public async Task<AppCore.Application.SalesOperations.Shared.SalesInvoiceDueCollectedDto> CollectDueAsync(
+        Guid publicId,
+        AppCore.Application.SalesOperations.Shared.CollectSalesInvoiceDueDto dto,
+        long userId)
+    {
+        List<ReceiptVoucherDebitDto> debits = dto?.Debits ?? new List<ReceiptVoucherDebitDto>();
+
+        if (debits.Count == 0)
+        {
+            throw new InvalidOperationException("Add how the money is received.");
+        }
+
+        if (debits.Any(x => x.Amount <= 0m || x.Amount != decimal.Truncate(x.Amount)))
+        {
+            throw new InvalidOperationException("Every amount must be in whole taka and more than 0.");
+        }
+
+        decimal amount = debits.Sum(x => x.Amount);
+
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+
+        ServiceInvoices invoice =
+            await Invoices.FirstOrDefaultAsync(x => x.PublicId == publicId)
+            ?? throw new KeyNotFoundException("The service invoice was not found.");
+
+        if (invoice.Status != Sb.Posted)
+        {
+            throw new InvalidOperationException($"Service invoice {invoice.InvoiceNo} is {invoice.Status}; only a posted invoice is collected.");
+        }
+
+        string receivable = (invoice.ReceivableLedgerCode ?? string.Empty).Trim();
+
+        if (receivable.Length == 0)
+        {
+            throw new InvalidOperationException($"{invoice.CustomerName} has no receivable ledger : nothing can be collected against {invoice.InvoiceNo}.");
+        }
+
+        Dictionary<long, decimal> dues = await DueLeftAsync(new List<ServiceInvoices> { invoice });
+
+        decimal due = dues.TryGetValue(invoice.ServiceInvoiceId, out decimal left) ? left : 0m;
+
+        if (due <= 0m)
+        {
+            throw new InvalidOperationException($"Service invoice {invoice.InvoiceNo} has no due left.");
+        }
+
+        if (amount > due)
+        {
+            throw new InvalidOperationException($"Only {due:N2} is due on {invoice.InvoiceNo}; {amount:N2} cannot be received.");
+        }
+
+        string against = $"Due collection against {invoice.InvoiceNo}";
+
+        ReceiptVoucherSavedDto receipt =
+            await _receiptVouchers.CreatePostedAsync(
+                new CreateReceiptVoucherDto
+                {
+                    VoucherDate = HrCalendar.Day(DateOnly.FromDateTime(DateTime.Now)),
+                    // the invoice's own branch
+                    BranchId = invoice.BranchId,
+                    Narration = Wp.Limit($"{against} ({invoice.CustomerName})", 500),
+                    Debits = debits,
+                    Credits =
+                        new List<ReceiptVoucherCreditDto>
+                        {
+                            new ReceiptVoucherCreditDto
+                            {
+                                LedgerType = Sb.PartyCustomer,
+                                LedgerCode = receivable,
+                                PartyCode = invoice.CustomerCode,
+                                Amount = amount,
+                                ShortNotes = Wp.Limit(against, 250)
+                            }
+                        }
+                },
+                invoice.InvoiceNo,
+                userId);
+
+        Ws.AddHistory(_context, InvoiceEntity, invoice.ServiceInvoiceId, "Collect", "Due Collected", $"{invoice.InvoiceNo} : {amount:N2} received by {receipt.VoucherNo}; due left {due - amount:N2}.", userId);
+
+        await _context.SaveChangesAsync();
+
+        await transaction.CommitAsync();
+
+        return new AppCore.Application.SalesOperations.Shared.SalesInvoiceDueCollectedDto
+        {
+            InvoiceNo = invoice.InvoiceNo,
+            ReceiptVoucherNo = receipt.VoucherNo,
+            Amount = amount,
+            DueLeft = due - amount
+        };
     }
 
     private async Task<ServiceInvoiceDto> FullAsync(ServiceInvoices invoice)
@@ -1591,7 +1786,12 @@ public class ServiceInvoicesRepository
             await Invoices.AsNoTracking().FirstOrDefaultAsync(x => x.PublicId == publicId)
             ?? throw new KeyNotFoundException("The service invoice was not found.");
 
-        return await FullAsync(invoice);
+        ServiceInvoiceDto full = await FullAsync(invoice);
+
+        // (the due that is left, as on the list)
+        await FillDueLeftAsync(new List<ServiceInvoiceDto> { full }, new List<ServiceInvoices> { invoice });
+
+        return full;
     }
 
 
@@ -1659,6 +1859,30 @@ public class ServiceInvoicesRepository
             throw new InvalidOperationException($"The collection ({paid:N2}) is more than the invoice ({grand:N2}).");
         }
 
+        // Customer due rules (owner 2026-12-01; as on Sales Invoices).
+        // What the customer owes is the company's one ledger : a due
+        // of any branch (showroom, shop, another workshop) counts.
+        //   Stop Sale Until Due Cleared (Customer Profiles) ON and
+        //   he owes : no billing at all, cash too.
+        //   He owes : no new credit (below), cash only.
+        // A Job Closing is not stopped : the work is done and its
+        // bill must be raised (the stage, not a sale).
+        decimal owedNow = 0m;
+
+        if (priced.Customer != null && !dto.Closing)
+        {
+            string owedLedger = (priced.Customer.ReceivableLedgerCode ?? string.Empty).Trim();
+
+            owedNow = owedLedger.Length == 0
+                ? 0m
+                : await _context.Set<VoucherEntries>().AsNoTracking().Where(x => x.LedgerCode == owedLedger).SumAsync(x => (decimal?)(x.Debit - x.Credit)) ?? 0m;
+
+            if (priced.Customer.StopSaleOnDue && owedNow > 0m)
+            {
+                throw new InvalidOperationException($"'{priced.Customer.DisplayName}' owes {owedNow:N2} : no billing until the due is cleared (Customer Profiles \u203a Stop Sale Until Due Cleared).");
+            }
+        }
+
         // (a closing leaves the whole bill on the receivable : that
         // is the stage, not a credit sale)
         if (paid < grand && !dto.Closing)
@@ -1686,6 +1910,11 @@ public class ServiceInvoicesRepository
                     ? 0m
                     : await _context.Set<VoucherEntries>().AsNoTracking().Where(x => x.LedgerCode == debtorLedger).SumAsync(x => (decimal?)(x.Debit - x.Credit)) ?? 0m;
                 decimal after = owed + (grand - paid);
+                // (owner 2026-12-01) one due at a time, at any branch
+                if (owed > 0m)
+                {
+                    throw new InvalidOperationException($"'{debtor.DisplayName}' already owes {owed:N2} : no new credit until it is cleared. Collect the full {grand:N2}.");
+                }
                 if (debtor.CreditLimit <= 0m)
                 {
                     throw new InvalidOperationException($"'{debtor.DisplayName}' has no credit limit (0 = cash only) : collect the full {grand:N2}.");

@@ -1,3 +1,10 @@
 @import '../../../../../../shared/styles/app-list-page.css';
 
 /* The summary line is the shared app-summary-line (2026-11-16) */
+
+
+/* Status dropdown (owner 2026-12-01) : narrower than the ledger filter */
+.vl-status-dd
+{
+    width: 210px;
+}

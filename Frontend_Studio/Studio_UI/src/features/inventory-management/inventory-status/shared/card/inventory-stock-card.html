@@ -161,28 +161,26 @@
                 }
                 @else
                 {
-                    <table class="sc-table">
+                    <!-- Rearranged (owner 2026-12-01) : two lines a batch, nothing wraps -->
+                    <table class="sc-table sc-table-2l sc-batches">
                         <thead>
                             <tr>
-                                <th>Batch / Purchase</th>
+                                <th>Batch</th>
                                 <th>Supplier</th>
-                                <th class="sc-r">In Transit</th>
-                                <th class="sc-r">On Hand</th>
+                                <th class="sc-r">Quantity</th>
                                 @if (card.CanViewCost)
                                 {
-                                    <th class="sc-r">Unit Cost</th>
-                                    <th class="sc-r">Value</th>
+                                    <th class="sc-r">Cost · Value</th>
                                 }
-                                <th class="sc-r">Age</th>
                             </tr>
                         </thead>
                         <tbody>
                             @for (batch of card.Batches; track batch.StockBatchId)
                             {
-                                <tr>
+                                <tr [class.sc-row-next]="batch.StockBatchId === nextOutId && !batch.NotPriced">
                                     <td>
-                                        <div class="sc-main">
-                                            {{ batch.SourceNo || batch.BatchNo }}
+                                        <div class="sc-main sc-line" [title]="batch.BatchNo">
+                                            <span class="sc-clip">{{ batch.SourceNo || batch.BatchNo }}</span>
                                             @if (batch.NotPriced)
                                             {
                                                 <span class="sc-chip sc-chip-red" title="Received, its price is not set yet : it cannot be sold">Not Priced</span>
@@ -192,20 +190,35 @@
                                                 <span class="sc-chip" title="Oldest batch that can be sold : sold first">next out</span>
                                             }
                                         </div>
-                                        <div class="sc-dim">{{ batch.BatchNo }} · {{ date(batch.SourceDate) }}</div>
+                                        <div class="sc-dim sc-line">
+                                            {{ date(batch.SourceDate) }}
+                                            <span class="sc-age" title="Days in stock">{{ batch.AgeDays }} d</span>
+                                        </div>
                                     </td>
                                     <td>
-                                        <div class="sc-main sc-clip">{{ batch.SupplierName || batch.SourceType }}</div>
-                                        <div class="sc-dim">{{ batch.BranchName }}</div>
+                                        <div class="sc-main sc-clip" [title]="batch.SupplierName || batch.SourceType">{{ batch.SupplierName || batch.SourceType }}</div>
+                                        <div class="sc-dim sc-clip">{{ batch.BranchName }}</div>
                                     </td>
-                                    <td class="sc-r">{{ batch.InTransit ? qty(batch.InTransit) : '–' }}</td>
-                                    <td class="sc-r">{{ batch.OnHand ? qty(batch.OnHand) : '–' }}</td>
+                                    <td class="sc-r">
+                                        <div class="sc-main sc-big">{{ batch.OnHand ? qty(batch.OnHand) : '–' }}</div>
+                                        <div class="sc-dim">
+                                            @if (batch.InTransit)
+                                            {
+                                                <span class="sc-chip sc-chip-blue">{{ qty(batch.InTransit) }} in transit</span>
+                                            }
+                                            @else
+                                            {
+                                                on hand
+                                            }
+                                        </div>
+                                    </td>
                                     @if (card.CanViewCost)
                                     {
-                                        <td class="sc-r">{{ money(batch.UnitCost) }}</td>
-                                        <td class="sc-r">{{ money(batch.Value) }}</td>
+                                        <td class="sc-r">
+                                            <div class="sc-main">{{ money(batch.Value) }}</div>
+                                            <div class="sc-dim">@ {{ money(batch.UnitCost) }}</div>
+                                        </td>
                                     }
-                                    <td class="sc-r sc-dim">{{ batch.AgeDays }} d</td>
                                 </tr>
                             }
                         </tbody>
@@ -223,14 +236,14 @@
                 }
                 @else
                 {
-                    <table class="sc-table">
+                    <!-- Rearranged (owner 2026-12-01) : the bucket under the date,
+                         the warehouse under the document, the move as one signed figure -->
+                    <table class="sc-table sc-table-2l sc-ledger">
                         <thead>
                             <tr>
-                                <th>Date</th>
+                                <th>Date · Bucket</th>
                                 <th>Document</th>
-                                <th>Bucket</th>
-                                <th class="sc-r">In</th>
-                                <th class="sc-r">Out</th>
+                                <th class="sc-r">Move</th>
                                 <th class="sc-r">Balance</th>
                             </tr>
                         </thead>
@@ -238,23 +251,30 @@
                             @for (move of card.Movements; track move.StockMovementId)
                             {
                                 <tr [class.sc-rev]="move.IsReversal">
-                                    <td class="sc-nowrap">{{ date(move.DocumentDate) }}</td>
-                                    <td>
-                                        <div class="sc-main">{{ move.DocumentNo }}</div>
-                                        <div class="sc-dim">
-                                            {{ movementLabel(move.MovementType) }}
-                                            @if (move.BranchName) { · {{ move.BranchName }} }
+                                    <td class="sc-nowrap">
+                                        <div class="sc-main">{{ date(move.DocumentDate) }}</div>
+                                        <div>
+                                            <span class="sc-chip" [class.sc-chip-blue]="move.Bucket === 'In Transit'" [class.sc-chip-green]="move.Bucket !== 'In Transit'">{{ move.Bucket }}</span>
                                         </div>
                                     </td>
                                     <td>
-                                        <div>{{ move.Bucket }}</div>
-                                        @if (move.WarehouseName)
+                                        <div class="sc-main sc-clip" [title]="move.DocumentNo">{{ move.DocumentNo }}</div>
+                                        <div class="sc-dim sc-clip">
+                                            {{ movementLabel(move.MovementType) }}
+                                            @if (move.WarehouseName) { · {{ move.WarehouseName }} }
+                                            @else if (move.BranchName) { · {{ move.BranchName }} }
+                                        </div>
+                                    </td>
+                                    <td class="sc-r sc-nowrap">
+                                        @if (move.QuantityIn)
                                         {
-                                            <div class="sc-dim">{{ move.WarehouseName }}</div>
+                                            <span class="sc-move sc-in">+{{ qty(move.QuantityIn) }}</span>
+                                        }
+                                        @if (move.QuantityOut)
+                                        {
+                                            <span class="sc-move sc-out">−{{ qty(move.QuantityOut) }}</span>
                                         }
                                     </td>
-                                    <td class="sc-r sc-in">{{ move.QuantityIn ? qty(move.QuantityIn) : '' }}</td>
-                                    <td class="sc-r sc-out">{{ move.QuantityOut ? qty(move.QuantityOut) : '' }}</td>
                                     <td class="sc-r sc-bal">{{ qty(move.Balance) }}</td>
                                 </tr>
                             }

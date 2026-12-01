@@ -124,6 +124,11 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
     private const int ReturnFindLimit =
         10;
 
+    // Spare Parts / Accessories : the latest invoices the finder
+    // lists before anything is typed (owner 2026-12-02)
+    private const int ReturnBrowseLimit =
+        30;
+
     private string ReturnPrefix =>
         "SR" + Page.PageType;
 
@@ -639,9 +644,15 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
 
         string text = OneLine(search, 60).ToLowerInvariant();
 
-        // Nothing is listed until something is searched for (owner
-        // 2026-11-26 : the sold bikes of years are not loaded)
-        if (text.Length < 2)
+        // Motor bikes : nothing is listed until something is searched
+        // for (owner 2026-11-26 : the sold bikes of years are not
+        // loaded). Spare Parts / Accessories : with no search the
+        // latest invoices with something left to return are listed
+        // (owner 2026-12-02)
+        bool browse =
+            text.Length < 2 && Page.PageType != "MB";
+
+        if (text.Length < 2 && !browse)
         {
             return new List<SalesReturnInvoiceItemDto>();
         }
@@ -658,7 +669,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             query = query.Where(x => x.BranchId == branch);
         }
 
-        if (text.Length > 0)
+        if (!browse)
         {
             List<long> byChassis = new();
 
@@ -765,7 +776,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                     OutsideWindow = WindowIssue(invoice, days).Length > 0
                 });
 
-            if (result.Count >= ReturnFindLimit)
+            if (result.Count >= (browse ? ReturnBrowseLimit : ReturnFindLimit))
             {
                 break;
             }

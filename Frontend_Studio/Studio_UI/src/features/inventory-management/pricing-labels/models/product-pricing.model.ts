@@ -123,6 +123,9 @@ export interface ProductPricingDefaults
     SalesVatApplicable:boolean;
     SalesVatRules:ProductPricingVatRule[];
     Products:ProductPricingProduct[];
+    // The categories / sub categories of those products
+    Categories:NewItemCategory[];
+    SubCategories:NewItemSubCategory[];
 }
 
 
@@ -155,6 +158,8 @@ export interface ProductPricingBatchList
     SuggestedMrp:number;
     SuggestionNote:string;
     LastMrp:number;
+    // The unit cost of its latest batch, in stock or sold out
+    LastCost:number;
     Batches:ProductPricingBatch[];
 }
 
@@ -324,9 +329,145 @@ export function productPricingType
     return PRODUCT_PRICING_TYPES.find(x => x.type === key) ?? PRODUCT_PRICING_TYPES[0];
 }
 
-// Menu route of the page
+//===============================================================
+// One page per product type (owner 2026-12-01). The old menu
+// Pricing & Labels is three menus of Inventory Management :
+//   Product Pricing           .../product-pricing/product-pricing-<type>
+//   Barcode & Label           .../barcode-label/barcode-label-<type>
+//   Price & Stock Adjustment  .../price-stock-adjustment/price-stock-adjustment-<type>
+// <type> = motor-bikes | spare-parts | accessories. The address of
+// the page fixes its product type (never a query parameter) and
+// its working branch (Showroom / Service Center / Accessory Shop).
+//===============================================================
+
+// The address ending of a product type
+export function pricingTypeSlug
+(
+    type:
+        string
+):
+    string
+{
+    switch
+    (
+        String(type ?? '').trim().toUpperCase()
+    )
+    {
+        case 'MB':
+            return 'motor-bikes';
+
+        case 'AC':
+            return 'accessories';
+
+        default:
+            return 'spare-parts';
+    }
+}
+
+// The page name ending of a product type
+export function pricingTypeName
+(
+    type:
+        string
+):
+    string
+{
+    switch
+    (
+        String(type ?? '').trim().toUpperCase()
+    )
+    {
+        case 'MB':
+            return 'Motor Bikes';
+
+        case 'AC':
+            return 'Accessories';
+
+        default:
+            return 'Spare Parts';
+    }
+}
+
+// The product type of the page the browser is on
+export function pricingTypeOfUrl
+(
+    url:
+        string
+):
+    ProductPricingType
+{
+    const path =
+        String(url ?? '').split('?')[0].split('#')[0];
+
+    if (/-motor-bikes(\/|$)/.test(path))
+    {
+        return 'MB';
+    }
+
+    if (/-accessories(\/|$)/.test(path))
+    {
+        return 'AC';
+    }
+
+    return 'SP';
+}
+
+// Menu routes : Product Pricing - Spare Parts / - Accessories, two
+// pages on one engine
 export const PRODUCT_PRICING_ROUTE =
-    '/inventory-management/pricing-labels/product-pricing';
+    '/inventory-management/product-pricing/product-pricing-spare-parts';
+
+export const PRODUCT_PRICING_ACCESSORIES_ROUTE =
+    '/inventory-management/product-pricing/product-pricing-accessories';
+
+function isAccessoriesPricing
+(
+    type:
+        string
+):
+    boolean
+{
+    return String(type ?? '').trim().toUpperCase() === 'AC';
+}
+
+// The page (menu route) of a product type
+export function productPricingRoute
+(
+    type:
+        string
+):
+    string
+{
+    return isAccessoriesPricing(type)
+        ? PRODUCT_PRICING_ACCESSORIES_ROUTE
+        : PRODUCT_PRICING_ROUTE;
+}
+
+// The page name of a product type
+export function productPricingPageName
+(
+    type:
+        string
+):
+    string
+{
+    return isAccessoriesPricing(type)
+        ? 'Product Pricing - Accessories'
+        : 'Product Pricing - Spare Parts';
+}
+
+// The product type of the page the browser is on
+export function productPricingTypeOfUrl
+(
+    url:
+        string
+):
+    ProductPricingType
+{
+    return pricingTypeOfUrl(url) === 'AC'
+        ? 'AC'
+        : 'SP';
+}
 
 export const PRODUCT_PRICING_PRINT_KEY =
     'product-pricing';

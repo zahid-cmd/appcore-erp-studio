@@ -990,6 +990,13 @@ public static class DependencyInjection
             AppCore.Infrastructure.Repositories.SalesOperations.BookingManagement.BookingsRepository
         >();
 
+        // Daily Cash Remittance (hand-written; MANUAL, owner
+        // 2026-12-02) : the cash button of the sales lists
+        services.AddScoped<
+            AppCore.Application.AccountsFinance.CashRemittance.ICashRemittanceService,
+            AppCore.Infrastructure.Platform.Accounting.CashRemittanceService
+        >();
+
         // Sales Quotations - MB / SP / AC (hand-written; MANUAL)
         services.AddScoped<
             AppCore.Application.SalesOperations.Shared.ISalesQuotationsRepository,

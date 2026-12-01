@@ -35,6 +35,7 @@ import { SearchDropdownComponent } from '../../../../shared/components/controls/
 import { TextboxComponent } from '../../../../shared/components/controls/textbox/textbox';
 import { DatepickerComponent } from '../../../../shared/components/controls/datepicker/datepicker';
 import { SearchBoxComponent } from '../../../../shared/components/utilities/search-box/search-box';
+import { DateRange, DateRangeComponent, currentMonthRange, inDateRange } from '../../../../shared/components/controls/date-range/date-range';
 import { CommandCenterComponent } from '../../../../shared/components/utilities/command-center/command-center';
 import { ListTableColumn, ListTableComponent } from '../../../../shared/components/layout/list-table/list-table';
 import { PaginationComponent } from '../../../../shared/components/controls/pagination/pagination';
@@ -138,6 +139,7 @@ interface SlipJob
         TextboxComponent,
         DatepickerComponent,
         SearchBoxComponent,
+        DateRangeComponent,
         CommandCenterComponent,
         ListTableComponent,
         PaginationComponent,
@@ -229,6 +231,9 @@ implements OnInit
         { id:'single', label:'Single Job' },
         { id:'multiple', label:'Multiple Jobs' }
     ];
+
+    // the statuses sit in a dropdown on the right (one tab : the page)
+    readonly statusFilterItems = this.tabs.map(x => ({ label:x.id === 'all' ? 'All Issues' : x.label, value:x.id }));
 
     selectedTab =
         'all';
@@ -404,8 +409,18 @@ implements OnInit
 
         const tab = this.selectedTab;
 
+        const range: DateRange =
+            { from:this.dateFrom, to:this.dateTo };
+
+        // in the date range, or searched, or still open
+        const shown =
+            (x: any): boolean =>
+                !!find
+                || this.selectedTab === 'today'
+                || inDateRange(String(x.DocumentDate ?? ''), range);
+
         const matched =
-            this.all.filter(x =>
+            this.all.filter(shown).filter(x =>
                 (tab === 'all'
                     || (tab === 'today' && String(x.DocumentDate ?? '').substring(0, 10) === today)
                     || (tab === 'single' && x.JobCount <= 1)
@@ -428,6 +443,24 @@ implements OnInit
         this.rows = matched.slice(start, start + this.pageSize);
 
         this.cdr.detectChanges();
+    }
+
+    // the list opens on the current calendar month; a search text
+    // looks in all the data, and open work always shows (owner
+    // 2026-12-01)
+    dateFrom:
+        Date | null = currentMonthRange().from;
+
+    dateTo:
+        Date | null = currentMonthRange().to;
+
+    onRangeChange(range: DateRange):
+        void
+    {
+        this.dateFrom = range.from;
+        this.dateTo = range.to;
+        this.currentPage = 1;
+        this.apply();
     }
 
     onSearch(value: string):

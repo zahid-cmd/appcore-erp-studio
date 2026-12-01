@@ -140,6 +140,9 @@ public class CashAccountsRepository : ICashAccountsRepository
                         PaymentAccount =
                             x.PaymentAccount,
 
+                        IsCentralCash =
+                            x.IsCentralCash,
+
                         IsDeleted =
                             x.IsDeleted,
 
@@ -822,6 +825,10 @@ public class CashAccountsRepository : ICashAccountsRepository
             branch,
             0);
 
+        await EnsureOneCentralCashAsync(
+            dto.IsCentralCash,
+            0);
+
 
         //===========================================================
         // Create Entity
@@ -860,6 +867,9 @@ public class CashAccountsRepository : ICashAccountsRepository
 
                 PaymentAccount =
                     dto.PaymentAccount,
+
+                IsCentralCash =
+                    dto.IsCentralCash,
 
                 IsDeleted =
                     false,
@@ -1010,6 +1020,10 @@ public class CashAccountsRepository : ICashAccountsRepository
             branch,
             entity.CashAccountId);
 
+        await EnsureOneCentralCashAsync(
+            dto.IsCentralCash,
+            entity.CashAccountId);
+
 
         //===========================================================
         // Update Entity (code is never taken from the form)
@@ -1039,6 +1053,9 @@ public class CashAccountsRepository : ICashAccountsRepository
 
         entity.PaymentAccount =
             dto.PaymentAccount;
+
+        entity.IsCentralCash =
+            dto.IsCentralCash;
 
 
         entity.ModifiedBy =
@@ -1366,6 +1383,37 @@ public class CashAccountsRepository : ICashAccountsRepository
     //===========================================================
     // Exists
     //===========================================================
+
+    //===========================================================
+    // Central Cash (owner 2026-12-02) : one cash account only
+    //===========================================================
+
+    private async Task EnsureOneCentralCashAsync
+    (
+        bool isCentralCash,
+        long ownId
+    )
+    {
+        if (!isCentralCash)
+        {
+            return;
+        }
+
+        string? other =
+            await _context
+                .Set<CashAccountsEntity>()
+                .AsNoTracking()
+                .Where(x => x.IsCentralCash && !x.IsDeleted && x.CashAccountId != ownId)
+                .Select(x => x.DisplayName == "" ? x.CashAccountName : x.DisplayName)
+                .FirstOrDefaultAsync();
+
+        if (other != null)
+        {
+            throw new InvalidOperationException(
+                $"'{other}' is already the Central Cash account : only one cash account can be the Central Cash.");
+        }
+    }
+
 
     public async Task<bool>
         ExistsAsync

@@ -55,11 +55,18 @@
 
         <app-control-tabs
             pageToolbarLeft
-            [tabs]="tabs"
-            [selectedTab]="selectedTab"
-            (selectedTabChange)="onTabChange($event)">
+            [tabs]="pageTabs"
+            selectedTab="list">
 
         </app-control-tabs>
+
+        <app-date-range
+            pageToolbarLeft
+            [from]="dateFrom"
+            [to]="dateTo"
+            [searching]="!!searchText.trim()"
+            (rangeChange)="onRangeChange($event)">
+        </app-date-range>
 
         <div
             pageToolbarRight
@@ -82,6 +89,19 @@
             }
 
         </div>
+
+        <!-- status (was the tabs) -->
+        <app-search-dropdown
+            pageToolbarRight
+            class="il-status-dd"
+            placeholder="All Statuses"
+            [items]="statusFilterItems"
+            labelField="label"
+            valueField="value"
+            [value]="selectedTab"
+            (valueChange)="onTabChange($event || 'all')">
+
+        </app-search-dropdown>
 
     </app-page-toolbar>
 

@@ -1444,6 +1444,46 @@ public class ProductTransferRepository
         List<StockBatchesEntity> batches =
             await BatchesFifoAsync(type, onHand.Keys.ToList());
 
+        // On hand in the From warehouse on the transfer date, per
+        // product (owner 2026-12-01) : a transfer dated before its
+        // stock was received into the store is refused, else the
+        // warehouse shows a negative stock for those days
+        Dictionary<long, decimal> onHandThen =
+            (
+                await _context
+                    .Set<StockMovementsEntity>()
+                    .AsNoTracking()
+                    .Where
+                    (
+                        x =>
+                            x.ProductType == type
+                            &&
+                            x.Bucket == BucketOnHand
+                            &&
+                            x.WarehouseId == from.Id
+                            &&
+                            productIds.Contains(x.ProductId)
+                            &&
+                            x.DocumentDate <= date
+                    )
+                    .GroupBy(x => x.ProductId)
+                    .Select(g => new { ProductId = g.Key, Quantity = g.Sum(x => x.QuantityIn - x.QuantityOut) })
+                    .ToListAsync()
+            )
+            .ToDictionary(x => x.ProductId, x => x.Quantity);
+
+        void RequireOnHandThen(ProductInfo product, decimal quantity)
+        {
+            decimal then =
+                Math.Max(0m, onHandThen.GetValueOrDefault(product.Id));
+
+            if (quantity > then)
+            {
+                throw new InvalidOperationException(
+                    $"{product.Name} : only {Qty(then)} {product.Unit} was on hand in {from.Name} on {date:dd-MMM-yyyy} (the rest was received into the store later). Use a transfer date on or after the receiving date.");
+            }
+        }
+
         Dictionary<long, List<StockBatchesEntity>> batchesOf =
             batches
                 .GroupBy(x => x.ProductId)
@@ -1585,6 +1625,8 @@ public class ProductTransferRepository
 
                 line.Quantity = chosen.Count;
 
+                RequireOnHandThen(product, line.Quantity);
+
                 line.Units =
                     chosen
                         .OrderBy(x => x.Bike.ChassisNo)
@@ -1652,6 +1694,8 @@ public class ProductTransferRepository
                     throw new InvalidOperationException(
                         $"{product.Name} : only {Qty(available)} {product.Unit} on hand in {from.Name}.");
                 }
+
+                RequireOnHandThen(product, quantity);
 
                 line.Quantity = quantity;
 
@@ -4058,9 +4102,32 @@ public class ProductTransferRepository
     //===========================================================
 
     public async Task<IReadOnlyList<ActivityHistoryDto>>
-        GetHistoryAsync()
+        GetHistoryAsync
+        (
+            string? pageType = null
+        )
     {
-        return await HistoryQuery(null);
+        string type =
+            (pageType ?? string.Empty).Trim().ToUpperInvariant();
+
+        return await HistoryQuery(null, type is "MB" or "SP" or "AC" ? type : null);
+    }
+
+    // The product type of a document ('' = not found)
+    public async Task<string>
+        GetPageTypeAsync
+        (
+            long id
+        )
+    {
+        return await _context
+                .Set<global::AppCore.Domain.Entities.InventoryManagement.StockMovement.ProductTransfer>()
+                .AsNoTracking()
+                .Where(x => x.ProductTransferId == id)
+                .Select(x => x.PageType)
+                .FirstOrDefaultAsync()
+            ??
+            string.Empty;
     }
 
     public async Task<IReadOnlyList<ActivityHistoryDto>>
@@ -4075,11 +4142,14 @@ public class ProductTransferRepository
     private async Task<List<ActivityHistoryDto>>
         HistoryQuery
         (
-            long? id
+            long? id,
+            string? type = null
         )
     {
         string[] names =
-            new[] { $"{EntityName}MB", $"{EntityName}SP", $"{EntityName}AC" };
+            type == null
+                ? new[] { $"{EntityName}MB", $"{EntityName}SP", $"{EntityName}AC" }
+                : new[] { $"{EntityName}{type}" };
 
         return await _context.ActivityHistories
             .AsNoTracking()
@@ -4197,6 +4267,20 @@ public class ProductTransferRepository
             _context
                 .Set<ProductTransfer>()
                 .AsNoTracking();
+
+        //-------------------------------------------------------
+        // Date range : the transfer date; a Draft or a transfer still In Transit always shows
+        //-------------------------------------------------------
+
+        if (DateOnly.TryParseExact((request.From ?? string.Empty).Trim(), "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out DateOnly fromDay))
+        {
+            query = query.Where(x => x.Status == StatusDraft || x.Status == StatusInTransit || x.TransferDate >= fromDay);
+        }
+
+        if (DateOnly.TryParseExact((request.To ?? string.Empty).Trim(), "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out DateOnly toDay))
+        {
+            query = query.Where(x => x.Status == StatusDraft || x.Status == StatusInTransit || x.TransferDate <= toDay);
+        }
 
         //-------------------------------------------------------
         // Search : every word must match (text columns or a date)

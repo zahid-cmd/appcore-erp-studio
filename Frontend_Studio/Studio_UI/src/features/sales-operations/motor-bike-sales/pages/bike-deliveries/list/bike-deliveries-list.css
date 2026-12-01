@@ -45,3 +45,9 @@ app-list-table ::ng-deep .list-table-stack-sub
     font-weight: 500;
     letter-spacing: .15px;
 }
+
+/* Status dropdown (owner 2026-12-01) */
+.sl-status-dd
+{
+    width: 210px;
+}

@@ -48,13 +48,41 @@
 
     <app-page-toolbar>
 
+        <!-- One tab : the voucher list itself (owner 2026-12-01);
+             the status is the dropdown on the right -->
         <app-control-tabs
             pageToolbarLeft
-            [tabs]="tabs"
-            [(selectedTab)]="selectedTab"
-            (selectedTabChange)="onTabChange($event)">
+            [tabs]="pageTabs"
+            selectedTab="all">
 
         </app-control-tabs>
+
+        <!-- Date range : the current month when the page opens -->
+        <app-date-range
+            pageToolbarLeft
+            [from]="dateFrom"
+            [to]="dateTo"
+            [searching]="!!searchText.trim()"
+            (rangeChange)="onRangeChange($event)">
+
+        </app-date-range>
+
+        <!-- =================================================
+             STATUS FILTER : a dropdown on the right (owner
+             2026-12-01), no longer tabs
+        ================================================== -->
+
+        <app-search-dropdown
+            pageToolbarRight
+            class="vl-status-dd"
+            placeholder="All Statuses"
+            [items]="statusFilterItems"
+            labelField="label"
+            valueField="value"
+            [value]="selectedTab"
+            (valueChange)="onTabChange($event || 'all')">
+
+        </app-search-dropdown>
 
         <!-- =================================================
              TRANSFER TYPE FILTER (From account)

@@ -40,11 +40,30 @@
 
         <app-control-tabs
             pageToolbarLeft
-            [tabs]="tabs"
-            [selectedTab]="selectedTab"
-            (selectedTabChange)="onTabChange($event)">
+            [tabs]="pageTabs"
+            selectedTab="list">
         </app-control-tabs>
 
+        <app-date-range
+            pageToolbarLeft
+            [from]="dateFrom"
+            [to]="dateTo"
+            [searching]="!!searchText.trim()"
+            (rangeChange)="onRangeChange($event)">
+        </app-date-range>
+
+        <!-- Status : a dropdown on the right (owner 2026-12-01); one tab on the left -->
+        <app-search-dropdown
+            pageToolbarRight
+            class="sl-status-dd"
+            placeholder="All Statuses"
+            [items]="statusFilterItems"
+            labelField="label"
+            valueField="value"
+            [value]="selectedTab"
+            (valueChange)="onTabChange($event || 'All')">
+        </app-search-dropdown>
+
         <span
             pageToolbarRight
             class="bdl-note"

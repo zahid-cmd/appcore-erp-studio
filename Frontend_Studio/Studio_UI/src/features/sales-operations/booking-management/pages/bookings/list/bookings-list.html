@@ -196,6 +196,21 @@
                 </app-control-tabs>
 
 
+                <app-date-range
+
+                    pageToolbarLeft
+
+                    [from]="dateFrom"
+
+                    [to]="dateTo"
+
+                    [searching]="!!searchText.trim()"
+
+                    (rangeChange)="onRangeChange($event)">
+
+                </app-date-range>
+
+
                 <div
 
                     pageToolbarRight
@@ -708,7 +723,7 @@
                     <!-- left : what is booked, then the receipt entry -->
                     <div class="bkv-col bkv-left appcore-scrollbar">
 
-                    <section class="bkv-card">
+                    <section class="bkv-card" [class.bkv-card-fill]="deskKind === 'new'">
 
                     <header class="bkv-head">
                         <span class="bkv-mark"><i class="fas fa-file-signature"></i></span>
@@ -723,7 +738,8 @@
 
                         class="bkm-details-grid"
 
-                        [class.bkm-details-grid-collect]="deskKind === 'collect'">
+                        [class.bkm-details-grid-collect]="deskKind === 'collect'"
+                        [class.bkm-details-grid-sp]="deskKind === 'new' && !isBikes">
 
                         @if (deskKind === 'new')
                         {
@@ -840,7 +856,7 @@
                             }
                             @else
                             {
-                                <ng-container [ngTemplateOutlet]="itemSearch"></ng-container>
+                                <!-- the item search sits over the items (below) -->
                             }
 
                             <app-datepicker
@@ -1060,6 +1076,10 @@
 
                     @if (deskKind === 'new' && !isBikes)
                     {
+                        <div class="bkm-item-row">
+                            <ng-container [ngTemplateOutlet]="itemSearch"></ng-container>
+                        </div>
+
                         <ng-container [ngTemplateOutlet]="itemTable"></ng-container>
                     }
 
@@ -1067,90 +1087,10 @@
 
                     </section>
 
-                    <section class="bkv-card">
-
-                    <header class="bkv-head">
-                        <span class="bkv-mark bkv-mark-green"><i class="fas fa-wallet"></i></span>
-                        <span class="bkv-title">Receipt Mode</span>
-                        <span class="bkv-tag bkv-tag-green">RECEIVED</span>
-                    </header>
-
-                    <div class="bkv-card-body">
-
-                    <!-- Payment entry -->
-
-                    <div class="bkm-entry">
-
-                        <app-dropdown
-
-                            label="Receipt Mode"
-
-                            placeholder="Select mode"
-
-                            [items]="deskModeItems"
-
-                            [value]="deskMode"
-
-                            (valueChange)="onDeskModeChange($event)">
-
-                        </app-dropdown>
-
-                        <app-search-dropdown
-
-                            label="Account"
-
-                            [placeholder]="deskLedgerPlaceholder"
-
-                            [items]="deskLedgerItems"
-
-                            [value]="deskLedgerCode || null"
-
-                            [disabled]="!deskMode || deskLedgerItems.length === 0"
-
-                            (valueChange)="onDeskLedgerChange($event)">
-
-                        </app-search-dropdown>
-
-                        <app-textbox
-
-                            label="Amount"
-
-                            placeholder="0.00"
-
-                            inputMode="decimal"
-
-                            textCase="none"
-
-                            [value]="deskAmountText"
-
-                            (valueChange)="onDeskAmountChange($event)"
-
-                            (enterPressed)="addDeskRow()">
-
-                        </app-textbox>
-
-                        <button
-
-                            type="button"
-
-                            class="bkm-add"
-
-                            [disabled]="deskRemaining <= 0 || progress.busy"
-
-                            (click)="addDeskRow()">
-
-                            <i class="fas fa-plus"></i>
-
-                            Add
-
-                        </button>
-
-                    </div>
-
-
-                    </div>
-
-                    </section>
+                    @if (deskKind !== 'new')
+                    {
+                        <ng-container [ngTemplateOutlet]="receiptCard"></ng-container>
+                    }
 
                     </div>
 
@@ -1184,6 +1124,11 @@
                     </div>
 
                     </section>
+
+                    @if (deskKind === 'new')
+                    {
+                        <ng-container [ngTemplateOutlet]="receiptCard"></ng-container>
+                    }
 
                     <section class="bkv-card bkv-card-fill">
 
@@ -2265,6 +2210,97 @@
             }
 
         </div>
+
+    </ng-template>
+
+
+    <!-- the receipt entry : left in the pop-up, right on the New Booking page -->
+    <ng-template #receiptCard>
+
+                    <section class="bkv-card">
+
+                    <header class="bkv-head">
+                        <span class="bkv-mark bkv-mark-green"><i class="fas fa-wallet"></i></span>
+                        <span class="bkv-title">Receipt Mode</span>
+                        <span class="bkv-tag bkv-tag-green">RECEIVED</span>
+                    </header>
+
+                    <div class="bkv-card-body">
+
+                    <!-- Payment entry -->
+
+                    <div class="bkm-entry">
+
+                        <app-dropdown
+
+                            label="Receipt Mode"
+
+                            placeholder="Select mode"
+
+                            [items]="deskModeItems"
+
+                            [value]="deskMode"
+
+                            (valueChange)="onDeskModeChange($event)">
+
+                        </app-dropdown>
+
+                        <app-search-dropdown
+
+                            label="Account"
+
+                            [placeholder]="deskLedgerPlaceholder"
+
+                            [items]="deskLedgerItems"
+
+                            [value]="deskLedgerCode || null"
+
+                            [disabled]="!deskMode || deskLedgerItems.length === 0"
+
+                            (valueChange)="onDeskLedgerChange($event)">
+
+                        </app-search-dropdown>
+
+                        <app-textbox
+
+                            label="Amount"
+
+                            placeholder="0.00"
+
+                            inputMode="decimal"
+
+                            textCase="none"
+
+                            [value]="deskAmountText"
+
+                            (valueChange)="onDeskAmountChange($event)"
+
+                            (enterPressed)="addDeskRow()">
+
+                        </app-textbox>
+
+                        <button
+
+                            type="button"
+
+                            class="bkm-add"
+
+                            [disabled]="deskRemaining <= 0 || progress.busy"
+
+                            (click)="addDeskRow()">
+
+                            <i class="fas fa-plus"></i>
+
+                            Add
+
+                        </button>
+
+                    </div>
+
+
+                    </div>
+
+                    </section>
 
     </ng-template>
 

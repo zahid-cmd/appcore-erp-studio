@@ -141,6 +141,7 @@ import
     ProductPricingTypeInfo,
     formatPricingDate,
     formatPricingQty,
+    pricingTypeOfUrl,
     productPricingType
 }
 from '../../models/product-pricing.model';
@@ -159,6 +160,7 @@ import
     LabelPaper,
     LabelPaperCode,
     TAG_PAPER,
+    barcodeLabelPageName,
     barcodeSource,
     formatLabelMoney,
     gridRowOfBatch,
@@ -270,8 +272,13 @@ export class BarcodeManagementPage
     readonly progress =
         new ProgressRunner(inject(ProgressDialogService), () => this.refreshView());
 
-    readonly title =
-        'Barcode Management';
+    // One page per product type (owner 2026-12-01) : the address of
+    // the page fixes the type
+    get title():
+        string
+    {
+        return barcodeLabelPageName(this.type);
+    }
 
     readonly subtitle =
         'Barcode labels of the stock batches (Code-128 and QR) and hang-tags of the motor bikes';
@@ -532,13 +539,8 @@ export class BarcodeManagementPage
     ngOnInit():
         void
     {
-        const type =
-            String(this.route.snapshot.queryParamMap.get('type') ?? '').trim().toUpperCase();
-
         this.type =
-            PRODUCT_PRICING_TYPES.some(x => x.type === type)
-                ? type as ProductPricingType
-                : 'SP';
+            pricingTypeOfUrl(this.router.url);
 
         this.buildSourceItems();
 
@@ -2038,7 +2040,7 @@ export class BarcodeManagementPage
                                 tab.close();
                             }
 
-                            this.toast.error('Print Not Allowed', errorText(err, 'You do not have the "Print" permission on Barcode Management.'));
+                            this.toast.error('Print Not Allowed', errorText(err, 'You do not have the "Print" permission on this page.'));
                         }
                         else
                         {

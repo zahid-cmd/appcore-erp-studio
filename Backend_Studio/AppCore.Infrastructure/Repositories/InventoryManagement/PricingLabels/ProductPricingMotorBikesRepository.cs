@@ -1614,6 +1614,20 @@ public class ProductPricingMotorBikesRepository
         DateOnly today =
             BusinessToday();
 
+        //-------------------------------------------------------
+        // Date range : the effective date; a Draft and a card still current (posted, not superseded, campaign not over) always show
+        //-------------------------------------------------------
+
+        if (DateOnly.TryParseExact((request.From ?? string.Empty).Trim(), "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out DateOnly fromDay))
+        {
+            query = query.Where(x => x.Status == StatusDraft || (x.Status == StatusPosted && (x.SupersededFrom == null || x.SupersededFrom > today) && (x.EffectiveTo == null || x.EffectiveTo >= today)) || x.EffectiveFrom >= fromDay);
+        }
+
+        if (DateOnly.TryParseExact((request.To ?? string.Empty).Trim(), "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out DateOnly toDay))
+        {
+            query = query.Where(x => x.Status == StatusDraft || (x.Status == StatusPosted && (x.SupersededFrom == null || x.SupersededFrom > today) && (x.EffectiveTo == null || x.EffectiveTo >= today)) || x.EffectiveFrom <= toDay);
+        }
+
         var statusCounts =
             await query
                 .GroupBy(x => x.Status)

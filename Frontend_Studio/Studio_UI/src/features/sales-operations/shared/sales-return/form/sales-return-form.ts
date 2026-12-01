@@ -733,10 +733,15 @@ export class SalesReturnForm
             const invoice =
                 this.route.snapshot.queryParamMap.get('invoice') ?? '';
 
-            // (nothing is listed until something is searched for)
+            // (bikes : nothing is listed until something is searched
+            // for; parts : the latest invoices are listed at once)
             if (invoice)
             {
                 this.pickInvoice(invoice);
+            }
+            else if (!this.isMb)
+            {
+                this.find('');
             }
 
             return;
@@ -829,8 +834,9 @@ export class SalesReturnForm
 
     find(text: string): void
     {
-        // (the server lists nothing below 2 characters)
-        if (text.trim().length < 2)
+        // Motor bikes : nothing below 2 characters. Spare Parts /
+        // Accessories : no search lists the latest invoices
+        if (text.trim().length < 2 && this.isMb)
         {
             this.searching = false;
 
@@ -846,7 +852,7 @@ export class SalesReturnForm
         this.cdr.detectChanges();
 
         this.service
-            .findInvoices(this.page.apiPath, text.trim())
+            .findInvoices(this.page.apiPath, text.trim().length < 2 ? '' : text.trim())
             .subscribe
             ({
                 next:

@@ -191,6 +191,16 @@
                         [disabled]="isViewMode">
                     </app-toggle-switch>
 
+                    <!-- Daily Cash Remittance : one account only -->
+                    <app-toggle-switch
+                        label="Central Cash"
+                        onText="Yes"
+                        offText="No"
+                        [(value)]="entity.IsCentralCash"
+                        (valueChange)="onValueChange()"
+                        [disabled]="isViewMode">
+                    </app-toggle-switch>
+
                     <app-toggle-switch
                         label="Status"
                         onText="Active"
@@ -203,6 +213,7 @@
                     <ul class="ws-uses">
                         <li><i class="fas fa-hand-holding-dollar"></i><span>Collection accounts show when money is received</span></li>
                         <li><i class="fas fa-money-bill-transfer"></i><span>Payment accounts show when money is paid</span></li>
+                        <li><i class="fas fa-vault"></i><span>Central Cash : the one account the branches remit their daily cash to</span></li>
                     </ul>
 
                 </div>

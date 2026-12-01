@@ -117,7 +117,6 @@ import
     PRICE_ADJUSTMENT_NO_SUPPLIER,
     PRICE_ADJUSTMENT_PRINT_KEY,
     PRICE_ADJUSTMENT_REDUCTION_TO,
-    PRICE_ADJUSTMENT_ROUTE,
     PRICE_ADJUSTMENT_TYPES,
     PriceAdjustmentAnalyseInput,
     PriceAdjustmentAnalysis,
@@ -132,6 +131,8 @@ import
     PriceAdjustmentTypeInfo,
     formatAdjustmentCost,
     formatAdjustmentDate,
+    priceAdjustmentPageName,
+    priceAdjustmentRoute,
     formatAdjustmentMoney,
     formatAdjustmentPercent,
     formatAdjustmentQty,
@@ -145,6 +146,12 @@ import
     toAdjustmentIso
 }
 from '../../../models/price-adjustment.model';
+
+import
+{
+    pricingTypeOfUrl
+}
+from '../../../models/product-pricing.model';
 
 import
 {
@@ -593,10 +600,9 @@ export class PriceAdjustmentForm
             return;
         }
 
-        const type =
-            String(this.route.snapshot.queryParamMap.get('type') ?? '').toUpperCase();
-
-        this.setType(PRICE_ADJUSTMENT_TYPES.some(x => x.type === type) ? type : 'SP');
+        // One page per product type (owner 2026-12-01) : the address
+        // of the page fixes the type
+        this.setType(pricingTypeOfUrl(this.router.url));
 
         this.loadDefaults();
     }
@@ -702,7 +708,7 @@ export class PriceAdjustmentForm
                         {
                             this.mode = 'view';
 
-                            this.router.navigate([PRICE_ADJUSTMENT_ROUTE, 'view', doc.PublicId], { replaceUrl:true });
+                            this.router.navigate([priceAdjustmentRoute(this.type), 'view', doc.PublicId], { replaceUrl:true });
                         }
 
                         // Edit : the products to pick from again
@@ -2958,7 +2964,7 @@ export class PriceAdjustmentForm
     back():
         void
     {
-        this.router.navigate([PRICE_ADJUSTMENT_ROUTE, 'list']);
+        this.router.navigate([priceAdjustmentRoute(this.type), 'list']);
     }
 
 
@@ -2975,13 +2981,13 @@ export class PriceAdjustmentForm
         )
         {
             case 'add':
-                return 'Add Price & Stock Adjustment';
+                return 'Add ' + priceAdjustmentPageName(this.type);
 
             case 'edit':
-                return 'Update Price & Stock Adjustment';
+                return 'Update ' + priceAdjustmentPageName(this.type);
 
             default:
-                return 'View Price & Stock Adjustment';
+                return 'View ' + priceAdjustmentPageName(this.type);
         }
     }
 

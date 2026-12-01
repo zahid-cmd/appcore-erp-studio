@@ -5873,18 +5873,20 @@ public abstract class PurchaseRepositoryBase<THeader, TLine, TPoHeader, TPoLine>
         DateOnly? to =
             ListDate(request.To);
 
+        // (owner 2026-12-01) a document still open (Draft, Approved)
+        // shows whatever its date : it is work to finish
         if (from.HasValue)
         {
             DateOnly fromDay = from.Value;
 
-            query = query.Where(x => x.PurchaseDate >= fromDay);
+            query = query.Where(x => x.Status == StatusDraft || x.Status == StatusApproved || x.PurchaseDate >= fromDay);
         }
 
         if (to.HasValue)
         {
             DateOnly toDay = to.Value;
 
-            query = query.Where(x => x.PurchaseDate <= toDay);
+            query = query.Where(x => x.Status == StatusDraft || x.Status == StatusApproved || x.PurchaseDate <= toDay);
         }
 
         foreach

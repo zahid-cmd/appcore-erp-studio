@@ -2792,9 +2792,32 @@ public class MassStoringRepository
     //===========================================================
 
     public async Task<IReadOnlyList<ActivityHistoryDto>>
-        GetHistoryAsync()
+        GetHistoryAsync
+        (
+            string? pageType = null
+        )
     {
-        return await HistoryQuery(null);
+        string type =
+            (pageType ?? string.Empty).Trim().ToUpperInvariant();
+
+        return await HistoryQuery(null, type is "SP" or "AC" ? type : null);
+    }
+
+    // The product type of a document ('' = not found)
+    public async Task<string>
+        GetPageTypeAsync
+        (
+            long id
+        )
+    {
+        return await _context
+                .Set<global::AppCore.Domain.Entities.InventoryManagement.StockMovement.MassStoring>()
+                .AsNoTracking()
+                .Where(x => x.MassStoringId == id)
+                .Select(x => x.PageType)
+                .FirstOrDefaultAsync()
+            ??
+            string.Empty;
     }
 
     public async Task<IReadOnlyList<ActivityHistoryDto>>
@@ -2809,11 +2832,14 @@ public class MassStoringRepository
     private async Task<List<ActivityHistoryDto>>
         HistoryQuery
         (
-            long? id
+            long? id,
+            string? type = null
         )
     {
         string[] names =
-            new[] { $"{EntityName}SP", $"{EntityName}AC" };
+            type == null
+                ? new[] { $"{EntityName}SP", $"{EntityName}AC" }
+                : new[] { $"{EntityName}{type}" };
 
         return await _context.ActivityHistories
             .AsNoTracking()
@@ -2929,6 +2955,20 @@ public class MassStoringRepository
             _context
                 .Set<MassStoring>()
                 .AsNoTracking();
+
+        //-------------------------------------------------------
+        // Date range : the storing date; a Draft always shows
+        //-------------------------------------------------------
+
+        if (DateOnly.TryParseExact((request.From ?? string.Empty).Trim(), "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out DateOnly fromDay))
+        {
+            query = query.Where(x => x.Status == StatusDraft || x.StoringDate >= fromDay);
+        }
+
+        if (DateOnly.TryParseExact((request.To ?? string.Empty).Trim(), "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out DateOnly toDay))
+        {
+            query = query.Where(x => x.Status == StatusDraft || x.StoringDate <= toDay);
+        }
 
         //-------------------------------------------------------
         // Search : every word must match (text columns or a date)

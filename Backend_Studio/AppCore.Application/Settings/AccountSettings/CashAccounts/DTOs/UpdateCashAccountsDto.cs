@@ -71,4 +71,7 @@ public class UpdateCashAccountDto
     //===============================================================
 
     public bool PaymentAccount { get; set; }
+
+    // Central Cash (Daily Cash Remittance) : one account only
+    public bool IsCentralCash { get; set; }
 }

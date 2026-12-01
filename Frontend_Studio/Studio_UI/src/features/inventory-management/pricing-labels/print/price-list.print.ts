@@ -156,7 +156,8 @@ export interface PriceListPrintData
 // Styles
 //===============================================================
 
-const PRICE_LIST_PRINT_CSS = `
+// (also the Product List's)
+export const PRICE_LIST_PRINT_CSS = `
 /* Compact paper margins */
 .pv-page-inner { padding: 7mm 10mm 6mm; }
 
@@ -338,7 +339,7 @@ export const PRICE_LIST_PRINT:
 // Header : two identical cards split by a divider
 //===============================================================
 
-function priceListHead
+export function priceListHead
 (
     kit:
         PrintKit,

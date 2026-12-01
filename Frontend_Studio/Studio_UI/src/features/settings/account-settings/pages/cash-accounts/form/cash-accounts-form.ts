@@ -661,7 +661,9 @@ implements OnInit, OnDestroy
 
             CollectionAccount:false,
 
-            PaymentAccount:false
+            PaymentAccount:false,
+
+            IsCentralCash:false
         };
     }
 
@@ -1239,7 +1241,10 @@ implements OnInit, OnDestroy
                             Boolean(response?.CollectionAccount ?? response?.collectionAccount ?? false),
 
                         PaymentAccount:
-                            Boolean(response?.PaymentAccount ?? response?.paymentAccount ?? false)
+                            Boolean(response?.PaymentAccount ?? response?.paymentAccount ?? false),
+
+                        IsCentralCash:
+                            Boolean(response?.IsCentralCash ?? response?.isCentralCash ?? false)
                     };
 
 
@@ -1771,7 +1776,10 @@ implements OnInit, OnDestroy
                 this.entity.CollectionAccount,
 
             PaymentAccount:
-                this.entity.PaymentAccount
+                this.entity.PaymentAccount,
+
+            IsCentralCash:
+                this.entity.IsCentralCash
         };
 
 
@@ -1887,7 +1895,10 @@ implements OnInit, OnDestroy
                 this.entity.CollectionAccount,
 
             PaymentAccount:
-                this.entity.PaymentAccount
+                this.entity.PaymentAccount,
+
+            IsCentralCash:
+                this.entity.IsCentralCash
         };
 
 

@@ -56,6 +56,7 @@ import { SearchDropdownComponent } from '../../../../shared/components/controls/
 import { TextboxComponent } from '../../../../shared/components/controls/textbox/textbox';
 import { DatepickerComponent } from '../../../../shared/components/controls/datepicker/datepicker';
 import { SearchBoxComponent } from '../../../../shared/components/utilities/search-box/search-box';
+import { DateRange, DateRangeComponent, currentMonthRange, inDateRange } from '../../../../shared/components/controls/date-range/date-range';
 import { CommandCenterComponent } from '../../../../shared/components/utilities/command-center/command-center';
 import { ListTableColumn, ListTableComponent, ListTableRowAction, ListTableRowActionEvent } from '../../../../shared/components/layout/list-table/list-table';
 import { PaginationComponent } from '../../../../shared/components/controls/pagination/pagination';
@@ -69,6 +70,7 @@ import { AppProgressService as HrProgressService } from '../../../../shared/comp
 import { textToDate as hrToDate, dateToText as hrToText } from '../../../../shared/utils/date-text';
 
 import { WsService } from '../../shared/ws.service';
+import { DueCollectionDebit, DueCollectionDialogComponent, DueCollectionTarget } from '../../../sales-operations/shared/sales-invoice/due-collection/due-collection-dialog';
 import { openServiceInvoicePrint } from '../../print/service-invoice.print';
 
 import
@@ -159,13 +161,15 @@ const MODES: Option[] =
         TextboxComponent,
         DatepickerComponent,
         SearchBoxComponent,
+        DateRangeComponent,
         CommandCenterComponent,
         ListTableComponent,
         PaginationComponent,
         HistoryDrawerComponent,
         ToastComponent,
         ConfirmDialogComponent,
-        ProgressDialogComponent
+        ProgressDialogComponent,
+        DueCollectionDialogComponent
     ],
 
     templateUrl:'./service-invoices.html',
@@ -268,6 +272,9 @@ implements OnInit
         { id:'Returned', label:'Returned' }
     ];
 
+    // the statuses sit in a dropdown on the right (one tab : the page)
+    readonly statusFilterItems = this.tabs.map(x => ({ label:x.id === 'all' ? 'All Invoices' : x.label, value:x.id }));
+
     selectedTab =
         'all';
 
@@ -285,17 +292,37 @@ implements OnInit
         { header:'Due', field:'DueText', width:'100px', align:'right' },
         { header:'Bike', field:'DeliveredText', width:'110px', align:'left' },
         { header:'Status', field:'Status', width:'105px', align:'left', dotField:'StatusColor' },
-        { header:'Actions', field:'actions', type:'actions', width:'100px', align:'center' }
+        { header:'Actions', field:'actions', type:'actions', width:'135px', align:'center' }
     ];
 
     readonly listActions =
         { view:true, edit:false, delete:false };
 
-    readonly rowActions:
-        ListTableRowAction[] =
-    [
-        { key:'print', icon:'fas fa-print', title:'Print', tone:'primary' }
-    ];
+    // Due Collection (owner 2026-12-01) : the Receive Payment icon
+    // on a posted invoice with a due; only for a user with Add on
+    // the Receipt Voucher page.
+    canCollectDue = false;
+
+    collectTarget:
+        DueCollectionTarget | null = null;
+
+    rowActions:
+        ListTableRowAction[] = this.buildRowActions();
+
+    private buildRowActions():
+        ListTableRowAction[]
+    {
+        return [
+            {
+                key:'collect',
+                icon:'fas fa-hand-holding-dollar',
+                title:'Receive Payment',
+                tone:'success',
+                visible:(row: any) => this.canCollectDue && row?.Status === 'Posted' && Number(row?.DueAmount) > 0
+            },
+            { key:'print', icon:'fas fa-print', title:'Print', tone:'primary' }
+        ];
+    }
 
     private all:
         any[] = [];
@@ -465,6 +492,7 @@ implements OnInit
         if (this.mode === 'list')
         {
             this.loadList();
+            this.loadDueCollectionAccess();
         }
         else
         {
@@ -534,8 +562,18 @@ implements OnInit
                     : this.selectedTab === 'Undelivered' ? x.Status === 'Posted' && !x.IsDelivered
                     : x.Status === this.selectedTab);
 
+        const range: DateRange =
+            { from:this.dateFrom, to:this.dateTo };
+
+        // in the date range, or searched, or still open
+        const shown =
+            (x: any): boolean =>
+                !!find
+                || (x.Status === 'Posted' && (x.DueAmount > 0 || !x.IsDelivered))
+                || inDateRange(String(x.InvoiceDate ?? ''), range);
+
         const matched =
-            this.all.filter(x =>
+            this.all.filter(shown).filter(x =>
                 tab(x)
                 && (!find
                     || [x.InvoiceNo, x.JobCardNo, x.CustomerName, x.Mobile, x.ModelName, x.RegistrationNo, x.ChassisNo, x.ReceiptVoucherNo, x.Status]
@@ -561,6 +599,24 @@ implements OnInit
         void
     {
         this.selectedTab = value || 'all';
+        this.currentPage = 1;
+        this.apply();
+    }
+
+    // the list opens on the current calendar month; a search text
+    // looks in all the data, and open work always shows (owner
+    // 2026-12-01)
+    dateFrom:
+        Date | null = currentMonthRange().from;
+
+    dateTo:
+        Date | null = currentMonthRange().to;
+
+    onRangeChange(range: DateRange):
+        void
+    {
+        this.dateFrom = range.from;
+        this.dateTo = range.to;
         this.currentPage = 1;
         this.apply();
     }
@@ -615,10 +671,121 @@ implements OnInit
     onRowAction(event: ListTableRowActionEvent):
         void
     {
+        if (event.key === 'collect')
+        {
+            this.openCollect(event.row);
+
+            return;
+        }
+
         if (event.key === 'print')
         {
             this.print(event.row?.PublicId);
         }
+    }
+
+    //===========================================================
+    // Due Collection (owner 2026-12-01)
+    //   The Receive Payment icon of a row : the due is received at
+    //   the invoice's own branch; a Receipt Voucher is saved,
+    //   approved and posted at once, then the list is read again.
+    //===========================================================
+
+    private loadDueCollectionAccess():
+        void
+    {
+        this.ws
+            .getInvoiceDueCollectionAccess()
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe(
+            {
+                next:access =>
+                {
+                    this.canCollectDue = !!access?.Allowed;
+
+                    // a new list : the table reads the icons again
+                    this.rowActions = this.buildRowActions();
+
+                    this.cdr.detectChanges();
+                },
+                // no answer : no icon
+                error:() => undefined
+            });
+    }
+
+    private openCollect(row: any):
+        void
+    {
+        if (!row?.PublicId || this.isSaving)
+        {
+            return;
+        }
+
+        this.collectTarget =
+        {
+            PublicId:row.PublicId,
+            InvoiceNo:row.InvoiceNo ?? '',
+            CustomerText:[row.CustomerName, row.Mobile].filter(x => !!x).join(' : '),
+            BranchName:row.BranchName ?? '',
+            Due:Number(row.DueAmount) || 0
+        };
+
+        this.cdr.detectChanges();
+    }
+
+    closeCollect():
+        void
+    {
+        this.collectTarget = null;
+
+        this.cdr.detectChanges();
+    }
+
+    onCollectDue(debits: DueCollectionDebit[]):
+        void
+    {
+        const target = this.collectTarget;
+
+        if (!target || this.isSaving)
+        {
+            return;
+        }
+
+        this.collectTarget = null;
+        this.isSaving = true;
+
+        this.progress.show('Receiving Payment', `Receiving the due of ${target.InvoiceNo}...`);
+
+        this.ws
+            .collectInvoiceDue(target.PublicId, debits)
+            .subscribe(
+            {
+                next:saved =>
+                    this.progress.finish(() =>
+                    {
+                        this.isSaving = false;
+
+                        this.toast.success(
+                            'Payment Received',
+                            `${saved.InvoiceNo} : Tk ${wsMoney(saved.Amount)} received at ${target.BranchName} by ${saved.ReceiptVoucherNo}.`
+                            + (saved.DueLeft > 0 ? ` Tk ${wsMoney(saved.DueLeft)} stays due.` : ' No due is left.'));
+
+                        this.loadList();
+                    }),
+                error:error =>
+                {
+                    this.progress.fail();
+                    this.isSaving = false;
+
+                    this.toast.error(
+                        'Error',
+                        typeof error?.error === 'string' && error.error
+                            ? error.error
+                            : error?.error?.message ?? 'The due could not be collected.');
+
+                    this.cdr.detectChanges();
+                }
+            });
     }
 
     print(publicId?: string):

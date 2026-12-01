@@ -232,6 +232,48 @@ Routes =
                     )
             },
 
+            //===========================================================
+            // Price List (hand-written : moved here from Inventory
+            // Management > Pricing & Labels, owner 2026-12-01; the page
+            // itself stays in the pricing-labels folder)
+            //===========================================================
+            {
+                path:'price-list',
+                data:
+                {
+                    breadcrumb:'Price List'
+                },
+                loadChildren:() =>
+                    import(
+                        '../../../inventory-management/pricing-labels/routes/price-list.routes'
+                    )
+                    .then(
+                        m =>
+                            m.PriceListRoutes
+                    )
+            },
+
+            //===========================================================
+            // Product List (hand-written : the printable product
+            // catalogue, owner 2026-12-01; the page lives beside the
+            // Price List in the pricing-labels folder)
+            //===========================================================
+            {
+                path:'product-list',
+                data:
+                {
+                    breadcrumb:'Product List'
+                },
+                loadChildren:() =>
+                    import(
+                        '../../../inventory-management/pricing-labels/routes/product-list.routes'
+                    )
+                    .then(
+                        m =>
+                            m.ProductListRoutes
+                    )
+            },
+
 
         ]
 

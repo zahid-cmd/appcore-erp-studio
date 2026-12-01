@@ -103,7 +103,7 @@ export class ProductTransferService
     getPaged
     (
         query:
-            PagedQuery & { type?:string; tab?:string }
+            PagedQuery & { type?:string; tab?:string; from?:string; to?:string }
     ):
         Observable<PagedResult<ProductTransferListRow>>
     {
@@ -294,11 +294,18 @@ export class ProductTransferService
             .post<void>(`${this.apiUrl}/${publicId}/cancel`, { Reason:reason });
     }
 
-    getHistory():
+    // type : MB / SP / AC = the history of that page only
+    getHistory
+    (
+        type:
+            string = ''
+    ):
         Observable<any[]>
     {
         return this.http
-            .get<any[]>(`${this.apiUrl}/history`);
+            .get<any[]>(
+                `${this.apiUrl}/history`,
+                type ? { params:{ type } } : {});
     }
 
     getEntityHistory

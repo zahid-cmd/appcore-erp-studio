@@ -5,3 +5,8 @@
 ===================================================== */
 
 /* The summary line is the shared app-summary-line (2026-11-16) */
+
+.il-status-dd
+{
+    width:210px;
+}

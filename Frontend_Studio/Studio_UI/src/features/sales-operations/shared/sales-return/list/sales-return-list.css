@@ -190,3 +190,9 @@
 }
 
 /* The summary line is the shared app-summary-line (2026-11-16) */
+
+/* Status dropdown (owner 2026-12-01) */
+.sl-status-dd
+{
+    width: 210px;
+}

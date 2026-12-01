@@ -340,7 +340,26 @@
                                                                 (click)="stepValue(card, -1)">
                                                                 −
                                                             </button>
-                                                            <span>{{ card.valueText }}</span>
+                                                            @if (numberEditCode === card.item.ConfigurationCode && !card.valueLocked)
+                                                            {
+                                                                <input
+                                                                    class="sc-step-input"
+                                                                    type="text"
+                                                                    inputmode="numeric"
+                                                                    maxlength="9"
+                                                                    [attr.aria-label]="card.item.ConfigurationName + ' value'"
+                                                                    [value]="card.value ?? ''"
+                                                                    (keydown.enter)="$any($event.target).blur()"
+                                                                    (keydown.escape)="cancelNumberEdit()"
+                                                                    (blur)="commitNumberEdit(card, $any($event.target).value)">
+                                                            }
+                                                            @else
+                                                            {
+                                                                <span
+                                                                    class="sc-step-text"
+                                                                    [title]="card.valueLocked ? '' : 'Click to type the value'"
+                                                                    (click)="startNumberEdit(card)">{{ card.valueText }}</span>
+                                                            }
                                                             <button
                                                                 type="button"
                                                                 aria-label="Increase"
@@ -497,7 +516,26 @@
                                                         (click)="stepValue(card, -1)">
                                                         −
                                                     </button>
-                                                    <span>{{ card.valueText }}</span>
+                                                    @if (numberEditCode === card.item.ConfigurationCode && !card.valueLocked)
+                                                    {
+                                                        <input
+                                                            class="sc-step-input"
+                                                            type="text"
+                                                            inputmode="numeric"
+                                                            maxlength="9"
+                                                            [attr.aria-label]="card.item.ConfigurationName + ' value'"
+                                                            [value]="card.value ?? ''"
+                                                            (keydown.enter)="$any($event.target).blur()"
+                                                            (keydown.escape)="cancelNumberEdit()"
+                                                            (blur)="commitNumberEdit(card, $any($event.target).value)">
+                                                    }
+                                                    @else
+                                                    {
+                                                        <span
+                                                            class="sc-step-text"
+                                                            [title]="card.valueLocked ? '' : 'Click to type the value'"
+                                                            (click)="startNumberEdit(card)">{{ card.valueText }}</span>
+                                                    }
                                                     <button
                                                         type="button"
                                                         aria-label="Increase"
@@ -703,7 +741,26 @@
                                                         (click)="stepValue(card, -1)">
                                                         −
                                                     </button>
-                                                    <span>{{ card.valueText }}</span>
+                                                    @if (numberEditCode === card.item.ConfigurationCode && !card.valueLocked)
+                                                    {
+                                                        <input
+                                                            class="sc-step-input"
+                                                            type="text"
+                                                            inputmode="numeric"
+                                                            maxlength="9"
+                                                            [attr.aria-label]="card.item.ConfigurationName + ' value'"
+                                                            [value]="card.value ?? ''"
+                                                            (keydown.enter)="$any($event.target).blur()"
+                                                            (keydown.escape)="cancelNumberEdit()"
+                                                            (blur)="commitNumberEdit(card, $any($event.target).value)">
+                                                    }
+                                                    @else
+                                                    {
+                                                        <span
+                                                            class="sc-step-text"
+                                                            [title]="card.valueLocked ? '' : 'Click to type the value'"
+                                                            (click)="startNumberEdit(card)">{{ card.valueText }}</span>
+                                                    }
                                                     <button
                                                         type="button"
                                                         aria-label="Increase"

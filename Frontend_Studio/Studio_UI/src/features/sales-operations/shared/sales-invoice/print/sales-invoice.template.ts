@@ -171,8 +171,10 @@ export function salesInvoicePart
 ):
     { part: string; name: string }
 {
+    // (an accessory with no part number is saved as "- <name>" :
+    // the dash is dropped, the name stays whole; owner 2026-12-02)
     const name =
-        line.ProductName ?? '';
+        (line.ProductName ?? '').replace(/^\s*-\s+/, '').trim();
 
     const part =
         line.PartNumber ?? '';
@@ -187,11 +189,16 @@ export function salesInvoicePart
         return { part, name:name.slice(part.length + 3) };
     }
 
+    // Split only when what comes before " - " is a part number (one
+    // word with a digit) : "Key Ring - Normal" stays whole
     const at =
         name.indexOf(' - ');
 
-    return at > 0
-        ? { part:name.slice(0, at).trim(), name:name.slice(at + 3).trim() }
+    const head =
+        at > 0 ? name.slice(0, at).trim() : '';
+
+    return head && !/\s/.test(head) && /\d/.test(head)
+        ? { part:head, name:name.slice(at + 3).trim() }
         : { part, name };
 }
 

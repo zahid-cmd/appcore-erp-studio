@@ -1,4 +1,5 @@
 using AppCore.Application.Platform.Accounting;
+using AppCore.Domain.Common;
 
 namespace AppCore.Infrastructure.Platform.Accounting;
 
@@ -124,10 +125,19 @@ public static class JournalGroupShaper
                         {
                             int i = pool[k];
 
+                            // A whole taka amount is shared in whole
+                            // taka (owner 2026-12-01) : 20 over two
+                            // sales ledgers is 10 + 10, not 9.68 + 10.32
+                            decimal share = want * other[i].Left / poolTotal;
+
                             decimal part =
                                 k == pool.Count - 1
                                     ? want - given
-                                    : decimal.Round(want * other[i].Left / poolTotal, 2, MidpointRounding.AwayFromZero);
+                                    : Taka.IsWhole(want)
+                                        ? Taka.Whole(share)
+                                        : decimal.Round(share, 2, MidpointRounding.AwayFromZero);
+
+                            part = Math.Min(part, want - given);
 
                             part = Math.Min(part, other[i].Left);
 

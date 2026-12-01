@@ -41,10 +41,29 @@
 
             <app-control-tabs
                 pageToolbarLeft
-                [tabs]="tabs"
-                [selectedTab]="selectedTab"
-                (selectedTabChange)="onTab($event)">
+                [tabs]="[{ id:'list', label:'Service Invoices' }]"
+                selectedTab="list">
             </app-control-tabs>
+
+            <app-date-range
+                pageToolbarLeft
+                [from]="dateFrom"
+                [to]="dateTo"
+                [searching]="!!searchText.trim()"
+                (rangeChange)="onRangeChange($event)">
+            </app-date-range>
+
+            <!-- status (was the tabs) -->
+            <app-search-dropdown
+                pageToolbarRight
+                class="so-status-dd"
+                placeholder="All Invoices"
+                [items]="statusFilterItems"
+                labelField="label"
+                valueField="value"
+                [value]="selectedTab"
+                (valueChange)="onTab($event || 'all')">
+            </app-search-dropdown>
 
         </app-page-toolbar>
 
@@ -65,6 +84,15 @@
                     (view)="view($event)"
                     (sortChange)="onSort($event)">
                 </app-list-table>
+
+                @if (collectTarget)
+                {
+                    <app-due-collection-dialog
+                        [target]="collectTarget"
+                        (collect)="onCollectDue($event)"
+                        (closed)="closeCollect()">
+                    </app-due-collection-dialog>
+                }
 
             </div>
 

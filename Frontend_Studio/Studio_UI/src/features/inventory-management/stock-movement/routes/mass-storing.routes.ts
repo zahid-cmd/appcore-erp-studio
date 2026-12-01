@@ -11,11 +11,21 @@ from '@angular/router';
 
 //===============================================================
 // Submenu Routes
+//
+// Mass Storing : one page per product type (owner 2026-12-01), the same
+// list / form under each address, the address fixes the type.
+// Hand-written : never run Code Sync.
+//   name : the page name (breadcrumb)
 //===============================================================
 
-export const MassStoringRoutes:
-Routes =
-[
+export function massStoringRoutes
+(
+    name:
+        string
+):
+    Routes
+{
+    return [
 
 
     //===========================================================
@@ -40,7 +50,7 @@ Routes =
 
         data:
         {
-            breadcrumb:'Mass Storing'
+            breadcrumb:name
         },
 
         loadComponent:() =>
@@ -63,7 +73,7 @@ Routes =
 
         data:
         {
-            breadcrumb:'Add Mass Storing'
+            breadcrumb:'Add ' + name
         },
 
         loadComponent:() =>
@@ -86,7 +96,7 @@ Routes =
 
         data:
         {
-            breadcrumb:'Edit Mass Storing'
+            breadcrumb:'Update ' + name
         },
 
         loadComponent:() =>
@@ -109,7 +119,7 @@ Routes =
 
         data:
         {
-            breadcrumb:'View Mass Storing'
+            breadcrumb:'View ' + name
         },
 
         loadComponent:() =>
@@ -122,4 +132,5 @@ Routes =
             )
     }
 
-];
+    ];
+}

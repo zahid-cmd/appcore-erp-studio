@@ -27,6 +27,9 @@ export interface CashAccount
 
     PaymentAccount: boolean;
 
+    // Central Cash (Daily Cash Remittance) : one account only
+    IsCentralCash: boolean;
+
 }
 
 
@@ -53,6 +56,9 @@ export interface CreateCashAccount
     CollectionAccount: boolean;
 
     PaymentAccount: boolean;
+
+    // Central Cash (Daily Cash Remittance) : one account only
+    IsCentralCash: boolean;
 
 }
 
@@ -82,5 +88,8 @@ export interface UpdateCashAccount
     CollectionAccount: boolean;
 
     PaymentAccount: boolean;
+
+    // Central Cash (Daily Cash Remittance) : one account only
+    IsCentralCash: boolean;
 
 }

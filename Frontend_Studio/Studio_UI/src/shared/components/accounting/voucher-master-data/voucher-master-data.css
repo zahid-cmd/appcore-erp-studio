@@ -680,3 +680,220 @@
     font-weight: 700;
     white-space: nowrap;
 }
+
+/*---------------------------------------------------------------
+  Entry cards like the Journal Voucher / Fund Transfer
+  (owner 2026-12-02) : three columns,
+    Row 1 : (Ledger Type) | Account Sub-Group | Account Ledger
+    Row 2 : Amount | Short Notes | Add
+  The current balance sits in the card header.
+---------------------------------------------------------------*/
+.vmd-grid-money > app-search-dropdown:nth-of-type(2)
+{
+    grid-column: span 2;
+}
+
+.vmd-add-cell
+{
+    display: flex;
+    align-items: flex-end;
+    justify-content: flex-end;
+}
+
+.vmd-add-cell .vmd-add
+{
+    margin-left: 0;
+}
+
+.vmd-curbal.vmd-curbal-head
+{
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+    padding-bottom: 0;
+}
+
+.vmd-curbal.vmd-curbal-head .vmd-curbal-label
+{
+    font-size: 11.5px;
+}
+
+.vmd-curbal.vmd-curbal-head .vmd-curbal-value
+{
+    height: 26px;
+    padding: 0 10px;
+    font-size: 13px;
+}
+
+@media (max-width: 900px)
+{
+    .vmd-grid-money > app-search-dropdown:nth-of-type(2)
+    {
+        grid-column: auto;
+    }
+}
+
+/*===============================================================
+  Polish (owner 2026-12-02) : all four vouchers (Receipt, Payment,
+  Journal, Fund Transfer) share this look
+===============================================================*/
+
+/* Header icon in a soft rounded badge */
+.vmd-card-header > i:first-child
+{
+    flex: 0 0 28px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: #e0eaff;
+    color: #1d4ed8;
+    font-size: 13px;
+    box-shadow: inset 0 0 0 1px #c7d7fe;
+}
+
+.vmd-card-header
+{
+    min-height: 44px;
+    padding: 6px 18px;
+    font-size: 15px;
+    font-weight: 700;
+}
+
+/* Entry cards : a side accent (debit green, credit rose) */
+.vmd-entry-col > .vmd-card
+{
+    position: relative;
+    border-radius: 14px;
+}
+
+.vmd-entry-col > .vmd-card::before
+{
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 4px;
+    background: #93c5fd;
+    z-index: 1;
+}
+
+.vmd-entry-col > .vmd-card:has(.vmd-card-header .vmd-side-debit)::before
+{
+    background: linear-gradient(180deg, #3b82f6 0%, #1d4ed8 100%);
+}
+
+.vmd-entry-col > .vmd-card:has(.vmd-card-header .vmd-side-credit)::before
+{
+    background: linear-gradient(180deg, #64748b 0%, #334155 100%);
+}
+
+.vmd-entry-col > .vmd-card:has(.vmd-card-header .vmd-side-debit) .vmd-card-header
+{
+    background: linear-gradient(120deg, #eef4ff 0%, #f5f8fe 55%, #fbfcff 100%);
+    border-bottom-color: #dfe8f8;
+}
+
+.vmd-entry-col > .vmd-card:has(.vmd-card-header .vmd-side-debit) .vmd-card-header > i:first-child
+{
+    background: #e0eaff;
+    color: #1d4ed8;
+    box-shadow: inset 0 0 0 1px #c7d7fe;
+}
+
+.vmd-entry-col > .vmd-card:has(.vmd-card-header .vmd-side-credit) .vmd-card-header
+{
+    background: linear-gradient(120deg, #f1f4f8 0%, #f6f8fb 55%, #fcfdfe 100%);
+    border-bottom-color: #e3e8ef;
+}
+
+.vmd-entry-col > .vmd-card:has(.vmd-card-header .vmd-side-credit) .vmd-card-header > i:first-child
+{
+    background: #e8edf3;
+    color: #334155;
+    box-shadow: inset 0 0 0 1px #d5dde7;
+}
+
+/* Side chip : crisper */
+.vmd-side
+{
+    padding: 3px 10px;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.06);
+}
+
+/* Fields : more air, a calm panel */
+.vmd-entry-col > .vmd-card > .vmd-grid
+{
+    gap: 10px 18px;
+    padding: 14px 20px 16px 22px;
+    background: linear-gradient(180deg, #ffffff 0%, #fbfcfe 100%);
+}
+
+/* Add : the same height as the boxes, a little rounder */
+.vmd-card .vmd-add,
+.vmd-card .vit-add
+{
+    height: 36px !important;
+    min-width: 96px;
+    border-radius: 9px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+}
+
+.vmd-card .vmd-add:not(:disabled):active,
+.vmd-card .vit-add:not(:disabled):active
+{
+    transform: translateY(1px);
+}
+
+/* A card not open yet : quiet, with a dashed accent */
+.vmd-entry-col > .vmd-card.vmd-locked
+{
+    background: #fcfdff;
+}
+
+.vmd-entry-col > .vmd-card.vmd-locked::before
+{
+    opacity: 0.35;
+}
+
+.vmd-entry-col > .vmd-card.vmd-locked .vmd-card-header
+{
+    filter: saturate(0.6);
+}
+
+/* Footer hint / error : a little more room */
+.vmd-error,
+.vmd-hint
+{
+    padding: 8px 20px 8px 22px;
+    font-size: 12.5px;
+}
+
+/* Top cards (Voucher Information, Detail Narration) : the same
+   field panel */
+.vmd-info .vmd-card > .vmd-grid,
+.vmd-narr .vmd-narration
+{
+    background: linear-gradient(180deg, #ffffff 0%, #fbfcfe 100%);
+}
+
+/* No red / green (owner 2026-12-02) : the side chips in blue (debit)
+   and deep grey (credit) on light tints */
+.vmd-side-debit
+{
+    background: #e0eaff;
+    color: #1e40af;
+}
+
+.vmd-side-credit
+{
+    background: #e8edf3;
+    color: #334155;
+}

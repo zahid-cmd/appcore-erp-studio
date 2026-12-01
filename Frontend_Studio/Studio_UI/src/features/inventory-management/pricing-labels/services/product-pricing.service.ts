@@ -174,7 +174,9 @@ export class ProductPricingService
                                 UnpricedCount:num(pick(p, 'UnpricedCount')),
                                 LastMrp:num(pick(p, 'LastMrp'))
                             })
-                        )
+                        ),
+                        Categories:list(pick(x, 'Categories')).map(c => ({ Id:num(pick(c, 'Id')), Name:text(pick(c, 'Name')), CategoryType:text(pick(c, 'CategoryType')) })),
+                        SubCategories:list(pick(x, 'SubCategories')).map(c => ({ Id:num(pick(c, 'Id')), CategoryId:num(pick(c, 'CategoryId')), Name:text(pick(c, 'Name')) }))
                     })
                 )
             );
@@ -200,6 +202,7 @@ export class ProductPricingService
                         SuggestedMrp:num(pick(x, 'SuggestedMrp')),
                         SuggestionNote:text(pick(x, 'SuggestionNote')),
                         LastMrp:num(pick(x, 'LastMrp')),
+                        LastCost:num(pick(x, 'LastCost')),
                         Batches:list(pick(x, 'Batches')).map(toBatch)
                     })
                 )
@@ -230,6 +233,7 @@ export class ProductPricingService
                                 SuggestedMrp:0,
                                 SuggestionNote:'',
                                 LastMrp:num(pick(x, 'LastMrp')),
+                                LastCost:num(pick(x, 'LastCost')),
                                 Batches:list(pick(x, 'Batches')).map(toBatch)
                             })
                         )
@@ -447,18 +451,26 @@ export class ProductPricingService
     }
 
     // The most recently deleted draft back (404 = none)
-    restore():
+    restore
+    (
+        type:
+            string = ''
+    ):
         Observable<void>
     {
         return this.http
-            .put<void>(`${this.apiUrl}/restore`, {});
+            .put<void>(`${this.apiUrl}/restore`, {}, { params:{ type } });
     }
 
-    getHistory():
+    getHistory
+    (
+        type:
+            string = ''
+    ):
         Observable<any[]>
     {
         return this.http
-            .get<any[]>(`${this.apiUrl}/history`);
+            .get<any[]>(`${this.apiUrl}/history`, { params:{ type } });
     }
 
     getEntityHistory

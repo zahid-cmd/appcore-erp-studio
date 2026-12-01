@@ -63,43 +63,12 @@
                  DATE RANGE (order date)
             ============================================== -->
 
-            <div class="po-dates">
-
-                <app-datepicker
-                    class="po-date"
-                    placeholder="From date"
-                    [value]="$any(dateFrom)"
-                    [maxDate]="dateTo"
-                    (valueChange)="onDateFromChange($event)">
-
-                </app-datepicker>
-
-                <span class="po-dates-sep">to</span>
-
-                <app-datepicker
-                    class="po-date"
-                    placeholder="To date"
-                    [value]="$any(dateTo)"
-                    [minDate]="dateFrom"
-                    (valueChange)="onDateToChange($event)">
-
-                </app-datepicker>
-
-                @if (hasDates)
-                {
-                    <button
-                        type="button"
-                        class="po-dates-clear"
-                        title="Clear the dates"
-                        aria-label="Clear the dates"
-                        (click)="clearDates()">
-
-                        <i class="fas fa-xmark"></i>
-
-                    </button>
-                }
-
-            </div>
+            <app-date-range
+                [from]="dateFrom"
+                [to]="dateTo"
+                [searching]="!!searchText.trim()"
+                (rangeChange)="onRangeChange($event)">
+            </app-date-range>
 
         </div>
 

@@ -56,11 +56,22 @@ import
 }
 from '../../../../../../shared/components/controls/control-tabs/control-tabs';
 
+import { SearchDropdownComponent } from '../../../../../../shared/components/controls/search-dropdown/search-dropdown';
+
 import
 {
     SearchBoxComponent
 }
 from '../../../../../../shared/components/utilities/search-box/search-box';
+
+import
+{
+    DateRange,
+    DateRangeComponent,
+    currentMonthRange,
+    rangeForQuery
+}
+from '../../../../../../shared/components/controls/date-range/date-range';
 
 import
 {
@@ -128,14 +139,20 @@ from '../../../../../../shared/components/utilities/progress-dialog/progress-run
 import
 {
     MASS_STORING_PRINT_KEY,
-    MASS_STORING_ROUTE,
-    MASS_STORING_TYPES,
     MassStoringListRow,
     formatStoringDate,
+    massStoringPageName,
+    massStoringRoute,
     massStoringType,
     storingWarehouseText
 }
 from '../../../models/mass-storing.model';
+
+import
+{
+    pricingTypeOfUrl
+}
+from '../../../../pricing-labels/models/product-pricing.model';
 
 import
 {
@@ -185,7 +202,9 @@ interface ListNotice
         PageToolbarComponent,
         PageCanvasComponent,
         ControlTabsComponent,
+        SearchDropdownComponent,
         SearchBoxComponent,
+        DateRangeComponent,
         CommandCenterComponent,
         ListTableComponent,
         PaginationComponent,
@@ -263,14 +282,26 @@ export class MassStoringList
     selectedTab:
         string = 'all';
 
-    readonly types =
-        [
-            { id:'', label:'All Types', icon:'fas fa-layer-group' },
-            ...MASS_STORING_TYPES.map(x => ({ id:x.type as string, label:x.title, icon:x.icon }))
-        ];
+    // One tab (the page); the statuses sit in a dropdown on the right
+    readonly pageTabs: ControlTab[] = [{ id:'list', label:'Mass Storing' }];
+
+    get statusFilterItems() { if (this.statusItemsFor !== this.tabs) { this.statusItemsFor = this.tabs; this.statusItemsCache = this.tabs.map(x => ({ label:x.id === 'all' ? 'All Statuses' : x.label, value:x.id })); } return this.statusItemsCache; }
+    private statusItemsCache: { label:string; value:string }[] = [];
+    private statusItemsFor?: ControlTab[];
+
+    // One page per product type (owner 2026-12-01) : the address of
+    // the page fixes the type; the list shows that type only
+    readonly pageType:
+        string = pricingTypeOfUrl(this.router.url);
+
+    readonly pageName:
+        string = massStoringPageName(this.pageType);
+
+    readonly pageRoute:
+        string = massStoringRoute(this.pageType);
 
     selectedType:
-        string = '';
+        string = this.pageType;
 
     //===========================================================
     // Data
@@ -413,7 +444,8 @@ export class MassStoringList
                 type:
                     this.selectedType,
                 tab:
-                    this.selectedTab
+                    this.selectedTab,
+                ...rangeForQuery(this.searchText, { from:this.dateFrom, to:this.dateTo })
             })
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe
@@ -610,6 +642,33 @@ export class MassStoringList
             );
     }
 
+    //===========================================================
+    // Date range : the current month by default; not sent while
+    // a search text is typed (search looks in all data)
+    //===========================================================
+
+    dateFrom:
+        Date | null =
+        currentMonthRange().from;
+
+    dateTo:
+        Date | null =
+        currentMonthRange().to;
+
+    onRangeChange
+    (
+        range:
+            DateRange
+    ):
+        void
+    {
+        this.dateFrom = range.from;
+
+        this.dateTo = range.to;
+
+        this.reload();
+    }
+
     // Back to page 1 and load
     private reload():
         void
@@ -685,7 +744,7 @@ export class MassStoringList
     get summaryNote():
         string
     {
-        return this.searchText.trim() || this.selectedType
+        return this.searchText.trim()
             ? 'Filtered records'
             : 'All records';
     }
@@ -705,9 +764,7 @@ export class MassStoringList
     add():
         void
     {
-        this.router.navigate(
-            [MASS_STORING_ROUTE, 'add'],
-            this.selectedType ? { queryParams:{ type:this.selectedType } } : {});
+        this.router.navigate([this.pageRoute, 'add']);
     }
 
     refresh():
@@ -721,7 +778,7 @@ export class MassStoringList
 
         this.selectedTab = 'all';
 
-        this.selectedType = '';
+        this.selectedType = this.pageType;
 
         this.notice = null;
 
@@ -753,7 +810,7 @@ export class MassStoringList
             return;
         }
 
-        this.router.navigate([MASS_STORING_ROUTE, 'view', row.PublicId]);
+        this.router.navigate([this.pageRoute, 'view', row.PublicId]);
     }
 
     // Only a draft is edited; any other opens to view
@@ -787,12 +844,12 @@ export class MassStoringList
             row.Status !== 'Draft'
         )
         {
-            this.router.navigate([MASS_STORING_ROUTE, 'view', row.PublicId]);
+            this.router.navigate([this.pageRoute, 'view', row.PublicId]);
 
             return;
         }
 
-        this.router.navigate([MASS_STORING_ROUTE, 'edit', row.PublicId]);
+        this.router.navigate([this.pageRoute, 'edit', row.PublicId]);
     }
 
     onRowAction
@@ -1053,7 +1110,7 @@ export class MassStoringList
         void
     {
         this.service
-            .getHistory()
+            .getHistory(this.pageType)
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe
             ({

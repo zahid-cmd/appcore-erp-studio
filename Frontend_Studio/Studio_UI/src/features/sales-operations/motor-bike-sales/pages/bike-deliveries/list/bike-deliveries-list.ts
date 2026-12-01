@@ -35,6 +35,7 @@ import { PageHeaderComponent } from '../../../../../../shared/components/layout/
 import { PageToolbarComponent } from '../../../../../../shared/components/layout/page-toolbar/page-toolbar';
 import { PageCanvasComponent, PageCanvasConfig } from '../../../../../../shared/components/layout/page-canvas/page-canvas';
 import { ControlTabsComponent, ControlTab } from '../../../../../../shared/components/controls/control-tabs/control-tabs';
+import { SearchDropdownComponent } from '../../../../../../shared/components/controls/search-dropdown/search-dropdown';
 import { SearchBoxComponent } from '../../../../../../shared/components/utilities/search-box/search-box';
 import { CommandCenterComponent } from '../../../../../../shared/components/utilities/command-center/command-center';
 import { ListTableComponent, ListTableColumn, ListTableRowAction, ListTableRowActionEvent } from '../../../../../../shared/components/layout/list-table/list-table';
@@ -43,6 +44,7 @@ import { HistoryDrawerComponent } from '../../../../../../shared/components/util
 import { ToastComponent } from '../../../../../../shared/components/utilities/toast/toast';
 import { SummaryLineComponent, SummaryLineItem } from '../../../../../../shared/components/layout/summary-line/summary-line';
 import { ToastService } from '../../../../../../shared/components/utilities/toast/toast.service';
+import { DateRange, DateRangeComponent, currentMonthRange, inDateRange } from '../../../../../../shared/components/controls/date-range/date-range';
 
 import { AccessoryDeliveryDialog } from '../accessory-delivery/accessory-delivery-dialog';
 
@@ -116,6 +118,7 @@ function shortDate(iso: string): string
         PageToolbarComponent,
         PageCanvasComponent,
         ControlTabsComponent,
+        SearchDropdownComponent,
         SearchBoxComponent,
         CommandCenterComponent,
         ListTableComponent,
@@ -123,7 +126,8 @@ function shortDate(iso: string): string
         HistoryDrawerComponent,
         ToastComponent,
         SummaryLineComponent,
-        AccessoryDeliveryDialog
+        AccessoryDeliveryDialog,
+        DateRangeComponent
     ],
     templateUrl:'./bike-deliveries-list.html',
     styleUrl:'./bike-deliveries-list.css'
@@ -156,6 +160,22 @@ implements OnInit
 
     selectedTab =
         'Pending';
+    // One tab on the left; the status as a dropdown on the right
+    // (owner 2026-12-01)
+    readonly pageTabs: ControlTab[] = [{ id:'list', label:'Bike Deliveries' }];
+
+    statusFilterItems =
+        this.tabs.map(x => ({ label:x.label, value:x.id }));
+
+
+    // Date range (owner 2026-12-01) : the list opens on the current
+    // month; a search looks in all dates; open work always shows
+    dateFrom: Date | null = currentMonthRange().from;
+
+    dateTo: Date | null = currentMonthRange().to;
+
+    // (the server's count of the bikes waiting : never by the dates)
+    private pendingCount = 0;
 
     searchText =
         '';
@@ -167,6 +187,10 @@ implements OnInit
         false;
 
     private all:
+        BikeDeliveryListRow[] = [];
+
+    // (all the rows the server gave : before the date range)
+    private fetched:
         BikeDeliveryListRow[] = [];
 
     rows:
@@ -322,20 +346,9 @@ implements OnInit
             {
                 next:data =>
                 {
-                    this.tabs = this.buildTabs(data.Pending, data.Delivered, data.Undone);
+                    this.pendingCount = data.Pending;
 
-                    const n = (v: number): string => Number(v ?? 0).toLocaleString('en-US');
-
-                    this.summaryItems =
-                    [
-                        { label:'Total', value:n(data.Rows.length), tone:'' },
-                        { label:'Pending', value:n(data.Pending), tone:'warn' },
-                        { label:'Accessories Due', value:n(data.Rows.filter(x => x.AccessoriesPending > 0).length), tone:'warn' },
-                        { label:'Delivered', value:n(data.Delivered), tone:'ok' },
-                        { label:'Undone', value:n(data.Undone), tone:'bad' }
-                    ];
-
-                    this.all =
+                    this.fetched =
                         data.Rows.map(x => ({
                             ...x,
                             InvoiceText:`${x.SalesInvoiceNo} · ${shortDate(x.InvoiceDate)}`,
@@ -377,6 +390,40 @@ implements OnInit
     private apply():
         void
     {
+        // Date range (owner 2026-12-01) : a bike still waiting, or
+        // with accessories still due, shows whatever its date; the
+        // delivered / undone ones follow the delivery date. Not
+        // while searching.
+        const searching = !!this.searchText.trim();
+
+        const range = { from:this.dateFrom, to:this.dateTo };
+
+        this.all =
+            this.fetched.filter(
+                x =>
+                    searching
+                    || x.Status === 'Pending'
+                    || x.AccessoriesPending > 0
+                    || inDateRange(x.DeliveryDate, range));
+
+        const delivered = this.all.filter(x => x.Status === 'Delivered').length;
+
+        const undone = this.all.filter(x => x.Status === 'Undone').length;
+
+        const n = (v: number): string => Number(v ?? 0).toLocaleString('en-US');
+
+        this.tabs = this.buildTabs(this.pendingCount, delivered, undone);
+        this.statusFilterItems = this.tabs.map(x => ({ label:x.label, value:x.id }));
+
+        this.summaryItems =
+        [
+            { label:'Total', value:n(this.all.length), tone:'' },
+            { label:'Pending', value:n(this.pendingCount), tone:'warn' },
+            { label:'Accessories Due', value:n(this.all.filter(x => x.AccessoriesPending > 0).length), tone:'warn' },
+            { label:'Delivered', value:n(delivered), tone:'ok' },
+            { label:'Undone', value:n(undone), tone:'bad' }
+        ];
+
         const matched =
             this.selectedTab === 'All'
                 ? this.all
@@ -412,6 +459,15 @@ implements OnInit
         this.rows = matched.slice(start, start + this.pageSize);
 
         this.cdr.detectChanges();
+    }
+
+    onRangeChange(range: DateRange):
+        void
+    {
+        this.dateFrom = range.from;
+        this.dateTo = range.to;
+        this.currentPage = 1;
+        this.apply();
     }
 
     onTabChange(tab: string):

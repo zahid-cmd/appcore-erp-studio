@@ -129,7 +129,6 @@ import
     CreateProductTransfer,
     PRODUCT_TRANSFER_PRINT_KEY,
     PRODUCT_TRANSFER_QTY_DECIMALS,
-    PRODUCT_TRANSFER_ROUTE,
     PRODUCT_TRANSFER_TYPES,
     ProductTransferAllocation,
     ProductTransferDefaults,
@@ -161,6 +160,19 @@ import
     toTransferIso,
     unitAllocate,
     warehouseText
+}
+from '../../../models/product-transfer.model';
+
+import
+{
+    pricingTypeOfUrl
+}
+from '../../../../pricing-labels/models/product-pricing.model';
+
+import
+{
+    productTransferPageName,
+    productTransferRoute
 }
 from '../../../models/product-transfer.model';
 
@@ -609,10 +621,9 @@ export class ProductTransferForm
             return;
         }
 
-        const type =
-            String(this.route.snapshot.queryParamMap.get('type') ?? '').toUpperCase();
-
-        this.setType(PRODUCT_TRANSFER_TYPES.some(x => x.type === type) ? type : 'SP');
+        // One page per product type (owner 2026-12-01) : the address
+        // of the page fixes the type
+        this.setType(pricingTypeOfUrl(this.router.url));
 
         this.loadDefaults();
     }
@@ -809,7 +820,7 @@ export class ProductTransferForm
                         {
                             this.mode = 'view';
 
-                            this.router.navigate([PRODUCT_TRANSFER_ROUTE, 'view', doc.PublicId], { replaceUrl:true });
+                            this.router.navigate([productTransferRoute(this.type), 'view', doc.PublicId], { replaceUrl:true });
                         }
 
                         if
@@ -3993,7 +4004,7 @@ export class ProductTransferForm
     back():
         void
     {
-        this.router.navigate([PRODUCT_TRANSFER_ROUTE, 'list']);
+        this.router.navigate([productTransferRoute(this.type), 'list']);
     }
 
 
@@ -4273,13 +4284,13 @@ export class ProductTransferForm
         )
         {
             case 'add':
-                return 'Add Product Transfer';
+                return 'Add ' + productTransferPageName(this.type);
 
             case 'edit':
-                return 'Update Product Transfer';
+                return 'Update ' + productTransferPageName(this.type);
 
             default:
-                return 'View Product Transfer';
+                return 'View ' + productTransferPageName(this.type);
         }
     }
 

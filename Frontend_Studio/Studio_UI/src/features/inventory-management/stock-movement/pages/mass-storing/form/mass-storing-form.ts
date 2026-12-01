@@ -121,7 +121,6 @@ import
     CreateMassStoring,
     MASS_STORING_NO_CHANGE,
     MASS_STORING_PRINT_KEY,
-    MASS_STORING_ROUTE,
     MASS_STORING_TYPES,
     MASS_STORING_UNPLACED,
     MassStoringDefaults,
@@ -143,6 +142,19 @@ import
     storingWarehouseText,
     toStoringIso,
     win1252Safe
+}
+from '../../../models/mass-storing.model';
+
+import
+{
+    pricingTypeOfUrl
+}
+from '../../../../pricing-labels/models/product-pricing.model';
+
+import
+{
+    massStoringPageName,
+    massStoringRoute
 }
 from '../../../models/mass-storing.model';
 
@@ -885,10 +897,9 @@ export class MassStoringForm
             return;
         }
 
-        const type =
-            String(this.route.snapshot.queryParamMap.get('type') ?? '').toUpperCase();
-
-        this.setType(MASS_STORING_TYPES.some(x => x.type === type) ? type : 'SP');
+        // One page per product type (owner 2026-12-01) : the address
+        // of the page fixes the type
+        this.setType(pricingTypeOfUrl(this.router.url));
 
         this.loadDefaults();
     }
@@ -1037,7 +1048,7 @@ export class MassStoringForm
                         {
                             this.mode = 'view';
 
-                            this.router.navigate([MASS_STORING_ROUTE, 'view', doc.PublicId], { replaceUrl:true });
+                            this.router.navigate([massStoringRoute(this.type), 'view', doc.PublicId], { replaceUrl:true });
                         }
 
                         if
@@ -4886,7 +4897,7 @@ export class MassStoringForm
     back():
         void
     {
-        this.router.navigate([MASS_STORING_ROUTE, 'list']);
+        this.router.navigate([massStoringRoute(this.type), 'list']);
     }
 
 
@@ -5033,13 +5044,13 @@ export class MassStoringForm
         )
         {
             case 'add':
-                return 'Add Mass Storing';
+                return 'Add ' + massStoringPageName(this.type);
 
             case 'edit':
-                return 'Edit Mass Storing';
+                return 'Update ' + massStoringPageName(this.type);
 
             default:
-                return 'View Mass Storing';
+                return 'View ' + massStoringPageName(this.type);
         }
     }
 

@@ -56,11 +56,22 @@ import
 }
 from '../../../../../../shared/components/controls/control-tabs/control-tabs';
 
+import { SearchDropdownComponent } from '../../../../../../shared/components/controls/search-dropdown/search-dropdown';
+
 import
 {
     SearchBoxComponent
 }
 from '../../../../../../shared/components/utilities/search-box/search-box';
+
+import
+{
+    DateRange,
+    DateRangeComponent,
+    currentMonthRange,
+    rangeForQuery
+}
+from '../../../../../../shared/components/controls/date-range/date-range';
 
 import
 {
@@ -137,8 +148,9 @@ from '../../../../../../shared/components/utilities/progress-dialog/progress-run
 
 import
 {
-    PRODUCT_PRICING_ROUTE,
-    PRODUCT_PRICING_PAGE_TYPES,
+    productPricingPageName,
+    productPricingRoute,
+    productPricingTypeOfUrl,
     ProductPricing,
     formatPricingDate,
     productPricingMatches,
@@ -183,7 +195,9 @@ type ProductPricingRow =
         PageToolbarComponent,
         PageCanvasComponent,
         ControlTabsComponent,
+        SearchDropdownComponent,
         SearchBoxComponent,
+        DateRangeComponent,
         CommandCenterComponent,
         ListTableComponent,
         PaginationComponent,
@@ -232,6 +246,16 @@ export class ProductPricingList
     historyTitle:
         string = 'Product Pricing History';
 
+    // The page : Spare Parts (SP) or Accessories (AC), by its route
+    readonly pageType:
+        string = productPricingTypeOfUrl(this.router.url);
+
+    readonly pageName:
+        string = productPricingPageName(this.pageType);
+
+    private readonly pageRoute =
+        productPricingRoute(this.pageType);
+
     historyItems:
         any[] = [];
 
@@ -254,14 +278,16 @@ export class ProductPricingList
     selectedTab:
         string = 'all';
 
-    readonly types =
-        [
-            { id:'', label:'All Types', icon:'fas fa-layer-group' },
-            ...PRODUCT_PRICING_PAGE_TYPES.map(x => ({ id:x.type as string, label:x.title, icon:x.icon }))
-        ];
+    // One tab (the page); the statuses sit in a dropdown on the right
+    readonly pageTabs: ControlTab[] = [{ id:'list', label:'Product Pricing' }];
 
+    get statusFilterItems() { if (this.statusItemsFor !== this.tabs) { this.statusItemsFor = this.tabs; this.statusItemsCache = this.tabs.map(x => ({ label:x.id === 'all' ? 'All Statuses' : x.label, value:x.id })); } return this.statusItemsCache; }
+    private statusItemsCache: { label:string; value:string }[] = [];
+    private statusItemsFor?: ControlTab[];
+
+    // One type per page (no type filter)
     selectedType:
-        string = '';
+        string = this.pageType;
 
     //===========================================================
     // Data
@@ -371,7 +397,8 @@ export class ProductPricingList
                 sort:this.sortField,
                 dir:this.sortDirection,
                 type:this.selectedType,
-                tab:this.selectedTab
+                tab:this.selectedTab,
+                ...rangeForQuery(this.searchText, { from:this.dateFrom, to:this.dateTo })
             })
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe
@@ -505,6 +532,33 @@ export class ProductPricingList
         return Number(this.counts['Type_' + (type || 'All')] ?? 0);
     }
 
+    //===========================================================
+    // Date range : the current month by default; not sent while
+    // a search text is typed (search looks in all data)
+    //===========================================================
+
+    dateFrom:
+        Date | null =
+        currentMonthRange().from;
+
+    dateTo:
+        Date | null =
+        currentMonthRange().to;
+
+    onRangeChange
+    (
+        range:
+            DateRange
+    ):
+        void
+    {
+        this.dateFrom = range.from;
+
+        this.dateTo = range.to;
+
+        this.reload();
+    }
+
     // Back to page 1 and load (search, filters, paging on the server)
     private reload():
         void
@@ -559,9 +613,7 @@ export class ProductPricingList
     add():
         void
     {
-        this.router.navigate(
-            [PRODUCT_PRICING_ROUTE, 'add'],
-            this.selectedType ? { queryParams:{ type:this.selectedType } } : {});
+        this.router.navigate([this.pageRoute, 'add']);
     }
 
     refresh():
@@ -571,7 +623,7 @@ export class ProductPricingList
 
         this.selectedTab = 'all';
 
-        this.selectedType = '';
+        this.selectedType = this.pageType;
 
         this.sortField = '';
 
@@ -592,7 +644,7 @@ export class ProductPricingList
             row?.ProductPricingId
         )
         {
-            this.router.navigate([PRODUCT_PRICING_ROUTE, 'view', row.PublicId]);
+            this.router.navigate([this.pageRoute, 'view', row.PublicId]);
         }
     }
 
@@ -624,7 +676,7 @@ export class ProductPricingList
             return;
         }
 
-        this.router.navigate([PRODUCT_PRICING_ROUTE, 'edit', row.PublicId]);
+        this.router.navigate([this.pageRoute, 'edit', row.PublicId]);
     }
 
     //===========================================================
@@ -731,7 +783,7 @@ export class ProductPricingList
                 'Restoring Price Change',
                 'Please wait while the most recently deleted draft is being restored...',
                 'Price change restored.',
-                this.service.restore())
+                this.service.restore(this.pageType))
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe
             ({
@@ -769,7 +821,7 @@ export class ProductPricingList
         void
     {
         this.service
-            .getHistory()
+            .getHistory(this.pageType)
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe
             ({
@@ -778,7 +830,7 @@ export class ProductPricingList
                     {
                         this.historyItems = (rows ?? []).map(toHistoryItem);
 
-                        this.historyTitle = 'Product Pricing History';
+                        this.historyTitle = this.pageName + ' History';
 
                         this.historyOpened = true;
 

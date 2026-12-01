@@ -39,6 +39,12 @@ public class ProductPricingDefaultsDto
 
     // Products of the type with stock
     public List<ProductPricingProductDto> Products { get; set; } = new();
+
+    // The categories / sub categories of those products (the Add
+    // section's Category and Sub Category boxes; owner 2026-12-01)
+    public List<NewItemCategoryDto> Categories { get; set; } = new();
+
+    public List<NewItemSubCategoryDto> SubCategories { get; set; } = new();
 }
 
 public class ProductPricingVatRuleDto

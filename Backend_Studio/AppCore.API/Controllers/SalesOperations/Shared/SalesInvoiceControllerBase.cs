@@ -921,6 +921,80 @@ public abstract class SalesInvoiceControllerBase : ControllerBase
 
 
     //===========================================================
+    // Due Collection (owner 2026-12-01) : the Receive Payment icon
+    // of a row on the list. The permission is the Receipt Voucher
+    // page's own Add : without it the icon is not shown and the
+    // call is refused.
+    //   GET due-collection-access
+    //   PUT {publicId}/collect-due
+    //===========================================================
+
+    private const string ReceiptVoucherRoute =
+        "/%/receipt-voucher";
+
+    private Task<bool> CanCollectDueAsync()
+    {
+        return _effectiveAccess.HasActivityAsync(
+            UserId,
+            ReceiptVoucherRoute,
+            "Add");
+    }
+
+
+    [HttpGet("due-collection-access")]
+    public Task<IActionResult> GetDueCollectionAccess()
+    {
+        return Run(
+            async () =>
+                Ok(
+                    new SalesInvoiceDueAccessDto
+                    {
+                        Allowed = await CanCollectDueAsync()
+                    }),
+            "Failed to read the due collection permission.");
+    }
+
+
+    [HttpPut("{publicId:guid}/collect-due")]
+    public async Task<IActionResult> CollectDue(
+        Guid publicId,
+        CollectSalesInvoiceDueDto dto)
+    {
+        long? foundId =
+            await _repository.GetIdByPublicIdAsync(publicId);
+
+        if (foundId == null)
+        {
+            return NotFound("Sales invoice not found.");
+        }
+
+        long id =
+            foundId.Value;
+
+        long userId = UserId;
+
+        SalesInvoiceDto? invoice =
+            await _repository.GetByIdAsync(id);
+
+        if (invoice == null || invoice.PageType != PageType)
+        {
+            return NotFound("Sales invoice not found.");
+        }
+
+        if (!await CanCollectDueAsync())
+        {
+            return StatusCode(
+                StatusCodes.Status403Forbidden,
+                "You do not have the Add permission on the Receipt Voucher page.");
+        }
+
+        return await Run(
+            async () => Ok(await _repository.CollectDueAsync(id, dto, userId)),
+            "Failed to collect the due.");
+    }
+
+
+    //===========================================================
     // MB : Reverse Registration (posted invoice; reason)
     //===========================================================
 
@@ -958,6 +1032,75 @@ public abstract class SalesInvoiceControllerBase : ControllerBase
                 return NoContent();
             },
             "Failed to reverse the registration.");
+    }
+
+
+    //===========================================================
+    // Daily Cash Remittance (owner 2026-12-02) : the cash button
+    // of the list. The branch's cash collected / remitted / in
+    // hand, and Transfer Now : a Fund Transfer from the branch
+    // cash to the Central Cash. The permission of Transfer Now is
+    // the Fund Transfer page's own Add.
+    //   GET  cash-remittance?branchId=1
+    //   POST cash-remittance
+    //===========================================================
+
+    private const string FundTransferRoute =
+        "/%/fund-transfer";
+
+    private Task<bool> CanRemitCashAsync()
+    {
+        return _effectiveAccess.HasActivityAsync(
+            UserId,
+            FundTransferRoute,
+            "Add");
+    }
+
+    private AppCore.Application.AccountsFinance.CashRemittance.ICashRemittanceService CashRemittance =>
+        HttpContext.RequestServices.GetRequiredService<AppCore.Application.AccountsFinance.CashRemittance.ICashRemittanceService>();
+
+    [HttpGet("cash-remittance")]
+    public Task<IActionResult> GetCashRemittance(
+        [FromQuery] long? branchId)
+    {
+        return Run(
+            async () =>
+            {
+                long branch =
+                    this.CurrentBranchId() ?? branchId ?? 0;
+
+                AppCore.Application.AccountsFinance.CashRemittance.CashRemittanceStatusDto status =
+                    await CashRemittance.StatusAsync(branch, PageType);
+
+                status.CanTransfer =
+                    await CanRemitCashAsync();
+
+                return Ok(status);
+            },
+            "Failed to read the cash position.");
+    }
+
+    [HttpPost("cash-remittance")]
+    public async Task<IActionResult> RemitCash(
+        AppCore.Application.AccountsFinance.CashRemittance.RemitCashDto dto)
+    {
+        if (!await CanRemitCashAsync())
+        {
+            return StatusCode(
+                StatusCodes.Status403Forbidden,
+                "You do not have the Add permission on the Fund Transfer page.");
+        }
+
+        long userId = UserId;
+
+        dto ??= new AppCore.Application.AccountsFinance.CashRemittance.RemitCashDto();
+
+        dto.BranchId =
+            this.CurrentBranchId() ?? dto.BranchId;
+
+        return await Run(
+            async () => Ok(await CashRemittance.RemitAsync(dto, userId)),
+            "Failed to transfer the cash.");
     }
 
 

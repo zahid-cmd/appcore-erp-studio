@@ -2956,9 +2956,32 @@ public class PriceAdjustmentRepository
     //===========================================================
 
     public async Task<IReadOnlyList<ActivityHistoryDto>>
-        GetHistoryAsync()
+        GetHistoryAsync
+        (
+            string? pageType = null
+        )
     {
-        return await HistoryQuery(null);
+        string type =
+            (pageType ?? string.Empty).Trim().ToUpperInvariant();
+
+        return await HistoryQuery(null, type is "MB" or "SP" or "AC" ? type : null);
+    }
+
+    // MB / SP / AC of a price adjustment ('' = not found)
+    public async Task<string>
+        GetPageTypeAsync
+        (
+            long id
+        )
+    {
+        return await _context
+                .Set<PriceAdjustment>()
+                .AsNoTracking()
+                .Where(x => x.PriceAdjustmentId == id)
+                .Select(x => x.PageType)
+                .FirstOrDefaultAsync()
+            ??
+            string.Empty;
     }
 
     public async Task<IReadOnlyList<ActivityHistoryDto>>
@@ -2973,11 +2996,14 @@ public class PriceAdjustmentRepository
     private async Task<List<ActivityHistoryDto>>
         HistoryQuery
         (
-            long? id
+            long? id,
+            string? type = null
         )
     {
         string[] names =
-            new[] { $"{EntityName}MB", $"{EntityName}SP", $"{EntityName}AC" };
+            type == null
+                ? new[] { $"{EntityName}MB", $"{EntityName}SP", $"{EntityName}AC" }
+                : new[] { $"{EntityName}{type}" };
 
         return await _context.ActivityHistories
             .AsNoTracking()
@@ -3096,6 +3122,20 @@ public class PriceAdjustmentRepository
             _context
                 .Set<PriceAdjustment>()
                 .AsNoTracking();
+
+        //-------------------------------------------------------
+        // Date range : the cut-off date; a Draft always shows
+        //-------------------------------------------------------
+
+        if (DateOnly.TryParseExact((request.From ?? string.Empty).Trim(), "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out DateOnly fromDay))
+        {
+            query = query.Where(x => x.Status == StatusDraft || x.CutOffDate >= fromDay);
+        }
+
+        if (DateOnly.TryParseExact((request.To ?? string.Empty).Trim(), "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out DateOnly toDay))
+        {
+            query = query.Where(x => x.Status == StatusDraft || x.CutOffDate <= toDay);
+        }
 
         //-------------------------------------------------------
         // Search : every word must match (text columns or a date)

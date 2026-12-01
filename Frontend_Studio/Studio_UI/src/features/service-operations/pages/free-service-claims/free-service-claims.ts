@@ -47,6 +47,7 @@ import { SearchDropdownComponent } from '../../../../shared/components/controls/
 import { TextboxComponent } from '../../../../shared/components/controls/textbox/textbox';
 import { DatepickerComponent } from '../../../../shared/components/controls/datepicker/datepicker';
 import { SearchBoxComponent } from '../../../../shared/components/utilities/search-box/search-box';
+import { DateRange, DateRangeComponent, currentMonthRange, inDateRange } from '../../../../shared/components/controls/date-range/date-range';
 import { CommandCenterComponent } from '../../../../shared/components/utilities/command-center/command-center';
 import { ListTableColumn, ListTableComponent } from '../../../../shared/components/layout/list-table/list-table';
 import { PaginationComponent } from '../../../../shared/components/controls/pagination/pagination';
@@ -115,6 +116,7 @@ interface Option
         TextboxComponent,
         DatepickerComponent,
         SearchBoxComponent,
+        DateRangeComponent,
         CommandCenterComponent,
         ListTableComponent,
         PaginationComponent,
@@ -194,6 +196,9 @@ implements OnInit
         { id:'Settled', label:'Settled' },
         { id:'Cancelled', label:'Cancelled' }
     ];
+
+    // the statuses sit in a dropdown on the right (one tab : the page)
+    readonly statusFilterItems = this.tabs.map(x => ({ label:x.id === 'all' ? 'All Statuses' : x.label, value:x.id }));
 
     selectedTab =
         'all';
@@ -386,8 +391,18 @@ implements OnInit
         const find =
             this.searchText.trim().toLowerCase();
 
+        const range: DateRange =
+            { from:this.dateFrom, to:this.dateTo };
+
+        // in the date range, or searched, or still open
+        const shown =
+            (x: any): boolean =>
+                !!find
+                || x.Status === 'Open'
+                || inDateRange(String(x.ClaimDate ?? ''), range);
+
         const matched =
-            this.all.filter(x =>
+            this.all.filter(shown).filter(x =>
                 (this.selectedTab === 'all' || x.Status === this.selectedTab)
                 && (!find
                     || [x.ClaimNo, x.BrandName, x.SettlementNo, x.SettlementRef, x.SettledLedgerName, x.Status]
@@ -413,6 +428,24 @@ implements OnInit
         void
     {
         this.selectedTab = value || 'all';
+        this.currentPage = 1;
+        this.apply();
+    }
+
+    // the list opens on the current calendar month; a search text
+    // looks in all the data, and open work always shows (owner
+    // 2026-12-01)
+    dateFrom:
+        Date | null = currentMonthRange().from;
+
+    dateTo:
+        Date | null = currentMonthRange().to;
+
+    onRangeChange(range: DateRange):
+        void
+    {
+        this.dateFrom = range.from;
+        this.dateTo = range.to;
         this.currentPage = 1;
         this.apply();
     }

@@ -51,8 +51,18 @@ namespace AppCore.Api.Controllers.InventoryManagement.PricingLabels;
 public class ProductPricingController
     : ControllerBase
 {
+    // Two pages on one engine (owner 2026-12-01) :
+    //   Product Pricing - Spare Parts  (SP)  .../product-pricing-spare-parts
+    //   Product Pricing - Accessories  (AC)  .../product-pricing-accessories
+    // Each checks its own page's permission
     private const string PageRoute =
-        "/inventory-management/%/product-pricing";
+        "/inventory-management/%/product-pricing-spare-parts";
+
+    private const string AccessoriesRoute =
+        "/inventory-management/%/product-pricing-accessories";
+
+    private static bool IsAccessories(string? type) =>
+        string.Equals((type ?? string.Empty).Trim(), "AC", StringComparison.OrdinalIgnoreCase);
 
     private readonly IProductPricingRepository _repository;
 
@@ -92,20 +102,24 @@ public class ProductPricingController
 
     private async Task<IActionResult?> DenyAsync
     (
-        string activity
+        string activity,
+        string? type
     )
     {
+        bool accessories =
+            IsAccessories(type);
+
         bool allowed =
             await _effectiveAccess.HasActivityAsync(
                 UserId,
-                PageRoute,
+                accessories ? AccessoriesRoute : PageRoute,
                 activity);
 
         return allowed
             ? null
             : StatusCode(
                 StatusCodes.Status403Forbidden,
-                $"You do not have the \"{activity}\" permission on Product Pricing.");
+                $"You do not have the \"{activity}\" permission on Product Pricing - {(accessories ? "Accessories" : "Spare Parts")}.");
     }
 
 
@@ -144,12 +158,13 @@ public class ProductPricingController
     private async Task<IActionResult> Guarded
     (
         string activity,
+        string? type,
         Func<Task<IActionResult>> action,
         string failure
     )
     {
         IActionResult? denied =
-            await DenyAsync(activity);
+            await DenyAsync(activity, type);
 
         return denied ?? await Run(action, failure);
     }
@@ -364,6 +379,7 @@ public class ProductPricingController
 
         return Guarded(
             "Add",
+            dto?.PageType,
             async () => Ok(await _repository.CreateAsync(dto, userId)),
             "Failed to save the price change.");
     }
@@ -388,6 +404,7 @@ public class ProductPricingController
 
         return await Guarded(
             "Update",
+            await _repository.GetPageTypeAsync(id),
             async () => Ok(await _repository.UpdateAsync(id, dto, userId)),
             "Failed to save the price change.");
     }
@@ -411,6 +428,7 @@ public class ProductPricingController
 
         return await Guarded(
             "Delete",
+            await _repository.GetPageTypeAsync(id),
             async () =>
             {
                 await _repository.DeleteAsync(id, userId);
@@ -444,6 +462,7 @@ public class ProductPricingController
 
         return await Guarded(
             "Post",
+            await _repository.GetPageTypeAsync(id),
             async () => Ok(await _repository.PostAsync(id, userId)),
             "Failed to post the price change.");
     }
@@ -468,6 +487,7 @@ public class ProductPricingController
 
         return await Guarded(
             "Cancel",
+            await _repository.GetPageTypeAsync(id),
             async () =>
             {
                 await _repository.CancelAsync(id, dto ?? new CancelProductPricingDto(), userId);
@@ -483,24 +503,27 @@ public class ProductPricingController
     //===========================================================
 
     [HttpPut("restore")]
-    public Task<IActionResult> Restore()
+    public Task<IActionResult> Restore(
+        [FromQuery] string? type)
     {
         long userId = UserId;
 
         return Guarded(
             "Restore",
+            type,
             async () =>
-                await _repository.RestoreAsync(userId)
+                await _repository.RestoreAsync(userId, type)
                     ? NoContent()
                     : NotFound("There is no deleted price change draft to restore."),
             "Failed to restore the price change.");
     }
 
     [HttpGet("history")]
-    public Task<IActionResult> GetHistory()
+    public Task<IActionResult> GetHistory(
+        [FromQuery] string? type)
     {
         return Run(
-            async () => Ok(await _repository.GetHistoryAsync()),
+            async () => Ok(await _repository.GetHistoryAsync(type)),
             "Failed to load the price change history.");
     }
 

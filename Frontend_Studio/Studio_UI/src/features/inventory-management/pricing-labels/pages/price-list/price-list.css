@@ -255,6 +255,10 @@
 
 .pl-empty
 {
+    /* The loader inside is laid over its nearest positioned box
+       (app-list-page.css) : this one, so it sits in the centre of
+       the right section, not across the filter (owner 2026-12-01) */
+    position:relative;
     display:flex;
     flex-direction:column;
     align-items:center;

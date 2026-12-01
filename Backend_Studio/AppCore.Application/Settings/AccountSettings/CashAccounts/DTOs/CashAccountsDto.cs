@@ -81,6 +81,9 @@ public class CashAccountDto
 
     public bool PaymentAccount { get; set; }
 
+    // Central Cash (Daily Cash Remittance)
+    public bool IsCentralCash { get; set; }
+
     //===========================================================
     // Soft Delete
     //===========================================================

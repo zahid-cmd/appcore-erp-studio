@@ -51,8 +51,30 @@ namespace AppCore.Api.Controllers.InventoryManagement.StockMovement;
 public class MassStoringController
     : ControllerBase
 {
+    // One page per product type (owner 2026-12-01) : each checks
+    // its own page's permission. An unknown type = any of them.
     private const string PageRoute =
-        "/inventory-management/%/mass-storing";
+        "/inventory-management/%/mass-storing-";
+
+    private static string RouteOf(string? type)
+    {
+        switch ((type ?? string.Empty).Trim().ToUpperInvariant())
+        {
+            case "SP": return PageRoute + "spare-parts";
+            case "AC": return PageRoute + "accessories";
+            default: return PageRoute + "%";
+        }
+    }
+
+    private static string PageNameOf(string? type)
+    {
+        switch ((type ?? string.Empty).Trim().ToUpperInvariant())
+        {
+            case "SP": return "Mass Storing - Spare Parts";
+            case "AC": return "Mass Storing - Accessories";
+            default: return "Mass Storing";
+        }
+    }
 
     private readonly IMassStoringRepository _repository;
 
@@ -101,20 +123,21 @@ public class MassStoringController
 
     private async Task<IActionResult?> DenyAsync
     (
-        string activity
+        string activity,
+        string? type
     )
     {
         bool allowed =
             await _effectiveAccess.HasActivityAsync(
                 UserId,
-                PageRoute,
+                RouteOf(type),
                 activity);
 
         return allowed
             ? null
             : Fail(
                 StatusCodes.Status403Forbidden,
-                $"You do not have the \"{activity}\" permission on Mass Storing.");
+                $"You do not have the \"{activity}\" permission on {PageNameOf(type)}.");
     }
 
 
@@ -159,12 +182,13 @@ public class MassStoringController
     private async Task<IActionResult> Guarded
     (
         string activity,
+        string? type,
         Func<Task<IActionResult>> action,
         string failure
     )
     {
         IActionResult? denied =
-            await DenyAsync(activity);
+            await DenyAsync(activity, type);
 
         return denied ?? await Run(action, failure);
     }
@@ -267,6 +291,7 @@ public class MassStoringController
 
         return Guarded(
             "Add",
+            dto?.Type,
             async () =>
             {
                 long id =
@@ -301,6 +326,7 @@ public class MassStoringController
 
         return await Guarded(
             "Update",
+            await _repository.GetPageTypeAsync(id),
             async () =>
             {
                 await _repository.UpdateAsync(id, dto ?? new UpdateMassStoringDto(), userId);
@@ -329,6 +355,7 @@ public class MassStoringController
 
         return await Guarded(
             "Delete",
+            await _repository.GetPageTypeAsync(id),
             async () =>
             {
                 await _repository.DeleteAsync(id, userId);
@@ -358,6 +385,7 @@ public class MassStoringController
 
         return await Guarded(
             "Restore",
+            await _repository.GetPageTypeAsync(id),
             async () =>
             {
                 await _repository.RestoreAsync(id, userId);
@@ -391,6 +419,7 @@ public class MassStoringController
 
         return await Guarded(
             "Post",
+            await _repository.GetPageTypeAsync(id),
             async () =>
             {
                 string status =
@@ -421,6 +450,7 @@ public class MassStoringController
 
         return await Guarded(
             "Cancel",
+            await _repository.GetPageTypeAsync(id),
             async () =>
             {
                 await _repository.CancelAsync(id, dto ?? new CancelMassStoringDto(), userId);
@@ -436,10 +466,11 @@ public class MassStoringController
     //===========================================================
 
     [HttpGet("history")]
-    public Task<IActionResult> GetHistory()
+    public Task<IActionResult> GetHistory(
+        [FromQuery] string? type)
     {
         return Run(
-            async () => Ok(await _repository.GetHistoryAsync()),
+            async () => Ok(await _repository.GetHistoryAsync(type)),
             "Failed to load the mass storing history.");
     }
 

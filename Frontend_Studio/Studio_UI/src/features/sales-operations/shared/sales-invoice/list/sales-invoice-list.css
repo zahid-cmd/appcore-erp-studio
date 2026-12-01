@@ -141,3 +141,60 @@
     color: #b45309;
     font-weight: 600;
 }
+
+/* Status dropdown (owner 2026-12-01) */
+.sl-status-dd
+{
+    width: 210px;
+}
+
+/* Daily Cash Remittance : the branch's cash (red while blocked) */
+
+/* the button and the count keep their width (the status dropdown
+   gives way); with a notice the notice text is the part that cuts */
+
+.si-list-tools
+{
+    flex: 0 0 auto;
+}
+
+.si-cash-btn
+{
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 34px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 10px;
+    background: linear-gradient(120deg, #064e3b 0%, #047857 55%, #059669 100%);
+    color: #ffffff;
+    font-size: 12.5px;
+    font-weight: 800;
+    letter-spacing: .02em;
+    white-space: nowrap;
+    box-shadow: 0 5px 12px rgba(4, 120, 87, .30);
+    cursor: pointer;
+    transition: transform .12s ease, box-shadow .12s ease;
+}
+
+.si-cash-btn:hover
+{
+    transform: translateY(-1px);
+    box-shadow: 0 8px 16px rgba(4, 120, 87, .40);
+}
+
+.si-cash-btn.si-cash-btn-bad
+{
+    background: linear-gradient(120deg, #7f1d1d 0%, #b91c1c 55%, #dc2626 100%);
+    color: #ffffff;
+    box-shadow: 0 5px 12px rgba(185, 28, 28, .30);
+    animation: si-cash-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes si-cash-pulse
+{
+    0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, .55); }
+    50%      { box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); }
+}

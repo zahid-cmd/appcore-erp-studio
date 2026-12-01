@@ -771,6 +771,7 @@ export abstract class SalesInvoiceService
             Balance:this.num(item, 'Balance'),
             BalanceSide:this.text(item, 'BalanceSide'),
             CreditLimit:this.num(item, 'CreditLimit'),
+            StopSaleOnDue:this.bool(item, 'StopSaleOnDue'),
             Membership:this.normalizeMembership(this.pick(item, 'Membership')),
             CanAddWalkIn:this.bool(item, 'CanAddWalkIn'),
             Message:this.text(item, 'Message')
@@ -964,7 +965,7 @@ export abstract class SalesInvoiceService
     getPaged
     (
         query:
-            PagedQuery & { tab?:string }
+            PagedQuery & { tab?:string; from?:string; to?:string }
     ):
         Observable<PagedResult<SalesInvoiceListItem> & { dueTotal:number; registrationDueTotal:number }>
 
@@ -1579,6 +1580,80 @@ export abstract class SalesInvoiceService
     }
 
 
+    // Due Collection (owner 2026-12-01) : the Receive Payment icon
+    // of a list row. Allowed = Add on the Receipt Voucher page.
+    getDueCollectionAccess():
+        Observable<{ Allowed: boolean }>
+    {
+        // (the API answers in camelCase)
+        return this.http
+            .get<any>(`${this.apiUrl}/due-collection-access`)
+            .pipe(
+                map(x => ({ Allowed:!!(x?.Allowed ?? x?.allowed) })));
+    }
+
+    // The due of a posted invoice received at its own branch : a
+    // posted Receipt Voucher (Debits = the payment rows)
+    collectDue
+    (
+        publicId:
+            string,
+        debits:
+            unknown[]
+    ):
+        Observable<{ InvoiceNo: string; ReceiptVoucherNo: string; Amount: number; DueLeft: number }>
+    {
+        // (the API answers in camelCase)
+        return this.http
+            .put<any>(
+                `${this.apiUrl}/${publicId}/collect-due`,
+                { Debits:debits })
+            .pipe(
+                map(x => ({
+                    InvoiceNo:String(x?.InvoiceNo ?? x?.invoiceNo ?? ''),
+                    ReceiptVoucherNo:String(x?.ReceiptVoucherNo ?? x?.receiptVoucherNo ?? ''),
+                    Amount:Number(x?.Amount ?? x?.amount ?? 0),
+                    DueLeft:Number(x?.DueLeft ?? x?.dueLeft ?? 0)
+                })));
+    }
+
+
+    // Daily Cash Remittance (owner 2026-12-02) : the Cash button of
+    // the list. The branch's cash collected / remitted / in hand.
+    getCashRemittance():
+        Observable<CashRemittanceStatus>
+    {
+        return this.http
+            .get<any>(`${this.apiUrl}/cash-remittance`)
+            .pipe(
+                map(x => readCashRemittance(x)));
+    }
+
+    // Transfer Now : a posted Fund Transfer branch cash -> Central
+    // Cash
+    remitCash
+    (
+        fromLedgerCode:
+            string,
+        amount:
+            number,
+        narration:
+            string
+    ):
+        Observable<{ VoucherNo: string; Amount: number }>
+    {
+        return this.http
+            .post<any>(
+                `${this.apiUrl}/cash-remittance`,
+                { FromLedgerCode:fromLedgerCode, Amount:amount, Narration:narration })
+            .pipe(
+                map(x => ({
+                    VoucherNo:String(x?.VoucherNo ?? x?.voucherNo ?? ''),
+                    Amount:Number(x?.Amount ?? x?.amount ?? 0)
+                })));
+    }
+
+
     // MB : reverse the registration of a posted invoice (admin)
     reverseRegistration
     (
@@ -1602,4 +1677,92 @@ export abstract class SalesInvoiceService
     {
         return this.http.get<any[]>(`${this.apiUrl}/history`);
     }
+}
+
+
+//===============================================================
+// Daily Cash Remittance (owner 2026-12-02)
+//===============================================================
+
+export interface CashRemittanceAccount
+{
+    LedgerCode: string;
+    LedgerName: string;
+    Balance: number;
+}
+
+export interface CashRemittancePart
+{
+    Label: string;
+    Amount: number;
+}
+
+export interface CashRemittanceStatus
+{
+    BranchId: number;
+    BranchName: string;
+    // yyyy-MM-dd
+    Today: string;
+    SwitchOn: boolean;
+    FloatAmount: number;
+    CentralCashCode: string;
+    CentralCashName: string;
+    Accounts: CashRemittanceAccount[];
+    Balance: number;
+    CollectedToday: number;
+    RemittedToday: number;
+    Unremitted: number;
+    UnremittedDate: string;
+    Blocked: boolean;
+    Message: string;
+    BySource: CashRemittancePart[];
+    ByUser: CashRemittancePart[];
+    BySalesPerson: CashRemittancePart[];
+    CanTransfer: boolean;
+}
+
+// (the API may answer in camelCase or PascalCase)
+function readCashRemittance
+(
+    x:
+        any
+):
+    CashRemittanceStatus
+{
+    const pick =
+        (o: any, key: string): any =>
+            o?.[key] ?? o?.[key.charAt(0).toLowerCase() + key.slice(1)];
+
+    const parts =
+        (key: string): CashRemittancePart[] =>
+            (pick(x, key) ?? []).map((r: any) => ({
+                Label:String(pick(r, 'Label') ?? ''),
+                Amount:Number(pick(r, 'Amount') ?? 0)
+            }));
+
+    return {
+        BranchId:Number(pick(x, 'BranchId') ?? 0),
+        BranchName:String(pick(x, 'BranchName') ?? ''),
+        Today:String(pick(x, 'Today') ?? ''),
+        SwitchOn:!!pick(x, 'SwitchOn'),
+        FloatAmount:Number(pick(x, 'FloatAmount') ?? 0),
+        CentralCashCode:String(pick(x, 'CentralCashCode') ?? ''),
+        CentralCashName:String(pick(x, 'CentralCashName') ?? ''),
+        Accounts:(pick(x, 'Accounts') ?? []).map((r: any) => ({
+            LedgerCode:String(pick(r, 'LedgerCode') ?? ''),
+            LedgerName:String(pick(r, 'LedgerName') ?? ''),
+            Balance:Number(pick(r, 'Balance') ?? 0)
+        })),
+        Balance:Number(pick(x, 'Balance') ?? 0),
+        CollectedToday:Number(pick(x, 'CollectedToday') ?? 0),
+        RemittedToday:Number(pick(x, 'RemittedToday') ?? 0),
+        Unremitted:Number(pick(x, 'Unremitted') ?? 0),
+        UnremittedDate:String(pick(x, 'UnremittedDate') ?? ''),
+        Blocked:!!pick(x, 'Blocked'),
+        Message:String(pick(x, 'Message') ?? ''),
+        BySource:parts('BySource'),
+        ByUser:parts('ByUser'),
+        BySalesPerson:parts('BySalesPerson'),
+        CanTransfer:!!pick(x, 'CanTransfer')
+    };
 }

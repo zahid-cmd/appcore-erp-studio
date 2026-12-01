@@ -194,6 +194,13 @@ export class CustomerProfilesService
             CreditLimit:
                 Number(this.pick(item, 'CreditLimit') ?? 0),
 
+            StopSaleOnDue:
+                Boolean(
+                    this.pick(item, 'StopSaleOnDue')
+                    ??
+                    false
+                ),
+
             Remarks:
                 text('Remarks'),
 

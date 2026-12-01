@@ -1,4 +1,4 @@
-<div class="sr-page">
+<div class="sr-page" [class.sr-page-parts]="!isMb">
 
     <app-page-header
 
@@ -170,7 +170,7 @@
 
                             <div class="sr-hits appcore-scrollbar">
 
-                                @if (searchText.trim().length < 2)
+                                @if (searchText.trim().length < 2 && isMb)
                                 {
                                     <div class="sr-hint">
                                         <i class="fas fa-circle-info"></i>
@@ -183,6 +183,14 @@
                                 }
                                 @else
                                 {
+                                    @if (searchText.trim().length < 2)
+                                    {
+                                        <div class="sr-hits-head">
+                                            <i class="fas fa-clock-rotate-left"></i>
+                                            Latest invoices
+                                            <span>{{ invoices.length }}</span>
+                                        </div>
+                                    }
                                     @for (row of invoices; track row.PublicId)
                                     {
                                         <button
@@ -220,11 +228,11 @@
                                     {
                                         <div class="sr-hint">
                                             <i class="fas fa-circle-info"></i>
-                                            No posted invoice matches "{{ searchText }}" (or everything on it was returned).
+                                            {{ searchText.trim().length < 2 ? 'No posted invoice with something left to return.' : 'No posted invoice matches "' + searchText + '" (or everything on it was returned).' }}
                                         </div>
                                     }
 
-                                    @if (invoices.length >= 10)
+                                    @if (invoices.length >= 10 && searchText.trim().length >= 2)
                                     {
                                         <div class="sr-hint">Only the first 10 matches are shown : type more to narrow it.</div>
                                     }
@@ -433,244 +441,11 @@
 
                         </div>
 
-                        <!-- why -->
-                        <div class="sr-card">
-
-                            <div class="sr-card-title">
-
-                                <i class="fas fa-pen-to-square"></i> Return
-
-                                @if (isView && saved)
-
-                                {
-
-                                    <b [class]="'sr-chip sr-status-' + saved.Status.toLowerCase()">{{ saved.Status }}</b>
-
-                                }
-
-                            </div>
-
-                            <div class="sr-fields sr-fields-2">
-
-                                <app-textbox
-
-                                    label="Reason"
-
-                                    placeholder="Why returned?"
-
-                                    textCase="none"
-
-                                    [required]="!isView"
-
-                                    [maxLength]="500"
-
-                                    [readonly]="isView"
-
-                                    [value]="reason"
-
-                                    (valueChange)="onReason($event)">
-
-                                </app-textbox>
-
-                                <app-textbox
-
-                                    label="Narration"
-
-                                    placeholder="Optional note"
-
-                                    textCase="none"
-
-                                    [maxLength]="500"
-
-                                    [readonly]="isView"
-
-                                    [value]="narration"
-
-                                    (valueChange)="onNarration($event)">
-
-                                </app-textbox>
-
-                                @if (isMb)
-                                {
-                                    <div class="sr-goes">
-
-                                        <span class="sr-goes-label"><i class="fas fa-warehouse"></i> Bike goes to</span>
-
-                                        <div class="sr-goes-pick">
-
-                                            <label class="sr-goes-opt" [class.sr-goes-on]="isTakeBack" [class.sr-goes-off]="isView">
-
-                                                <input
-
-                                                    type="radio"
-
-                                                    name="srBikeGoesTo"
-
-                                                    [checked]="isTakeBack"
-
-                                                    [disabled]="isView"
-
-                                                    (change)="onToRegular(false)">
-
-                                                <span>Used Bikes Stock</span>
-
-                                            </label>
-
-                                            <label class="sr-goes-opt" [class.sr-goes-on]="!isTakeBack" [class.sr-goes-off]="isView || !!regularLock" [title]="regularLock">
-
-                                                <input
-
-                                                    type="radio"
-
-                                                    name="srBikeGoesTo"
-
-                                                    [checked]="!isTakeBack"
-
-                                                    [disabled]="isView || !!regularLock"
-
-                                                    (change)="onToRegular(true)">
-
-                                                <span>Regular Stock</span>
-
-                                            </label>
-
-                                        </div>
-
-                                    </div>
-                                }
-
-                                @if (isTakeBack)
-                                {
-                                    <app-textbox
-
-                                        label="Take-back Value (Tk)"
-
-                                        placeholder="What the bike clears of the customer's dues"
-
-                                        textCase="none"
-
-                                        [maxLength]="15"
-
-                                        [required]="!isView"
-
-                                        [readonly]="isView"
-
-                                        [value]="takeBackText"
-
-                                        (valueChange)="onTakeBack($event)">
-
-                                    </app-textbox>
-
-                                    @if (!isView && resaleBranches.length > 1)
-                                    {
-                                        <app-dropdown
-                                            label="Resale Branch"
-                                            placeholder="Where the used bike goes"
-                                            [required]="true"
-                                            [items]="resaleBranches"
-                                            labelField="BranchName"
-                                            valueField="BranchId"
-                                            [value]="resaleBranchId || null"
-                                            (valueChange)="onResaleBranch($event)">
-                                        </app-dropdown>
-                                    }
-
-                                    <div class="sr-takeback-note" [class.sr-takeback-bad]="!isView && resaleBranches.length === 0">
-                                        <i class="fas fa-motorcycle"></i>
-                                        @if (!isView && resaleBranches.length === 0)
-                                        {
-                                            No branch runs Resale &amp; Exchange (Business Configuration) : set one up before taking the bike back.
-                                        }
-                                        @else
-                                        {
-                                            Goes to Used Bikes stock{{ resaleBranchName ? ' of ' + resaleBranchName : '' }} at this value. Registration money is not part of the return.
-                                        }
-
-
-                                        @if (showSettlement && invoice && (invoice.TakeBackInterest + invoice.TakeBackPenalty) > 0)
-                                        {
-                                            <br>Still owed includes interest Tk {{ money(invoice.TakeBackInterest) }} + penalty Tk {{ money(invoice.TakeBackPenalty) }}.
-
-                                        }
-
-                                        @if (regularLock && !isView)
-                                        {
-                                            <br>Regular Stock closed : {{ regularLock }}
-
-                                        }
-
-                                    </div>
-                                }
-                                @else
-                                {
-                                    <!-- side by side, so the card fits the screen
-                                         (owner 2026-11-29) -->
-                                    <div class="sr-pair">
-
-                                    <app-textbox
-
-                                        label="Value Now (Tk)"
-
-                                        placeholder="Worth now"
-
-                                        title="What the goods are worth now : the deduction follows"
-
-                                        textCase="none"
-
-                                        [maxLength]="15"
-
-                                        [readonly]="isView"
-
-                                        [value]="returnValueText"
-
-                                        (valueChange)="onReturnValue($event)">
-
-                                    </app-textbox>
-
-                                    <app-textbox
-
-                                        label="Deduction (Tk)"
-
-                                        placeholder="0.00"
-
-                                        textCase="none"
-
-                                        [maxLength]="15"
-
-                                        [readonly]="isView"
-
-                                        [value]="deductionText"
-
-                                        (valueChange)="onDeduction($event)">
-
-                                    </app-textbox>
-
-                                    </div>
-
-                                    <app-textbox
-
-                                        label="Deduction Reason"
-
-                                        placeholder="Use, damage..."
-
-                                        textCase="none"
-
-                                        [maxLength]="300"
-
-                                        [required]="deduction > 0 && !isView"
-
-                                        [readonly]="isView"
-
-                                        [value]="deductionReason"
-
-                                        (valueChange)="onDeductionReason($event)">
-
-                                    </app-textbox>
-                                }
-
-                            </div>
-
-                        </div>
+                        <!-- why : here for the bikes; on the right for the parts -->
+                        @if (isMb)
+                        {
+                            <ng-container [ngTemplateOutlet]="returnCard"></ng-container>
+                        }
                     }
 
                 </aside>
@@ -783,6 +558,11 @@
                             </div>
 
                         </div>
+
+                        @if (!isMb)
+                        {
+                            <ng-container [ngTemplateOutlet]="returnCard"></ng-container>
+                        }
 
                         <div class="sr-card sr-result">
 
@@ -1038,5 +818,248 @@
     <app-confirm-dialog></app-confirm-dialog>
 
     <app-progress-dialog></app-progress-dialog>
+
+
+    <!-- the Return card (why, value, deduction) -->
+    <ng-template #returnCard>
+                        <!-- why -->
+                        <div class="sr-card sr-return-card">
+
+                            <div class="sr-card-title">
+
+                                <i class="fas fa-pen-to-square"></i> Return
+
+                                @if (isView && saved)
+
+                                {
+
+                                    <b [class]="'sr-chip sr-status-' + saved.Status.toLowerCase()">{{ saved.Status }}</b>
+
+                                }
+
+                            </div>
+
+                            <div class="sr-fields sr-fields-2">
+
+                                <app-textbox
+
+                                    label="Reason"
+
+                                    placeholder="Why returned?"
+
+                                    textCase="none"
+
+                                    [required]="!isView"
+
+                                    [maxLength]="500"
+
+                                    [readonly]="isView"
+
+                                    [value]="reason"
+
+                                    (valueChange)="onReason($event)">
+
+                                </app-textbox>
+
+                                <app-textbox
+
+                                    label="Narration"
+
+                                    placeholder="Optional note"
+
+                                    textCase="none"
+
+                                    [maxLength]="500"
+
+                                    [readonly]="isView"
+
+                                    [value]="narration"
+
+                                    (valueChange)="onNarration($event)">
+
+                                </app-textbox>
+
+                                @if (isMb)
+                                {
+                                    <div class="sr-goes">
+
+                                        <span class="sr-goes-label"><i class="fas fa-warehouse"></i> Bike goes to</span>
+
+                                        <div class="sr-goes-pick">
+
+                                            <label class="sr-goes-opt" [class.sr-goes-on]="isTakeBack" [class.sr-goes-off]="isView">
+
+                                                <input
+
+                                                    type="radio"
+
+                                                    name="srBikeGoesTo"
+
+                                                    [checked]="isTakeBack"
+
+                                                    [disabled]="isView"
+
+                                                    (change)="onToRegular(false)">
+
+                                                <span>Used Bikes Stock</span>
+
+                                            </label>
+
+                                            <label class="sr-goes-opt" [class.sr-goes-on]="!isTakeBack" [class.sr-goes-off]="isView || !!regularLock" [title]="regularLock">
+
+                                                <input
+
+                                                    type="radio"
+
+                                                    name="srBikeGoesTo"
+
+                                                    [checked]="!isTakeBack"
+
+                                                    [disabled]="isView || !!regularLock"
+
+                                                    (change)="onToRegular(true)">
+
+                                                <span>Regular Stock</span>
+
+                                            </label>
+
+                                        </div>
+
+                                    </div>
+                                }
+
+                                @if (isTakeBack)
+                                {
+                                    <app-textbox
+
+                                        label="Take-back Value (Tk)"
+
+                                        placeholder="What the bike clears of the customer's dues"
+
+                                        textCase="none"
+
+                                        [maxLength]="15"
+
+                                        [required]="!isView"
+
+                                        [readonly]="isView"
+
+                                        [value]="takeBackText"
+
+                                        (valueChange)="onTakeBack($event)">
+
+                                    </app-textbox>
+
+                                    @if (!isView && resaleBranches.length > 1)
+                                    {
+                                        <app-dropdown
+                                            label="Resale Branch"
+                                            placeholder="Where the used bike goes"
+                                            [required]="true"
+                                            [items]="resaleBranches"
+                                            labelField="BranchName"
+                                            valueField="BranchId"
+                                            [value]="resaleBranchId || null"
+                                            (valueChange)="onResaleBranch($event)">
+                                        </app-dropdown>
+                                    }
+
+                                    <div class="sr-takeback-note" [class.sr-takeback-bad]="!isView && resaleBranches.length === 0">
+                                        <i class="fas fa-motorcycle"></i>
+                                        @if (!isView && resaleBranches.length === 0)
+                                        {
+                                            No branch runs Resale &amp; Exchange (Business Configuration) : set one up before taking the bike back.
+                                        }
+                                        @else
+                                        {
+                                            Goes to Used Bikes stock{{ resaleBranchName ? ' of ' + resaleBranchName : '' }} at this value. Registration money is not part of the return.
+                                        }
+
+
+                                        @if (showSettlement && invoice && (invoice.TakeBackInterest + invoice.TakeBackPenalty) > 0)
+                                        {
+                                            <br>Still owed includes interest Tk {{ money(invoice.TakeBackInterest) }} + penalty Tk {{ money(invoice.TakeBackPenalty) }}.
+
+                                        }
+
+                                        @if (regularLock && !isView)
+                                        {
+                                            <br>Regular Stock closed : {{ regularLock }}
+
+                                        }
+
+                                    </div>
+                                }
+                                @else
+                                {
+                                    <!-- side by side, so the card fits the screen
+                                         (owner 2026-11-29) -->
+                                    <div class="sr-pair">
+
+                                    <app-textbox
+
+                                        label="Value Now (Tk)"
+
+                                        placeholder="Worth now"
+
+                                        title="What the goods are worth now : the deduction follows"
+
+                                        textCase="none"
+
+                                        [maxLength]="15"
+
+                                        [readonly]="isView"
+
+                                        [value]="returnValueText"
+
+                                        (valueChange)="onReturnValue($event)">
+
+                                    </app-textbox>
+
+                                    <app-textbox
+
+                                        label="Deduction (Tk)"
+
+                                        placeholder="0.00"
+
+                                        textCase="none"
+
+                                        [maxLength]="15"
+
+                                        [readonly]="isView"
+
+                                        [value]="deductionText"
+
+                                        (valueChange)="onDeduction($event)">
+
+                                    </app-textbox>
+
+                                    </div>
+
+                                    <app-textbox
+
+                                        label="Deduction Reason"
+
+                                        placeholder="Use, damage..."
+
+                                        textCase="none"
+
+                                        [maxLength]="300"
+
+                                        [required]="deduction > 0 && !isView"
+
+                                        [readonly]="isView"
+
+                                        [value]="deductionReason"
+
+                                        (valueChange)="onDeductionReason($event)">
+
+                                    </app-textbox>
+                                }
+
+                            </div>
+
+                        </div>
+    </ng-template>
 
 </div>

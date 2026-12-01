@@ -37,8 +37,10 @@ namespace AppCore.Api.Controllers.InventoryManagement.PricingLabels;
 public class PriceListController
     : ControllerBase
 {
+    // Settings > Product Settings > Price List (moved from
+    // Inventory Management, owner 2026-12-01)
     private const string PageRoute =
-        "/inventory-management/%/price-list";
+        "/settings/%/price-list";
 
     private readonly IProductPricingRepository _repository;
 

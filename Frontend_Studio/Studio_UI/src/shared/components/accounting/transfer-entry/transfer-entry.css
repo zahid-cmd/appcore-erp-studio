@@ -350,3 +350,11 @@ app-form-modal
         grid-column: 1 / -1;
     }
 }
+
+/* Like the Receipt / Payment Voucher (owner 2026-12-02) : the last
+   entry card stretches to the bottom, so the left column ends on
+   the same line as the Transaction Summary (no blank space) */
+.vmd-entry-col > .vmd-card:last-child
+{
+    flex: 1 0 auto;
+}

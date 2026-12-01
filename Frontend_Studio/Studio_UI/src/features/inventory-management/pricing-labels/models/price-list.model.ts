@@ -38,6 +38,10 @@ export interface PriceListRow
     CategoryName:string;
     SubCategoryId:number;
     SubCategoryName:string;
+    // Active / Inactive on its product page (Product List)
+    IsActive:boolean;
+    // Motor Bikes : the colour ('' = none)
+    ColorName:string;
     // On hand + in transit
     InStock:number;
     // Weighted average net unit cost of the in-stock batches (0 =
@@ -98,8 +102,10 @@ export interface PriceListPrintRequest
     showPart:boolean;
 }
 
+// Settings > Product Settings > Price List (moved from Inventory
+// Management, owner 2026-12-01)
 export const PRICE_LIST_ROUTE =
-    '/inventory-management/pricing-labels/price-list';
+    '/settings/product-settings/price-list';
 
 export const PRICE_LIST_PRINT_KEY =
     'price-list';

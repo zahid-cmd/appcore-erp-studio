@@ -247,6 +247,15 @@ from '../../../../../../shared/components/utilities/progress-dialog/progress-dia
 
 import
 {
+    DateRange,
+    DateRangeComponent,
+    currentMonthRange,
+    inDateRange
+}
+from '../../../../../../shared/components/controls/date-range/date-range';
+
+import
+{
     ProgressDialogService
 }
 from '../../../../../../shared/components/utilities/progress-dialog/progress-dialog.service';
@@ -378,7 +387,8 @@ const MONTHS =
         DropdownComponent,
         SearchDropdownComponent,
         DatepickerComponent,
-        PaymentDeskComponent
+        PaymentDeskComponent,
+        DateRangeComponent
     ],
 
     templateUrl:'./bookings-list.html',
@@ -649,6 +659,12 @@ export class BookingsList
 
     searchText = '';
 
+    // Date range (owner 2026-12-01) : the list opens on the current
+    // month; a search looks in all dates; open work always shows
+    dateFrom: Date | null = currentMonthRange().from;
+
+    dateTo: Date | null = currentMonthRange().to;
+
     filteredRows: any[] = [];
 
     pagedRows: any[] = [];
@@ -673,7 +689,7 @@ export class BookingsList
         bodyScrollable:true,
         fixedHeight:true,
         visibleRows:10,
-        rowHeight:32,
+        rowHeight:48,
         headerHeight:36,
         footerHeight:56
     };
@@ -681,15 +697,12 @@ export class BookingsList
     private readonly bookingColumns: ListTableColumn[] =
     [
         { header:'#', field:'serial', type:'serial', width:'45px', align:'center' },
-        { header:'Booking No', field:'BookingNo', width:'230px', align:'left', sortable:true },
-        { header:'Date', field:'DateText', width:'115px', align:'center', sortable:true },
-        { header:'Customer', field:'CustomerName', width:'180px', align:'left', sortable:true },
-        { header:'Phone', field:'CustomerPhone', width:'120px', align:'left', sortable:true, priority:3 },
-        { header:this.itemLabel, field:'ModelName', width:'230px', align:'left', sortable:true },
-        { header:'Advance', field:'AdvanceText', width:'105px', align:'right', sortable:true },
-        
-        { header:'Invoice', field:'InvoiceText', width:'160px', align:'left', sortable:true, priority:2 },
-        { header:'Status', field:'StatusText', type:'status', width:'100px', align:'center', sortable:true },
+        { header:'Booking No', field:'BookingNo', subField:'DateText', width:'200px', align:'left', sortable:true },
+        { header:'Customer', field:'CustomerName', subField:'CustomerPhone', width:'270px', align:'left', sortable:true },
+        { header:this.itemLabel, field:'ModelName', width:'300px', align:'left', sortable:true },
+        { header:'Advance', field:'AdvanceText', width:'110px', align:'right', sortable:true },
+        { header:'Invoice', field:'InvoiceText', width:'190px', align:'left', sortable:true, priority:2 },
+        { header:'Status', field:'StatusText', type:'status', width:'105px', align:'center', sortable:true },
         { header:'Actions', field:'actions', type:'actions', width:'215px', align:'center' }
     ];
 
@@ -1050,11 +1063,20 @@ export class BookingsList
             (id: number) =>
                 !this.branchFilter || id === this.branchFilter;
 
+        // Date range : not while searching; an Open booking is open
+        // work and shows whatever its date
+        const range = { from:this.dateFrom, to:this.dateTo };
+
+        const inRange =
+            (day: any) =>
+                !!text || inDateRange(String(day ?? ''), range);
+
         if (this.tab === 'collections')
         {
             this.filteredRows =
                 this.collectionRows
                     .filter(x => branch(x.BranchId))
+                    .filter(x => inRange(x.CollectionDate))
                     .filter(x => matches([x.BookingNo, x.CustomerName, x.ModelName, x.ReceiptVoucherNo, x.Remarks]));
         }
         else if (this.tab === 'cancellations')
@@ -1062,6 +1084,7 @@ export class BookingsList
             this.filteredRows =
                 this.bookingRows
                     .filter(x => x.Status === 'Cancelled' && branch(x.BranchId))
+                    .filter(x => inRange(x.CancelledDate || x.BookingDate))
                     .filter(x => matches([x.BookingNo, x.CustomerName, x.CustomerPhone, x.ModelName, x.ForfeitVoucherNo, x.CancelReason]));
         }
         else
@@ -1070,6 +1093,7 @@ export class BookingsList
                 this.bookingRows
                     .filter(x => branch(x.BranchId))
                     .filter(x => this.statusFilter === 'all' || x.StatusText === this.statusFilter)
+                    .filter(x => x.StatusText === 'Open' || inRange(x.BookingDate))
                     .filter(x => matches([x.BookingNo, x.CustomerName, x.CustomerPhone, x.CustomerCode, x.ModelName, x.SalesInvoiceNo, x.HeldByInvoiceNo]));
         }
 
@@ -1093,6 +1117,14 @@ export class BookingsList
             this.filteredRows.slice(start, start + this.pageSize);
 
         this.cdr.detectChanges();
+    }
+
+    onRangeChange(range: DateRange): void
+    {
+        this.dateFrom = range.from;
+        this.dateTo = range.to;
+        this.currentPage = 1;
+        this.applyFilters();
     }
 
     onTabChange(tab: string): void

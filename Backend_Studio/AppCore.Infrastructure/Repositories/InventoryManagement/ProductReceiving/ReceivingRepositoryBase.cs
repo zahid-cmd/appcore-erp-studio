@@ -2574,6 +2574,20 @@ public abstract class ReceivingRepositoryBase<THeader, TLine, TPurchase, TPurcha
                 .AsNoTracking()
                 .Where(x => !x.IsDeleted && x.PageType == Page.PageType);
 
+        //-------------------------------------------------------
+        // Date range : the receiving date (a receiving is never left open)
+        //-------------------------------------------------------
+
+        if (DateOnly.TryParseExact((request.From ?? string.Empty).Trim(), "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out DateOnly fromDay))
+        {
+            query = query.Where(x => x.ReceivingDate >= fromDay);
+        }
+
+        if (DateOnly.TryParseExact((request.To ?? string.Empty).Trim(), "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out DateOnly toDay))
+        {
+            query = query.Where(x => x.ReceivingDate <= toDay);
+        }
+
         foreach
         (
             string word in request.SafeSearch.Split(' ', StringSplitOptions.RemoveEmptyEntries)

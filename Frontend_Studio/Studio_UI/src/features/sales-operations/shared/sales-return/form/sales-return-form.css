@@ -2030,3 +2030,114 @@
 {
     color:#15803d;
 }
+
+/*---------------------------------------------------------------
+  Spare Parts / Accessories : balanced (owner 2026-12-02)
+  Left  : the invoice, then the items to return (they take the
+          rest and scroll)
+  Right : Invoice | Customer, Bill | Payment (rows packed, no
+          stretched gaps), the Return card in two rows, then the
+          result of the return
+---------------------------------------------------------------*/
+.sr-page-parts .sr-split-x > .sr-left > .sr-card.sr-grow:not(:only-child),
+.sr-page-parts .sr-left > .sr-card.sr-grow:last-child
+{
+    flex:1 1 auto;
+
+    min-height:0;
+}
+
+.sr-page-parts .sr-right > .sr-detail
+{
+    flex:0 0 auto;
+
+    grid-template-rows:auto auto;
+}
+
+.sr-page-parts .sr-right > .sr-detail .sr-rows
+{
+    flex:0 0 auto;
+
+    justify-content:flex-start;
+}
+
+.sr-page-parts .sr-right > .sr-detail .sr-rows div,
+.sr-page-parts .sr-right > .sr-detail .sr-rows div + div
+{
+    padding:5px 0;
+}
+
+.sr-page-parts .sr-right > .sr-return-card
+{
+    flex:1 1 auto;
+
+    min-height:0;
+}
+
+.sr-page-parts .sr-return-card .sr-fields.sr-fields-2
+{
+    display:grid;
+
+    grid-template-columns:repeat(2, minmax(0, 1fr));
+
+    align-items:end;
+
+    gap:10px 16px;
+}
+
+.sr-page-parts .sr-right > .sr-result
+{
+    flex:0 0 auto;
+}
+
+/* the return quantity box : room for its hint */
+.sr-page-parts .sr-qty input
+{
+    width:104px;
+}
+
+
+/* Parts : the latest invoices under the search (owner 2026-12-02) */
+.sr-hits-head
+{
+    position:sticky;
+
+    top:0;
+
+    z-index:1;
+
+    display:flex;
+
+    align-items:center;
+
+    gap:8px;
+
+    padding:6px 4px 8px;
+
+    background:#ffffff;
+
+    color:#475569;
+
+    font-size:12px;
+
+    font-weight:700;
+
+    letter-spacing:.04em;
+
+    text-transform:uppercase;
+}
+
+.sr-hits-head > span
+{
+    margin-left:auto;
+
+    padding:1px 8px;
+
+    border-radius:999px;
+
+    background:#e0e7ff;
+
+    color:#3730a3;
+
+    font-size:11px;
+}

@@ -756,6 +756,23 @@ export class WsService
         return this.put<ServiceInvoice>(`${WS_BILLING_PAGES.invoices}/${publicId}/deliver`, {});
     }
 
+    // Due Collection (owner 2026-12-01) : the Receive Payment icon
+    // of a row on the list. Allowed = the Receipt Voucher page's
+    // own Add permission.
+    getInvoiceDueCollectionAccess(): Observable<{ Allowed: boolean }>
+    {
+        return this.get<{ Allowed: boolean }>(`${WS_BILLING_PAGES.invoices}/due-collection-access`);
+    }
+
+    // Saved, approved and posted at once : a Receipt Voucher at the
+    // invoice's own branch
+    collectInvoiceDue(publicId: string, debits: any[]): Observable<{ InvoiceNo: string; ReceiptVoucherNo: string; Amount: number; DueLeft: number }>
+    {
+        return this.put<{ InvoiceNo: string; ReceiptVoucherNo: string; Amount: number; DueLeft: number }>(
+            `${WS_BILLING_PAGES.invoices}/${publicId}/collect-due`,
+            { Debits:debits ?? [] });
+    }
+
     //-----------------------------------------------------------
     // Job Closing : the job is priced and billed, no money
     //-----------------------------------------------------------

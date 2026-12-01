@@ -240,6 +240,14 @@ public interface IServiceInvoicesRepository
 
     Task<ServiceInvoiceDto> DeliverAsync(Guid publicId, long userId);
 
+    // Due Collection (owner 2026-12-01) : the Receive Payment icon
+    // of a row on the list. The due of a posted invoice, received
+    // at the invoice's own branch; a posted Receipt Voucher at once.
+    Task<AppCore.Application.SalesOperations.Shared.SalesInvoiceDueCollectedDto> CollectDueAsync(
+        Guid publicId,
+        AppCore.Application.SalesOperations.Shared.CollectSalesInvoiceDueDto dto,
+        long userId);
+
     // Job Closing : the jobs whose work can be closed
     Task<ClosingLookupsDto> GetClosingLookupsAsync();
 

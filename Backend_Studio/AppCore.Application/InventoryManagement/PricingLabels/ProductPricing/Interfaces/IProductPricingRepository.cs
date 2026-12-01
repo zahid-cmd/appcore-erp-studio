@@ -62,9 +62,12 @@ public interface IProductPricingRepository
     Task CancelAsync(long id, CancelProductPricingDto dto, long userId);
 
     // The most recently deleted draft; false = none
-    Task<bool> RestoreAsync(long userId);
+    Task<bool> RestoreAsync(long userId, string? pageType = null);
 
-    Task<IReadOnlyList<ActivityHistoryDto>> GetHistoryAsync();
+    // SP / AC of a price change ('' = not found) : its page's permission
+    Task<string> GetPageTypeAsync(long id);
+
+    Task<IReadOnlyList<ActivityHistoryDto>> GetHistoryAsync(string? pageType = null);
 
     Task<IReadOnlyList<ActivityHistoryDto>> GetEntityHistoryAsync(long id);
 

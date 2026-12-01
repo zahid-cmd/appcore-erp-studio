@@ -1,0 +1,386 @@
+<!-- =====================================================
+     DAILY CASH REMITTANCE (pop-up, fixed size)
+       the branch's cash : collected today, sent to the
+       Central Cash, in hand; Transfer Now : a posted Fund
+       Transfer branch cash -> Central Cash
+====================================================== -->
+
+<div
+    class="hp-modal-backdrop crm-backdrop"
+    [style.padding-top.px]="place.top"
+    [style.padding-right.px]="place.right"
+    [style.padding-bottom.px]="place.bottom"
+    [style.padding-left.px]="place.left">
+
+    <div
+        class="hp-modal crm-modal"
+        [class.crm-blocked]="status.Blocked"
+        role="dialog"
+        aria-modal="true">
+
+        <!-- the band : the branch and its cash in hand -->
+        <header class="crm-head">
+
+            <span class="crm-head-icon"><i class="fas fa-vault"></i></span>
+
+            <span class="crm-head-title">
+                <b>Branch Cash</b>
+                <small>{{ status.BranchName }} &nbsp;·&nbsp; {{ dateText(status.Today) }}</small>
+            </span>
+
+            <span
+                class="crm-pill"
+                [class.crm-pill-bad]="status.Blocked"
+                [class.crm-pill-ok]="!status.Blocked && status.SwitchOn"
+                [class.crm-pill-off]="!status.Blocked && !status.SwitchOn">
+                <i [class]="status.Blocked ? 'fas fa-lock' : status.SwitchOn ? 'fas fa-lock-open' : 'fas fa-power-off'"></i>
+                {{ status.Blocked ? 'Sales Blocked' : status.SwitchOn ? 'Sales Open' : 'Remittance Check Off' }}
+            </span>
+
+            <!-- live : the cash in hand less the amount being sent -->
+            <span
+                class="crm-head-cash"
+                [class.crm-head-cash-live]="typedAmount > 0"
+                [class.crm-head-cash-over]="cashAfter < 0">
+                <small>{{ typedAmount > 0 ? 'Cash After Transfer' : 'Cash In Hand' }}</small>
+                <b><em>Tk</em> {{ money(cashAfter) }}</b>
+                @if (typedAmount > 0)
+                {
+                    <u>Tk {{ money(status.Balance) }} &minus; Tk {{ money(typedAmount) }}</u>
+                }
+            </span>
+
+            <button
+                type="button"
+                class="crm-x"
+                title="Close"
+                (click)="onClose()">
+                <i class="fas fa-xmark"></i>
+            </button>
+
+        </header>
+
+        <div class="crm-body">
+
+            <!-- the figures -->
+            <div class="crm-facts">
+
+                <div class="crm-fact crm-fact-in">
+                    <span class="crm-fact-icon"><i class="fas fa-arrow-down"></i></span>
+                    <span class="crm-fact-text">
+                        <small>Collected Today</small>
+                        <b>Tk {{ money(status.CollectedToday) }}</b>
+                    </span>
+                </div>
+
+                <div class="crm-fact crm-fact-out">
+                    <span class="crm-fact-icon"><i class="fas fa-paper-plane"></i></span>
+                    <span class="crm-fact-text">
+                        <small>Remitted Today</small>
+                        <b>Tk {{ money(status.RemittedToday) }}</b>
+                    </span>
+                </div>
+
+                <div
+                    class="crm-fact crm-fact-old"
+                    [class.crm-fact-bad]="status.Unremitted > 0">
+                    <span class="crm-fact-icon"><i class="fas fa-hourglass-half"></i></span>
+                    <span class="crm-fact-text">
+                        <small title="Cash of earlier days not yet remitted">Earlier Days Pending</small>
+                        <b>Tk {{ money(status.Unremitted) }}</b>
+                    </span>
+                </div>
+
+                <div class="crm-fact crm-fact-float">
+                    <span class="crm-fact-icon"><i class="fas fa-coins"></i></span>
+                    <span class="crm-fact-text">
+                        <small>May Stay At Branch</small>
+                        <b>Tk {{ money(status.FloatAmount) }}</b>
+                    </span>
+                </div>
+
+            </div>
+
+            @if (status.Message)
+            {
+                <div
+                    class="crm-line"
+                    [class.crm-line-bad]="status.Blocked">
+                    <i class="fas fa-triangle-exclamation"></i>
+                    <span>{{ status.Message }}</span>
+                </div>
+            }
+
+            <!-- today's cash : who and what -->
+            <div class="crm-parts">
+
+                <div class="crm-part crm-part-a">
+
+                    <h4>
+                        <i class="fas fa-layer-group"></i>
+                        <span>By Source</span>
+                        <u>{{ status.BySource.length }}</u>
+                    </h4>
+
+                    <div class="crm-part-rows appcore-scrollbar">
+
+                    @for (row of status.BySource; track row.Label)
+                    {
+                        <div class="crm-row">
+                            <span class="crm-row-mark">{{ initial(row.Label) }}</span>
+                            <span class="crm-row-main">
+                                <span class="crm-row-top">
+                                    <span class="crm-row-name" [title]="row.Label">{{ row.Label }}</span>
+                                    <em>{{ share(row.Amount) | number:'1.0-0' }}%</em>
+                                    <b>{{ money(row.Amount) }}</b>
+                                </span>
+                                <span class="crm-bar"><i [style.width.%]="share(row.Amount)"></i></span>
+                            </span>
+                        </div>
+                    }
+                    @empty
+                    {
+                        <div class="crm-none">
+                            <i class="fas fa-inbox"></i>
+                            <span>No cash collected today</span>
+                        </div>
+                    }
+
+                    </div>
+
+                    <div class="crm-part-foot">
+                        <span>{{ status.BySource.length }} {{ status.BySource.length === 1 ? 'source' : 'sources' }}</span>
+                        <b>Tk {{ money(sum(status.BySource)) }}</b>
+                    </div>
+
+                </div>
+
+                <div class="crm-part crm-part-b">
+
+                    <h4>
+                        <i class="fas fa-user-check"></i>
+                        <span>By User (Cash Taken By)</span>
+                        <u>{{ status.ByUser.length }}</u>
+                    </h4>
+
+                    <div class="crm-part-rows appcore-scrollbar">
+
+                    @for (row of status.ByUser; track row.Label)
+                    {
+                        <div class="crm-row">
+                            <span class="crm-row-mark">{{ initial(row.Label) }}</span>
+                            <span class="crm-row-main">
+                                <span class="crm-row-top">
+                                    <span class="crm-row-name" [title]="row.Label">{{ row.Label }}</span>
+                                    <em>{{ share(row.Amount) | number:'1.0-0' }}%</em>
+                                    <b>{{ money(row.Amount) }}</b>
+                                </span>
+                                <span class="crm-bar"><i [style.width.%]="share(row.Amount)"></i></span>
+                            </span>
+                        </div>
+                    }
+                    @empty
+                    {
+                        <div class="crm-none">
+                            <i class="fas fa-inbox"></i>
+                            <span>No cash collected today</span>
+                        </div>
+                    }
+
+                    </div>
+
+                    <div class="crm-part-foot">
+                        <span>{{ status.ByUser.length }} {{ status.ByUser.length === 1 ? 'user' : 'users' }}</span>
+                        <b>Tk {{ money(sum(status.ByUser)) }}</b>
+                    </div>
+
+                </div>
+
+                <div class="crm-part crm-part-c">
+
+                    <h4>
+                        <i class="fas fa-user-tie"></i>
+                        <span>By Sales Person</span>
+                        <u>{{ status.BySalesPerson.length }}</u>
+                    </h4>
+
+                    <div class="crm-part-rows appcore-scrollbar">
+
+                    @for (row of status.BySalesPerson; track row.Label)
+                    {
+                        <div class="crm-row">
+                            <span class="crm-row-mark">{{ initial(row.Label) }}</span>
+                            <span class="crm-row-main">
+                                <span class="crm-row-top">
+                                    <span class="crm-row-name" [title]="row.Label">{{ row.Label }}</span>
+                                    <em>{{ share(row.Amount) | number:'1.0-0' }}%</em>
+                                    <b>{{ money(row.Amount) }}</b>
+                                </span>
+                                <span class="crm-bar"><i [style.width.%]="share(row.Amount)"></i></span>
+                            </span>
+                        </div>
+                    }
+                    @empty
+                    {
+                        <div class="crm-none">
+                            <i class="fas fa-inbox"></i>
+                            <span>No cash collected today</span>
+                        </div>
+                    }
+
+                    </div>
+
+                    <div class="crm-part-foot">
+                        <span>{{ status.BySalesPerson.length }} {{ status.BySalesPerson.length === 1 ? 'sales person' : 'sales persons' }}</span>
+                        <b>Tk {{ money(sum(status.BySalesPerson)) }}</b>
+                    </div>
+
+                </div>
+
+            </div>
+
+            <!-- Transfer Now : the route branch cash -> Central Cash -->
+            <div class="crm-transfer">
+
+                <span class="crm-transfer-tag"><i class="fas fa-money-bill-transfer"></i> Remit To Central Cash</span>
+
+                <div class="crm-route">
+
+                    <div class="crm-node crm-node-from">
+
+                        <span class="crm-node-icon"><i class="fas fa-store"></i></span>
+
+                        <div class="crm-node-body">
+
+                            <small>From : Branch Cash</small>
+
+                            <app-search-dropdown
+                                placeholder="Select cash account"
+                                [items]="accountItems"
+                                labelField="label"
+                                valueField="value"
+                                [value]="fromCode"
+                                (valueChange)="onFrom($event)">
+                            </app-search-dropdown>
+
+                        </div>
+
+                    </div>
+
+                    <span class="crm-link">
+                        <i class="crm-link-dot"></i>
+                        <i class="fas fa-angles-right"></i>
+                    </span>
+
+                    <div class="crm-node crm-node-to">
+
+                        <span class="crm-node-icon"><i class="fas fa-building-columns"></i></span>
+
+                        <div class="crm-node-body">
+
+                            <small>To : Central Cash</small>
+
+                            <b [class.crm-node-none]="!status.CentralCashName">{{ status.CentralCashName || 'Not set yet' }}</b>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+                <div class="crm-amount">
+
+                    <div class="crm-amount-box">
+
+                        <app-textbox
+                            label="Amount (Tk)"
+                            placeholder="0"
+                            [value]="amountText"
+                            inputMode="decimal"
+                            [maxLength]="15"
+                            [taka]="true"
+                            (valueChange)="onAmount($event)">
+                        </app-textbox>
+
+                    </div>
+
+                    <div class="crm-quick">
+
+                        <small>Quick Fill</small>
+
+                        <span class="crm-chips">
+
+                            <button
+                                type="button"
+                                class="crm-chip"
+                                [disabled]="!(fromBalance > 0)"
+                                (click)="fill('full')">Full Cash</button>
+
+                            <button
+                                type="button"
+                                class="crm-chip"
+                                [disabled]="!(status.Unremitted > 0)"
+                                (click)="fill('earlier')">Earlier Days</button>
+
+                            <button
+                                type="button"
+                                class="crm-chip"
+                                [disabled]="!(status.CollectedToday > 0)"
+                                (click)="fill('today')">Today's Collection</button>
+
+                        </span>
+
+                    </div>
+
+                    <div class="crm-note-box">
+
+                        <app-textbox
+                            label="Note"
+                            placeholder="Optional"
+                            [value]="noteText"
+                            [maxLength]="200"
+                            (valueChange)="onNote($event)">
+                        </app-textbox>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+            @if (error)
+            {
+                <div class="crm-line crm-line-bad">
+                    <i class="fas fa-triangle-exclamation"></i>
+                    <span>{{ error }}</span>
+                </div>
+            }
+
+        </div>
+
+        <footer class="crm-foot">
+
+            <span class="crm-note">
+                <i class="fas fa-circle-info"></i>
+                {{ footNote }}
+            </span>
+
+            <button
+                type="button"
+                class="crm-close"
+                (click)="onClose()">Close</button>
+
+            <button
+                type="button"
+                class="crm-go"
+                [disabled]="!canTransfer"
+                (click)="onTransfer()">
+                <i class="fas fa-bolt"></i>
+                Transfer Now
+            </button>
+
+        </footer>
+
+    </div>
+
+</div>

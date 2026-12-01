@@ -68,30 +68,39 @@ export class PriceListService
     {
         return this.http
             .get<any>(this.apiUrl, { params:print ? { type, print:'true' } : { type } })
-            .pipe(
-                map
-                (
-                    x =>
-                    ({
-                        PageType:text(pick(x, 'PageType')),
-                        Today:text(pick(x, 'Today')),
-                        ProfitOnSale:!!pick(x, 'ProfitOnSale'),
-                        SalesVatApplicable:pick(x, 'SalesVatApplicable') !== false,
-                        SalesVatRules:list(pick(x, 'SalesVatRules')).map
-                        (
-                            r =>
-                            ({
-                                VatType:text(pick(r, 'VatType')),
-                                Rate:num(pick(r, 'Rate')),
-                                EffectiveFrom:text(pick(r, 'EffectiveFrom')),
-                                ValidTo:text(pick(r, 'ValidTo'))
-                            })
-                        ),
-                        Rows:list(pick(x, 'Rows')).map(toRow)
-                    })
-                )
-            );
+            .pipe(map(mapPriceList));
     }
+}
+
+
+//===============================================================
+// The answer of the API -> PriceList (also the Product List's)
+//===============================================================
+
+export function mapPriceList
+(
+    x:
+        any
+):
+    PriceList
+{
+    return {
+        PageType:text(pick(x, 'PageType')),
+        Today:text(pick(x, 'Today')),
+        ProfitOnSale:!!pick(x, 'ProfitOnSale'),
+        SalesVatApplicable:pick(x, 'SalesVatApplicable') !== false,
+        SalesVatRules:list(pick(x, 'SalesVatRules')).map
+        (
+            r =>
+            ({
+                VatType:text(pick(r, 'VatType')),
+                Rate:num(pick(r, 'Rate')),
+                EffectiveFrom:text(pick(r, 'EffectiveFrom')),
+                ValidTo:text(pick(r, 'ValidTo'))
+            })
+        ),
+        Rows:list(pick(x, 'Rows')).map(toRow)
+    };
 }
 
 
@@ -177,6 +186,8 @@ function toRow
         CategoryName:text(pick(x, 'CategoryName')),
         SubCategoryId:num(pick(x, 'SubCategoryId')),
         SubCategoryName:text(pick(x, 'SubCategoryName')),
+        IsActive:pick(x, 'IsActive') !== false,
+        ColorName:text(pick(x, 'ColorName')),
         InStock:num(pick(x, 'InStock')),
         AvgCost:num(pick(x, 'AvgCost')),
         LastCost:num(pick(x, 'LastCost')),

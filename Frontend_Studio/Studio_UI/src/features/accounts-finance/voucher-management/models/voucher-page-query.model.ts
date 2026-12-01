@@ -22,4 +22,10 @@ export interface VoucherPageQuery
     // Customer / Supplier / General Ledger (/ Mixed); Fund
     // Transfer : the From account type (Cash / Bank / MFS)
     ledgerType:string;
+
+    // Voucher date range (yyyy-MM-dd; '' = open). None while a
+    // search text is typed.
+    from?:string;
+
+    to?:string;
 }

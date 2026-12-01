@@ -238,6 +238,16 @@ public class CustomerProfiles
     }
 
 
+    // Stop Sale Until Due Cleared (owner 2026-12-01) : while the
+    // customer owes anything, no sale at all (cash too), at any
+    // branch. OFF : only new credit is refused while he owes.
+    public bool StopSaleOnDue
+    {
+        get;
+        set;
+    }
+
+
     // Walk-in : a quick Outside customer made by a sales page's
     // Add Customer button (cash only). Removable by hand; buying
     // a bike (Outside -> Inbound) clears it.

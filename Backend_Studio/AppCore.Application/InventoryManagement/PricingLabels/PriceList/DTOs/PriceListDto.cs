@@ -61,6 +61,12 @@ public class PriceListRowDto
 
     public string SubCategoryName { get; set; } = string.Empty;
 
+    // Active / Inactive on its product page (Product List)
+    public bool IsActive { get; set; }
+
+    // Motor Bikes : the colour ('' = none / not a bike)
+    public string ColorName { get; set; } = string.Empty;
+
     // On hand + in transit
     public decimal InStock { get; set; }
 

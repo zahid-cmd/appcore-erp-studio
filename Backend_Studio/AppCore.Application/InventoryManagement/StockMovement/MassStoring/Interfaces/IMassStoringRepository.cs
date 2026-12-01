@@ -48,7 +48,10 @@ public interface IMassStoringRepository
 
     Task CancelAsync(long id, CancelMassStoringDto dto, long userId);
 
-    Task<IReadOnlyList<ActivityHistoryDto>> GetHistoryAsync();
+    Task<IReadOnlyList<ActivityHistoryDto>> GetHistoryAsync(string? pageType = null);
+
+    // The product type of a document ('' = not found) : its page's permission
+    Task<string> GetPageTypeAsync(long id);
 
     Task<IReadOnlyList<ActivityHistoryDto>> GetEntityHistoryAsync(long id);
 

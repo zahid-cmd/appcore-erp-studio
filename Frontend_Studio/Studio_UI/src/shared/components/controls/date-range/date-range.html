@@ -1,0 +1,62 @@
+<div
+    class="dr"
+    [class.dr-off]="searching"
+    [title]="searching ? 'The search looks in all dates : the date range is not used now' : ''">
+
+    <span class="dr-label">
+        <i class="fas fa-calendar-days"></i>
+        Date
+    </span>
+
+    <app-datepicker
+        class="dr-date"
+        placeholder="From date"
+        [allowEmpty]="true"
+        [value]="$any(from)"
+        [maxDate]="to"
+        (valueChange)="onFrom($event)">
+    </app-datepicker>
+
+    <span class="dr-sep">to</span>
+
+    <app-datepicker
+        class="dr-date"
+        placeholder="To date"
+        [allowEmpty]="true"
+        [value]="$any(to)"
+        [minDate]="from"
+        (valueChange)="onTo($event)">
+    </app-datepicker>
+
+    @if (!isThisMonth || hasDates)
+    {
+    <span class="dr-btns">
+
+    @if (!isThisMonth)
+    {
+        <button
+            type="button"
+            class="dr-btn"
+            title="This month"
+            aria-label="This month"
+            (click)="thisMonth()">
+            <i class="fas fa-calendar-day"></i>
+        </button>
+    }
+
+    @if (hasDates)
+    {
+        <button
+            type="button"
+            class="dr-btn dr-clear"
+            title="All dates"
+            aria-label="All dates"
+            (click)="allDates()">
+            <i class="fas fa-xmark"></i>
+        </button>
+    }
+
+    </span>
+    }
+
+</div>

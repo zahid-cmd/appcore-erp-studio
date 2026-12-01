@@ -227,8 +227,9 @@ export interface ShelfOptions
     roomWord?:
         string;
 
-    // A click on a card already picked adds one to its quantity
-    // (Job Card Requirements, 2026-11-18); off = the click does nothing
+    // A click on a card already picked adds one to its quantity,
+    // and the first click starts it at 1. On by default on every
+    // page (owner 2026-12-01); false = the second click does nothing
     reclickAddsQty?:
         boolean;
 }

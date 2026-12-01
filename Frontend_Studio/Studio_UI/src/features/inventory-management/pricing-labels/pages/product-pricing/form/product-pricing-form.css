@@ -2585,6 +2585,52 @@ tr.pp-off td
     cursor: help;
 }
 
+/* Repricing : the profit % of the summary header (owner 2026-12-01) */
+.pp-sum-pct
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+}
+
+.pp-sum-pct-label
+{
+    font-size: 12px;
+    font-weight: 600;
+    color: #475569;
+    white-space: nowrap;
+}
+
+.pp-sum-pct .pp-in
+{
+    width: 70px;
+    height: 28px;
+    text-align: right;
+}
+
+.pp-sum-pct .pp-sum-apply
+{
+    margin-left: 0;
+}
+
+.pp-sum-pct + .pof-count
+{
+    margin-left: 10px;
+}
+
+/* The plain line of the Price Info card (owner 2026-12-01) */
+.pp-info-line.pp-info-ok
+{
+    color: #047857;
+}
+
+.pp-info-line.pp-info-bad
+{
+    color: #dc2626;
+    font-weight: 600;
+}
+
 /* The cancel-edit button sits next to the chip */
 .pp-stock-chip ~ .pof-cancel-edit
 {
@@ -3452,6 +3498,54 @@ tr.pp-off td
     font-size: 15px;
 }
 
+/* Apply Last MRP (owner 2026-12-01) : the button of the grid's
+   header, and the red line with no last MRP */
+.pp-inv-last
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+    height: 28px;
+    padding: 0 12px;
+    border: 1px solid #c7d2fe;
+    border-radius: 8px;
+    background: #eef2ff;
+    color: #3730a3;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.pp-inv-last:hover:not(:disabled)
+{
+    border-color: #818cf8;
+    background: #e0e7ff;
+}
+
+.pp-inv-last:disabled
+{
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.pp-inv-last + .pof-count
+{
+    margin-left: 10px;
+}
+
+tr.pp-inv-nolast td
+{
+    background: #fef2f2;
+}
+
+tr.pp-inv-nolast .pp-inv-none
+{
+    color: #dc2626;
+    font-weight: 700;
+}
+
 /* Footer : the totals as figures */
 .pp-inv-foot
 {
@@ -3916,4 +4010,214 @@ tr.pp-off td
 {
     background: #fee2e2;
     color: #dc2626;
+}
+
+/*---------------------------------------------------------------
+  Add Products (Repricing) : compact (owner 2026-12-01)
+    Category / Sub Category / product : a full line each, no label
+    New MRP | Last MRP | Net Sale | Profit : one line of four
+    Notes + Add : the last line
+---------------------------------------------------------------*/
+/* (the left column's fields have fixed 58px rows for a label
+   above each box : here the rows are as tall as their boxes) */
+.pof-col-left .pof-fields.pp-add-fields
+{
+    grid-auto-rows: auto;
+    gap: 6px 12px;
+}
+
+.pp-add-four
+{
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px 12px;
+    min-width: 0;
+}
+
+.pp-add-last
+{
+    display: flex;
+    align-items: flex-end;
+    gap: 12px;
+    min-width: 0;
+}
+
+.pp-add-last app-textbox
+{
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.pp-add-last .pof-add
+{
+    flex: 0 0 auto;
+    margin-left: 0;
+    height: 36px;
+    min-width: 110px;
+}
+
+/* Price Change Information : two fields per line (owner 2026-12-01) */
+.pof-fields.pp-info-fields
+{
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.pp-info-fields > .pof-span-two
+{
+    grid-column: 1 / -1;
+}
+
+
+/* Price Change Summary header (owner 2026-12-01) : a fuller row;
+   the count beside the title; the % as one control - label, box,
+   Apply - on the right */
+.pof-summary > .pof-card-header
+{
+    min-height: 54px;
+    padding-top: 9px;
+    padding-bottom: 9px;
+}
+
+.pof-summary > .pof-card-header .pp-sum-count
+{
+    margin-left: 4px;
+}
+
+/* (View : no % control - the count stays on the right) */
+.pof-summary > .pof-card-header .pp-sum-count:last-child
+{
+    margin-left: auto;
+}
+
+.pp-sum-pct
+{
+    gap: 0;
+    height: 36px;
+    margin-left: auto;
+    padding: 3px 3px 3px 12px;
+    border: 1px solid #d6e2f5;
+    border-radius: 10px;
+    background: linear-gradient(180deg, #ffffff 0%, #f5f8fe 100%);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .05);
+    box-sizing: border-box;
+}
+
+.pp-sum-pct-label
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding-right: 10px;
+    color: #334155;
+    font-size: 12.5px;
+    font-weight: 600;
+}
+
+.pp-sum-pct-label > i
+{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+    background: #eef4ff;
+    color: #2563eb;
+    font-size: 10px;
+}
+
+.pp-sum-pct .pp-in
+{
+    width: 72px;
+    height: 28px;
+    margin-right: 6px;
+    border: 1px solid #cfdcf0;
+    border-radius: 7px;
+    background: #ffffff;
+    font-size: 14px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.pp-sum-pct .pp-in:focus
+{
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, .15);
+    outline: none;
+}
+
+/* Apply : a solid button */
+.pp-sum-pct .pp-sum-apply
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+    margin-left: 0;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 7px;
+    background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
+    color: #ffffff;
+    font-size: 12.5px;
+    font-weight: 700;
+    box-shadow: 0 4px 10px -5px rgba(29, 78, 216, .7);
+    cursor: pointer;
+    transition: background .15s ease, box-shadow .15s ease, transform .1s ease;
+}
+
+.pp-sum-pct .pp-sum-apply > i
+{
+    font-size: 11px;
+}
+
+.pp-sum-pct .pp-sum-apply:hover:not(:disabled)
+{
+    background: linear-gradient(180deg, #1d4ed8 0%, #1e40af 100%);
+    box-shadow: 0 6px 12px -5px rgba(29, 78, 216, .8);
+}
+
+.pp-sum-pct .pp-sum-apply:active:not(:disabled)
+{
+    transform: translateY(1px);
+}
+
+.pp-sum-pct .pp-sum-apply:disabled
+{
+    background: #cbd5e1;
+    box-shadow: none;
+    cursor: not-allowed;
+}
+
+
+/* Add Products : the two "Exclude" switches of Add All
+   (owner 2026-12-01) */
+.pp-ex-btn
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 26px;
+    padding: 0 10px;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #475569;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.pp-ex-btn:hover
+{
+    border-color: #a5b4fc;
+    background: #f5f7ff;
+}
+
+.pp-ex-btn.pp-ex-on
+{
+    border-color: #a5b4fc;
+    background: #eef2ff;
+    color: #3730a3;
 }

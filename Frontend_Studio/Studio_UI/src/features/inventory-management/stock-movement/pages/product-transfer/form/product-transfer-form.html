@@ -12,7 +12,7 @@
     <app-page-header
         icon="fas fa-right-left"
         [title]="pageTitle"
-        subtitle="Stock Movement : between warehouses">
+        subtitle="Between warehouses">
 
         <div
             pageHeaderCenter
@@ -209,24 +209,12 @@
 
                                 <div class="pa-span-all pa-type-line">
                                     <span class="pa-field-label">Product Type <b class="pof-req">*</b></span>
-                                    @if (isView)
-                                    {
-                                        <span class="pa-type-read">
-                                            <i [class]="info.icon"></i>
-                                            {{ info.title }}
-                                        </span>
-                                    }
-                                    @else
-                                    {
-                                        <app-control-segment
-                                            class="pa-type-seg"
-                                            name="pt-type"
-                                            [items]="typeSegments"
-                                            [value]="type"
-                                            [disabled]="mode !== 'add' || rows.length > 0 || loading"
-                                            (valueChange)="onTypeChange($event)">
-                                        </app-control-segment>
-                                    }
+                                    <!-- One page per product type (owner
+                                         2026-12-01) : fixed by the page -->
+                                    <span class="pa-type-read">
+                                        <i [class]="info.icon"></i>
+                                        {{ info.title }}
+                                    </span>
                                 </div>
 
                                 <app-textbox

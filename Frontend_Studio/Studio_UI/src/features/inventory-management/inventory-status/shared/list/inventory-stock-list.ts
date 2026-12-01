@@ -1857,13 +1857,13 @@ implements OnInit
             // issue, damage, transfer). Opening + In - Out = On Hand
             // One width for all the quantities (owner 2026-11-18 :
             // balanced, a figure such as 4,000 is never cut)
-            { header:'Opening', field:'OpeningText', width:'88px', align:'right', sortable:true },
-            { header:'In', field:'InText', width:'88px', align:'right', sortable:true },
-            { header:'Out', field:'OutText', width:'88px', align:'right', sortable:true },
-            { header:'In Transit', field:'InTransitText', width:'88px', align:'right', sortable:true },
-            { header:'On Hand', field:'OnHandText', width:'88px', align:'right', sortable:true, link:true, linkTitle:PLACES_TITLE },
-            { header:'Total', field:'TotalText', width:'88px', align:'right', sortable:true, link:true, linkTitle:PLACES_TITLE },
-            { header:'Re-order', field:'ReorderText', width:'88px', align:'right', sortable:true }
+            { header:'Opening', field:'OpeningText', width:'80px', align:'right', sortable:true },
+            { header:'In', field:'InText', width:'80px', align:'right', sortable:true },
+            { header:'Out', field:'OutText', width:'80px', align:'right', sortable:true },
+            { header:'In Transit', field:'InTransitText', width:'80px', align:'right', sortable:true },
+            { header:'On Hand', field:'OnHandText', width:'80px', align:'right', sortable:true, link:true, linkTitle:PLACES_TITLE },
+            { header:'Total', field:'TotalText', width:'80px', align:'right', sortable:true, link:true, linkTitle:PLACES_TITLE },
+            { header:'Re-order', field:'ReorderText', width:'80px', align:'right', sortable:true }
         ];
 
         const product:
@@ -1880,8 +1880,8 @@ implements OnInit
                     // Two-line rows (owner 2026-12-01) : the code and
                     // part number under the name, the location under
                     // the category; no columns of their own
-                    { header:page.productHeader, field:'ItemName', width:'300px', align:'left', sortable:true, subField:'CodeLine' },
-                    { header:'Category · Location', field:'CategoryName', width:'180px', align:'left', sortable:true, subField:'LocationText' }
+                    { header:page.productHeader, field:'ItemName', width:'270px', align:'left', sortable:true, subField:'CodeLine' },
+                    { header:'Category · Location', field:'CategoryName', width:'270px', align:'left', sortable:true, subField:'LocationText' }
                 ];
 
         this.stockColumns =
@@ -1924,8 +1924,8 @@ implements OnInit
             { header:'#', field:'serial', type:'serial', width:'50px', align:'center' },
             // Two-line rows (owner 2026-12-01) : the code under the
             // name, the location under the sub category
-            { header:'Accessory', field:'ItemName', width:'300px', align:'left', sortable:true, subField:'CodeLine' },
-            { header:'Sub Category · Location', field:'SubCategoryName', width:'190px', align:'left', sortable:true, subField:'LocationText' },
+            { header:'Accessory', field:'ItemName', width:'270px', align:'left', sortable:true, subField:'CodeLine' },
+            { header:'Sub Category · Location', field:'SubCategoryName', width:'270px', align:'left', sortable:true, subField:'LocationText' },
             ...quantities,
             ...cost,
             { header:'Status', field:'StockStatus', type:'status', width:'135px', align:'center', sortable:true },

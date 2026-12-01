@@ -136,6 +136,11 @@ public class ProductPricingBatchListDto
     // The MRP of its latest priced batch (0 = never priced)
     public decimal LastMrp { get; set; }
 
+    // The unit cost of its latest batch, in stock or sold out
+    // (0 = never purchased). A product with no stock is priced
+    // from it (owner 2026-12-01).
+    public decimal LastCost { get; set; }
+
     public List<ProductPricingBatchDto> Batches { get; set; } = new();
 }
 

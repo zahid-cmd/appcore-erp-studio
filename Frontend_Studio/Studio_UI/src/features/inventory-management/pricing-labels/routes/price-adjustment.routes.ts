@@ -11,11 +11,21 @@ from '@angular/router';
 
 //===============================================================
 // Submenu Routes
+//
+// Price & Stock Adjustment : one page per product type (owner
+// 2026-12-01), the same list / form under three addresses, the
+// address fixes the type. Hand-written : never run Code Sync.
+//   name : the page name (breadcrumb)
 //===============================================================
 
-export const PriceAdjustmentRoutes:
-Routes =
-[
+export function priceAdjustmentRoutes
+(
+    name:
+        string
+):
+    Routes
+{
+    return [
 
 
     //===========================================================
@@ -40,7 +50,7 @@ Routes =
 
         data:
         {
-            breadcrumb:'Price & Stock Adjustment'
+            breadcrumb:name
         },
 
         loadComponent:() =>
@@ -63,7 +73,7 @@ Routes =
 
         data:
         {
-            breadcrumb:'Add Price & Stock Adjustment'
+            breadcrumb:'Add ' + name
         },
 
         loadComponent:() =>
@@ -86,7 +96,7 @@ Routes =
 
         data:
         {
-            breadcrumb:'Edit Price & Stock Adjustment'
+            breadcrumb:'Update ' + name
         },
 
         loadComponent:() =>
@@ -109,7 +119,7 @@ Routes =
 
         data:
         {
-            breadcrumb:'View Price & Stock Adjustment'
+            breadcrumb:'View ' + name
         },
 
         loadComponent:() =>
@@ -122,4 +132,5 @@ Routes =
             )
     }
 
-];
+    ];
+}

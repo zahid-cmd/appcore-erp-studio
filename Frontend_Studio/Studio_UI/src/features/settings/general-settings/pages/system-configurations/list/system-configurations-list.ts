@@ -2082,6 +2082,109 @@ implements OnInit
         );
     }
 
+    //-----------------------------------------------------------
+    // A number value is typed (owner 2026-12-01) : click the value
+    // between - and +, type it, Enter or click away. Before, only
+    // - and + moved it one by one : a Max Limit of 50,000 Tk could
+    // not be given. The change is staged like any other.
+    //-----------------------------------------------------------
+
+    numberEditCode = '';
+
+    startNumberEdit
+    (
+        card:
+            CardView
+    ):
+        void
+    {
+        if (card.valueLocked)
+        {
+            return;
+        }
+
+        this.numberEditCode =
+            card.item.ConfigurationCode;
+
+        this.cdr.detectChanges();
+
+        setTimeout(
+            () =>
+            {
+                const box =
+                    document.querySelector<HTMLInputElement>('.sc-step-input');
+
+                box?.focus();
+
+                box?.select();
+            });
+    }
+
+    cancelNumberEdit():
+        void
+    {
+        this.numberEditCode = '';
+
+        this.cdr.detectChanges();
+    }
+
+    commitNumberEdit
+    (
+        card:
+            CardView,
+        text:
+            string
+    ):
+        void
+    {
+        // Escape closed it already
+        if (this.numberEditCode !== card.item.ConfigurationCode)
+        {
+            return;
+        }
+
+        this.numberEditCode = '';
+
+        const item =
+            card.item;
+
+        const raw =
+            String(text ?? '').replace(/[^0-9]/g, '');
+
+        if (!raw)
+        {
+            // empty : only where the switch allows no value
+            if (item.ValueEmptyText && (card.value ?? '') !== '')
+            {
+                this.stage(item, card.isOn, '');
+            }
+            else
+            {
+                this.cdr.detectChanges();
+            }
+
+            return;
+        }
+
+        const min =
+            item.ValueMin ?? 0;
+
+        const max =
+            item.ValueMax ?? 9999;
+
+        const next =
+            String(Math.min(max, Math.max(min, Number(raw))));
+
+        if (next === (card.value ?? '').trim())
+        {
+            this.cdr.detectChanges();
+
+            return;
+        }
+
+        this.stage(item, card.isOn, next);
+    }
+
     onTextValue
     (
         card:
@@ -2734,10 +2837,19 @@ implements OnInit
             {
                 queryParams:
                     this.selectedModuleId > 0
-                        ? { moduleId: this.selectedModuleId }
-                        : {}
+                        ? { moduleId: this.selectedModuleId, returnUrl: this.returnUrl }
+                        : { returnUrl: this.returnUrl }
             }
         );
+    }
+
+    // The page the form comes back to : this one (a module's own
+    // Configuration page, or System Configurations) - owner
+    // 2026-12-01 : never thrown to the big list after a save
+    private get returnUrl():
+        string
+    {
+        return this.router.url.split('?')[0].split('#')[0];
     }
 
     edit
@@ -2748,7 +2860,11 @@ implements OnInit
         void
     {
         void this.router.navigate(
-            ['/infrastructure-control/navigation-management/system-configurations/edit', card.item.PublicId]
+            ['/infrastructure-control/navigation-management/system-configurations/edit', card.item.PublicId],
+            {
+                queryParams:
+                    { returnUrl: this.returnUrl }
+            }
         );
     }
 

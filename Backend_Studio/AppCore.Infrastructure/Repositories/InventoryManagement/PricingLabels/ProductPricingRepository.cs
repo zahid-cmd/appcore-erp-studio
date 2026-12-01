@@ -53,6 +53,9 @@ using ProductSubCategoryEntity =
 using RackManagementEntity =
     AppCore.Domain.Entities.Settings.ProductSettings.RackManagement;
 
+using ColorManagementEntity =
+    AppCore.Domain.Entities.Settings.ProductSettings.ColorManagement;
+
 using WarehousesEntity =
     AppCore.Domain.Entities.Settings.GeneralSettings.Warehouses;
 
@@ -641,6 +644,40 @@ public class ProductPricingRepository
                 )
                 .ToList();
 
+        // The categories / sub categories of those products (the
+        // Add section's Category and Sub Category boxes)
+        List<long> categoryIds =
+            result.Products.Select(x => x.CategoryId).Where(x => x > 0).Distinct().ToList();
+
+        List<long> subCategoryIds =
+            result.Products.Select(x => x.SubCategoryId).Where(x => x > 0).Distinct().ToList();
+
+        result.Categories =
+            (
+                await _context
+                    .Set<ProductCategoryEntity>()
+                    .AsNoTracking()
+                    .Where(x => categoryIds.Contains(x.ProductCategoryId))
+                    .Select(x => new { x.ProductCategoryId, x.CategoryName, x.CategoryType })
+                    .ToListAsync()
+            )
+            .OrderBy(x => x.CategoryName)
+            .Select(x => new NewItemCategoryDto { Id = x.ProductCategoryId, Name = x.CategoryName ?? string.Empty, CategoryType = x.CategoryType ?? string.Empty })
+            .ToList();
+
+        result.SubCategories =
+            (
+                await _context
+                    .Set<ProductSubCategoryEntity>()
+                    .AsNoTracking()
+                    .Where(x => subCategoryIds.Contains(x.ProductSubCategoryId))
+                    .Select(x => new { x.ProductSubCategoryId, x.ProductCategoryId, x.SubCategoryName })
+                    .ToListAsync()
+            )
+            .OrderBy(x => x.SubCategoryName)
+            .Select(x => new NewItemSubCategoryDto { Id = x.ProductSubCategoryId, CategoryId = x.ProductCategoryId, Name = x.SubCategoryName ?? string.Empty })
+            .ToList();
+
         return result;
     }
 
@@ -791,6 +828,19 @@ public class ProductPricingRepository
                 .Where(x => subCategoryIds.Contains(x.ProductSubCategoryId))
                 .ToDictionaryAsync(x => x.ProductSubCategoryId, x => x.SubCategoryName ?? string.Empty);
 
+        // Motor Bikes : the colour names
+        List<long> colorIds =
+            products.Where(x => x.ColorId > 0).Select(x => x.ColorId).Distinct().ToList();
+
+        Dictionary<long, string> colorNames =
+            colorIds.Count == 0
+                ? new Dictionary<long, string>()
+                : await _context
+                    .Set<ColorManagementEntity>()
+                    .AsNoTracking()
+                    .Where(x => colorIds.Contains(x.ColorManagementId))
+                    .ToDictionaryAsync(x => x.ColorManagementId, x => x.ColorName ?? string.Empty);
+
         result.Rows =
             products
                 .Select
@@ -868,6 +918,8 @@ public class ProductPricingRepository
                             CategoryName = categoryNames.GetValueOrDefault(x.CategoryId, string.Empty),
                             SubCategoryId = x.SubCategoryId,
                             SubCategoryName = subCategoryNames.GetValueOrDefault(x.SubCategoryId, string.Empty),
+                            IsActive = x.IsActive,
+                            ColorName = colorNames.GetValueOrDefault(x.ColorId, string.Empty),
                             InStock = inStock,
                             AvgCost = avgCost,
                             LastCost = lastCost,
@@ -960,6 +1012,12 @@ public class ProductPricingRepository
                     {
                         ProductId = id,
                         LastMrp = lastMrp,
+                        LastCost =
+                            rows
+                                .Where(x => x.UnitCost > 0m)
+                                .OrderByDescending(x => x.StockBatchId)
+                                .Select(x => x.UnitCost)
+                                .FirstOrDefault(),
                         Batches =
                             rows
                                 .Where(InStock)
@@ -1251,6 +1309,12 @@ public class ProductPricingRepository
             {
                 ProductId = productId,
                 LastMrp = lastMrp,
+                LastCost =
+                    all
+                        .Where(x => x.UnitCost > 0m)
+                        .OrderByDescending(x => x.StockBatchId)
+                        .Select(x => x.UnitCost)
+                        .FirstOrDefault(),
                 Batches =
                     batches
                         .Select
@@ -1632,6 +1696,12 @@ public class ProductPricingRepository
         public long BrandId { get; set; }
 
         public string BrandName { get; set; } = string.Empty;
+
+        // Active / Inactive on its product page
+        public bool IsActive { get; set; }
+
+        // Motor Bikes : the colour (0 = none)
+        public long ColorId { get; set; }
     }
 
     private async Task<List<ProductInfo>>
@@ -1745,7 +1815,9 @@ public class ProductPricingRepository
                             Unit = "Pcs",
                             CategoryId = x.ProductCategoryId,
                             SubCategoryId = x.ProductSubCategoryId,
-                            InventoryLedgerCode = x.InventoryLedgerCode ?? string.Empty
+                            InventoryLedgerCode = x.InventoryLedgerCode ?? string.Empty,
+                            IsActive = x.IsActive,
+                            ColorId = x.ColorManagementId
                         }
                 )
                 .ToListAsync();
@@ -1770,7 +1842,8 @@ public class ProductPricingRepository
                             Unit = x.Unit,
                             CategoryId = x.ProductCategoryId,
                             SubCategoryId = x.ProductSubCategoryId,
-                            InventoryLedgerCode = x.InventoryLedgerCode ?? string.Empty
+                            InventoryLedgerCode = x.InventoryLedgerCode ?? string.Empty,
+                            IsActive = x.IsActive
                         }
                 )
                 .ToListAsync();
@@ -1782,7 +1855,7 @@ public class ProductPricingRepository
                     .Set<AccessoriesEntity>()
                     .AsNoTracking()
                     .Where(x => !x.IsDeleted && (ids == null || ids.Contains(x.AccessoryId)))
-                    .Select(x => new { x.AccessoryId, x.ProductCode, x.PartNumber, x.AccessoryName, x.Unit, x.ProductCategoryId, x.ProductSubCategoryId, x.InventoryLedgerCode })
+                    .Select(x => new { x.AccessoryId, x.ProductCode, x.PartNumber, x.AccessoryName, x.Unit, x.ProductCategoryId, x.ProductSubCategoryId, x.InventoryLedgerCode, x.IsActive })
                     .ToListAsync()
             )
             .Select
@@ -1798,7 +1871,8 @@ public class ProductPricingRepository
                         Unit = x.Unit,
                         CategoryId = x.ProductCategoryId,
                         SubCategoryId = x.ProductSubCategoryId,
-                        InventoryLedgerCode = x.InventoryLedgerCode ?? string.Empty
+                        InventoryLedgerCode = x.InventoryLedgerCode ?? string.Empty,
+                        IsActive = x.IsActive
                     }
             )
             .ToList();
@@ -2706,13 +2780,18 @@ public class ProductPricingRepository
     public async Task<bool>
         RestoreAsync
         (
-            long userId
+            long userId,
+            string? pageType = null
         )
     {
+        // Each page (Spare Parts / Accessories) restores its own
+        string only =
+            string.IsNullOrWhiteSpace(pageType) ? string.Empty : TypeOf(pageType);
+
         ProductPricing? entity =
             await _context
                 .Set<ProductPricing>()
-                .Where(x => x.IsDeleted && x.Status == StatusDraft)
+                .Where(x => x.IsDeleted && x.Status == StatusDraft && (only == "" || x.PageType == only))
                 .OrderByDescending(x => x.DeletedDate)
                 .FirstOrDefaultAsync();
 
@@ -2747,9 +2826,29 @@ public class ProductPricingRepository
     //===========================================================
 
     public async Task<IReadOnlyList<ActivityHistoryDto>>
-        GetHistoryAsync()
+        GetHistoryAsync
+        (
+            string? pageType = null
+        )
     {
-        return await HistoryQuery(null);
+        return await HistoryQuery(null, string.IsNullOrWhiteSpace(pageType) ? null : TypeOf(pageType));
+    }
+
+    // SP / AC of a price change ('' = not found)
+    public async Task<string>
+        GetPageTypeAsync
+        (
+            long id
+        )
+    {
+        return await _context
+                .Set<ProductPricing>()
+                .AsNoTracking()
+                .Where(x => x.ProductPricingId == id)
+                .Select(x => x.PageType)
+                .FirstOrDefaultAsync()
+            ??
+            string.Empty;
     }
 
     public async Task<IReadOnlyList<ActivityHistoryDto>>
@@ -2764,11 +2863,14 @@ public class ProductPricingRepository
     private async Task<List<ActivityHistoryDto>>
         HistoryQuery
         (
-            long? id
+            long? id,
+            string? type = null
         )
     {
         string[] names =
-            new[] { $"{EntityName}MB", $"{EntityName}SP", $"{EntityName}AC" };
+            type == null
+                ? new[] { $"{EntityName}MB", $"{EntityName}SP", $"{EntityName}AC" }
+                : new[] { $"{EntityName}{type}" };
 
         return await _context.ActivityHistories
             .AsNoTracking()
@@ -2884,6 +2986,20 @@ public class ProductPricingRepository
                 .Set<ProductPricing>()
                 .AsNoTracking()
                 .Where(x => !x.IsDeleted);
+
+        //-------------------------------------------------------
+        // Date range : the pricing date; a Draft always shows
+        //-------------------------------------------------------
+
+        if (DateOnly.TryParseExact((request.From ?? string.Empty).Trim(), "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out DateOnly fromDay))
+        {
+            query = query.Where(x => x.Status == StatusDraft || x.PricingDate >= fromDay);
+        }
+
+        if (DateOnly.TryParseExact((request.To ?? string.Empty).Trim(), "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out DateOnly toDay))
+        {
+            query = query.Where(x => x.Status == StatusDraft || x.PricingDate <= toDay);
+        }
 
         //-------------------------------------------------------
         // Search : every word must match (text columns or a date)

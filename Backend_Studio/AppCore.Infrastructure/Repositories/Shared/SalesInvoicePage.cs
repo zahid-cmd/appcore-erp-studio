@@ -110,6 +110,11 @@ public sealed class SalesInvoicePage
     // OFF (default) = an Additional / Promotional accessory is kept
     // for the bikes and cannot be sold on the invoice
     public string? SwitchAllowGiftAccessorySale { get; init; }
+
+    // SP / AC (owner 2026-12-02) : Allow Credit Card EMI on the
+    // page, default OFF. (MB keeps its own CFG-MOD-008-0015; the
+    // In-House EMI stays a motor bike sale.)
+    public string? SwitchCreditCardEmi { get; init; }
 }
 
 
@@ -151,7 +156,8 @@ public static class SalesInvoicePages
             SwitchPrintAfterPosting = "CFG-MOD-008-0030",
             SwitchAllowWalkIn = "CFG-MOD-008-0031",
             SwitchSellAtBatchMrp = "CFG-MOD-008-0032",
-            SwitchRoundDownWholeTaka = "CFG-MOD-008-0033"
+            SwitchRoundDownWholeTaka = "CFG-MOD-008-0033",
+            SwitchCreditCardEmi = "CFG-MOD-008-0111"
         };
 
 
@@ -184,7 +190,8 @@ public static class SalesInvoicePages
             SwitchAllowWalkIn = "CFG-MOD-008-0051",
             SwitchSellAtBatchMrp = "CFG-MOD-008-0052",
             SwitchRoundDownWholeTaka = "CFG-MOD-008-0053",
-            SwitchAllowGiftAccessorySale = "CFG-MOD-008-0110"
+            SwitchAllowGiftAccessorySale = "CFG-MOD-008-0110",
+            SwitchCreditCardEmi = "CFG-MOD-008-0112"
         };
 
 

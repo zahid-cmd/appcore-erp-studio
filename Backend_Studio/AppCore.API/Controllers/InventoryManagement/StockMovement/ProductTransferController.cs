@@ -53,8 +53,32 @@ namespace AppCore.Api.Controllers.InventoryManagement.StockMovement;
 public class ProductTransferController
     : ControllerBase
 {
+    // One page per product type (owner 2026-12-01) : each checks
+    // its own page's permission. An unknown type = any of them.
     private const string PageRoute =
-        "/inventory-management/%/product-transfer";
+        "/inventory-management/%/product-transfer-";
+
+    private static string RouteOf(string? type)
+    {
+        switch ((type ?? string.Empty).Trim().ToUpperInvariant())
+        {
+            case "MB": return PageRoute + "motor-bikes";
+            case "SP": return PageRoute + "spare-parts";
+            case "AC": return PageRoute + "accessories";
+            default: return PageRoute + "%";
+        }
+    }
+
+    private static string PageNameOf(string? type)
+    {
+        switch ((type ?? string.Empty).Trim().ToUpperInvariant())
+        {
+            case "MB": return "Product Transfer - Motor Bikes";
+            case "SP": return "Product Transfer - Spare Parts";
+            case "AC": return "Product Transfer - Accessories";
+            default: return "Product Transfer";
+        }
+    }
 
     private readonly IProductTransferRepository _repository;
 
@@ -103,20 +127,21 @@ public class ProductTransferController
 
     private async Task<IActionResult?> DenyAsync
     (
-        string activity
+        string activity,
+        string? type
     )
     {
         bool allowed =
             await _effectiveAccess.HasActivityAsync(
                 UserId,
-                PageRoute,
+                RouteOf(type),
                 activity);
 
         return allowed
             ? null
             : Fail(
                 StatusCodes.Status403Forbidden,
-                $"You do not have the \"{activity}\" permission on Product Transfer.");
+                $"You do not have the \"{activity}\" permission on {PageNameOf(type)}.");
     }
 
 
@@ -177,6 +202,7 @@ public class ProductTransferController
     private async Task<IActionResult> Guarded
     (
         string activity,
+        string? type,
         Func<Task<IActionResult>> action,
         string failure
     )
@@ -187,7 +213,7 @@ public class ProductTransferController
             async () =>
             {
                 IActionResult? denied =
-                    await DenyAsync(activity);
+                    await DenyAsync(activity, type);
 
                 return denied ?? await action();
             },
@@ -292,6 +318,7 @@ public class ProductTransferController
 
         return Guarded(
             "Add",
+            dto?.Type,
             async () =>
             {
                 long id =
@@ -326,6 +353,7 @@ public class ProductTransferController
 
         return await Guarded(
             "Update",
+            await _repository.GetPageTypeAsync(id),
             async () =>
             {
                 await _repository.UpdateAsync(id, dto ?? new UpdateProductTransferDto(), userId);
@@ -354,6 +382,7 @@ public class ProductTransferController
 
         return await Guarded(
             "Delete",
+            await _repository.GetPageTypeAsync(id),
             async () =>
             {
                 await _repository.DeleteAsync(id, userId);
@@ -382,6 +411,7 @@ public class ProductTransferController
 
         return await Guarded(
             "Restore",
+            await _repository.GetPageTypeAsync(id),
             async () =>
             {
                 await _repository.RestoreAsync(id, userId);
@@ -415,6 +445,7 @@ public class ProductTransferController
 
         return await Guarded(
             "Post",
+            await _repository.GetPageTypeAsync(id),
             async () =>
             {
                 string status =
@@ -447,6 +478,7 @@ public class ProductTransferController
 
         return await Guarded(
             "Receive",
+            await _repository.GetPageTypeAsync(id),
             async () =>
             {
                 await _repository.ReceiveAsync(id, dto ?? new ReceiveProductTransferDto(), branchId, userId);
@@ -476,6 +508,7 @@ public class ProductTransferController
 
         return await Guarded(
             "Cancel",
+            await _repository.GetPageTypeAsync(id),
             async () =>
             {
                 await _repository.CancelAsync(id, dto ?? new CancelProductTransferDto(), userId);
@@ -491,10 +524,11 @@ public class ProductTransferController
     //===========================================================
 
     [HttpGet("history")]
-    public Task<IActionResult> GetHistory()
+    public Task<IActionResult> GetHistory(
+        [FromQuery] string? type)
     {
         return Run(
-            async () => Ok(await _repository.GetHistoryAsync()),
+            async () => Ok(await _repository.GetHistoryAsync(type)),
             "Failed to load the product transfer history.");
     }
 

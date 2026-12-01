@@ -45,4 +45,11 @@ public class VoucherPageRequest
 
     // Ledger type (RV / PV / JV) or From type (FT)
     public string? LedgerType { get; set; }
+
+    // Voucher date range (yyyy-MM-dd, both ends included; empty =
+    // open). The page sends none while a search text is typed.
+    // Draft and Approved vouchers show whatever their date.
+    public string? From { get; set; }
+
+    public string? To { get; set; }
 }

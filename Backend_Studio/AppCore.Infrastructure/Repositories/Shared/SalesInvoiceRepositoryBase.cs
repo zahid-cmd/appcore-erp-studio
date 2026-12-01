@@ -198,7 +198,9 @@ namespace AppCore.Infrastructure.Repositories.SalesOperations.Shared;
 //            payments as a posted Receipt Voucher (own RV number).
 // Cancel   : Approved -> Cancelled. Posted (Allow Cancel of
 //            Posted Invoice, within its days) : journal reversed,
-//            Receipt Voucher cancelled, stock back to the same
+//            Receipt Voucher KEPT (owner 2026-12-02 : a cancel never
+//            hits the cash; the customer is left in credit and
+//            Accounts refunds it), stock back to the same
 //            batches (movement SaleCancel), VAT register reversed.
 //            Refused when a Price Adjustment was released by it
 //            (no reverse there yet) or anything was returned.
@@ -1289,7 +1291,8 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 Page.PageType == "MB" ? SwitchCorporateSale : null,
                 Page.PageType == "MB" ? SwitchRegistrationOnInvoice : null,
                 Page.PageType == "MB" ? SwitchInHouseEmi : null,
-                Page.PageType == "MB" ? SwitchCreditCardEmi : null
+                // SP / AC : the page's own switch (2026-12-02)
+                Page.PageType == "MB" ? SwitchCreditCardEmi : Page.SwitchCreditCardEmi
             }
             .Where(x => !string.IsNullOrWhiteSpace(x))
             .Select(x => x!)
@@ -1431,7 +1434,11 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                                 && AppCore.Application.Platform.Tenancy.ModuleSwitch.IsOn(AppCore.Application.Platform.Tenancy.ModuleKeys.Registration),
             // (the defaults are the seeded ones : Credit Card EMI on,
             // In-House EMI off)
-            AllowCreditCardEmi = Page.PageType == "MB" && On(SwitchCreditCardEmi, true)
+            // SP / AC (owner 2026-12-02) : the page's own switch,
+            // OFF until it is turned on
+            AllowCreditCardEmi = (Page.PageType == "MB"
+                                     ? On(SwitchCreditCardEmi, true)
+                                     : On(Page.SwitchCreditCardEmi, false))
                                  && AppCore.Application.Platform.Tenancy.ModuleSwitch.IsOn(AppCore.Application.Platform.Tenancy.ModuleKeys.Emi),
             // (2026-11-28) In-House EMI : only with the full EMI module
             // (Basic = Credit Card EMI only; Read-only = nothing new)
@@ -3260,7 +3267,9 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             if (info.CompanyAmount > 0m)
             {
                 info.Note =
-                    brandIds.Count == 0
+                    Page.PageType != "MB"
+                        ? $"Reimbursement schemes are for motor bikes : the company bears {Amount(info.CompanyAmount)}, nothing is claimed."
+                    : brandIds.Count == 0
                         ? $"No brand on the bike : the company bears {Amount(info.CompanyAmount)}, nothing is claimed."
                         : $"Bikes of more than one brand : the company bears {Amount(info.CompanyAmount)}, nothing is claimed.";
 
@@ -3993,6 +4002,18 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 result.CustomerBalance =
                     await BalanceAsync(
                         customer.ReceivableLedgerCode);
+
+                // Stop Sale Until Due Cleared (Customer Profiles,
+                // owner 2026-12-01) : while he owes anything - at any
+                // branch, the ledger is the company's - no sale at
+                // all, cash too. A quotation is not a sale.
+                if (!options.Quotation
+                    && customer.StopSaleOnDue
+                    && result.CustomerBalance > 0m)
+                {
+                    result.Errors.Add(
+                        $"'{customer.DisplayName}' owes {Amount(result.CustomerBalance)} : no sale until the due is cleared (Customer Profiles \u203a Stop Sale Until Due Cleared).");
+                }
             }
         }
 
@@ -5022,12 +5043,12 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
         List<ReceiptVoucherDebitDto> rows =
             dto.Payments ?? new List<ReceiptVoucherDebitDto>();
 
-        // EMI row (2026-11-22) : taken here, on a motor bike invoice
-        // with payment term EMI (the single source of EMI)
+        // EMI row (2026-11-22) : taken here, on an invoice with
+        // payment term EMI (the single source of EMI). SP / AC too
+        // (owner 2026-12-02); the page's switch is checked with the
+        // payment term below.
         bool emiAsked =
             !options.Quotation
-            &&
-            Page.PageType == "MB"
             &&
             string.Equals((dto.PaymentTerm ?? string.Empty).Trim(), TermEmi, StringComparison.OrdinalIgnoreCase);
 
@@ -5052,7 +5073,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             {
                 result.Errors.Add(
                     emiRow
-                        ? $"Payment {no} : EMI is taken only on a motor bike invoice with payment term EMI."
+                        ? $"Payment {no} : EMI is taken only on an invoice with payment term EMI."
                         : $"Payment {no} : unknown receipt mode '{row.Mode}'.");
 
                 continue;
@@ -5260,6 +5281,24 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
         bool emiTerm =
             term == TermEmi;
 
+        // Daily Cash Remittance (owner 2026-12-02) : with the page's
+        // switch ON, no new sale while cash of an earlier day (above
+        // the float) is still not sent to the Central Cash
+        if (!options.Quotation)
+        {
+            string cashBlock =
+                await AppCore.Infrastructure.Platform.Accounting.CashRemittanceRules.BlockTextAsync(
+                    _context,
+                    dto.BranchId,
+                    Page.PageType,
+                    BusinessToday());
+
+            if (cashBlock.Length > 0)
+            {
+                result.Errors.Add(cashBlock);
+            }
+        }
+
         if (term == TermCash && result.Due > 0m)
         {
             result.Errors.Add($"Cash sale : collect the full {Amount(result.InvoiceTotal)} through Checkout ({Amount(result.Due)} left), or choose Credit.");
@@ -5267,11 +5306,6 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
 
         if (emiTerm)
         {
-            if (Page.PageType != "MB")
-            {
-                result.Errors.Add("EMI : only motor bikes are sold on EMI.");
-            }
-
             // EMI Management off for this company : no new EMI sale
             // (EMI sales made before keep their dues and receipts)
             if (AppCore.Application.Platform.Tenancy.ModuleSwitch.IsOff(AppCore.Application.Platform.Tenancy.ModuleKeys.Emi))
@@ -5290,6 +5324,20 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
 
             bool emiModuleOn =
                 AppCore.Application.Platform.Tenancy.ModuleSwitch.IsOn(AppCore.Application.Platform.Tenancy.ModuleKeys.Emi);
+
+            // SP / AC (owner 2026-12-02) : Credit Card EMI only, on
+            // the page's own switch
+            if (emiModuleOn && Page.PageType != "MB")
+            {
+                if (inHouse)
+                {
+                    result.Errors.Add("In-House EMI : only motor bikes are sold on In-House EMI. Choose Credit Card EMI.");
+                }
+                else if (!switches.AllowCreditCardEmi)
+                {
+                    result.Errors.Add("Credit Card EMI sale is not allowed (System Configuration \u203A Allow Credit Card EMI is OFF).");
+                }
+            }
 
             // Each EMI sale type has its own switch (2026-11-27)
             if (emiModuleOn && Page.PageType == "MB")
@@ -5479,6 +5527,14 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             else if (!switches.AllowCreditSale)
             {
                 result.Errors.Add($"Credit sale is not allowed (System Configuration › Allow Credit Sale is OFF) : collect the full {Amount(result.InvoiceTotal)}.");
+            }
+            // (owner 2026-12-01) one due at a time : while the customer
+            // owes anything, at any branch, no new credit anywhere -
+            // a cash sale is still made. Not a switch.
+            else if (result.CustomerBalance > 0m)
+            {
+                result.Errors.Add(
+                    $"'{customer.DisplayName}' already owes {Amount(result.CustomerBalance)} : no new credit until it is cleared. Collect the full {Amount(result.InvoiceTotal)}.");
             }
             else
             {
@@ -6563,8 +6619,8 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 InvoiceDate = DateText(invoiceDate),
                 Switches = ToSwitchesDto(switches),
                 // (not with EMI Management off for this company)
-                EmiAvailable = page.PageType == "MB"
-                               && AppCore.Application.Platform.Tenancy.ModuleSwitch.IsOn(AppCore.Application.Platform.Tenancy.ModuleKeys.Emi),
+                // (SP / AC too, 2026-12-02 : Credit Card EMI only)
+                EmiAvailable = AppCore.Application.Platform.Tenancy.ModuleSwitch.IsOn(AppCore.Application.Platform.Tenancy.ModuleKeys.Emi),
                 MaxPriceEditPercent = switches.AllowPriceEdit ? switches.MaxPriceEditPercent : null,
                 MaxDiscountPercent = switches.AllowDiscount ? switches.MaxDiscountPercent : null,
                 MaxDiscountTk = switches.AllowDiscount ? switches.MaxDiscountTk : null,
@@ -7221,6 +7277,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             Balance = balance,
             BalanceSide = balance > 0m ? "Dr" : balance < 0m ? "Cr" : string.Empty,
             CreditLimit = x.CreditLimit,
+            StopSaleOnDue = x.StopSaleOnDue,
             Membership =
                 ToMembershipDto(
                     await MembershipAsync(
@@ -9863,11 +9920,141 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
 
 
     //===========================================================
+    // Due Collection (owner 2026-12-01)
+    //   The Receive Payment icon of a row on the list : the due of
+    //   a posted credit invoice is received at the invoice's OWN
+    //   branch (never the branch of another page). A Receipt
+    //   Voucher is saved, approved and posted at once - no switch,
+    //   no approval step : debits = the payment rows, credit = the
+    //   customer's receivable. Never more than the due that is
+    //   left. In-House EMI is collected on Collections.
+    //===========================================================
+
+    public async Task<SalesInvoiceDueCollectedDto>
+        CollectDueAsync
+        (
+            long id,
+            CollectSalesInvoiceDueDto dto,
+            long userId
+        )
+    {
+        List<ReceiptVoucherDebitDto> rows =
+            dto?.Debits ?? new List<ReceiptVoucherDebitDto>();
+
+        if (rows.Count == 0)
+        {
+            throw new InvalidOperationException(
+                "Add how the money is received (cash, bank or MFS).");
+        }
+
+        if (rows.Any(x => x.Amount <= 0m || !Taka.IsWhole(x.Amount)))
+        {
+            throw new InvalidOperationException(
+                "Every amount must be in whole taka and more than 0.");
+        }
+
+        decimal amount =
+            rows.Sum(x => x.Amount);
+
+        SalesInvoiceDueCollectedDto result =
+            new();
+
+        await InTransactionAsync(
+            async () =>
+            {
+                THeader entity =
+                    await LoadAsync(id);
+
+                RequireStatus(entity, "collected", StatusPosted);
+
+                if (entity.PaymentTerm == TermEmi)
+                {
+                    throw new InvalidOperationException(
+                        $"Sales invoice {entity.InvoiceNo} is an EMI sale : its installments are received on Collections.");
+                }
+
+                string receivable =
+                    (entity.ReceivableLedgerCode ?? string.Empty).Trim();
+
+                if (receivable.Length == 0)
+                {
+                    throw new InvalidOperationException(
+                        $"{entity.CustomerName} has no receivable ledger : nothing can be collected against {entity.InvoiceNo}.");
+                }
+
+                Dictionary<long, decimal> dues =
+                    await CreditDueAsync(new List<THeader> { entity });
+
+                decimal due =
+                    dues.TryGetValue(entity.SalesInvoiceId, out decimal left) ? left : 0m;
+
+                if (due <= 0m)
+                {
+                    throw new InvalidOperationException(
+                        $"Sales invoice {entity.InvoiceNo} has no due left.");
+                }
+
+                if (amount > due)
+                {
+                    throw new InvalidOperationException(
+                        $"Only {due:N2} is due on {entity.InvoiceNo}; {amount:N2} cannot be received.");
+                }
+
+                string against =
+                    $"Due collection against {entity.InvoiceNo}";
+
+                ReceiptVoucherSavedDto receipt =
+                    await _receiptVouchers.CreatePostedAsync(
+                        new CreateReceiptVoucherDto
+                        {
+                            VoucherDate = DateText(BusinessToday()),
+                            // the invoice's own branch
+                            BranchId = entity.BranchId,
+                            Narration = Limit($"{against} ({entity.CustomerName})", 500),
+                            FromSalesInvoice = false,
+                            Debits = rows,
+                            Credits =
+                                new List<ReceiptVoucherCreditDto>
+                                {
+                                    new ReceiptVoucherCreditDto
+                                    {
+                                        LedgerType = PartyCustomer,
+                                        LedgerCode = receivable,
+                                        Amount = amount,
+                                        ShortNotes = Limit(against, 250)
+                                    }
+                                }
+                        },
+                        entity.InvoiceNo,
+                        userId);
+
+                AddHistory(
+                    entity,
+                    "Collect",
+                    "Due Collected",
+                    userId,
+                    DateTime.UtcNow,
+                    $"Receipt {receipt.VoucherNo} ({amount:N2}); due left {due - amount:N2}.");
+
+                await _context.SaveChangesAsync();
+
+                result.InvoiceNo = entity.InvoiceNo;
+                result.ReceiptVoucherNo = receipt.VoucherNo;
+                result.Amount = amount;
+                result.DueLeft = due - amount;
+            });
+
+        return result;
+    }
+
+
+    //===========================================================
     // Cancel
     //   Approved : -> Cancelled (nothing was posted)
     //   Posted   : Allow Cancel of Posted Invoice ON and within its
     //              days; journal reversed (dated today), Receipt
-    //              Voucher cancelled, stock back to the same batches
+    //              Voucher kept (the customer is left in credit,
+    //              Accounts refunds it), stock back to the same batches
     //              at their cost, VAT register reversed. Refused
     //              when a Price Adjustment was released by it or
     //              anything was returned.
@@ -9981,27 +10168,14 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                     }
 
                     //===================================================
-                    // Receipt Voucher : cancelled (its own checks : a
-                    // cheque / MFS / card already reconciled stops it)
+                    // Receipt Voucher : KEPT (owner 2026-12-02). A
+                    // cancel never hits the cash / bank / MFS / POS
+                    // ledgers : the money received stays received,
+                    // the reversed journal leaves the customer in
+                    // credit by what was paid, and Accounts refunds
+                    // it (Payment Voucher) or it is used on the next
+                    // sale. Same as Sales Returns.
                     //===================================================
-
-                    if (entity.ReceiptVoucherId.HasValue)
-                    {
-                        ReceiptVoucherDto? receipt =
-                            await _receiptVouchers.GetByIdAsync(entity.ReceiptVoucherId.Value);
-
-                        if (receipt != null && receipt.Status == StatusPosted)
-                        {
-                            await _receiptVouchers.CancelAsync(
-                                receipt.ReceiptVoucherId,
-                                new CancelReceiptVoucherDto
-                                {
-                                    CancelDate = string.Empty,
-                                    Reason = Limit($"Sales invoice {entity.InvoiceNo} cancelled : {reason}", 500)
-                                },
-                                userId);
-                        }
-                    }
 
                     //===================================================
                     // Stock back to the same batches at their cost
@@ -10424,6 +10598,19 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 .AsNoTracking()
                 .Where(x => !x.IsDeleted && x.PageType == type);
 
+        // Invoice date range (owner 2026-12-01) : the list opens on
+        // the current month. An invoice still open (Draft, Approved)
+        // shows whatever its date : it is work to finish.
+        if (DateOnly.TryParseExact((request.From ?? string.Empty).Trim(), "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out DateOnly fromDay))
+        {
+            query = query.Where(x => x.Status == StatusDraft || x.Status == StatusApproved || x.InvoiceDate >= fromDay);
+        }
+
+        if (DateOnly.TryParseExact((request.To ?? string.Empty).Trim(), "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out DateOnly toDay))
+        {
+            query = query.Where(x => x.Status == StatusDraft || x.Status == StatusApproved || x.InvoiceDate <= toDay);
+        }
+
         foreach
         (
             string word in request.SafeSearch.Split(' ', StringSplitOptions.RemoveEmptyEntries)
@@ -10566,6 +10753,29 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 if (emiAll.TryGetValue(emiRow.SalesInvoiceId, out EmiSettle? one))
                 {
                     dueTotal += (one.Due - one.Adjusted) - emiRow.DueAmount;
+                }
+            }
+        }
+
+        // Credit sales (2026-12-01) : the total takes the due that is
+        // LEFT after the later collections, as the rows do - not
+        // the due saved when the invoice was posted
+        List<THeader> creditRows =
+            await query
+                .AsNoTracking()
+                .Where(x => x.Status == StatusPosted && x.DueAmount > 0m && x.PaymentTerm != TermEmi)
+                .ToListAsync();
+
+        if (creditRows.Count > 0)
+        {
+            Dictionary<long, decimal> creditDues =
+                await CreditDueAsync(creditRows);
+
+            foreach (THeader creditRow in creditRows)
+            {
+                if (creditDues.TryGetValue(creditRow.SalesInvoiceId, out decimal left))
+                {
+                    dueTotal += left - creditRow.DueAmount;
                 }
             }
         }

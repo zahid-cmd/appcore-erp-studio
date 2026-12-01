@@ -47,6 +47,17 @@
                 (selectedTabChange)="onTab($event)">
             </app-control-tabs>
 
+            @if (selectedTab === 'closed')
+            {
+                <app-date-range
+                    pageToolbarLeft
+                    [from]="dateFrom"
+                    [to]="dateTo"
+                    [searching]="!!searchText.trim()"
+                    (rangeChange)="onRangeChange($event)">
+                </app-date-range>
+            }
+
             <div
                 pageToolbarRight
                 class="jr-tool">

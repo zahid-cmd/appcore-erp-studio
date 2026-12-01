@@ -117,6 +117,15 @@ from '../../../../../../shared/components/utilities/search-box/search-box';
 
 import
 {
+    DateRange,
+    DateRangeComponent,
+    currentMonthRange,
+    rangeForQuery
+}
+from '../../../../../../shared/components/controls/date-range/date-range';
+
+import
+{
     CommandCenterComponent
 }
 from '../../../../../../shared/components/utilities/command-center/command-center';
@@ -233,6 +242,7 @@ type ReceiptVoucherRow =
         PageToolbarComponent,
         ControlTabsComponent,
         SearchBoxComponent,
+        DateRangeComponent,
         CommandCenterComponent,
         PageCanvasComponent,
         ListTableComponent,
@@ -318,6 +328,15 @@ implements OnInit, OnDestroy
         string =
         'all';
 
+    // Status as a dropdown on the right of the toolbar (owner
+    // 2026-12-01) : the same choices as the tabs were
+    // The one tab on the left : the list itself
+    readonly pageTabs =
+        [this.tabs[0]];
+
+    readonly statusFilterItems =
+        this.tabs.map(x => ({ label:x.id === 'all' ? 'All Statuses' : x.label, value:x.id }));
+
     //===========================================================
     // Data
     //===========================================================
@@ -371,6 +390,16 @@ implements OnInit, OnDestroy
     searchText:
         string =
         '';
+
+    // Date range : the current month when the page opens; not
+    // used while a search text is typed
+    dateFrom:
+        Date | null =
+        currentMonthRange().from;
+
+    dateTo:
+        Date | null =
+        currentMonthRange().to;
 
     loading:
         boolean =
@@ -856,7 +885,9 @@ implements OnInit, OnDestroy
                     : this.selectedTab,
 
             ledgerType:
-                this.selectedPartyType ?? ''
+                this.selectedPartyType ?? '',
+
+            ...rangeForQuery(this.searchText, { from:this.dateFrom, to:this.dateTo })
         };
 
         this.loadSubscription =
@@ -1125,6 +1156,26 @@ implements OnInit, OnDestroy
             event.direction === 'desc'
                 ? 'desc'
                 : 'asc';
+
+        this.reload();
+    }
+
+    //===========================================================
+    // Date Range
+    //===========================================================
+
+    onRangeChange
+    (
+        range:
+            DateRange
+    ):
+        void
+    {
+        this.dateFrom =
+            range.from;
+
+        this.dateTo =
+            range.to;
 
         this.reload();
     }

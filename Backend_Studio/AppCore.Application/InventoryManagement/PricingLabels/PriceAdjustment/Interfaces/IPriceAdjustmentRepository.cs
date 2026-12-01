@@ -54,7 +54,10 @@ public interface IPriceAdjustmentRepository
         DateOnly saleDate,
         long userId);
 
-    Task<IReadOnlyList<ActivityHistoryDto>> GetHistoryAsync();
+    Task<IReadOnlyList<ActivityHistoryDto>> GetHistoryAsync(string? pageType = null);
+
+    // MB / SP / AC of a price adjustment ('' = not found) : its page's permission
+    Task<string> GetPageTypeAsync(long id);
 
     Task<IReadOnlyList<ActivityHistoryDto>> GetEntityHistoryAsync(long id);
 

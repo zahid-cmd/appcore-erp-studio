@@ -33,10 +33,13 @@ from '@angular/core/rxjs-interop';
 
 import { PageHeaderComponent } from '../../../../shared/components/layout/page-header/page-header';
 import { PageCanvasComponent, PageCanvasConfig } from '../../../../shared/components/layout/page-canvas/page-canvas';
+import { PageToolbarComponent } from '../../../../shared/components/layout/page-toolbar/page-toolbar';
 import { SearchDropdownComponent } from '../../../../shared/components/controls/search-dropdown/search-dropdown';
+import { ControlTab, ControlTabsComponent } from '../../../../shared/components/controls/control-tabs/control-tabs';
 import { TextboxComponent } from '../../../../shared/components/controls/textbox/textbox';
 import { DatepickerComponent } from '../../../../shared/components/controls/datepicker/datepicker';
 import { SearchBoxComponent } from '../../../../shared/components/utilities/search-box/search-box';
+import { DateRange, DateRangeComponent, currentMonthRange, inDateRange } from '../../../../shared/components/controls/date-range/date-range';
 import { CommandCenterComponent } from '../../../../shared/components/utilities/command-center/command-center';
 import { ListTableColumn, ListTableComponent } from '../../../../shared/components/layout/list-table/list-table';
 import { PaginationComponent } from '../../../../shared/components/controls/pagination/pagination';
@@ -97,9 +100,12 @@ interface Option
         PageHeaderComponent,
         PageCanvasComponent,
         SearchDropdownComponent,
+        ControlTabsComponent,
         TextboxComponent,
         DatepickerComponent,
         SearchBoxComponent,
+        DateRangeComponent,
+        PageToolbarComponent,
         CommandCenterComponent,
         ListTableComponent,
         PaginationComponent,
@@ -117,6 +123,9 @@ interface Option
 export class ServiceReturnsPage
 implements OnInit
 {
+
+    // one tab : the page
+    readonly pageTabs: ControlTab[] = [{ id:'list', label:'Service Returns' }];
     private readonly ws = inject(WsService);
     private readonly router = inject(Router);
     private readonly route = inject(ActivatedRoute);
@@ -320,8 +329,17 @@ implements OnInit
         const find =
             this.searchText.trim().toLowerCase();
 
+        const range: DateRange =
+            { from:this.dateFrom, to:this.dateTo };
+
+        // in the date range, or searched, or still open
+        const shown =
+            (x: any): boolean =>
+                !!find
+                || inDateRange(String(x.ReturnDate ?? ''), range);
+
         const matched =
-            this.all.filter(x =>
+            this.all.filter(shown).filter(x =>
                 !find
                 || [x.ReturnNo, x.InvoiceNo, x.JobCardNo, x.CustomerName, x.Mobile, x.Reason]
                     .some(v => String(v ?? '').toLowerCase().includes(find)));
@@ -340,6 +358,24 @@ implements OnInit
         this.rows = matched.slice(start, start + this.pageSize);
 
         this.cdr.detectChanges();
+    }
+
+    // the list opens on the current calendar month; a search text
+    // looks in all the data, and open work always shows (owner
+    // 2026-12-01)
+    dateFrom:
+        Date | null = currentMonthRange().from;
+
+    dateTo:
+        Date | null = currentMonthRange().to;
+
+    onRangeChange(range: DateRange):
+        void
+    {
+        this.dateFrom = range.from;
+        this.dateTo = range.to;
+        this.currentPage = 1;
+        this.apply();
     }
 
     onSearch(value: string):

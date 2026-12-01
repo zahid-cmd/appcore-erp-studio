@@ -246,6 +246,15 @@ type PurchaseRow =
 // Component
 //===============================================================
 
+import
+{
+    DateRange,
+    DateRangeComponent,
+    currentMonthRange,
+    rangeForQuery
+}
+from '../../../../../shared/components/controls/date-range/date-range';
+
 @Component(
 {
     selector:'purchase-list',
@@ -259,6 +268,7 @@ type PurchaseRow =
         PageToolbarComponent,
         ControlTabsComponent,
         SearchBoxComponent,
+        DateRangeComponent,
         CommandCenterComponent,
         PageCanvasComponent,
         ListTableComponent,
@@ -413,13 +423,29 @@ implements OnInit, OnDestroy
     // Date Range (purchase date, both ends included; empty = open)
     //===========================================================
 
+    // (owner 2026-12-01) the list opens on the current month; a
+    // search looks in all dates
     dateFrom:
         Date | null =
-        null;
+        currentMonthRange().from;
 
     dateTo:
         Date | null =
-        null;
+        currentMonthRange().to;
+
+    onRangeChange
+    (
+        range:
+            DateRange
+    ):
+        void
+    {
+        this.dateFrom = range.from;
+
+        this.dateTo = range.to;
+
+        this.reload();
+    }
 
     //===========================================================
     // Data
@@ -959,9 +985,9 @@ implements OnInit, OnDestroy
                 supplier:
                     this.selectedSupplier ?? '',
                 from:
-                    this.isoDate(this.dateFrom),
+                    rangeForQuery(this.searchText, { from:this.dateFrom, to:this.dateTo }).from,
                 to:
-                    this.isoDate(this.dateTo)
+                    rangeForQuery(this.searchText, { from:this.dateFrom, to:this.dateTo }).to
             })
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe
@@ -1392,10 +1418,10 @@ implements OnInit, OnDestroy
             null;
 
         this.dateFrom =
-            null;
+            currentMonthRange().from;
 
         this.dateTo =
-            null;
+            currentMonthRange().to;
 
         this.sortField =
             '';

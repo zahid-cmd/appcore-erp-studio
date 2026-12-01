@@ -85,6 +85,7 @@ import
     ControlTab
 }
 from '../../../../../shared/components/controls/control-tabs/control-tabs';
+import { SearchDropdownComponent } from '../../../../../shared/components/controls/search-dropdown/search-dropdown';
 
 import
 {
@@ -161,12 +162,30 @@ import
 }
 from '../../../../../shared/components/utilities/progress-dialog/progress-runner';
 
+// Due Collection : the Receive Payment icon of a row
+import
+{
+    DueCollectionDebit,
+    DueCollectionDialogComponent,
+    DueCollectionTarget
+}
+from '../due-collection/due-collection-dialog';
+
+// Daily Cash Remittance : the Cash button of the toolbar
+import
+{
+    CashRemittanceDialogComponent,
+    CashRemittanceRequest
+}
+from '../cash-remittance/cash-remittance-dialog';
+
 //===============================================================
 // Service
 //===============================================================
 
 import
 {
+    CashRemittanceStatus,
     SalesInvoiceService
 }
 from '../sales-invoice.service';
@@ -292,6 +311,15 @@ type SalesInvoiceRow =
 // Component
 //===============================================================
 
+import
+{
+    DateRange,
+    DateRangeComponent,
+    currentMonthRange,
+    rangeForQuery
+}
+from '../../../../../shared/components/controls/date-range/date-range';
+
 @Component(
 {
     selector:'sales-invoice-list',
@@ -304,7 +332,9 @@ type SalesInvoiceRow =
         PageHeaderComponent,
         PageToolbarComponent,
         ControlTabsComponent,
+        SearchDropdownComponent,
         SearchBoxComponent,
+        DateRangeComponent,
         CommandCenterComponent,
         PageCanvasComponent,
         ListTableComponent,
@@ -313,7 +343,9 @@ type SalesInvoiceRow =
 
         SummaryLineComponent,
         ConfirmDialogComponent,
-        ProgressDialogComponent
+        ProgressDialogComponent,
+        DueCollectionDialogComponent,
+        CashRemittanceDialogComponent
     ],
 
     templateUrl:'./sales-invoice-list.html',
@@ -408,6 +440,13 @@ implements OnInit
     selectedTab:
         string =
         'all';
+    // One tab on the left; the status as a dropdown on the right
+    // (owner 2026-12-01)
+    readonly pageTabs: ControlTab[] = [{ id:'list', label:'Sales Invoices' }];
+
+    readonly statusFilterItems =
+        this.tabs.map(x => ({ label:x.id === 'all' ? 'All Statuses' : x.label, value:x.id }));
+
 
     //===========================================================
     // Data
@@ -634,25 +673,55 @@ implements OnInit
             header:'Actions',
             field:'actions',
             type:'actions',
-            width:'130px',
+            // (2026-12-01) room for the Receive Payment icon
+            width:'165px',
             align:'center'
         }
     ];
 
     // Print (A4) on rows that print : Approved / Posted / Cancelled
-    readonly rowActions:
+    // Receive Payment (owner 2026-12-01) : on a posted invoice with
+    // a due (not EMI : its installments are on Collections), only
+    // for a user with Add on the Receipt Voucher page
+    rowActions:
         ListTableRowAction[] =
-    [
-        {
-            key:'print',
-            icon:'fas fa-print',
-            title:'Print Sales Invoice',
-            tone:'primary',
-            visible:
-                (row: SalesInvoiceRow) =>
-                    row.Status !== 'Draft'
-        }
-    ];
+        this.buildRowActions();
+
+    // Add on the Receipt Voucher page (asked once, on load)
+    canCollectDue =
+        false;
+
+    // The row whose due is being received (the pop-up is open)
+    collectTarget:
+        DueCollectionTarget | null = null;
+
+    private buildRowActions():
+        ListTableRowAction[]
+    {
+        return [
+            {
+                key:'collect',
+                icon:'fas fa-hand-holding-dollar',
+                title:'Receive Payment',
+                tone:'success',
+                visible:
+                    (row: SalesInvoiceRow) =>
+                        this.canCollectDue
+                        && row.Status === 'Posted'
+                        && (Number(row.DueAmount) || 0) > 0
+                        && row.PaymentTerm !== 'EMI'
+            },
+            {
+                key:'print',
+                icon:'fas fa-print',
+                title:'Print Sales Invoice',
+                tone:'primary',
+                visible:
+                    (row: SalesInvoiceRow) =>
+                        row.Status !== 'Draft'
+            }
+        ];
+    }
 
     //===========================================================
     // Initialize
@@ -664,6 +733,321 @@ implements OnInit
         this.readNotice();
 
         this.loadItems();
+
+        this.loadDueCollectionAccess();
+
+        this.loadCash();
+    }
+
+    //===========================================================
+    // Daily Cash Remittance (owner 2026-12-02) : the Cash button
+    // of the toolbar and its pop-up (Transfer Now)
+    //===========================================================
+
+    // The branch's cash (null until the server answers)
+    cash:
+        CashRemittanceStatus | null = null;
+
+    cashOpen =
+        false;
+
+    get cashTitle():
+        string
+    {
+        const cash =
+            this.cash;
+
+        if (!cash)
+        {
+            return '';
+        }
+
+        return cash.Blocked
+            ? cash.Message
+            : `${cash.BranchName} : collected today Tk ${formatMoney(cash.CollectedToday)}, remitted Tk ${formatMoney(cash.RemittedToday)}, cash in hand Tk ${formatMoney(cash.Balance)}`;
+    }
+
+    private loadCash():
+        void
+    {
+        this.salesInvoiceService
+            .getCashRemittance()
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe
+            ({
+                next:
+                    status =>
+                    {
+                        this.cash = status.BranchName ? status : null;
+
+                        this.cdr.detectChanges();
+                    },
+                // no answer : no button
+                error:
+                    () => undefined
+            });
+    }
+
+    openCash():
+        void
+    {
+        if
+        (
+            !this.cash
+            ||
+            this.progress.busy
+        )
+        {
+            return;
+        }
+
+        this.cashOpen = true;
+
+        this.cdr.detectChanges();
+
+        // the figures of this minute
+        this.loadCash();
+    }
+
+    closeCash():
+        void
+    {
+        this.cashOpen = false;
+
+        this.cdr.detectChanges();
+    }
+
+    // Transfer Now : saved, approved and posted at once
+    onCashTransfer
+    (
+        request:
+            CashRemittanceRequest
+    ):
+        void
+    {
+        const cash =
+            this.cash;
+
+        if
+        (
+            !cash
+            ||
+            this.progress.busy
+        )
+        {
+            return;
+        }
+
+        // Asked first (owner 2026-12-02) : the pop-up stays open
+        // behind the question, No goes back to it
+        const note =
+            (request.Narration ?? '').trim();
+
+        this.confirmDialog.open(
+            'Transfer Cash',
+            `Send Tk ${formatMoney(request.Amount)} of ${cash.BranchName} to ${cash.CentralCashName}? `
+            + (note ? `Note : ${note}. ` : 'No note typed. ')
+            + 'The Fund Transfer is posted at once.',
+            () => this.runCashTransfer(cash, request),
+            'Transfer Now',
+            'Cancel',
+            'primary'
+        );
+    }
+
+    private runCashTransfer
+    (
+        cash:
+            CashRemittanceStatus,
+        request:
+            CashRemittanceRequest
+    ):
+        void
+    {
+        if
+        (
+            this.progress.busy
+        )
+        {
+            return;
+        }
+
+        this.cashOpen = false;
+
+        this.progress
+            .run(
+                'Transferring Cash',
+                `Please wait while Tk ${formatMoney(request.Amount)} of ${cash.BranchName} is being sent to the Central Cash...`,
+                'Cash transferred.',
+                this.salesInvoiceService.remitCash(request.FromLedgerCode, request.Amount, request.Narration)
+            )
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe
+            ({
+                next:
+                    saved =>
+                    {
+                        // a toast, not the toolbar line (owner 2026-12-02)
+                        this.toast.success(
+                            'Cash Transferred',
+                            `Tk ${formatMoney(saved.Amount)} of ${cash.BranchName} sent to ${cash.CentralCashName} by ${saved.VoucherNo}.`
+                        );
+
+                        this.loadCash();
+                    },
+                error:
+                (
+                    error:
+                        any
+                ):
+                    void =>
+                {
+                    console.error(
+                        'Cash Remittance Error:',
+                        error
+                    );
+
+                    this.setNotice(
+                        typeof error?.error === 'string' && error.error
+                            ? error.error
+                            : error?.error?.message ?? 'The cash could not be transferred.',
+                        'error'
+                    );
+
+                    this.loadCash();
+                }
+            });
+    }
+
+    //===========================================================
+    // Due Collection : may this user receive a due here ?
+    //===========================================================
+
+    private loadDueCollectionAccess():
+        void
+    {
+        this.salesInvoiceService
+            .getDueCollectionAccess()
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe
+            ({
+                next:
+                    access =>
+                    {
+                        this.canCollectDue = !!access?.Allowed;
+
+                        // a new list : the table reads the icons again
+                        this.rowActions = this.buildRowActions();
+
+                        this.cdr.detectChanges();
+                    },
+                // no answer : no icon
+                error:
+                    () => undefined
+            });
+    }
+
+    private openCollect
+    (
+        row:
+            SalesInvoiceRow
+    ):
+        void
+    {
+        if
+        (
+            this.progress.busy
+        )
+        {
+            return;
+        }
+
+        this.collectTarget =
+        {
+            PublicId:row.PublicId ?? '',
+            InvoiceNo:row.InvoiceNo,
+            CustomerText:row.CustomerText,
+            BranchName:row.BranchName,
+            Due:Number(row.DueAmount) || 0
+        };
+
+        this.cdr.detectChanges();
+    }
+
+    closeCollect():
+        void
+    {
+        this.collectTarget = null;
+
+        this.cdr.detectChanges();
+    }
+
+    // The rows of the pop-up : saved, approved and posted at once
+    onCollectDue
+    (
+        debits:
+            DueCollectionDebit[]
+    ):
+        void
+    {
+        const target =
+            this.collectTarget;
+
+        if
+        (
+            !target
+            ||
+            this.progress.busy
+        )
+        {
+            return;
+        }
+
+        this.collectTarget = null;
+
+        this.progress
+            .run(
+                'Receiving Payment',
+                `Please wait while the due of "${target.InvoiceNo}" is being received...`,
+                'Payment received.',
+                this.salesInvoiceService.collectDue(target.PublicId, debits)
+            )
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe
+            ({
+                next:
+                    saved =>
+                    {
+                        this.setNotice(
+                            `${saved.InvoiceNo} : Tk ${formatMoney(saved.Amount)} received at ${target.BranchName} by ${saved.ReceiptVoucherNo}.`
+                            + (saved.DueLeft > 0 ? ` Tk ${formatMoney(saved.DueLeft)} stays due.` : ' No due is left.'),
+                            'ok'
+                        );
+
+                        this.loadItems();
+
+                        this.loadCash();
+                    },
+                error:
+                (
+                    error:
+                        any
+                ):
+                    void =>
+                {
+                    console.error(
+                        'Collect Due Error:',
+                        error
+                    );
+
+                    this.setNotice(
+                        typeof error?.error === 'string' && error.error
+                            ? error.error
+                            : error?.error?.message ?? `The due of ${target.InvoiceNo} could not be received.`,
+                        'error'
+                    );
+                }
+            });
     }
 
     //===========================================================
@@ -776,8 +1160,9 @@ implements OnInit
             return;
         }
 
-        // A warning is shown in full as a toast too (the toolbar
-        // line cuts a long one)
+        // Every message is a toast now : nothing on the page
+        // toolbar (owner 2026-12-02; the line pushed the Cash
+        // button out of the toolbar)
         if
         (
             tone === 'warn'
@@ -787,21 +1172,18 @@ implements OnInit
                 this.page.title,
                 text);
         }
-
-        if
-        (
-            text !== this.notice
-            &&
-            this.notice
-        )
+        else
         {
-            // A new message : the old print links go
-            this.noticePrintId =
-                '';
+            this.toast.success(
+                this.page.title,
+                text);
         }
 
         this.notice =
-            text;
+            '';
+
+        this.noticePrintId =
+            '';
 
         this.noticeTone =
             tone;
@@ -1033,7 +1415,8 @@ implements OnInit
                 dir:
                     this.sortDirection,
                 tab:
-                    this.selectedTab
+                    this.selectedTab,
+                ...rangeForQuery(this.searchText, { from:this.dateFrom, to:this.dateTo })
             })
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe
@@ -1239,6 +1622,33 @@ implements OnInit
     //===========================================================
 
     // Back to page 1 and load
+    //===========================================================
+    // Date Range (invoice date; owner 2026-12-01) : the list opens
+    // on the current month; a search looks in all dates
+    //===========================================================
+
+    dateFrom:
+        Date | null =
+        currentMonthRange().from;
+
+    dateTo:
+        Date | null =
+        currentMonthRange().to;
+
+    onRangeChange
+    (
+        range:
+            DateRange
+    ):
+        void
+    {
+        this.dateFrom = range.from;
+
+        this.dateTo = range.to;
+
+        this.reload();
+    }
+
     private reload():
         void
     {
@@ -1426,6 +1836,17 @@ implements OnInit
     add():
         void
     {
+        // Daily Cash Remittance : sales blocked - Add looks disabled
+        // and says why here, not at Save (owner 2026-12-02)
+        if (this.cash?.Blocked)
+        {
+            this.toast.warning(
+                'Sales Blocked',
+                this.cash.Message || 'Remit the branch cash to the Central Cash first (Cash button).');
+
+            return;
+        }
+
         void this.router.navigate(
             ['add'],
             { relativeTo:this.route.parent }
@@ -1470,6 +1891,18 @@ implements OnInit
     ):
         void
     {
+        if
+        (
+            event.key === 'collect'
+        )
+        {
+            this.openCollect(
+                event.row as SalesInvoiceRow
+            );
+
+            return;
+        }
+
         if
         (
             event.key !== 'print'

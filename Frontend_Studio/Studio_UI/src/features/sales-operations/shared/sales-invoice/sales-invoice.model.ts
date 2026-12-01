@@ -295,6 +295,9 @@ export interface SalesInvoiceCustomer
     // 0 = cash only
     CreditLimit:
         number;
+    // Customer Profiles : Stop Sale Until Due Cleared
+    StopSaleOnDue?:
+        boolean;
     Membership:
         SalesInvoiceMembership | null;
     CanAddWalkIn:

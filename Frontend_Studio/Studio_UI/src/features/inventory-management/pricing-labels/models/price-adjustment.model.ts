@@ -15,6 +15,8 @@ import
     formatPricingMoney,
     formatPricingQty,
     fromPricingIso,
+    pricingTypeName,
+    pricingTypeSlug,
     productPricingType,
     toPricingIso
 }
@@ -657,9 +659,29 @@ export function priceAdjustmentType
     return productPricingType(type);
 }
 
-// Menu route of the page
-export const PRICE_ADJUSTMENT_ROUTE =
-    '/inventory-management/pricing-labels/price-adjustment';
+// Menu route of the page of a product type : Price & Stock
+// Adjustment - Motor Bikes / - Spare Parts / - Accessories (owner
+// 2026-12-01)
+export function priceAdjustmentRoute
+(
+    type:
+        string
+):
+    string
+{
+    return '/inventory-management/price-stock-adjustment/price-stock-adjustment-' + pricingTypeSlug(type);
+}
+
+// The page name of a product type
+export function priceAdjustmentPageName
+(
+    type:
+        string
+):
+    string
+{
+    return 'Price & Stock Adjustment - ' + pricingTypeName(type);
+}
 
 export const PRICE_ADJUSTMENT_PRINT_KEY =
     'price-adjustment';

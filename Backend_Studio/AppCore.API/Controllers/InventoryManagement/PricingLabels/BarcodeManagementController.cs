@@ -47,8 +47,32 @@ namespace AppCore.Api.Controllers.InventoryManagement.PricingLabels;
 public class BarcodeManagementController
     : ControllerBase
 {
+    // One page per product type (owner 2026-12-01) : each checks
+    // its own page's permission. An unknown type = any of the three.
     private const string PageRoute =
-        "/inventory-management/%/barcode-management";
+        "/inventory-management/%/barcode-label-";
+
+    private static string RouteOf(string? type)
+    {
+        switch ((type ?? string.Empty).Trim().ToUpperInvariant())
+        {
+            case "MB": return PageRoute + "motor-bikes";
+            case "SP": return PageRoute + "spare-parts";
+            case "AC": return PageRoute + "accessories";
+            default: return PageRoute + "%";
+        }
+    }
+
+    private static string PageNameOf(string? type)
+    {
+        switch ((type ?? string.Empty).Trim().ToUpperInvariant())
+        {
+            case "MB": return "Barcode & Label - Motor Bikes";
+            case "SP": return "Barcode & Label - Spare Parts";
+            case "AC": return "Barcode & Label - Accessories";
+            default: return "Barcode & Label";
+        }
+    }
 
     private readonly IBarcodeManagementRepository _repository;
 
@@ -78,20 +102,21 @@ public class BarcodeManagementController
 
     private async Task<IActionResult?> DenyAsync
     (
-        string activity
+        string activity,
+        string? type
     )
     {
         bool allowed =
             await _effectiveAccess.HasActivityAsync(
                 UserId,
-                PageRoute,
+                RouteOf(type),
                 activity);
 
         return allowed
             ? null
             : StatusCode(
                 StatusCodes.Status403Forbidden,
-                $"You do not have the \"{activity}\" permission on Barcode Management.");
+                $"You do not have the \"{activity}\" permission on {PageNameOf(type)}.");
     }
 
 
@@ -130,12 +155,13 @@ public class BarcodeManagementController
     private async Task<IActionResult> Guarded
     (
         string activity,
+        string? type,
         Func<Task<IActionResult>> action,
         string failure
     )
     {
         IActionResult? denied =
-            await DenyAsync(activity);
+            await DenyAsync(activity, type);
 
         return denied ?? await Run(action, failure);
     }
@@ -209,6 +235,7 @@ public class BarcodeManagementController
 
         return Guarded(
             "Print",
+            input?.Type,
             async () => Ok(await _repository.SaveHistoryAsync(input ?? new BarcodeHistoryInputDto(), UserId, userName, branchId)),
             "Failed to save the print history.");
     }

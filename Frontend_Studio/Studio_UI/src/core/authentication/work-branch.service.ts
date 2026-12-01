@@ -129,6 +129,20 @@ export function workLineOf(path: string): WorkLine | null
         return null;
     }
 
+    // Product Transfer / Mass Storing (owner 2026-12-01 : one page
+    // per product type) : NOT tied to a wing. A transfer is sent by
+    // one branch and received by another, so these pages stay on
+    // the branch the user has chosen, as they did under the old
+    // menu Stock Movement.
+    if (/^\/inventory-management\/(product-transfer|mass-storing)\//.test(p))
+    {
+        return null;
+    }
+
+    // Product Pricing / Barcode & Label / Price & Stock Adjustment
+    // (owner 2026-12-01) : one page per product type, its address
+    // ends in -motor-bikes / -spare-parts / -accessories, so they
+    // fall to the rules below.
     if (/(spare-parts|lubricant|-sp(\/|$)|promotional-offers-service-center)/.test(p))
     {
         return 'Spare Parts';

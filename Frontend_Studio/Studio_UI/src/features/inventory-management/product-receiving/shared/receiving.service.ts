@@ -98,7 +98,7 @@ export class ReceivingService
         path:
             string,
         query:
-            PagedQuery & { tab?:string }
+            PagedQuery & { tab?:string; from?:string; to?:string }
     ):
         Observable<PagedResult<Receiving>>
     {

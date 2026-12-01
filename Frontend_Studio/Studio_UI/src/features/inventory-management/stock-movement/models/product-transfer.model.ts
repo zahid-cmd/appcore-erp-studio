@@ -26,6 +26,13 @@ import
 from '../../../../shared/inventory/storage-labels';
 
 
+import
+{
+    pricingTypeName,
+    pricingTypeSlug
+}
+from '../../pricing-labels/models/product-pricing.model';
+
 export type ProductTransferType =
     'MB' | 'SP' | 'AC';
 
@@ -406,9 +413,29 @@ export function productTransferType
     return PRODUCT_TRANSFER_TYPES.find(x => x.type === key) ?? PRODUCT_TRANSFER_TYPES[1];
 }
 
-// Menu route of the page
-export const PRODUCT_TRANSFER_ROUTE =
-    '/inventory-management/stock-movement/product-transfer';
+// Menu route of the page of a product type : Product Transfer - <type>,
+// one page per product type (owner 2026-12-01). The address of
+// the page fixes the type, never a query parameter.
+export function productTransferRoute
+(
+    type:
+        string
+):
+    string
+{
+    return '/inventory-management/product-transfer/product-transfer-' + pricingTypeSlug(type);
+}
+
+// The page name of a product type
+export function productTransferPageName
+(
+    type:
+        string
+):
+    string
+{
+    return 'Product Transfer - ' + pricingTypeName(type);
+}
 
 export const PRODUCT_TRANSFER_PRINT_KEY =
     'product-transfer';

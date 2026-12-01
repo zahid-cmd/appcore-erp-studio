@@ -14,10 +14,13 @@ ROLLBACK;
 -- to a login that has the action on the page. The pages never
 -- had these actions linked, so the buttons did not show.
 --
--- The pages are found by their routes
---   /sales-operations/%/sales-returns-mb
---   /sales-operations/%/sales-returns-sp
---   /sales-operations/%/sales-returns-ac
+-- The pages are found by the end of their routes, whatever the
+-- module they sit under (2026-12-02 : the Spare Parts and
+-- Accessories pages moved out of /sales-operations, so the old
+-- pattern missed them and their buttons did not show)
+--   %/sales-returns-mb
+--   %/sales-returns-sp
+--   %/sales-returns-ac
 --
 -- After running : Security & Permission > Role Management >
 -- Activity Assignment -> tick Approve / Return / Post / Cancel
@@ -35,9 +38,9 @@ SELECT a."Code", s."Code", 1
 FROM   "MasterActivities" a
 JOIN   "NavigationSubmenus" s
        ON  s."IsDeleted" = false
-       AND (   s."Route" ILIKE '/sales-operations/%/sales-returns-mb'
-            OR s."Route" ILIKE '/sales-operations/%/sales-returns-sp'
-            OR s."Route" ILIKE '/sales-operations/%/sales-returns-ac')
+       AND (   s."Route" ILIKE '%/sales-returns-mb'
+            OR s."Route" ILIKE '%/sales-returns-sp'
+            OR s."Route" ILIKE '%/sales-returns-ac')
 WHERE  a."IsDeleted" = false
 AND    a."ActivityScope" = 'Page'
 AND    a."Name" IN ('Approve', 'Return', 'Post', 'Cancel')
@@ -51,9 +54,9 @@ BEGIN
     SELECT count(*) INTO v_pages
     FROM   "NavigationSubmenus" s
     WHERE  s."IsDeleted" = false
-    AND    (   s."Route" ILIKE '/sales-operations/%/sales-returns-mb'
-            OR s."Route" ILIKE '/sales-operations/%/sales-returns-sp'
-            OR s."Route" ILIKE '/sales-operations/%/sales-returns-ac');
+    AND    (   s."Route" ILIKE '%/sales-returns-mb'
+            OR s."Route" ILIKE '%/sales-returns-sp'
+            OR s."Route" ILIKE '%/sales-returns-ac');
 
     IF v_pages < 3 THEN
         RAISE NOTICE 'Only % of the 3 Sales Returns pages were found by route.', v_pages;
@@ -83,5 +86,5 @@ SELECT s."Code" AS "Submenu", s."Name" AS "Page", s."Route",
                  JOIN   "MasterActivities" a ON a."Code" = p."MasterActivityCode" AND a."IsDeleted" = false
                  WHERE  p."NavigationSubmenuCode" = s."Code"), '') AS "Page Actions"
 FROM   "NavigationSubmenus" s
-WHERE  s."Route" ILIKE '/sales-operations/%/sales-returns-%'
+WHERE  s."Route" ILIKE '%/sales-returns-%'
 AND    s."IsDeleted" = false;

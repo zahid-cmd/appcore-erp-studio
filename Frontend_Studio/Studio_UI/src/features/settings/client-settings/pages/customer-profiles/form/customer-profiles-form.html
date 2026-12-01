@@ -787,6 +787,17 @@
                         [disabled]="isViewMode || isSaving">
                     </app-toggle-switch>
 
+                    <!-- (owner 2026-12-01) ON : while the customer owes
+                         anything, no sale at all (cash too), any branch -->
+                    <app-toggle-switch
+                        label="Stop Sale Until Due Cleared"
+                        onText="Stopped While Due"
+                        offText="Cash Sale Allowed"
+                        [(value)]="entity.StopSaleOnDue"
+                        (valueChange)="onValueChange()"
+                        [disabled]="isViewMode || isSaving">
+                    </app-toggle-switch>
+
                     @if (showWalkIn)
                     {
                         <div

@@ -120,6 +120,15 @@ from '../../../../../shared/components/utilities/progress-dialog/progress-dialog
 
 import
 {
+    DateRange,
+    DateRangeComponent,
+    currentMonthRange,
+    inDateRange
+}
+from '../../../../../shared/components/controls/date-range/date-range';
+
+import
+{
     ProgressDialogService
 }
 from '../../../../../shared/components/utilities/progress-dialog/progress-dialog.service';
@@ -160,6 +169,8 @@ import
     ControlTab
 }
 from '../../../../../shared/components/controls/control-tabs/control-tabs';
+
+import { SearchDropdownComponent } from '../../../../../shared/components/controls/search-dropdown/search-dropdown';
 
 
 
@@ -211,7 +222,9 @@ const taka =
         ConfirmDialogComponent,
         ProgressDialogComponent,
         ToastComponent,
-        ControlTabsComponent
+        ControlTabsComponent,
+        SearchDropdownComponent,
+        DateRangeComponent
     ],
 
     templateUrl:'./used-bike-purchases-list.html',
@@ -258,6 +271,12 @@ export class UsedBikePurchasesList
 
     searchText = '';
 
+    // Date range (owner 2026-12-01) : the list opens on the current
+    // month; a search looks in all dates; open work always shows
+    dateFrom: Date | null = currentMonthRange().from;
+
+    dateTo: Date | null = currentMonthRange().to;
+
     statusFilter = 'all';
 
     currentPage = 1;
@@ -271,6 +290,11 @@ export class UsedBikePurchasesList
         { id:'posted', label:'Posted' },
         { id:'cancelled', label:'Cancelled' }
     ];
+
+    // One tab (the page); the statuses sit in a dropdown on the right
+    readonly pageTabs: ControlTab[] = [{ id:'list', label:'Used Bike Purchases' }];
+
+    readonly statusFilterItems = this.tabs.map(x => ({ label:x.id === 'all' ? 'All Statuses' : x.label, value:x.id }));
 
     readonly canvasConfig: PageCanvasConfig =
     {
@@ -436,9 +460,13 @@ export class UsedBikePurchasesList
             cancelled:x => x.Status === 'Cancelled'
         };
 
+        const range = { from:this.dateFrom, to:this.dateTo };
+
         this.filteredRows =
             this.rows
                 .filter(tab[this.statusFilter] ?? tab['all'])
+                // (a draft is open work : it shows whatever its date)
+                .filter(x => !!text || x.Status === 'Draft' || inDateRange(x.PurchaseDate, range))
                 .filter
                 (
                     x =>
@@ -476,6 +504,14 @@ export class UsedBikePurchasesList
     onSearch(text: string): void
     {
         this.searchText = text ?? '';
+        this.currentPage = 1;
+        this.applyFilters();
+    }
+
+    onRangeChange(range: DateRange): void
+    {
+        this.dateFrom = range.from;
+        this.dateTo = range.to;
         this.currentPage = 1;
         this.applyFilters();
     }

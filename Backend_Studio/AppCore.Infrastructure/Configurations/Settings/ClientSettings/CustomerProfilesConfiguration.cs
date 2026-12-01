@@ -155,6 +155,10 @@ public class CustomerProfilesConfiguration
                .IsRequired()
                .HasPrecision(18, 2);
 
+        builder.Property(x => x.StopSaleOnDue)
+               .IsRequired()
+               .HasDefaultValue(false);
+
         builder.Property(x => x.IsActive)
                .IsRequired();
 

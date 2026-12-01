@@ -774,6 +774,10 @@ implements OnInit, OnDestroy
             PaymentAccount:
                 paymentAccount,
 
+            // Central Cash (Daily Cash Remittance)
+            IsCentralCash:
+                this.bool(item, 'IsCentralCash', false),
+
             CollectionAccountText:
                 this.toYesNo(collectionAccount),
 

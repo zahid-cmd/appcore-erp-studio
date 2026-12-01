@@ -264,6 +264,39 @@ public class JournalVoucherRepository : IJournalVoucherRepository
         }
 
         //-------------------------------------------------------
+        // Voucher date range (Draft and Approved vouchers are
+        // still open : they show whatever their date)
+        //-------------------------------------------------------
+
+        if
+        (
+            DateOnly.TryParseExact(
+                (request.From ?? string.Empty).Trim(),
+                "yyyy-MM-dd",
+                System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None,
+                out DateOnly fromDay)
+        )
+        {
+            query =
+                query.Where(x => x.Status == "Draft" || x.Status == "Approved" || x.VoucherDate >= fromDay);
+        }
+
+        if
+        (
+            DateOnly.TryParseExact(
+                (request.To ?? string.Empty).Trim(),
+                "yyyy-MM-dd",
+                System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None,
+                out DateOnly toDay)
+        )
+        {
+            query =
+                query.Where(x => x.Status == "Draft" || x.Status == "Approved" || x.VoucherDate <= toDay);
+        }
+
+        //-------------------------------------------------------
         // Search (case-insensitive "contains"; a typed date finds
         // that voucher date)
         //-------------------------------------------------------

@@ -427,6 +427,13 @@ export const PRINT_SOURCES:
             import('../../features/inventory-management/pricing-labels/print/price-list.print')
                 .then(module => module.PRICE_LIST_PRINT),
 
+    // Settings : Product List (the product catalogue of a type,
+    // no stock / cost; the id is the page's token)
+    'product-list':
+        () =>
+            import('../../features/inventory-management/pricing-labels/print/product-list.print')
+                .then(module => module.PRODUCT_LIST_PRINT),
+
     // Inventory Management : Barcode Management (labels / motor
     // bike hang-tags on A4 sheets or rolls; the id is the page's
     // token)

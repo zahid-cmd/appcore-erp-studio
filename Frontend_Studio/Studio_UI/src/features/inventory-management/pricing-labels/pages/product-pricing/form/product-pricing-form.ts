@@ -133,7 +133,9 @@ import
 {
     CreateProductPricing,
     PRODUCT_PRICING_PRINT_KEY,
-    PRODUCT_PRICING_ROUTE,
+    productPricingPageName,
+    productPricingRoute,
+    productPricingTypeOfUrl,
     PRODUCT_PRICING_TYPES,
     PRODUCT_PRICING_PAGE_TYPES,
     ProductPricing,
@@ -192,6 +194,9 @@ interface Fact
 // batches and the ticked ones taking the new MRP
 interface FormLine
 {
+    // The cost of its latest batch : a product with no stock is
+    // priced from it (owner 2026-12-01)
+    LastCost?:number;
     ProductId:number;
     ProductCode:string;
     ProductName:string;
@@ -619,10 +624,8 @@ export class ProductPricingForm
             return;
         }
 
-        const type =
-            String(this.route.snapshot.queryParamMap.get('type') ?? '').toUpperCase();
-
-        this.setType(PRODUCT_PRICING_PAGE_TYPES.some(x => x.type === type) ? type : 'SP');
+        // The page fixes the type : Spare Parts (SP) / Accessories (AC)
+        this.setType(productPricingTypeOfUrl(this.router.url));
 
         this.loadDefaults();
     }
@@ -730,7 +733,7 @@ export class ProductPricingForm
                         {
                             this.mode = 'view';
 
-                            this.router.navigate([PRODUCT_PRICING_ROUTE, 'view', doc.PublicId], { replaceUrl:true });
+                            this.router.navigate([productPricingRoute(this.type), 'view', doc.PublicId], { replaceUrl:true });
                         }
 
                         return this.service.getDefaults(doc.PageType);
@@ -990,9 +993,17 @@ export class ProductPricingForm
         const used =
             new Set(this.lines.map(x => x.ProductId));
 
+        this.buildCategoryItems();
+
+        // The boxes follow a picked product : the list keeps the
+        // filter that was set by hand
+        const by =
+            this.followedFilter ?? { categoryId:this.categoryId, subCategoryId:this.subCategoryId };
+
         this.productItems =
             (this.defaults?.Products ?? [])
                 .filter(x => !used.has(x.Id) || x.Id === this.editingId)
+                .filter(x => x.Id === this.editingId || ((!by.categoryId || x.CategoryId === by.categoryId) && (!by.subCategoryId || x.SubCategoryId === by.subCategoryId)))
                 .map
                 (
                     x =>
@@ -1001,6 +1012,174 @@ export class ProductPricingForm
                         value:x.Id
                     })
                 );
+    }
+
+
+    //===========================================================
+    // Add card : Category / Sub Category / product, each free to
+    // pick; the other two follow (owner 2026-12-01)
+    //===========================================================
+
+    categoryId = 0;
+
+    subCategoryId = 0;
+
+    categoryItems:
+        Option[] =
+        [];
+
+    subCategoryItems:
+        Option[] =
+        [];
+
+    // What was set by hand before a picked product filled the boxes
+    private followedFilter:
+        { categoryId:number; subCategoryId:number } | null =
+        null;
+
+    private buildCategoryItems():
+        void
+    {
+        this.categoryItems =
+            (this.defaults?.Categories ?? []).map(x => ({ label:x.Name, value:x.Id }));
+
+        this.subCategoryItems =
+            (this.defaults?.SubCategories ?? [])
+                .filter(x => !this.categoryId || x.CategoryId === this.categoryId)
+                .map(x => ({ label:x.Name, value:x.Id }));
+    }
+
+    onCategoryFilter
+    (
+        value:
+            any
+    ):
+        void
+    {
+        const id =
+            Number(value) || 0;
+
+        // chosen by hand : it stays
+        this.followedFilter = null;
+
+        this.categoryId = id;
+
+        const sub =
+            (this.defaults?.SubCategories ?? []).find(x => x.Id === this.subCategoryId);
+
+        if (id && sub && sub.CategoryId !== id)
+        {
+            this.subCategoryId = 0;
+        }
+
+        this.afterFilter();
+    }
+
+    onSubCategoryFilter
+    (
+        value:
+            any
+    ):
+        void
+    {
+        const id =
+            Number(value) || 0;
+
+        this.followedFilter = null;
+
+        this.subCategoryId = id;
+
+        // a sub category fixes its category
+        const sub =
+            (this.defaults?.SubCategories ?? []).find(x => x.Id === id);
+
+        if (sub && sub.CategoryId)
+        {
+            this.categoryId = sub.CategoryId;
+        }
+
+        this.afterFilter();
+    }
+
+    // The picked product must be of the chosen category / sub category
+    private afterFilter():
+        void
+    {
+        const picked =
+            this.pick;
+
+        if
+        (
+            picked
+            &&
+            !this.editingId
+            &&
+            (
+                (this.categoryId && picked.CategoryId !== this.categoryId)
+                ||
+                (this.subCategoryId && picked.SubCategoryId !== this.subCategoryId)
+            )
+        )
+        {
+            this.resetPick();
+        }
+
+        this.buildProductItems();
+
+        this.refreshView();
+    }
+
+    // A picked product : the boxes show its own
+    private followPick():
+        void
+    {
+        const picked =
+            this.pick;
+
+        if
+        (
+            !picked
+            ||
+            !picked.CategoryId
+            ||
+            (picked.CategoryId === this.categoryId && picked.SubCategoryId === this.subCategoryId)
+        )
+        {
+            return;
+        }
+
+        if (!this.followedFilter)
+        {
+            this.followedFilter =
+                { categoryId:this.categoryId, subCategoryId:this.subCategoryId };
+        }
+
+        this.categoryId = picked.CategoryId;
+
+        this.subCategoryId = picked.SubCategoryId;
+
+        this.buildCategoryItems();
+    }
+
+    // The picked product went : the boxes go back
+    private releaseFollow():
+        void
+    {
+        const before =
+            this.followedFilter;
+
+        if (!before)
+        {
+            return;
+        }
+
+        this.followedFilter = null;
+
+        this.categoryId = before.categoryId;
+
+        this.subCategoryId = before.subCategoryId;
+
+        this.buildCategoryItems();
     }
 
 
@@ -1135,7 +1314,45 @@ export class ProductPricingForm
     ):
         number | null
     {
+        // (owner 2026-12-01) Spare Parts / Accessories : on the cost
+        // of its stock, whether a batch takes the price or not
+        if (this.usesBasis)
+        {
+            const cost =
+                this.lineCost(line);
+
+            return line.NewMrp > 0 && cost > 0
+                ? pricingProfit(line.NewMrp, this.salesVatRate(line.VatType), cost, this.profitOnSale)
+                : null;
+        }
+
         return this.profitOf(line.NewMrp, line.Batches, line.Ticked, line.VatType);
+    }
+
+    // The highest unit cost of the row's stock (0 = no stock)
+    lineCost
+    (
+        line:
+            FormLine
+    ):
+        number
+    {
+        return line.Batches.length
+            ? Math.max(...line.Batches.map(x => x.UnitCost))
+            : (line.LastCost ?? 0);
+    }
+
+    lineBelowCost
+    (
+        line:
+            FormLine
+    ):
+        boolean
+    {
+        const cost =
+            this.lineCost(line);
+
+        return this.usesBasis && line.NewMrp > 0 && cost > 0 && line.NewMrp < Math.round(cost * 100) / 100;
     }
 
     viewProfit
@@ -1179,12 +1396,113 @@ export class ProductPricingForm
         return Number.isFinite(value) ? value : 0;
     }
 
+    // (owner 2026-12-01) The profit of the new MRP on the cost of
+    // the stock - always, not only when a batch takes the price
     get pickProfit():
         number | null
     {
-        return this.pick
-            ? this.profitOf(this.pickMrpValue, this.pickBatches, this.pickChanging.map(x => x.StockBatchId), this.pick.VatType)
+        return this.pick && this.pickMrpValue > 0 && this.pickCost > 0
+            ? pricingProfit(this.pickMrpValue, this.salesVatRate(this.pick.VatType), this.pickCost, this.profitOnSale)
             : null;
+    }
+
+    // The highest unit cost of the product's stock (0 = no stock)
+    get pickCost():
+        number
+    {
+        return this.pickBatches.length
+            ? Math.max(...this.pickBatches.map(x => x.UnitCost))
+            : this.pickLastCost;
+    }
+
+    // No stock : the cost of its latest batch
+    pickLastCost = 0;
+
+    get pickBelowCost():
+        boolean
+    {
+        const mrp =
+            this.pickMrpValue;
+
+        return mrp > 0 && this.pickCost > 0 && mrp < Math.round(this.pickCost * 100) / 100;
+    }
+
+    // One plain line : what the new MRP does to the stock
+    get pickEffect():
+        { text:string; tone:'' | 'ok' | 'bad' }
+    {
+        const product =
+            this.pick;
+
+        if (!product)
+        {
+            return { text:'Pick a product : what the new MRP does to its stock shows here.', tone:'' };
+        }
+
+        if (this.batchesLoading)
+        {
+            return { text:'Loading the stock ...', tone:'' };
+        }
+
+        const all =
+            this.quantityOf(this.pickBatches);
+
+        const mrp =
+            this.pickMrpValue;
+
+        const stock =
+            `${this.qty(all)} ${product.Unit}`;
+
+        if (!(mrp > 0))
+        {
+            return {
+                text:this.pickBatches.length
+                    ? `${stock} in stock. Type the new MRP.`
+                    : this.pickLastCost > 0
+                        ? `No stock (last cost ${formatPricingCost(this.pickLastCost)}). Type the new MRP : new purchases take it.`
+                        : 'No stock. Type the new MRP : new purchases take it.',
+                tone:''
+            };
+        }
+
+        if (this.pickBelowCost)
+        {
+            return { text:`Below the cost ${formatPricingCost(this.pickCost)} : not allowed.`, tone:'bad' };
+        }
+
+        const price =
+            formatPricingMoney(mrp);
+
+        const vat =
+            this.salesVatRate(product.VatType);
+
+        const net =
+            vat > 0 ? ` Net sale ${formatPricingMoney(this.pickNetSale)} after VAT.` : '';
+
+        const taking =
+            this.pickChanging;
+
+        if (!this.pickBatches.length)
+        {
+            return { text:`No stock : new purchases take ${price}.${net}`, tone:'ok' };
+        }
+
+        if (taking.length === 0)
+        {
+            return Math.round(mrp * 100) === Math.round(this.pickLastMrp * 100)
+                ? { text:'This is its MRP already : nothing changes.', tone:'bad' }
+                : { text:`Stock keeps its MRP. New purchases take ${price}.${net}`, tone:'ok' };
+        }
+
+        const part =
+            this.quantityOf(taking);
+
+        return {
+            text:taking.length === this.pickBatches.length
+                ? `${stock} in stock will sell at ${price}.${net}`
+                : `${this.qty(part)} of ${stock} in stock will sell at ${price}; the rest keeps its MRP.${net}`,
+            tone:'ok'
+        };
     }
 
     get pickNetSale():
@@ -1232,6 +1550,15 @@ export class ProductPricingForm
 
         this.pickId = id;
 
+        if (id)
+        {
+            this.followPick();
+        }
+        else
+        {
+            this.releaseFollow();
+        }
+
         this.pickBatches = [];
 
         this.pickTicked = [];
@@ -1241,6 +1568,8 @@ export class ProductPricingForm
         this.pickNote = '';
 
         this.pickLastMrp = 0;
+
+        this.pickLastCost = 0;
 
         if
         (
@@ -1302,7 +1631,12 @@ export class ProductPricingForm
 
                             this.pickLastMrp = list.LastMrp;
 
-                            this.pickMrp = list.SuggestedMrp > 0 ? String(list.SuggestedMrp) : '';
+                            this.pickLastCost = list.LastCost;
+
+                            // (owner 2026-12-01) the new MRP starts
+                            // empty : the last MRP is beside it, a
+                            // filled box only made "nothing changes"
+                            this.pickMrp = '';
 
                             this.refreshView();
                         },
@@ -1333,17 +1667,21 @@ export class ProductPricingForm
 
         this.pickTicked = [...line.Ticked];
 
-        this.pickMrp = String(line.NewMrp);
+        this.pickMrp = line.NewMrp > 0 ? String(line.NewMrp) : '';
 
         this.pickNotes = line.Notes;
 
         this.pickLastMrp = Math.max(0, ...line.Batches.map(x => x.Mrp));
+
+        this.pickLastCost = line.LastCost ?? 0;
 
         this.pickSuggested = 0;
 
         this.pickNote = '';
 
         this.editingId = line.ProductId;
+
+        this.followPick();
 
         this.buildProductItems();
 
@@ -1489,13 +1827,198 @@ export class ProductPricingForm
             return 'The MRP can have at most 2 decimals.';
         }
 
+        // (owner 2026-12-01) never below the cost of the stock
+        if
+        (
+            this.pickBelowCost
+        )
+        {
+            return `The MRP ${formatPricingMoney(mrp)} is below the cost ${formatPricingCost(this.pickCost)}. MRP must be equal to or more than the cost.`;
+        }
 
         return '';
+    }
+
+    //-----------------------------------------------------------
+    // Add All (owner 2026-12-01; as Motor Bikes' All models)
+    //   No product picked, a Category / Sub Category chosen : Add
+    //   brings every product of it to the summary with an empty
+    //   New MRP, typed there. Rows left empty are not saved.
+    //-----------------------------------------------------------
+
+    // Add All leaves these out when switched on (owner 2026-12-01) :
+    // products with no stock, products that never had an MRP
+    excludeZeroStock = false;
+
+    excludeNeverPriced = false;
+
+    get addAllProducts():
+        ProductPricingProduct[]
+    {
+        if (!this.usesBasis || this.pickId || this.editingId || !(this.categoryId || this.subCategoryId))
+        {
+            return [];
+        }
+
+        const used =
+            new Set(this.lines.map(x => x.ProductId));
+
+        return (this.defaults?.Products ?? [])
+            .filter(x => !used.has(x.Id))
+            .filter(x => (!this.categoryId || x.CategoryId === this.categoryId) && (!this.subCategoryId || x.SubCategoryId === this.subCategoryId))
+            .filter(x => !this.excludeZeroStock || x.InStock > 0)
+            .filter(x => !this.excludeNeverPriced || x.LastMrp > 0);
+    }
+
+    private addAll():
+        void
+    {
+        const products =
+            this.addAllProducts;
+
+        this.lineError = '';
+
+        this.progress
+            .run(
+                'Loading the Products',
+                `Please wait while ${products.length} ${products.length === 1 ? 'product' : 'products'} and the stock are being loaded...`,
+                'Products loaded.',
+                this.service.getStocks(this.type, products.map(x => x.Id)))
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe
+            ({
+                next:
+                    (lists: ProductPricingBatchList[]) =>
+                    {
+                        const added:
+                            FormLine[] =
+                            products.map
+                            (
+                                product =>
+                                {
+                                    const list =
+                                        lists.find(x => x.ProductId === product.Id);
+
+                                    return {
+                                        ProductId:product.Id,
+                                        ProductCode:product.Code,
+                                        ProductName:product.Name,
+                                        Unit:product.Unit,
+                                        VatType:product.VatType,
+                                        // empty : typed on the row
+                                        NewMrp:0,
+                                        Notes:'',
+                                        Batches:list?.Batches ?? [],
+                                        Ticked:[],
+                                        LastMrp:list?.LastMrp ?? product.LastMrp,
+                                        LastCost:list?.LastCost ?? 0
+                                    };
+                                }
+                            );
+
+                        this.lines = [...this.lines, ...added];
+
+                        this.buildProductItems();
+
+                        this.refreshAll();
+                    },
+                error:
+                    err =>
+                    {
+                        this.toast.error('Not Added', errorText(err, 'The products could not be loaded.'));
+
+                        this.refreshView();
+                    }
+            });
+    }
+
+    //-----------------------------------------------------------
+    // Repricing : one profit % for all the rows (owner 2026-12-01;
+    // as the Pricing Basis of New Pricing). The % is the one the
+    // Profit column shows : on the net sale when the page counts
+    // profit on sale, else on the cost. Each row's New MRP is
+    // worked out from the cost of its stock, up to the whole taka.
+    // A row with no stock has no cost : it is left as it is.
+    //-----------------------------------------------------------
+
+    summaryPercent = '';
+
+    applySummaryPercent():
+        void
+    {
+        const percent =
+            toNumber(this.summaryPercent);
+
+        if (!Number.isFinite(percent) || this.summaryPercent.trim() === '' || percent < 0 || (this.profitOnSale && percent >= 100))
+        {
+            this.toast.error('Not Applied', this.profitOnSale ? 'Enter the profit % (0 to below 100).' : 'Enter the profit % (0 or more).');
+
+            return;
+        }
+
+        if (!this.lines.length)
+        {
+            this.toast.error('Not Applied', 'Add the products first.');
+
+            return;
+        }
+
+        let skipped = 0;
+
+        this.lines.forEach
+        (
+            line =>
+            {
+                const cost =
+                    this.lineCost(line);
+
+                if (!(cost > 0))
+                {
+                    skipped++;
+
+                    return;
+                }
+
+                this.onLineMrp(
+                    line,
+                    priceFromBasis(cost, this.profitOnSale ? 'Margin' : 'Cost', percent, this.salesVatRate(line.VatType)));
+            }
+        );
+
+        if (skipped > 0)
+        {
+            this.toast.warning(
+                'Never Purchased',
+                `${skipped} ${skipped === 1 ? 'product was' : 'products were'} never purchased, so there is no cost for the % : type the New MRP on the row.`);
+        }
+
+        this.refreshAll();
     }
 
     onAddLine():
         void
     {
+        if (this.usesBasis && !this.pickId && !this.editingId)
+        {
+            if (this.addAllProducts.length > 0)
+            {
+                this.addAll();
+
+                return;
+            }
+
+            this.lineError =
+                this.categoryId || this.subCategoryId
+                    ? 'Every product of it is on the summary already.'
+                    : `Select the ${this.info.item.toLowerCase()}, or a category to add all of it.`;
+
+            this.toast.error('Not Added', this.lineError);
+
+            this.refreshView();
+
+            return;
+        }
+
         const problem =
             this.pickProblem();
 
@@ -1548,7 +2071,8 @@ export class ProductPricingForm
                 Notes:this.pickNotes.trim(),
                 Batches:[...this.pickBatches],
                 Ticked:[...this.pickTicked],
-                LastMrp:this.lastMrpOf(product.Id)
+                LastMrp:this.lastMrpOf(product.Id),
+                LastCost:this.pickLastCost
             };
 
         const index =
@@ -1630,6 +2154,8 @@ export class ProductPricingForm
 
         this.pickId = 0;
 
+        this.releaseFollow();
+
         this.pickMrp = '';
 
         this.pickNotes = '';
@@ -1643,6 +2169,8 @@ export class ProductPricingForm
         this.pickNote = '';
 
         this.pickLastMrp = 0;
+
+        this.pickLastCost = 0;
 
         this.batchesLoading = false;
 
@@ -2050,8 +2578,14 @@ export class ProductPricingForm
             .subscribe
             ({
                 next:
-                    list =>
+                    all =>
                     {
+                        // New Pricing : only the invoices that still have
+                        // an unpriced line (a fully priced one is changed
+                        // on Price & Stock Adjustment, not here)
+                        const list =
+                            all.filter(x => x.UnpricedLines > 0);
+
                         this.invoices = list;
 
                         this.invoiceItems =
@@ -2059,7 +2593,7 @@ export class ProductPricingForm
                             (
                                 x =>
                                 ({
-                                    label:`${x.PurchaseNo} · ${formatPricingDate(x.PurchaseDate)} · ${x.SupplierName} · ${x.InvoicePriceBasis} invoice${x.UnpricedLines ? ` · ${x.UnpricedLines} unpriced` : ' · priced'}${x.PendingLines ? ` · ${x.PendingLines} not received` : ''}`,
+                                    label:`${x.PurchaseNo} · ${formatPricingDate(x.PurchaseDate)} · ${x.SupplierName} · ${x.InvoicePriceBasis} invoice · ${x.UnpricedLines} unpriced${x.PendingLines ? ` · ${x.PendingLines} not received` : ''}`,
                                     value:x.PurchaseId
                                 })
                             );
@@ -2160,6 +2694,8 @@ export class ProductPricingForm
     {
         this.invoice = data;
 
+        this.lastMrpApplied = false;
+
         this.purchaseId = data.Invoice.PurchaseId;
 
         if
@@ -2175,8 +2711,19 @@ export class ProductPricingForm
         const percent =
             toNumber(this.basisPercent);
 
+        // (owner 2026-12-01) New Pricing prices what is still due :
+        // a line whose batch already has an MRP is not shown again
+        // (a set price is changed on Price & Stock Adjustment). The
+        // lines of the saved document itself stay.
         this.rows =
-            data.Lines.map
+            data.Lines
+            .filter
+            (
+                line =>
+                    !(line.Mrp > 0)
+                    || !!saved?.some(x => x.StockBatchId === line.StockBatchId && !x.IsRaised)
+            )
+            .map
             (
                 line =>
                 {
@@ -2193,7 +2740,9 @@ export class ProductPricingForm
 
                     // Saved : its MRP. Motor Bikes : the Last MRP
                     // (else the invoice's MRP). Others : the
-                    // invoice's MRP, else the suggestion
+                    // invoice's MRP, else the suggestion - but not
+                    // at 0% (owner 2026-12-01) : the cost is not a
+                    // price, the line starts empty and must get one
                     const mrp =
                         kept
                             ? kept.NewMrp
@@ -2201,7 +2750,9 @@ export class ProductPricingForm
                                 ? (line.LastMrp > 0 ? line.LastMrp : line.Mrp)
                                 : line.Mrp > 0
                                     ? line.Mrp
-                                    : suggested;
+                                    : linePercent > 0
+                                        ? suggested
+                                        : 0;
 
                     return {
                         ...line,
@@ -2349,6 +2900,46 @@ export class ProductPricingForm
         this.rows.forEach(row => this.recompute(row, false));
     }
 
+    // Change / Done of the Pricing Basis line. (owner 2026-12-01)
+    // Done with a % that was changed : it goes to every line, the
+    // same as the wand - a typed % must not stay only in the box.
+    // The same when only the basis (on cost / on sale) was changed :
+    // the New MRPs follow it, not only the suggested ones.
+    private basisPercentAtOpen = '';
+
+    private basisAtOpen = '';
+
+    toggleBasis():
+        void
+    {
+        if (!this.basisOpen)
+        {
+            this.basisPercentAtOpen = this.basisPercent;
+
+            this.basisAtOpen = this.basis;
+
+            this.basisOpen = true;
+
+            return;
+        }
+
+        this.basisOpen = false;
+
+        if
+        (
+            this.rows.length
+            && this.basisPercent.trim() !== ''
+            &&
+            (
+                this.basisPercent !== this.basisPercentAtOpen
+                || this.basis !== this.basisAtOpen
+            )
+        )
+        {
+            this.applyToAll();
+        }
+    }
+
     // The % of the box on every line, and their MRPs again
     applyToAll():
         void
@@ -2442,6 +3033,67 @@ export class ProductPricingForm
         row.NewMrp = String(value ?? '');
 
         this.syncProduct(row);
+    }
+
+    //-----------------------------------------------------------
+    // Apply Last MRP (owner 2026-12-01)
+    //   Every ticked line takes its Last MRP as the New MRP. A line
+    //   with no last MRP is emptied. A ticked line with no MRP is
+    //   marked red, and the document is not saved until its MRP is
+    //   typed (or the line unticked) - the block is on the missing
+    //   MRP, not on the missing last MRP.
+    //-----------------------------------------------------------
+
+    lastMrpApplied = false;
+
+    applyLastMrp():
+        void
+    {
+        const rows =
+            this.includedRows;
+
+        if (!rows.length || !this.gridEditable)
+        {
+            return;
+        }
+
+        rows.forEach
+        (
+            row =>
+            {
+                row.NewMrp = row.LastMrp > 0 ? String(row.LastMrp) : '';
+
+                this.syncProduct(row);
+            }
+        );
+
+        this.lastMrpApplied = true;
+
+        const missing =
+            rows.filter(x => !(x.LastMrp > 0)).length;
+
+        if (missing > 0)
+        {
+            this.toast.error(
+                'No Last MRP',
+                `${missing} ${missing === 1 ? 'line has' : 'lines have'} no last MRP, so no MRP now (marked red) : type the New MRP, or untick the line. It cannot be saved without an MRP.`);
+        }
+
+        this.refreshView();
+    }
+
+    // Red : a ticked line with no MRP (shown once Last MRP was
+    // applied or a save was tried; a new grid is not all red)
+    rowNoLastMrp
+    (
+        row:
+            InvRow
+    ):
+        boolean
+    {
+        return this.lastMrpApplied
+            && row.Include
+            && !(this.rowMrp(row) > 0);
     }
 
     // A product twice on the invoice : one MRP for both lines
@@ -2605,7 +3257,18 @@ export class ProductPricingForm
 
             if
             (
-                !(mrp > 0) || Math.round(mrp * 100) !== mrp * 100
+                !(mrp > 0)
+            )
+            {
+                // the lines with no MRP turn red
+                this.lastMrpApplied = true;
+
+                return `${row.ProductName} : it has no MRP. Type its New MRP, or untick the line.`;
+            }
+
+            if
+            (
+                Math.round(mrp * 100) !== mrp * 100
             )
             {
                 return `${row.ProductName} : enter the new MRP (above 0, at most 2 decimals).`;
@@ -3969,7 +4632,7 @@ export class ProductPricingForm
                                                 product
                                             )
                                             {
-                                                this.importCache.set(product.Id, { ProductId:product.Id, SuggestedMrp:0, SuggestionNote:'', LastMrp:0, Batches:[] });
+                                                this.importCache.set(product.Id, { ProductId:product.Id, SuggestedMrp:0, SuggestionNote:'', LastMrp:0, LastCost:0, Batches:[] });
                                             }
                                         }
                                     );
@@ -4581,6 +5244,15 @@ export class ProductPricingForm
             return 'Nothing changes : every product is at its MRP already. Enter a new MRP for at least one.';
         }
 
+        // (owner 2026-12-01) a row typed below the cost of its stock
+        const below =
+            this.changedLines.find(x => this.lineBelowCost(x));
+
+        if (below)
+        {
+            return `${below.ProductName} : the MRP ${formatPricingMoney(below.NewMrp)} is below the cost ${formatPricingCost(this.lineCost(below))}. MRP must be equal to or more than the cost.`;
+        }
+
         return '';
     }
 
@@ -4810,7 +5482,7 @@ export class ProductPricingForm
                             this.mode === 'add' && this.doc?.ProductPricingId
                         )
                         {
-                            this.router.navigate([PRODUCT_PRICING_ROUTE, 'edit', this.doc.PublicId], { replaceUrl:true });
+                            this.router.navigate([productPricingRoute(this.type), 'edit', this.doc.PublicId], { replaceUrl:true });
 
                             return;
                         }
@@ -4879,6 +5551,12 @@ export class ProductPricingForm
         this.lines = [];
 
         this.brandId = 0;
+
+        this.followedFilter = null;
+
+        this.categoryId = 0;
+
+        this.subCategoryId = 0;
 
         this.importRows = [];
 
@@ -5067,7 +5745,7 @@ export class ProductPricingForm
     back():
         void
     {
-        this.router.navigate([PRODUCT_PRICING_ROUTE, 'list']);
+        this.router.navigate([productPricingRoute(this.type), 'list']);
     }
 
 
@@ -5084,13 +5762,13 @@ export class ProductPricingForm
         )
         {
             case 'add':
-                return 'Add Product Pricing';
+                return 'Add ' + productPricingPageName(this.type);
 
             case 'edit':
-                return 'Update Product Pricing';
+                return 'Update ' + productPricingPageName(this.type);
 
             default:
-                return 'View Product Pricing';
+                return 'View ' + productPricingPageName(this.type);
         }
     }
 

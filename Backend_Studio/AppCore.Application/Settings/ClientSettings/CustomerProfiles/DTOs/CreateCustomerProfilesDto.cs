@@ -207,6 +207,17 @@ public class CreateCustomerProfilesDto
     }
 
 
+    // Stop Sale Until Due Cleared (owner 2026-12-01) : while the
+    // customer owes anything, no sale at all (cash too), at any
+    // branch. OFF : only new credit is refused while he owes.
+    // null (an older page, a sales page) : kept as it is
+    public bool? StopSaleOnDue
+    {
+        get;
+        set;
+    }
+
+
     // Walk-in tag : kept only for an Outside customer (the sales
     // pages' Add Customer sets it)
     public bool IsWalkIn

@@ -135,6 +135,13 @@ public interface ISalesInvoiceRepository
         CancelSalesInvoiceDto dto,
         long userId);
 
+    // Due Collection (list row) : the due of a posted credit
+    // invoice received at its own branch; a posted Receipt Voucher
+    Task<SalesInvoiceDueCollectedDto> CollectDueAsync(
+        long id,
+        CollectSalesInvoiceDueDto dto,
+        long userId);
+
     // MB : reverse the registration of a posted invoice (Journal
     // Voucher; its Registration Profiles cancelled). Reason in dto.
     Task ReverseRegistrationAsync(

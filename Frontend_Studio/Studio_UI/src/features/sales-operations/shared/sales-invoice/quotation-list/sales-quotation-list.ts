@@ -171,6 +171,7 @@ import
     ControlTab
 }
 from '../../../../../shared/components/controls/control-tabs/control-tabs';
+import { SearchDropdownComponent } from '../../../../../shared/components/controls/search-dropdown/search-dropdown';
 
 import
 {
@@ -199,6 +200,15 @@ const MONTHS =
     ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 
+import
+{
+    DateRange,
+    DateRangeComponent,
+    currentMonthRange,
+    inDateRange
+}
+from '../../../../../shared/components/controls/date-range/date-range';
+
 @Component(
 {
     selector:'sales-quotation-list',
@@ -212,6 +222,7 @@ const MONTHS =
         PageToolbarComponent,
         PageCanvasComponent,
         SearchBoxComponent,
+        DateRangeComponent,
         CommandCenterComponent,
         ListTableComponent,
         PaginationComponent,
@@ -222,7 +233,8 @@ const MONTHS =
         ProgressDialogComponent,
         ToastComponent,
         TextboxComponent,
-        ControlTabsComponent
+        ControlTabsComponent,
+        SearchDropdownComponent
     ],
 
     templateUrl:'./sales-quotation-list.html',
@@ -288,6 +300,13 @@ export class SalesQuotationList
         { id:'Converted', label:'Converted' },
         { id:'Cancelled', label:'Cancelled' }
     ];
+    // One tab on the left; the status as a dropdown on the right
+    // (owner 2026-12-01)
+    readonly pageTabs: ControlTab[] = [{ id:'list', label:'Quotations' }];
+
+    readonly statusFilterItems =
+        this.tabs.map(x => ({ label:x.id === 'all' ? 'All Statuses' : x.label, value:x.id }));
+
 
     readonly canvasConfig: PageCanvasConfig =
     {
@@ -464,12 +483,33 @@ export class SalesQuotationList
             .reduce((sum, x) => sum + x.QuotationTotal, 0);
     }
 
+    //===========================================================
+    // Date Range (owner 2026-12-01) : the list opens on the current
+    // month; a search looks in all dates; a document still open
+    // shows whatever its date
+    //===========================================================
+
+    dateFrom: Date | null = currentMonthRange().from;
+
+    dateTo: Date | null = currentMonthRange().to;
+
+    onRangeChange(range: DateRange): void
+    {
+        this.dateFrom = range.from;
+        this.dateTo = range.to;
+        this.currentPage = 1;
+        this.applyFilters();
+    }
+
     private applyFilters(): void
     {
         const text = this.searchText.trim().toLowerCase();
 
+        const range: DateRange = { from:this.dateFrom, to:this.dateTo };
+
         this.filteredRows =
             this.rows
+                .filter(x => !!text || x.StatusText === 'Open' || inDateRange(String(x.QuotationDate ?? ''), range))
                 .filter(x => this.statusFilter === 'all' || x.StatusText === this.statusFilter)
                 .filter
                 (

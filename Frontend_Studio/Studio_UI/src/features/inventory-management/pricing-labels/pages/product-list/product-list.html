@@ -1,0 +1,424 @@
+<div class="app-list-page pl-page">
+
+    <!-- =====================================================
+         PAGE HEADER
+    ====================================================== -->
+
+    <app-page-header
+        [title]="title"
+        [subtitle]="subtitle"
+        [icon]="icon">
+
+        <div pageHeaderCenter>
+
+            <app-search-box
+                [value]="searchText"
+                placeholder="Search code, part number, product name…"
+                (valueChange)="onSearch($event)">
+
+            </app-search-box>
+
+        </div>
+
+        <div pageHeaderRight>
+
+            <app-command-center
+                command1Text="Refresh"
+                command1Icon="fas fa-rotate-right"
+                command1Title="Back to the default filter : all of the product type, nothing loaded"
+                (command1Click)="refresh()"
+                command2Text="Print"
+                command2Icon="fas fa-print"
+                command2Title="Print or Excel of the list on the screen"
+                command2Activity="Print"
+                (command2Click)="print()">
+
+            </app-command-center>
+
+        </div>
+
+    </app-page-header>
+
+    <!-- =====================================================
+         BODY : filter (full height) | canvas
+    ====================================================== -->
+
+    <div class="pl-body">
+
+        <!-- ---------------- FILTER ---------------- -->
+
+        <aside class="pl-filter">
+
+            <div class="pl-filter-head">
+                <span>Product List Filter</span>
+                @if (scopeLoading)
+                {
+                    <b class="pl-dim"><i class="fas fa-spinner fa-spin"></i></b>
+                }
+                @else
+                {
+                    <b>{{ productCount }} {{ productCount === 1 ? 'product' : 'products' }}</b>
+                }
+            </div>
+
+            <div class="pl-filter-body appcore-scrollbar">
+
+                <div class="pl-field">
+                    <label>Product Type</label>
+                    <app-search-dropdown
+                        class="pl-dd"
+                        placeholder="Spare Parts & Lubricants"
+                        [items]="typeItems"
+                        labelField="label"
+                        valueField="value"
+                        [value]="$any(type)"
+                        (valueChange)="onTypeChange($event)">
+                    </app-search-dropdown>
+                </div>
+
+                @if (isSpareParts)
+                {
+                    <div class="pl-field">
+                        <label>Stock Type</label>
+                        <app-search-dropdown
+                            class="pl-dd"
+                            placeholder="Spare Parts & Lubricants"
+                            [items]="kindItems"
+                            labelField="label"
+                            valueField="value"
+                            [value]="$any(kind)"
+                            (valueChange)="onKindChange($event)">
+                        </app-search-dropdown>
+                    </div>
+                }
+
+                <div class="pl-sep"></div>
+
+                <div class="pl-field">
+                    <label>Brand</label>
+                    <app-search-dropdown
+                        class="pl-dd"
+                        placeholder="All Brands"
+                        [items]="brandItems"
+                        labelField="label"
+                        valueField="value"
+                        [value]="$any(brandId)"
+                        (valueChange)="onBrandChange($event)">
+                    </app-search-dropdown>
+                </div>
+
+                <div class="pl-field">
+                    <label>Category</label>
+                    <app-search-dropdown
+                        class="pl-dd"
+                        placeholder="All Categories"
+                        [items]="categoryItems"
+                        labelField="label"
+                        valueField="value"
+                        [value]="$any(categoryId)"
+                        (valueChange)="onCategoryChange($event)">
+                    </app-search-dropdown>
+                </div>
+
+                <div class="pl-field">
+                    <label>Sub Category</label>
+                    <app-search-dropdown
+                        class="pl-dd"
+                        placeholder="All Sub Categories"
+                        [items]="subCategoryItems"
+                        labelField="label"
+                        valueField="value"
+                        [value]="$any(subCategoryId)"
+                        (valueChange)="onSubCategoryChange($event)">
+                    </app-search-dropdown>
+                </div>
+
+                <div class="pl-sep"></div>
+
+                <div class="pl-field">
+                    <label><i class="fas fa-toggle-on pl-lbl-ico pl-lbl-stock"></i> Status</label>
+                    <app-control-segment
+                        class="pl-seg pl-seg-stock pl-seg-status"
+                        name="pl-status"
+                        [items]="statusItems"
+                        [value]="status"
+                        (valueChange)="onStatusChange($event)">
+                    </app-control-segment>
+                    <span class="pl-hint">Active / Inactive as set on the product's own page.</span>
+                </div>
+
+                @if (scopeError)
+                {
+                    <div class="pl-note pl-error">{{ scopeError }}</div>
+                }
+
+            </div>
+
+            <div class="pl-filter-foot">
+
+                <button
+                    type="button"
+                    class="pl-btn pl-btn-primary"
+                    [disabled]="loading"
+                    (click)="load()">
+                    Submit
+                </button>
+
+            </div>
+
+        </aside>
+
+        <!-- ---------------- CANVAS ---------------- -->
+
+        <section class="pl-canvas">
+
+            <!-- Switch bar : one line over the canvas -->
+            <div class="pl-switchbar">
+
+                <span class="pl-switchbar-title"><i class="fas fa-sliders"></i> View</span>
+
+                <label class="pl-switch">
+                    <input
+                        type="checkbox"
+                        [checked]="groupBySub"
+                        (change)="onSwitch('groupBySub', $event)">
+                    <span class="pl-switch-track"><i></i></span>
+                    <span>Group by sub category</span>
+                </label>
+
+                @if (!isMotorBikes)
+                {
+                    <label class="pl-switch">
+                        <input
+                            type="checkbox"
+                            [checked]="showPart"
+                            (change)="onSwitch('showPart', $event)">
+                        <span class="pl-switch-track"><i></i></span>
+                        <span>Show part number</span>
+                    </label>
+                }
+
+                <label class="pl-switch" title="Adds the current MRP (VAT inclusive : the sale price). No cost is ever shown here.">
+                    <input
+                        type="checkbox"
+                        [checked]="showMrp"
+                        (change)="onSwitch('showMrp', $event)">
+                    <span class="pl-switch-track"><i></i></span>
+                    <span>Show MRP</span>
+                </label>
+
+            </div>
+
+            @if (view === 'none')
+            {
+                <div class="pl-empty">
+                    <i [class]="icon + ' pl-empty-ico'"></i>
+                    <b>Choose the products and press Submit</b>
+                    <span>Every {{ info.item.toLowerCase() }} of the selection is listed, in stock or not. Then Print for paper or Excel.</span>
+                </div>
+            }
+            @else if (loading)
+            {
+                <div class="pl-empty">
+                    <app-orbit-loader
+                        title="Loading Product List"
+                        message="Please wait while the products are being loaded."
+                        size="medium"
+                        place="inline"
+                        [showMessage]="true"
+                        [overlay]="false">
+                    </app-orbit-loader>
+                </div>
+            }
+            @else if (loadError)
+            {
+                <div class="pl-empty pl-error"><i class="fas fa-triangle-exclamation"></i> {{ loadError }}</div>
+            }
+            @else if (list && applied)
+            {
+                <div class="pl-view">
+
+                    <!-- Head (fixed) : two lines | figures | date -->
+                    <div class="pl-card pl-head">
+
+                        <div class="pl-head-info">
+                            <div class="pl-head-title">
+                                <b [title]="scopePath">{{ scopePath }}</b>
+                                @if (filterText)
+                                {
+                                    <span class="pl-pill">{{ filterText }}</span>
+                                }
+                            </div>
+                            <div class="pl-head-sub">
+                                <span class="pl-pill">{{ rows.length }} {{ rows.length === 1 ? 'product' : 'products' }}</span>
+                                @if (showMrp)
+                                {
+                                    <span class="pl-clip">MRP is VAT inclusive : the sale price</span>
+                                }
+                            </div>
+                        </div>
+
+                        <div class="pl-figs">
+                            <div class="pl-fig-main">
+                                <span>Products</span>
+                                <b>{{ totals.Products }}</b>
+                            </div>
+                            <div>
+                                <span>Active</span>
+                                <b class="pl-in">{{ totals.Active }}</b>
+                            </div>
+                            <div>
+                                <span>Inactive</span>
+                                <b class="pl-warn">{{ totals.Inactive }}</b>
+                            </div>
+                        </div>
+
+                        <div class="pl-head-period">
+                            <b>As of {{ date(list.Today) }}</b>
+                            <span>{{ info.title }}</span>
+                        </div>
+
+                    </div>
+
+                    <!-- Product card (scrolls; its header stays) -->
+                    <div class="pl-card pl-tcard appcore-scrollbar">
+
+                        <table class="pl-table">
+
+                            <colgroup>
+                                <col class="c-sl">
+                                <col class="c-code">
+                                <col>
+                                <col class="c-brand">
+                                <col class="c-unit">
+                                <col class="c-status">
+                                @if (showMrp)
+                                {
+                                    <col class="c-mrp">
+                                }
+                            </colgroup>
+
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>Code</th>
+                                    <th>Product</th>
+                                    <th>Brand</th>
+                                    <th>Unit</th>
+                                    <th>Status</th>
+                                    @if (showMrp)
+                                    {
+                                        <th class="r b-l" title="Current MRP, VAT inclusive : the sale price">MRP</th>
+                                    }
+                                </tr>
+                            </thead>
+
+                            <tbody>
+
+                                @for (line of lines; track line.key)
+                                {
+                                    @if (line.kind === 'category')
+                                    {
+                                        <tr class="pl-grp pl-grp-cat">
+                                            <td [attr.colspan]="colCount">
+                                                <i class="fas fa-folder"></i>
+                                                {{ line.label }}
+                                                <em>{{ line.count }} {{ line.count === 1 ? 'product' : 'products' }}</em>
+                                            </td>
+                                        </tr>
+                                    }
+                                    @else if (line.kind === 'sub')
+                                    {
+                                        <tr class="pl-grp pl-grp-sub">
+                                            <td [attr.colspan]="colCount">
+                                                <i class="fas fa-angle-right"></i>
+                                                {{ line.label }}
+                                                <em>{{ line.count }}</em>
+                                            </td>
+                                        </tr>
+                                    }
+                                    @else if (line.row)
+                                    {
+                                        <tr
+                                            class="pl-row"
+                                            [class.is-off]="!line.row.IsActive">
+
+                                            <td class="pl-sl">{{ line.sl }}</td>
+
+                                            <td class="pl-nowrap"><span class="pl-doc">{{ line.row.Code }}</span></td>
+
+                                            <td class="pl-part">
+                                                <div class="pl-clip" [title]="line.row.Name">
+                                                    <span class="pl-main">{{ productName(line.row) }}</span>
+                                                </div>
+                                                @if (under(line.row))
+                                                {
+                                                    <div class="pl-sub pl-clip" [class.pl-mono]="!isMotorBikes" [title]="under(line.row)">{{ under(line.row) }}</div>
+                                                }
+                                            </td>
+
+                                            <td><div class="pl-clip" [title]="line.row.BrandName">{{ line.row.BrandName || '—' }}</div></td>
+
+                                            <td class="pl-dim">{{ line.row.Unit || 'Pcs' }}</td>
+
+                                            <td>
+                                                @if (line.row.IsActive)
+                                                {
+                                                    <span class="pl-tag pl-tag-on">Active</span>
+                                                }
+                                                @else
+                                                {
+                                                    <span class="pl-tag pl-tag-off">Inactive</span>
+                                                }
+                                            </td>
+
+                                            @if (showMrp)
+                                            {
+                                                <td class="r b-l pl-mrp">
+                                                    @if (line.row.CurrentMrp > 0)
+                                                    {
+                                                        {{ money(line.row.CurrentMrp) }}
+                                                    }
+                                                    @else
+                                                    {
+                                                        <span class="pl-dim" title="No MRP declared yet">—</span>
+                                                    }
+                                                </td>
+                                            }
+
+                                        </tr>
+                                    }
+                                }
+
+                                @if (rows.length === 0)
+                                {
+                                    <tr class="pl-none">
+                                        <td [attr.colspan]="colCount">{{ searchText ? 'No product matches the search.' : 'No product in this selection.' }}</td>
+                                    </tr>
+                                }
+
+                            </tbody>
+
+                            <tfoot>
+                                <tr class="pl-close">
+                                    <td [attr.colspan]="colCount" class="r">
+                                        Total · {{ totals.Products }} {{ totals.Products === 1 ? 'product' : 'products' }}
+                                        <em class="pl-foot-note">{{ totals.Active }} active · {{ totals.Inactive }} inactive</em>
+                                    </td>
+                                </tr>
+                            </tfoot>
+
+                        </table>
+
+                    </div>
+
+                </div>
+            }
+
+        </section>
+
+    </div>
+
+    <app-toast></app-toast>
+
+</div>

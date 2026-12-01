@@ -56,11 +56,22 @@ import
 }
 from '../../../../../../shared/components/controls/control-tabs/control-tabs';
 
+import { SearchDropdownComponent } from '../../../../../../shared/components/controls/search-dropdown/search-dropdown';
+
 import
 {
     SearchBoxComponent
 }
 from '../../../../../../shared/components/utilities/search-box/search-box';
+
+import
+{
+    DateRange,
+    DateRangeComponent,
+    currentMonthRange,
+    rangeForQuery
+}
+from '../../../../../../shared/components/controls/date-range/date-range';
 
 import
 {
@@ -182,7 +193,9 @@ type PriceCardRow =
         PageToolbarComponent,
         PageCanvasComponent,
         ControlTabsComponent,
+        SearchDropdownComponent,
         SearchBoxComponent,
+        DateRangeComponent,
         CommandCenterComponent,
         ListTableComponent,
         PaginationComponent,
@@ -257,6 +270,13 @@ export class ProductPricingMotorBikesList
 
     selectedTab:
         string = 'all';
+
+    // One tab (the page); the statuses sit in a dropdown on the right
+    readonly pageTabs: ControlTab[] = [{ id:'list', label:'Price Cards' }];
+
+    get statusFilterItems() { if (this.statusItemsFor !== this.tabs) { this.statusItemsFor = this.tabs; this.statusItemsCache = this.tabs.map(x => ({ label:x.id === 'all' ? 'All Statuses' : x.label, value:x.id })); } return this.statusItemsCache; }
+    private statusItemsCache: { label:string; value:string }[] = [];
+    private statusItemsFor?: ControlTab[];
 
     //===========================================================
     // Data
@@ -358,7 +378,8 @@ export class ProductPricingMotorBikesList
                 search:this.searchText,
                 sort:this.sortField,
                 dir:this.sortDirection,
-                tab:this.selectedTab
+                tab:this.selectedTab,
+                ...rangeForQuery(this.searchText, { from:this.dateFrom, to:this.dateTo })
             })
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe
@@ -469,6 +490,33 @@ export class ProductPricingMotorBikesList
                 },
                 300
             );
+    }
+
+    //===========================================================
+    // Date range : the current month by default; not sent while
+    // a search text is typed (search looks in all data)
+    //===========================================================
+
+    dateFrom:
+        Date | null =
+        currentMonthRange().from;
+
+    dateTo:
+        Date | null =
+        currentMonthRange().to;
+
+    onRangeChange
+    (
+        range:
+            DateRange
+    ):
+        void
+    {
+        this.dateFrom = range.from;
+
+        this.dateTo = range.to;
+
+        this.reload();
     }
 
     private reload():

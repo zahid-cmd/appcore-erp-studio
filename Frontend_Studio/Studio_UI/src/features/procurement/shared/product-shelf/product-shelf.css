@@ -1310,6 +1310,16 @@
     transform: none;
 }
 
+/* (its Add is disabled : it must look so) */
+.ps-card.ps-card-off .ps-add,
+.ps-card.ps-card-off .ps-add:hover
+{
+    opacity: 0.4;
+    cursor: not-allowed;
+    box-shadow: none;
+    transform: none;
+}
+
 .ps-card.ps-card-off .ps-card-img
 {
     opacity: 0.55;
@@ -1329,4 +1339,87 @@
     font-size: 12px;
     font-weight: 700;
     white-space: nowrap;
+}
+
+/* Stock : a big round badge at the bottom left of the picture
+   (owner 2026-12-02 : bigger, round) */
+.ps-stock-badge
+{
+    position: absolute;
+    left: 10px;
+    bottom: 10px;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 58px;
+    height: 58px;
+    border-radius: 50%;
+    background: #ffffff;
+    border: 3px solid #cbd5e1;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.14);
+    color: #334155;
+    line-height: 1;
+}
+
+.ps-stock-badge b
+{
+    font-size: 22px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+.ps-stock-badge small
+{
+    margin-top: 2px;
+    font-size: 8.5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    opacity: 0.8;
+}
+
+.ps-stock-badge.ps-tone-green
+{
+    border-color: #22c55e;
+    background: #f0fdf4;
+    color: #15803d;
+}
+
+.ps-stock-badge.ps-tone-amber
+{
+    border-color: #f59e0b;
+    background: #fffbeb;
+    color: #b45309;
+}
+
+.ps-stock-badge.ps-tone-red
+{
+    border-color: #ef4444;
+    background: #fef2f2;
+    color: #b91c1c;
+}
+
+/* Bigger name and price on the cards (owner 2026-12-02) */
+.ps-card .ps-card-name
+{
+    min-height: 2.5em;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.25;
+}
+
+.ps-card .ps-card-mrp small
+{
+    font-size: 10px;
+}
+
+.ps-card .ps-card-mrp b
+{
+    color: #0f172a;
+    font-size: 20px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.2px;
 }

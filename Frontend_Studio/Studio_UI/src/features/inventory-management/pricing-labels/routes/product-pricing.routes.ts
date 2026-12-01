@@ -40,7 +40,7 @@ Routes =
 
         data:
         {
-            breadcrumb:'Product Pricing'
+            breadcrumb:'Product Pricing - Spare Parts'
         },
 
         loadComponent:() =>
@@ -63,7 +63,7 @@ Routes =
 
         data:
         {
-            breadcrumb:'Add Product Pricing'
+            breadcrumb:'Add Product Pricing - Spare Parts'
         },
 
         loadComponent:() =>
@@ -86,7 +86,7 @@ Routes =
 
         data:
         {
-            breadcrumb:'Update Product Pricing'
+            breadcrumb:'Update Product Pricing - Spare Parts'
         },
 
         loadComponent:() =>
@@ -109,7 +109,7 @@ Routes =
 
         data:
         {
-            breadcrumb:'View Product Pricing'
+            breadcrumb:'View Product Pricing - Spare Parts'
         },
 
         loadComponent:() =>
