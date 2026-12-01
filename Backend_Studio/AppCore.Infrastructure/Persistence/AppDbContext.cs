@@ -2901,6 +2901,44 @@ public class AppDbContext
     set;
     } = null!;
 
+    // Warranty Configuration rework (owner 2026-12-01) : coverage
+    // models, benefits, conditions, record benefits
+
+    public DbSet<AppCore.Domain.Entities.WarrantyManagement.WarrantyControl.WarrantyCoverageModels>
+    WarrantyCoverageModelRows
+    {
+    get;
+    set;
+    } = null!;
+
+    public DbSet<AppCore.Domain.Entities.WarrantyManagement.WarrantyControl.WarrantyBenefits>
+    WarrantyBenefitRows
+    {
+    get;
+    set;
+    } = null!;
+
+    public DbSet<AppCore.Domain.Entities.WarrantyManagement.WarrantyControl.WarrantyConditions>
+    WarrantyConditionRows
+    {
+    get;
+    set;
+    } = null!;
+
+    public DbSet<AppCore.Domain.Entities.WarrantyManagement.WarrantyControl.WarrantyConditionParts>
+    WarrantyConditionPartRows
+    {
+    get;
+    set;
+    } = null!;
+
+    public DbSet<AppCore.Domain.Entities.WarrantyManagement.WarrantyControl.SalesWarrantyRecordBenefits>
+    SalesWarrantyRecordBenefitRows
+    {
+    get;
+    set;
+    } = null!;
+
     // PDI Templates : models, sections, items (MANUAL : the head
     // PdiTemplates is in the sync's AUTO block)
 
@@ -2940,6 +2978,16 @@ public class AppDbContext
 
     public DbSet<AppCore.Domain.Entities.SalesOperations.MotorBikeSales.BikeGiftIssues>
     BikeGiftIssueRows
+    {
+    get;
+    set;
+    } = null!;
+
+    // Accessories Delivery : a later hand-over of pending gifts
+    // (MANUAL : BikeAccessoryDeliveries_Engine.sql, no Code Synchronization)
+
+    public DbSet<AppCore.Domain.Entities.SalesOperations.MotorBikeSales.BikeAccessoryDeliveries>
+    BikeAccessoryDeliveryRows
     {
     get;
     set;

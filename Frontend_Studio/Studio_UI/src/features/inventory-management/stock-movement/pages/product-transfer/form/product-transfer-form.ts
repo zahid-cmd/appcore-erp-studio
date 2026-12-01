@@ -4426,13 +4426,44 @@ function errorText
         return body?.message || body?.Message || 'You do not have permission for this action.';
     }
 
+    // The server could not be reached at all
     if
     (
-        typeof body === 'string' && body.trim()
+        err?.status === 0
     )
     {
-        return body.trim();
+        return 'The server could not be reached. Nothing was saved. Please try again.';
     }
 
-    return body?.message || body?.Message || body?.title || fallback;
+    const text =
+        String(
+            typeof body === 'string'
+                ? body
+                : body?.message || body?.Message || body?.title || '').trim();
+
+    if
+    (
+        !text
+    )
+    {
+        return fallback;
+    }
+
+    // A technical text (an exception with its stack) is never shown
+    // to the user : one plain line instead (owner 2026-12-01)
+    const technical =
+        text.length > 400
+        || /Exception|\bat [A-Z][\w.]+\(|Npgsql|System\.|Microsoft\./.test(text);
+
+    if
+    (
+        !technical
+    )
+    {
+        return text;
+    }
+
+    return /connection|socket|timeout|stream/i.test(text)
+        ? 'The server lost its database connection. Nothing was saved. Please try again.'
+        : `${fallback} Please try again.`;
 }

@@ -84,6 +84,10 @@ public class BikeGiftIssues
 
     public long? BikeDeliveryId { get; set; }
 
+    // Handed over after the bike's delivery : the Accessories
+    // Delivery it went with (null : with the bike itself)
+    public long? AccessoryDeliveryId { get; set; }
+
     // Issued / Pending / Cancelled
     public string Status { get; set; } = "Pending";
 

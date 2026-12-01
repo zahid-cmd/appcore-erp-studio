@@ -941,6 +941,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
 
         return new SalesReturnInvoiceDto
         {
+            Gifts = before != null ? new List<SalesReturnGiftDto>() : await ReturnGiftsAsync(invoice.SalesInvoiceId),
             GrossAmount = invoice.GrossAmount,
             DiscountAmount = invoice.CampaignDiscount + invoice.MembershipDiscount + invoice.SpecialDiscount + invoice.FractionalDiscount,
             RegistrationAmount = lines.Sum(x => RegistrationShareOf(invoice, x, true).Refund),
@@ -1376,6 +1377,117 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             .ToList();
     }
 
+    //===========================================================
+    // MB (owner 2026-12-01) : the accessories given with the bikes
+    // of the invoice (not the cancelled ones). The return page
+    // ticks the ones the customer brings back
+    //===========================================================
+
+    private async Task<List<SalesReturnGiftDto>> ReturnGiftsAsync(long invoiceId)
+    {
+        if (Page.PageType != "MB")
+        {
+            return new List<SalesReturnGiftDto>();
+        }
+
+        List<AppCore.Domain.Entities.SalesOperations.MotorBikeSales.BikeGiftIssues> rows =
+            await _context.Set<AppCore.Domain.Entities.SalesOperations.MotorBikeSales.BikeGiftIssues>()
+                .AsNoTracking()
+                .Where(x => x.SalesInvoiceId == invoiceId && x.Status != AppCore.Infrastructure.Platform.Sales.BikeGiftWriter.StatusCancelled)
+                .OrderBy(x => x.BikeGiftIssueId)
+                .ToListAsync();
+
+        return
+            rows
+                .Select
+                (
+                    x =>
+                        new SalesReturnGiftDto
+                        {
+                            BikeGiftIssueId = x.BikeGiftIssueId,
+                            SalesInvoiceLineId = x.SalesInvoiceLineId,
+                            ProductCode = x.ProductCode,
+                            AccessoryName = x.ProductName,
+                            SchemeKind = x.SchemeKind,
+                            Quantity = x.Quantity,
+                            CostAmount = x.CostAmount,
+                            State =
+                                x.Status == AppCore.Infrastructure.Platform.Sales.BikeGiftWriter.StatusPending
+                                    ? "Pending"
+                                    : x.GivenQuantity >= x.Quantity ? "Given" : "NotGiven",
+                            GivenDate = x.GivenDate.HasValue ? DateText(x.GivenDate.Value) : string.Empty
+                        }
+                )
+                .ToList();
+    }
+
+    // The ticked accessories of a save, kept on the return : only
+    // the given gifts of the bikes that are on this return
+    private async Task<string> ReturnedGiftIdsAsync
+    (
+        THeader invoice,
+        List<SalesReturnLines> lines,
+        SaveSalesReturnDto dto
+    )
+    {
+        List<long> asked =
+            (dto.ReturnedGiftIds ?? new List<long>()).Where(x => x > 0).Distinct().ToList();
+
+        if (Page.PageType != "MB" || asked.Count == 0)
+        {
+            return string.Empty;
+        }
+
+        List<long> lineIds =
+            lines.Select(x => x.SalesInvoiceLineId).ToList();
+
+        List<long> real =
+            await _context.Set<AppCore.Domain.Entities.SalesOperations.MotorBikeSales.BikeGiftIssues>()
+                .AsNoTracking()
+                .Where(x => x.SalesInvoiceId == invoice.SalesInvoiceId
+                            && asked.Contains(x.BikeGiftIssueId)
+                            && lineIds.Contains(x.SalesInvoiceLineId)
+                            && x.Status == AppCore.Infrastructure.Platform.Sales.BikeGiftWriter.StatusIssued
+                            && x.GivenQuantity >= x.Quantity)
+                .OrderBy(x => x.BikeGiftIssueId)
+                .Select(x => x.BikeGiftIssueId)
+                .ToListAsync();
+
+        return string.Join(",", real);
+    }
+
+    // Posting : the accessories back in stock, their gift rows
+    // cancelled; the journal lines of their cost (one group)
+    private async Task<List<VoucherPostingLine>> ReturnGiftLinesAsync
+    (
+        SalesReturns row,
+        THeader invoice,
+        List<SalesReturnLines> rlines,
+        int groupNo,
+        DateOnly today,
+        long userId,
+        DateTime now
+    )
+    {
+        if (Page.PageType != "MB")
+        {
+            return new List<VoucherPostingLine>();
+        }
+
+        return
+            await AppCore.Infrastructure.Platform.Sales.BikeGiftWriter.ReturnForLinesAsync(
+                _context,
+                invoice,
+                rlines.Select(x => x.SalesInvoiceLineId).Distinct().ToList(),
+                AppCore.Infrastructure.Platform.Sales.BikeGiftWriter.GiftIds(row.ReturnedGiftIds),
+                row.ReturnNo,
+                groupNo,
+                today,
+                userId,
+                now);
+    }
+
+
     public async Task<SalesReturnDto?> GetReturnAsync(Guid publicId)
     {
         string type = Page.PageType;
@@ -1432,8 +1544,41 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                         ? u.FullName!
                         : u.UserName ?? string.Empty);
 
+        // MB : the accessories that come back with the bike (their
+        // gift rows are Cancelled once the return is posted, so read
+        // by id)
+        List<long> giftIds =
+            AppCore.Infrastructure.Platform.Sales.BikeGiftWriter.GiftIds(x.ReturnedGiftIds).OrderBy(g => g).ToList();
+
+        List<SalesReturnGiftDto> gifts =
+            giftIds.Count == 0
+                ? new List<SalesReturnGiftDto>()
+                : (await _context.Set<AppCore.Domain.Entities.SalesOperations.MotorBikeSales.BikeGiftIssues>()
+                    .AsNoTracking()
+                    .Where(g => giftIds.Contains(g.BikeGiftIssueId))
+                    .OrderBy(g => g.BikeGiftIssueId)
+                    .ToListAsync())
+                .Select
+                (
+                    g =>
+                        new SalesReturnGiftDto
+                        {
+                            BikeGiftIssueId = g.BikeGiftIssueId,
+                            SalesInvoiceLineId = g.SalesInvoiceLineId,
+                            ProductCode = g.ProductCode,
+                            AccessoryName = g.ProductName,
+                            SchemeKind = g.SchemeKind,
+                            Quantity = g.Quantity,
+                            CostAmount = g.CostAmount,
+                            State = "Given",
+                            GivenDate = g.GivenDate.HasValue ? DateText(g.GivenDate.Value) : string.Empty
+                        }
+                )
+                .ToList();
+
         return new SalesReturnDto
         {
+            ReturnedGifts = gifts,
             SalesReturnId = x.SalesReturnId,
             PublicId = x.PublicId,
             ProductType = x.ProductType,
@@ -1476,6 +1621,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             ApprovedByName = x.ApprovedBy.HasValue ? users.GetValueOrDefault(x.ApprovedBy.Value, string.Empty) : string.Empty,
             PostedByName = x.PostedBy.HasValue ? users.GetValueOrDefault(x.PostedBy.Value, string.Empty) : string.Empty,
             PostedDate = x.PostedDate,
+            ReturnedGiftIds = AppCore.Infrastructure.Platform.Sales.BikeGiftWriter.GiftIds(x.ReturnedGiftIds).OrderBy(g => g).ToList(),
             Lines =
                 lines
                     .Select
@@ -2056,6 +2202,12 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 PartyCode = invoice.CustomerCode
             });
 
+        // The accessories that come back with the bike (owner
+        // 2026-12-01) : into the showroom's stock (the invoice's
+        // branch), a group of their own
+        List<VoucherPostingLine> giftLines =
+            await ReturnGiftLinesAsync(row, invoice, rlines, 6, today, userId, now);
+
         await _postingService.PostAsync(
             new VoucherPostingRequest
             {
@@ -2072,6 +2224,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                     takeBackLines
                     .Concat(surplusLines)
                     .Concat(chargeLines)
+                    .Concat(giftLines)
                     .ToList()
             },
             userId);
@@ -2424,6 +2577,8 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
 
                 await SetCreditAsync(row, invoice, lines, dto);
 
+                row.ReturnedGiftIds = await ReturnedGiftIdsAsync(invoice, lines, dto);
+
                 _context.Set<SalesReturns>().Add(row);
 
                 await _context.SaveChangesAsync();
@@ -2499,6 +2654,8 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 TotalReturn(row, lines);
 
                 await SetCreditAsync(row, invoice, lines, dto);
+
+                row.ReturnedGiftIds = await ReturnedGiftIdsAsync(invoice, lines, dto);
 
                 AddReturnHistory(row, "Update", "Sales Return Updated",
                     $"Sales return {row.ReturnNo} updated ({row.TotalQuantity:0.##} units, {row.ReturnTotal:N2}).",
@@ -3274,6 +3431,19 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             AppCore.Infrastructure.Platform.Accounting.JournalGroupShaper.Shape(
                 journal,
                 sales.Keys.ToList());
+
+        // The accessories that come back with the bike (owner
+        // 2026-12-01) : back in stock, the expense taken back - a
+        // group of its own after the others
+        journal.AddRange(
+            await ReturnGiftLinesAsync(
+                row,
+                invoice,
+                rlines,
+                journal.Count == 0 ? 90 : Math.Max(journal.Max(x => x.GroupNo) + 1, 90),
+                today,
+                userId,
+                now));
 
         decimal debitTotal = journal.Sum(x => x.Debit);
 

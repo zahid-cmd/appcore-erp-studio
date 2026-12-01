@@ -758,3 +758,336 @@
 {
     width:380px;
 }
+
+
+/* -----------------------------------------------------
+   POLICY CARD (rework 2026-12-01) : the policy chosen on
+   the toolbar, above Part Coverages / Benefits /
+   Conditions. Light soft colours.
+----------------------------------------------------- */
+
+.wc-policy-card
+{
+    display:flex;
+
+    flex:0 0 auto;
+
+    flex-direction:column;
+
+    gap:10px;
+
+    padding:12px 14px;
+
+    border:1px solid #dbe4f3;
+
+    border-radius:10px;
+
+    background:linear-gradient(180deg, #f8fbff 0%, #ffffff 100%);
+}
+
+
+.wc-policy-head
+{
+    display:flex;
+
+    align-items:center;
+
+    gap:12px;
+
+    min-width:0;
+}
+
+
+.wc-policy-icon
+{
+    display:inline-flex;
+
+    flex:0 0 34px;
+
+    align-items:center;
+
+    justify-content:center;
+
+    width:34px;
+
+    height:34px;
+
+    border-radius:9px;
+
+    background:#e8f0fe;
+
+    color:#1e3a8a;
+
+    font-size:15px;
+}
+
+
+.wc-policy-text
+{
+    display:flex;
+
+    flex:1 1 auto;
+
+    flex-direction:column;
+
+    gap:2px;
+
+    min-width:0;
+}
+
+
+.wc-policy-name
+{
+    display:inline-flex;
+
+    align-items:center;
+
+    gap:8px;
+
+    overflow:hidden;
+
+    color:#0f172a;
+
+    font-size:14px;
+
+    font-weight:700;
+
+    text-overflow:ellipsis;
+
+    white-space:nowrap;
+}
+
+
+.wc-policy-sub
+{
+    overflow:hidden;
+
+    color:#64748b;
+
+    font-size:12px;
+
+    text-overflow:ellipsis;
+
+    white-space:nowrap;
+}
+
+
+.wc-chip
+{
+    display:inline-flex;
+
+    align-items:center;
+
+    padding:1px 8px;
+
+    border:1px solid #e2e8f0;
+
+    border-radius:999px;
+
+    background:#f1f5f9;
+
+    color:#475569;
+
+    font-size:10.5px;
+
+    font-weight:700;
+
+    letter-spacing:.04em;
+
+    text-transform:uppercase;
+}
+
+
+.wc-chip.wc-chip-ok
+{
+    border-color:#bbf7d0;
+
+    background:#f0fdf4;
+
+    color:#15803d;
+}
+
+
+.wc-policy-edit
+{
+    display:inline-flex;
+
+    flex:0 0 auto;
+
+    align-items:center;
+
+    gap:6px;
+
+    padding:5px 12px;
+
+    border:1px solid #cbd5e1;
+
+    border-radius:8px;
+
+    background:#ffffff;
+
+    color:#1e3a8a;
+
+    font-size:12px;
+
+    font-weight:600;
+
+    cursor:pointer;
+}
+
+
+.wc-policy-edit:hover
+{
+    background:#eff6ff;
+}
+
+
+.wc-tiles
+{
+    display:grid;
+
+    grid-template-columns:repeat(5, minmax(0, 1fr));
+
+    gap:10px;
+}
+
+
+.wc-tile
+{
+    display:flex;
+
+    flex-direction:column;
+
+    gap:2px;
+
+    min-width:0;
+
+    padding:8px 10px;
+
+    border:1px solid #e2e8f0;
+
+    border-radius:8px;
+
+    background:#ffffff;
+}
+
+
+.wc-tile-label
+{
+    color:#94a3b8;
+
+    font-size:10.5px;
+
+    font-weight:700;
+
+    letter-spacing:.05em;
+
+    text-transform:uppercase;
+}
+
+
+.wc-tile-value
+{
+    overflow:hidden;
+
+    color:#1e293b;
+
+    font-size:13px;
+
+    text-overflow:ellipsis;
+
+    white-space:nowrap;
+}
+
+
+.wc-tile-sub
+{
+    overflow:hidden;
+
+    color:#64748b;
+
+    font-size:11px;
+
+    text-overflow:ellipsis;
+
+    white-space:nowrap;
+}
+
+
+@media (max-width:1200px)
+{
+    .wc-tiles
+    {
+        grid-template-columns:repeat(3, minmax(0, 1fr));
+    }
+}
+
+
+/* -----------------------------------------------------
+   PICK CHIPS : coverage models, condition parts
+----------------------------------------------------- */
+
+.wc-chips
+{
+    display:flex;
+
+    flex-wrap:wrap;
+
+    gap:8px;
+
+    margin-top:4px;
+}
+
+
+.wc-pick
+{
+    display:inline-flex;
+
+    align-items:center;
+
+    gap:6px;
+
+    padding:5px 12px;
+
+    border:1px solid #cbd5e1;
+
+    border-radius:999px;
+
+    background:#ffffff;
+
+    color:#334155;
+
+    font-size:12px;
+
+    font-weight:600;
+
+    cursor:pointer;
+
+    transition:background .12s ease, border-color .12s ease;
+}
+
+
+.wc-pick:hover:not(:disabled)
+{
+    border-color:#93c5fd;
+
+    background:#f8fbff;
+}
+
+
+.wc-pick.wc-pick-on
+{
+    border-color:#93c5fd;
+
+    background:#eff6ff;
+
+    color:#1e3a8a;
+}
+
+
+.wc-pick:disabled
+{
+    cursor:default;
+
+    opacity:.75;
+}

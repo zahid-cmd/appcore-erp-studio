@@ -111,4 +111,9 @@ public class PdiTemplateItems
     public string Unit { get; set; } = string.Empty;
 
     public bool IsRequired { get; set; } = true;
+
+    // (2026-12-01, WarrantyConfiguration_Rework.sql) marks an item
+    // another page reads : 'charger-serial' (its Text answer goes on
+    // the warranty record); empty for the rest
+    public string ItemKey { get; set; } = string.Empty;
 }

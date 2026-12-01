@@ -17,6 +17,18 @@ using ProductSubCategoryEntity =
     AppCore.Domain.Entities.Settings.ProductSettings.ProductSubCategory;
 using BikeModelsEntity =
     AppCore.Domain.Entities.Settings.ProductSettings.BikeModels;
+using MotorBikeUnitsEntity =
+    AppCore.Domain.Entities.Procurement.MotorBikePurchase.MotorBikeUnits;
+using SpecificationsEntity =
+    AppCore.Domain.Entities.Settings.ProductSettings.MotorBikeSpecifications;
+using SpecificationItemsEntity =
+    AppCore.Domain.Entities.Settings.ProductSettings.MotorBikeSpecificationItems;
+using PdiTemplateItemsEntity =
+    AppCore.Domain.Entities.Settings.ServiceSettings.PdiTemplateItems;
+using PdiTemplateSectionsEntity =
+    AppCore.Domain.Entities.Settings.ServiceSettings.PdiTemplateSections;
+using ServicePolicyEntity =
+    AppCore.Domain.Entities.Settings.ServiceSettings.ServicePolicy;
 
 
 //===============================================================
@@ -36,6 +48,13 @@ namespace AppCore.Infrastructure.Platform.Sales;
 //                 policy of its model wins), whole-bike period +
 //                 km and the part coverages; it starts on the
 //                 delivery date. No policy = no record.
+//                 Rework (owner 2026-12-01) : per part, the coverage
+//                 row of the bike's model wins over the all-models
+//                 row; expiry = whole-bike end, else the latest
+//                 part end. The record also keeps the battery type
+//                 (spec item 'Battery'), battery no (the bike unit),
+//                 charger serial (PDI item 'charger-serial'), the
+//                 warranty contact and the benefits (with end dates).
 //   Bangla        "...Bn" texts are kept escaped (ক ...)
 //===============================================================
 
@@ -312,6 +331,77 @@ public static class BikeDeliveryWriter
             return null;
         }
 
+        // Part coverages : the row for the bike's model wins over
+        // the all-models row of the same part
+        var coverageRows =
+            await
+            (
+                from c in context.Set<WarrantyCoverages>().AsNoTracking()
+                join p in context.Set<WarrantyParts>().AsNoTracking()
+                    on c.WarrantyPartId equals p.WarrantyPartId
+                where c.WarrantyPolicyId == policy.WarrantyPolicyId && !c.IsDeleted && c.IsActive
+                orderby p.DisplayOrder, p.Name
+                select new { c.WarrantyCoverageId, c.WarrantyPartId, p.Name, c.PeriodValue, c.PeriodUnit, c.KmLimit, c.Notes }
+            )
+            .ToListAsync();
+
+        List<long> coverageIds =
+            coverageRows.Select(x => x.WarrantyCoverageId).ToList();
+
+        List<WarrantyCoverageModels> coverageModels =
+            await context
+                .Set<WarrantyCoverageModels>()
+                .AsNoTracking()
+                .Where(x => coverageIds.Contains(x.WarrantyCoverageId))
+                .ToListAsync();
+
+        var coverages =
+            coverageRows
+                .Where
+                (
+                    c =>
+                    {
+                        List<long> rowModels =
+                            coverageModels.Where(m => m.WarrantyCoverageId == c.WarrantyCoverageId).Select(m => m.BikeModelId).ToList();
+
+                        if (rowModels.Count > 0)
+                        {
+                            return modelId.HasValue && rowModels.Contains(modelId.Value);
+                        }
+
+                        // all-models row : only when the part has no
+                        // row for this model
+                        return !coverageRows.Any(
+                            o =>
+                                o.WarrantyPartId == c.WarrantyPartId
+                                && o.WarrantyCoverageId != c.WarrantyCoverageId
+                                && modelId.HasValue
+                                && coverageModels.Any(m => m.WarrantyCoverageId == o.WarrantyCoverageId && m.BikeModelId == modelId.Value));
+                    }
+                )
+                .GroupBy(c => c.WarrantyPartId)
+                .Select(g => g.First())
+                .ToList();
+
+        DateOnly? bikeEnd =
+            EndOf(day, policy.PeriodValue, policy.PeriodUnit);
+
+        DateOnly? expiry =
+            bikeEnd
+            ?? coverages
+                .Select(c => EndOf(day, c.PeriodValue, c.PeriodUnit))
+                .Where(x => x.HasValue)
+                .Max();
+
+        string batteryType =
+            Cut(await BatteryTypeAsync(context, modelId), 150);
+
+        string batteryNo =
+            Cut(await BatteryNoAsync(context, delivery.MotorBikeUnitId), 50);
+
+        string chargerSerial =
+            Cut(await ChargerSerialAsync(context, delivery), 100);
+
         SalesWarrantyRecords record =
             new()
             {
@@ -333,10 +423,15 @@ public static class BikeDeliveryWriter
                 PolicyCode = policy.Code,
                 PolicyName = policy.Name,
                 StartDate = day,
-                ExpiryDate = EndOf(day, policy.PeriodValue, policy.PeriodUnit),
+                ExpiryDate = expiry,
                 KmLimit = policy.KmLimit,
                 Status = WarrantyActive,
                 VoidReason = string.Empty,
+                BatteryType = batteryType,
+                BatteryNo = batteryNo,
+                ChargerSerial = chargerSerial,
+                ContactPhone = policy.ContactPhone ?? string.Empty,
+                ContactHours = policy.ContactHours ?? string.Empty,
                 IsDeleted = false,
                 CreatedBy = userId,
                 CreatedDate = now
@@ -345,18 +440,6 @@ public static class BikeDeliveryWriter
         context.Set<SalesWarrantyRecords>().Add(record);
 
         await context.SaveChangesAsync();
-
-        var coverages =
-            await
-            (
-                from c in context.Set<WarrantyCoverages>().AsNoTracking()
-                join p in context.Set<WarrantyParts>().AsNoTracking()
-                    on c.WarrantyPartId equals p.WarrantyPartId
-                where c.WarrantyPolicyId == policy.WarrantyPolicyId && !c.IsDeleted && c.IsActive
-                orderby p.DisplayOrder, p.Name
-                select new { c.WarrantyPartId, p.Name, c.PeriodValue, c.PeriodUnit, c.KmLimit, c.Notes }
-            )
-            .ToListAsync();
 
         foreach (var c in coverages)
         {
@@ -372,7 +455,226 @@ public static class BikeDeliveryWriter
                 });
         }
 
+        await AddBenefitsAsync(context, record.SalesWarrantyRecordId, policy, day);
+
         return record;
+    }
+
+
+    //===========================================================
+    // Warranty rework helpers (owner 2026-12-01)
+    //===========================================================
+
+    public const string ChargerSerialKey = "charger-serial";
+
+    private static string Cut(string? value, int max)
+    {
+        string text = (value ?? string.Empty).Trim();
+
+        return text.Length > max ? text.Substring(0, max) : text;
+    }
+
+    // The spec item labelled 'Battery' of the model's specification
+    // (e.g. "72V 32Ah Graphene")
+    private static async Task<string> BatteryTypeAsync
+    (
+        AppDbContext context,
+        long? modelId
+    )
+    {
+        if (!modelId.HasValue)
+        {
+            return string.Empty;
+        }
+
+        try
+        {
+            return
+                await
+                (
+                    from i in context.Set<SpecificationItemsEntity>().AsNoTracking()
+                    join sp in context.Set<SpecificationsEntity>().AsNoTracking()
+                        on i.MotorBikeSpecificationId equals sp.MotorBikeSpecificationId
+                    where sp.BikeModelId == modelId.Value && !sp.IsDeleted && i.Label.ToLower() == "battery"
+                    orderby sp.MotorBikeSpecificationId descending, i.LineNo
+                    select i.Value
+                )
+                .FirstOrDefaultAsync()
+                ?? string.Empty;
+        }
+        catch
+        {
+            return string.Empty;
+        }
+    }
+
+    private static async Task<string> BatteryNoAsync
+    (
+        AppDbContext context,
+        long? unitId
+    )
+    {
+        if (!unitId.HasValue)
+        {
+            return string.Empty;
+        }
+
+        return
+            await context
+                .Set<MotorBikeUnitsEntity>()
+                .AsNoTracking()
+                .Where(x => x.MotorBikeUnitId == unitId.Value)
+                .Select(x => x.BatteryNo)
+                .FirstOrDefaultAsync()
+            ?? string.Empty;
+    }
+
+    // The answer of the PDI item marked 'charger-serial' (else an
+    // item whose text starts with "Charger serial"). The answers may
+    // still be unsaved (added by the caller).
+    private static async Task<string> ChargerSerialAsync
+    (
+        AppDbContext context,
+        BikeDeliveries delivery
+    )
+    {
+        List<BikeDeliveryAnswers> answers =
+            context.Set<BikeDeliveryAnswers>().Local
+                .Where(x => x.BikeDeliveryId == delivery.BikeDeliveryId)
+                .ToList();
+
+        if (answers.Count == 0)
+        {
+            answers =
+                await context
+                    .Set<BikeDeliveryAnswers>()
+                    .AsNoTracking()
+                    .Where(x => x.BikeDeliveryId == delivery.BikeDeliveryId)
+                    .ToListAsync();
+        }
+
+        if (answers.Count == 0)
+        {
+            return string.Empty;
+        }
+
+        List<string> keyTexts = new();
+
+        if (delivery.PdiTemplateId.HasValue)
+        {
+            keyTexts =
+                await
+                (
+                    from i in context.Set<PdiTemplateItemsEntity>().AsNoTracking()
+                    join sc in context.Set<PdiTemplateSectionsEntity>().AsNoTracking()
+                        on i.PdiTemplateSectionId equals sc.PdiTemplateSectionId
+                    where sc.PdiTemplateId == delivery.PdiTemplateId.Value && i.ItemKey == ChargerSerialKey
+                    select i.Text
+                )
+                .ToListAsync();
+        }
+
+        BikeDeliveryAnswers? answer =
+            answers.FirstOrDefault(
+                x => keyTexts.Any(t => string.Equals(t.Trim(), x.ItemText.Trim(), StringComparison.OrdinalIgnoreCase)))
+            ?? answers.FirstOrDefault(
+                x => x.ItemText.Trim().StartsWith("charger serial", StringComparison.OrdinalIgnoreCase));
+
+        if (answer == null)
+        {
+            return string.Empty;
+        }
+
+        string value = (answer.Answer ?? string.Empty).Trim();
+
+        // a Check answer ("OK") is not a serial : take the remark
+        if (value.Length == 0 || value == "OK" || value == "Not OK" || value == "N/A")
+        {
+            value = (answer.Remark ?? string.Empty).Trim();
+        }
+
+        return value;
+    }
+
+    // The benefits of the policy, copied with their end on the
+    // record (caller saves)
+    private static async Task AddBenefitsAsync
+    (
+        AppDbContext context,
+        long recordId,
+        WarrantyPolicies policy,
+        DateOnly day
+    )
+    {
+        List<WarrantyBenefits> benefits =
+            await context
+                .Set<WarrantyBenefits>()
+                .AsNoTracking()
+                .Where(x => x.WarrantyPolicyId == policy.WarrantyPolicyId && !x.IsDeleted && x.IsActive)
+                .OrderBy(x => x.DisplayOrder)
+                .ThenBy(x => x.Code)
+                .ToListAsync();
+
+        if (benefits.Count == 0)
+        {
+            return;
+        }
+
+        int freeServices = 0;
+
+        try
+        {
+            freeServices =
+                await context
+                    .Set<ServicePolicyEntity>()
+                    .AsNoTracking()
+                    .Where(x => x.BrandManagementId == policy.BrandManagementId && !x.IsDeleted && x.IsActive)
+                    .Select(x => (int?)x.FreeServiceCount)
+                    .MaxAsync()
+                ?? 0;
+        }
+        catch
+        {
+            freeServices = 0;
+        }
+
+        int order = 0;
+
+        foreach (WarrantyBenefits b in benefits)
+        {
+            order++;
+
+            DateOnly? end = null;
+            string endText = string.Empty;
+
+            if (b.PeriodValue > 0 && b.PeriodUnit == "Hours")
+            {
+                endText = $"{b.PeriodValue} hour{(b.PeriodValue == 1 ? string.Empty : "s")} after each repair";
+            }
+            else if (b.PeriodValue > 0)
+            {
+                end = EndOf(day, b.PeriodValue, b.PeriodUnit);
+            }
+
+            if (b.BenefitType == "Free Services" && freeServices > 0)
+            {
+                string count = $"{freeServices} free service{(freeServices == 1 ? string.Empty : "s")}";
+
+                endText = endText.Length == 0 ? count : $"{count}, {endText}";
+            }
+
+            context.Set<SalesWarrantyRecordBenefits>().Add(
+                new SalesWarrantyRecordBenefits
+                {
+                    SalesWarrantyRecordId = recordId,
+                    BenefitType = b.BenefitType,
+                    Title = Cut(b.Title, 150),
+                    EndDate = end,
+                    EndText = Cut(endText, 100),
+                    Notes = Cut(b.Notes, 500),
+                    DisplayOrder = order
+                });
+        }
     }
 
 

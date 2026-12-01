@@ -23,3 +23,25 @@
 {
     color: #b45309;
 }
+
+
+/* Two-line rows (owner 2026-12-01) : as Motor Bike Stock */
+app-list-table ::ng-deep .list-table-stack
+{
+    gap: 3px;
+    line-height: 1.2;
+}
+
+app-list-table ::ng-deep .list-table-stack-main
+{
+    color: #0f172a;
+    font-weight: 600;
+}
+
+app-list-table ::ng-deep .list-table-stack-sub
+{
+    color: #64748b;
+    font-size: 11.5px;
+    font-weight: 500;
+    letter-spacing: .15px;
+}

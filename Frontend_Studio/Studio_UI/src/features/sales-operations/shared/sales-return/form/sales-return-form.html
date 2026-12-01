@@ -384,6 +384,48 @@
                                                 (input)="onLineReason(entry, $any($event.target).value)">
                                         }
 
+                                        <!-- the accessories given with the bike (owner 2026-12-01) -->
+                                        @if (isMb && entry.qty > 0 && giftsOf(entry).length > 0)
+                                        {
+                                            <div class="sr-gifts">
+
+                                                <div class="sr-gifts-title"><i class="fas fa-gift"></i> Accessories with the bike <span>tick what the customer returns</span></div>
+
+                                                @for (gift of giftsOf(entry); track gift.BikeGiftIssueId)
+                                                {
+                                                    <label class="sr-gift" [class.sr-gift-on]="gift.State === 'Given' && isGiftBack(gift)" [class.sr-gift-fixed]="isView || gift.State !== 'Given'">
+
+                                                        @if (gift.State === 'Given')
+                                                        {
+                                                            <input
+
+                                                                type="checkbox"
+
+                                                                class="sr-check"
+
+                                                                [checked]="isGiftBack(gift)"
+
+                                                                [disabled]="isView"
+
+                                                                (change)="onGift(gift, $any($event.target).checked)">
+                                                        }
+                                                        @else
+                                                        {
+                                                            <i class="fas fa-box sr-gift-icon"></i>
+                                                        }
+
+                                                        <span class="sr-gift-name">{{ gift.AccessoryName }} <i>{{ gift.ProductCode }}</i></span>
+
+                                                        <span class="sr-gift-qty">{{ qtyText(gift.Quantity) }}</span>
+
+                                                        <span class="sr-gift-note">{{ giftNote(gift) }}</span>
+
+                                                    </label>
+                                                }
+
+                                            </div>
+                                        }
+
                                     </div>
                                 }
 

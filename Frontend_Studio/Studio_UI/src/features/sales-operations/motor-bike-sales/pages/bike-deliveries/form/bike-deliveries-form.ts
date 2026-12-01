@@ -43,9 +43,13 @@ import { ProgressDialogComponent } from '../../../../../../shared/components/uti
 import { ProgressDialogService } from '../../../../../../shared/components/utilities/progress-dialog/progress-dialog.service';
 import { ProgressRunner } from '../../../../../../shared/components/utilities/progress-dialog/progress-runner';
 
+import { AccessoryDeliveryDialog } from '../accessory-delivery/accessory-delivery-dialog';
+
 import
 {
     BikeDelivery,
+    BikeAccessoryDelivery,
+    BikeAccessoryDeliveryRef,
     BikeDeliveryAccessory,
     BikeDeliveryBike,
     BikeDeliveryDefaults,
@@ -122,7 +126,8 @@ const fromDay =
         DropdownComponent,
         ToastComponent,
         ConfirmDialogComponent,
-        ProgressDialogComponent
+        ProgressDialogComponent,
+        AccessoryDeliveryDialog
     ],
     templateUrl:'./bike-deliveries-form.html',
     styleUrl:'./bike-deliveries-form.css'
@@ -331,10 +336,10 @@ implements OnInit
 
         if (a.Given)
         {
-            return a.GivenDate ? `Given ${a.GivenDate}` : 'Given';
+            return a.GivenDate ? `Given ${a.GivenDate}${a.AccessoryDeliveryNo ? ' · ' + a.AccessoryDeliveryNo : ''}` : 'Given';
         }
 
-        return a.GiftStatus === 'Pending' ? 'Pending : no stock' : (this.isView ? 'Not given' : 'In stock');
+        return a.GiftStatus === 'Pending' ? 'Pending' : (this.isView ? 'Not given' : 'In stock');
     }
 
     giftTagClass(a: BikeDeliveryAccessory): string
@@ -344,7 +349,9 @@ implements OnInit
 
     get canGiveGifts(): boolean
     {
-        return this.isView && !!this.delivery?.CanGiveGifts && this.defaults.CanDeliver;
+        // (the rights come with the sheet of a new delivery only, so
+        // they are not asked here : the server checks "Add" itself)
+        return this.isView && !!this.delivery?.CanGiveGifts;
     }
 
     get pendingGifts(): number
@@ -889,37 +896,64 @@ implements OnInit
         }
     }
 
-    // A gift that was pending at the delivery, given now
-    giveGifts():
+    // Accessories Delivery (owner 2026-12-01) : the accessories
+    // that were pending at the delivery, handed over from the
+    // pop-up - item by item, with a date and its own challan
+    accessoryDeliveryId =
+        '';
+
+    get accessoryDeliveries(): BikeAccessoryDeliveryRef[]
+    {
+        return this.delivery?.AccessoryDeliveries ?? [];
+    }
+
+    openAccessoryDelivery():
         void
     {
-        if (!this.delivery)
+        if (this.delivery)
         {
-            return;
+            this.accessoryDeliveryId = this.delivery.PublicId;
+            this.cdr.detectChanges();
         }
+    }
 
-        const delivery =
-            this.delivery;
+    closeAccessoryDelivery():
+        void
+    {
+        this.accessoryDeliveryId = '';
+        this.cdr.detectChanges();
+    }
 
-        this.confirmDialog.open(
-            'Give Pending Gifts',
-            `Give the waiting gifts of ${delivery.DeliveryNo} now? They go out of the accessory stock and are marked Given.`,
-            () =>
-                this.service
-                    .giveGifts(delivery.PublicId)
-                    .subscribe(
-                    {
-                        next:() =>
-                        {
-                            this.toast.success('Given', 'The gifts were given.');
-                            this.loading = true;
-                            this.loadDelivery(delivery.PublicId);
-                        },
-                        error:error =>
-                            this.toast.error('Error', error?.error?.message ?? 'The gifts could not be given.')
-                    }),
-            'Give',
-            'Not now');
+    onAccessoriesDelivered(result: BikeAccessoryDelivery):
+        void
+    {
+        this.accessoryDeliveryId = '';
+
+        this.toast.success(
+            'Delivered',
+            `${result.DeliveryNo} : ${result.Items.length} accessor${result.Items.length === 1 ? 'y' : 'ies'} handed over`
+                + (result.StillPending.length > 0 ? `, ${result.StillPending.length} still pending.` : '.'));
+
+        this.printAccessoryChallan(result.PublicId);
+
+        if (this.delivery)
+        {
+            this.loading = true;
+            this.loadDelivery(this.delivery.PublicId);
+        }
+    }
+
+    printAccessoryChallan(publicId: string):
+        void
+    {
+        const url =
+            this.router.serializeUrl(
+                this.router.createUrlTree(['/print-viewer', 'bike-accessory-deliveries', publicId], { queryParams:{ doc:'accessories-challan' } }));
+
+        if (!window.open(url, '_blank'))
+        {
+            this.toast.warning('Print', 'The print tab was blocked by the browser. Allow pop-ups for this site and try again.');
+        }
     }
 
     toggleUndo():

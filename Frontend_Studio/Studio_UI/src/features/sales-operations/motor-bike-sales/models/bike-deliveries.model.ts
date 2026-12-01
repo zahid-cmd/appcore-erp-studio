@@ -40,6 +40,10 @@ export interface BikeDeliveryRow
     DeliveryNo: string;
     DeliveryDate: string;
     HasPdi: boolean;
+    // A delivered bike : its free accessories still to hand over,
+    // and how many of them are in the branch's stock now
+    AccessoriesPending: number;
+    AccessoriesReady: number;
 }
 
 export interface BikeDeliveryList
@@ -77,6 +81,75 @@ export interface BikeDeliveryAccessory
     // Handed to the customer
     Given: boolean;
     GivenDate: string;
+    // Given after the bike : the Accessories Delivery (ADL-...)
+    AccessoryDeliveryNo: string;
+}
+
+//===============================================================
+// Accessories Delivery (owner 2026-12-01) : the free accessories
+// that were pending at the bike's delivery, handed over later
+//===============================================================
+
+export interface BikeAccessoryDeliveryRef
+{
+    PublicId: string;
+    DeliveryNo: string;
+    DeliveryDate: string;
+    Items: number;
+}
+
+export interface BikeAccessorySheetRow
+{
+    BikeGiftIssueId: number;
+    SchemeCode: string;
+    SchemeKind: string;
+    ProductCode: string;
+    AccessoryName: string;
+    Unit: string;
+    AccessoryId: number;
+    Quantity: number;
+    // The branch's stock now; Reserved : already out of stock for
+    // the invoice (kept aside), needs none
+    OnHand: number;
+    Reserved: boolean;
+}
+
+export interface BikeAccessorySheet
+{
+    DeliveryPublicId: string;
+    DeliveryNo: string;
+    BikeDeliveryDate: string;
+    Today: string;
+    Bike: BikeDeliveryBike;
+    Rows: BikeAccessorySheetRow[];
+}
+
+export interface GiveBikeAccessories
+{
+    DeliveryDate: string;
+    ReceivedBy: 'Customer' | 'Nominee';
+    ReceiverName: string;
+    ReceiverPhone: string;
+    Remarks: string;
+    GiftIssueIds: number[];
+}
+
+// One hand-over (its challan)
+export interface BikeAccessoryDelivery
+{
+    PublicId: string;
+    DeliveryNo: string;
+    DeliveryDate: string;
+    ReceivedBy: string;
+    ReceiverName: string;
+    ReceiverPhone: string;
+    Remarks: string;
+    VoucherNo: string;
+    BikeDeliveryNo: string;
+    BikeDeliveryDate: string;
+    Bike: BikeDeliveryBike;
+    Items: BikeDeliveryAccessory[];
+    StillPending: BikeDeliveryAccessory[];
 }
 
 export interface BikeDeliveryWarrantyPart
@@ -185,6 +258,8 @@ export interface BikeDelivery
     CanUndo: boolean;
     // A gift of this bike is still waiting to be given
     CanGiveGifts: boolean;
+    // The accessories handed over after the bike (their challans)
+    AccessoryDeliveries: BikeAccessoryDeliveryRef[];
 }
 
 // One PDI item as the form fills it

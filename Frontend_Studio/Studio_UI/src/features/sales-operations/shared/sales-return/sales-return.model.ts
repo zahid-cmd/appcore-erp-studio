@@ -46,6 +46,24 @@ export interface SalesReturnInvoiceItem
 }
 
 
+// MB (owner 2026-12-01) : an accessory given with a bike of the
+// invoice. State : 'Given' (handed over : the page's tick box),
+// 'NotGiven' (still in the showroom : back to stock by itself),
+// 'Pending' (never taken out of stock : cancelled)
+export interface SalesReturnGift
+{
+    BikeGiftIssueId:number;
+    SalesInvoiceLineId:number;
+    ProductCode:string;
+    AccessoryName:string;
+    SchemeKind:string;
+    Quantity:number;
+    CostAmount:number;
+    State:string;
+    GivenDate:string;
+}
+
+
 export interface SalesReturnInvoiceLine
 {
     SalesInvoiceLineId:number;
@@ -157,6 +175,9 @@ export interface SalesReturnInvoice
     AgeDays:number;
     Blocked:string;
     Lines:SalesReturnInvoiceLine[];
+
+    // MB : the accessories given with the bikes of the invoice
+    Gifts:SalesReturnGift[];
 }
 
 
@@ -186,6 +207,9 @@ export interface SaveSalesReturn
 
     // Take-back : the resale branch the bike lands in (0 = the only one)
     ResaleBranchId:number;
+
+    // MB : the accessories the customer brings back with the bike
+    ReturnedGiftIds:number[];
 
     Lines:SaveSalesReturnLine[];
 }
@@ -310,5 +334,10 @@ export interface SalesReturn
     ApprovedByName:string;
     PostedByName:string;
     PostedDate:string;
+
+    // MB : the accessories that come back with the bike
+    ReturnedGiftIds:number[];
+    ReturnedGifts:SalesReturnGift[];
+
     Lines:SalesReturnLine[];
 }

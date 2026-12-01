@@ -245,6 +245,13 @@ export const PRINT_SOURCES:
             import('../../features/sales-operations/motor-bike-sales/print/bike-deliveries.print')
                 .then(module => module.BIKE_DELIVERIES_PRINT),
 
+    // Sales Operations : Accessories Delivery (the challan of one
+    // later hand-over of free accessories; the id is its PublicId)
+    'bike-accessory-deliveries':
+        () =>
+            import('../../features/sales-operations/motor-bike-sales/print/bike-accessory-deliveries.print')
+                .then(module => module.BIKE_ACCESSORY_DELIVERIES_PRINT),
+
     // Settings : PDI Templates (blank PDI sheet, Bike + Office
     // copy; the id is the template PublicId)
     'pdi-templates':

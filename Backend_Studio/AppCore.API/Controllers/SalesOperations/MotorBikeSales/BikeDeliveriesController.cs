@@ -199,4 +199,34 @@ public class BikeDeliveriesController
             },
             "The gifts could not be given.");
     }
+
+    //===========================================================
+    // Accessories Delivery (owner 2026-12-01)
+    //   GET  {publicId}/accessories          what waits, with the stock
+    //   PUT  {publicId}/give-accessories     hand over the chosen ones : Add
+    //   GET  accessory-deliveries/{publicId} one hand-over (its challan)
+    //===========================================================
+
+    [HttpGet("{publicId:guid}/accessories")]
+    public Task<IActionResult> GetAccessorySheet(Guid publicId) =>
+        Run(async () => Ok(await _repository.GetAccessorySheetAsync(publicId)), "The pending accessories could not be loaded.");
+
+    [HttpPut("{publicId:guid}/give-accessories")]
+    public async Task<IActionResult> GiveAccessories(Guid publicId, [FromBody] GiveBikeAccessoriesDto? dto)
+    {
+        if (!await HasAsync("Add"))
+        {
+            return Fail(StatusCodes.Status403Forbidden, "You do not have the \"Add\" permission on Bike Deliveries.");
+        }
+
+        long userId = UserId;
+
+        return await Run(
+            async () => Ok(await _repository.GiveAccessoriesAsync(publicId, dto ?? new GiveBikeAccessoriesDto(), userId)),
+            "The accessories could not be delivered.");
+    }
+
+    [HttpGet("accessory-deliveries/{publicId:guid}")]
+    public Task<IActionResult> GetAccessoryDelivery(Guid publicId) =>
+        Run(async () => Ok(await _repository.GetAccessoryDeliveryAsync(publicId)), "The accessories delivery could not be loaded.");
 }

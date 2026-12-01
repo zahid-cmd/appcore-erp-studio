@@ -32,6 +32,7 @@ from '../../../../environments/environment';
 import
 {
     SalesReturn,
+    SalesReturnGift,
     SalesReturnInvoice,
     SalesReturnInvoiceItem,
     SalesReturnInvoiceLine,
@@ -164,7 +165,24 @@ export function toSalesReturnInvoice(x: any): SalesReturnInvoice
         BlockedRegular:text(x, 'BlockedRegular'),
         AgeDays:num(x, 'AgeDays'),
         Blocked:text(x, 'Blocked'),
-        Lines:((pick(x, 'Lines') ?? []) as any[]).map(toInvoiceLine)
+        Lines:((pick(x, 'Lines') ?? []) as any[]).map(toInvoiceLine),
+        Gifts:((pick(x, 'Gifts') ?? []) as any[]).map(toGift)
+    };
+}
+
+
+function toGift(x: any): SalesReturnGift
+{
+    return {
+        BikeGiftIssueId:num(x, 'BikeGiftIssueId'),
+        SalesInvoiceLineId:num(x, 'SalesInvoiceLineId'),
+        ProductCode:text(x, 'ProductCode'),
+        AccessoryName:text(x, 'AccessoryName'),
+        SchemeKind:text(x, 'SchemeKind'),
+        Quantity:num(x, 'Quantity'),
+        CostAmount:num(x, 'CostAmount'),
+        State:text(x, 'State'),
+        GivenDate:text(x, 'GivenDate')
     };
 }
 
@@ -246,6 +264,8 @@ export function toSalesReturn(x: any): SalesReturn
         ApprovedByName:text(x, 'ApprovedByName'),
         PostedByName:text(x, 'PostedByName'),
         PostedDate:text(x, 'PostedDate'),
+        ReturnedGiftIds:((pick(x, 'ReturnedGiftIds') ?? []) as any[]).map(g => Number(g) || 0).filter(g => g > 0),
+        ReturnedGifts:((pick(x, 'ReturnedGifts') ?? []) as any[]).map(toGift),
         Lines:((pick(x, 'Lines') ?? []) as any[]).map(toReturnLine)
     };
 }

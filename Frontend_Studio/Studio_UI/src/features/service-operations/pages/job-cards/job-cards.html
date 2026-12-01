@@ -731,7 +731,8 @@
                                 [value]="chassisNo"
                                 [maxLength]="50"
                                 [disabled]="!canEdit || !!serviceVehicleId"
-                                (valueChange)="onText('chassisNo', $event)">
+                                (valueChange)="onText('chassisNo', $event)"
+                                (focusout)="onChassisDone()">
                             </app-textbox>
 
                             <app-textbox
@@ -856,7 +857,47 @@
                                 </app-textbox>
                             }
 
+                            <!-- The membership free service (owner 2026-11-30) :
+                                 only when the bike's membership offers it -->
+                            @if (membershipItems.length > 0 && canEdit)
+                            {
+                                <app-dropdown
+                                    label="Membership Service"
+                                    placeholder="Select"
+                                    [items]="membershipItems"
+                                    [value]="membershipClaim ? 1 : 0"
+                                    (valueChange)="onMembership($event)">
+                                </app-dropdown>
+
+                                @if (canConvert || membershipConvert)
+                                {
+                                    <app-toggle-switch
+                                        label="Convert (pays the paid service)"
+                                        onText="Yes"
+                                        offText="No"
+                                        [value]="membershipConvert"
+                                        (valueChange)="onConvert($event)">
+                                    </app-toggle-switch>
+                                }
+                            }
+                            @else if (membershipClaim && card?.MembershipText)
+                            {
+                                <app-textbox
+                                    label="Membership Service"
+                                    [value]="card?.MembershipText ?? ''"
+                                    [disabled]="true">
+                                </app-textbox>
+                            }
+
                         </div>
+
+                        @if (membershipHint)
+                        {
+                            <div class="se-hint jc-member-hint">
+                                <i class="fas fa-id-card"></i>
+                                <span>{{ membershipHint }}</span>
+                            </div>
+                        }
 
                         @if (bikeInfo || (canEdit && mode === 'add'))
                         {
@@ -1655,7 +1696,7 @@
                                                         class="se-input"
                                                         maxlength="300"
                                                         [value]="line.Note"
-                                                        [disabled]="!canEditLines"
+                                                        [disabled]="!canEditLines || isMemberLine(line)"
                                                         (input)="onLine(line, 'Note', $event)">
                                                 </td>
                                                 <td>
@@ -1664,7 +1705,7 @@
                                                         inputmode="decimal"
                                                         maxlength="6"
                                                         [value]="line.Quantity"
-                                                        [disabled]="!canEditLines"
+                                                        [disabled]="!canEditLines || isMemberLine(line)"
                                                         (input)="onLine(line, 'Quantity', $event)">
                                                 </td>
                                                 <td>
@@ -1678,7 +1719,7 @@
                                                 </td>
                                                 <td class="se-num">{{ money(amount(line)) }}</td>
                                                 <td class="se-action">
-                                                    @if (canEditLines)
+                                                    @if (canEditLines && !isMemberLine(line))
                                                     {
                                                         <button
                                                             type="button"

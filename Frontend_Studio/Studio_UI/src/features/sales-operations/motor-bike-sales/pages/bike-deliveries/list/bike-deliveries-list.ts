@@ -44,8 +44,11 @@ import { ToastComponent } from '../../../../../../shared/components/utilities/to
 import { SummaryLineComponent, SummaryLineItem } from '../../../../../../shared/components/layout/summary-line/summary-line';
 import { ToastService } from '../../../../../../shared/components/utilities/toast/toast.service';
 
+import { AccessoryDeliveryDialog } from '../accessory-delivery/accessory-delivery-dialog';
+
 import
 {
+    BikeAccessoryDelivery,
     BikeDeliveryDefaults,
     BikeDeliveryRow
 }
@@ -68,8 +71,17 @@ type BikeDeliveryListRow =
         NumberText: string;
         DaysText: string;
         DeliveredText: string;
+        // Two-line rows (owner 2026-12-01)
+        InvoiceDateText: string;
+        PhoneText: string;
+        ModelText: string;
+        DeliveryNoText: string;
+        DeliveryDateText: string;
         IsDue: boolean;
         DueTitle: string;
+        // Accessories still to hand over : in stock now
+        AccReady: boolean;
+        AccTitle: string;
     };
 
 // dd-MM-yyyy
@@ -86,6 +98,11 @@ function shortDate(iso: string): string
 // Pending : sold bikes waiting; Deliver opens the PDI sheet +
 // handover. Delivered / Undone : saved deliveries (View, PDI
 // sheet and Delivery Challan prints).
+//
+// Accessories (owner 2026-12-01) : a delivered bike whose free
+// accessories are still due stays under Pending too (and under
+// Delivered) until all are handed over; its Accessories Delivery
+// button opens the pop-up. "Ready" : the stock has come.
 //===============================================================
 
 @Component(
@@ -105,7 +122,8 @@ function shortDate(iso: string): string
         PaginationComponent,
         HistoryDrawerComponent,
         ToastComponent,
-        SummaryLineComponent
+        SummaryLineComponent,
+        AccessoryDeliveryDialog
     ],
     templateUrl:'./bike-deliveries-list.html',
     styleUrl:'./bike-deliveries-list.css'
@@ -175,6 +193,10 @@ implements OnInit
     historyItems:
         any[] = [];
 
+    // Accessories Delivery pop-up : the bike's delivery ('' = closed)
+    accessoryDeliveryId =
+        '';
+
     readonly canvasConfig:
         PageCanvasConfig =
     {
@@ -185,7 +207,7 @@ implements OnInit
         bodyScrollable:true,
         fixedHeight:true,
         visibleRows:10,
-        rowHeight:32,
+        rowHeight:48,
         headerHeight:36,
         footerHeight:56
     };
@@ -226,6 +248,13 @@ implements OnInit
             title:'Print the Delivery Challan',
             tone:'primary',
             visible:(row: BikeDeliveryListRow) => row.Status !== 'Pending'
+        },
+        {
+            key:'accessories',
+            icon:'fas fa-gift',
+            title:'Accessories Delivery : hand over the pending accessories',
+            tone:'success',
+            visible:(row: BikeDeliveryListRow) => row.Status === 'Delivered' && row.AccessoriesPending > 0
         }
     ];
 
@@ -245,15 +274,18 @@ implements OnInit
     {
         return [
             { header:'#', field:'serial', type:'serial', width:'46px', align:'center' },
-            { header:'Invoice', field:'InvoiceText', width:'190px', align:'left' },
-            { header:'Customer', field:'CustomerText', width:'230px', align:'left' },
-            { header:'Bike', field:'BikeText', width:'230px', align:'left' },
-            { header:'Chassis No', field:'ChassisNo', width:'170px', align:'center' },
-            { header:numberHeader, field:'NumberText', width:'190px', align:'center' },
-            { header:'Waited', field:'DaysText', width:'80px', align:'center' },
-            { header:'Delivered', field:'DeliveredText', width:'180px', align:'center', flagField:'IsDue', flagText:'Due', flagTitleField:'DueTitle', priority:2 },
+            // Two-line rows (owner 2026-12-01) : the date under the
+            // invoice, the phone under the customer, the colour under
+            // the model, the motor no under the chassis, the date under
+            // the delivery
+            { header:'Invoice · Date', field:'SalesInvoiceNo', width:'205px', align:'left', subField:'InvoiceDateText' },
+            { header:'Customer · Phone', field:'CustomerName', width:'300px', align:'left', subField:'PhoneText' },
+            { header:'Bike · Colour', field:'ModelText', width:'90px', align:'left', subField:'ColorName' },
+            { header:`Chassis · ${numberHeader}`, field:'ChassisNo', width:'205px', align:'left', subField:'EngineNo' },
+            { header:'Waiting', field:'DaysText', width:'95px', align:'center', flagField:'AccReady', flagText:'Ready', flagTitleField:'AccTitle' },
+            { header:'Delivered', field:'DeliveryNoText', width:'135px', align:'left', flagField:'IsDue', flagText:'Due', flagTitleField:'DueTitle', priority:2, subField:'DeliveryDateText' },
             { header:'Status', field:'Status', type:'status', width:'110px', align:'center' },
-            { header:'Actions', field:'actions', type:'actions', width:'140px', align:'center' }
+            { header:'Actions', field:'actions', type:'actions', width:'135px', align:'center' }
         ];
     }
 
@@ -296,8 +328,9 @@ implements OnInit
 
                     this.summaryItems =
                     [
-                        { label:'Total', value:n(data.Pending + data.Delivered + data.Undone), tone:'' },
+                        { label:'Total', value:n(data.Rows.length), tone:'' },
                         { label:'Pending', value:n(data.Pending), tone:'warn' },
+                        { label:'Accessories Due', value:n(data.Rows.filter(x => x.AccessoriesPending > 0).length), tone:'warn' },
                         { label:'Delivered', value:n(data.Delivered), tone:'ok' },
                         { label:'Undone', value:n(data.Undone), tone:'bad' }
                     ];
@@ -309,8 +342,21 @@ implements OnInit
                             CustomerText:x.CustomerPhone ? `${x.CustomerName} - ${x.CustomerPhone}` : x.CustomerName,
                             BikeText:[x.ModelName || x.ProductName, x.ColorName].filter(v => !!v).join(' · '),
                             NumberText:x.EngineNo,
-                            DaysText:`${x.DaysWaiting} day${x.DaysWaiting === 1 ? '' : 's'}`,
+                            DaysText:
+                                x.AccessoriesPending > 0
+                                    ? `${x.AccessoriesPending} accessor${x.AccessoriesPending === 1 ? 'y' : 'ies'}`
+                                    : `${x.DaysWaiting} day${x.DaysWaiting === 1 ? '' : 's'}`,
+                            AccReady:x.AccessoriesPending > 0 && x.AccessoriesReady > 0,
+                            AccTitle:
+                                x.AccessoriesPending > 0
+                                    ? `${x.AccessoriesReady} of ${x.AccessoriesPending} pending accessories are in stock now`
+                                    : '',
                             DeliveredText:x.DeliveryNo ? `${x.DeliveryNo} · ${shortDate(x.DeliveryDate)}` : '-',
+                            InvoiceDateText:shortDate(x.InvoiceDate),
+                            PhoneText:x.CustomerPhone || '',
+                            ModelText:x.ModelName || x.ProductName || '-',
+                            DeliveryNoText:x.DeliveryNo || '-',
+                            DeliveryDateText:x.DeliveryNo ? shortDate(x.DeliveryDate) : '',
                             IsDue:x.DueAmount > 0,
                             DueTitle:x.DueAmount > 0 ? `Invoice balance Tk ${x.DueAmount.toFixed(2)} (${x.PaymentTerm || 'Credit'})` : ''
                         }));
@@ -334,7 +380,11 @@ implements OnInit
         const matched =
             this.selectedTab === 'All'
                 ? this.all
-                : this.all.filter(x => x.Status === this.selectedTab);
+                : this.selectedTab === 'Pending'
+                    // (a delivered bike stays here until its
+                    // accessories are all handed over)
+                    ? this.all.filter(x => x.Status === 'Pending' || x.AccessoriesPending > 0)
+                    : this.all.filter(x => x.Status === this.selectedTab);
 
         // Mixed list : Engine / Motor No; all one kind : its word
         const electric =
@@ -431,10 +481,38 @@ implements OnInit
             case 'challan':
                 this.openPrint(row.DeliveryPublicId, 'delivery-challan');
                 break;
+
+            case 'accessories':
+                this.accessoryDeliveryId = row.DeliveryPublicId;
+                this.cdr.detectChanges();
+                break;
         }
     }
 
-    private openPrint(id: string, doc: string):
+    closeAccessoryDelivery():
+        void
+    {
+        this.accessoryDeliveryId = '';
+        this.cdr.detectChanges();
+    }
+
+    // Saved : its challan opens, the list is read again
+    onAccessoriesDelivered(result: BikeAccessoryDelivery):
+        void
+    {
+        this.accessoryDeliveryId = '';
+
+        this.toast.success(
+            'Delivered',
+            `${result.DeliveryNo} : ${result.Items.length} accessor${result.Items.length === 1 ? 'y' : 'ies'} handed over`
+                + (result.StillPending.length > 0 ? `, ${result.StillPending.length} still pending.` : '.'));
+
+        this.openPrint(result.PublicId, 'accessories-challan', 'bike-accessory-deliveries');
+
+        this.load();
+    }
+
+    private openPrint(id: string, doc: string, source = 'bike-deliveries'):
         void
     {
         if (!id)
@@ -444,7 +522,7 @@ implements OnInit
 
         const url =
             this.router.serializeUrl(
-                this.router.createUrlTree(['/print-viewer', 'bike-deliveries', id], { queryParams:{ doc } }));
+                this.router.createUrlTree(['/print-viewer', source, id], { queryParams:{ doc } }));
 
         // Not "noopener" : the new tab keeps this session's login
         if (!window.open(url, '_blank'))

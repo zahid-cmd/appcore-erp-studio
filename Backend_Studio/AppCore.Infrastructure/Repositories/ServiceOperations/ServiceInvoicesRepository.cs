@@ -400,6 +400,53 @@ public class ServiceInvoicesRepository
         Dictionary<long, MembershipServices> membership =
             (await _context.Set<MembershipServices>().AsNoTracking().Where(x => membershipIds.Contains(x.MembershipServiceId)).ToListAsync()).ToDictionary(x => x.MembershipServiceId);
 
+        // Convert (owner 2026-11-30) : the job's membership free service
+        // pays its paid scheduled service. The paid line is waived up
+        // to the card's Service Value (the excess is billed; a lower
+        // charge is never adjusted); the waived amount moves Dr the
+        // card's membership expense / Cr the paid service's income.
+        MembershipServiceUses? convert =
+            billed
+                ? await _context.Set<MembershipServiceUses>().AsNoTracking().FirstOrDefaultAsync(x => x.JobCardId == card.JobCardId && x.IsConverted)
+                : null;
+
+        MembershipServices? convertService = null;
+
+        string convertNo = string.Empty;
+
+        long? convertScheduledId = null;
+
+        bool converted = false;
+
+        if (convert != null)
+        {
+            MembershipStatus? member =
+                await _context.Set<MembershipStatus>().AsNoTracking().FirstOrDefaultAsync(x => x.MembershipId == convert.MembershipId);
+
+            convertNo = member?.MembershipNo ?? string.Empty;
+
+            convertService =
+                member == null
+                    ? null
+                    : await _context.Set<MembershipServices>().AsNoTracking()
+                        .Where(x => !x.IsDeleted && x.MembershipCardId == member.MembershipCardId)
+                        .OrderBy(x => x.MembershipServiceId)
+                        .FirstOrDefaultAsync();
+
+            convertScheduledId =
+                card.ServiceVehicleScheduleId == null
+                    ? null
+                    : await _context.Set<ServiceVehicleSchedules>().AsNoTracking()
+                        .Where(x => x.ServiceVehicleScheduleId == card.ServiceVehicleScheduleId)
+                        .Select(x => x.ScheduledServiceId)
+                        .FirstOrDefaultAsync();
+
+            if (convertService == null || convertService.ServiceValue <= 0m || (convertService.ExpenseLedgerCode ?? string.Empty).Trim().Length == 0)
+            {
+                priced.Errors.Add($"Convert : the membership service of {convertNo} has no Service Value or expense ledger (Service Settings > Membership Services).");
+            }
+        }
+
         foreach (JobCardServices s in services)
         {
             var line =
@@ -426,6 +473,26 @@ public class ServiceInvoicesRepository
                 case "Scheduled" when s.ItemId != null && scheduled.TryGetValue(s.ItemId.Value, out ScheduledServices? row):
 
                     line.IncomeLedger = (row.IncomeLedgerCode ?? string.Empty).Trim();
+
+                    // Convert : the membership free service pays this
+                    // paid service (one line, once)
+                    if (!converted && convertService != null && convertService.ServiceValue > 0m
+                        && convertScheduledId == row.ScheduledServiceId && !s.IsFree && line.Dto.Amount > 0m)
+                    {
+                        decimal waived = Math.Min(line.Dto.Amount, Ws.Round(convertService.ServiceValue));
+
+                        line.Dto.Amount -= waived;
+                        line.MemberValue = waived;
+                        line.MemberExpenseLedger = (convertService.ExpenseLedgerCode ?? string.Empty).Trim();
+                        line.Dto.Note = $"Tk {waived:0} paid by membership {convertNo} free service {convert!.ServiceNo}" + (string.IsNullOrWhiteSpace(s.Note) ? string.Empty : $" · {s.Note}");
+
+                        converted = true;
+
+                        if (line.IncomeLedger.Length == 0)
+                        {
+                            priced.Errors.Add($"{s.ItemName} has no income ledger (Service Setup) : the membership cannot pay it.");
+                        }
+                    }
 
                     // A free service : the brand pays its reimbursement back
                     if (billed && s.IsFree && row.BrandReimbursement > 0m)
@@ -493,6 +560,11 @@ public class ServiceInvoicesRepository
             ApplyVat(line, serviceRule, serviceVatLedger, priced);
 
             priced.Lines.Add(line);
+        }
+
+        if (convert != null && convertService != null && convertService.ServiceValue > 0m && !converted)
+        {
+            priced.Errors.Add("Convert : the paid scheduled service of the job is not on its service charges (Job Card Requirements), so the membership free service has nothing to pay.");
         }
 
         //-------------------------------------------------------

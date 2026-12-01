@@ -49,6 +49,7 @@ import { SearchDropdownComponent } from '../../../../shared/components/controls/
 import { DropdownComponent } from '../../../../shared/components/controls/dropdown/dropdown';
 import { TextboxComponent } from '../../../../shared/components/controls/textbox/textbox';
 import { DatepickerComponent } from '../../../../shared/components/controls/datepicker/datepicker';
+import { ToggleSwitchComponent } from '../../../../shared/components/controls/toggle-switch/toggle-switch';
 import { SearchBoxComponent } from '../../../../shared/components/utilities/search-box/search-box';
 import { CommandCenterComponent } from '../../../../shared/components/utilities/command-center/command-center';
 import { ListTableColumn, ListTableComponent, ListTableRowAction, ListTableRowActionEvent } from '../../../../shared/components/layout/list-table/list-table';
@@ -74,6 +75,7 @@ import
     JobCardMotorBike,
     JobCardLookups,
     JobCardScheduleOption,
+    JobCardMembership,
     JobCardAccess,
     JobCardStatusLine,
     JobCardWorkEntry,
@@ -173,6 +175,7 @@ interface CustomerHit
         DropdownComponent,
         TextboxComponent,
         DatepickerComponent,
+        ToggleSwitchComponent,
         SearchBoxComponent,
         CommandCenterComponent,
         ListTableComponent,
@@ -862,6 +865,28 @@ implements OnInit
 
     private schedules:
         JobCardScheduleOption[] = [];
+
+    //===========================================================
+    // The membership free service (owner 2026-11-30) : the bike's
+    // membership offers the service due on the job date; the job
+    // takes it (claim), or it pays the paid scheduled service
+    // (Convert). One free service per visit.
+    //===========================================================
+
+    membership:
+        JobCardMembership | null = null;
+
+    membershipClaim =
+        false;
+
+    membershipConvert =
+        false;
+
+    membershipItems:
+        Option[] = [];
+
+    private membershipKey =
+        '';
 
     private parts:
         WsPartOption[] | null = null;
@@ -1684,6 +1709,10 @@ implements OnInit
         this.jobType = card.JobType ?? '';
         this.scheduleId = card.ServiceVehicleScheduleId ?? null;
         this.scheduleName = card.ScheduleName ?? '';
+        this.membershipClaim = !!card.MembershipClaim;
+        this.membershipConvert = !!card.MembershipConvert;
+        this.membershipKey = '';
+        this.loadMembership(true);
         this.enquiryId = card.ServiceEnquiryId ?? null;
         this.advisorId = card.AdvisorEmployeeId ?? null;
         this.pickupDrop = !!card.PickupDrop;
@@ -1834,6 +1863,7 @@ implements OnInit
     {
         this.jobDate = date ? hrToText(date) : '';
         this.previewNo();
+        this.loadMembership();
         this.cdr.detectChanges();
     }
 
@@ -2114,6 +2144,15 @@ implements OnInit
         void
     {
         this[field] = String(value ?? '');
+
+        // One free service per visit
+        if (field === 'jobType' && this.jobType === 'Free Service' && this.membershipClaim)
+        {
+            this.membershipClaim = false;
+            this.membershipConvert = false;
+            this.toast.info('Membership', 'One free service per visit : the membership free service is not used on this job.');
+        }
+
         this.cdr.detectChanges();
     }
 
@@ -2154,7 +2193,241 @@ implements OnInit
             }
         }
 
+        // One free service per visit : a brand free service drops the
+        // membership one; Convert needs a paid service
+        if (this.membershipClaim)
+        {
+            if (schedule?.ServiceType === 'Free')
+            {
+                this.membershipClaim = false;
+                this.membershipConvert = false;
+                this.toast.info('Membership', 'One free service per visit : the membership free service is not used on this job.');
+            }
+            else if (schedule?.ServiceType !== 'Paid')
+            {
+                this.membershipConvert = false;
+                this.setJobType('Membership Service');
+            }
+            else if (!this.membershipConvert)
+            {
+                this.setJobType('Membership Service');
+            }
+        }
+
         this.cdr.detectChanges();
+    }
+
+
+    //===========================================================
+    // The membership free service
+    //===========================================================
+
+    private setJobType(value: string):
+        void
+    {
+        if (this.jobTypeItems.some(x => x.value === value))
+        {
+            this.jobType = value;
+        }
+    }
+
+    private get pickedSchedule():
+        JobCardScheduleOption | null
+    {
+        return this.schedules.find(x => x.ServiceVehicleScheduleId === this.scheduleId) ?? null;
+    }
+
+    // Convert : the membership free service pays the paid
+    // scheduled service picked
+    get canConvert():
+        boolean
+    {
+        return this.membershipClaim && this.pickedSchedule?.ServiceType === 'Paid';
+    }
+
+    private clearMembership():
+        void
+    {
+        this.membership = null;
+        this.membershipItems = [];
+        this.membershipKey = '';
+
+        if (!this.card)
+        {
+            this.membershipClaim = false;
+            this.membershipConvert = false;
+        }
+    }
+
+    // Read the bike's membership for the chassis and the job date
+    loadMembership(force: boolean = false):
+        void
+    {
+        const chassis =
+            (this.chassisNo ?? '').trim().toUpperCase();
+
+        if (!chassis || !this.jobDate || !this.lookups?.JobTypes?.includes('Membership Service'))
+        {
+            this.clearMembership();
+            this.cdr.detectChanges();
+            return;
+        }
+
+        const key =
+            `${chassis}|${this.jobDate}|${this.card?.PublicId ?? ''}`;
+
+        if (!force && key === this.membershipKey)
+        {
+            return;
+        }
+
+        this.membershipKey = key;
+
+        this.ws.getJobCardMembership(chassis, this.jobDate, this.card?.PublicId ?? null).subscribe(
+        {
+            next:found =>
+            {
+                if (key !== this.membershipKey)
+                {
+                    return;
+                }
+
+                this.membership = found && Number(found.MembershipId) > 0 ? found : null;
+
+                const m = this.membership;
+
+                this.membershipItems =
+                    m && m.Available
+                        ? [
+                            { label:'Not used on this job', value:0 },
+                            {
+                                label:[
+                                    `Free service ${m.ServiceNo} of ${m.TotalServices}`,
+                                    `${m.CardName}${m.IsComplimentary ? ' (Complimentary)' : ''}`,
+                                    m.ToDate ? `till ${wsDay(m.ToDate)}` : ''
+                                ].filter(v => !!v).join('  |  '),
+                                value:1
+                            }
+                          ]
+                        : [];
+
+                // Not available (any more) : a new job cannot take it
+                if (!m || (!m.Available && !m.IsHeld))
+                {
+                    this.membershipClaim = false;
+                    this.membershipConvert = false;
+                }
+
+                this.cdr.detectChanges();
+            },
+            error:() =>
+            {
+                this.membership = null;
+                this.membershipItems = [];
+                this.cdr.detectChanges();
+            }
+        });
+    }
+
+    onChassisDone():
+        void
+    {
+        if (!this.serviceVehicleId)
+        {
+            this.loadMembership();
+        }
+    }
+
+    onMembership(value: any):
+        void
+    {
+        this.membershipClaim = Number(value) === 1;
+
+        if (this.membershipClaim)
+        {
+            if (this.pickedSchedule?.ServiceType === 'Free')
+            {
+                this.scheduleId = null;
+                this.scheduleName = '';
+                this.enquiryId = null;
+                this.toast.info('Membership', 'One free service per visit : the brand free service is taken off this job.');
+            }
+
+            this.setJobType(this.membershipConvert && this.canConvert ? 'Paid Service' : 'Membership Service');
+        }
+        else
+        {
+            this.membershipConvert = false;
+
+            if (this.jobType === 'Membership Service')
+            {
+                this.jobType = '';
+            }
+        }
+
+        this.cdr.detectChanges();
+    }
+
+    onConvert(value: any):
+        void
+    {
+        const on = !!value;
+
+        if (on && !this.canConvert)
+        {
+            this.membershipConvert = false;
+            this.toast.error('Convert', 'Pick the paid scheduled service of the bike first : the membership free service pays it.');
+            this.cdr.detectChanges();
+            return;
+        }
+
+        this.membershipConvert = on;
+        this.setJobType(on ? 'Paid Service' : 'Membership Service');
+        this.cdr.detectChanges();
+    }
+
+    // The line under the bike : the membership, why not, and which
+    // free service to use first (the one that lapses earlier)
+    get membershipHint():
+        string
+    {
+        const m = this.membership;
+
+        if (!m)
+        {
+            return '';
+        }
+
+        const head =
+            `${m.MembershipNo} · ${m.CardName}${m.IsComplimentary ? ' (Complimentary)' : ''} · ${m.Status}`;
+
+        if (!m.Available)
+        {
+            return `${head} : ${m.Reason}`;
+        }
+
+        if (this.membershipClaim)
+        {
+            return this.membershipConvert
+                ? `${head} : free service ${m.ServiceNo} pays the paid service ${this.scheduleName}.`
+                : `${head} : free service ${m.ServiceNo} is used on this job.`;
+        }
+
+        // A brand free service due as well : the one that lapses
+        // earlier first (owner 2026-11-30)
+        const brand =
+            this.schedules
+                .filter(x => x.ServiceType === 'Free' && x.StatusText === 'Due' && !!x.LastDate)
+                .sort((a, b) => a.LastDate.localeCompare(b.LastDate))[0];
+
+        if (brand)
+        {
+            return brand.LastDate <= m.ToDate
+                ? `${head} : use ${brand.ServiceName} first (it lapses ${wsDay(brand.LastDate)}; the membership service lapses ${wsDay(m.ToDate)}).`
+                : `${head} : use membership free service ${m.ServiceNo} first (it lapses ${wsDay(m.ToDate)}; ${brand.ServiceName} lapses ${wsDay(brand.LastDate)}).`;
+        }
+
+        return `${head} : free service ${m.ServiceNo} can be used until ${wsDay(m.ToDate)}.`;
     }
 
     //===========================================================
@@ -2525,6 +2798,7 @@ implements OnInit
         this.bikeChoices = [];
 
         this.buildServiceItems();
+        this.loadMembership(true);
         this.cdr.detectChanges();
     }
 
@@ -2545,6 +2819,7 @@ implements OnInit
         this.scheduleId = null;
         this.scheduleName = '';
         this.enquiryId = null;
+        this.clearMembership();
         this.cdr.detectChanges();
     }
 
@@ -3206,9 +3481,23 @@ implements OnInit
         this.cdr.detectChanges();
     }
 
+    // The membership free service line belongs to the claim (the
+    // Membership Service field) : not edited or removed by hand
+    isMemberLine(line: { ItemKind: string }):
+        boolean
+    {
+        return line.ItemKind === 'Membership';
+    }
+
     removeService(line: Line):
         void
     {
+        if (this.isMemberLine(line))
+        {
+            this.toast.error('Services', 'The membership free service follows the Membership Service field of the bike.');
+            return;
+        }
+
         this.services = this.services.filter(x => x.key !== line.key);
         this.cdr.detectChanges();
     }
@@ -3457,6 +3746,8 @@ implements OnInit
             FuelLevel:this.fuelLevel,
             JobType:this.jobType,
             ServiceVehicleScheduleId:this.scheduleId,
+            MembershipClaim:this.membershipClaim,
+            MembershipConvert:this.membershipClaim && this.membershipConvert,
             ServiceEnquiryId:this.enquiryId,
             AdvisorEmployeeId:this.advisorId,
             BasicRequirement:this.basicRequirement.trim(),

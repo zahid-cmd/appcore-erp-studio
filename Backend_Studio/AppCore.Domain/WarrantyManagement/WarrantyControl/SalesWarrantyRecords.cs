@@ -65,6 +65,20 @@ public class SalesWarrantyRecords
 
     public string VoidReason { get; set; } = string.Empty;
 
+    // (2026-12-01) the battery type from the model's specification
+    // ("Graphene Battery 72V35Ah"), the battery no. from the
+    // purchase, the charger serial from the PDI sheet, the brand's
+    // warranty contact
+    public string BatteryType { get; set; } = string.Empty;
+
+    public string BatteryNo { get; set; } = string.Empty;
+
+    public string ChargerSerial { get; set; } = string.Empty;
+
+    public string ContactPhone { get; set; } = string.Empty;
+
+    public string ContactHours { get; set; } = string.Empty;
+
     public bool IsDeleted { get; set; }
 
     public long? DeletedBy { get; set; }
@@ -96,4 +110,31 @@ public class SalesWarrantyRecordParts
     public int? KmLimit { get; set; }
 
     public string Notes { get; set; } = string.Empty;
+}
+
+
+//===============================================================
+// (2026-12-01) the policy's after-sales benefits copied at
+// delivery (later policy edits do not change a sold bike)
+//===============================================================
+
+public class SalesWarrantyRecordBenefits
+{
+    public long SalesWarrantyRecordBenefitId { get; set; }
+
+    public long SalesWarrantyRecordId { get; set; }
+
+    public string BenefitType { get; set; } = string.Empty;
+
+    public string Title { get; set; } = string.Empty;
+
+    // The last day (Days / Months / Years), else empty
+    public DateOnly? EndDate { get; set; }
+
+    // "72 hours after each repair", "4 free services" ...
+    public string EndText { get; set; } = string.Empty;
+
+    public string Notes { get; set; } = string.Empty;
+
+    public int DisplayOrder { get; set; }
 }

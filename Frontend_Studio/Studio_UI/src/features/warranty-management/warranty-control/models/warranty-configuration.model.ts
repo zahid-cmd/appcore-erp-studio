@@ -11,12 +11,24 @@
                                              a policy
    A period is a number + Days / Months / Years, with an optional
    km limit : the warranty ends at whichever comes first.
+
+   Rework (owner 2026-12-01, WarrantyConfiguration_Rework.sql) :
+     one policy per brand; the whole-bike period is optional;
+     the warranty contact (phone + hours) is on the policy;
+     a coverage row is for all models or for the models chosen
+       (a row for a model wins over the all-models row);
+     Benefits    Warranty Benefits   WBN-001  free services, home
+                                             service, post-repair ...
+     Conditions  Warranty Conditions WCN-001  eligibility / exclusion,
+                                             voids the parts chosen
 ============================================================ */
 
 export type WarrantyConfigTab =
     | 'Parts'
     | 'Policies'
-    | 'Coverages';
+    | 'Coverages'
+    | 'Benefits'
+    | 'Conditions';
 
 
 export type WarrantyPeriodUnit =
@@ -31,6 +43,43 @@ export type WarrantyPolicyState =
     | 'Upcoming'
     | 'Ended'
     | 'Inactive';
+
+
+// Benefits may also run in hours (post-repair warranty)
+export type WarrantyBenefitUnit =
+    | 'Hours'
+    | 'Days'
+    | 'Months'
+    | 'Years';
+
+
+export const WARRANTY_BENEFIT_TYPES:
+    string[] =
+[
+    'Free Services',
+    'Home Service',
+    'Post-Repair Warranty',
+    'Roadside Help',
+    'Other'
+];
+
+
+export const WARRANTY_BENEFIT_UNITS:
+    { label:string; value:WarrantyBenefitUnit }[] =
+[
+    { label:'Hours',  value:'Hours' },
+    { label:'Days',   value:'Days' },
+    { label:'Months', value:'Months' },
+    { label:'Years',  value:'Years' }
+];
+
+
+export const WARRANTY_CONDITION_KINDS:
+    string[] =
+[
+    'Eligibility',
+    'Exclusion'
+];
 
 
 export const WARRANTY_UNITS:
@@ -86,6 +135,15 @@ export interface WarrantyPolicy
     PolicyState:WarrantyPolicyState;
     // Part coverages
     CoverageCount:number;
+    // Rework
+    ContactPhone:string;
+    ContactHours:string;
+    BenefitCount:number;
+    ConditionCount:number;
+    // From the brand's Service Policy
+    FreeServiceCount:number;
+    // Sales warranty records made with the policy
+    RecordCount:number;
 }
 
 
@@ -106,6 +164,47 @@ export interface WarrantyCoverage
     KmLimit:number | null;
     Notes:string;
     IsActive:boolean;
+    // [] = all models of the policy
+    ModelPublicIds:string[];
+    // "All models" / "C32Y, C35"
+    ModelsText:string;
+}
+
+
+export interface WarrantyBenefit
+{
+    WarrantyBenefitId:number;
+    PublicId:string;
+    Code:string;
+    PolicyPublicId:string;
+    BenefitType:string;
+    Title:string;
+    // 0 = not timed
+    PeriodValue:number;
+    PeriodUnit:string;
+    Notes:string;
+    DisplayOrder:number;
+    IsActive:boolean;
+    // "6 Months" / "4 free services"
+    ValueText:string;
+}
+
+
+export interface WarrantyCondition
+{
+    WarrantyConditionId:number;
+    PublicId:string;
+    Code:string;
+    PolicyPublicId:string;
+    Kind:string;
+    RuleText:string;
+    Impact:string;
+    VoidsAllParts:boolean;
+    PartPublicIds:string[];
+    // "Whole warranty" / "Battery, Charger"
+    VoidsText:string;
+    DisplayOrder:number;
+    IsActive:boolean;
 }
 
 
@@ -125,6 +224,8 @@ export interface WarrantyConfiguration
     Parts:WarrantyPart[];
     Policies:WarrantyPolicy[];
     Coverages:WarrantyCoverage[];
+    Benefits:WarrantyBenefit[];
+    Conditions:WarrantyCondition[];
     Brands:WarrantyLookup[];
     Models:WarrantyLookup[];
     // yyyy-MM-dd (server)
@@ -138,6 +239,8 @@ export interface WarrantyConfigurationDefaults
     NextPartOrder:number;
     PolicyCode:string;
     CoverageCode:string;
+    BenefitCode:string;
+    ConditionCode:string;
 }
 
 
@@ -162,9 +265,12 @@ export interface SaveWarrantyPolicy
     EffectiveFrom:string;
     // '' = open-ended
     EffectiveTo:string;
+    // 0 + '' = not given (parts only)
     PeriodValue:number;
     PeriodUnit:string;
     KmLimit:number | null;
+    ContactPhone:string;
+    ContactHours:string;
     Terms:string;
     Exclusions:string;
     Remarks:string;
@@ -181,7 +287,43 @@ export interface SaveWarrantyCoverage
     KmLimit:number | null;
     Notes:string;
     IsActive:boolean;
+    // [] = all models
+    ModelPublicIds:string[];
 }
+
+
+export interface SaveWarrantyBenefit
+{
+    PolicyPublicId:string;
+    BenefitType:string;
+    Title:string;
+    PeriodValue:number;
+    PeriodUnit:string;
+    Notes:string;
+    DisplayOrder:number;
+    IsActive:boolean;
+}
+
+
+export interface SaveWarrantyCondition
+{
+    PolicyPublicId:string;
+    Kind:string;
+    RuleText:string;
+    Impact:string;
+    VoidsAllParts:boolean;
+    PartPublicIds:string[];
+    DisplayOrder:number;
+    IsActive:boolean;
+}
+
+
+export type SaveWarrantyBody =
+    | SaveWarrantyPart
+    | SaveWarrantyPolicy
+    | SaveWarrantyCoverage
+    | SaveWarrantyBenefit
+    | SaveWarrantyCondition;
 
 
 /* ============================================================
@@ -204,27 +346,43 @@ export const WARRANTY_TABS:
     WarrantyTabInfo[] =
 [
     {
-        tab:'Parts',
-        tabLabel:'Warranty Parts',
-        noun:'Warranty Part',
-        icon:'fas fa-puzzle-piece',
-        hint:'The parts a coverage can name : battery, motor, controller, charger ...',
-        path:'parts'
-    },
-    {
         tab:'Policies',
-        tabLabel:'Warranty Policies',
+        tabLabel:'Brand Policies',
         noun:'Warranty Policy',
         icon:'fas fa-shield-halved',
-        hint:'The warranty of a brand (or one model) for a date range : the whole-bike period, terms and exclusions.',
+        hint:'One warranty policy per brand (or one model) : dates, the optional whole-bike period, the warranty contact, terms.',
         path:'policies'
     },
     {
         tab:'Coverages',
-        tabLabel:'Warranty Coverages',
+        tabLabel:'Part Coverages',
         noun:'Warranty Coverage',
         icon:'fas fa-clipboard-check',
-        hint:'Part-level warranty under a policy : battery, motor ... each with its own period and km limit.',
+        hint:'Part-level warranty under a policy, for all models or the models chosen : a row for a model wins over the all-models row.',
         path:'coverages'
+    },
+    {
+        tab:'Benefits',
+        tabLabel:'After-Sales Benefits',
+        noun:'Warranty Benefit',
+        icon:'fas fa-gift',
+        hint:'What the buyer gets after the sale : free services, home service, post-repair warranty, roadside help.',
+        path:'benefits'
+    },
+    {
+        tab:'Conditions',
+        tabLabel:'Conditions',
+        noun:'Warranty Condition',
+        icon:'fas fa-scale-balanced',
+        hint:'Eligibility : must be met for any claim. Exclusion : voids the parts chosen (or the whole warranty).',
+        path:'conditions'
+    },
+    {
+        tab:'Parts',
+        tabLabel:'Warranty Parts',
+        noun:'Warranty Part',
+        icon:'fas fa-puzzle-piece',
+        hint:'The parts a coverage or condition can name : battery, motor, controller, charger ...',
+        path:'parts'
     }
 ];

@@ -44,6 +44,7 @@ from '../../../../shared/print/templates/voucher/voucher.styles';
 
 import
 {
+    BikeAccessoryDelivery,
     BikeDelivery,
     BikeDeliveryAccessory,
     BikeDeliverySheet,
@@ -62,6 +63,14 @@ export interface BikeDeliveryPrintData
 {
     delivery:
         BikeDelivery;
+
+    // The accessories handed over after the bike (owner 2026-12-01) :
+    // each Accessories Delivery with its challan, printed here too
+    accessoryDeliveries?:
+        BikeAccessoryDelivery[];
+
+    accessoryChallan?:
+        (data: { delivery: BikeAccessoryDelivery }, kit: PrintKit) => string;
 }
 
 
@@ -327,7 +336,7 @@ export function blankPdiSheetHtml(sheet: BikeDeliverySheet, kit: PrintKit): stri
 function accessoryRows(items: BikeDeliveryAccessory[], kit: PrintKit): string
 {
     return items
-        .map((a, i) => `<tr><td class="bdp-c">${i + 1}</td><td>${kit.escape(a.AccessoryName)}<span class="bdp-en"> ${kit.escape(a.ProductCode)}</span></td><td>${kit.escape(a.SchemeName)}</td><td class="bdp-r">${a.Quantity} ${kit.escape(a.Unit)}</td><td class="bdp-c">${a.Given ? '<span class="bdp-box-tick bdp-box-on">&#10003;</span>' : a.GiftStatus === 'Pending' ? '<span class="bdp-gift-wait">Pending</span>' : '<span class="bdp-box-tick"></span>'}</td></tr>`)
+        .map((a, i) => `<tr><td class="bdp-c">${i + 1}</td><td>${kit.escape(a.AccessoryName)}<span class="bdp-en"> ${kit.escape(a.ProductCode)}</span></td><td>${kit.escape(a.SchemeName)}</td><td class="bdp-r">${a.Quantity} ${kit.escape(a.Unit)}</td><td class="bdp-c">${a.Given ? '<span class="bdp-box-tick bdp-box-on">&#10003;</span>' + (a.AccessoryDeliveryNo ? `<div class="bdp-given">${kit.escape(kit.date(a.GivenDate))}<br>${kit.escape(a.AccessoryDeliveryNo)}</div>` : '') : a.GiftStatus === 'Pending' ? '<span class="bdp-gift-wait">Pending</span>' : '<span class="bdp-box-tick"></span>'}</td></tr>`)
         .join('');
 }
 
@@ -353,12 +362,12 @@ export function challanHtml(data: BikeDeliveryPrintData, kit: PrintKit): string
             ? ''
             : `<div class="bdp-sub">Accessories with the bike</div>
 ${additional.length ? `<table class="bdp-table">
-  <colgroup><col style="width:8mm"><col><col style="width:48mm"><col style="width:22mm"><col style="width:14mm"></colgroup>
+  <colgroup><col style="width:8mm"><col><col style="width:44mm"><col style="width:20mm"><col style="width:24mm"></colgroup>
   <thead><tr><th colspan="2">Additional accessories</th><th>Scheme</th><th class="bdp-r">Qty</th><th class="bdp-c">Given</th></tr></thead>
   <tbody>${accessoryRows(additional, kit)}</tbody>
 </table>` : ''}
 ${promotional.length ? `<table class="bdp-table">
-  <colgroup><col style="width:8mm"><col><col style="width:48mm"><col style="width:22mm"><col style="width:14mm"></colgroup>
+  <colgroup><col style="width:8mm"><col><col style="width:44mm"><col style="width:20mm"><col style="width:24mm"></colgroup>
   <thead><tr><th colspan="2">Promotional accessories</th><th>Scheme</th><th class="bdp-r">Qty</th><th class="bdp-c">Given</th></tr></thead>
   <tbody>${accessoryRows(promotional, kit)}</tbody>
 </table>` : ''}`;
@@ -475,6 +484,8 @@ td > .bdp-en:first-of-type { display: block; }
 .bdp-box-tick { display: inline-block; width: 3.6mm; height: 3.6mm; border: 1px solid #64748b; border-radius: 0.6mm; }
 .bdp-box-on { font-size: 8pt; line-height: 3.4mm; font-weight: 700; text-align: center; }
 .bdp-gift-wait { font-size: 7.5pt; color: #92400e; }
+/* an accessory given after the bike : its date and challan no */
+.bdp-given { margin-top: 0.4mm; font-size: 6.2pt; line-height: 1.25; color: #334155; white-space: nowrap; }
 .bdp-note { margin: 1mm 0 2mm; font-size: 7.6pt; color: #334155; }
 .bdp-foot { display: flex; flex-direction: column; gap: 0.6mm; margin: 0 0 1.2mm; font-size: 7pt; color: #334155; }
 `;
@@ -499,13 +510,33 @@ export const BIKE_DELIVERIES_PRINT:
     ):
         Promise<BikeDeliveryPrintData>
     {
-        const delivery =
-            await firstValueFrom(
-                injector
-                    .get(BikeDeliveriesService)
-                    .getById(String(id)));
+        const service =
+            injector.get(BikeDeliveriesService);
 
-        return { delivery };
+        const delivery =
+            await firstValueFrom(service.getById(String(id)));
+
+        if (delivery.AccessoryDeliveries.length === 0)
+        {
+            return { delivery };
+        }
+
+        // The later hand-overs of accessories : their challans are
+        // printed with the bike's documents (loaded here, so the
+        // two print files do not need each other at start)
+        const accessoryDeliveries: BikeAccessoryDelivery[] =
+            [];
+
+        for (const ref of delivery.AccessoryDeliveries)
+        {
+            accessoryDeliveries.push(
+                await firstValueFrom(service.getAccessoryDelivery(ref.PublicId)));
+        }
+
+        const challan =
+            await import('./bike-accessory-deliveries.print');
+
+        return { delivery, accessoryDeliveries, accessoryChallan:challan.accessoriesChallanHtml };
     },
 
     denyReason():
@@ -530,6 +561,17 @@ export const BIKE_DELIVERIES_PRINT:
             title:'Delivery Challan',
             icon:'fas fa-truck-ramp-box',
             render:(data, kit) => challanHtml(data, kit),
+            css:BIKE_DELIVERY_CSS()
+        },
+        {
+            key:'accessory-challans',
+            title:'Accessories Delivery Challans',
+            icon:'fas fa-gift',
+            available:(data) => (data.accessoryDeliveries ?? []).length > 0 && !!data.accessoryChallan,
+            render:(data, kit) =>
+                (data.accessoryDeliveries ?? [])
+                    .map(x => data.accessoryChallan!({ delivery:x }, kit))
+                    .join(''),
             css:BIKE_DELIVERY_CSS()
         },
         {

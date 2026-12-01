@@ -60,4 +60,24 @@ public interface IWarrantyConfigurationRepository
     Task DeleteCoverageAsync(Guid publicId, long userId);
 
     Task<bool> RestoreCoverageAsync(long userId);
+
+    //===========================================================
+    // (2026-12-01) Warranty Benefits / Conditions
+    //===========================================================
+
+    Task<Guid> CreateBenefitAsync(SaveWarrantyBenefitDto dto, long userId);
+
+    Task UpdateBenefitAsync(Guid publicId, SaveWarrantyBenefitDto dto, long userId);
+
+    Task DeleteBenefitAsync(Guid publicId, long userId);
+
+    Task<bool> RestoreBenefitAsync(long userId);
+
+    Task<Guid> CreateConditionAsync(SaveWarrantyConditionDto dto, long userId);
+
+    Task UpdateConditionAsync(Guid publicId, SaveWarrantyConditionDto dto, long userId);
+
+    Task DeleteConditionAsync(Guid publicId, long userId);
+
+    Task<bool> RestoreConditionAsync(long userId);
 }

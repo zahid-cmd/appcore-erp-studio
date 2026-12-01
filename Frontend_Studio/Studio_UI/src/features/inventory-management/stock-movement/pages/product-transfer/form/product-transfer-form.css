@@ -4299,3 +4299,177 @@
         grid-template-columns: minmax(0, 1fr);
     }
 }
+
+
+/*===============================================================
+  LAYOUT 2026-12-01 (owner) : as the other form pages - Transfer
+  Information at the top of the left column, the Add <item> card
+  under it, the Transfer Summary the full height on the right.
+  Product Type : each choice as wide as its words (Spare Parts &
+  Lubricants no longer clipped)
+===============================================================*/
+
+.pa-split
+{
+    grid-template-columns: minmax(460px, 36%) minmax(0, 1fr);
+}
+
+.pa-left > .pt-info-card
+{
+    flex: 0 0 auto;
+}
+
+.pt-info-card .pa-fields
+{
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 12px;
+    align-items: end;
+    padding: 10px 16px 14px;
+}
+
+.pt-info-card .pa-type-line
+{
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+}
+
+:host ::ng-deep .pt-info-card .pa-fields .textbox-container,
+:host ::ng-deep .pt-info-card .pa-fields .datepicker-container,
+:host ::ng-deep .pt-info-card .pa-fields .dropdown-container
+{
+    margin-bottom: 0;
+}
+
+.pt-info-card .pt-wh
+{
+    display: block;
+    min-width: 0;
+}
+
+/* Product Type : the choices share the width by their words */
+:host ::ng-deep .pt-info-card .pa-type-seg .control-segment
+{
+    display: flex;
+    width: 100%;
+}
+
+:host ::ng-deep .pt-info-card .pa-type-seg .segment
+{
+    flex: 1 1 auto;
+    min-width: max-content;
+    padding: 0 12px;
+    font-size: 13.5px;
+    overflow: visible;
+    text-overflow: clip;
+}
+
+/* Add <item> : Brand · product on one row */
+.pt-bp
+{
+    display: grid;
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+    gap: 12px;
+    align-items: end;
+}
+
+.pt-bp app-search-dropdown
+{
+    display: block;
+    min-width: 0;
+}
+
+:host ::ng-deep .pt-bp .dropdown-container
+{
+    margin-bottom: 0;
+}
+
+@media (max-width: 1100px)
+{
+    .pa-split
+    {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+
+/* Transfer Summary in the narrower right column (2026-12-01) :
+   tighter figure columns so the product column keeps its room;
+   headers on one line */
+.pt-c-stock { width: 96px; }
+.pt-c-qty { width: 86px; }
+.pt-c-unit { width: 62px; }
+.pt-c-value { width: 110px; }
+.pt-c-place { width: 150px; }
+.pt-c-notes { width: 15%; }
+.pt-c-act { width: 84px; }
+
+.pt-table
+{
+    min-width: 860px;
+}
+
+.pt-table th
+{
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+
+/* View (2026-12-01) : the left column fits - Transfer Information
+   and Details as compact tiles */
+.pt-info-facts
+{
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 6px 8px;
+    padding: 8px 12px 10px;
+}
+
+.pt-info-facts .pt-f-third
+{
+    grid-column: span 2;
+}
+
+.pt-info-facts .pt-f-full
+{
+    grid-column: 1 / -1;
+}
+
+.pt-info-facts .rc-fact > strong > i
+{
+    margin-right: 4px;
+    color: #2563eb;
+    font-size: 12.5px;
+}
+
+.pa-details .rc-facts
+{
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px 8px;
+    padding: 8px 12px 10px;
+}
+
+.pt-info-facts .rc-fact,
+.pa-details .rc-fact
+{
+    gap: 1px;
+    padding: 4px 10px 5px;
+}
+
+.pt-info-facts .rc-fact > span,
+.pa-details .rc-fact > span
+{
+    font-size: 10.5px;
+}
+
+.pt-info-facts .rc-fact > strong,
+.pa-details .rc-fact > strong
+{
+    font-size: 14px;
+}
+
+.pa-details .pa-card-hint
+{
+    padding-top: 0;
+}

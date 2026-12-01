@@ -8,7 +8,7 @@
 
         title="Warranty Configuration"
 
-        subtitle="Warranty parts, policies and what each policy covers"
+        subtitle="One warranty policy per brand : its part coverages, after-sales benefits and conditions"
 
         icon="fas fa-shield-halved">
 
@@ -125,7 +125,7 @@
 
                         </div>
                     }
-                    @else if (selectedTab === 'Coverages')
+                    @else if (policyScoped)
                     {
                         <div class="wc-filter wc-filter-wide">
 
@@ -167,6 +167,99 @@
                 </div>
 
             </app-page-toolbar>
+
+
+            <!-- POLICY CARD : the policy chosen on the toolbar -->
+
+            @if (selectedPolicy; as p)
+            {
+                <div class="wc-policy-card">
+
+                    <div class="wc-policy-head">
+
+                        <span class="wc-policy-icon">
+                            <i class="fas fa-shield-halved"></i>
+                        </span>
+
+                        <div class="wc-policy-text">
+
+                            <span class="wc-policy-name">
+
+                                {{ p.Name }}
+
+                                <span
+
+                                    class="wc-chip"
+
+                                    [class.wc-chip-ok]="p.IsActive && p.PolicyState === 'Current'">
+
+                                    {{ p.IsActive ? p.PolicyState : 'Inactive' }}
+
+                                </span>
+
+                            </span>
+
+                            <span class="wc-policy-sub">
+                                {{ p.Code }} · {{ p.BrandName }} · {{ policyModelsText }} · {{ p.RangeText }}
+                            </span>
+
+                        </div>
+
+                        <button
+
+                            type="button"
+
+                            class="wc-policy-edit"
+
+                            title="Edit the policy"
+
+                            (click)="editSelectedPolicy()">
+
+                            <i class="fas fa-pen"></i>
+
+                            Edit
+
+                        </button>
+
+                    </div>
+
+
+                    <div class="wc-tiles">
+
+                        <div class="wc-tile">
+                            <span class="wc-tile-label">Whole Bike</span>
+                            <b class="wc-tile-value">{{ p.WarrantyText }}</b>
+                            <span class="wc-tile-sub">{{ p.PeriodValue > 0 ? 'or the part rows, if longer' : 'optional : parts only' }}</span>
+                        </div>
+
+                        <div class="wc-tile">
+                            <span class="wc-tile-label">Models</span>
+                            <b class="wc-tile-value">{{ policyModelsText }}</b>
+                            <span class="wc-tile-sub">a coverage row can narrow it</span>
+                        </div>
+
+                        <div class="wc-tile">
+                            <span class="wc-tile-label">Warranty Contact</span>
+                            <b class="wc-tile-value">{{ p.ContactPhone || 'Not set' }}</b>
+                            <span class="wc-tile-sub">{{ p.ContactHours || 'Edit the policy to add it' }}</span>
+                        </div>
+
+                        <div class="wc-tile">
+                            <span class="wc-tile-label">Free Services</span>
+                            <b class="wc-tile-value">{{ policyFreeText }}</b>
+                            <span class="wc-tile-sub">from the brand's Service Policy</span>
+                        </div>
+
+                        <div class="wc-tile">
+                            <span class="wc-tile-label">In Use</span>
+                            <b class="wc-tile-value">{{ p.RecordCount }} warranty record{{ p.RecordCount === 1 ? '' : 's' }}</b>
+                            <span class="wc-tile-sub">taken at bike delivery</span>
+                        </div>
+
+                    </div>
+
+                </div>
+            }
 
 
             <app-page-canvas
@@ -611,6 +704,60 @@
 
                             <app-form-section
 
+                                title="Warranty Contact"
+
+                                icon="fas fa-headset">
+
+                                <div class="wc-grid">
+
+                                    <app-textbox
+
+                                        label="Hotline / Phone"
+
+                                        placeholder="+880 1XXX-XXXXXX"
+
+                                        textCase="none"
+
+                                        [maxLength]="50"
+
+                                        [value]="contactPhone"
+
+                                        (valueChange)="onContactPhoneChange($event)"
+
+                                        [disabled]="controlsOff">
+
+                                    </app-textbox>
+
+                                    <app-textbox
+
+                                        label="Hours"
+
+                                        placeholder="9:00 AM - 6:00 PM"
+
+                                        textCase="none"
+
+                                        [maxLength]="100"
+
+                                        [value]="contactHours"
+
+                                        (valueChange)="onContactHoursChange($event)"
+
+                                        [disabled]="controlsOff">
+
+                                    </app-textbox>
+
+                                </div>
+
+                                <p class="wc-note">
+                                    <i class="fas fa-circle-info"></i>
+                                    Copied on each warranty record at delivery and printed on the warranty card.
+                                </p>
+
+                            </app-form-section>
+
+
+                            <app-form-section
+
                                 title="Terms & Exclusions"
 
                                 icon="fas fa-file-contract">
@@ -791,6 +938,66 @@
 
                             <app-form-section
 
+                                title="Models"
+
+                                icon="fas fa-motorcycle">
+
+                                <div class="wc-chips">
+
+                                    <button
+
+                                        type="button"
+
+                                        class="wc-pick"
+
+                                        [class.wc-pick-on]="coverageModelIds.length === 0"
+
+                                        [disabled]="controlsOff"
+
+                                        (click)="allCoverageModels()">
+
+                                        <i class="fas fa-layer-group"></i>
+
+                                        All models
+
+                                    </button>
+
+                                    @for (m of coverageModelChoices; track m.PublicId)
+                                    {
+                                        <button
+
+                                            type="button"
+
+                                            class="wc-pick"
+
+                                            [class.wc-pick-on]="isCoverageModel(m.PublicId)"
+
+                                            [disabled]="controlsOff"
+
+                                            (click)="toggleCoverageModel(m.PublicId)">
+
+                                            @if (isCoverageModel(m.PublicId))
+                                            {
+                                                <i class="fas fa-check"></i>
+                                            }
+
+                                            {{ m.Name }}
+
+                                        </button>
+                                    }
+
+                                </div>
+
+                                <p class="wc-note">
+                                    <i class="fas fa-circle-info"></i>
+                                    {{ coverageModelsHint }}
+                                </p>
+
+                            </app-form-section>
+
+
+                            <app-form-section
+
                                 title="Part Warranty"
 
                                 icon="fas fa-hourglass-half">
@@ -850,7 +1057,457 @@
 
                                 <p class="wc-note">
                                     <i class="fas fa-lock"></i>
-                                    The policy and the part are locked after saving. The period, km limit, notes and status can be changed.
+                                    The policy and the part are locked after saving. The models, period, km limit, notes and status can be changed.
+                                </p>
+
+                            </app-form-section>
+                        }
+
+
+                        <!-- =========================================
+                             WARRANTY BENEFIT
+                        ========================================== -->
+
+                        @if (panelTab === 'Benefits')
+                        {
+                            <app-form-section
+
+                                title="After-Sales Benefit"
+
+                                icon="fas fa-gift">
+
+                                <div class="wc-grid">
+
+                                    <app-textbox
+
+                                        label="Code"
+
+                                        placeholder="Auto generated"
+
+                                        [value]="code"
+
+                                        [readonly]="true"
+
+                                        [required]="true">
+
+                                    </app-textbox>
+
+                                    <app-dropdown
+
+                                        label="Benefit Type"
+
+                                        [items]="benefitTypeItems"
+
+                                        [value]="benefitType"
+
+                                        (valueChange)="onBenefitTypeChange($event)"
+
+                                        [disabled]="controlsOff"
+
+                                        [required]="true">
+
+                                    </app-dropdown>
+
+                                    <div class="wc-wide">
+
+                                        <app-dropdown
+
+                                            label="Warranty Policy"
+
+                                            [items]="policyItemsFor(benefitPolicyId)"
+
+                                            [value]="benefitPolicyId"
+
+                                            (valueChange)="onBenefitPolicyChange($event)"
+
+                                            [disabled]="scopeLocked"
+
+                                            [required]="true">
+
+                                        </app-dropdown>
+
+                                    </div>
+
+                                    <div class="wc-wide">
+
+                                        <app-textbox
+
+                                            label="Benefit"
+
+                                            placeholder="e.g. Doorstep home service"
+
+                                            textCase="none"
+
+                                            [maxLength]="150"
+
+                                            [value]="benefitTitle"
+
+                                            (valueChange)="onBenefitTitleChange($event)"
+
+                                            [disabled]="controlsOff">
+
+                                        </app-textbox>
+
+                                    </div>
+
+                                </div>
+
+                            </app-form-section>
+
+
+                            <app-form-section
+
+                                title="How Long"
+
+                                icon="fas fa-hourglass-half">
+
+                                <div class="wc-period">
+
+                                    <app-textbox
+
+                                        label="Period"
+
+                                        placeholder="Not timed"
+
+                                        inputMode="numeric"
+
+                                        [value]="benefitPeriodText"
+
+                                        (valueChange)="onBenefitPeriodChange($event)"
+
+                                        [disabled]="controlsOff">
+
+                                    </app-textbox>
+
+                                    <app-dropdown
+
+                                        label="Unit"
+
+                                        [items]="benefitUnitItems"
+
+                                        [value]="benefitUnit"
+
+                                        (valueChange)="onBenefitUnitChange($event)"
+
+                                        [disabled]="controlsOff">
+
+                                    </app-dropdown>
+
+                                    <app-textbox
+
+                                        label="Order"
+
+                                        placeholder="Auto"
+
+                                        inputMode="numeric"
+
+                                        [value]="benefitOrderText"
+
+                                        (valueChange)="onBenefitOrderChange($event)"
+
+                                        [disabled]="controlsOff">
+
+                                    </app-textbox>
+
+                                </div>
+
+                                <p
+
+                                    class="wc-note"
+
+                                    [class.wc-note-error]="!!benefitError">
+
+                                    <i [class]="benefitError ? 'fas fa-triangle-exclamation' : 'fas fa-circle-info'"></i>
+
+                                    {{ benefitError || benefitHint }}
+
+                                </p>
+
+                            </app-form-section>
+
+
+                            <app-form-section
+
+                                title="Status & Control"
+
+                                icon="fas fa-toggle-on">
+
+                                <div class="wc-grid">
+
+                                    <app-dropdown
+
+                                        label="Status"
+
+                                        [items]="statusItems"
+
+                                        [value]="benefitActive"
+
+                                        (valueChange)="onBenefitStatusChange($event)"
+
+                                        [disabled]="controlsOff"
+
+                                        [required]="true">
+
+                                    </app-dropdown>
+
+                                    <div class="wc-wide">
+
+                                        <app-textbox
+
+                                            label="Notes"
+
+                                            placeholder="e.g. inside the city service zone"
+
+                                            textCase="none"
+
+                                            [maxLength]="500"
+
+                                            [value]="benefitNotes"
+
+                                            (valueChange)="onBenefitNotesChange($event)"
+
+                                            [disabled]="controlsOff">
+
+                                        </app-textbox>
+
+                                    </div>
+
+                                </div>
+
+                                <p class="wc-note">
+                                    <i class="fas fa-file-signature"></i>
+                                    Copied on each warranty record at delivery, with its end date.
+                                </p>
+
+                            </app-form-section>
+                        }
+
+
+                        <!-- =========================================
+                             WARRANTY CONDITION
+                        ========================================== -->
+
+                        @if (panelTab === 'Conditions')
+                        {
+                            <app-form-section
+
+                                title="Warranty Condition"
+
+                                icon="fas fa-scale-balanced">
+
+                                <div class="wc-grid">
+
+                                    <app-textbox
+
+                                        label="Code"
+
+                                        placeholder="Auto generated"
+
+                                        [value]="code"
+
+                                        [readonly]="true"
+
+                                        [required]="true">
+
+                                    </app-textbox>
+
+                                    <app-dropdown
+
+                                        label="Kind"
+
+                                        [items]="conditionKindItems"
+
+                                        [value]="conditionKind"
+
+                                        (valueChange)="onConditionKindChange($event)"
+
+                                        [disabled]="controlsOff"
+
+                                        [required]="true">
+
+                                    </app-dropdown>
+
+                                    <div class="wc-wide">
+
+                                        <app-dropdown
+
+                                            label="Warranty Policy"
+
+                                            [items]="policyItemsFor(conditionPolicyId)"
+
+                                            [value]="conditionPolicyId"
+
+                                            (valueChange)="onConditionPolicyChange($event)"
+
+                                            [disabled]="scopeLocked"
+
+                                            [required]="true">
+
+                                        </app-dropdown>
+
+                                    </div>
+
+                                    <div class="wc-wide">
+
+                                        <app-textbox
+
+                                            label="Rule"
+
+                                            placeholder="e.g. Improper charging or a non-original charger"
+
+                                            textCase="none"
+
+                                            [maxLength]="200"
+
+                                            [value]="conditionRule"
+
+                                            (valueChange)="onConditionRuleChange($event)"
+
+                                            [disabled]="controlsOff"
+
+                                            [required]="true">
+
+                                        </app-textbox>
+
+                                    </div>
+
+                                </div>
+
+                                <div class="wc-stack">
+
+                                    <app-textarea
+
+                                        label="Impact"
+
+                                        placeholder="What happens to the claim (e.g. battery and controller claims are refused)"
+
+                                        [rows]="2"
+
+                                        [maxLength]="500"
+
+                                        [value]="conditionImpact"
+
+                                        (valueChange)="onConditionImpactChange($event)"
+
+                                        [disabled]="controlsOff">
+
+                                    </app-textarea>
+
+                                </div>
+
+                            </app-form-section>
+
+
+                            <app-form-section
+
+                                title="Voids"
+
+                                icon="fas fa-ban">
+
+                                <div class="wc-grid">
+
+                                    <app-dropdown
+
+                                        label="Voids"
+
+                                        [items]="voidsItems"
+
+                                        [value]="conditionVoidsAll ? 'all' : 'parts'"
+
+                                        (valueChange)="onConditionVoidsChange($event)"
+
+                                        [disabled]="controlsOff"
+
+                                        [required]="true">
+
+                                    </app-dropdown>
+
+                                    <app-textbox
+
+                                        label="Order"
+
+                                        placeholder="Auto"
+
+                                        inputMode="numeric"
+
+                                        [value]="conditionOrderText"
+
+                                        (valueChange)="onConditionOrderChange($event)"
+
+                                        [disabled]="controlsOff">
+
+                                    </app-textbox>
+
+                                </div>
+
+                                @if (!conditionVoidsAll)
+                                {
+                                    <div class="wc-chips">
+
+                                        @for (part of conditionPartChoices; track part.PublicId)
+                                        {
+                                            <button
+
+                                                type="button"
+
+                                                class="wc-pick"
+
+                                                [class.wc-pick-on]="isConditionPart(part.PublicId)"
+
+                                                [disabled]="controlsOff"
+
+                                                (click)="toggleConditionPart(part.PublicId)">
+
+                                                @if (isConditionPart(part.PublicId))
+                                                {
+                                                    <i class="fas fa-check"></i>
+                                                }
+
+                                                {{ part.Name }}
+
+                                            </button>
+                                        }
+
+                                    </div>
+                                }
+
+                                <p class="wc-note">
+                                    <i class="fas fa-circle-info"></i>
+                                    {{ conditionHint }}
+                                </p>
+
+                            </app-form-section>
+
+
+                            <app-form-section
+
+                                title="Status & Control"
+
+                                icon="fas fa-toggle-on">
+
+                                <div class="wc-grid">
+
+                                    <app-dropdown
+
+                                        label="Status"
+
+                                        [items]="statusItems"
+
+                                        [value]="conditionActive"
+
+                                        (valueChange)="onConditionStatusChange($event)"
+
+                                        [disabled]="controlsOff"
+
+                                        [required]="true">
+
+                                    </app-dropdown>
+
+                                </div>
+
+                                <p class="wc-note">
+                                    <i class="fas fa-list-check"></i>
+                                    Sales Warranty Claims will tick these one by one.
                                 </p>
 
                             </app-form-section>
@@ -913,7 +1570,7 @@
 
                                         label="Period"
 
-                                        placeholder="2"
+                                        [placeholder]="panelTab === 'Policies' ? 'Not given' : '2'"
 
                                         inputMode="numeric"
 
@@ -923,7 +1580,7 @@
 
                                         [disabled]="controlsOff"
 
-                                        [required]="true">
+                                        [required]="panelTab !== 'Policies'">
 
                                     </app-textbox>
 

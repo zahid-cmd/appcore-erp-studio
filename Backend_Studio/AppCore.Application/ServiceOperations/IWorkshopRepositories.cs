@@ -56,6 +56,9 @@ public interface IJobCardsRepository
     // name (Service Vehicles first, then bikes of earlier job cards)
     Task<List<JobCardBikeDto>> FindBikesAsync(string? find);
 
+    // The bike's membership free service on the job date (null : none)
+    Task<JobCardMembershipDto?> GetMembershipAsync(string? chassisNo, string? jobDate, Guid? publicId);
+
     // New Job page : a bike we do not sell (brand + typed model +
     // colour) joins the workshop's own list; the one already there
     // is answered when it is the same

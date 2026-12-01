@@ -72,6 +72,7 @@ from '../sales-return.config';
 import
 {
     SalesReturn,
+    SalesReturnGift,
     SalesReturnInvoice,
     SalesReturnInvoiceItem,
     SalesReturnInvoiceLine,
@@ -315,6 +316,76 @@ export class SalesReturnForm
         this.cdr.detectChanges();
     }
 
+    //===========================================================
+    // MB (owner 2026-12-01) : the accessories given with the bike.
+    // A ticked one comes back with the bike (into the showroom's
+    // stock); one not ticked stays with the customer. To Regular
+    // Stock : all ticked to start with. To Used Bikes Stock : none.
+    //===========================================================
+
+    giftBack = new Set<number>();
+
+    giftsOf(entry: EntryLine): SalesReturnGift[]
+    {
+        return (this.invoice?.Gifts ?? []).filter(x => x.SalesInvoiceLineId === entry.line.SalesInvoiceLineId);
+    }
+
+    isGiftBack(gift: SalesReturnGift): boolean
+    {
+        return this.giftBack.has(gift.BikeGiftIssueId);
+    }
+
+    onGift(gift: SalesReturnGift, checked: boolean): void
+    {
+        if (this.isView || gift.State !== 'Given')
+        {
+            return;
+        }
+
+        if (checked)
+        {
+            this.giftBack.add(gift.BikeGiftIssueId);
+        }
+        else
+        {
+            this.giftBack.delete(gift.BikeGiftIssueId);
+        }
+
+        this.cdr.detectChanges();
+    }
+
+    // What happens to it, in words
+    giftNote(gift: SalesReturnGift): string
+    {
+        if (gift.State === 'Pending')
+        {
+            return this.isPosted ? 'Was pending · cancelled' : 'Pending · will be cancelled';
+        }
+
+        if (gift.State === 'NotGiven')
+        {
+            return this.isPosted ? 'Was not handed over · back in stock' : 'Not handed over · goes back to stock';
+        }
+
+        return this.isGiftBack(gift)
+            ? (this.isPosted ? 'Returned · back in stock' : 'Returned with the bike')
+            : (this.isPosted ? 'Kept by the customer' : 'Customer keeps it');
+    }
+
+    private get isPosted(): boolean
+    {
+        return this.isView && this.saved?.Status === 'Posted';
+    }
+
+    private resetGifts(): void
+    {
+        this.giftBack =
+            new Set<number>(
+                this.isTakeBack
+                    ? []
+                    : (this.invoice?.Gifts ?? []).filter(x => x.State === 'Given').map(x => x.BikeGiftIssueId));
+    }
+
     // The switch Take Back to Regular Stock (owner 2026-11-27).
     // Off (the default) : a bike that comes back is a used bike - it
     // goes to the Used Bikes stock at its take-back value. On : a
@@ -378,6 +449,9 @@ export class SalesReturnForm
         }
 
         this.tickOnlyBike();
+
+        // (the accessories start again for the other stock)
+        this.resetGifts();
 
         this.formError = '';
         this.cdr.detectChanges();
@@ -865,6 +939,12 @@ export class SalesReturnForm
                         if (!editing)
                         {
                             this.tickOnlyBike();
+
+                            this.resetGifts();
+                        }
+                        else
+                        {
+                            this.giftBack = new Set<number>(editing.ReturnedGiftIds);
                         }
 
                         this.cdr.detectChanges();
@@ -1248,6 +1328,11 @@ export class SalesReturnForm
             TakeBackValue:this.isTakeBack ? this.takeBack : 0,
             ResaleBranchId:this.isTakeBack ? this.resaleBranchId : 0,
             ToRegularStock:this.isMb && !this.isTakeBack,
+            ReturnedGiftIds:
+                this.chosen
+                    .flatMap(x => this.giftsOf(x))
+                    .filter(x => x.State === 'Given' && this.isGiftBack(x))
+                    .map(x => x.BikeGiftIssueId),
             Lines:
                 this.chosen.map
                 (

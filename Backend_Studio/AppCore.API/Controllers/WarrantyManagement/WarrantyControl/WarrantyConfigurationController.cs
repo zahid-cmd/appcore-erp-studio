@@ -30,6 +30,10 @@ namespace AppCore.Api.Controllers.WarrantyManagement.WarrantyControl;
 //   DELETE policies/{publicId}             PUT    policies/restore
 //   POST   coverages                       PUT    coverages/{publicId}
 //   DELETE coverages/{publicId}            PUT    coverages/restore
+//   POST   benefits                        PUT    benefits/{publicId}
+//   DELETE benefits/{publicId}             PUT    benefits/restore
+//   POST   conditions                      PUT    conditions/{publicId}
+//   DELETE conditions/{publicId}           PUT    conditions/restore
 //
 // Errors : { message } with 400 (input or rule broken), 403 (no
 // permission), 404 (not found), 409 (delete / restore refused),
@@ -366,5 +370,92 @@ public class WarrantyConfigurationController
         long userId = UserId;
 
         return Restored(() => _repository.RestoreCoverageAsync(userId), "There are no deleted warranty coverages to restore.");
+    }
+
+
+    //===========================================================
+    // Warranty Benefits (After-Sales Benefits tab)
+    //===========================================================
+
+    [HttpPost("benefits")]
+    public Task<IActionResult> CreateBenefit([FromBody] SaveWarrantyBenefitDto? dto)
+    {
+        long userId = UserId;
+
+        return Guarded(
+            "Add",
+            async () => Ok(await _repository.CreateBenefitAsync(dto ?? new SaveWarrantyBenefitDto(), userId)),
+            "The warranty benefit could not be saved.");
+    }
+
+
+    [HttpPut("benefits/{publicId:guid}")]
+    public Task<IActionResult> UpdateBenefit(Guid publicId, [FromBody] SaveWarrantyBenefitDto? dto)
+    {
+        long userId = UserId;
+
+        return Updated(() => _repository.UpdateBenefitAsync(publicId, dto ?? new SaveWarrantyBenefitDto(), userId));
+    }
+
+
+    [HttpDelete("benefits/{publicId:guid}")]
+    public Task<IActionResult> DeleteBenefit(Guid publicId)
+    {
+        long userId = UserId;
+
+        return Deleted(() => _repository.DeleteBenefitAsync(publicId, userId));
+    }
+
+
+    [HttpPut("benefits/restore")]
+    public Task<IActionResult> RestoreBenefit()
+    {
+        long userId = UserId;
+
+        return Restored(() => _repository.RestoreBenefitAsync(userId), "There are no deleted warranty benefits to restore.");
+    }
+
+
+
+    //===========================================================
+    // Warranty Conditions (Conditions tab)
+    //===========================================================
+
+    [HttpPost("conditions")]
+    public Task<IActionResult> CreateCondition([FromBody] SaveWarrantyConditionDto? dto)
+    {
+        long userId = UserId;
+
+        return Guarded(
+            "Add",
+            async () => Ok(await _repository.CreateConditionAsync(dto ?? new SaveWarrantyConditionDto(), userId)),
+            "The warranty condition could not be saved.");
+    }
+
+
+    [HttpPut("conditions/{publicId:guid}")]
+    public Task<IActionResult> UpdateCondition(Guid publicId, [FromBody] SaveWarrantyConditionDto? dto)
+    {
+        long userId = UserId;
+
+        return Updated(() => _repository.UpdateConditionAsync(publicId, dto ?? new SaveWarrantyConditionDto(), userId));
+    }
+
+
+    [HttpDelete("conditions/{publicId:guid}")]
+    public Task<IActionResult> DeleteCondition(Guid publicId)
+    {
+        long userId = UserId;
+
+        return Deleted(() => _repository.DeleteConditionAsync(publicId, userId));
+    }
+
+
+    [HttpPut("conditions/restore")]
+    public Task<IActionResult> RestoreCondition()
+    {
+        long userId = UserId;
+
+        return Restored(() => _repository.RestoreConditionAsync(userId), "There are no deleted warranty conditions to restore.");
     }
 }

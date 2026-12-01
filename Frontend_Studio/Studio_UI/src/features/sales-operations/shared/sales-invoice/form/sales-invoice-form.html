@@ -353,12 +353,14 @@
 
 
             <!-- =============================================
-                 CANCEL (inline panel; no pop-up)
+                 CANCEL (a fixed pop-up; owner 2026-12-01)
             ============================================== -->
 
             @if (cancelOpen && invoice)
             {
-                <div class="si-card si-cancel">
+                <div class="si-cancel-back" (click)="closeCancel()">
+
+                <div class="si-card si-cancel si-cancel-pop" (click)="$event.stopPropagation()">
 
                     <div class="si-card-header si-card-header-danger">
 
@@ -444,6 +446,8 @@
                         }
 
                     </div>
+
+                </div>
 
                 </div>
             }

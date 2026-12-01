@@ -133,6 +133,13 @@
                             <app-textbox label="Void Reason" [value]="doc.voidReason" [disabled]="true"></app-textbox>
                         }
 
+                        <div class="jc-two">
+                            <app-textbox label="Battery" [value]="doc.batteryType || 'Not in the model spec'" [disabled]="true"></app-textbox>
+                            <app-textbox label="Battery No" [value]="doc.batteryNo || '-'" [disabled]="true"></app-textbox>
+                            <app-textbox label="Charger Serial" [value]="doc.chargerSerial || '-'" [disabled]="true"></app-textbox>
+                            <app-textbox label="Warranty Contact" [value]="(doc.contactPhone || '-') + (doc.contactHours ? '  (' + doc.contactHours + ')' : '')" [disabled]="true"></app-textbox>
+                        </div>
+
                         <span class="hp-note">The record is made when the bike is delivered, from the warranty policy of its brand and model valid on that day. The warranty ends at the end date or the km limit, whichever comes first.</span>
 
                     </section>
@@ -175,6 +182,44 @@
                         @empty
                         {
                             <div class="pfx-empty">The policy has no part coverages : only the whole-bike warranty applies.</div>
+                        }
+
+                        <header class="pf-card-head jc-head swr-gap">
+                            <span class="swr-title">
+                                <i class="fas fa-gift"></i>
+                                After-Sales Benefits
+                            </span>
+                        </header>
+
+                        @if ((doc.benefits ?? []).length > 0)
+                        {
+                            <div class="swr-row swr-benefit jc-cols">
+                                <span></span>
+                                <span>Benefit</span>
+                                <span>Until</span>
+                                <span>Details</span>
+                                <span>Notes</span>
+                                <span>State</span>
+                            </div>
+                        }
+
+                        @for (b of (doc.benefits ?? []); track $index; let i = $index)
+                        {
+                            <div class="swr-row swr-benefit jc-item">
+                                <span class="jc-no">{{ i + 1 }}</span>
+                                <b>{{ b.title }}</b>
+                                <span>{{ b.endDate ? day(b.endDate) : '-' }}</span>
+                                <span>{{ b.endText }}</span>
+                                <span>{{ b.notes }}</span>
+                                <span class="swr-state">
+                                    <i [style.background]="color(b.state)"></i>
+                                    {{ b.state }}
+                                </span>
+                            </div>
+                        }
+                        @empty
+                        {
+                            <div class="pfx-empty">No after-sales benefits on this record.</div>
                         }
 
                     </section>

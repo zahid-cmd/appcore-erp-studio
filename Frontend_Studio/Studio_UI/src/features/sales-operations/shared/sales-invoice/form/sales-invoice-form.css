@@ -6205,3 +6205,58 @@
     color: #2563eb;
     font-size: 12px;
 }
+
+/*---------------------------------------------------------------
+  Cancel : a fixed pop-up over the page (owner 2026-12-01)
+---------------------------------------------------------------*/
+.si-cancel-back
+{
+    position: fixed;
+    inset: 0;
+    z-index: 1200;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(15, 23, 42, 0.35);
+}
+
+.si-cancel-pop
+{
+    flex: 0 0 auto;
+    width: min(620px, calc(100vw - 40px));
+    max-height: calc(100vh - 40px);
+    overflow: auto;
+    background: #ffffff;
+    border-radius: 14px;
+    box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28);
+}
+
+.si-cancel-pop .si-cancel-body
+{
+    padding: 14px 18px 16px;
+}
+
+.si-cancel-pop .si-cancel-note
+{
+    margin-bottom: 12px;
+    font-size: 13.5px;
+    line-height: 1.45;
+}
+
+/* (the reason on its own line, the buttons under it on the right) */
+.si-cancel-pop .si-cancel-row
+{
+    flex-wrap: wrap;
+    justify-content: flex-end;
+}
+
+.si-cancel-pop .si-cancel-reason
+{
+    flex: 1 1 100%;
+}
+
+.si-cancel-pop .si-cancel-row .si-btn
+{
+    margin-bottom: 0;
+}

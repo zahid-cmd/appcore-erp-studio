@@ -18,6 +18,13 @@
 //
 // A period = number + Days / Months / Years and an optional km
 // limit (the warranty ends at whichever comes first).
+//
+// Rework (owner 2026-12-01) : tabs Brand Policies, Part
+// Coverages, After-Sales Benefits, Conditions, Warranty Parts.
+// The policy chosen on the toolbar shows as a card above Part
+// Coverages / Benefits / Conditions (whole bike, contact, free
+// services, records). The whole-bike period is optional; a
+// coverage row is for all models or the models chosen.
 //===============================================================
 
 
@@ -64,14 +71,23 @@ import
     WarrantyPart,
     WarrantyPolicy,
     WarrantyCoverage,
+    WarrantyBenefit,
+    WarrantyCondition,
     WarrantyLookup,
     WarrantyConfigurationDefaults,
     WarrantyPeriodUnit,
+    WarrantyBenefitUnit,
     SaveWarrantyPart,
     SaveWarrantyPolicy,
     SaveWarrantyCoverage,
+    SaveWarrantyBenefit,
+    SaveWarrantyCondition,
+    SaveWarrantyBody,
     WARRANTY_TABS,
-    WARRANTY_UNITS
+    WARRANTY_UNITS,
+    WARRANTY_BENEFIT_TYPES,
+    WARRANTY_BENEFIT_UNITS,
+    WARRANTY_CONDITION_KINDS
 }
 from '../../../models/warranty-configuration.model';
 
@@ -242,6 +258,7 @@ type PolicyRow =
         WarrantyText:string;
         PartsText:string;
         StateText:string;
+        ContactText:string;
     };
 
 type CoverageRow =
@@ -254,8 +271,23 @@ type CoverageRow =
         StateText:string;
     };
 
+type BenefitRow =
+    WarrantyBenefit
+    &
+    {
+        PolicyText:string;
+        ValueShown:string;
+    };
+
+type ConditionRow =
+    WarrantyCondition
+    &
+    {
+        PolicyText:string;
+    };
+
 type AnyRow =
-    PartRow | PolicyRow | CoverageRow;
+    PartRow | PolicyRow | CoverageRow | BenefitRow | ConditionRow;
 
 
 //===============================================================
@@ -381,6 +413,19 @@ implements OnInit
         CoverageRow[] =
         [];
 
+    private benefitRows:
+        BenefitRow[] =
+        [];
+
+    private conditionRows:
+        ConditionRow[] =
+        [];
+
+    // The first load picks the first policy for the card
+    private policyPicked:
+        boolean =
+        false;
+
     private brands:
         WarrantyLookup[] =
         [];
@@ -410,7 +455,7 @@ implements OnInit
         string =
         '';
 
-    // Coverages : one policy ('' = all)
+    // Coverages / Benefits / Conditions : one policy ('' = all)
     policyFilter:
         string =
         '';
@@ -455,6 +500,17 @@ implements OnInit
 
     readonly unitItems =
         WARRANTY_UNITS;
+
+    readonly benefitUnitItems =
+        WARRANTY_BENEFIT_UNITS;
+
+    readonly benefitTypeItems:
+        any[] =
+        WARRANTY_BENEFIT_TYPES.map(x => ({ label:x, value:x }));
+
+    readonly conditionKindItems:
+        any[] =
+        WARRANTY_CONDITION_KINDS.map(x => ({ label:x, value:x }));
 
     readonly statusItems:
         any[] =
@@ -533,8 +589,9 @@ implements OnInit
         { header:'Policy Name', field:'Name', align:'left' },
         { header:'Brand / Model', field:'ScopeText', width:'200px', align:'left' },
         { header:'Effective', field:'RangeText', width:'230px', align:'center' },
-        { header:'Whole Bike', field:'WarrantyText', width:'190px', align:'center' },
-        { header:'Parts', field:'PartsText', width:'90px', align:'center' },
+        { header:'Whole Bike', field:'WarrantyText', width:'170px', align:'center' },
+        { header:'Contact', field:'ContactText', width:'230px', align:'left' },
+        { header:'Parts', field:'PartsText', width:'80px', align:'center' },
         { header:'Policy', field:'StateText', width:'95px', align:'center' },
         WarrantyConfigurationList.status(),
         WarrantyConfigurationList.actions()
@@ -547,10 +604,38 @@ implements OnInit
         WarrantyConfigurationList.code(),
         { header:'Policy', field:'PolicyText', align:'left' },
         { header:'Brand / Model', field:'ScopeText', width:'200px', align:'left' },
-        { header:'Part', field:'PartName', width:'170px', align:'left' },
+        { header:'Part', field:'PartName', width:'150px', align:'left' },
+        { header:'Models', field:'ModelsText', width:'170px', align:'left' },
         { header:'Period', field:'PeriodText', width:'110px', align:'center' },
         { header:'Km Limit', field:'KmText', width:'110px', align:'right' },
-        { header:'Policy State', field:'StateText', width:'110px', align:'center' },
+        WarrantyConfigurationList.status(),
+        WarrantyConfigurationList.actions()
+    ];
+
+    private readonly benefitColumns:
+        ListTableColumn[] =
+    [
+        WarrantyConfigurationList.serial(),
+        WarrantyConfigurationList.code(),
+        { header:'Policy', field:'PolicyText', width:'220px', align:'left' },
+        { header:'Type', field:'BenefitType', width:'170px', align:'left' },
+        { header:'Benefit', field:'Title', align:'left' },
+        { header:'Value', field:'ValueShown', width:'170px', align:'center' },
+        { header:'Order', field:'DisplayOrder', width:'70px', align:'center' },
+        WarrantyConfigurationList.status(),
+        WarrantyConfigurationList.actions()
+    ];
+
+    private readonly conditionColumns:
+        ListTableColumn[] =
+    [
+        WarrantyConfigurationList.serial(),
+        WarrantyConfigurationList.code(),
+        { header:'Policy', field:'PolicyText', width:'200px', align:'left' },
+        { header:'Kind', field:'Kind', width:'110px', align:'center' },
+        { header:'Rule', field:'RuleText', align:'left' },
+        { header:'Voids', field:'VoidsText', width:'200px', align:'left' },
+        { header:'Order', field:'DisplayOrder', width:'70px', align:'center' },
         WarrantyConfigurationList.status(),
         WarrantyConfigurationList.actions()
     ];
@@ -565,6 +650,12 @@ implements OnInit
 
             case 'Coverages':
                 return this.coverageColumns;
+
+            case 'Benefits':
+                return this.benefitColumns;
+
+            case 'Conditions':
+                return this.conditionColumns;
 
             default:
                 return this.policyColumns;
@@ -611,6 +702,12 @@ implements OnInit
             case 'Coverages':
                 return this.coverageRows;
 
+            case 'Benefits':
+                return this.benefitRows;
+
+            case 'Conditions':
+                return this.conditionRows;
+
             default:
                 return this.policyRows;
         }
@@ -620,6 +717,49 @@ implements OnInit
         number
     {
         return this.tabRows.length;
+    }
+
+    // Part Coverages / Benefits / Conditions : one policy's rows
+    get policyScoped():
+        boolean
+    {
+        return this.selectedTab === 'Coverages'
+            || this.selectedTab === 'Benefits'
+            || this.selectedTab === 'Conditions';
+    }
+
+    // The policy card above the list (the policy on the toolbar)
+    get selectedPolicy():
+        PolicyRow | null
+    {
+        return this.policyScoped && this.policyFilter
+            ? this.policyRows.find(x => x.PublicId === this.policyFilter) ?? null
+            : null;
+    }
+
+    get policyModelsText():
+        string
+    {
+        const policy = this.selectedPolicy;
+
+        return policy
+            ? (policy.ModelName ? policy.ModelName : `All ${policy.BrandName} models`)
+            : '';
+    }
+
+    get policyFreeText():
+        string
+    {
+        const policy = this.selectedPolicy;
+
+        if (!policy)
+        {
+            return '';
+        }
+
+        return policy.FreeServiceCount > 0
+            ? `${policy.FreeServiceCount} free service${policy.FreeServiceCount === 1 ? '' : 's'}`
+            : 'Not set';
     }
 
 
@@ -674,9 +814,35 @@ implements OnInit
                                 DateText:WarrantyConfigurationList.dateLabel(x.EffectiveFrom),
                                 RangeText:WarrantyConfigurationList.rangeText(x.EffectiveFrom, x.EffectiveTo),
                                 ScopeText:`${x.BrandName || '—'} · ${x.ModelName || 'All models'}`,
-                                WarrantyText:WarrantyConfigurationList.warrantyText(x.PeriodValue, x.PeriodUnit, x.KmLimit),
+                                WarrantyText:
+                                    x.PeriodValue > 0
+                                        ? WarrantyConfigurationList.warrantyText(x.PeriodValue, x.PeriodUnit, x.KmLimit)
+                                        : 'Not given',
                                 PartsText:x.CoverageCount > 0 ? String(x.CoverageCount) : '—',
-                                StateText:x.PolicyState
+                                StateText:x.PolicyState,
+                                ContactText:[x.ContactPhone, x.ContactHours].filter(v => !!v).join(' · ') || '—'
+                            })
+                        );
+
+                    const policyCode =
+                        new Map(this.policyRows.map(x => [x.PublicId, `${x.Code} · ${x.BrandName}${x.ModelName ? ' ' + x.ModelName : ''}`]));
+
+                    this.benefitRows =
+                        data.Benefits.map(
+                            x =>
+                            ({
+                                ...x,
+                                PolicyText:policyCode.get(x.PolicyPublicId) ?? '—',
+                                ValueShown:x.ValueText || 'Not timed'
+                            })
+                        );
+
+                    this.conditionRows =
+                        data.Conditions.map(
+                            x =>
+                            ({
+                                ...x,
+                                PolicyText:policyCode.get(x.PolicyPublicId) ?? '—'
                             })
                         );
 
@@ -703,6 +869,17 @@ implements OnInit
                         this.policyFilter = '';
                     }
 
+                    // First load : the first current policy shows as the card
+                    if (!this.policyPicked)
+                    {
+                        this.policyPicked = true;
+
+                        this.policyFilter =
+                            this.policyRows.find(x => x.IsActive && x.PolicyState === 'Current')?.PublicId
+                            ?? this.policyRows[0]?.PublicId
+                            ?? '';
+                    }
+
                     this.loading = false;
 
                     this.applyFilters(false);
@@ -717,6 +894,8 @@ implements OnInit
                     this.partRows = [];
                     this.policyRows = [];
                     this.coverageRows = [];
+                    this.benefitRows = [];
+                    this.conditionRows = [];
                     this.filteredRows = [];
                     this.pagedRows = [];
 
@@ -888,10 +1067,10 @@ implements OnInit
                     .filter(x => x.BrandPublicId === this.brandFilter);
         }
 
-        if (this.selectedTab === 'Coverages' && this.policyFilter)
+        if (this.policyScoped && this.policyFilter)
         {
             rows =
-                (rows as CoverageRow[])
+                (rows as (CoverageRow | BenefitRow | ConditionRow)[])
                     .filter(x => x.PolicyPublicId === this.policyFilter);
         }
 
@@ -1009,6 +1188,24 @@ implements OnInit
         this.onTabChange('Coverages');
     }
 
+    // The policy card : Edit opens the policy on its own tab
+    editSelectedPolicy():
+        void
+    {
+        const policy = this.selectedPolicy;
+
+        if (!policy)
+        {
+            return;
+        }
+
+        this.selectedTab = 'Policies';
+
+        this.applyFilters();
+
+        this.openPanel('edit', policy);
+    }
+
 
     onSort
     (
@@ -1030,7 +1227,8 @@ implements OnInit
             RangeText:'EffectiveFrom',
             PartsText:'CoverageCount',
             UsedText:'CoverageCount',
-            KmText:'KmLimit'
+            KmText:'KmLimit',
+            ValueShown:'PeriodValue'
         };
 
         const field =
@@ -1245,6 +1443,86 @@ implements OnInit
         boolean =
         true;
 
+    // [] = all models of the policy
+    coverageModelIds:
+        string[] =
+        [];
+
+    // Policy : the warranty contact
+    contactPhone:
+        string =
+        '';
+
+    contactHours:
+        string =
+        '';
+
+    // Benefits
+    benefitPolicyId:
+        string =
+        '';
+
+    benefitType:
+        string =
+        'Free Services';
+
+    benefitTitle:
+        string =
+        '';
+
+    benefitPeriodText:
+        string =
+        '';
+
+    benefitUnit:
+        WarrantyBenefitUnit =
+        'Months';
+
+    benefitNotes:
+        string =
+        '';
+
+    benefitOrderText:
+        string =
+        '';
+
+    benefitActive:
+        boolean =
+        true;
+
+    // Conditions
+    conditionPolicyId:
+        string =
+        '';
+
+    conditionKind:
+        string =
+        'Exclusion';
+
+    conditionRule:
+        string =
+        '';
+
+    conditionImpact:
+        string =
+        '';
+
+    conditionVoidsAll:
+        boolean =
+        true;
+
+    conditionPartIds:
+        string[] =
+        [];
+
+    conditionOrderText:
+        string =
+        '';
+
+    conditionActive:
+        boolean =
+        true;
+
 
     get panelInfo():
         WarrantyTabInfo
@@ -1337,19 +1615,53 @@ implements OnInit
             .map(x => ({ label:`${WarrantyConfigurationList.policyLabel(x)} · ${x.ScopeText}`, value:x.PublicId }));
     }
 
-    // Parts not covered yet by the chosen policy (the row's own stays)
+    // Active parts (the row's own stays). A part may have an
+    // all-models row and rows for chosen models.
     get partItems():
         any[]
     {
-        const taken =
-            new Set(
-                this.coverageRows
-                    .filter(x => x.PolicyPublicId === this.coveragePolicyId && x.PublicId !== this.panelPublicId)
-                    .map(x => x.PartPublicId));
-
         return this.partRows
-            .filter(x => (x.IsActive && !taken.has(x.PublicId)) || x.PublicId === this.coveragePartId)
+            .filter(x => x.IsActive || x.PublicId === this.coveragePartId)
             .map(x => ({ label:x.Name, value:x.PublicId }));
+    }
+
+    // Policies for a benefit / condition (the row's own stays)
+    policyItemsFor
+    (
+        current:
+            string
+    ):
+        any[]
+    {
+        return this.policyRows
+            .filter(x => x.IsActive || x.PublicId === current)
+            .map(x => ({ label:`${WarrantyConfigurationList.policyLabel(x)} · ${x.ScopeText}`, value:x.PublicId }));
+    }
+
+    // Coverage models : the policy's model, else its brand's models
+    get coverageModelChoices():
+        WarrantyLookup[]
+    {
+        const policy =
+            this.policyRows.find(x => x.PublicId === this.coveragePolicyId);
+
+        if (!policy)
+        {
+            return [];
+        }
+
+        return this.models.filter(
+            x =>
+                x.ParentPublicId === policy.BrandPublicId
+                && (!policy.BikeModelPublicId || x.PublicId === policy.BikeModelPublicId)
+                && (x.IsActive || this.coverageModelIds.includes(x.PublicId)));
+    }
+
+    // Condition parts : active parts (chosen ones stay)
+    get conditionPartChoices():
+        WarrantyPart[]
+    {
+        return this.partRows.filter(x => x.IsActive || this.conditionPartIds.includes(x.PublicId));
     }
 
 
@@ -1363,9 +1675,14 @@ implements OnInit
         const value =
             WarrantyConfigurationList.whole(this.periodText);
 
-        if (value != null && value <= 0)
+        if (value != null && value <= 0 && this.panelTab !== 'Policies')
         {
             return 'Period must be more than 0.';
+        }
+
+        if (value === 0 && this.panelTab === 'Policies')
+        {
+            return 'Leave the period empty when the whole bike has no warranty (parts only).';
         }
 
         const max =
@@ -1398,7 +1715,9 @@ implements OnInit
 
         if (value == null)
         {
-            return 'Enter the period. Add a km limit if the warranty also ends at a mileage.';
+            return this.panelTab === 'Policies'
+                ? 'Not given : the warranty is by parts only (Part Coverages). Enter a period for a whole-bike warranty.'
+                : 'Enter the period. Add a km limit if the warranty also ends at a mileage.';
         }
 
         const text =
@@ -1436,12 +1755,81 @@ implements OnInit
 
         const others =
             this.coverageRows
-                .filter(x => x.PolicyPublicId === this.coveragePolicyId && x.PublicId !== this.panelPublicId)
-                .map(x => x.PartName);
+                .filter(x => x.PolicyPublicId === this.coveragePolicyId && x.PublicId !== this.panelPublicId && x.PartPublicId === this.coveragePartId)
+                .map(x => `${x.Code} (${x.ModelsText})`);
 
-        return `The whole bike is covered for ${policy.WarrantyText}. This part's warranty wins over it for this part.`
-            + (others.length > 0 ? ` Parts already set : ${others.join(', ')}.` : '');
+        return (policy.PeriodValue > 0
+                ? `The whole bike is covered for ${policy.WarrantyText}; this part's warranty wins over it for this part.`
+                : 'The policy has no whole-bike period : the parts set here are the warranty.')
+            + (others.length > 0 ? ` Rows of this part already : ${others.join(', ')}. One all-models row; a model can be in one row only.` : '');
     }
+
+    get coverageModelsHint():
+        string
+    {
+        return this.coverageModelIds.length === 0
+            ? 'All models of the policy. Choose models to give them their own period (it wins over the all-models row).'
+            : `Only for the ${this.coverageModelIds.length} model${this.coverageModelIds.length === 1 ? '' : 's'} chosen.`;
+    }
+
+    get benefitError():
+        string
+    {
+        const value =
+            WarrantyConfigurationList.whole(this.benefitPeriodText);
+
+        if (value == null || value === 0)
+        {
+            return '';
+        }
+
+        const max =
+            this.benefitUnit === 'Hours' ? 8760 : this.benefitUnit === 'Days' ? 3660 : this.benefitUnit === 'Months' ? 120 : 10;
+
+        return value > max
+            ? `Period cannot be more than ${max} ${this.benefitUnit.toLowerCase()}.`
+            : '';
+    }
+
+    get benefitHint():
+        string
+    {
+        const value =
+            WarrantyConfigurationList.whole(this.benefitPeriodText);
+
+        if (this.benefitType === 'Free Services' && !value)
+        {
+            const policy =
+                this.policyRows.find(x => x.PublicId === this.benefitPolicyId);
+
+            return policy && policy.FreeServiceCount > 0
+                ? `The count comes from the brand's Service Policy : ${policy.FreeServiceCount} free service${policy.FreeServiceCount === 1 ? '' : 's'}.`
+                : 'The count comes from the brand\'s Service Policy (Settings > Service Settings) : not set for this brand yet.';
+        }
+
+        if (!value)
+        {
+            return 'Not timed : shown on the warranty card without an end date.';
+        }
+
+        const text =
+            WarrantyConfigurationList.periodText(value, this.benefitUnit);
+
+        return this.benefitUnit === 'Hours'
+            ? `${text} after each repair (no fixed end date).`
+            : `${text} from the delivery date : the end date is printed on the warranty record.`;
+    }
+
+    get conditionHint():
+        string
+    {
+        return this.conditionKind === 'Eligibility'
+            ? 'Eligibility : must be met for any claim (e.g. free services done on time).'
+            : this.conditionVoidsAll
+                ? 'Exclusion : when it happens, the whole warranty is void.'
+                : 'Exclusion : when it happens, only the parts chosen lose their warranty.';
+    }
+
 
     // Overlap with another active policy of the same brand / model
     get policyInForceHint():
@@ -1514,7 +1902,7 @@ implements OnInit
             return;
         }
 
-        if (this.selectedTab === 'Coverages' && !this.policyRows.some(x => x.IsActive))
+        if (this.policyScoped && !this.policyRows.some(x => x.IsActive))
         {
             this.toast.info(
                 'No Policies',
@@ -1570,6 +1958,14 @@ implements OnInit
                 this.fillCoverage(row as CoverageRow | null);
                 break;
 
+            case 'Benefits':
+                this.fillBenefit(row as BenefitRow | null);
+                break;
+
+            case 'Conditions':
+                this.fillCondition(row as ConditionRow | null);
+                break;
+
             default:
                 this.fillPolicy(row as PolicyRow | null);
         }
@@ -1618,11 +2014,15 @@ implements OnInit
             (row?.EffectiveTo ? WarrantyConfigurationList.parseDate(row.EffectiveTo) : null)
             ?? this.effectiveDate;
 
-        this.periodText = row ? String(row.PeriodValue) : '';
+        this.periodText = row && row.PeriodValue > 0 ? String(row.PeriodValue) : '';
 
-        this.periodUnit = row?.PeriodUnit ?? 'Years';
+        this.periodUnit = (row?.PeriodUnit || 'Years') as WarrantyPeriodUnit;
 
         this.kmText = row?.KmLimit == null ? '' : String(row.KmLimit);
+
+        this.contactPhone = row?.ContactPhone ?? '';
+
+        this.contactHours = row?.ContactHours ?? '';
 
         this.terms = row?.Terms ?? '';
 
@@ -1666,11 +2066,71 @@ implements OnInit
 
         this.coverageActive = row?.IsActive ?? true;
 
-        // New : the first part not covered yet
+        this.coverageModelIds = [...(row?.ModelPublicIds ?? [])];
+
+        // New : the first part the policy does not cover yet
         if (!row)
         {
-            this.coveragePartId = this.partItems[0]?.value ?? '';
+            const taken =
+                new Set(this.coverageRows.filter(x => x.PolicyPublicId === this.coveragePolicyId).map(x => x.PartPublicId));
+
+            this.coveragePartId =
+                this.partItems.find(x => !taken.has(x.value))?.value
+                ?? this.partItems[0]?.value
+                ?? '';
         }
+    }
+
+
+    // New benefit / condition : the policy on the toolbar, else the
+    // first current one
+    private defaultPolicyId():
+        string
+    {
+        return this.policyFilter
+            || this.policyRows.find(x => x.IsActive && x.PolicyState === 'Current')?.PublicId
+            || this.policyRows.find(x => x.IsActive)?.PublicId
+            || '';
+    }
+
+
+    private fillBenefit(row: BenefitRow | null): void
+    {
+        this.benefitPolicyId = row?.PolicyPublicId ?? this.defaultPolicyId();
+
+        this.benefitType = row?.BenefitType ?? 'Free Services';
+
+        this.benefitTitle = row?.Title ?? '';
+
+        this.benefitPeriodText = row && row.PeriodValue > 0 ? String(row.PeriodValue) : '';
+
+        this.benefitUnit = (row?.PeriodUnit || 'Months') as WarrantyBenefitUnit;
+
+        this.benefitNotes = row?.Notes ?? '';
+
+        this.benefitOrderText = row ? String(row.DisplayOrder) : '';
+
+        this.benefitActive = row?.IsActive ?? true;
+    }
+
+
+    private fillCondition(row: ConditionRow | null): void
+    {
+        this.conditionPolicyId = row?.PolicyPublicId ?? this.defaultPolicyId();
+
+        this.conditionKind = row?.Kind ?? 'Exclusion';
+
+        this.conditionRule = row?.RuleText ?? '';
+
+        this.conditionImpact = row?.Impact ?? '';
+
+        this.conditionVoidsAll = row?.VoidsAllParts ?? true;
+
+        this.conditionPartIds = [...(row?.PartPublicIds ?? [])];
+
+        this.conditionOrderText = row ? String(row.DisplayOrder) : '';
+
+        this.conditionActive = row?.IsActive ?? true;
     }
 
 
@@ -1694,7 +2154,11 @@ implements OnInit
                             ? d.PartCode
                             : tab === 'Coverages'
                                 ? d.CoverageCode
-                                : d.PolicyCode;
+                                : tab === 'Benefits'
+                                    ? d.BenefitCode
+                                    : tab === 'Conditions'
+                                        ? d.ConditionCode
+                                        : d.PolicyCode;
 
                     if (tab === 'Parts' && !this.displayOrderText)
                     {
@@ -1745,6 +2209,10 @@ implements OnInit
         this.code = code;
 
         this.displayOrderText = order;
+
+        this.coverageModelIds = [];
+
+        this.conditionPartIds = [];
     }
 
 
@@ -1921,6 +2389,159 @@ implements OnInit
         this.coverageActive = !!this.unwrapValue(value);
     }
 
+    // Coverage models : none = all models
+    isCoverageModel(id: string): boolean
+    {
+        return this.coverageModelIds.includes(id);
+    }
+
+    toggleCoverageModel(id: string): void
+    {
+        if (this.controlsOff)
+        {
+            return;
+        }
+
+        this.coverageModelIds =
+            this.coverageModelIds.includes(id)
+                ? this.coverageModelIds.filter(x => x !== id)
+                : [...this.coverageModelIds, id];
+    }
+
+    allCoverageModels(): void
+    {
+        if (!this.controlsOff)
+        {
+            this.coverageModelIds = [];
+        }
+    }
+
+    // Policy contact
+    onContactPhoneChange(value: string | number): void
+    {
+        this.contactPhone = String(value ?? '');
+    }
+
+    onContactHoursChange(value: string | number): void
+    {
+        this.contactHours = String(value ?? '');
+    }
+
+    // Benefits
+    onBenefitPolicyChange(value: any): void
+    {
+        this.benefitPolicyId = String(this.unwrapValue(value) ?? '');
+    }
+
+    onBenefitTypeChange(value: any): void
+    {
+        const type = String(this.unwrapValue(value) ?? 'Free Services');
+
+        // The title follows the type until typed by hand
+        if (!this.benefitTitle.trim() || this.benefitTitle === this.benefitType)
+        {
+            this.benefitTitle = type;
+        }
+
+        this.benefitType = type;
+
+        if (type === 'Post-Repair Warranty' && !this.benefitPeriodText)
+        {
+            this.benefitUnit = 'Hours';
+        }
+    }
+
+    onBenefitTitleChange(value: string | number): void
+    {
+        this.benefitTitle = String(value ?? '');
+    }
+
+    onBenefitPeriodChange(value: string | number): void
+    {
+        this.benefitPeriodText = WarrantyConfigurationList.digits(value, 4);
+    }
+
+    onBenefitUnitChange(value: any): void
+    {
+        this.benefitUnit = (this.unwrapValue(value) || 'Months') as WarrantyBenefitUnit;
+    }
+
+    onBenefitNotesChange(value: string | number): void
+    {
+        this.benefitNotes = String(value ?? '');
+    }
+
+    onBenefitOrderChange(value: string | number): void
+    {
+        this.benefitOrderText = WarrantyConfigurationList.digits(value, 3);
+    }
+
+    onBenefitStatusChange(value: any): void
+    {
+        this.benefitActive = !!this.unwrapValue(value);
+    }
+
+    // Conditions
+    onConditionPolicyChange(value: any): void
+    {
+        this.conditionPolicyId = String(this.unwrapValue(value) ?? '');
+    }
+
+    onConditionKindChange(value: any): void
+    {
+        this.conditionKind = String(this.unwrapValue(value) ?? 'Exclusion');
+    }
+
+    onConditionRuleChange(value: string | number): void
+    {
+        this.conditionRule = String(value ?? '');
+    }
+
+    onConditionImpactChange(value: string): void
+    {
+        this.conditionImpact = String(value ?? '');
+    }
+
+    onConditionVoidsChange(value: any): void
+    {
+        this.conditionVoidsAll = this.unwrapValue(value) !== 'parts';
+    }
+
+    isConditionPart(id: string): boolean
+    {
+        return this.conditionPartIds.includes(id);
+    }
+
+    toggleConditionPart(id: string): void
+    {
+        if (this.controlsOff)
+        {
+            return;
+        }
+
+        this.conditionPartIds =
+            this.conditionPartIds.includes(id)
+                ? this.conditionPartIds.filter(x => x !== id)
+                : [...this.conditionPartIds, id];
+    }
+
+    onConditionOrderChange(value: string | number): void
+    {
+        this.conditionOrderText = WarrantyConfigurationList.digits(value, 3);
+    }
+
+    onConditionStatusChange(value: any): void
+    {
+        this.conditionActive = !!this.unwrapValue(value);
+    }
+
+    readonly voidsItems:
+        any[] =
+        [
+            { label:'Whole warranty', value:'all' },
+            { label:'The parts chosen', value:'parts' }
+        ];
+
 
     //===========================================================
     // Save (Add / Update)
@@ -1928,7 +2549,7 @@ implements OnInit
 
     // The body of the open tab, or a message for the toast
     private buildBody():
-        { body:SaveWarrantyPart | SaveWarrantyPolicy | SaveWarrantyCoverage; name:string } | string
+        { body:SaveWarrantyBody; name:string } | string
     {
         switch (this.panelTab)
         {
@@ -1986,13 +2607,82 @@ implements OnInit
                     PeriodUnit:this.periodUnit,
                     KmLimit:WarrantyConfigurationList.whole(this.kmText),
                     Notes:this.coverageNotes.trim(),
-                    IsActive:this.coverageActive
+                    IsActive:this.coverageActive,
+                    ModelPublicIds:[...this.coverageModelIds]
                 };
 
                 const part =
                     this.partItems.find(x => x.value === this.coveragePartId)?.label ?? 'The part';
 
                 return { body, name:part };
+            }
+
+            case 'Benefits':
+            {
+                if (!this.benefitPolicyId)
+                {
+                    return 'Choose the warranty policy.';
+                }
+
+                if (this.benefitError)
+                {
+                    return this.benefitError;
+                }
+
+                const value =
+                    WarrantyConfigurationList.whole(this.benefitPeriodText) ?? 0;
+
+                const title =
+                    this.benefitTitle.trim() || this.benefitType;
+
+                const body: SaveWarrantyBenefit =
+                {
+                    PolicyPublicId:this.benefitPolicyId,
+                    BenefitType:this.benefitType,
+                    Title:title,
+                    PeriodValue:value,
+                    PeriodUnit:value > 0 ? this.benefitUnit : '',
+                    Notes:this.benefitNotes.trim(),
+                    DisplayOrder:Number(this.benefitOrderText) || 0,
+                    IsActive:this.benefitActive
+                };
+
+                return { body, name:title };
+            }
+
+            case 'Conditions':
+            {
+                if (!this.conditionPolicyId)
+                {
+                    return 'Choose the warranty policy.';
+                }
+
+                const rule =
+                    this.conditionRule.trim();
+
+                if (!rule)
+                {
+                    return 'Rule is required.';
+                }
+
+                if (!this.conditionVoidsAll && this.conditionPartIds.length === 0)
+                {
+                    return 'Choose the parts this condition voids, or choose "Whole warranty".';
+                }
+
+                const body: SaveWarrantyCondition =
+                {
+                    PolicyPublicId:this.conditionPolicyId,
+                    Kind:this.conditionKind,
+                    RuleText:rule,
+                    Impact:this.conditionImpact.trim(),
+                    VoidsAllParts:this.conditionVoidsAll,
+                    PartPublicIds:this.conditionVoidsAll ? [] : [...this.conditionPartIds],
+                    DisplayOrder:Number(this.conditionOrderText) || 0,
+                    IsActive:this.conditionActive
+                };
+
+                return { body, name:rule.length > 60 ? rule.slice(0, 57) + '...' : rule };
             }
 
             default:
@@ -2015,13 +2705,9 @@ implements OnInit
                     return this.datesError;
                 }
 
+                // Empty = not given (parts only)
                 const value =
                     WarrantyConfigurationList.whole(this.periodText);
-
-                if (value == null)
-                {
-                    return 'Enter the whole-bike warranty period.';
-                }
 
                 if (this.periodError)
                 {
@@ -2035,9 +2721,11 @@ implements OnInit
                     BikeModelPublicId:this.modelId || null,
                     EffectiveFrom:WarrantyConfigurationList.dateKey(this.effectiveDate),
                     EffectiveTo:this.endsMode === 'date' ? WarrantyConfigurationList.dateKey(this.effectiveToDate) : '',
-                    PeriodValue:value,
-                    PeriodUnit:this.periodUnit,
-                    KmLimit:WarrantyConfigurationList.whole(this.kmText),
+                    PeriodValue:value ?? 0,
+                    PeriodUnit:value ? this.periodUnit : '',
+                    KmLimit:value ? WarrantyConfigurationList.whole(this.kmText) : null,
+                    ContactPhone:this.contactPhone.trim(),
+                    ContactHours:this.contactHours.trim(),
                     Terms:this.terms.trim(),
                     Exclusions:this.exclusions.trim(),
                     Remarks:this.policyRemarks.trim(),
@@ -2128,9 +2816,22 @@ implements OnInit
 
     private rowLabel(row: AnyRow): string
     {
-        return 'PartName' in row
-            ? `${row.Code} (${row.PartName} of ${row.PolicyCode})`
-            : `"${row.Name}" (${row.Code})`;
+        if ('PartName' in row)
+        {
+            return `${row.Code} (${row.PartName} of ${row.PolicyCode})`;
+        }
+
+        if ('BenefitType' in row)
+        {
+            return `"${row.Title}" (${row.Code})`;
+        }
+
+        if ('RuleText' in row)
+        {
+            return `${row.Code} (${row.Kind})`;
+        }
+
+        return `"${row.Name}" (${row.Code})`;
     }
 
 
@@ -2151,11 +2852,11 @@ implements OnInit
             return;
         }
 
-        if ('BrandPublicId' in row && row.CoverageCount > 0)
+        if ('BrandPublicId' in row && row.CoverageCount + row.BenefitCount + row.ConditionCount > 0)
         {
             this.toast.info(
                 'Delete Not Allowed',
-                `"${row.Name}" has ${row.CoverageCount} coverage${row.CoverageCount === 1 ? '' : 's'}. Delete them first, or deactivate the policy.`
+                `"${row.Name}" has ${row.CoverageCount} coverage(s), ${row.BenefitCount} benefit(s) and ${row.ConditionCount} condition(s). Delete them first, or deactivate the policy.`
             );
 
             return;
@@ -2406,7 +3107,23 @@ implements OnInit
         {
             const policies = new Set(this.coverageRows.map(x => x.PolicyPublicId)).size;
 
-            return `Policies with part warranty ${policies}`;
+            const modelRows = this.coverageRows.filter(x => x.ModelPublicIds.length > 0).length;
+
+            return `Policies with part warranty ${policies} · Model rows ${modelRows}`;
+        }
+
+        if (this.selectedTab === 'Benefits')
+        {
+            const timed = this.benefitRows.filter(x => x.PeriodValue > 0).length;
+
+            return `Timed ${timed} · Not timed ${this.benefitRows.length - timed}`;
+        }
+
+        if (this.selectedTab === 'Conditions')
+        {
+            const eligibility = this.conditionRows.filter(x => x.Kind === 'Eligibility').length;
+
+            return `Eligibility ${eligibility} · Exclusion ${this.conditionRows.length - eligibility}`;
         }
 
         const current = this.policyRows.filter(x => x.PolicyState === 'Current').length;

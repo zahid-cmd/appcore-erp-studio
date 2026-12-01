@@ -839,7 +839,7 @@ public class WorkshopSetupRepository
 // Job Cards
 //===============================================================
 
-public class JobCardsRepository
+public partial class JobCardsRepository
     : IJobCardsRepository
 {
     private const string Entity = "JobCards";
@@ -1003,7 +1003,9 @@ public class JobCardsRepository
             NextTokens = serials.ToDictionary(x => (long)x.BranchId, x => x.Last + 1),
             Branches = centers,
             Models = defaults.Models,
-            ServiceItems = defaults.ServiceItems,
+            // the membership service is never picked by hand : the
+            // claim on Job Card Opening puts it on (owner 2026-11-30)
+            ServiceItems = defaults.ServiceItems.Where(x => x.Kind != MembershipKind).ToList(),
             Employees = await Ws.EmployeesAsync(_context),
             Technicians =
                 (await _context.Set<WorkshopTechnicians>().AsNoTracking()
@@ -1712,6 +1714,8 @@ public class JobCardsRepository
                 .Select(x => new JobCardStatusDto { Status = x.Status, Note = x.Note, ChangedAt = x.ChangedAt })
                 .ToListAsync();
 
+        await FillMembershipAsync(dto, card);
+
         return dto;
     }
 
@@ -2183,6 +2187,12 @@ public class JobCardsRepository
             }
         }
 
+        // The membership free service (owner 2026-11-30) : checked
+        // here, written in the transaction; its line is the server's
+        MembershipPlan? membershipPlan = await PlanMembershipAsync(entity, dto, jobDate, jobType);
+
+        SetMembershipLine(services, PlanLine(membershipPlan));
+
         // The card follows an approved estimate : its labour and
         // part lines stay as the estimate says
         bool linesLocked = false;
@@ -2334,6 +2344,8 @@ public class JobCardsRepository
         Ws.AddHistory(_context, Entity, id, isNew ? "Create" : "Update", isNew ? "Job Card Created" : "Job Card Updated", $"{entity.JobCardNo} : {entity.JobType}, {entity.ModelName} {(entity.RegistrationNo.Length > 0 ? entity.RegistrationNo : entity.ChassisNo)}, {entity.CustomerName}. {services.Count} service(s), {parts.Count} part(s).", userId);
 
         await _context.SaveChangesAsync();
+
+        await ApplyMembershipAsync(entity, membershipPlan, userId);
 
         await transaction.CommitAsync();
 
@@ -2611,6 +2623,8 @@ public class JobCardsRepository
                         IsFree = item.IsFree
                     });
             }
+
+            await KeepMembershipLineAsync(card, lines);
 
             _context.Set<JobCardServices>().RemoveRange(await _context.Set<JobCardServices>().Where(x => x.JobCardId == card.JobCardId).ToListAsync());
 
@@ -2912,6 +2926,9 @@ public class JobCardsRepository
             }
         }
 
+        // The membership line stays as the claim says (owner 2026-11-30)
+        await KeepMembershipLineAsync(card, services);
+
         await using var transaction = await _context.Database.BeginTransactionAsync();
 
         _context.Set<JobCardServices>().RemoveRange(await _context.Set<JobCardServices>().Where(x => x.JobCardId == card.JobCardId).ToListAsync());
@@ -3009,8 +3026,10 @@ public class JobCardsRepository
                 throw new InvalidOperationException($"{card.JobCardNo} has parts allocated : remove them (Job Card Requirements) before it is cancelled.");
             }
 
-            // Its service charges are taken off first
-            if (await _context.Set<JobCardServices>().AsNoTracking().AnyAsync(x => x.JobCardId == card.JobCardId))
+            // Its service charges are taken off first (the membership
+            // line is the claim's : it stays; the cancelled card's
+            // claim does not count)
+            if (await _context.Set<JobCardServices>().AsNoTracking().AnyAsync(x => x.JobCardId == card.JobCardId && x.ItemKind != MembershipKind))
             {
                 throw new InvalidOperationException($"{card.JobCardNo} has service charges allocated : remove them (Job Card Requirements) before it is cancelled.");
             }
@@ -3041,6 +3060,8 @@ public class JobCardsRepository
             {
                 throw new InvalidOperationException($"This bike is on job card {other}, which is still open.");
             }
+
+            await CheckMembershipBackAsync(card);
 
             card.CancelReason = string.Empty;
         }
@@ -3226,6 +3247,8 @@ public class JobCardsRepository
                 throw new InvalidOperationException($"{card.JobCardNo} cannot come back : its bike is on job card {other}, which is still open.");
             }
         }
+
+        await CheckMembershipBackAsync(card);
 
         card.IsDeleted = false;
         card.DeletedBy = null;

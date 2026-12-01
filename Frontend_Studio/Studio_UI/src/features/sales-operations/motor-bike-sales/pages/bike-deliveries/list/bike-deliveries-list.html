@@ -5,8 +5,8 @@
     ====================================================== -->
 
     <app-page-header
-        title="Bike Deliveries"
-        subtitle="Sold bikes : PDI sheet, handover, delivery challan"
+        title="Bike and Accessories Delivery"
+        subtitle="Sold bikes : PDI sheet, handover, delivery challan, pending accessories"
         icon="fas fa-truck-ramp-box">
 
         <div pageHeaderCenter>
@@ -110,6 +110,12 @@
         [items]="historyItems"
         (closed)="closeHistory()">
     </app-history-drawer>
+
+    <accessory-delivery-dialog
+        [deliveryId]="accessoryDeliveryId"
+        (closed)="closeAccessoryDelivery()"
+        (delivered)="onAccessoriesDelivered($event)">
+    </accessory-delivery-dialog>
 
     <app-toast></app-toast>
 

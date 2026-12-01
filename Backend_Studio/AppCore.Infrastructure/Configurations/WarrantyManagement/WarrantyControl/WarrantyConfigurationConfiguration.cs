@@ -90,6 +90,10 @@ public class WarrantyPoliciesConfiguration
 
         builder.Property(x => x.PeriodUnit).IsRequired().HasMaxLength(10);
 
+        builder.Property(x => x.ContactPhone).IsRequired().HasMaxLength(50);
+
+        builder.Property(x => x.ContactHours).IsRequired().HasMaxLength(100);
+
         builder.Property(x => x.Terms).IsRequired();
 
         builder.Property(x => x.Exclusions).IsRequired();
@@ -143,5 +147,78 @@ public class WarrantyCoveragesConfiguration
         builder.Property(x => x.CreatedBy).IsRequired();
 
         builder.Property(x => x.CreatedDate).IsRequired();
+    }
+}
+
+
+//===============================================================
+// (2026-12-01, WarrantyConfiguration_Rework.sql) coverage models,
+// benefits, conditions
+//===============================================================
+
+public class WarrantyCoverageModelsConfiguration
+    : IEntityTypeConfiguration<WarrantyCoverageModels>
+{
+    public void Configure(EntityTypeBuilder<WarrantyCoverageModels> builder)
+    {
+        builder.ToTable("WarrantyCoverageModels");
+        builder.HasKey(x => x.WarrantyCoverageModelId);
+        builder.Property(x => x.WarrantyCoverageModelId).ValueGeneratedOnAdd();
+        builder.Property(x => x.WarrantyCoverageId).IsRequired();
+        builder.Property(x => x.BikeModelId).IsRequired();
+    }
+}
+
+public class WarrantyBenefitsConfiguration
+    : IEntityTypeConfiguration<WarrantyBenefits>
+{
+    public void Configure(EntityTypeBuilder<WarrantyBenefits> builder)
+    {
+        builder.ToTable("WarrantyBenefits");
+        builder.HasKey(x => x.WarrantyBenefitId);
+        builder.Property(x => x.WarrantyBenefitId).ValueGeneratedOnAdd();
+        builder.Property(x => x.PublicId).HasDefaultValueSql("uuidv7()").ValueGeneratedOnAdd();
+        builder.Property(x => x.Code).IsRequired().HasMaxLength(20);
+        builder.Property(x => x.BenefitType).IsRequired().HasMaxLength(30);
+        builder.Property(x => x.Title).IsRequired().HasMaxLength(150);
+        builder.Property(x => x.PeriodUnit).IsRequired().HasMaxLength(10);
+        builder.Property(x => x.Notes).IsRequired().HasMaxLength(500);
+        builder.Property(x => x.IsActive).IsRequired();
+        builder.Property(x => x.IsDeleted).IsRequired();
+        builder.Property(x => x.CreatedBy).IsRequired();
+        builder.Property(x => x.CreatedDate).IsRequired();
+    }
+}
+
+public class WarrantyConditionsConfiguration
+    : IEntityTypeConfiguration<WarrantyConditions>
+{
+    public void Configure(EntityTypeBuilder<WarrantyConditions> builder)
+    {
+        builder.ToTable("WarrantyConditions");
+        builder.HasKey(x => x.WarrantyConditionId);
+        builder.Property(x => x.WarrantyConditionId).ValueGeneratedOnAdd();
+        builder.Property(x => x.PublicId).HasDefaultValueSql("uuidv7()").ValueGeneratedOnAdd();
+        builder.Property(x => x.Code).IsRequired().HasMaxLength(20);
+        builder.Property(x => x.Kind).IsRequired().HasMaxLength(20);
+        builder.Property(x => x.RuleText).IsRequired().HasMaxLength(200);
+        builder.Property(x => x.Impact).IsRequired().HasMaxLength(500);
+        builder.Property(x => x.IsActive).IsRequired();
+        builder.Property(x => x.IsDeleted).IsRequired();
+        builder.Property(x => x.CreatedBy).IsRequired();
+        builder.Property(x => x.CreatedDate).IsRequired();
+    }
+}
+
+public class WarrantyConditionPartsConfiguration
+    : IEntityTypeConfiguration<WarrantyConditionParts>
+{
+    public void Configure(EntityTypeBuilder<WarrantyConditionParts> builder)
+    {
+        builder.ToTable("WarrantyConditionParts");
+        builder.HasKey(x => x.WarrantyConditionPartId);
+        builder.Property(x => x.WarrantyConditionPartId).ValueGeneratedOnAdd();
+        builder.Property(x => x.WarrantyConditionId).IsRequired();
+        builder.Property(x => x.WarrantyPartId).IsRequired();
     }
 }

@@ -150,11 +150,27 @@ public class ProductTransferController
         {
             _logger.LogError(ex, "{Failure}", failure);
 
+            // The database connection dropped (PostgreSQL restarted, a
+            // dead pooled connection) : one plain line, nothing was
+            // saved (owner 2026-12-01 : the page showed the whole
+            // technical text)
+            Exception root =
+                ex.GetBaseException();
+
+            if (root is System.Net.Sockets.SocketException
+                || root is System.IO.IOException
+                || root is TimeoutException)
+            {
+                return Fail(
+                    StatusCodes.Status503ServiceUnavailable,
+                    "The server lost its database connection. Nothing was saved. Please try again.");
+            }
+
             // The reason on the page too (the database's own message),
             // so a failure can be fixed without searching the console
             return Fail(
                 StatusCodes.Status500InternalServerError,
-                $"{failure} {ex.GetBaseException().Message}");
+                $"{failure} {root.Message}");
         }
     }
 
@@ -165,10 +181,17 @@ public class ProductTransferController
         string failure
     )
     {
-        IActionResult? denied =
-            await DenyAsync(activity);
+        // (the permission check reads the database too : inside Run,
+        // so its failure gets the same plain answer)
+        return await Run(
+            async () =>
+            {
+                IActionResult? denied =
+                    await DenyAsync(activity);
 
-        return denied ?? await Run(action, failure);
+                return denied ?? await action();
+            },
+            failure);
     }
 
 

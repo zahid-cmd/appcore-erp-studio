@@ -157,6 +157,13 @@ type ProductTransferRow =
         ToText:string;
         QtyText:string;
         ValueText:string;
+        // Two-line rows (owner 2026-12-01)
+        NoSub:string;
+        FromMain:string;
+        FromSub:string;
+        ToMain:string;
+        ToSub:string;
+        LinesText:string;
         // Draft / In Transit / Completed / Received / Cancelled /
         // Deleted
         StatusText:string;
@@ -339,7 +346,7 @@ export class ProductTransferList
         bodyScrollable:true,
         fixedHeight:true,
         visibleRows:10,
-        rowHeight:32,
+        rowHeight:48,
         headerHeight:36,
         footerHeight:56
     };
@@ -349,16 +356,16 @@ export class ProductTransferList
     [
         // balanced widths, one scheme for every list
         { header:'#', field:'serial', type:'serial', width:'56px', align:'center' },
-        { header:'Transfer No', field:'TransferNo', width:'170px', align:'left', sortable:true },
-        { header:'Date', field:'DateText', width:'120px', align:'center', sortable:true },
-        { header:'Product Type', field:'TypeText', width:'140px', align:'left', sortable:true },
-        { header:'From', field:'FromText', width:'200px', align:'left', sortable:true },
-        { header:'To', field:'ToText', width:'200px', align:'left', sortable:true },
-        { header:'Lines', field:'LineCount', width:'90px', align:'center', sortable:true },
-        { header:'Qty', field:'QtyText', width:'90px', align:'center', sortable:true },
+        // Two-line rows (owner 2026-12-01) : the date and type under
+        // the number, the branch under each warehouse, the lines
+        // under the quantity
+        { header:'Transfer No · Date', field:'TransferNo', width:'230px', align:'left', sortable:true, subField:'NoSub' },
+        { header:'From', field:'FromMain', align:'left', sortable:true, subField:'FromSub' },
+        { header:'To', field:'ToMain', align:'left', sortable:true, subField:'ToSub' },
+        { header:'Qty · Lines', field:'QtyText', width:'110px', align:'center', sortable:true, subField:'LinesText' },
         { header:'Value', field:'ValueText', width:'130px', align:'right', sortable:true },
-        { header:'Status', field:'StatusText', type:'status', width:'120px', align:'center', sortable:true },
-        { header:'Actions', field:'actions', type:'actions', width:'130px', align:'center' }
+        { header:'Status', field:'StatusText', type:'status', width:'130px', align:'center', sortable:true },
+        { header:'Actions', field:'actions', type:'actions', width:'190px', align:'center' }
     ];
 
     // Extra row buttons before View / Edit / Delete
@@ -505,7 +512,13 @@ export class ProductTransferList
             ToText:warehouseText(x.ToWarehouseName, x.ToBranchName) || '—',
             QtyText:formatTransferQty(x.TotalQuantity),
             ValueText:formatTransferMoney(x.TotalValue),
-            StatusText:x.IsDeleted ? 'Deleted' : x.Status
+            StatusText:x.IsDeleted ? 'Deleted' : x.Status,
+            NoSub:[formatTransferDate(x.TransferDate), productTransferType(x.PageType).title].filter(v => !!v).join(' · '),
+            FromMain:x.FromWarehouseName || '—',
+            FromSub:x.FromBranchName || '',
+            ToMain:x.ToWarehouseName || '—',
+            ToSub:x.ToBranchName || '',
+            LinesText:`${x.LineCount} ${x.LineCount === 1 ? 'line' : 'lines'}`
         });
     }
 

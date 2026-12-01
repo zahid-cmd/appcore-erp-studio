@@ -80,6 +80,13 @@ public class SalesReturns
     // agreement was cancelled. '' = none (posted before this)
     public string InvoiceSnapshot { get; set; } = string.Empty;
 
+    // MB (owner 2026-12-01; SalesReturns_GiftAccessories.sql) : the
+    // accessories given with the bike that come back with it - the
+    // BikeGiftIssues ids ticked "Returned" on the page ("12,13").
+    // Posting puts them back into the showroom's stock; a gift not
+    // ticked stays with the customer
+    public string ReturnedGiftIds { get; set; } = string.Empty;
+
     // Take-back (owner 2026-11-26; UsedBikes_Engine.sql) : a
     // registered In-House EMI bike is taken back at a typed value.
     // The customer is credited TakeBackValue (ReturnTotal is that

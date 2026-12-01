@@ -65,6 +65,12 @@ public class BikeDeliveryRowDto
     public string DeliveryDate { get; set; } = string.Empty;
 
     public bool HasPdi { get; set; }
+
+    // Delivered bike : its free accessories not handed over yet,
+    // and how many of them can go now (stock is there)
+    public int AccessoriesPending { get; set; }
+
+    public int AccessoriesReady { get; set; }
 }
 
 
@@ -77,6 +83,9 @@ public class BikeDeliveryListDto
     public int Delivered { get; set; }
 
     public int Undone { get; set; }
+
+    // Delivered bikes with accessories still to hand over
+    public int Accessories { get; set; }
 }
 
 
@@ -109,6 +118,9 @@ public class BikeDeliveryAccessoryDto
     public bool Given { get; set; }
 
     public string GivenDate { get; set; } = string.Empty;
+
+    // Handed over after the bike : the Accessories Delivery number
+    public string AccessoryDeliveryNo { get; set; } = string.Empty;
 }
 
 
@@ -307,4 +319,112 @@ public class BikeDeliveryDto
     // A gift of this bike is still waiting (Pending / not given) :
     // "Give Pending Gifts" is offered
     public bool CanGiveGifts { get; set; }
+
+    // The accessories handed over after the bike's delivery
+    public List<BikeAccessoryDeliveryRefDto> AccessoryDeliveries { get; set; } = new();
+}
+
+
+//===============================================================
+// Accessories Delivery (owner 2026-12-01) : the pending free
+// accessories of a delivered bike, handed over item by item
+//===============================================================
+
+public class BikeAccessoryDeliveryRefDto
+{
+    public Guid PublicId { get; set; }
+
+    public string DeliveryNo { get; set; } = string.Empty;
+
+    public string DeliveryDate { get; set; } = string.Empty;
+
+    public int Items { get; set; }
+}
+
+public class BikeAccessorySheetRowDto
+{
+    public long BikeGiftIssueId { get; set; }
+
+    public string SchemeCode { get; set; } = string.Empty;
+
+    public string SchemeKind { get; set; } = string.Empty;
+
+    public string ProductCode { get; set; } = string.Empty;
+
+    public string AccessoryName { get; set; } = string.Empty;
+
+    public string Unit { get; set; } = string.Empty;
+
+    public long AccessoryId { get; set; }
+
+    public decimal Quantity { get; set; }
+
+    // The branch's stock now. An item already out of stock for the
+    // invoice (kept aside) needs none : Reserved
+    public decimal OnHand { get; set; }
+
+    public bool Reserved { get; set; }
+}
+
+// The pop-up : what waits, the stock, the dates allowed
+public class BikeAccessorySheetDto
+{
+    public Guid DeliveryPublicId { get; set; }
+
+    public string DeliveryNo { get; set; } = string.Empty;
+
+    public string BikeDeliveryDate { get; set; } = string.Empty;
+
+    public string Today { get; set; } = string.Empty;
+
+    public BikeDeliveryBikeDto Bike { get; set; } = new();
+
+    public List<BikeAccessorySheetRowDto> Rows { get; set; } = new();
+}
+
+public class GiveBikeAccessoriesDto
+{
+    public string? DeliveryDate { get; set; }
+
+    // Customer / Nominee
+    public string? ReceivedBy { get; set; }
+
+    public string? ReceiverName { get; set; }
+
+    public string? ReceiverPhone { get; set; }
+
+    public string? Remarks { get; set; }
+
+    public List<long>? GiftIssueIds { get; set; }
+}
+
+// One hand-over (its challan)
+public class BikeAccessoryDeliveryDto
+{
+    public Guid PublicId { get; set; }
+
+    public string DeliveryNo { get; set; } = string.Empty;
+
+    public string DeliveryDate { get; set; } = string.Empty;
+
+    public string ReceivedBy { get; set; } = string.Empty;
+
+    public string ReceiverName { get; set; } = string.Empty;
+
+    public string ReceiverPhone { get; set; } = string.Empty;
+
+    public string Remarks { get; set; } = string.Empty;
+
+    public string VoucherNo { get; set; } = string.Empty;
+
+    public string BikeDeliveryNo { get; set; } = string.Empty;
+
+    public string BikeDeliveryDate { get; set; } = string.Empty;
+
+    public BikeDeliveryBikeDto Bike { get; set; } = new();
+
+    public List<BikeDeliveryAccessoryDto> Items { get; set; } = new();
+
+    // Accessories of the bike still waiting after this hand-over
+    public List<BikeDeliveryAccessoryDto> StillPending { get; set; } = new();
 }

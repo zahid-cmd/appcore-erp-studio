@@ -74,6 +74,18 @@ interface WarrantyPart
     state: string;
 }
 
+// Rework (owner 2026-12-01) : the after-sales benefits copied at
+// delivery
+interface WarrantyBenefit
+{
+    benefitType: string;
+    title: string;
+    endDate: string;
+    endText: string;
+    notes: string;
+    state: string;
+}
+
 interface WarrantyRecord
 {
     id: number;
@@ -95,7 +107,13 @@ interface WarrantyRecord
     state: string;
     daysLeft: number | null;
     voidReason: string;
+    batteryType?: string;
+    batteryNo?: string;
+    chargerSerial?: string;
+    contactPhone?: string;
+    contactHours?: string;
     parts: WarrantyPart[];
+    benefits?: WarrantyBenefit[];
 }
 
 function stateColor(state: string): string
@@ -104,7 +122,11 @@ function stateColor(state: string): string
     {
         case 'In Warranty':
         case 'Covered':
+        case 'Active':
             return '#16a34a';
+
+        case 'Ended':
+            return '#94a3b8';
 
         case 'Expiring':
             return '#d97706';

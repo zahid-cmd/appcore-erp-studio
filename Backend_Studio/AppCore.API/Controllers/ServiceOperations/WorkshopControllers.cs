@@ -36,6 +36,7 @@ namespace AppCore.Api.Controllers.ServiceOperations;
 //       GET lookups                  the lists of the form
 //       GET parts                    spare parts with price and stock
 //       GET bikes?find=              finding the bike
+//       GET membership?chassisNo=&jobDate=&publicId=  its membership free service
 //       GET history
 //       GET {publicId}               POST ''   PUT {publicId}
 //       PUT {publicId}/assignment    Job Card Assignment
@@ -306,6 +307,12 @@ public class JobCardsController
     [HttpGet("bikes")]
     public Task<IActionResult> FindBikes([FromQuery] string? find) =>
         Run(async () => Ok(await _repository.FindBikesAsync(find)), "The bikes could not be searched.");
+
+    // Job Card Opening : the bike's membership free service (owner
+    // 2026-11-30). No membership : an empty object
+    [HttpGet("membership")]
+    public Task<IActionResult> GetMembership([FromQuery] string? chassisNo, [FromQuery] string? jobDate, [FromQuery] Guid? publicId) =>
+        Run(async () => Ok((object?)await _repository.GetMembershipAsync(chassisNo, jobDate, publicId) ?? new { }), "The membership could not be read.");
 
     // New Job page : a bike we do not sell joins the workshop's list
     [HttpPost("service-bikes")]

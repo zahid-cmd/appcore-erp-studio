@@ -57,8 +57,12 @@ namespace AppCore.Infrastructure.Platform.Sales;
 //   Cancel  : the invoice's voucher is reversed by the invoice
 //             (the gift lines are inside it); here the stock goes
 //             back to the same batches and the rows are Cancelled.
-//   Return  : nothing : the gift stays with the customer and stays
-//             the company's expense.
+//   Return  : (owner 2026-12-01) the Sales Return page ticks the
+//             gifts the customer brings back with the bike : they
+//             go back to the same batches at their cost and the
+//             return's journal takes the expense back (Dr stock /
+//             Cr Promotional Expenses). A gift not ticked stays
+//             with the customer and stays the company's expense.
 //
 // The allocation type is NOT the invoice's ("SIMB"), so the
 // invoice's own cancel / return code never touches a gift batch.
@@ -830,6 +834,236 @@ public static class BikeGiftWriter
 
 
     //===========================================================
+    // Sales Return - MB (owner 2026-12-01) : the gifts of the
+    // returned bikes.
+    //
+    //   ticked (the customer brought it back), or out of stock for
+    //   the invoice but never handed over : back to the same
+    //   batches at its cost, the row Cancelled;
+    //   Pending (never taken out of stock) : the row Cancelled;
+    //   given and not ticked : nothing - the customer keeps it.
+    //
+    // Returns the journal lines for the return's voucher, one group :
+    // the stock ledgers debited, Promotional Expenses credited (debit
+    // first; many to one). Empty : nothing with a cost came back.
+    // Caller saves.
+    //===========================================================
+
+    public static HashSet<long> GiftIds(string? text) =>
+        HeldIds(text);
+
+    public static async Task<List<VoucherPostingLine>>
+        ReturnForLinesAsync
+        (
+            AppDbContext context,
+            SalesInvoiceHeader header,
+            List<long> salesInvoiceLineIds,
+            HashSet<long> returnedGiftIds,
+            string returnNo,
+            int groupNo,
+            DateOnly today,
+            long userId,
+            DateTime now
+        )
+    {
+        List<VoucherPostingLine> journal =
+            new();
+
+        List<BikeGiftIssues> rows =
+            await context
+                .Set<BikeGiftIssues>()
+                .Where
+                (
+                    x =>
+                        x.SalesInvoiceId == header.SalesInvoiceId
+                        && salesInvoiceLineIds.Contains(x.SalesInvoiceLineId)
+                        && x.Status != StatusCancelled
+                )
+                .ToListAsync();
+
+        if (rows.Count == 0)
+        {
+            return journal;
+        }
+
+        string reason =
+            Limit($"Bike returned : sales return {returnNo}", 300);
+
+        // Back into stock : ticked, or never handed over
+        List<BikeGiftIssues> back =
+            rows
+                .Where(x => x.Status == StatusIssued && (x.GivenQuantity < x.Quantity || returnedGiftIds.Contains(x.BikeGiftIssueId)))
+                .ToList();
+
+        List<long> backIds =
+            back.Select(x => x.BikeGiftIssueId).ToList();
+
+        List<StockAllocationsEntity> allocations =
+            backIds.Count == 0
+                ? new List<StockAllocationsEntity>()
+                : await context
+                    .Set<StockAllocationsEntity>()
+                    .Where
+                    (
+                        x =>
+                            x.DocumentType == DocumentType
+                            && x.DocumentId == header.SalesInvoiceId
+                            && backIds.Contains(x.DocumentLineId)
+                            && !x.IsReversed
+                    )
+                    .ToListAsync();
+
+        List<long> batchIds =
+            allocations.Select(x => x.StockBatchId).Distinct().ToList();
+
+        if (batchIds.Count > 0)
+        {
+            await context.Database.ExecuteSqlRawAsync(
+                "SELECT 1 FROM \"StockBatches\" WHERE \"StockBatchId\" = ANY({0}) FOR UPDATE",
+                batchIds.ToArray());
+        }
+
+        Dictionary<long, StockBatchesEntity> batches =
+            await context
+                .Set<StockBatchesEntity>()
+                .Where(x => batchIds.Contains(x.StockBatchId))
+                .ToDictionaryAsync(x => x.StockBatchId);
+
+        List<long> productIds =
+            back.Select(x => x.AccessoryId).Distinct().ToList();
+
+        Dictionary<long, string> productLedgers =
+            await context
+                .Set<AccessoriesEntity>()
+                .AsNoTracking()
+                .Where(x => productIds.Contains(x.AccessoryId))
+                .ToDictionaryAsync(x => x.AccessoryId, x => (x.InventoryLedgerCode ?? string.Empty).Trim());
+
+        Dictionary<long, BikeGiftIssues> byId =
+            back.ToDictionary(x => x.BikeGiftIssueId);
+
+        // Stock ledger -> the cost debited to it
+        Dictionary<string, decimal> debits =
+            new(StringComparer.OrdinalIgnoreCase);
+
+        foreach (StockAllocationsEntity allocation in allocations)
+        {
+            StockBatchesEntity batch =
+                batches[allocation.StockBatchId];
+
+            BikeGiftIssues row =
+                byId[allocation.DocumentLineId];
+
+            context.Set<StockMovementsEntity>().Add(
+                new StockMovementsEntity
+                {
+                    StockBatchId = batch.StockBatchId,
+                    ProductType = TypeAccessories,
+                    ProductId = batch.ProductId,
+                    BranchId = header.BranchId,
+                    WarehouseId = row.WarehouseId ?? header.WarehouseId,
+                    Bucket = BucketOnHand,
+                    MovementType = MoveGiftIssueCancel,
+                    QuantityIn = allocation.Quantity,
+                    QuantityOut = 0m,
+                    UnitCost = allocation.UnitCost,
+                    Value = allocation.Value,
+                    DocumentType = DocumentType,
+                    DocumentId = header.SalesInvoiceId,
+                    DocumentLineId = allocation.DocumentLineId,
+                    DocumentNo = returnNo,
+                    DocumentDate = today,
+                    IsReversal = true,
+                    Narration = Limit($"Bike returned ({returnNo}), accessory back in stock : {row.ProductName}, invoice {header.InvoiceNo}", 300),
+                    CreatedBy = userId,
+                    CreatedDate = now
+                });
+
+            batch.QuantityOnHand += allocation.Quantity;
+            batch.QuantityOut -= allocation.Quantity;
+            batch.RemainingValue += allocation.Value;
+
+            if (batch.Status == BatchClosed)
+            {
+                batch.Status =
+                    batch.QuantityInTransit > 0m
+                        ? BatchInTransit
+                        : BatchOnHand;
+            }
+
+            batch.ModifiedBy = userId;
+            batch.ModifiedDate = now;
+
+            allocation.IsReversed = true;
+
+            if (allocation.Value > 0m)
+            {
+                string ledger =
+                    (batch.InventoryLedgerCode ?? string.Empty).Trim();
+
+                if (ledger.Length == 0)
+                {
+                    ledger = productLedgers.GetValueOrDefault(row.AccessoryId) ?? string.Empty;
+                }
+
+                if (ledger.Length == 0)
+                {
+                    throw new InvalidOperationException(
+                        $"Accessory {row.ProductName} : it has no Inventory ledger, so its cost cannot be posted.");
+                }
+
+                debits[ledger] = debits.GetValueOrDefault(ledger) + allocation.Value;
+            }
+        }
+
+        // (a gift the customer keeps stays as it is)
+        foreach (BikeGiftIssues row in rows.Where(x => x.Status == StatusPending || backIds.Contains(x.BikeGiftIssueId)))
+        {
+            row.Status = StatusCancelled;
+            row.CancelReason = reason;
+            row.ModifiedBy = userId;
+            row.ModifiedDate = now;
+        }
+
+        decimal total =
+            Money(debits.Values.Sum());
+
+        if (total <= 0m)
+        {
+            return journal;
+        }
+
+        string text =
+            Limit($"Accessories returned with the bike : {string.Join(", ", back.Where(x => x.CostAmount > 0m).Select(x => $"{x.ProductName} x {x.Quantity:0.##}").Distinct())}", 300);
+
+        foreach (KeyValuePair<string, decimal> debit in debits.OrderBy(x => x.Key))
+        {
+            journal.Add(
+                new VoucherPostingLine
+                {
+                    GroupNo = groupNo,
+                    LedgerCode = debit.Key,
+                    Debit = Money(debit.Value),
+                    Credit = 0m,
+                    Narration = text
+                });
+        }
+
+        journal.Add(
+            new VoucherPostingLine
+            {
+                GroupNo = groupNo,
+                LedgerCode = PostingLedgerCodes.Get(context, DirectSellingLedgers.PromotionalExpenses),
+                Debit = 0m,
+                Credit = total,
+                Narration = text
+            });
+
+        return journal;
+    }
+
+
+    //===========================================================
     // Bike Delivery : the gifts of the bike that are out of stock
     // (Issued) are handed to the customer now (caller saves)
     //===========================================================
@@ -976,6 +1210,117 @@ public static class BikeGiftWriter
 
 
     //===========================================================
+    // Accessories Delivery (owner 2026-12-01) : the chosen gifts
+    // of a delivered bike are handed over on a date. A chosen
+    // gift that is still Pending goes out of stock now (its cost :
+    // a GFI voucher, as above); a chosen gift the branch cannot
+    // fill refuses the whole hand-over. Caller saves, inside its
+    // transaction.
+    //===========================================================
+
+    public static async Task<GiveResult>
+        GiveSelectedAsync
+        (
+            AppDbContext context,
+            IVoucherNumberService numbers,
+            IVoucherPostingService posting,
+            SalesInvoiceHeader header,
+            long salesInvoiceLineId,
+            long bikeDeliveryId,
+            long accessoryDeliveryId,
+            List<long> giftIssueIds,
+            DateOnly date,
+            long userId,
+            DateTime now
+        )
+    {
+        GiveResult result =
+            new();
+
+        List<BikeGiftIssues> all =
+            await context
+                .Set<BikeGiftIssues>()
+                .Where(x => x.SalesInvoiceLineId == salesInvoiceLineId && x.Status != StatusCancelled)
+                .OrderBy(x => x.BikeGiftIssueId)
+                .ToListAsync();
+
+        List<BikeGiftIssues> chosen =
+            all
+                .Where(x => giftIssueIds.Contains(x.BikeGiftIssueId) && x.GivenQuantity < x.Quantity)
+                .ToList();
+
+        if (chosen.Count == 0)
+        {
+            return result;
+        }
+
+        List<BikeGiftIssues> waiting =
+            chosen.Where(x => x.Status == StatusPending).ToList();
+
+        if (waiting.Count > 0)
+        {
+            List<VoucherPostingLine> journal =
+                await IssueRowsAsync(context, header, waiting, date, string.Empty, userId, now);
+
+            List<string> short_ =
+                waiting.Where(x => x.Status == StatusPending).Select(x => x.ProductName).Distinct().ToList();
+
+            if (short_.Count > 0)
+            {
+                throw new InvalidOperationException(
+                    $"Not enough stock in the branch : {string.Join(", ", short_)}. Receive or transfer the stock first, or leave it out of this delivery.");
+            }
+
+            if (journal.Count > 0)
+            {
+                VoucherNumberDto number =
+                    await numbers.NextAsync(AppCore.Domain.Platform.Accounting.VoucherTypes.BikeGiftIssue, header.BranchId, date);
+
+                List<BikeGiftIssues> costed =
+                    waiting.Where(x => x.Status == StatusIssued && x.CostAmount > 0m).ToList();
+
+                foreach (BikeGiftIssues row in costed)
+                {
+                    row.VoucherNo = Limit(number.VoucherNo, 60);
+                }
+
+                await posting.PostAsync(
+                    new VoucherPostingRequest
+                    {
+                        VoucherType = AppCore.Domain.Platform.Accounting.VoucherTypes.BikeGiftIssue,
+                        VoucherId = costed[0].BikeGiftIssueId,
+                        VoucherNo = number.VoucherNo,
+                        VoucherDate = date,
+                        BranchId = header.BranchId,
+                        ReferenceNo = header.InvoiceNo ?? string.Empty,
+                        Narration = Limit($"Gifts with the bike given after the invoice, sales invoice {header.InvoiceNo}", 300),
+                        Lines = journal
+                    },
+                    userId);
+
+                result.VoucherNo = number.VoucherNo;
+            }
+        }
+
+        foreach (BikeGiftIssues row in chosen)
+        {
+            row.GivenQuantity = row.Quantity;
+            row.GivenDate = date;
+            row.BikeDeliveryId = bikeDeliveryId;
+            row.AccessoryDeliveryId = accessoryDeliveryId;
+            row.ModifiedBy = userId;
+            row.ModifiedDate = now;
+
+            result.Given++;
+        }
+
+        result.Pending = all.Count(x => x.GivenQuantity < x.Quantity);
+
+        return result;
+    }
+
+
+    //===========================================================
     // Delivery undone : the hand-over is taken back (the gift is
     // still out of stock for the invoice; it is given again with
     // the next delivery). Caller saves.
@@ -1001,6 +1346,7 @@ public static class BikeGiftWriter
             row.GivenQuantity = 0m;
             row.GivenDate = null;
             row.BikeDeliveryId = null;
+            row.AccessoryDeliveryId = null;
             row.ModifiedBy = userId;
             row.ModifiedDate = now;
         }

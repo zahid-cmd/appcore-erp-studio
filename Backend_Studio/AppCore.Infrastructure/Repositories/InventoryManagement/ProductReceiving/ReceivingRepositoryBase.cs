@@ -994,6 +994,62 @@ public abstract class ReceivingRepositoryBase<THeader, TLine, TPurchase, TPurcha
     }
 
 
+    //===========================================================
+    // Stock of these batches on the road for a Product Transfer
+    // (sent to another branch, not received there yet).
+    //
+    // A batch keeps one "in transit" figure : what the purchase has
+    // not received yet PLUS what a transfer has on the road. Product
+    // Receiving may take the purchase's part only - never a
+    // transfer's (owner 2026-12-01 : a receiving took the 2 pieces
+    // of TRF-AC-0001 back into the sender's warehouse and the
+    // transfer could not be received any more).
+    //===========================================================
+
+    private async Task<Dictionary<long, decimal>>
+        TransferTransitAsync
+        (
+            List<long> batchIds
+        )
+    {
+        if (batchIds.Count == 0)
+        {
+            return new Dictionary<long, decimal>();
+        }
+
+        var rows =
+            await _context
+                .Set<StockMovementsEntity>()
+                .AsNoTracking()
+                .Where
+                (
+                    x =>
+                        batchIds.Contains(x.StockBatchId)
+                        &&
+                        x.Bucket == BatchInTransit
+                        &&
+                        x.DocumentType == VoucherTypes.ProductTransfer
+                )
+                .GroupBy(x => x.StockBatchId)
+                .Select(g => new { StockBatchId = g.Key, Quantity = g.Sum(x => x.QuantityIn - x.QuantityOut) })
+                .ToListAsync();
+
+        return rows
+            .Where(x => x.Quantity > 0m)
+            .ToDictionary(x => x.StockBatchId, x => x.Quantity);
+    }
+
+    // What the purchase itself still has to receive of a batch
+    private static decimal PurchasePending
+    (
+        StockBatchesEntity batch,
+        Dictionary<long, decimal> onRoad
+    )
+    {
+        return Math.Max(0m, batch.QuantityInTransit - onRoad.GetValueOrDefault(batch.StockBatchId));
+    }
+
+
     // One purchase with its lines : purchased / received before /
     // still in transit, default shelves, bikes already entered
     private async Task<ReceivingPurchaseOptionDto>
@@ -1068,6 +1124,10 @@ public abstract class ReceivingRepositoryBase<THeader, TLine, TPurchase, TPurcha
                 GatePassNo = purchase.GatePassNo
             };
 
+        // (a transfer's stock on the road is not the purchase's)
+        Dictionary<long, decimal> onRoad =
+            await TransferTransitAsync(batches.Values.Select(x => x.StockBatchId).ToList());
+
         foreach (TPurchaseLine line in lines)
         {
             if (!batches.TryGetValue(line.PurchaseLineId, out StockBatchesEntity? batch))
@@ -1079,7 +1139,7 @@ public abstract class ReceivingRepositoryBase<THeader, TLine, TPurchase, TPurcha
                 batch.Quantity;
 
             decimal pending =
-                batch.QuantityInTransit;
+                PurchasePending(batch, onRoad);
 
             option.PurchasedQuantity += purchased;
 
@@ -1769,6 +1829,10 @@ public abstract class ReceivingRepositoryBase<THeader, TLine, TPurchase, TPurcha
                     .GroupBy(x => x.SourceLineId)
                     .ToDictionary(g => g.Key, g => g.First());
 
+                // (a transfer's stock on the road is not the purchase's)
+                Dictionary<long, decimal> onRoad =
+                    await TransferTransitAsync(batches.Values.Select(x => x.StockBatchId).ToList());
+
                 VoucherNumberDto number =
                     await _numberService.NextAsync(
                         Page.Prefix,
@@ -1801,10 +1865,13 @@ public abstract class ReceivingRepositoryBase<THeader, TLine, TPurchase, TPurcha
                             $"{source.ProductName} : the purchase has no stock batch for this line.");
                     }
 
-                    if (input.Quantity > batch.QuantityInTransit)
+                    decimal pending =
+                        PurchasePending(batch, onRoad);
+
+                    if (input.Quantity > pending)
                     {
                         throw new InvalidOperationException(
-                            $"{source.ProductName} : only {Qty(batch.QuantityInTransit)} {source.Unit} is still in transit.");
+                            $"{source.ProductName} : only {Qty(pending)} {source.Unit} of this purchase is still to receive.");
                     }
 
                     RackManagementEntity? rack =
@@ -1826,7 +1893,7 @@ public abstract class ReceivingRepositoryBase<THeader, TLine, TPurchase, TPurcha
                             ProductName = Limit(source.ProductName, 200),
                             Unit = Limit(source.Unit, 30),
                             PurchasedQuantity = batch.Quantity,
-                            ReceivedBefore = Math.Max(0m, batch.Quantity - batch.QuantityInTransit - batch.QuantityOut),
+                            ReceivedBefore = Math.Max(0m, batch.Quantity - pending - batch.QuantityOut),
                             Quantity = input.Quantity,
                             UnitCost = batch.UnitCost,
                             RackManagementId = rack?.RackManagementId,
@@ -2144,20 +2211,32 @@ public abstract class ReceivingRepositoryBase<THeader, TLine, TPurchase, TPurcha
         DateTime now
     )
     {
+        // (the figures as this save leaves them : the tracked rows)
+        List<StockBatchesEntity> waiting =
+            (
+                await _context
+                    .Set<StockBatchesEntity>()
+                    .Where
+                    (
+                        x =>
+                            x.ProductType == Page.PageType
+                            &&
+                            x.SourceType == SourcePurchase
+                            &&
+                            x.SourceId == purchaseId
+                    )
+                    .ToListAsync()
+            )
+            .Where(x => x.QuantityInTransit > 0)
+            .ToList();
+
+        // Stock a transfer has on the road does not keep the
+        // purchase "not stocked in"
+        Dictionary<long, decimal> onRoad =
+            await TransferTransitAsync(waiting.Select(x => x.StockBatchId).ToList());
+
         bool inTransit =
-            await _context
-                .Set<StockBatchesEntity>()
-                .AnyAsync
-                (
-                    x =>
-                        x.ProductType == Page.PageType
-                        &&
-                        x.SourceType == SourcePurchase
-                        &&
-                        x.SourceId == purchaseId
-                        &&
-                        x.QuantityInTransit > 0
-                );
+            waiting.Any(x => PurchasePending(x, onRoad) > 0);
 
         TPurchase? purchase =
             await _context

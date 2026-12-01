@@ -130,6 +130,35 @@ public class SalesReturnInvoiceLineDto
 }
 
 
+// MB (owner 2026-12-01) : an accessory given with a bike of the
+// invoice. The return page ticks the ones the customer brings
+// back with the bike
+public class SalesReturnGiftDto
+{
+    public long BikeGiftIssueId { get; set; }
+
+    public long SalesInvoiceLineId { get; set; }
+
+    public string ProductCode { get; set; } = string.Empty;
+
+    public string AccessoryName { get; set; } = string.Empty;
+
+    public string SchemeKind { get; set; } = string.Empty;
+
+    public decimal Quantity { get; set; }
+
+    public decimal CostAmount { get; set; }
+
+    // Given    : handed over to the customer (the page's tick box)
+    // NotGiven : out of stock for the invoice but still in the
+    //            showroom - goes back to stock with the return
+    // Pending  : never taken out of stock - cancelled with the return
+    public string State { get; set; } = string.Empty;
+
+    public string GivenDate { get; set; } = string.Empty;
+}
+
+
 public class SalesReturnInvoiceDto
 {
     // True : the figures kept when the return was posted (the view
@@ -265,6 +294,9 @@ public class SalesReturnInvoiceDto
     public string BlockedRegular { get; set; } = string.Empty;
 
     public List<SalesReturnInvoiceLineDto> Lines { get; set; } = new();
+
+    // MB : the accessories given with the bikes of the invoice
+    public List<SalesReturnGiftDto> Gifts { get; set; } = new();
 }
 
 
@@ -307,6 +339,10 @@ public class SaveSalesReturnDto
     // Take-back : the resale branch the bike lands in (0 = the
     // only one)
     public long ResaleBranchId { get; set; }
+
+    // MB : the accessories of the returned bikes the customer
+    // brings back (BikeGiftIssues ids). Not listed : he keeps it
+    public List<long> ReturnedGiftIds { get; set; } = new();
 
     public List<SaveSalesReturnLineDto> Lines { get; set; } = new();
 }
@@ -522,6 +558,12 @@ public class SalesReturnDto
     public string PostedByName { get; set; } = string.Empty;
 
     public DateTime? PostedDate { get; set; }
+
+    // MB : the accessories that come back with the bike
+    public List<long> ReturnedGiftIds { get; set; } = new();
+
+    // (the same, with their names : the printed return)
+    public List<SalesReturnGiftDto> ReturnedGifts { get; set; } = new();
 
     public List<SalesReturnLineDto> Lines { get; set; } = new();
 }

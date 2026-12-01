@@ -71,8 +71,41 @@ public class SalesWarrantyRecordDto
 
     public string VoidReason { get; set; } = string.Empty;
 
+    // Warranty rework (owner 2026-12-01) : copied at delivery
+    public string BatteryType { get; set; } = string.Empty;
+
+    public string BatteryNo { get; set; } = string.Empty;
+
+    public string ChargerSerial { get; set; } = string.Empty;
+
+    public string ContactPhone { get; set; } = string.Empty;
+
+    public string ContactHours { get; set; } = string.Empty;
+
     // One record only
     public List<SalesWarrantyPartDto> Parts { get; set; } = new();
+
+    // One record only : the after-sales benefits
+    public List<SalesWarrantyBenefitDto> Benefits { get; set; } = new();
+}
+
+
+public class SalesWarrantyBenefitDto
+{
+    public string BenefitType { get; set; } = string.Empty;
+
+    public string Title { get; set; } = string.Empty;
+
+    // dd MMM yyyy, or empty when not timed
+    public string EndDate { get; set; } = string.Empty;
+
+    // e.g. "72 hours after each repair", "4 free services"
+    public string EndText { get; set; } = string.Empty;
+
+    public string Notes { get; set; } = string.Empty;
+
+    // Active / Ended (by EndDate)
+    public string State { get; set; } = string.Empty;
 }
 
 

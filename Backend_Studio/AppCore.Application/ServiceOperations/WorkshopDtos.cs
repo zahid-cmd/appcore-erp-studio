@@ -342,6 +342,15 @@ public class JobCardDto
     // "2nd Free Service" ('' : none)
     public string ScheduleName { get; set; } = string.Empty;
 
+    // The membership free service claimed by the card (owner
+    // 2026-11-30); Convert : it pays the paid scheduled service
+    public bool MembershipClaim { get; set; }
+
+    public bool MembershipConvert { get; set; }
+
+    // "MC-01-002-00001 · free service 2" ('' : none)
+    public string MembershipText { get; set; } = string.Empty;
+
     public long? ServiceEnquiryId { get; set; }
 
     public string EnquiryNo { get; set; } = string.Empty;
@@ -506,6 +515,12 @@ public class SaveJobCardDto
     public string JobType { get; set; } = string.Empty;
 
     public long? ServiceVehicleScheduleId { get; set; }
+
+    // Take the bike's membership free service (owner 2026-11-30);
+    // Convert : it pays the paid scheduled service picked
+    public bool MembershipClaim { get; set; }
+
+    public bool MembershipConvert { get; set; }
 
     public long? ServiceEnquiryId { get; set; }
 
@@ -751,6 +766,55 @@ public class JobCardScheduleOptionDto
 
     public string EnquiryNo { get; set; } = string.Empty;
 }
+
+// The membership of a bike on Job Card Opening (owner 2026-11-30)
+public class JobCardMembershipDto
+{
+    public long MembershipId { get; set; }
+
+    public string MembershipNo { get; set; } = string.Empty;
+
+    // Pending / Active / Suspended / Expired
+    public string Status { get; set; } = string.Empty;
+
+    public string CardName { get; set; } = string.Empty;
+
+    public string CardDesign { get; set; } = string.Empty;
+
+    public bool IsComplimentary { get; set; }
+
+    // yyyy-MM-dd
+    public string ExpiryDate { get; set; } = string.Empty;
+
+    // The free services within the period
+    public int TotalServices { get; set; }
+
+    // The card's membership service ("Membership Services - Silver Card")
+    public string ServiceName { get; set; } = string.Empty;
+
+    // The free service can be claimed on the job date (or the card
+    // holds it already)
+    public bool Available { get; set; }
+
+    // Why not ('' : available)
+    public string Reason { get; set; } = string.Empty;
+
+    // The service offered (or the next one); dates yyyy-MM-dd
+    public int ServiceNo { get; set; }
+
+    public string DueDate { get; set; } = string.Empty;
+
+    public string FromDate { get; set; } = string.Empty;
+
+    // Due + grace : it lapses after this day
+    public string ToDate { get; set; } = string.Empty;
+
+    // This job card holds the service already
+    public bool IsHeld { get; set; }
+
+    public bool IsConverted { get; set; }
+}
+
 
 // A bike found for a new job card : a Service Vehicle, or a bike of
 // an earlier job card (ServiceVehicleId null)

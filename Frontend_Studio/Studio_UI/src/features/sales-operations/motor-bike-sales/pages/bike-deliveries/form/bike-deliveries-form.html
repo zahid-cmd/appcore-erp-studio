@@ -192,7 +192,7 @@
                                 <span>Accessories with the Bike</span>
                                 @if (canGiveGifts)
                                 {
-                                    <button type="button" class="bdf-gift-btn" (click)="giveGifts()"><i class="fas fa-gift"></i> Give Pending Gifts</button>
+                                    <button type="button" class="bdf-gift-btn" (click)="openAccessoryDelivery()"><i class="fas fa-gift"></i> Accessories Delivery</button>
                                 }
                                 @else
                                 {
@@ -220,6 +220,15 @@
                                 @for (a of promotional; track $index)
                                 {
                                     <div class="bdf-acc"><span>{{ a.AccessoryName }} <i>{{ a.SchemeName }}</i></span><b>@if (giftTag(a)) { <em [class]="giftTagClass(a)">{{ giftTag(a) }}</em> }{{ a.Quantity }} {{ a.Unit }}</b></div>
+                                }
+                            }
+
+                            @if (isView && accessoryDeliveries.length > 0)
+                            {
+                                <div class="bdf-acc-kind">Delivered later</div>
+                                @for (x of accessoryDeliveries; track x.PublicId)
+                                {
+                                    <div class="bdf-acc"><span>{{ x.DeliveryNo }} <i>{{ x.DeliveryDate }} · {{ x.Items }} item{{ x.Items === 1 ? '' : 's' }}</i></span><b><button type="button" class="bdf-gift-btn" title="Print the Accessories Delivery Challan" (click)="printAccessoryChallan(x.PublicId)"><i class="fas fa-print"></i> Challan</button></b></div>
                                 }
                             }
 
@@ -541,6 +550,13 @@
             }
 
     </div>
+
+    <accessory-delivery-dialog
+        [ownProgress]="false"
+        [deliveryId]="accessoryDeliveryId"
+        (closed)="closeAccessoryDelivery()"
+        (delivered)="onAccessoriesDelivered($event)">
+    </accessory-delivery-dialog>
 
     <app-toast></app-toast>
     <app-confirm-dialog></app-confirm-dialog>

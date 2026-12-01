@@ -214,6 +214,7 @@ ${customerBlock}
   <tfoot>${totals}</tfoot>
 </table>
 <div class="vd-narration"><span>Reason</span><p>${e(r.Reason || '-')}${r.Narration ? ` | ${e(r.Narration)}` : ''}</p></div>
+${(r.ReturnedGifts ?? []).length > 0 ? `<div class="vd-narration"><span>Accessories returned with the bike</span><p>${e(r.ReturnedGifts.map(g => `${g.AccessoryName} x ${qty(g.Quantity)}`).join(', '))}</p></div>` : ''}
 <div class="vd-note">The amount is credited to the customer's account; any refund is paid by a separate Payment Voucher. VAT inside the goods returned : Tk ${kit.money(r.TotalVatInside)}.</div>
 ${r.Status === 'Cancelled' && r.CancelReason ? `<div class="vd-note vd-danger">Return cancelled : ${e(r.CancelReason)}</div>` : ''}
 <div class="vd-after">

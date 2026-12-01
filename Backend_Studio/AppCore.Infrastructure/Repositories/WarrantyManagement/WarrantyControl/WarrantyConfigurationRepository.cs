@@ -44,9 +44,16 @@ namespace AppCore.Infrastructure.Repositories.WarrantyManagement.WarrantyControl
 // optional km limit (the warranty ends at whichever comes first).
 //
 // Codes : <prefix>-nnn, deleted rows count (never reused).
+//
+// Rework 2026-12-01 (WarrantyConfigurationRepository.Rework.cs) :
+// the whole-bike warranty is optional (0 = not given); the policy
+// has the brand's warranty contact; a coverage row is for all
+// models or the models chosen (a part may have several rows : one
+// all-models row, and model rows that do not share a model); the
+// policy's After-Sales Benefits (WBN-) and Conditions (WCN-).
 //===============================================================
 
-public class WarrantyConfigurationRepository
+public partial class WarrantyConfigurationRepository
     : IWarrantyConfigurationRepository
 {
     private const int NameMaxLength = 100;
@@ -246,6 +253,11 @@ public class WarrantyConfigurationRepository
     // 2, Years, 20000 -> "2 Years / 20,000 km"
     private static string PeriodText(int value, string unit, int? km)
     {
+        if (value <= 0)
+        {
+            return km == null ? "not given" : $"{km.Value.ToString("N0", CultureInfo.InvariantCulture)} km";
+        }
+
         string label =
             value == 1 && unit.EndsWith("s") ? unit[..^1] : unit;
 
@@ -545,6 +557,10 @@ public class WarrantyConfigurationRepository
                         })
                 .ToList();
 
+        // (2026-12-01) contact, counts, coverage models, benefits,
+        // conditions
+        await FillReworkAsync(result, policies, coverages, parts, brands, models);
+
         return result;
     }
 
@@ -557,7 +573,9 @@ public class WarrantyConfigurationRepository
             PartCode = await NextPartCodeAsync(),
             NextPartOrder = await NextPartOrderAsync(),
             PolicyCode = await NextPolicyCodeAsync(),
-            CoverageCode = await NextCoverageCodeAsync()
+            CoverageCode = await NextCoverageCodeAsync(),
+            BenefitCode = await NextBenefitCodeAsync(),
+            ConditionCode = await NextConditionCodeAsync()
         };
     }
 
@@ -774,7 +792,9 @@ public class WarrantyConfigurationRepository
         int? KmLimit,
         string Terms,
         string Exclusions,
-        string Remarks);
+        string Remarks,
+        string ContactPhone,
+        string ContactHours);
 
 
     private async Task<PolicyInput> NormalizePolicyAsync
@@ -797,9 +817,14 @@ public class WarrantyConfigurationRepository
                 "Effective To cannot be before Effective From.");
         }
 
-        var period = Period(dto.PeriodValue, dto.PeriodUnit, "Warranty Period");
+        // (2026-12-01) the whole-bike warranty is optional : 0 = not
+        // given
+        var period =
+            dto.PeriodValue == 0
+                ? (Value: 0, Unit: string.Empty)
+                : Period(dto.PeriodValue, dto.PeriodUnit, "Warranty Period");
 
-        int? km = Km(dto.KmLimit);
+        int? km = period.Value == 0 ? null : Km(dto.KmLimit);
 
         if (dto.BrandPublicId == null || dto.BrandPublicId == Guid.Empty)
         {
@@ -844,7 +869,9 @@ public class WarrantyConfigurationRepository
             km,
             Limited(dto.Terms, TextMaxLength, "Terms"),
             Limited(dto.Exclusions, TextMaxLength, "Exclusions"),
-            Limited(dto.Remarks, RemarksMaxLength, "Remarks"));
+            Limited(dto.Remarks, RemarksMaxLength, "Remarks"),
+            Limited(Clean(dto.ContactPhone), 50, "Warranty Contact"),
+            Limited(Clean(dto.ContactHours), 100, "Contact Hours"));
     }
 
 
@@ -916,6 +943,8 @@ public class WarrantyConfigurationRepository
                 Terms = input.Terms,
                 Exclusions = input.Exclusions,
                 Remarks = input.Remarks,
+                ContactPhone = input.ContactPhone,
+                ContactHours = input.ContactHours,
                 IsActive = dto.IsActive,
                 IsDeleted = false,
                 CreatedBy = userId,
@@ -971,6 +1000,8 @@ public class WarrantyConfigurationRepository
         entity.Terms = input.Terms;
         entity.Exclusions = input.Exclusions;
         entity.Remarks = input.Remarks;
+        entity.ContactPhone = input.ContactPhone;
+        entity.ContactHours = input.ContactHours;
         entity.IsActive = dto.IsActive;
         entity.ModifiedBy = userId;
         entity.ModifiedDate = DateTime.UtcNow;
@@ -994,12 +1025,14 @@ public class WarrantyConfigurationRepository
             ?? throw new KeyNotFoundException("The warranty policy was not found. It may have been deleted already.");
 
         int coverageCount =
-            await Coverages.CountAsync(x => x.WarrantyPolicyId == entity.WarrantyPolicyId && !x.IsDeleted);
+            await Coverages.CountAsync(x => x.WarrantyPolicyId == entity.WarrantyPolicyId && !x.IsDeleted)
+            + await Benefits.CountAsync(x => x.WarrantyPolicyId == entity.WarrantyPolicyId && !x.IsDeleted)
+            + await Conditions.CountAsync(x => x.WarrantyPolicyId == entity.WarrantyPolicyId && !x.IsDeleted);
 
         if (coverageCount > 0)
         {
             throw new InvalidOperationException(
-                $"'{entity.Name}' ({entity.Code}) has {coverageCount} coverage(s). Delete them first, or deactivate the policy.");
+                $"'{entity.Name}' ({entity.Code}) has {coverageCount} coverage / benefit / condition row(s). Delete them first, or deactivate the policy.");
         }
 
         // Later : refuse when warranty records use the policy
@@ -1094,33 +1127,6 @@ public class WarrantyConfigurationRepository
     }
 
 
-    // Each part once per policy (live rows)
-    private async Task EnsureCoverageFreeAsync
-    (
-        long policyId,
-        long partId,
-        string coversName,
-        string policyCode,
-        long excludeId
-    )
-    {
-        WarrantyCoverages? same =
-            await Coverages.AsNoTracking()
-                .FirstOrDefaultAsync(
-                    x =>
-                        !x.IsDeleted
-                        && x.WarrantyPolicyId == policyId
-                        && x.WarrantyPartId == partId
-                        && x.WarrantyCoverageId != excludeId);
-
-        if (same != null)
-        {
-            throw new InvalidOperationException(
-                $"{policyCode} already covers {coversName} ({same.Code}). Change that row instead.");
-        }
-    }
-
-
     public async Task<Guid>
         CreateCoverageAsync
         (
@@ -1146,7 +1152,9 @@ public class WarrantyConfigurationRepository
 
         string notes = Limited(dto.Notes, NotesMaxLength, "Notes");
 
-        await EnsureCoverageFreeAsync(policy.WarrantyPolicyId, part.WarrantyPartId, covers, policy.Code, 0);
+        List<long> modelIds = await CoverageModelsAsync(policy, dto.ModelPublicIds);
+
+        await EnsureCoverageFreeAsync(policy.WarrantyPolicyId, part.WarrantyPartId, covers, policy.Code, 0, modelIds);
 
         WarrantyCoverages entity =
             new WarrantyCoverages
@@ -1171,8 +1179,10 @@ public class WarrantyConfigurationRepository
 
         await _context.SaveChangesAsync();
 
+        await SetCoverageModelsAsync(entity.WarrantyCoverageId, modelIds);
+
         AddHistory(entity.WarrantyCoverageId, "Create", "Warranty Coverage Created",
-            $"Warranty Coverage {entity.Code} created : {policy.Code} covers {covers} for {PeriodText(entity.PeriodValue, entity.PeriodUnit, entity.KmLimit)}.", userId);
+            $"Warranty Coverage {entity.Code} created : {policy.Code} covers {covers}{await ModelsSuffixAsync(modelIds)} for {PeriodText(entity.PeriodValue, entity.PeriodUnit, entity.KmLimit)}.", userId);
 
         await _context.SaveChangesAsync();
 
@@ -1208,6 +1218,12 @@ public class WarrantyConfigurationRepository
 
         string covers = part.Name;
 
+        List<long> modelIds = await CoverageModelsAsync(policy, dto.ModelPublicIds);
+
+        await EnsureCoverageFreeAsync(policy.WarrantyPolicyId, part.WarrantyPartId, covers, policy.Code, entity.WarrantyCoverageId, modelIds);
+
+        await SetCoverageModelsAsync(entity.WarrantyCoverageId, modelIds);
+
         entity.PeriodValue = period.Value;
         entity.PeriodUnit = period.Unit;
         entity.KmLimit = Km(dto.KmLimit);
@@ -1217,7 +1233,7 @@ public class WarrantyConfigurationRepository
         entity.ModifiedDate = DateTime.UtcNow;
 
         AddHistory(entity.WarrantyCoverageId, "Update", "Warranty Coverage Updated",
-            $"Warranty Coverage {entity.Code} updated : {policy.Code} covers {covers} for {PeriodText(entity.PeriodValue, entity.PeriodUnit, entity.KmLimit)}.", userId);
+            $"Warranty Coverage {entity.Code} updated : {policy.Code} covers {covers}{await ModelsSuffixAsync(modelIds)} for {PeriodText(entity.PeriodValue, entity.PeriodUnit, entity.KmLimit)}.", userId);
 
         await _context.SaveChangesAsync();
     }
@@ -1285,7 +1301,8 @@ public class WarrantyConfigurationRepository
 
         try
         {
-            await EnsureCoverageFreeAsync(entity.WarrantyPolicyId, entity.WarrantyPartId, covers, policy.Code, entity.WarrantyCoverageId);
+            await EnsureCoverageFreeAsync(entity.WarrantyPolicyId, entity.WarrantyPartId, covers, policy.Code, entity.WarrantyCoverageId,
+                await CoverageModels.AsNoTracking().Where(x => x.WarrantyCoverageId == entity.WarrantyCoverageId).Select(x => x.BikeModelId).ToListAsync());
         }
         catch (InvalidOperationException ex)
         {

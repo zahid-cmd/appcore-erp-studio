@@ -1,0 +1,181 @@
+@if (deliveryId)
+{
+    <div class="adl-overlay" (click)="close()">
+
+        <div
+            class="adl-box"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="adl-title"
+            (click)="$event.stopPropagation()">
+
+            <!-- HEAD -->
+            <div class="adl-head">
+
+                <span class="adl-icon"><i class="fas fa-gift"></i></span>
+
+                <div class="adl-title">
+                    <strong id="adl-title">Accessories Delivery</strong>
+                    @if (sheet)
+                    {
+                        <span>{{ sheet.Bike.ModelName || sheet.Bike.ProductName }}@if (sheet.Bike.ColorName) { · {{ sheet.Bike.ColorName }} } · Chassis {{ sheet.Bike.ChassisNo }} · {{ sheet.DeliveryNo }}</span>
+                    }
+                    @else
+                    {
+                        <span>Loading the pending accessories...</span>
+                    }
+                </div>
+
+                @if (sheet && rows.length > 0)
+                {
+                    <button
+                        type="button"
+                        class="adl-all"
+                        [disabled]="readyCount === 0"
+                        title="Every accessory that is in stock now"
+                        (click)="tickAll()">
+                        <i class="fas fa-layer-group"></i>
+                        {{ allTicked ? 'None' : 'All' }}
+                    </button>
+                }
+
+                <button type="button" class="adl-x" title="Close" aria-label="Close" (click)="close()">
+                    <i class="fas fa-xmark"></i>
+                </button>
+
+            </div>
+
+            <!-- BODY -->
+            <div class="adl-body">
+
+                @if (sheet)
+                {
+                    <div class="adl-cus">
+                        <span><i class="fas fa-user"></i> {{ sheet.Bike.CustomerName }}</span>
+                        <span><i class="fas fa-phone"></i> {{ sheet.Bike.CustomerPhone || '-' }}</span>
+                        <span><i class="fas fa-file-invoice"></i> {{ sheet.Bike.SalesInvoiceNo }}</span>
+                    </div>
+
+                    @if (rows.length === 0)
+                    {
+                        <div class="adl-empty">No accessory of this bike is waiting any more.</div>
+                    }
+                    @else
+                    {
+                        <div class="adl-scroll appcore-scrollbar">
+                            <table class="adl-table">
+                                <thead>
+                                    <tr>
+                                        <th class="adl-c-tick"></th>
+                                        <th>Accessory</th>
+                                        <th class="adl-num">Pending</th>
+                                        <th class="adl-mid">Stock</th>
+                                        <th class="adl-num">Deliver Now</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @for (row of rows; track row.BikeGiftIssueId)
+                                    {
+                                        <tr
+                                            [class.adl-on]="isTicked(row)"
+                                            [class.adl-off]="!isTicked(row) && !canTick(row)"
+                                            (click)="toggle(row)">
+                                            <td class="adl-c-tick">
+                                                <input
+                                                    type="checkbox"
+                                                    [checked]="isTicked(row)"
+                                                    [disabled]="!isTicked(row) && !canTick(row)"
+                                                    [attr.aria-label]="'Deliver ' + row.AccessoryName"
+                                                    (click)="$event.stopPropagation()"
+                                                    (change)="toggle(row)">
+                                            </td>
+                                            <td>
+                                                <div class="adl-name">{{ row.AccessoryName }}</div>
+                                                <div class="adl-sub">{{ row.ProductCode }} · {{ row.SchemeCode }} {{ row.SchemeKind }}</div>
+                                            </td>
+                                            <td class="adl-num">{{ row.Quantity }} <span class="adl-unit">{{ row.Unit }}</span></td>
+                                            <td class="adl-mid">
+                                                <span class="adl-stock" [class.adl-stock-no]="!row.Reserved && row.OnHand < row.Quantity">{{ stockText(row) }}</span>
+                                            </td>
+                                            <td class="adl-num"><b>{{ isTicked(row) ? row.Quantity : 0 }}</b></td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div class="adl-grid">
+
+                            <app-datepicker
+                                label="Delivery Date"
+                                [required]="true"
+                                [value]="dateValue"
+                                [minDate]="minDate"
+                                [maxDate]="maxDate"
+                                (valueChange)="onDate($event)">
+                            </app-datepicker>
+
+                            <div class="adl-field">
+                                <label>Received by</label>
+                                <div class="adl-seg">
+                                    <button type="button" [class.on]="receivedBy === 'Customer'" (click)="setReceivedBy('Customer')">Customer</button>
+                                    <button type="button" [class.on]="receivedBy === 'Nominee'" (click)="setReceivedBy('Nominee')">Nominee</button>
+                                </div>
+                            </div>
+
+                            @if (receivedBy === 'Nominee')
+                            {
+                                <div class="adl-field">
+                                    <label>Receiver's Name <em>*</em></label>
+                                    <input class="adl-input" maxlength="150" [value]="receiverName" (input)="onName($event)">
+                                </div>
+
+                                <div class="adl-field">
+                                    <label>Receiver's Phone <em>*</em></label>
+                                    <input class="adl-input" inputmode="numeric" maxlength="11" placeholder="01XXXXXXXXX" [value]="receiverPhone" (input)="onPhone($event)">
+                                </div>
+                            }
+
+                            <div class="adl-field adl-wide">
+                                <input class="adl-input" maxlength="1000" placeholder="Remarks (optional)" aria-label="Remarks" [value]="remarks" (input)="onRemarks($event)">
+                            </div>
+
+                        </div>
+                    }
+                }
+                @else
+                {
+                    <div class="adl-empty"><i class="fas fa-spinner fa-spin"></i> Loading...</div>
+                }
+
+            </div>
+
+            <!-- FOOT -->
+            <div class="adl-foot">
+
+                <span class="adl-note">
+                    <i class="fas fa-circle-info"></i>
+                    {{ sheet && rows.length > 0 ? saveHint : '' }}
+                </span>
+
+                <button type="button" class="adl-btn adl-btn-light" [disabled]="saving" (click)="close()">
+                    <i class="fas fa-arrow-left"></i>
+                    Cancel
+                </button>
+
+                <button type="button" class="adl-btn adl-btn-primary" [disabled]="!canSave" (click)="save()">
+                    <i class="fas fa-truck-ramp-box"></i>
+                    Deliver {{ tickedCount }}
+                </button>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    @if (ownProgress)
+    {
+        <app-progress-dialog></app-progress-dialog>
+    }
+}

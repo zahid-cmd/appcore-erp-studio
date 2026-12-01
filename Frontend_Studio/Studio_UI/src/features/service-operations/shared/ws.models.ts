@@ -284,6 +284,10 @@ export interface JobCard
     JobType: string;
     ServiceVehicleScheduleId: number | null;
     ScheduleName: string;
+    // The membership free service claimed (owner 2026-11-30)
+    MembershipClaim?: boolean;
+    MembershipConvert?: boolean;
+    MembershipText?: string;
     ServiceEnquiryId: number | null;
     EnquiryNo: string;
     AdvisorEmployeeId: number | null;
@@ -378,6 +382,10 @@ export interface SaveJobCard
     FuelLevel: string;
     JobType: string;
     ServiceVehicleScheduleId: number | null;
+    // Take the bike's membership free service; Convert : it pays the
+    // paid scheduled service picked
+    MembershipClaim: boolean;
+    MembershipConvert: boolean;
     ServiceEnquiryId: number | null;
     AdvisorEmployeeId: number | null;
     BasicRequirement: string;
@@ -391,6 +399,31 @@ export interface SaveJobCard
     Services: JobCardService[];
     Parts: JobCardPart[];
     Checklist: JobCardChecklistLine[];
+}
+
+// The bike's membership on Job Card Opening (owner 2026-11-30)
+export interface JobCardMembership
+{
+    MembershipId: number;
+    MembershipNo: string;
+    Status: string;
+    CardName: string;
+    CardDesign: string;
+    IsComplimentary: boolean;
+    ExpiryDate: string;
+    TotalServices: number;
+    ServiceName: string;
+    // can be claimed on the job date (or the card holds it)
+    Available: boolean;
+    // why not ('' : available)
+    Reason: string;
+    ServiceNo: number;
+    DueDate: string;
+    FromDate: string;
+    // due + grace : it lapses after this day
+    ToDate: string;
+    IsHeld: boolean;
+    IsConverted: boolean;
 }
 
 export interface JobCardScheduleOption

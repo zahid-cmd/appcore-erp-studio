@@ -187,6 +187,15 @@ type CkdRow =
         FileText:string;
         CheckedText:string;
         StockDot:string;
+        // Two-line rows (owner 2026-12-01) : a small second line
+        // under the chassis, the bike, the branch, the file and the
+        // check date
+        BikeText:string;
+        BranchMain:string;
+        WarehouseSub:string;
+        CustomerSub:string;
+        CheckedMain:string;
+        CheckedSub:string;
     };
 
 type CkdTab =
@@ -276,7 +285,7 @@ implements OnInit
                 })();
 
         this.columns =
-            this.columns.map(x => x.field === 'EngineNo' ? { ...x, header:`${word} No` } : x);
+            this.columns.map(x => x.field === 'ChassisNo' ? { ...x, header:`Chassis · ${word} No` } : x);
 
         this.cdr.detectChanges();
     }
@@ -433,7 +442,7 @@ implements OnInit
         bodyScrollable:true,
         fixedHeight:true,
         visibleRows:10,
-        rowHeight:32,
+        rowHeight:48,
         headerHeight:36,
         footerHeight:56
     };
@@ -442,16 +451,18 @@ implements OnInit
         ListTableColumn[] =
     [
         { header:'#', field:'serial', type:'serial', width:'56px', align:'center' },
-        { header:'Chassis No', field:'ChassisNo', width:'170px', align:'left' },
-        { header:'Engine No', field:'EngineNo', width:'150px', align:'left' },
-        { header:'Motor Bike', field:'ProductName', align:'left' },
-        { header:'Source', field:'SourceText', width:'210px', align:'left' },
-        { header:'Branch', field:'BranchText', width:'170px', align:'left', priority:2 },
-        { header:'Stock', field:'StockText', width:'130px', align:'left', dotField:'StockDot' },
-        { header:'Customer File', field:'FileText', width:'170px', align:'left', priority:2 },
+        // Two-line rows (owner 2026-12-01) : the motor no under the
+        // chassis, the source under the bike, the warehouse under the
+        // branch, the customer under the file, the checker under the
+        // date
+        { header:'Chassis · Engine No', field:'ChassisNo', width:'230px', align:'left', subField:'EngineNo' },
+        { header:'Motor Bike · Source', field:'BikeText', align:'left', subField:'SourceText' },
+        { header:'Branch · Warehouse', field:'BranchMain', width:'200px', align:'left', priority:2, subField:'WarehouseSub' },
+        { header:'Stock', field:'StockText', width:'110px', align:'left', dotField:'StockDot' },
+        { header:'Customer File', field:'FileText', width:'220px', align:'left', priority:2, subField:'CustomerSub' },
         { header:'Year', field:'ManufactureYear', type:'template', width:'96px', align:'center' },
         { header:'CKD Docs', field:'CkdStatus', type:'template', width:'110px', align:'center' },
-        { header:'Checked', field:'CheckedText', width:'190px', align:'left', priority:3 },
+        { header:'Checked', field:'CheckedMain', width:'140px', align:'left', priority:3, subField:'CheckedSub' },
         { header:'Actions', field:'actions', type:'actions', width:'90px', align:'center' }
     ];
 
@@ -530,6 +541,12 @@ implements OnInit
                                     x.CkdCheckedDate
                                         ? `${CkdDocumentsStatusList.dateLabel(x.CkdCheckedDate)}${x.CkdCheckedByName ? ' · ' + x.CkdCheckedByName : ''}`
                                         : '—',
+                                BikeText:(x.ProductName || '—').replace(/^Motor Bikes\s*-\s*/i, ''),
+                                BranchMain:x.BranchName || '—',
+                                WarehouseSub:x.WarehouseName || '',
+                                CustomerSub:x.CustomerName || '',
+                                CheckedMain:x.CkdCheckedDate ? CkdDocumentsStatusList.dateLabel(x.CkdCheckedDate) : '—',
+                                CheckedSub:x.CkdCheckedDate ? (x.CkdCheckedByName || '') : '',
                                 StockDot:
                                     x.StockStatus === 'In Stock'
                                         ? '#16a34a'

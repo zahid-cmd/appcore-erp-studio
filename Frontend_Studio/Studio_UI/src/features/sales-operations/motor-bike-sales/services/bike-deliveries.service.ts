@@ -43,6 +43,8 @@ from '../../../settings/service-settings/services/pdi-templates.service';
 
 import
 {
+    BikeAccessoryDelivery,
+    BikeAccessorySheet,
     BikeDelivery,
     BikeDeliveryAccessory,
     BikeDeliveryBike,
@@ -51,6 +53,7 @@ import
     BikeDeliveryRow,
     BikeDeliverySheet,
     BikeDeliveryStatus,
+    GiveBikeAccessories,
     SaveBikeDelivery
 }
 from '../models/bike-deliveries.model';
@@ -170,8 +173,51 @@ function accessories(x: any, name: string): BikeDeliveryAccessory[]
         Quantity:num(a, 'Quantity'),
         GiftStatus:text(a, 'GiftStatus'),
         Given:flag(a, 'Given'),
-        GivenDate:day(text(a, 'GivenDate'))
+        GivenDate:day(text(a, 'GivenDate')),
+        AccessoryDeliveryNo:text(a, 'AccessoryDeliveryNo')
     }));
+}
+
+function accessorySheet(x: any): BikeAccessorySheet
+{
+    return {
+        DeliveryPublicId:text(x, 'DeliveryPublicId'),
+        DeliveryNo:text(x, 'DeliveryNo'),
+        BikeDeliveryDate:day(text(x, 'BikeDeliveryDate')),
+        Today:day(text(x, 'Today')),
+        Bike:bike(pick(x, 'Bike') ?? {}),
+        Rows:list(x, 'Rows').map(r => ({
+            BikeGiftIssueId:num(r, 'BikeGiftIssueId'),
+            SchemeCode:text(r, 'SchemeCode'),
+            SchemeKind:text(r, 'SchemeKind'),
+            ProductCode:text(r, 'ProductCode'),
+            AccessoryName:text(r, 'AccessoryName'),
+            Unit:text(r, 'Unit'),
+            AccessoryId:num(r, 'AccessoryId'),
+            Quantity:num(r, 'Quantity'),
+            OnHand:num(r, 'OnHand'),
+            Reserved:flag(r, 'Reserved')
+        }))
+    };
+}
+
+function accessoryDelivery(x: any): BikeAccessoryDelivery
+{
+    return {
+        PublicId:text(x, 'PublicId'),
+        DeliveryNo:text(x, 'DeliveryNo'),
+        DeliveryDate:day(text(x, 'DeliveryDate')),
+        ReceivedBy:text(x, 'ReceivedBy'),
+        ReceiverName:text(x, 'ReceiverName'),
+        ReceiverPhone:text(x, 'ReceiverPhone'),
+        Remarks:text(x, 'Remarks'),
+        VoucherNo:text(x, 'VoucherNo'),
+        BikeDeliveryNo:text(x, 'BikeDeliveryNo'),
+        BikeDeliveryDate:day(text(x, 'BikeDeliveryDate')),
+        Bike:bike(pick(x, 'Bike') ?? {}),
+        Items:accessories(x, 'Items'),
+        StillPending:accessories(x, 'StillPending')
+    };
 }
 
 function row(x: any): BikeDeliveryRow
@@ -197,7 +243,9 @@ function row(x: any): BikeDeliveryRow
         DeliveryPublicId:text(x, 'DeliveryPublicId'),
         DeliveryNo:text(x, 'DeliveryNo'),
         DeliveryDate:day(text(x, 'DeliveryDate')),
-        HasPdi:flag(x, 'HasPdi')
+        HasPdi:flag(x, 'HasPdi'),
+        AccessoriesPending:num(x, 'AccessoriesPending'),
+        AccessoriesReady:num(x, 'AccessoriesReady')
     };
 }
 
@@ -266,7 +314,13 @@ export function normalizeBikeDelivery(x: any): BikeDelivery
             }
             : null,
         CanUndo:flag(x, 'CanUndo'),
-        CanGiveGifts:flag(x, 'CanGiveGifts')
+        CanGiveGifts:flag(x, 'CanGiveGifts'),
+        AccessoryDeliveries:list(x, 'AccessoryDeliveries').map(r => ({
+            PublicId:text(r, 'PublicId'),
+            DeliveryNo:text(r, 'DeliveryNo'),
+            DeliveryDate:day(text(r, 'DeliveryDate')),
+            Items:num(r, 'Items')
+        }))
     };
 }
 
@@ -371,6 +425,33 @@ export class BikeDeliveriesService
         return this.http
             .put<any>(`${this.apiUrl}/${publicId}/give-gifts`, {})
             .pipe(map(normalizeBikeDelivery));
+    }
+
+    // Accessories Delivery : the pending accessories of a
+    // delivered bike with the branch's stock now
+    getAccessorySheet(publicId: string):
+        Observable<BikeAccessorySheet>
+    {
+        return this.http
+            .get<any>(`${this.apiUrl}/${publicId}/accessories`)
+            .pipe(map(accessorySheet));
+    }
+
+    // Hand over the chosen ones : one Accessories Delivery
+    giveAccessories(publicId: string, body: GiveBikeAccessories):
+        Observable<BikeAccessoryDelivery>
+    {
+        return this.http
+            .put<any>(`${this.apiUrl}/${publicId}/give-accessories`, body)
+            .pipe(map(accessoryDelivery));
+    }
+
+    getAccessoryDelivery(publicId: string):
+        Observable<BikeAccessoryDelivery>
+    {
+        return this.http
+            .get<any>(`${this.apiUrl}/accessory-deliveries/${publicId}`)
+            .pipe(map(accessoryDelivery));
     }
 
     getHistory():

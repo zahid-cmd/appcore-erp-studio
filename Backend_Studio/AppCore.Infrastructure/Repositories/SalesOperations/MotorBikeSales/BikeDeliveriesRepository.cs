@@ -322,19 +322,82 @@ public class BikeDeliveriesRepository
                 };
             }));
 
+        // Delivered bikes : the free accessories not handed over yet
+        // (the bike came back on a return : none is owed any more)
+        Dictionary<long, long> openLines =
+            delivered
+                .Where(x => x.Status == BikeDeliveryWriter.StatusDelivered && string.IsNullOrWhiteSpace(x.UndoReason))
+                .GroupBy(x => x.SalesInvoiceLineId)
+                .ToDictionary(g => g.Key, g => g.First().BranchId);
+
+        List<long> openLineIds = openLines.Keys.ToList();
+
+        List<BikeGiftIssues> owed =
+            openLineIds.Count == 0
+                ? new List<BikeGiftIssues>()
+                : await _context.Set<BikeGiftIssues>().AsNoTracking()
+                    .Where(x => openLineIds.Contains(x.SalesInvoiceLineId)
+                                && x.Status != BikeGiftWriter.StatusCancelled
+                                && x.GivenQuantity < x.Quantity)
+                    .ToListAsync();
+
+        Dictionary<(long, long), decimal> stock =
+            await AccessoryStockAsync(owed.Where(x => x.Status == BikeGiftWriter.StatusPending).Select(x => x.AccessoryId).Distinct().ToList());
+
+        foreach (BikeDeliveryRowDto row in rows.Where(x => x.Status == BikeDeliveryWriter.StatusDelivered && openLines.ContainsKey(x.SalesInvoiceLineId)))
+        {
+            long branch = openLines[row.SalesInvoiceLineId];
+
+            List<BikeGiftIssues> own = owed.Where(x => x.SalesInvoiceLineId == row.SalesInvoiceLineId).ToList();
+
+            row.AccessoriesPending = own.Count;
+
+            row.AccessoriesReady =
+                own.Count(x => x.Status == BikeGiftWriter.StatusIssued
+                               || stock.GetValueOrDefault((branch, x.AccessoryId)) >= x.Quantity);
+        }
+
         List<BikeDeliveryRowDto> found = rows.Where(x => Matches(x, find)).ToList();
 
         string wanted = (tab ?? string.Empty).Trim();
 
         return new BikeDeliveryListDto
         {
-            Pending = found.Count(x => x.Status == LinePending),
+            // Pending (owner 2026-12-01) : a bike stays here until it is
+            // fully cleared - the bike AND its free accessories. A
+            // delivered bike with accessories still to hand over shows
+            // here too (and stays under Delivered as well).
+            Pending = found.Count(x => x.Status == LinePending || x.AccessoriesPending > 0),
             Delivered = found.Count(x => x.Status == BikeDeliveryWriter.StatusDelivered),
             Undone = found.Count(x => x.Status == BikeDeliveryWriter.StatusUndone),
+            Accessories = found.Count(x => x.AccessoriesPending > 0),
             Rows = wanted.Length == 0 || wanted.Equals("All", StringComparison.OrdinalIgnoreCase)
                 ? found
-                : found.Where(x => x.Status.Equals(wanted, StringComparison.OrdinalIgnoreCase)).ToList()
+                : wanted.Equals(LinePending, StringComparison.OrdinalIgnoreCase)
+                    ? found.Where(x => x.Status == LinePending || x.AccessoriesPending > 0).ToList()
+                    : found.Where(x => x.Status.Equals(wanted, StringComparison.OrdinalIgnoreCase)).ToList()
         };
+    }
+
+    // On hand per (branch, accessory) : the stock tables say "AC"
+    private async Task<Dictionary<(long, long), decimal>> AccessoryStockAsync(List<long> accessoryIds)
+    {
+        if (accessoryIds.Count == 0)
+        {
+            return new Dictionary<(long, long), decimal>();
+        }
+
+        var sums =
+            await _context.Set<AppCore.Domain.Platform.Inventory.StockMovements>().AsNoTracking()
+                .Where(x => x.ProductType == "AC"
+                            && x.Bucket == "OnHand"
+                            && x.WarehouseId != null
+                            && accessoryIds.Contains(x.ProductId))
+                .GroupBy(x => new { x.BranchId, x.ProductId })
+                .Select(g => new { g.Key.BranchId, g.Key.ProductId, Quantity = g.Sum(x => x.QuantityIn - x.QuantityOut) })
+                .ToListAsync();
+
+        return sums.ToDictionary(x => (x.BranchId, x.ProductId), x => Math.Max(x.Quantity, 0m));
     }
 
 
@@ -468,11 +531,22 @@ public class BikeDeliveriesRepository
                     .Where(x => ids.Contains(x.AccessoryId))
                     .ToDictionaryAsync(x => x.AccessoryId, x => x.Unit ?? string.Empty);
 
+            List<long> laterIds =
+                gifts.Where(x => x.AccessoryDeliveryId.HasValue).Select(x => x.AccessoryDeliveryId!.Value).Distinct().ToList();
+
+            Dictionary<long, string> laterNos =
+                laterIds.Count == 0
+                    ? new Dictionary<long, string>()
+                    : await _context.Set<BikeAccessoryDeliveries>().AsNoTracking()
+                        .Where(x => laterIds.Contains(x.BikeAccessoryDeliveryId))
+                        .ToDictionaryAsync(x => x.BikeAccessoryDeliveryId, x => x.DeliveryNo);
+
             return gifts
                 .Select(
                     x =>
                         new BikeDeliveryAccessoryDto
                         {
+                            AccessoryDeliveryNo = x.AccessoryDeliveryId.HasValue ? laterNos.GetValueOrDefault(x.AccessoryDeliveryId.Value) ?? string.Empty : string.Empty,
                             SchemeCode = x.SchemeCode,
                             SchemeName = x.SchemeName,
                             SchemeKind = x.SchemeKind,
@@ -688,8 +762,44 @@ public class BikeDeliveriesRepository
             CanGiveGifts =
                 d.Status == BikeDeliveryWriter.StatusDelivered
                 && string.IsNullOrWhiteSpace(d.UndoReason)
-                && accessories.Any(x => x.GiftStatus.Length > 0 && !x.Given)
+                && accessories.Any(x => x.GiftStatus.Length > 0 && !x.Given),
+            AccessoryDeliveries = await AccessoryDeliveryRefsAsync(d.BikeDeliveryId)
         };
+    }
+
+    private async Task<List<BikeAccessoryDeliveryRefDto>> AccessoryDeliveryRefsAsync(long bikeDeliveryId)
+    {
+        List<BikeAccessoryDeliveries> heads =
+            await _context.Set<BikeAccessoryDeliveries>().AsNoTracking()
+                .Where(x => x.BikeDeliveryId == bikeDeliveryId)
+                .OrderBy(x => x.BikeAccessoryDeliveryId)
+                .ToListAsync();
+
+        if (heads.Count == 0)
+        {
+            return new List<BikeAccessoryDeliveryRefDto>();
+        }
+
+        List<long> ids = heads.Select(x => x.BikeAccessoryDeliveryId).ToList();
+
+        var counts =
+            await _context.Set<BikeGiftIssues>().AsNoTracking()
+                .Where(x => x.AccessoryDeliveryId != null && ids.Contains(x.AccessoryDeliveryId.Value))
+                .GroupBy(x => x.AccessoryDeliveryId!.Value)
+                .Select(g => new { Id = g.Key, Count = g.Count() })
+                .ToListAsync();
+
+        // (a hand-over taken back by an undone delivery has no item)
+        return heads
+            .Select(x => new BikeAccessoryDeliveryRefDto
+            {
+                PublicId = x.PublicId,
+                DeliveryNo = x.DeliveryNo,
+                DeliveryDate = Iso(x.DeliveryDate),
+                Items = counts.FirstOrDefault(c => c.Id == x.BikeAccessoryDeliveryId)?.Count ?? 0
+            })
+            .Where(x => x.Items > 0)
+            .ToList();
     }
 
 
@@ -1105,5 +1215,276 @@ public class BikeDeliveriesRepository
         await transaction.CommitAsync();
 
         return await GetAsync(publicId);
+    }
+
+
+    //===========================================================
+    // Accessories Delivery (owner 2026-12-01) : the free
+    // accessories that were Pending when the bike was delivered
+    // are handed over under control - chosen item by item, with a
+    // date and the receiver. Every hand-over is a record of its own
+    // (ADL-000001) with its own challan.
+    //===========================================================
+
+    private async Task<BikeDeliveries> DeliveredAsync(Guid publicId, bool track)
+    {
+        IQueryable<BikeDeliveries> set = _context.Set<BikeDeliveries>();
+
+        if (!track)
+        {
+            set = set.AsNoTracking();
+        }
+
+        BikeDeliveries d =
+            await set.FirstOrDefaultAsync(x => x.PublicId == publicId && !x.IsDeleted)
+            ?? throw new KeyNotFoundException("The bike delivery was not found.");
+
+        if (d.Status != BikeDeliveryWriter.StatusDelivered)
+        {
+            throw new InvalidOperationException($"Delivery {d.DeliveryNo} is {d.Status}; its accessories cannot be delivered.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(d.UndoReason))
+        {
+            throw new InvalidOperationException($"Delivery {d.DeliveryNo} : the bike was returned ({d.UndoReason}). No accessory is delivered now.");
+        }
+
+        return d;
+    }
+
+    public async Task<BikeAccessorySheetDto> GetAccessorySheetAsync(Guid publicId)
+    {
+        BikeDeliveries d = await DeliveredAsync(publicId, false);
+
+        LineRow row = await LineAsync(d.SalesInvoiceLineId, false);
+
+        List<BikeGiftIssues> gifts =
+            await _context.Set<BikeGiftIssues>().AsNoTracking()
+                .Where(x => x.SalesInvoiceLineId == d.SalesInvoiceLineId
+                            && x.Status != BikeGiftWriter.StatusCancelled
+                            && x.GivenQuantity < x.Quantity)
+                .OrderBy(x => x.SchemeKind).ThenBy(x => x.SchemeCode).ThenBy(x => x.BikeGiftIssueId)
+                .ToListAsync();
+
+        List<long> ids = gifts.Select(x => x.AccessoryId).Distinct().ToList();
+
+        Dictionary<long, string> units =
+            await _context.Set<AccessoriesEntity>().AsNoTracking()
+                .Where(x => ids.Contains(x.AccessoryId))
+                .ToDictionaryAsync(x => x.AccessoryId, x => x.Unit ?? string.Empty);
+
+        Dictionary<(long, long), decimal> stock = await AccessoryStockAsync(ids);
+
+        return new BikeAccessorySheetDto
+        {
+            DeliveryPublicId = d.PublicId,
+            DeliveryNo = d.DeliveryNo,
+            BikeDeliveryDate = Iso(d.DeliveryDate),
+            Today = Iso(Today),
+            Bike = await BikeAsync(row.Header, row.Line),
+            Rows = gifts
+                .Select(x => new BikeAccessorySheetRowDto
+                {
+                    BikeGiftIssueId = x.BikeGiftIssueId,
+                    SchemeCode = x.SchemeCode,
+                    SchemeKind = x.SchemeKind,
+                    ProductCode = x.ProductCode,
+                    AccessoryName = x.ProductName,
+                    Unit = units.GetValueOrDefault(x.AccessoryId) ?? string.Empty,
+                    AccessoryId = x.AccessoryId,
+                    Quantity = x.Quantity,
+                    OnHand = stock.GetValueOrDefault((d.BranchId, x.AccessoryId)),
+                    Reserved = x.Status == BikeGiftWriter.StatusIssued
+                })
+                .ToList()
+        };
+    }
+
+    public async Task<BikeAccessoryDeliveryDto> GiveAccessoriesAsync(Guid publicId, GiveBikeAccessoriesDto dto, long userId)
+    {
+        List<long> chosen =
+            (dto.GiftIssueIds ?? new List<long>()).Where(x => x > 0).Distinct().ToList();
+
+        if (chosen.Count == 0)
+        {
+            throw new InvalidOperationException("Tick at least one accessory to deliver.");
+        }
+
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+
+        BikeDeliveries d = await DeliveredAsync(publicId, true);
+
+        DateOnly date =
+            ParseDate(dto.DeliveryDate)
+            ?? throw new InvalidOperationException("The delivery date is required.");
+
+        if (date > Today)
+        {
+            throw new InvalidOperationException("The delivery date cannot be after today.");
+        }
+
+        if (date < d.DeliveryDate)
+        {
+            throw new InvalidOperationException($"The delivery date cannot be before the bike's delivery ({d.DeliveryDate:dd-MMM-yyyy}).");
+        }
+
+        string receivedBy =
+            string.Equals(Clean(dto.ReceivedBy), "Nominee", StringComparison.OrdinalIgnoreCase) ? "Nominee" : "Customer";
+
+        string receiverName = Limited(dto.ReceiverName, 150, "Receiver's name");
+
+        string receiverPhone = Limited(dto.ReceiverPhone, 20, "Receiver's phone");
+
+        if (receivedBy == "Customer")
+        {
+            receiverName = d.CustomerName;
+            receiverPhone = d.CustomerPhone;
+        }
+        else if (receiverName.Length == 0 || receiverPhone.Length == 0)
+        {
+            throw new InvalidOperationException("Nominee : the receiver's name and phone are required.");
+        }
+
+        await _context.Database.ExecuteSqlRawAsync(
+            "SELECT 1 FROM \"SalesInvoicesMbLines\" WHERE \"SalesInvoiceLineId\" = {0} FOR UPDATE",
+            d.SalesInvoiceLineId);
+
+        LineRow row = await LineAsync(d.SalesInvoiceLineId, true);
+
+        if (row.Header.Status != InvoicePosted)
+        {
+            throw new InvalidOperationException($"Sales invoice {row.Header.InvoiceNo} is {row.Header.Status}; its accessories cannot be delivered.");
+        }
+
+        DateTime now = DateTime.UtcNow;
+
+        // (the number : ADL-000001, next after the highest)
+        List<string> codes =
+            await _context.Set<BikeAccessoryDeliveries>().AsNoTracking().Select(x => x.DeliveryNo).ToListAsync();
+
+        int last =
+            codes
+                .Select(x => x.StartsWith("ADL-", StringComparison.OrdinalIgnoreCase) && int.TryParse(x.Substring(4), out int n) ? n : 0)
+                .DefaultIfEmpty(0)
+                .Max();
+
+        BikeAccessoryDeliveries head =
+            new()
+            {
+                PublicId = Guid.NewGuid(),
+                DeliveryNo = "ADL-" + (last + 1).ToString("000000", CultureInfo.InvariantCulture),
+                DeliveryDate = date,
+                BranchId = d.BranchId,
+                BikeDeliveryId = d.BikeDeliveryId,
+                SalesInvoiceId = d.SalesInvoiceId,
+                SalesInvoiceNo = d.SalesInvoiceNo,
+                SalesInvoiceLineId = d.SalesInvoiceLineId,
+                ReceivedBy = receivedBy,
+                ReceiverName = receiverName,
+                ReceiverPhone = receiverPhone,
+                Remarks = Limited(dto.Remarks, 1000, "Remarks"),
+                CreatedBy = userId,
+                CreatedDate = now
+            };
+
+        _context.Set<BikeAccessoryDeliveries>().Add(head);
+
+        // (its id goes on the gift rows)
+        await _context.SaveChangesAsync();
+
+        BikeGiftWriter.GiveResult gifts =
+            await BikeGiftWriter.GiveSelectedAsync(
+                _context,
+                _numbers,
+                _posting,
+                row.Header,
+                d.SalesInvoiceLineId,
+                d.BikeDeliveryId,
+                head.BikeAccessoryDeliveryId,
+                chosen,
+                date,
+                userId,
+                now);
+
+        if (gifts.Given == 0)
+        {
+            throw new InvalidOperationException("None of the chosen accessories is waiting any more. Open the list again.");
+        }
+
+        head.VoucherNo = gifts.VoucherNo;
+
+        AddHistory(
+            d.BikeDeliveryId,
+            "Update",
+            "Accessories Delivered",
+            $"{head.DeliveryNo} ({date:dd-MMM-yyyy}) with {d.DeliveryNo} : {gifts.Given} accessory item(s) delivered to {receiverName}."
+                + (gifts.VoucherNo.Length > 0 ? $" Voucher {gifts.VoucherNo}." : string.Empty)
+                + (gifts.Pending > 0 ? $" Still pending : {gifts.Pending}." : string.Empty),
+            userId);
+
+        await _context.SaveChangesAsync();
+
+        await transaction.CommitAsync();
+
+        return await GetAccessoryDeliveryAsync(head.PublicId);
+    }
+
+    public async Task<BikeAccessoryDeliveryDto> GetAccessoryDeliveryAsync(Guid publicId)
+    {
+        BikeAccessoryDeliveries head =
+            await _context.Set<BikeAccessoryDeliveries>().AsNoTracking().FirstOrDefaultAsync(x => x.PublicId == publicId)
+            ?? throw new KeyNotFoundException("The accessories delivery was not found.");
+
+        BikeDeliveries d =
+            await _context.Set<BikeDeliveries>().AsNoTracking().FirstOrDefaultAsync(x => x.BikeDeliveryId == head.BikeDeliveryId)
+            ?? throw new KeyNotFoundException("The bike delivery of this accessories delivery was not found.");
+
+        LineRow row = await LineAsync(head.SalesInvoiceLineId, false);
+
+        List<BikeGiftIssues> gifts =
+            await _context.Set<BikeGiftIssues>().AsNoTracking()
+                .Where(x => x.SalesInvoiceLineId == head.SalesInvoiceLineId && x.Status != BikeGiftWriter.StatusCancelled)
+                .OrderBy(x => x.SchemeKind).ThenBy(x => x.SchemeCode).ThenBy(x => x.BikeGiftIssueId)
+                .ToListAsync();
+
+        List<long> ids = gifts.Select(x => x.AccessoryId).Distinct().ToList();
+
+        Dictionary<long, string> units =
+            await _context.Set<AccessoriesEntity>().AsNoTracking()
+                .Where(x => ids.Contains(x.AccessoryId))
+                .ToDictionaryAsync(x => x.AccessoryId, x => x.Unit ?? string.Empty);
+
+        BikeDeliveryAccessoryDto Map(BikeGiftIssues x) =>
+            new()
+            {
+                SchemeCode = x.SchemeCode,
+                SchemeName = x.SchemeName,
+                SchemeKind = x.SchemeKind,
+                ProductCode = x.ProductCode,
+                AccessoryName = x.ProductName,
+                Unit = units.GetValueOrDefault(x.AccessoryId) ?? string.Empty,
+                Quantity = (int)x.Quantity,
+                GiftStatus = x.Status,
+                Given = x.GivenQuantity >= x.Quantity && x.Quantity > 0m,
+                GivenDate = Iso(x.GivenDate),
+                AccessoryDeliveryNo = x.AccessoryDeliveryId == head.BikeAccessoryDeliveryId ? head.DeliveryNo : string.Empty
+            };
+
+        return new BikeAccessoryDeliveryDto
+        {
+            PublicId = head.PublicId,
+            DeliveryNo = head.DeliveryNo,
+            DeliveryDate = Iso(head.DeliveryDate),
+            ReceivedBy = head.ReceivedBy,
+            ReceiverName = head.ReceiverName,
+            ReceiverPhone = head.ReceiverPhone,
+            Remarks = head.Remarks,
+            VoucherNo = head.VoucherNo,
+            BikeDeliveryNo = d.DeliveryNo,
+            BikeDeliveryDate = Iso(d.DeliveryDate),
+            Bike = await BikeAsync(row.Header, row.Line),
+            Items = gifts.Where(x => x.AccessoryDeliveryId == head.BikeAccessoryDeliveryId).Select(Map).ToList(),
+            StillPending = gifts.Where(x => x.GivenQuantity < x.Quantity).Select(Map).ToList()
+        };
     }
 }

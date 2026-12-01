@@ -564,14 +564,14 @@
                                         <div
                                             class="jr-row jr-line"
                                             [class.is-editing]="serviceEditKey === line.key"
-                                            [title]="canEdit ? 'Double click : load the line above to update it' : ''"
+                                            [title]="isMemberLine(line) ? 'Membership free service : set on Job Card Opening' : canEdit ? 'Double click : load the line above to update it' : ''"
                                             (dblclick)="editService(line, $event)">
 
                                             <span class="jr-no">{{ i + 1 }}</span>
 
                                             <span class="jr-name">
                                                 <b>{{ line.ItemName }}</b>
-                                                <small>{{ line.ItemCode }}{{ line.IsFree ? '   free service' : '' }}</small>
+                                                <small>{{ line.ItemCode }}{{ isMemberLine(line) ? '   membership free service' : line.IsFree ? '   free service' : '' }}</small>
                                             </span>
 
                                             <input
@@ -579,7 +579,7 @@
                                                 maxlength="200"
                                                 placeholder="Note"
                                                 [value]="line.Note"
-                                                [disabled]="!canEdit"
+                                                [disabled]="!canEdit || isMemberLine(line)"
                                                 (input)="onServiceLine(line, 'Note', $event)">
 
                                             <input
@@ -587,7 +587,7 @@
                                                 inputmode="decimal"
                                                 maxlength="8"
                                                 [value]="line.Quantity"
-                                                [disabled]="!canEdit"
+                                                [disabled]="!canEdit || isMemberLine(line)"
                                                 (input)="onServiceLine(line, 'Quantity', $event)">
 
                                             <input
@@ -595,12 +595,18 @@
                                                 inputmode="decimal"
                                                 maxlength="12"
                                                 [value]="line.Rate"
-                                                [disabled]="!canEdit"
+                                                [disabled]="!canEdit || isMemberLine(line)"
                                                 (input)="onServiceLine(line, 'Rate', $event)">
 
                                             <span class="jr-amount"><b>{{ money(serviceAmount(line)) }}</b></span>
 
-                                            @if (canEdit)
+                                            @if (canEdit && isMemberLine(line))
+                                            {
+                                                <span class="jr-x" title="Membership free service : set on Job Card Opening">
+                                                    <i class="fas fa-lock"></i>
+                                                </span>
+                                            }
+                                            @else if (canEdit)
                                             {
                                                 <button
                                                     type="button"

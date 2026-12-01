@@ -69,6 +69,7 @@ import
     ServiceReturn,
     SavePartsRequisition,
     SaveJobCard,
+    JobCardMembership,
     SaveServiceEstimate,
     ServiceEstimate,
     ServiceEstimateLookups,
@@ -384,6 +385,23 @@ export class WsService
     findBikes(find: string): Observable<JobCardBike[]>
     {
         return this.get<JobCardBike[]>(`${this.cards}/bikes`, new HttpParams().set('find', find));
+    }
+
+    // Job Card Opening : the bike's membership free service on the
+    // job date (MembershipId 0 / missing : no membership)
+    getJobCardMembership(chassisNo: string, jobDate: string, publicId: string | null): Observable<JobCardMembership>
+    {
+        let params =
+            new HttpParams()
+                .set('chassisNo', chassisNo)
+                .set('jobDate', jobDate);
+
+        if (publicId)
+        {
+            params = params.set('publicId', publicId);
+        }
+
+        return this.get<JobCardMembership>(`${this.cards}/membership`, params);
     }
 
     getJobCards(): Observable<JobCard[]>

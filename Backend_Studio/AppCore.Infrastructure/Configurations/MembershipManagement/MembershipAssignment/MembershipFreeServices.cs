@@ -62,7 +62,7 @@ public static class MembershipFreeServices
 
     private const string Months = "Months";
     private const string PostedInvoice = "Posted";
-    private const string CancelledJob = "Cancelled";
+    public const string CancelledJob = "Cancelled";
 
 
     //===========================================================
@@ -132,7 +132,7 @@ public static class MembershipFreeServices
                 ? new Dictionary<long, string>()
                 : await context.Set<JobCardEntity>().AsNoTracking()
                     .Where(x => jobIds.Contains(x.JobCardId))
-                    .ToDictionaryAsync(x => x.JobCardId, x => x.Status);
+                    .ToDictionaryAsync(x => x.JobCardId, x => x.IsDeleted ? CancelledJob : x.Status);
 
         Dictionary<long, string> invoices =
             jobIds.Count == 0
@@ -153,7 +153,9 @@ public static class MembershipFreeServices
                     ? string.Empty
                     : jobStatus.GetValueOrDefault(x.JobCardId.Value) ?? CancelledJob;
 
-            // A cancelled (or missing) job card does not use the service
+            // A cancelled, deleted (or missing) job card does not use
+            // the service : its row stays until another card claims
+            // the same service (then it is removed)
             if (status == CancelledJob)
             {
                 continue;

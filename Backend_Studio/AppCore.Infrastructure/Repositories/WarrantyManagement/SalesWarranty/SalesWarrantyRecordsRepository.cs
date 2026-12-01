@@ -66,7 +66,12 @@ public class SalesWarrantyRecordsRepository
             Status = x.Status,
             State = state,
             DaysLeft = daysLeft,
-            VoidReason = x.VoidReason
+            VoidReason = x.VoidReason,
+            BatteryType = x.BatteryType,
+            BatteryNo = x.BatteryNo,
+            ChargerSerial = x.ChargerSerial,
+            ContactPhone = x.ContactPhone,
+            ContactHours = x.ContactHours
         };
     }
 
@@ -103,6 +108,23 @@ public class SalesWarrantyRecordsRepository
                 KmLimit = x.KmLimit,
                 Notes = x.Notes,
                 State = x.ExpiryDate != null && x.ExpiryDate.Value < today ? "Expired" : "Covered"
+            })
+            .ToList();
+
+        dto.Benefits =
+            (await _context.Set<SalesWarrantyRecordBenefits>().AsNoTracking()
+                .Where(x => x.SalesWarrantyRecordId == record.SalesWarrantyRecordId)
+                .OrderBy(x => x.DisplayOrder)
+                .ThenBy(x => x.SalesWarrantyRecordBenefitId)
+                .ToListAsync())
+            .Select(x => new SalesWarrantyBenefitDto
+            {
+                BenefitType = x.BenefitType,
+                Title = x.Title,
+                EndDate = x.EndDate == null ? string.Empty : HrCalendar.Day(x.EndDate.Value),
+                EndText = x.EndText,
+                Notes = x.Notes,
+                State = x.EndDate != null && x.EndDate.Value < today ? "Ended" : "Active"
             })
             .ToList();
 

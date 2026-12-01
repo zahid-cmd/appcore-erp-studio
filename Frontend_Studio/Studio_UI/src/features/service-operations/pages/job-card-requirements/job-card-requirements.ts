@@ -1370,10 +1370,19 @@ implements OnInit
         }
     }
 
+    // The membership free service line : put on by the job card's
+    // claim (Job Card Opening); it cannot be changed or taken off here
+    // (owner 2026-11-30)
+    isMemberLine(line: { ItemKind: string }):
+        boolean
+    {
+        return line.ItemKind === 'Membership';
+    }
+
     editService(line: ServiceLine, event: Event):
         void
     {
-        if (!this.canEdit || isBoxOrButton(event))
+        if (!this.canEdit || isBoxOrButton(event) || this.isMemberLine(line))
         {
             return;
         }
@@ -1599,6 +1608,13 @@ implements OnInit
     removeService(line: ServiceLine):
         void
     {
+        if (this.isMemberLine(line))
+        {
+            this.toast.error('Services', 'The membership free service comes from the job card (Job Card Opening) : change it there.');
+
+            return;
+        }
+
         this.serviceLines = this.serviceLines.filter(x => x.key !== line.key);
 
         if (this.serviceEditKey === line.key)

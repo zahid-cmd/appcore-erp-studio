@@ -256,6 +256,10 @@ type StockRow =
         ImageUrl:string;
         // Colour icon (Motor Bikes) : CSS colour from the name
         ColorHex:string;
+        // Two-line rows (owner 2026-12-01) : the code (and part
+        // number) under the name, the location under the category
+        CodeLine:string;
+        LocationText:string;
     };
 
 type BikeRow =
@@ -1815,6 +1819,8 @@ implements OnInit
             BrandCategoryText:[row.BrandName, row.CategoryName].filter(x => !!x).join(' · '),
             ImageUrl:imageUrl(row.ImagePath),
             ColorHex:colorHex(row.ColorName),
+            CodeLine:[row.ProductCode, row.PartNumber].filter(x => !!x).join(' · '),
+            LocationText:row.Location || 'No location',
             // Motor Bikes : "Motor Bikes - " left out of the model
             ...(this.page.pageType === 'MB'
                 ? { ItemName:modelName(row.ItemName), ProductName:modelName(row.ProductName) }
@@ -1864,18 +1870,18 @@ implements OnInit
             ListTableColumn[] =
             page.pageType === 'MB'
                 ? [
-                    { header:'Code', field:'ProductCode', width:'145px', align:'center', sortable:true },
-                    { header:'Model', field:'ItemName', width:'270px', align:'left', sortable:true },
+                    // Two-line rows (owner 2026-12-01) : the code under
+                    // the model, no column of its own
+                    { header:'Model', field:'ItemName', width:'300px', align:'left', sortable:true, subField:'CodeLine' },
                     // A motorcycle painted in the bike's colour (the name on hover)
                     { header:'Colour', field:'ColorName', width:'80px', align:'center', sortable:true, dotField:'ColorHex', dotIcon:'fas fa-motorcycle' }
                 ]
                 : [
-                    { header:'Code', field:'ProductCode', width:'140px', align:'center', sortable:true },
-                    // the part number : a small line under the name
-                    // (owner 2026-11-18), no column of its own
-                    { header:page.productHeader, field:'ItemName', width:'230px', align:'left', sortable:true, subField:'PartNumber' },
-                    { header:'Category', field:'CategoryName', width:'130px', align:'left', sortable:true },
-                    { header:'Location', field:'Location', width:'100px', align:'left', sortable:true }
+                    // Two-line rows (owner 2026-12-01) : the code and
+                    // part number under the name, the location under
+                    // the category; no columns of their own
+                    { header:page.productHeader, field:'ItemName', width:'300px', align:'left', sortable:true, subField:'CodeLine' },
+                    { header:'Category · Location', field:'CategoryName', width:'180px', align:'left', sortable:true, subField:'LocationText' }
                 ];
 
         this.stockColumns =
@@ -1916,10 +1922,10 @@ implements OnInit
         this.accessoryColumns =
         [
             { header:'#', field:'serial', type:'serial', width:'50px', align:'center' },
-            { header:'Code', field:'ProductCode', width:'140px', align:'center', sortable:true },
-            { header:'Accessory', field:'ItemName', width:'230px', align:'left', sortable:true, subField:'PartNumber' },
-            { header:'Sub Category', field:'SubCategoryName', width:'130px', align:'left', sortable:true },
-            { header:'Location', field:'Location', width:'100px', align:'left', sortable:true },
+            // Two-line rows (owner 2026-12-01) : the code under the
+            // name, the location under the sub category
+            { header:'Accessory', field:'ItemName', width:'300px', align:'left', sortable:true, subField:'CodeLine' },
+            { header:'Sub Category · Location', field:'SubCategoryName', width:'190px', align:'left', sortable:true, subField:'LocationText' },
             ...quantities,
             ...cost,
             { header:'Status', field:'StockStatus', type:'status', width:'135px', align:'center', sortable:true },

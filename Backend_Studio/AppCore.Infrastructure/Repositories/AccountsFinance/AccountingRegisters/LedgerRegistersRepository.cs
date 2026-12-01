@@ -1667,6 +1667,10 @@ public class LedgerRegistersRepository
                 .Where(x => x.VoucherType == type && x.VoucherNo == no)
                 .OrderBy(x => x.IsReversal)
                 .ThenBy(x => x.GroupNo)
+                // (owner 2026-12-01) never the credit first : also
+                // for the reversals written before they were saved
+                // debit first
+                .ThenBy(x => x.Credit > 0m ? 1 : 0)
                 .ThenBy(x => x.LineNo)
                 .ThenBy(x => x.VoucherEntryId)
                 .ToListAsync();

@@ -35,12 +35,12 @@ import
     WarrantyPart,
     WarrantyPolicy,
     WarrantyCoverage,
+    WarrantyBenefit,
+    WarrantyCondition,
     WarrantyLookup,
     WarrantyPeriodUnit,
     WarrantyPolicyState,
-    SaveWarrantyPart,
-    SaveWarrantyPolicy,
-    SaveWarrantyCoverage
+    SaveWarrantyBody
 }
 from '../models/warranty-configuration.model';
 
@@ -78,6 +78,10 @@ const list =
     (x: any, name: string): any[] =>
         (pick(x, name) ?? []) as any[];
 
+const ids =
+    (x: any, name: string): string[] =>
+        list(x, name).map(v => String(v ?? '')).filter(v => v !== '');
+
 
 function toPart(x: any): WarrantyPart
 {
@@ -108,14 +112,20 @@ function toPolicy(x: any): WarrantyPolicy
         EffectiveFrom:text(x, 'EffectiveFrom').slice(0, 10),
         EffectiveTo:text(x, 'EffectiveTo').slice(0, 10),
         PeriodValue:num(x, 'PeriodValue'),
-        PeriodUnit:(text(x, 'PeriodUnit') || 'Years') as WarrantyPeriodUnit,
+        PeriodUnit:(text(x, 'PeriodUnit') || (num(x, 'PeriodValue') > 0 ? 'Years' : '')) as WarrantyPeriodUnit,
         KmLimit:optional(x, 'KmLimit'),
         Terms:text(x, 'Terms'),
         Exclusions:text(x, 'Exclusions'),
         Remarks:text(x, 'Remarks'),
         IsActive:flag(x, 'IsActive', true),
         PolicyState:(text(x, 'PolicyState') || 'Current') as WarrantyPolicyState,
-        CoverageCount:num(x, 'CoverageCount')
+        CoverageCount:num(x, 'CoverageCount'),
+        ContactPhone:text(x, 'ContactPhone'),
+        ContactHours:text(x, 'ContactHours'),
+        BenefitCount:num(x, 'BenefitCount'),
+        ConditionCount:num(x, 'ConditionCount'),
+        FreeServiceCount:num(x, 'FreeServiceCount'),
+        RecordCount:num(x, 'RecordCount')
     };
 }
 
@@ -137,6 +147,46 @@ function toCoverage(x: any): WarrantyCoverage
         PeriodUnit:(text(x, 'PeriodUnit') || 'Months') as WarrantyPeriodUnit,
         KmLimit:optional(x, 'KmLimit'),
         Notes:text(x, 'Notes'),
+        IsActive:flag(x, 'IsActive', true),
+        ModelPublicIds:ids(x, 'ModelPublicIds'),
+        ModelsText:text(x, 'ModelsText') || 'All models'
+    };
+}
+
+
+function toBenefit(x: any): WarrantyBenefit
+{
+    return {
+        WarrantyBenefitId:num(x, 'WarrantyBenefitId'),
+        PublicId:text(x, 'PublicId'),
+        Code:text(x, 'Code'),
+        PolicyPublicId:text(x, 'PolicyPublicId'),
+        BenefitType:text(x, 'BenefitType'),
+        Title:text(x, 'Title'),
+        PeriodValue:num(x, 'PeriodValue'),
+        PeriodUnit:text(x, 'PeriodUnit'),
+        Notes:text(x, 'Notes'),
+        DisplayOrder:num(x, 'DisplayOrder'),
+        IsActive:flag(x, 'IsActive', true),
+        ValueText:text(x, 'ValueText')
+    };
+}
+
+
+function toCondition(x: any): WarrantyCondition
+{
+    return {
+        WarrantyConditionId:num(x, 'WarrantyConditionId'),
+        PublicId:text(x, 'PublicId'),
+        Code:text(x, 'Code'),
+        PolicyPublicId:text(x, 'PolicyPublicId'),
+        Kind:text(x, 'Kind'),
+        RuleText:text(x, 'RuleText'),
+        Impact:text(x, 'Impact'),
+        VoidsAllParts:flag(x, 'VoidsAllParts', true),
+        PartPublicIds:ids(x, 'PartPublicIds'),
+        VoidsText:text(x, 'VoidsText') || 'Whole warranty',
+        DisplayOrder:num(x, 'DisplayOrder'),
         IsActive:flag(x, 'IsActive', true)
     };
 }
@@ -188,6 +238,8 @@ export class WarrantyConfigurationService
                         Parts:list(x, 'Parts').map(toPart),
                         Policies:list(x, 'Policies').map(toPolicy),
                         Coverages:list(x, 'Coverages').map(toCoverage),
+                        Benefits:list(x, 'Benefits').map(toBenefit),
+                        Conditions:list(x, 'Conditions').map(toCondition),
                         Brands:list(x, 'Brands').map(toLookup),
                         Models:list(x, 'Models').map(toLookup),
                         Today:text(x, 'Today').slice(0, 10)
@@ -209,7 +261,9 @@ export class WarrantyConfigurationService
                         PartCode:text(x, 'PartCode'),
                         NextPartOrder:num(x, 'NextPartOrder') || 1,
                         PolicyCode:text(x, 'PolicyCode'),
-                        CoverageCode:text(x, 'CoverageCode')
+                        CoverageCode:text(x, 'CoverageCode'),
+                        BenefitCode:text(x, 'BenefitCode'),
+                        ConditionCode:text(x, 'ConditionCode')
                     })
                 )
             );
@@ -225,13 +279,13 @@ export class WarrantyConfigurationService
 
     //===========================================================
     // Save (create returns the Public Id) / Delete / Restore
-    // path : parts / policies / coverages
+    // path : parts / policies / coverages / benefits / conditions
     //===========================================================
 
     create
     (
         path:string,
-        body:SaveWarrantyPart | SaveWarrantyPolicy | SaveWarrantyCoverage
+        body:SaveWarrantyBody
     ):
         Observable<string>
     {
@@ -243,7 +297,7 @@ export class WarrantyConfigurationService
     (
         path:string,
         publicId:string,
-        body:SaveWarrantyPart | SaveWarrantyPolicy | SaveWarrantyCoverage
+        body:SaveWarrantyBody
     ):
         Observable<void>
     {

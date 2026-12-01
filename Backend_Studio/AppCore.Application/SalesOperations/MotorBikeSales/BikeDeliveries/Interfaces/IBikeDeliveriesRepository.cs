@@ -29,4 +29,12 @@ public interface IBikeDeliveriesRepository
     // A gift that was Pending at the delivery, given now (stock
     // has come); refused when the branch still has none
     Task<BikeDeliveryDto> GiveGiftsAsync(Guid publicId, long userId);
+
+    // Accessories Delivery (owner 2026-12-01) : the pending free
+    // accessories of a delivered bike, handed over item by item
+    Task<BikeAccessorySheetDto> GetAccessorySheetAsync(Guid publicId);
+
+    Task<BikeAccessoryDeliveryDto> GiveAccessoriesAsync(Guid publicId, GiveBikeAccessoriesDto dto, long userId);
+
+    Task<BikeAccessoryDeliveryDto> GetAccessoryDeliveryAsync(Guid publicId);
 }

@@ -46,6 +46,11 @@ public class SalesWarrantyRecordsConfiguration
         builder.Property(x => x.ExpiryDate).HasColumnType("date");
         builder.Property(x => x.Status).IsRequired().HasMaxLength(10);
         builder.Property(x => x.VoidReason).IsRequired().HasMaxLength(500);
+        builder.Property(x => x.BatteryType).IsRequired().HasMaxLength(150);
+        builder.Property(x => x.BatteryNo).IsRequired().HasMaxLength(50);
+        builder.Property(x => x.ChargerSerial).IsRequired().HasMaxLength(100);
+        builder.Property(x => x.ContactPhone).IsRequired().HasMaxLength(50);
+        builder.Property(x => x.ContactHours).IsRequired().HasMaxLength(100);
         builder.Property(x => x.IsDeleted).IsRequired();
         builder.Property(x => x.CreatedBy).IsRequired();
         builder.Property(x => x.CreatedDate).IsRequired();
@@ -61,5 +66,26 @@ public class SalesWarrantyRecordsConfiguration
         builder.Property(x => x.ExpiryDate).HasColumnType("date");
         builder.Property(x => x.Notes).IsRequired().HasMaxLength(200);
         builder.HasIndex(x => x.SalesWarrantyRecordId).HasDatabaseName("IX_SalesWarrantyRecordParts_Record");
+    }
+}
+
+
+//===============================================================
+// (2026-12-01) benefits copied at delivery
+//===============================================================
+
+public class SalesWarrantyRecordBenefitsConfiguration
+    : IEntityTypeConfiguration<SalesWarrantyRecordBenefits>
+{
+    public void Configure(EntityTypeBuilder<SalesWarrantyRecordBenefits> builder)
+    {
+        builder.ToTable("SalesWarrantyRecordBenefits");
+        builder.HasKey(x => x.SalesWarrantyRecordBenefitId);
+        builder.Property(x => x.SalesWarrantyRecordBenefitId).ValueGeneratedOnAdd();
+        builder.Property(x => x.BenefitType).IsRequired().HasMaxLength(30);
+        builder.Property(x => x.Title).IsRequired().HasMaxLength(150);
+        builder.Property(x => x.EndDate).HasColumnType("date");
+        builder.Property(x => x.EndText).IsRequired().HasMaxLength(100);
+        builder.Property(x => x.Notes).IsRequired().HasMaxLength(500);
     }
 }

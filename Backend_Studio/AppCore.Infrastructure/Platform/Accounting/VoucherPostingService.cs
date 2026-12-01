@@ -879,6 +879,25 @@ public class VoucherPostingService : IVoucherPostingService
                 )
                 .ToList();
 
+        // Debit lines first in every entry (owner 2026-12-01) : the
+        // swap put the credit line first where the original began
+        // with its debit. Same line numbers, given again in the
+        // order entry, debit before credit, old order
+        List<int> numbers =
+            reversal.Select(x => x.LineNo).OrderBy(x => x).ToList();
+
+        reversal =
+            reversal
+                .OrderBy(x => x.GroupNo)
+                .ThenBy(x => x.Credit > 0m ? 1 : 0)
+                .ThenBy(x => x.LineNo)
+                .ToList();
+
+        for (int i = 0; i < reversal.Count; i++)
+        {
+            reversal[i].LineNo = numbers[i];
+        }
+
         await SaveAsync(reversal);
     }
 
