@@ -73,6 +73,15 @@ export class DailyExpensesService
     private readonly apiUrl =
         `${environment.apiUrl}/accounts-finance/voucher-management/daily-expenses`;
 
+    // The number the next entry of that date would get
+    peekNo(date: string):
+        Observable<string>
+    {
+        return this.http
+            .get<any>(`${this.apiUrl}/peek-no`, { params:{ date } })
+            .pipe(map(x => text(x, 'ExpenseNo')));
+    }
+
     getPage():
         Observable<DailyExpensesPage>
     {

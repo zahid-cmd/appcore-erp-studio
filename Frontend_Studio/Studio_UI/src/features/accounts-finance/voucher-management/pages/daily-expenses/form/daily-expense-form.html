@@ -224,7 +224,7 @@
                    ROW 2 : Pay To + Payment Mode | Transaction Summary
             ============================================== -->
 
-            <div class="vmd vmd-v2">
+            <div class="vmd vmd-v2 dxf-swap">
 
 
                 <div class="vmd-info">
@@ -251,7 +251,7 @@
 
                                 placeholder="Assigned on save"
 
-                                [value]="expense?.ExpenseNo || ''"
+                                [value]="expense?.ExpenseNo || nextNo"
 
                                 [readonly]="true">
 
@@ -323,7 +323,7 @@
 
 
                 <!-- =============================================
-                     LEFT : Pay To (Debit, on top), Payment Mode (Credit)
+                     LEFT : Payment Mode (Credit, on top), Pay To (Debit)
                 ============================================== -->
 
                 <div class="vmd-col vmd-entry-col vmd-payment">
@@ -378,26 +378,6 @@
 
                         </div>
 
-                        @if (overCash)
-                        {
-                            <div class="vmd-hint vmd-hint-warn">
-
-                                <i class="fas fa-triangle-exclamation"></i>
-
-                                The Petty Cash has Tk {{ money(pettyCashBalance) }} only : it can be saved as a draft, but not approved until money is sent to the Petty Cash (Fund Transfer).
-
-                            </div>
-                        }
-                        @else
-                        {
-                            <div class="vmd-hint">
-
-                                <i class="fas fa-lock"></i>
-
-                                Daily expenses are always paid from the Petty Cash of the branch.
-
-                            </div>
-                        }
 
                     </div>
 
@@ -533,6 +513,27 @@
                                 <i class="fas fa-circle-info"></i>
 
                                 Expense heads only. Add each head with its amount; the Petty Cash follows the total.
+
+                            </div>
+                        }
+
+                        @if (overCash)
+                        {
+                            <div class="vmd-hint vmd-hint-warn">
+
+                                <i class="fas fa-triangle-exclamation"></i>
+
+                                The Petty Cash has Tk {{ money(pettyCashBalance) }} only : it can be saved as a draft, but not approved until money is sent to the Petty Cash (Fund Transfer).
+
+                            </div>
+                        }
+                        @else
+                        {
+                            <div class="vmd-hint">
+
+                                <i class="fas fa-lock"></i>
+
+                                Daily expenses are always paid from the Petty Cash of the branch.
 
                             </div>
                         }

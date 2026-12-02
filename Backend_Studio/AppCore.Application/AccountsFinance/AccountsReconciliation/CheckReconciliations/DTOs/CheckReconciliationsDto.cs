@@ -225,6 +225,11 @@ public class CheckDishonourDto
 {
     public string DishonourDate { get; set; } = string.Empty;
 
+    // The tick "Recover Charges From Customer" of the Dishonour tab
+    // (it took the place of the global switch 0050) : true = each
+    // check's bank charges are also charged to the payer
+    public bool RecoverCharges { get; set; } = true;
+
     public List<CheckDishonourItemDto> Items { get; set; } = new();
 }
 

@@ -3332,6 +3332,10 @@ implements OnInit
         this.creditLedger =
             '';
 
+        // the amount of the row just added does not stay in the box
+        this.creditAmountText =
+            '';
+
         this.creditNotes =
             '';
 
@@ -3393,6 +3397,10 @@ implements OnInit
         void
     {
         this.creditLedger =
+            '';
+
+        // the amount of the row just added does not stay in the box
+        this.creditAmountText =
             '';
 
         this.creditNotes =

@@ -283,6 +283,10 @@ export interface CheckDishonourRequest
     DishonourDate:
         string;
 
+    // The tick "Recover Charges From Customer" (not sent = ticked)
+    RecoverCharges?:
+        boolean;
+
     Items:
         CheckDishonourItem[];
 }

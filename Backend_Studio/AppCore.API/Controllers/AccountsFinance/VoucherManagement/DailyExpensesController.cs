@@ -143,6 +143,15 @@ public class DailyExpensesController
             "The daily expenses could not be loaded.");
     }
 
+    // The number the next entry would get (shown on the Add form)
+    [HttpGet("peek-no")]
+    public Task<IActionResult> PeekNo([FromQuery] string? date)
+    {
+        return Run(
+            async () => Ok(new { ExpenseNo = await _repository.PeekNoAsync(BranchId, date) }),
+            "The expense number could not be loaded.");
+    }
+
     [HttpGet("history/{id:long}")]
     public Task<IActionResult> GetHistory(long id)
     {

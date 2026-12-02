@@ -332,6 +332,9 @@ export class DailyExpenseForm
     periodError = '';
 
     // The line being written (Pay To card)
+    // Add : the number the entry will get (a preview)
+    nextNo = '';
+
     draftHead = '';
 
     draftAmountText = '';
@@ -600,6 +603,8 @@ export class DailyExpenseForm
 
                         this.fill();
 
+                        this.loadNextNo();
+
                         this.loading = false;
 
                         this.checkPeriod();
@@ -613,6 +618,42 @@ export class DailyExpenseForm
                         this.toast.error('Load Failed', this.errorText(error, 'The daily expense could not be loaded.'));
 
                         this.backToList();
+                    }
+            });
+    }
+
+    // Add : the next number of the month of the date, shown before
+    // the save like the other vouchers (owner 2026-12-02)
+    private loadNextNo(): void
+    {
+        if (this.mode !== 'add' || !this.expenseDate)
+        {
+            return;
+        }
+
+        const date = isoOf(this.expenseDate);
+
+        this.service
+            .peekNo(date)
+            .subscribe
+            ({
+                next:
+                    no =>
+                    {
+                        if (date === isoOf(this.expenseDate))
+                        {
+                            this.nextNo = no;
+
+                            this.cdr.detectChanges();
+                        }
+                    },
+
+                error:
+                    () =>
+                    {
+                        this.nextNo = '';
+
+                        this.cdr.detectChanges();
                     }
             });
     }
@@ -722,6 +763,8 @@ export class DailyExpenseForm
 
         this.expenseDate = value;
         this.hasChanges = true;
+
+        this.loadNextNo();
 
         this.checkPeriod();
 
@@ -842,6 +885,8 @@ export class DailyExpenseForm
             () =>
             {
                 this.fill();
+
+                this.loadNextNo();
 
                 this.checkPeriod();
 

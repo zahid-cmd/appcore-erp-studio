@@ -305,6 +305,17 @@
                     @if (mode === 'dishonour')
                     {
                         <span class="ccc-required">*</span>
+
+                        <!-- page switch (owner 2026-12-02) : the bank
+                             charges are also charged to the customer -->
+                        <label class="ccc-recover" title="ON : the bank charges of each check are also charged to the customer (Recovery). OFF : the bank fee only.">
+                            <span>Recover Charges From Customer</span>
+                            <app-toggle-switch
+                                [value]="recoveryOn"
+                                [disabled]="busy"
+                                (valueChange)="onRecoveryOn($event)">
+                            </app-toggle-switch>
+                        </label>
                     }
 
                 </div>
@@ -595,6 +606,15 @@
                                         <div class="ccc-main">{{ line.check.CheckNo }}</div>
 
                                         <div class="ccc-sub">{{ line.check.SourceVoucherNo }}</div>
+                                        <!-- the bank the money goes to / comes from : the
+                                             deposit bank of a received check (owner 2026-12-02) -->
+                                        @if (mode !== 'deposit' && line.check.BankName)
+                                        {
+                                            <div class="ccc-sub ccc-bank ccc-clip" [title]="line.check.BankName">
+                                                <i class="fas fa-building-columns"></i>
+                                                {{ received ? 'Deposited in' : 'Paid from' }} : <b>{{ line.check.BankName }}</b>
+                                            </div>
+                                        }
 
                                     </td>
 

@@ -65,3 +65,102 @@
         max-width: none;
     }
 }
+
+
+/*---------------------------------------------------------------
+  Payment Mode on top, Pay To under it (owner 2026-12-02). On the
+  wide layout the two cards sit straight in the page grid, so the
+  top card is exactly as tall as Voucher Information and Detail
+  Narration, and Pay To starts level with the Transaction Summary.
+---------------------------------------------------------------*/
+
+.vmd.dxf-swap > .vmd-entry-col.vmd-payment > .vmd-card-money
+{
+    order: -1;
+    flex: 0 0 auto;
+}
+
+.vmd.dxf-swap > .vmd-entry-col.vmd-payment > .vmd-card-account
+{
+    order: 0;
+    flex: 1 1 auto;
+}
+
+@media (min-width: 1101px)
+{
+    .vmd.vmd-v2.dxf-swap > .vmd-entry-col
+    {
+        display: contents;
+    }
+
+    .vmd.vmd-v2.dxf-swap > .vmd-entry-col > .vmd-card-money
+    {
+        grid-column: 1;
+        grid-row: 1;
+    }
+
+    .vmd.vmd-v2.dxf-swap > .vmd-entry-col > .vmd-card-account
+    {
+        grid-column: 1;
+        grid-row: 2;
+        min-height: 0;
+    }
+}
+
+
+/*---------------------------------------------------------------
+  Pay To, now the tall card (owner 2026-12-02) : one box a row
+    Row 1 : Expense Head (full width)
+    Row 2 : Spent On (full width)
+    Row 3 : Amount ... Clear, Add
+  and the two notes together at the foot of the card.
+---------------------------------------------------------------*/
+
+@media (min-width: 561px)
+{
+    .vmd.dxf-swap .vmd-card-account > .vmd-grid-entry
+    {
+        gap: 14px 18px;
+        padding-top: 16px;
+        padding-bottom: 16px;
+    }
+
+    .vmd.dxf-swap .vmd-card-account > .vmd-grid-entry > .dxf-span-2:not(.dxf-spent)
+    {
+        grid-row: 1;
+        grid-column: 1 / -1;
+    }
+
+    .vmd.dxf-swap .vmd-card-account > .vmd-grid-entry > .dxf-span-2.dxf-spent
+    {
+        grid-row: 2;
+        grid-column: 1 / -1;
+        width: 100%;
+        max-width: none;
+    }
+
+    .vmd.dxf-swap .vmd-card-account > .vmd-grid-entry > app-textbox:not(.dxf-span-2)
+    {
+        grid-row: 3;
+        grid-column: 1;
+    }
+
+    .vmd.dxf-swap .vmd-card-account > .vmd-grid-entry > .vmd-add-cell
+    {
+        grid-row: 3;
+        grid-column: 2 / -1;
+        justify-self: end;
+    }
+}
+
+.vmd.dxf-swap .vmd-card-account > .vmd-grid-entry + .vmd-hint,
+.vmd.dxf-swap .vmd-card-account > .vmd-grid-entry + .vmd-error
+{
+    margin-top: auto;
+}
+
+.vmd.dxf-swap .vmd-card-account > .vmd-hint + .vmd-hint,
+.vmd.dxf-swap .vmd-card-account > .vmd-error + .vmd-hint
+{
+    margin-top: 0;
+}

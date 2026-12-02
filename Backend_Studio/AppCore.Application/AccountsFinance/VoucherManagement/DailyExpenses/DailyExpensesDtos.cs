@@ -140,6 +140,10 @@ public interface IDailyExpensesRepository
     // The entries of the branch, its Petty Cash, the expense heads
     Task<DailyExpensesPageDto> GetPageAsync(long branchId);
 
+    // The number the next entry of that date would get (nothing is
+    // taken; empty when no open financial year covers the date)
+    Task<string> PeekNoAsync(long branchId, string? date);
+
     // A new draft; its id
     Task<long> CreateAsync(SaveDailyExpenseDto dto, long userId, string userName, long branchId);
 

@@ -1098,3 +1098,39 @@
         max-height: 70vh;
     }
 }
+
+
+/* Selected row : the deposit bank of the check (owner 2026-12-02) */
+
+.ccc-sub.ccc-bank
+{
+    max-width: 300px;
+    color: #1d4ed8;
+}
+
+.ccc-sub.ccc-bank > i
+{
+    margin-right: 4px;
+    font-size: 11px;
+}
+
+.ccc-sub.ccc-bank > b
+{
+    font-weight: 600;
+}
+
+
+/* Dishonour tab : the tick "Recover Charges From Customer" at the
+   right of the Dishonour Reason header (owner 2026-12-02) */
+
+.ccc-recover
+{
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    font-weight: 500;
+    color: #475569;
+    white-space: nowrap;
+}

@@ -121,11 +121,6 @@ public class CheckReconciliationsRepository : ICheckReconciliationsRepository
     private const string OneVoucherPerBatchSwitch =
         "CFG-MOD-004-0049";
 
-    //   0050 Dishonour Recovery : ON = a dishonour may recover
-    //        charges from the payer; OFF = bank fee only
-    private const string DishonourRecoverySwitch =
-        "CFG-MOD-004-0050";
-
     // Ledgers (codes from Posting Setup)
     //   Bank Charges (expense)
     private string BankChargesLedger =>
@@ -1738,10 +1733,12 @@ public class CheckReconciliationsRepository : ICheckReconciliationsRepository
                 "One check at a time (Multi Check Deposit / Clearing is OFF).");
         }
 
-        // Switch 0050 : the recovery from the payer is the check's
-        // bank charges (ON) or nothing (OFF); never typed
+        // The tick on the Dishonour tab (owner 2026-12-02; it took
+        // the place of the global switch 0050) : the recovery from
+        // the payer is the check's bank charges (ticked) or nothing
+        // (not ticked); never typed
         bool recoveryOn =
-            await IsSwitchOnAsync(DishonourRecoverySwitch, true);
+            dto!.RecoverCharges;
 
         foreach (CheckDishonourItemDto item in items)
         {

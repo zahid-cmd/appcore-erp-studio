@@ -120,10 +120,6 @@ export const VOUCHER_SWITCH =
     // per Save; OFF = one per source Receipt / Payment Voucher
     CHECK_ONE_VOUCHER_PER_BATCH: 'CFG-MOD-004-0049',
 
-    // Check Reconciliation : a dishonour recovers its bank charges
-    // from the payer (read-only Recovery column); OFF = no recovery
-    CHECK_DISHONOUR_RECOVERY: 'CFG-MOD-004-0050',
-
     // MFS Reconciliation : nightly Auto Settlement of the due
     // Merchant wallet receipts; Value = working days after the
     // receipt date (Friday / Saturday skipped)

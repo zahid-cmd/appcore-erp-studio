@@ -125,6 +125,12 @@ from '../../../../../../shared/components/controls/textbox/textbox';
 
 import
 {
+    ToggleSwitchComponent
+}
+from '../../../../../../shared/components/controls/toggle-switch/toggle-switch';
+
+import
+{
     SearchDropdownComponent
 }
 from '../../../../../../shared/components/controls/search-dropdown/search-dropdown';
@@ -265,6 +271,7 @@ const MONEY_TEXT =
         CommandCenterComponent,
         DatepickerComponent,
         TextboxComponent,
+        ToggleSwitchComponent,
         SearchDropdownComponent,
         EmptyStateComponent,
         ConfirmDialogComponent,
@@ -532,8 +539,10 @@ implements OnInit
         boolean =
         true;
 
-    // Switch 0050 Dishonour Recovery : Recovery column (OFF = bank
-    // fee only)
+    // Dishonour tab : the tick "Recover Charges From Customer"
+    // (owner 2026-12-02; it took the place of the global switch
+    // 0050). ON each time the tab opens; OFF = bank fee only, no
+    // Recovery column
     recoveryOn:
         boolean =
         true;
@@ -601,9 +610,6 @@ implements OnInit
 
         this.perBatch =
             switchOn(switches, VOUCHER_SWITCH.CHECK_ONE_VOUCHER_PER_BATCH, true);
-
-        this.recoveryOn =
-            switchOn(switches, VOUCHER_SWITCH.CHECK_DISHONOUR_RECOVERY, true);
 
         this.cdr.detectChanges();
     }
@@ -1172,6 +1178,10 @@ implements OnInit
         this.depositBankCode =
             null;
 
+        // the tick starts ON with every new batch
+        this.recoveryOn =
+            true;
+
         this.loadDefaults();
     }
 
@@ -1578,8 +1588,26 @@ implements OnInit
             this.selected.reduce((sum, line) => sum + this.lineRecovery(line), 0));
     }
 
+    onRecoveryOn
+    (
+        value:
+            boolean
+    ):
+        void
+    {
+        if (this.busy)
+        {
+            return;
+        }
+
+        this.recoveryOn =
+            !!value;
+
+        this.cdr.detectChanges();
+    }
+
     // Recovery = the line's bank charges (read only), only while
-    // switch 0050 is ON
+    // "Recover Charges From Customer" is ticked
     lineRecovery
     (
         line:
@@ -2102,6 +2130,7 @@ implements OnInit
                     this.service.dishonour(
                     {
                         DishonourDate:date,
+                        RecoverCharges:this.recoveryOn,
                         Items:this.selected.map(
                             line =>
                             ({

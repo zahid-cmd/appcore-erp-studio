@@ -674,7 +674,7 @@ implements OnInit
             { header:bankHeader, field:'BankText', width:'200px', align:'left' },
             { header:'Amount', field:'AmountText', width:'130px', align:'right' },
             { header:'Status', field:'Status', type:'status', width:'110px', align:'center' },
-            { header:'Actions', field:'actions', type:'actions', width:'80px', align:'center', cellAlign:'right' }
+            { header:'Actions', field:'actions', type:'actions', width:'170px', align:'center', cellAlign:'right' }
         ];
     }
 

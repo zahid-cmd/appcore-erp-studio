@@ -243,6 +243,27 @@ public class DailyExpensesRepository
     // The page
     //===========================================================
 
+    // Shown on the Add form before the save (owner 2026-12-02) :
+    // nothing is reserved, the number taken on save may be higher
+    // when another computer saves first
+    public async Task<string> PeekNoAsync(long branchId, string? date)
+    {
+        if (!DateOnly.TryParseExact((date ?? string.Empty).Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateOnly day))
+        {
+            day = Today();
+        }
+
+        try
+        {
+            return (await _numbers.PeekAsync(VoucherTypes.DailyExpense, branchId, day)).VoucherNo;
+        }
+        catch (InvalidOperationException)
+        {
+            // no open financial year for the date : said on save
+            return string.Empty;
+        }
+    }
+
     public async Task<DailyExpensesPageDto> GetPageAsync(long branchId)
     {
         PettyCash petty = await PettyCashAsync(branchId);
