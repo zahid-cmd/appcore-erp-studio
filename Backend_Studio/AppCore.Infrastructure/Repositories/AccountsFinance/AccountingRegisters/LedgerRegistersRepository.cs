@@ -1802,12 +1802,18 @@ public class LedgerRegistersRepository
                         main
                             .Select(x => branches.GetValueOrDefault(x.BranchId, x.BranchCode))
                             .Distinct()),
+                // The voucher's narration (owner 2026-12-02) : the text
+                // that carries the most money, not the one written on
+                // the most lines (a small charge pair no longer names
+                // the voucher); equal : the later line, which on a
+                // Daily Expense is the Detail Narration
                 Narration =
                     main
-                        .Select(x => Clean(x.Narration))
-                        .Where(x => x.Length > 0)
-                        .GroupBy(x => x)
-                        .OrderByDescending(g => g.Count())
+                        .Select((x, i) => new { Text = Clean(x.Narration), Amount = x.Debit + x.Credit, Index = i })
+                        .Where(x => x.Text.Length > 0)
+                        .GroupBy(x => x.Text)
+                        .OrderByDescending(g => g.Sum(x => x.Amount))
+                        .ThenByDescending(g => g.Max(x => x.Index))
                         .Select(g => g.Key)
                         .FirstOrDefault()
                     ?? string.Empty,

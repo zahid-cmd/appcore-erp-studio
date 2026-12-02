@@ -32,4 +32,9 @@ public class ReceiptVoucherDefaultsDto
     public int PeriodMonth { get; set; }
 
     public string Message { get; set; } = string.Empty;
+
+    // Central collection (owner 2026-12-02) : the branches a
+    // Corporate Office branch can receive a customer's due for.
+    // Empty = the Associate Branch box is not shown.
+    public List<PaymentVoucherForBranchDto> ForBranches { get; set; } = new();
 }

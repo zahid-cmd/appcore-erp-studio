@@ -415,7 +415,7 @@
 
                         label="Associate Branch"
 
-                        [placeholder]="forBranchRequired ? 'Select the branch' : 'This branch (own cost)'"
+                        [placeholder]="forBranchMust ? 'Select the branch' : (receiptCentral ? 'This branch' : 'This branch (own cost)')"
 
                         [items]="forBranchItems"
 
@@ -425,7 +425,7 @@
 
                         [disabled]="!canAddCredit"
 
-                        [required]="forBranchRequired">
+                        [required]="forBranchMust">
 
                     </app-search-dropdown>
                 }
@@ -517,7 +517,7 @@
                         }
                         @else
                         {
-                            <span class="vmd-dues-note" [title]="showReceiptDues ? '' : 'Click a branch to select it'">All branches : <b>{{ dueIdle ? '-' : dueText(branchDuesTotal) }}</b></span>
+                            <span class="vmd-dues-note" [title]="showReceiptDues && !receiptCentral ? '' : 'Click a branch to select it'">All branches : <b>{{ dueIdle ? '-' : dueText(branchDuesTotal) }}</b></span>
                         }
 
                     </div>
@@ -530,7 +530,7 @@
                                 type="button"
                                 class="vmd-due"
                                 [class.vmd-due-on]="due.BranchId === dueSelectedBranch"
-                                [class.vmd-due-view]="showReceiptDues"
+                                [class.vmd-due-view]="showReceiptDues && !receiptCentral"
                                 [class.vmd-due-zero]="dueIdle || due.Owed <= 0"
                                 [disabled]="!canAddCredit"
                                 [title]="due.BranchName"
@@ -542,6 +542,16 @@
                         }
 
                     </div>
+
+                    <!-- checks received and not cleared yet : the due
+                         above still holds them (owner 2026-12-02) -->
+                    @if (inHandText)
+                    {
+                        <div class="vmd-dues-hand">
+                            <i class="fas fa-money-check"></i>
+                            Check in hand (not cleared) : <b>{{ inHandText }}</b>
+                        </div>
+                    }
 
                 </div>
             }

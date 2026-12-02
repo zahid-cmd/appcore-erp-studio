@@ -1134,3 +1134,112 @@
     color: #475569;
     white-space: nowrap;
 }
+
+
+/*---------------------------------------------------------------
+  Deposit / Clearing / Dishonour : tabs, not buttons (owner
+  2026-12-02 : they looked like the command buttons above and were
+  clicked by mistake). Clean : icon + name on one thin strip; the
+  chosen one takes its colour and a line under it. No box, no
+  fill, no glow.
+---------------------------------------------------------------*/
+
+.ccc-modes
+{
+    display: inline-flex;
+    align-items: stretch;
+    gap: 6px;
+    padding: 0;
+    border: 0;
+    border-bottom: 1px solid #e2e8f0;
+    border-radius: 0;
+    background: transparent;
+}
+
+.ccc-mode
+{
+    position: relative;
+    height: 38px;
+    padding: 0 14px;
+    gap: 8px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: #64748b;
+    font-size: 14.5px;
+    font-weight: 600;
+    transition: color 0.2s ease;
+}
+
+.ccc-mode i
+{
+    color: #94a3b8;
+    font-size: 14px;
+    transition: color 0.2s ease;
+}
+
+/* the line under the tab */
+.ccc-mode::after
+{
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -1px;
+    height: 3px;
+    border-radius: 3px 3px 0 0;
+    background: transparent;
+    transition: background 0.2s ease;
+}
+
+.ccc-mode:hover:not(.ccc-mode-on):not(:disabled)
+{
+    background: transparent;
+    color: #1e293b;
+}
+
+.ccc-mode:hover:not(.ccc-mode-on):not(:disabled)::after
+{
+    background: #cbd5e1;
+}
+
+.ccc-mode-deposit.ccc-mode-on,
+.ccc-mode-clear.ccc-mode-on,
+.ccc-mode-dishonour.ccc-mode-on
+{
+    background: transparent;
+    box-shadow: none;
+}
+
+.ccc-mode-deposit.ccc-mode-on,
+.ccc-mode-deposit.ccc-mode-on i
+{
+    color: #0f766e;
+}
+
+.ccc-mode-deposit.ccc-mode-on::after
+{
+    background: #14b8a6;
+}
+
+.ccc-mode-clear.ccc-mode-on,
+.ccc-mode-clear.ccc-mode-on i
+{
+    color: #1d4ed8;
+}
+
+.ccc-mode-clear.ccc-mode-on::after
+{
+    background: #2563eb;
+}
+
+.ccc-mode-dishonour.ccc-mode-on,
+.ccc-mode-dishonour.ccc-mode-on i
+{
+    color: #b91c1c;
+}
+
+.ccc-mode-dishonour.ccc-mode-on::after
+{
+    background: #ef4444;
+}

@@ -547,7 +547,10 @@ public class CustomerFilesRepository
         string ProfileNo,
         string State,
         decimal Amount,
-        decimal Collected
+        decimal Collected,
+        // held for a check of the sale that is not cleared :
+        // "check 123456 (Tk 5,000)"
+        string Note = ""
     );
 
     // By CustomerFileId (fileId null : every file)
@@ -575,6 +578,61 @@ public class CustomerFilesRepository
                 new FileRegistration(x.ProfileNo, info.State, x.Amount, info.Collected);
         }
 
+        // Owner 2026-12-02 : the file is held while the customer
+        // still owes on its sale : a credit sale, or a check of the
+        // sale that is not cleared; with or without a registration.
+        // The bike delivery is not held.
+        var fileInvoices =
+            await _context.Set<CustomerFiles>()
+                .AsNoTracking()
+                .Where(x => !x.IsDeleted
+                            && x.SalesInvoiceId != null
+                            && x.Status != "Delivered"
+                            && x.Status != "Cancelled"
+                            && (fileId == null || x.CustomerFileId == fileId))
+                .Select(x => new { x.CustomerFileId, InvoiceId = x.SalesInvoiceId!.Value })
+                .ToListAsync();
+
+        if (fileInvoices.Count > 0)
+        {
+            Dictionary<long, string> checks =
+                await AppCore.Infrastructure.Platform.Sales.RegistrationHold.CheckHeldInvoicesAsync(
+                    _context,
+                    fileInvoices.Select(x => x.InvoiceId).Distinct().ToList());
+
+            // credit sale with a due, or a check not cleared
+            HashSet<long> owing =
+                await AppCore.Infrastructure.Platform.Sales.RegistrationHold.OwingInvoicesAsync(
+                    _context,
+                    fileInvoices.Select(x => x.InvoiceId).Distinct().ToList());
+
+            foreach (var x in fileInvoices)
+            {
+                string note =
+                    checks.GetValueOrDefault(x.InvoiceId, string.Empty);
+
+                if (!result.TryGetValue(x.CustomerFileId, out FileRegistration? found))
+                {
+                    // no registration : the sale itself holds the file
+                    if (owing.Contains(x.InvoiceId))
+                    {
+                        result[x.CustomerFileId] =
+                            new FileRegistration(string.Empty, "Locked", 0m, 0m, note);
+                    }
+                }
+                else if (note.Length == 0)
+                {
+                    continue;
+                }
+                else if (found.State == "Locked")
+                {
+                    result[x.CustomerFileId] =
+                        found with { Note = note };
+                }
+            }
+        }
+
+
         return result;
     }
 
@@ -586,6 +644,8 @@ public class CustomerFilesRepository
 
         return registration?.State switch
         {
+            "Locked" when registration.Note.Length > 0 =>
+                $"File {file.CustomerFileNo} is locked : {registration.Note} of the sale is not cleared yet. A name transfer is allowed once it is cleared.",
             "Locked" =>
                 $"File {file.CustomerFileNo} is locked : the customer still has a due on the sale. A name transfer is allowed once the due is collected.",
             "PartiallyCollected" =>
@@ -1379,6 +1439,12 @@ public class CustomerFilesRepository
                 // is not handed over (2026-11-24)
                 FileRegistration? held =
                     (await RegistrationsAsync(entity.CustomerFileId)).GetValueOrDefault(entity.CustomerFileId);
+
+                if (held?.State == "Locked" && held.Note.Length > 0)
+                {
+                    throw new InvalidOperationException(
+                        $"File {entity.CustomerFileNo} is locked : {held.Note} of the sale is not cleared yet. It can be ready for delivery once it is cleared.");
+                }
 
                 if (held?.State == "Locked")
                 {

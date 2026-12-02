@@ -72,6 +72,17 @@
                     (valueChange)="onModel($event)">
                 </app-search-dropdown>
 
+                <!-- Models with no bike in the warehouse : shown only
+                     when asked (owner 2026-12-02) -->
+                <app-toggle-switch
+                    class="bs-out-switch"
+                    label="Out of stock"
+                    onText="Shown"
+                    offText="Hidden"
+                    [value]="showOut"
+                    (valueChange)="onShowOut($event)">
+                </app-toggle-switch>
+
             </div>
 
             <!-- Body -->
@@ -258,7 +269,7 @@
                         {
                             <div class="ps-empty">
                                 <i class="fas fa-box-open"></i>
-                                No priced bike matches. Clear the search or pick another model.
+                                {{ showOut ? 'No bike matches. Clear the search or pick another model.' : 'No bike in stock matches. Turn on Out of stock to see every model.' }}
                             </div>
                         }
 
@@ -270,7 +281,8 @@
                                     class="ps-card"
                                     role="button"
                                     tabindex="0"
-                                    [attr.aria-label]="'Chassis of ' + c.name"
+                                    [attr.aria-label]="c.out ? c.name + ', out of stock' : 'Chassis of ' + c.name"
+                                    [class.bs-card-out]="c.out"
                                     [class.ps-card-picked]="pickedOf(c) > 0"
                                     [class.ps-card-full]="c.free === 0"
                                     (click)="openCard(c)"
@@ -330,7 +342,14 @@
                                             [class.ps-tone-green]="c.free > 0"
                                             [class.ps-tone-red]="c.free === 0">
                                             <i class="fas fa-circle"></i>
-                                            {{ c.free }} free{{ c.onInvoice > 0 ? ' · ' + c.onInvoice + ' on this invoice' : '' }}
+                                            @if (c.out)
+                                            {
+                                                Out of stock
+                                            }
+                                            @else
+                                            {
+                                                {{ c.free }} free{{ c.onInvoice > 0 ? ' · ' + c.onInvoice + ' on this invoice' : '' }}
+                                            }
                                         </div>
 
                                         <div class="ps-card-foot">

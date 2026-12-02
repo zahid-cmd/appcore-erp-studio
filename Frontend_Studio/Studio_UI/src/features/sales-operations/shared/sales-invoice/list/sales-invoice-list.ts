@@ -45,7 +45,8 @@ import
 {
     SalesInvoiceListItem,
     SalesInvoiceListNotice,
-    SalesInvoiceNoticeTone
+    SalesInvoiceNoticeTone,
+    checkStageOf
 }
 from '../sales-invoice.model';
 
@@ -287,6 +288,10 @@ type SalesInvoiceRow =
         PaidText:
             string;
 
+        // a check inside Paid that is not cleared yet
+        PaidSub:
+            string;
+
         // MB : what lowered the invoice without money collected on
         // it (exchange value + booking advance + return), and which
         AdjustedText:
@@ -296,6 +301,10 @@ type SalesInvoiceRow =
             string;
 
         DueText:
+            string;
+
+        // the recovery charge of a dishonoured check inside the Due
+        DueSub:
             string;
 
         // MB : the registration fees of the sale
@@ -623,6 +632,7 @@ implements OnInit
         {
             header:'Paid',
             field:'PaidText',
+            subField:'PaidSub',
             width:'130px',
             align:'right'
         },
@@ -643,6 +653,7 @@ implements OnInit
         {
             header:'Due',
             field:'DueText',
+            subField:'DueSub',
             width:'120px',
             align:'right',
             // (owner 2026-11-29) red while there is a due
@@ -666,7 +677,7 @@ implements OnInit
             // invoice with a posted sales return, else the status
             field:'StatusText',
             type:'status',
-            width:'130px',
+            width:'160px',
             align:'center'
         },
         {
@@ -1529,10 +1540,18 @@ implements OnInit
         return ({
                 ...item,
 
+                // (owner 2026-12-03) a posted invoice whose check was
+                // dishonoured and is still owed : Check Dishonoured
                 StatusText:
                     item.Status === 'Posted' && item.ReturnState
                         ? (item.ReturnState === 'Partly Returned' ? 'Partly Returned' : 'Returned')
-                        : item.Status,
+                        : item.Status === 'Posted' && checkStageOf(item.CheckNote) === 'Dishonoured'
+                            ? 'Check Dishonoured'
+                        : item.Status === 'Posted' && checkStageOf(item.CheckNote) === 'Deposited'
+                            ? 'Check Deposited'
+                        : item.Status === 'Posted' && checkStageOf(item.CheckNote) === 'Pending'
+                            ? 'Check In Hand'
+                            : item.Status,
 
                 InvoiceDateText:
                     this.toDisplayDate(
@@ -1580,6 +1599,15 @@ implements OnInit
                     item.PaidAmount > 0
                         ? formatMoney(item.PaidAmount)
                         : '-',
+                PaidSub:
+                    (item.CheckInHand ?? 0) > 0
+                        ? (
+                            checkStageOf(item.CheckNote) === 'Dishonoured' ? 'Check dishonoured'
+                            : checkStageOf(item.CheckNote) === 'Deposited' ? 'Waiting in clearing'
+                            : 'Not deposited yet'
+                        )
+                        : checkStageOf(item.CheckNote) === 'Dishonoured' ? 'Check dishonoured'
+                        : '',
 
                 AdjustedText:
                     this.adjustedOf(item) > 0
@@ -1598,6 +1626,10 @@ implements OnInit
                     item.DueAmount > 0
                         ? formatMoney(item.DueAmount)
                         : '-',
+                DueSub:
+                    (item.CheckCharge ?? 0) <= 0 ? ''
+                        : (item.CheckCharge ?? 0) >= item.DueAmount ? 'Check charge'
+                        : 'incl. check charge ' + formatMoney(item.CheckCharge ?? 0),
 
                 RegistrationText:
                     (

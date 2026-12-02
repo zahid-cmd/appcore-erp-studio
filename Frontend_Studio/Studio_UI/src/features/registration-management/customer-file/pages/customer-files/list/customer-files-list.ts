@@ -1079,7 +1079,7 @@ implements OnInit
 
         return file.RegistrationCollection === 'Locked' ? 'Locked (sale due)'
             : file.RegistrationCollection === 'PartiallyCollected' ? `Partially Collected (due ${CustomerFilesList.money(file.RegistrationDue)})`
-            : file.RegistrationCollection === 'NotCollected' ? 'Not Collected'
+            : file.RegistrationCollection === 'NotCollected' ? 'Open (no registration fee)'
             : text;
     }
 

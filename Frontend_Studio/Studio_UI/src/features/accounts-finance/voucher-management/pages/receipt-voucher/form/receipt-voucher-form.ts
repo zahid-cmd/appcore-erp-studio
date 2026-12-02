@@ -1876,6 +1876,14 @@ implements OnInit, OnDestroy
                             date
                         );
                     }
+                    else
+                    {
+                        // a saved voucher : the Associate Branch list only
+                        this.loadForBranches(
+                            branchId,
+                            date
+                        );
+                    }
                 },
 
                 error:
@@ -1890,6 +1898,75 @@ implements OnInit, OnDestroy
                         error
                     );
                 }
+            });
+    }
+
+    //===========================================================
+    // Central collection (owner 2026-12-02) : in a Corporate Office
+    // branch a customer's due of another branch is received here.
+    // The branches come with receipt-voucher/defaults; empty = no
+    // Associate Branch box.
+    //===========================================================
+
+    forBranchItems:
+        { label:string; value:any }[] = [];
+
+    private forBranchesLoaded =
+        false;
+
+    private applyForBranches
+    (
+        defaults:
+            ReceiptVoucherDefaults
+    ):
+        void
+    {
+        this.forBranchesLoaded =
+            true;
+
+        this.forBranchItems =
+            (defaults.ForBranches ?? []).map
+            (
+                x =>
+                ({
+                    label:x.BranchName,
+                    value:x.BranchId
+                })
+            );
+
+        this.cdr.detectChanges();
+    }
+
+    private loadForBranches
+    (
+        branchId:
+            number,
+        date:
+            string
+    ):
+        void
+    {
+        if (this.forBranchesLoaded)
+        {
+            return;
+        }
+
+        this.receiptVoucherService
+            .getDefaults(
+                branchId,
+                date
+            )
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe
+            ({
+                next:
+                    defaults =>
+                        this.applyForBranches(defaults),
+                error:
+                    () =>
+                    {
+                        // no list : the voucher stays in its own branch
+                    }
             });
     }
 
@@ -1923,6 +2000,10 @@ implements OnInit, OnDestroy
                 ):
                     void =>
                 {
+                    this.applyForBranches(
+                        defaults
+                    );
+
                     if
                     (
                         date !== this.entry.VoucherDate

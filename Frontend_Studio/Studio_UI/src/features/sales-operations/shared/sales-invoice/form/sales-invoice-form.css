@@ -6431,3 +6431,30 @@
 {
     max-height: 100%;
 }
+
+
+/* Summary : a check inside Paid that is not cleared yet
+   (owner 2026-12-02) */
+
+.si-sum-row.si-sum-check
+{
+    margin: 2px 0 4px;
+    padding: 6px 10px;
+    border: 1px solid #fde68a;
+    border-radius: 9px;
+    background: #fffbeb;
+}
+
+.si-sum-row.si-sum-check span,
+.si-sum-row.si-sum-check b
+{
+    color: #b45309;
+}
+
+.si-sum-row.si-sum-check span small
+{
+    display: block;
+    color: #a16207;
+    font-size: 10.5px;
+    font-weight: 400;
+}

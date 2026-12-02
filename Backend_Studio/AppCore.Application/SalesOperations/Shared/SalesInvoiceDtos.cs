@@ -344,6 +344,18 @@ public class SalesInvoiceListItemDto
     // Partial : what is left to collect (all its chassis)
     public decimal RegistrationDue { get; set; }
 
+    // Checks received on this invoice that are not cleared yet
+    // (owner 2026-12-02) : inside Paid, but nothing is in the books
+    // until they clear. Text : "check 123456 (Tk 5,000)"
+    public decimal CheckInHand { get; set; }
+
+    public string CheckNote { get; set; } = string.Empty;
+
+    // The part of the Due that is the recovery charge of a
+    // dishonoured check, not the price (owner 2026-12-03) : the sale
+    // itself is paid that far, so it is inside Paid too
+    public decimal CheckCharge { get; set; }
+
     // Several chassis that differ : "2 collected, 1 partial"
     public string RegistrationNote { get; set; } = string.Empty;
 
@@ -1259,6 +1271,18 @@ public class SalesInvoiceDto
     // balance and the ledger do not carry it. 0 once collected
     public decimal RegistrationDue { get; set; }
 
+    // Checks received on this invoice that are not cleared yet
+    // (owner 2026-12-02) : inside Paid, but nothing is in the books
+    // until they clear. Text : "check 123456 (Tk 5,000)"
+    public decimal CheckInHand { get; set; }
+
+    public string CheckNote { get; set; } = string.Empty;
+
+    // The part of the Due that is the recovery charge of a
+    // dishonoured check, not the price (owner 2026-12-03) : the sale
+    // itself is paid that far, so it is inside Paid too
+    public decimal CheckCharge { get; set; }
+
     public string Narration { get; set; } = string.Empty;
 
     // Draft / Approved / Posted / Cancelled
@@ -1445,6 +1469,34 @@ public class SalesInvoiceBikeUnitDto
     public string OnInvoiceNo { get; set; } = string.Empty;
 
     // Picture of the model (/uploads/...) : the Motor Bike Shelf
+    public string ImagePath { get; set; } = string.Empty;
+}
+
+
+//===============================================================
+// Sales Invoices - MB : an active bike (model and colour), with
+// or without stock : the Motor Bike Shelf shows the ones that are
+// out of stock too (owner 2026-12-02)
+//   GET bike-models
+//===============================================================
+
+public class SalesInvoiceBikeModelDto
+{
+    public long ProductId { get; set; }
+
+    public string ProductCode { get; set; } = string.Empty;
+
+    public string ProductName { get; set; } = string.Empty;
+
+    public long ProductSubCategoryId { get; set; }
+
+    public string ModelName { get; set; } = string.Empty;
+
+    public string ColorName { get; set; } = string.Empty;
+
+    // The price card's MRP today (0 = not priced)
+    public decimal Mrp { get; set; }
+
     public string ImagePath { get; set; } = string.Empty;
 }
 

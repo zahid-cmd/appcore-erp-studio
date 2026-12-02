@@ -119,6 +119,11 @@ public interface IReceiptVoucherRepository
         long branchId,
         string ledgerCode);
 
+    // Central collection : the branches a Corporate Office branch
+    // receives for; empty in every other branch
+    Task<List<PaymentVoucherForBranchDto>> GetForBranchesAsync(
+        long branchId);
+
     // Throws when a Customer row has no due in the voucher's branch
     // while another branch holds one. Called by the page's save
     // only : receipts made by other pages do not pass here.

@@ -186,6 +186,13 @@ public class ReceiptVoucherCreditDto
     public decimal Amount { get; set; }
 
     public string ShortNotes { get; set; } = string.Empty;
+
+    // Central collection : the branch whose due this row receives
+    // (a Corporate Office branch only). Null = the voucher's own
+    // branch.
+    public long? ForBranchId { get; set; }
+
+    public string ForBranchName { get; set; } = string.Empty;
 }
 
 
@@ -219,4 +226,9 @@ public class ReceiptVoucherBranchDueDto
     // Debit - Credit of the customer's ledger in that branch
     // (below zero : the customer holds an advance there)
     public decimal Due { get; set; }
+
+    // Checks of this customer received for that branch and not
+    // cleared yet (Pending / Deposited) : they post nothing until
+    // they clear, so Due still holds them (owner 2026-12-02)
+    public decimal CheckInHand { get; set; }
 }

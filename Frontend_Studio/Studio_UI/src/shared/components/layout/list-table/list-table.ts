@@ -1566,6 +1566,8 @@ private readonly navigationContextSubscription =
       // Sales invoices : a posted invoice with a posted sales return
       case 'returned':
       case 'partly returned':
+      // Sales invoices : the check of the sale is not deposited yet
+      case 'check in hand':
         return 'pending';
 
       case 'inactive':
@@ -1594,12 +1596,16 @@ private readonly navigationContextSubscription =
 
       // Checks : Pending → Deposited → Cleared / Dishonoured, Void
       case 'deposited':
+      // Sales invoices : the check of the sale is in clearing
+      case 'check deposited':
         return 'approved';
 
       case 'cleared':
         return 'active';
 
       case 'dishonoured':
+      // Sales invoices : the check of the sale was dishonoured
+      case 'check dishonoured':
         return 'inactive';
 
       case 'void':

@@ -120,10 +120,18 @@ public class ReceiptVoucherController : ControllerBase
                 ? parsed
                 : BusinessToday();
 
-        return Ok(
+        ReceiptVoucherDefaultsDto defaults =
             await _repository.GetDefaultsAsync(
                 branchId,
-                voucherDate));
+                voucherDate);
+
+        // Central collection : the Associate Branch list (a
+        // Corporate Office branch only)
+        defaults.ForBranches =
+            await _repository.GetForBranchesAsync(
+                branchId);
+
+        return Ok(defaults);
     }
 
 

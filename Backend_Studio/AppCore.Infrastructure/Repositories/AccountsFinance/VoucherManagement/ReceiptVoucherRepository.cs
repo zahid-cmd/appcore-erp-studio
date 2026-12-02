@@ -704,7 +704,9 @@ public class ReceiptVoucherRepository : IReceiptVoucherRepository
                             LedgerName = x.LedgerName,
                             PartyCode = x.PartyCode,
                             Amount = x.Amount,
-                            ShortNotes = x.ShortNotes
+                            ShortNotes = x.ShortNotes,
+                            ForBranchId = x.ForBranchId,
+                            ForBranchName = x.ForBranchName
                         }
                 )
                 .ToListAsync();
@@ -1073,6 +1075,10 @@ public class ReceiptVoucherRepository : IReceiptVoucherRepository
                     .Select(x => x.Trim()));
         }
 
+        // Central collection : loaded when a row names a branch
+        List<PaymentVoucherForBranchDto>? forBranches =
+            null;
+
         int lineNo = 0;
 
         foreach (ReceiptVoucherCreditDto credit in credits)
@@ -1163,6 +1169,44 @@ public class ReceiptVoucherRepository : IReceiptVoucherRepository
                     $"Credit {lineNo} : amount must be more than 0 in whole taka (no paisa).");
             }
 
+            // Associate Branch (central collection, owner 2026-12-02)
+            long forBranchId =
+                credit.ForBranchId.GetValueOrDefault() == input.Period.BranchId
+                    ? 0
+                    : credit.ForBranchId.GetValueOrDefault();
+
+            string forBranchName =
+                string.Empty;
+
+            if (forBranchId > 0)
+            {
+                if (input.LedgerType != "Customer")
+                {
+                    throw new InvalidOperationException(
+                        $"Credit {lineNo} : Associate Branch is for a customer's due only.");
+                }
+
+                forBranches ??=
+                    await GetForBranchesAsync(input.Period.BranchId);
+
+                if (forBranches.Count == 0)
+                {
+                    throw new InvalidOperationException(
+                        $"Credit {lineNo} : Associate Branch can be used in a Corporate Office branch only.");
+                }
+
+                PaymentVoucherForBranchDto? target =
+                    forBranches.FirstOrDefault(x => x.BranchId == forBranchId);
+
+                if (target == null)
+                {
+                    throw new InvalidOperationException(
+                        $"Credit {lineNo} : the Associate Branch was not found (it may be inactive).");
+                }
+
+                forBranchName = target.BranchName;
+            }
+
             input.Lines.Add(
                 new ReceiptVoucherLines
                 {
@@ -1174,7 +1218,9 @@ public class ReceiptVoucherRepository : IReceiptVoucherRepository
                     LedgerName = Limit(ledgerName, 250),
                     PartyCode = Limit(partyCode, 40),
                     Amount = credit.Amount,
-                    ShortNotes = Limit(credit.ShortNotes, 250)
+                    ShortNotes = Limit(credit.ShortNotes, 250),
+                    ForBranchId = forBranchId > 0 ? forBranchId : null,
+                    ForBranchName = Limit(forBranchName, 200)
                 });
         }
 
@@ -2613,7 +2659,11 @@ public class ReceiptVoucherRepository : IReceiptVoucherRepository
                         ? string.Empty
                         : line.LedgerType,
 
-                    PartyCode = line.PartyCode
+                    PartyCode = line.PartyCode,
+
+                    // central collection : the customer is credited
+                    // in the books of the branch that holds the due
+                    BranchId = line.ForBranchId
                 });
 
             remaining -= take;
@@ -2973,6 +3023,11 @@ public class ReceiptVoucherRepository : IReceiptVoucherRepository
                 .Select(g => new { BranchId = g.Key, Due = g.Sum(x => x.Debit - x.Credit) })
                 .ToListAsync();
 
+        Dictionary<long, decimal> inHand =
+            await GetChecksInHandAsync(
+                code,
+                ids);
+
         return branches
             .Select(x => new
             {
@@ -2982,24 +3037,212 @@ public class ReceiptVoucherRepository : IReceiptVoucherRepository
                     {
                         BranchId = x.BranchId,
                         BranchName = x.BranchName,
-                        Due = sums.FirstOrDefault(y => y.BranchId == x.BranchId)?.Due ?? 0m
+                        Due = sums.FirstOrDefault(y => y.BranchId == x.BranchId)?.Due ?? 0m,
+                        CheckInHand = inHand.GetValueOrDefault(x.BranchId)
                     }
             })
-            .Where(x => x.IsActive || x.Row.Due != 0m || x.Row.BranchId == branchId)
+            .Where(x => x.IsActive || x.Row.Due != 0m || x.Row.CheckInHand != 0m || x.Row.BranchId == branchId)
             .Select(x => x.Row)
             .ToList();
     }
 
 
-    // The refusal : no due in the voucher's branch, a due in
-    // another branch. No due anywhere (advance, booking money) and
-    // a due here both pass.
+    //===========================================================
+    // Checks in hand (owner 2026-12-02) : a received check posts
+    // nothing until it clears, so the customer's due still holds
+    // it. Per branch (the row's Associate Branch, else the
+    // voucher's own) : the customer's part of the checks of posted
+    // Receipt Vouchers that are Pending or Deposited. Dishonoured
+    // checks are not in hand.
+    //===========================================================
+    private async Task<Dictionary<long, decimal>>
+        GetChecksInHandAsync
+        (
+            string ledgerCode,
+            List<long> branchIds
+        )
+    {
+        Dictionary<long, decimal> result =
+            new();
+
+        var vouchers =
+            await
+            (
+                from v in _context.Set<ReceiptVoucher>().AsNoTracking()
+                where !v.IsDeleted
+                    && v.Status == VoucherStatuses.Posted
+                    && branchIds.Contains(v.BranchId)
+                    && _context.Set<ReceiptVoucherLines>().Any(l => l.ReceiptVoucherId == v.ReceiptVoucherId && l.LedgerCode == ledgerCode)
+                    && _context.Set<ReceiptVoucherPayments>().Any(
+                        p =>
+                            p.ReceiptVoucherId == v.ReceiptVoucherId
+                            && p.Mode == CheckMode
+                            && (p.CheckStatus == "Pending" || p.CheckStatus == "Deposited"))
+                select new { v.ReceiptVoucherId, v.BranchId }
+            )
+            .ToListAsync();
+
+        if (vouchers.Count == 0)
+        {
+            return result;
+        }
+
+        List<long> voucherIds =
+            vouchers
+                .Select(x => x.ReceiptVoucherId)
+                .ToList();
+
+        List<ReceiptVoucherLines> lines =
+            await _context
+                .Set<ReceiptVoucherLines>()
+                .AsNoTracking()
+                .Where(x => voucherIds.Contains(x.ReceiptVoucherId))
+                .OrderBy(x => x.LineNo)
+                .ToListAsync();
+
+        List<ReceiptVoucherPayments> payments =
+            await _context
+                .Set<ReceiptVoucherPayments>()
+                .AsNoTracking()
+                .Where(x => voucherIds.Contains(x.ReceiptVoucherId))
+                .OrderBy(x => x.LineNo)
+                .ToListAsync();
+
+        foreach (var voucher in vouchers)
+        {
+            List<ReceiptVoucherPayments> own =
+                payments
+                    .Where(x => x.ReceiptVoucherId == voucher.ReceiptVoucherId)
+                    .ToList();
+
+            Dictionary<long, List<AppCore.Infrastructure.Configurations.AccountsFinance.AccountsReconciliation.CheckReconciliationsRepository.PartySlice>> allocation;
+
+            try
+            {
+                // the same split the Check Reconciliation uses
+                allocation =
+                    AppCore.Infrastructure.Configurations.AccountsFinance.AccountsReconciliation.CheckReconciliationsRepository.Allocate(
+                        lines
+                            .Where(x => x.ReceiptVoucherId == voucher.ReceiptVoucherId)
+                            .Select(
+                                x =>
+                                    new AppCore.Infrastructure.Configurations.AccountsFinance.AccountsReconciliation.CheckReconciliationsRepository.PartySlice
+                                    {
+                                        LedgerType = x.LedgerType,
+                                        LedgerCode = x.LedgerCode,
+                                        LedgerName = x.LedgerName,
+                                        SubGroupName = x.SubGroupName,
+                                        PartyCode = x.PartyCode,
+                                        Amount = x.Amount,
+                                        BranchId = x.ForBranchId
+                                    })
+                            .ToList(),
+                        own
+                            .Select(x => (x.ReceiptVoucherPaymentId, x.Mode == CheckMode, x.Amount))
+                            .ToList());
+            }
+            catch (InvalidOperationException)
+            {
+                // an old voucher whose rows do not cover its checks
+                continue;
+            }
+
+            foreach (ReceiptVoucherPayments check in own)
+            {
+                if
+                (
+                    check.Mode != CheckMode
+                    ||
+                    (check.CheckStatus != "Pending" && check.CheckStatus != "Deposited")
+                    ||
+                    !allocation.TryGetValue(check.ReceiptVoucherPaymentId, out var slices)
+                )
+                {
+                    continue;
+                }
+
+                foreach (var slice in slices.Where(x => x.LedgerCode == ledgerCode))
+                {
+                    long branch =
+                        slice.BranchId ?? voucher.BranchId;
+
+                    result[branch] =
+                        result.GetValueOrDefault(branch) + slice.Amount;
+                }
+            }
+        }
+
+        return result;
+    }
+
+    //===========================================================
+    // Central collection (owner 2026-12-02) : a Receipt Voucher of
+    // a Corporate Office branch receives a customer's due of the
+    // other branches of the company (the mirror of the central
+    // payments of the Payment Voucher). Empty in every other
+    // branch.
+    //===========================================================
+
+    // WNG-<company>-00 : the Corporate Office wing
+    private static bool IsCorporateWing(string? wingCode)
+    {
+        string[] parts =
+            (wingCode ?? string.Empty).Trim().Split('-');
+
+        return parts.Length >= 3
+            && int.TryParse(parts[2], out int number)
+            && number == 0;
+    }
+
+    public async Task<List<PaymentVoucherForBranchDto>>
+        GetForBranchesAsync
+        (
+            long branchId
+        )
+    {
+        var rows =
+            await
+            (
+                from b in _context.Set<AppCore.Domain.Entities.Settings.GeneralSettings.Branches>().AsNoTracking()
+                join w in _context.Set<AppCore.Domain.Entities.Settings.GeneralSettings.Wings>().AsNoTracking()
+                    on b.WingId equals w.WingId
+                where !b.IsDeleted
+                orderby b.BranchCode
+                select new { b.BranchId, b.BranchName, b.CompanyId, b.IsActive, w.WingCode }
+            )
+            .ToListAsync();
+
+        var own =
+            rows.FirstOrDefault(x => x.BranchId == branchId);
+
+        if (own == null || !IsCorporateWing(own.WingCode))
+        {
+            return new List<PaymentVoucherForBranchDto>();
+        }
+
+        // the other Corporate Office branches are not received for
+        return rows
+            .Where(x => x.CompanyId == own.CompanyId && x.BranchId != branchId && x.IsActive && !IsCorporateWing(x.WingCode))
+            .Select(x => new PaymentVoucherForBranchDto { BranchId = x.BranchId, BranchName = x.BranchName })
+            .ToList();
+    }
+
+    // The refusals of the Receipt Voucher page :
+    //   a branch            : no due here, a due in another branch
+    //   a Corporate Office  : the row must name the branch that
+    //                         holds the due (Associate Branch); a
+    //                         named branch must really be owed
+    // No due anywhere (advance, booking money) and a due here both
+    // pass.
     public async Task
         EnsureCustomerDueBranchAsync
         (
             CreateReceiptVoucherDto dto
         )
     {
+        List<PaymentVoucherForBranchDto>? forBranches =
+            null;
+
         int lineNo =
             0;
 
@@ -3025,6 +3268,26 @@ public class ReceiptVoucherRepository : IReceiptVoucherRepository
                     dto.BranchId,
                     code);
 
+            long forBranchId =
+                row.ForBranchId.GetValueOrDefault() == dto.BranchId
+                    ? 0
+                    : row.ForBranchId.GetValueOrDefault();
+
+            // Associate Branch : that branch must be owed
+            if (forBranchId > 0)
+            {
+                ReceiptVoucherBranchDueDto? target =
+                    dues.FirstOrDefault(x => x.BranchId == forBranchId);
+
+                if (target == null || Math.Round(target.Due) <= 0m)
+                {
+                    throw new InvalidOperationException(
+                        $"Credit {lineNo} : this customer has no due in {(target?.BranchName ?? "the Associate Branch")}. Choose the branch that holds the due.");
+                }
+
+                continue;
+            }
+
             decimal here =
                 dues
                     .Where(x => x.BranchId == dto.BranchId)
@@ -3044,8 +3307,13 @@ public class ReceiptVoucherRepository : IReceiptVoucherRepository
 
             if (others.Count > 0)
             {
+                forBranches ??=
+                    await GetForBranchesAsync(dto.BranchId);
+
                 throw new InvalidOperationException(
-                    $"Credit {lineNo} : this customer's due is in {string.Join(", ", others)}. Receive it there.");
+                    forBranches.Count > 0
+                        ? $"Credit {lineNo} : this customer's due is in {string.Join(", ", others)}. Choose it as the Associate Branch."
+                        : $"Credit {lineNo} : this customer's due is in {string.Join(", ", others)}. Receive it there.");
             }
         }
     }

@@ -5,6 +5,7 @@
 using Microsoft.EntityFrameworkCore;
 using AppCore.Application.RegistrationManagement.RegistrationControl;
 using AppCore.Application.RegistrationManagement.RegistrationProcessing;
+using AppCore.Domain.Entities.AccountsFinance.VoucherManagement;
 using AppCore.Domain.Entities.RegistrationManagement.RegistrationProcessing;
 using AppCore.Domain.Entities.SalesOperations.MotorBikeSales;
 using AppCore.Domain.Platform.Accounting;
@@ -39,6 +40,12 @@ namespace AppCore.Infrastructure.Platform.Sales;
 //                       Customer Files; no name transfer. The due
 //                       is received on Registration Fees.
 //   Cancelled           the profile is cancelled
+//
+// Check sale (owner 2026-12-02) : a check received on the invoice
+// posts nothing until it clears, so the invoice shows no due. While
+// such a check is not cleared (Pending / Deposited / Dishonoured)
+// AND the customer still owes, the sale is held like a credit sale
+// (Locked). The bike delivery is not held : the papers are.
 //
 // Money of a profile :
 //   InvoiceAmount   charged on the Sales Invoice (the fees, or the
@@ -95,7 +102,24 @@ public static class RegistrationHold
         var credit =
             await context.Set<SalesInvoicesMb>()
                 .AsNoTracking()
-                .Where(x => invoiceIds.Contains(x.SalesInvoiceId) && x.DueAmount > 0m)
+                .Where(
+                    x =>
+                        invoiceIds.Contains(x.SalesInvoiceId)
+                        &&
+                        (
+                            x.DueAmount > 0m
+                            ||
+                            // paid by a check that is not cleared yet
+                            (
+                                x.ReceiptVoucherId != null
+                                &&
+                                context.Set<ReceiptVoucherPayments>().Any(
+                                    p =>
+                                        p.ReceiptVoucherId == x.ReceiptVoucherId
+                                        && p.Mode == "Check"
+                                        && (p.CheckStatus == "Pending" || p.CheckStatus == "Deposited" || p.CheckStatus == "Dishonoured"))
+                            )
+                        ))
                 .Select(x => new { x.SalesInvoiceId, x.CustomerId })
                 .ToListAsync();
 
@@ -143,6 +167,111 @@ public static class RegistrationHold
             .ToHashSet();
     }
 
+
+    // The checks of Receipt Vouchers that are not cleared yet, by
+    // ReceiptVoucherId : their total and "check 123456 (Tk 5,000)"
+    public sealed class CheckHold
+    {
+        public decimal Amount { get; set; }
+
+        public string Text { get; set; } = string.Empty;
+
+        // Every one of them was dishonoured (none is in hand) : the
+        // money can come another way, then nothing is held any more
+        public bool AllDishonoured { get; set; }
+    }
+
+    public static async Task<Dictionary<long, CheckHold>>
+        ChecksOfReceiptsAsync
+        (
+            AppDbContext context,
+            IReadOnlyCollection<long> receiptVoucherIds
+        )
+    {
+        Dictionary<long, CheckHold> result = new();
+
+        if (receiptVoucherIds.Count == 0)
+        {
+            return result;
+        }
+
+        var checks =
+            await context.Set<ReceiptVoucherPayments>()
+                .AsNoTracking()
+                .Where(
+                    p =>
+                        receiptVoucherIds.Contains(p.ReceiptVoucherId)
+                        && p.Mode == "Check"
+                        && (p.CheckStatus == "Pending" || p.CheckStatus == "Deposited" || p.CheckStatus == "Dishonoured"))
+                .OrderBy(p => p.LineNo)
+                .Select(p => new { p.ReceiptVoucherId, p.CheckNo, p.Amount, p.CheckStatus })
+                .ToListAsync();
+
+        foreach (var group in checks.GroupBy(x => x.ReceiptVoucherId))
+        {
+            result[group.Key] =
+                new CheckHold
+                {
+                    Amount = group.Sum(x => x.Amount),
+                    AllDishonoured = group.All(x => x.CheckStatus == "Dishonoured"),
+                    Text =
+                        string.Join(
+                            ", ",
+                            group.Select(
+                                x =>
+                                    $"check {x.CheckNo} (Tk {Math.Round(x.Amount).ToString("N0", System.Globalization.CultureInfo.InvariantCulture)}"
+                                    // (the stage of each check : the sales
+                                    // invoice status reads it, owner 2026-12-03)
+                                    + (x.CheckStatus == "Dishonoured" ? ", dishonoured)"
+                                        : x.CheckStatus == "Deposited" ? ", deposited)"
+                                        : ")")))
+                };
+        }
+
+        return result;
+    }
+
+    // Of the invoices given : those held for a check that is not
+    // cleared (the customer still owes), with the text of the checks
+    public static async Task<Dictionary<long, string>>
+        CheckHeldInvoicesAsync
+        (
+            AppDbContext context,
+            IReadOnlyCollection<long> invoiceIds
+        )
+    {
+        Dictionary<long, string> result = new();
+
+        HashSet<long> owing =
+            await OwingInvoicesAsync(context, invoiceIds);
+
+        if (owing.Count == 0)
+        {
+            return result;
+        }
+
+        var receipts =
+            await context.Set<SalesInvoicesMb>()
+                .AsNoTracking()
+                .Where(x => owing.Contains(x.SalesInvoiceId) && x.ReceiptVoucherId != null)
+                .Select(x => new { x.SalesInvoiceId, ReceiptVoucherId = x.ReceiptVoucherId!.Value })
+                .ToListAsync();
+
+        Dictionary<long, CheckHold> checks =
+            await ChecksOfReceiptsAsync(
+                context,
+                receipts.Select(x => x.ReceiptVoucherId).Distinct().ToList());
+
+        foreach (var x in receipts)
+        {
+            if (checks.TryGetValue(x.ReceiptVoucherId, out CheckHold? found))
+            {
+                result[x.SalesInvoiceId] = found.Text;
+            }
+        }
+
+        return result;
+    }
 
     // By RegistrationProfileId
     public static async Task<Dictionary<long, Info>>

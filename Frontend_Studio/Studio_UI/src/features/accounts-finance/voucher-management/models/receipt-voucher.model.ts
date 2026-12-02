@@ -217,4 +217,9 @@ export interface ReceiptVoucherDefaults
 
     Message:
         string;
+
+    // Corporate Office branch : the branches a customer's due can
+    // be received for (central collection; empty otherwise)
+    ForBranches?:
+        { BranchId:number; BranchName:string }[];
 }

@@ -2319,6 +2319,61 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
     }
 
 
+    // Every active bike (model and colour) with today's price card
+    // MRP : the Motor Bike Shelf shows the ones with no stock as
+    // "Out of stock" (owner 2026-12-02)
+    public async Task<List<SalesInvoiceBikeModelDto>>
+        GetBikeModelsAsync()
+    {
+        if (Page.PageType != "MB")
+        {
+            return new List<SalesInvoiceBikeModelDto>();
+        }
+
+        List<SalesInvoiceBikeModelDto> models =
+            await
+            (
+                from b in _context.Set<MotorBikesEntity>().AsNoTracking()
+                where !b.IsDeleted && b.IsActive
+                join s in _context.Set<ProductSubCategoryEntity>().AsNoTracking()
+                    on b.ProductSubCategoryId equals s.ProductSubCategoryId into subs
+                from s in subs.DefaultIfEmpty()
+                join c in _context.Set<ColorManagementEntity>().AsNoTracking()
+                    on b.ColorManagementId equals c.ColorManagementId into colors
+                from c in colors.DefaultIfEmpty()
+                orderby b.ProductName
+                select new SalesInvoiceBikeModelDto
+                {
+                    ProductId = b.MotorBikeId,
+                    ProductCode = b.ProductCode,
+                    ProductName = b.ProductName,
+                    ProductSubCategoryId = b.ProductSubCategoryId,
+                    ModelName = s != null ? s.SubCategoryName : string.Empty,
+                    ColorName = c != null ? c.ColorName : string.Empty,
+                    ImagePath = b.ImagePath ?? string.Empty
+                }
+            )
+            .ToListAsync();
+
+        if (models.Count == 0)
+        {
+            return models;
+        }
+
+        Dictionary<long, decimal> mrps =
+            await CardMrpsAsync(BusinessToday(), models.Select(x => x.ProductId).ToList())
+            ?? new Dictionary<long, decimal>();
+
+        foreach (SalesInvoiceBikeModelDto model in models)
+        {
+            model.Mrp =
+                mrps.GetValueOrDefault(model.ProductId);
+        }
+
+        return models;
+    }
+
+
     private async Task<bool>
         SwitchOnAsync
         (
@@ -5869,6 +5924,8 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
 
         await FillRegistrationAsync(items);
 
+        await FillChecksAsync(items);
+
         await FillProductsAsync(items);
 
         await FillEmiSettleAsync(items, rows);
@@ -6003,13 +6060,67 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
     // with a due, not EMI (In-House EMI : EmiSettleAsync).
     //===========================================================
 
+    //
+    // Dishonoured check (owner 2026-12-03) : a sale paid by check
+    // was saved as paid, but a check posts nothing until it clears.
+    // When the check of the invoice's own receipt is dishonoured
+    // that money is due again : it is added to the due saved on the
+    // invoice, so the row shows the due and Receive Payment works.
+    // A check still in hand (Pending / Deposited) is not a due.
+    //===========================================================
+
+    private async Task<Dictionary<long, decimal>> BouncedOfReceiptsAsync(IReadOnlyCollection<long> receiptVoucherIds)
+    {
+        if (receiptVoucherIds.Count == 0)
+        {
+            return new Dictionary<long, decimal>();
+        }
+
+        return
+            (
+                await _context
+                    .Set<ReceiptVoucherPaymentsEntity>()
+                    .AsNoTracking()
+                    .Where(p =>
+                        receiptVoucherIds.Contains(p.ReceiptVoucherId)
+                        && p.Mode == "Check"
+                        && p.CheckStatus == "Dishonoured")
+                    .Select(p => new { p.ReceiptVoucherId, p.Amount })
+                    .ToListAsync()
+            )
+            .GroupBy(p => p.ReceiptVoucherId)
+            .ToDictionary(g => g.Key, g => g.Sum(p => p.Amount));
+    }
+
+    // Of the due CreditDueAsync gave an invoice : the part that is
+    // the recovery charge of a dishonoured check (owner 2026-12-03).
+    // Money pays the price first, the charge last. Filled by
+    // CreditDueAsync, per invoice.
+    private readonly Dictionary<long, decimal> _checkCharges = new();
+
     private async Task<Dictionary<long, decimal>> CreditDueAsync(IReadOnlyCollection<THeader> rows)
     {
         Dictionary<long, decimal> result = new();
 
+        Dictionary<long, decimal> rowBounced =
+            await BouncedOfReceiptsAsync(
+                rows
+                    .Where(x => x.Status == StatusPosted && x.PaymentTerm != TermEmi && x.ReceiptVoucherId != null)
+                    .Select(x => x.ReceiptVoucherId!.Value)
+                    .Distinct()
+                    .ToList());
+
         List<long> customerIds =
             rows
-                .Where(x => x.Status == StatusPosted && x.DueAmount > 0m && x.PaymentTerm != TermEmi)
+                .Where(x =>
+                    x.Status == StatusPosted
+                    && x.PaymentTerm != TermEmi
+                    &&
+                    (
+                        x.DueAmount > 0m
+                        ||
+                        (x.ReceiptVoucherId != null && rowBounced.ContainsKey(x.ReceiptVoucherId.Value))
+                    ))
                 .Select(x => x.CustomerId)
                 .Distinct()
                 .ToList();
@@ -6052,7 +6163,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
 
         // Every posted invoice of these customers with a due (not
         // only the ones on the page of the list)
-        var open =
+        var posted =
             await _context
                 .Set<THeader>()
                 .AsNoTracking()
@@ -6060,13 +6171,59 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                     !x.IsDeleted
                     && x.PageType == type
                     && x.Status == StatusPosted
-                    && x.DueAmount > 0m
+                    && (x.DueAmount > 0m || x.ReceiptVoucherId != null)
                     && x.PaymentTerm != TermEmi
                     && customerIds.Contains(x.CustomerId))
                 .OrderByDescending(x => x.InvoiceDate)
                 .ThenByDescending(x => x.SalesInvoiceId)
-                .Select(x => new { x.SalesInvoiceId, x.CustomerId, x.DueAmount })
+                .Select(x => new { x.SalesInvoiceId, x.CustomerId, x.DueAmount, x.ReceiptVoucherId })
                 .ToListAsync();
+
+        // the dishonoured checks of the invoices' own receipts
+        Dictionary<long, decimal> bounced =
+            await BouncedOfReceiptsAsync(
+                posted
+                    .Where(x => x.ReceiptVoucherId != null)
+                    .Select(x => x.ReceiptVoucherId!.Value)
+                    .Distinct()
+                    .ToList());
+
+        // (DueAmount here : the due saved on the invoice + its
+        // dishonoured checks)
+        var open =
+            posted
+                .Select(x => new
+                {
+                    x.SalesInvoiceId,
+                    x.CustomerId,
+                    DueAmount =
+                        x.DueAmount
+                        + (x.ReceiptVoucherId != null ? bounced.GetValueOrDefault(x.ReceiptVoucherId.Value) : 0m)
+                })
+                .Where(x => x.DueAmount > 0m)
+                .ToList();
+
+        // The recovery charges of dishonoured checks debited to these
+        // customers : the customer's lines of the vouchers that credit
+        // the Dishonour Recovery ledger (Posting Setup, by code)
+        string recoveryLedger =
+            PostingLedgerCodes.TryGet(_context, AppCore.Application.Platform.Accounting.PostingPurposes.DishonourRecovery);
+
+        var charges =
+            recoveryLedger.Length == 0
+                ? null
+                : await _context
+                    .Set<VoucherEntries>()
+                    .AsNoTracking()
+                    .Where(x =>
+                        ledgers.Contains(x.LedgerCode)
+                        && _context.Set<VoucherEntries>().Any(r =>
+                            r.VoucherType == x.VoucherType
+                            && r.VoucherId == x.VoucherId
+                            && r.LedgerCode == recoveryLedger))
+                    .GroupBy(x => x.LedgerCode)
+                    .Select(g => new { Code = g.Key, Charge = g.Sum(x => x.Debit - x.Credit) })
+                    .ToListAsync();
 
         foreach (var customer in customers)
         {
@@ -6077,16 +6234,40 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 continue;
             }
 
-            decimal left =
+            decimal balance =
                 Math.Max(0m, balances.FirstOrDefault(x => x.Code == code)?.Balance ?? 0m);
 
-            foreach (var invoice in open.Where(x => x.CustomerId == customer.CustomerId))
+            decimal left =
+                balance;
+
+            var mine =
+                open.Where(x => x.CustomerId == customer.CustomerId).ToList();
+
+            foreach (var invoice in mine)
             {
                 decimal due = Math.Min(left, invoice.DueAmount);
 
                 left -= due;
 
                 result[invoice.SalesInvoiceId] = due;
+            }
+
+            // what is still owed is the charge first (it is paid
+            // last); the part of it that no invoice took is not shown
+            decimal charge =
+                Math.Min(balance, Math.Max(0m, charges?.FirstOrDefault(x => x.Code == code)?.Charge ?? 0m));
+
+            decimal inDues =
+                Math.Max(0m, charge - left);
+
+            foreach (var invoice in mine)
+            {
+                decimal part =
+                    Math.Min(result[invoice.SalesInvoiceId], inDues);
+
+                inDues -= part;
+
+                _checkCharges[invoice.SalesInvoiceId] = part;
             }
         }
 
@@ -6111,6 +6292,10 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             {
                 item.PaidAmount += item.DueAmount - due;
                 item.DueAmount = due;
+
+                // the charge of a dishonoured check is not the price
+                item.CheckCharge = _checkCharges.GetValueOrDefault(item.SalesInvoiceId);
+                item.PaidAmount += item.CheckCharge;
             }
         }
     }
@@ -6240,6 +6425,75 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 names.Count == 0 ? string.Empty
                 : names.Count == 1 ? names[0]
                 : $"{names[0]} +{names.Count - 1} more";
+        }
+    }
+
+    // Checks received on the invoices that are not cleared yet
+    // (owner 2026-12-02) : shown under Paid
+    private async Task FillChecksAsync(List<SalesInvoiceListItemDto> items)
+    {
+        List<long> ids =
+            items
+                .Where(x => x.Status == StatusPosted)
+                .Select(x => x.SalesInvoiceId)
+                .ToList();
+
+        if (ids.Count == 0)
+        {
+            return;
+        }
+
+        var receipts =
+            await _context
+                .Set<THeader>()
+                .AsNoTracking()
+                .Where(h => ids.Contains(h.SalesInvoiceId) && h.ReceiptVoucherId != null)
+                .Select(h => new { h.SalesInvoiceId, ReceiptVoucherId = h.ReceiptVoucherId!.Value })
+                .ToListAsync();
+
+        var checks =
+            await AppCore.Infrastructure.Platform.Sales.RegistrationHold.ChecksOfReceiptsAsync(
+                _context,
+                receipts.Select(x => x.ReceiptVoucherId).Distinct().ToList());
+
+        // A dishonoured check whose money came another way since
+        // (the due is nil again) is no longer shown (owner 2026-12-03)
+        List<long> bouncedIds =
+            receipts
+                .Where(x => checks.TryGetValue(x.ReceiptVoucherId, out var c) && c.AllDishonoured)
+                .Select(x => x.SalesInvoiceId)
+                .ToList();
+
+        Dictionary<long, decimal> bouncedDues = new();
+
+        if (bouncedIds.Count > 0)
+        {
+            List<THeader> bouncedRows =
+                await _context
+                    .Set<THeader>()
+                    .AsNoTracking()
+                    .Where(h => bouncedIds.Contains(h.SalesInvoiceId))
+                    .ToListAsync();
+
+            bouncedDues =
+                await CreditDueAsync(bouncedRows);
+        }
+
+        foreach (SalesInvoiceListItemDto item in items)
+        {
+            var receipt =
+                receipts.FirstOrDefault(x => x.SalesInvoiceId == item.SalesInvoiceId);
+
+            if (receipt != null && checks.TryGetValue(receipt.ReceiptVoucherId, out var found))
+            {
+                if (found.AllDishonoured && bouncedDues.GetValueOrDefault(item.SalesInvoiceId) <= 0m)
+                {
+                    continue;
+                }
+
+                item.CheckInHand = found.Amount;
+                item.CheckNote = found.Text;
+            }
         }
     }
 
@@ -6471,6 +6725,31 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
         dto.QuotationId = x.QuotationId;
         dto.QuotationNo = x.QuotationNo ?? string.Empty;
 
+        // Checks received on the invoice that are not cleared yet
+        if (x.Status == StatusPosted && x.ReceiptVoucherId.HasValue)
+        {
+            var checksInHand =
+                await AppCore.Infrastructure.Platform.Sales.RegistrationHold.ChecksOfReceiptsAsync(
+                    _context,
+                    new List<long> { x.ReceiptVoucherId.Value });
+
+            if
+            (
+                checksInHand.TryGetValue(x.ReceiptVoucherId.Value, out var checkHeld)
+                &&
+                // (a dishonoured check paid another way since : not shown)
+                (
+                    !checkHeld.AllDishonoured
+                    ||
+                    (await CreditDueAsync(new[] { x })).GetValueOrDefault(x.SalesInvoiceId) > 0m
+                )
+            )
+            {
+                dto.CheckInHand = checkHeld.Amount;
+                dto.CheckNote = checkHeld.Text;
+            }
+        }
+
         // MB : registration fees still to collect, not on the invoice
         if (x is IMotorBikeSaleHeader && x.Status == StatusPosted)
         {
@@ -6502,6 +6781,10 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
         {
             dto.PaidAmount = x.PaidAmount + (x.DueAmount - creditDue);
             dto.DueAmount = creditDue;
+
+            // the charge of a dishonoured check is not the price
+            dto.CheckCharge = _checkCharges.GetValueOrDefault(x.SalesInvoiceId);
+            dto.PaidAmount += dto.CheckCharge;
         }
 
         return dto;
@@ -10748,6 +11031,8 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
 
         await FillRegistrationAsync(pageItems);
 
+        await FillChecksAsync(pageItems);
+
         await FillProductsAsync(pageItems);
 
         await FillEmiSettleAsync(pageItems, rows);
@@ -10782,7 +11067,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
         List<THeader> creditRows =
             await query
                 .AsNoTracking()
-                .Where(x => x.Status == StatusPosted && x.DueAmount > 0m && x.PaymentTerm != TermEmi)
+                .Where(x => x.Status == StatusPosted && (x.DueAmount > 0m || x.ReceiptVoucherId != null) && x.PaymentTerm != TermEmi)
                 .ToListAsync();
 
         if (creditRows.Count > 0)

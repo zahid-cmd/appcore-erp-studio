@@ -47,6 +47,7 @@ from '../../../../shared/components/accounting/accounting.models';
 import
 {
     SalesInvoice,
+    SalesInvoiceBikeModel,
     SalesInvoiceBikeUnit,
     SalesInvoiceBikeGift,
     SalesInvoiceWarranty,
@@ -510,6 +511,9 @@ export abstract class SalesInvoiceService
             ReturnAdjusted:this.num(item, 'ReturnAdjusted'),
             ReturnNos:this.text(item, 'ReturnNos'),
             RegistrationDue:this.num(item, 'RegistrationDue'),
+            CheckInHand:this.num(item, 'CheckInHand'),
+            CheckNote:this.text(item, 'CheckNote'),
+            CheckCharge:this.num(item, 'CheckCharge'),
 
             ReturnState:this.text(item, 'ReturnState'),
             Narration:this.text(item, 'Narration'),
@@ -595,6 +599,9 @@ export abstract class SalesInvoiceService
             Status:this.text(item, 'Status') || 'Draft',
             RegistrationCollection:this.text(item, 'RegistrationCollection'),
             RegistrationDue:this.num(item, 'RegistrationDue'),
+            CheckInHand:this.num(item, 'CheckInHand'),
+            CheckNote:this.text(item, 'CheckNote'),
+            CheckCharge:this.num(item, 'CheckCharge'),
             RegistrationNote:this.text(item, 'RegistrationNote'),
             ProductText:this.text(item, 'ProductText'),
             CreatedDate:this.text(item, 'CreatedDate')
@@ -1164,6 +1171,36 @@ export abstract class SalesInvoiceService
                 )
             );
     }
+
+    // MB : every active bike (model and colour) : the Motor Bike
+    // Shelf shows the ones out of stock too
+    getBikeModels():
+        Observable<SalesInvoiceBikeModel[]>
+    {
+        return this.http
+            .get<any[]>(`${this.apiUrl}/bike-models`)
+            .pipe(
+                map
+                (
+                    response =>
+                        (Array.isArray(response) ? response : []).map
+                        (
+                            x =>
+                            ({
+                                ProductId:this.num(x, 'ProductId'),
+                                ProductCode:this.text(x, 'ProductCode'),
+                                ProductName:this.text(x, 'ProductName'),
+                                ProductSubCategoryId:this.num(x, 'ProductSubCategoryId'),
+                                ModelName:this.text(x, 'ModelName'),
+                                ColorName:this.text(x, 'ColorName'),
+                                Mrp:this.num(x, 'Mrp'),
+                                ImageUrl:this.imageUrl(this.text(x, 'ImagePath'))
+                            })
+                        )
+                )
+            );
+    }
+
 
     getBikeUnits
     (

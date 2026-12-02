@@ -40,4 +40,13 @@ public class ReceiptVoucherLines
     public decimal Amount { get; set; }
 
     public string ShortNotes { get; set; } = string.Empty;
+
+    // Central collection (owner 2026-12-02) : a Receipt Voucher of
+    // a Corporate Office branch receives a customer's due of
+    // another branch. The credit is posted in that branch's books
+    // (the Inter-Branch Current Account lines come by themselves).
+    // Null = the voucher's own branch.
+    public long? ForBranchId { get; set; }
+
+    public string ForBranchName { get; set; } = string.Empty;
 }

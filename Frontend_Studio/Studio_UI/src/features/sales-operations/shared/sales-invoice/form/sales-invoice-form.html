@@ -1471,7 +1471,7 @@
 
                                     title="Motor Bike Shelf : pick several chassis at once"
 
-                                    [disabled]="!hasCustomer || bikeUnitsLoading || bikeFreeCount === 0"
+                                    [disabled]="!hasCustomer || bikeUnitsLoading"
 
                                     (click)="openBikeShelf()">
 
@@ -3343,6 +3343,33 @@
 
                                 </div>
 
+                                <!-- a check inside Paid that is not cleared yet :
+                                     nothing is in the books until it clears
+                                     (owner 2026-12-02) -->
+                                @if (checkInHand > 0)
+                                {
+                                    <div class="si-sum-row si-sum-check" [title]="checkNote">
+                                        <span>
+                                            {{ checkTitle }}
+                                            <small>{{ checkNote }} : customer file and registration are held</small>
+                                        </span>
+                                        <b>{{ money(checkInHand) }}</b>
+                                    </div>
+                                }
+
+                                <!-- the recovery charge of a dishonoured check that
+                                     is still due : not the price (owner 2026-12-03) -->
+                                @if (checkCharge > 0)
+                                {
+                                    <div class="si-sum-row si-sum-check">
+                                        <span>
+                                            Check charge due
+                                            <small>The charge of a dishonoured check, not the price : customer file and registration are held until it is received</small>
+                                        </span>
+                                        <b>{{ money(checkCharge) }}</b>
+                                    </div>
+                                }
+
                                 <!-- The charges of the MFS / POS / EMI rows : one
                                      row, a drop-down with a View per payment
                                      (2026-11-29) -->
@@ -5101,6 +5128,8 @@
         [subtitle]="bikeShelfSubtitle"
 
         [units]="bikeUnits"
+
+        [models]="bikeModels"
 
         [takenIds]="takenBikeIds"
 

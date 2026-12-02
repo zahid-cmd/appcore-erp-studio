@@ -177,6 +177,10 @@ public class ReceiptVoucherConfiguration
                .IsRequired()
                .HasMaxLength(250);
 
+        builder.Property(x => x.ForBranchName)
+               .IsRequired()
+               .HasMaxLength(200);
+
         builder.HasIndex(x => x.ReceiptVoucherId)
                .HasDatabaseName("IX_ReceiptVoucherLines_Voucher");
     }

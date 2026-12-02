@@ -193,6 +193,8 @@ implements OnInit
                     {
                         this.ledgers = ledgers ?? [];
                         this.ledgersLoading = false;
+
+                        this.pickCash();
                         this.cdr.detectChanges();
                     },
                 error:
@@ -229,6 +231,20 @@ implements OnInit
         return ledger.LedgerType === 'Cash'
             ? its === mine
             : !ledger.BranchExclusive || its === mine;
+    }
+
+    // Cash : the branch's cash account is selected by itself (the
+    // first one when the branch has more), owner 2026-12-02
+    private pickCash():
+        void
+    {
+        if (this.mode !== 'Cash' || this.ledgerCode)
+        {
+            return;
+        }
+
+        this.ledgerCode =
+            this.ledgerItems[0]?.value ?? '';
     }
 
     get ledgerItems():
@@ -326,6 +342,8 @@ implements OnInit
     {
         this.mode = (String(value ?? 'Cash') as PaymentMode);
         this.ledgerCode = '';
+
+        this.pickCash();
         this.cdr.detectChanges();
     }
 
@@ -409,6 +427,9 @@ implements OnInit
         this.rows = [...this.rows, row];
         this.deskInput = this.rows.map(x => ({ ...x }));
         this.ledgerCode = '';
+
+        this.pickCash();
+
         this.amountText = this.remaining > 0 ? String(this.remaining) : '';
 
         // a Check / MFS / POS row : its details, at once

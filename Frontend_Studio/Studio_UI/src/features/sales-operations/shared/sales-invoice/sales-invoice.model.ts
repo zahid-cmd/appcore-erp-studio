@@ -832,6 +832,15 @@ export interface SalesInvoiceListItem
         string;
     RegistrationDue:
         number;
+    // checks received on the invoice, not cleared yet (inside Paid)
+    CheckInHand?:
+        number;
+    CheckNote?:
+        string;
+    // the part of the Due that is the recovery charge of a
+    // dishonoured check, not the price
+    CheckCharge?:
+        number;
     // several chassis that differ : "2 collected, 1 partial"
     RegistrationNote:
         string;
@@ -975,6 +984,15 @@ export interface SalesInvoice
         string;
     // MB : registration fees still to collect, not on the invoice
     RegistrationDue:
+        number;
+    // checks received on the invoice, not cleared yet (inside Paid)
+    CheckInHand?:
+        number;
+    CheckNote?:
+        string;
+    // the part of the Due that is the recovery charge of a
+    // dishonoured check, not the price
+    CheckCharge?:
         number;
     Narration:
 
@@ -1402,6 +1420,33 @@ export interface SalesInvoiceBikeGift
 
 
 //===============================================================
+// MB : an active bike (model and colour), with or without stock :
+// the Motor Bike Shelf shows the ones out of stock too
+//===============================================================
+
+export interface SalesInvoiceBikeModel
+{
+    ProductId:
+        number;
+    ProductCode:
+        string;
+    ProductName:
+        string;
+    ProductSubCategoryId:
+        number;
+    ModelName:
+        string;
+    ColorName:
+        string;
+    // 0 = not priced
+    Mrp:
+        number;
+    ImageUrl:
+        string;
+}
+
+
+//===============================================================
 // MB : a bike in stock (model -> colour -> chassis picker)
 //===============================================================
 
@@ -1712,4 +1757,44 @@ export interface SalesQuotationSaved
         string;
     QuotationNo:
         string;
+}
+
+
+//===============================================================
+// The stage of the checks of a sale that are not cleared yet, read
+// from the check note "check 123 (Tk 5,000, deposited), ..." (owner
+// 2026-12-03) :
+//   Dishonoured : one of them was dishonoured
+//   Pending     : one of them is still in hand (not deposited)
+//   Deposited   : every one is deposited, waiting in clearing
+//   ''          : no check is held
+//===============================================================
+
+export function checkStageOf
+(
+    note:
+        string | null | undefined
+):
+    '' | 'Dishonoured' | 'Pending' | 'Deposited'
+{
+    const text =
+        (note ?? '').toLowerCase();
+
+    if (!text.includes('check '))
+    {
+        return '';
+    }
+
+    if (text.includes('dishonoured'))
+    {
+        return 'Dishonoured';
+    }
+
+    const checks =
+        text.split('check ').length - 1;
+
+    const deposited =
+        text.split('deposited').length - 1;
+
+    return deposited >= checks ? 'Deposited' : 'Pending';
 }

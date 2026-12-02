@@ -9,7 +9,7 @@
 .hp-modal.dcl-modal
 {
     width: min(920px, 100%);
-    height: min(560px, calc(100vh - 48px));
+    height: min(540px, 100%);
 }
 
 .dcl-body
@@ -28,35 +28,110 @@
     gap: 10px;
 }
 
+/* one tile : a round icon on the left, the title over the figure.
+   Each tile has its own soft colour (owner 2026-12-02) */
 .dcl-fact
 {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    padding: 9px 12px;
-    border: 1px solid #e3e9f3;
+    --tone: #1e3a8a;
+    --soft: #eef4ff;
+    --line: #d6e4fb;
+
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr);
+    column-gap: 10px;
+    row-gap: 1px;
+    align-items: center;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: linear-gradient(180deg, #ffffff 0%, var(--soft) 100%);
+}
+
+.dcl-fact > i
+{
+    grid-row: 1 / span 2;
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
     border-radius: 10px;
-    background: #f8fbff;
+    background: var(--soft);
+    border: 1px solid var(--line);
+    color: var(--tone);
+    font-size: 15px;
 }
 
 .dcl-fact span
 {
     color: #64748b;
-    font-size: 11.5px;
+    font-size: 11px;
     font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: .03em;
+    letter-spacing: .04em;
 }
 
 .dcl-fact b
 {
-    color: #0f172a;
-    font-size: 14px;
+    overflow: hidden;
+    color: var(--tone);
+    font-size: 15.5px;
+    font-variant-numeric: tabular-nums;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
-.dcl-fact .dcl-due
+.dcl-fact-branch b
 {
-    color: #b4232c;
+    color: #0f172a;
+}
+
+.dcl-fact-due
+{
+    --tone: #b4232c;
+    --soft: #fef2f2;
+    --line: #f6d3d6;
+}
+
+.dcl-fact-now
+{
+    --tone: #1d4ed8;
+    --soft: #eff6ff;
+    --line: #cfe0fb;
+}
+
+.dcl-fact-left
+{
+    --tone: #b45309;
+    --soft: #fffbeb;
+    --line: #fde9b0;
+}
+
+.dcl-fact-left.dcl-fact-clear
+{
+    --tone: #047857;
+    --soft: #ecfdf5;
+    --line: #bfe9d6;
+}
+
+/* how the money came : one soft panel */
+.hp-mode.dcl-entry
+{
+    padding: 12px;
+    border: 1px solid #e3e9f3;
+    border-radius: 12px;
+    background: #f8fbff;
+}
+
+.dcl-entry .hp-add
+{
+    height: 40px;
+    border-radius: 10px;
+    box-shadow: 0 6px 14px -8px rgba(30, 58, 138, .7);
+}
+
+.dcl-entry .hp-add:disabled
+{
+    box-shadow: none;
 }
 
 .dcl-error
@@ -75,6 +150,76 @@
     flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto;
+    border: 1px solid #e3e9f3;
+    border-radius: 12px;
+    background: #ffffff;
+}
+
+.dcl-rows .pfx-table th
+{
+    padding: 10px 12px;
+    background: #f3f7ff;
+    color: #334155;
+    font-size: 11.5px;
+    text-transform: uppercase;
+}
+
+.dcl-rows .pfx-table td
+{
+    padding: 10px 12px;
+}
+
+.dcl-rows .pfx-table tbody tr:hover td
+{
+    background: #f8fbff;
+}
+
+.dcl-rows .pfx-table tbody td.pfx-num
+{
+    font-weight: 700;
+}
+
+.dcl-rows .pfx-table tfoot td
+{
+    padding: 11px 12px;
+    font-size: 14.5px;
+}
+
+.dcl-rows .pfx-empty
+{
+    display: grid;
+    place-items: center;
+    height: 100%;
+    padding: 18px 28px;
+    color: #64748b;
+    font-size: 13px;
+    line-height: 1.6;
+    text-align: center;
+}
+
+.dcl-foot-note
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: #475569;
+}
+
+.dcl-foot-note i
+{
+    color: #1d4ed8;
+}
+
+.dcl-modal .hp-modal-foot .hp-add
+{
+    height: 40px;
+    padding: 0 20px;
+    box-shadow: 0 8px 18px -10px rgba(30, 58, 138, .8);
+}
+
+.dcl-modal .hp-modal-foot .hp-add:disabled
+{
+    box-shadow: none;
 }
 
 /* the Payment Desk opens over the collection pop-up */
@@ -82,4 +227,22 @@
 .hp-modal-backdrop.dcl-desk
 {
     z-index: 1210;
+}
+
+
+/* The pop-up opens at the centre of the page canvas (right of the
+   sidebar, under the top bar, above the footer), not of the window
+   (owner 2026-12-02). The dim still covers the window. */
+.hp-modal-backdrop
+{
+    padding-top: calc(var(--topbar-height, 64px) + 24px);
+    padding-bottom: calc(var(--footer-height, 44px) + 24px);
+    padding-left: calc(var(--sidebar-current-width, 0px) + 24px);
+}
+
+/* Top layout : no sidebar, a modules bar under the top bar */
+:host-context(.layout.layout-top) .hp-modal-backdrop
+{
+    padding-top: calc(var(--topbar-height, 64px) + var(--topnav-height, 48px) + 24px);
+    padding-left: 24px;
 }

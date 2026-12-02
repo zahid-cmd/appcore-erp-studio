@@ -247,6 +247,7 @@ import
 {
     SalesInvoice,
     SalesInvoiceLine,
+    SalesInvoiceBikeModel,
     SalesInvoiceBikeUnit,
     SalesInvoiceBikeGift,
     SalesInvoiceWarranty,
@@ -269,6 +270,7 @@ import
     SaveSalesQuotation,
     SalesInvoiceListNotice,
     SalesInvoiceNoticeTone,
+    checkStageOf,
     isCustomerPhone,
     toAsciiText
 }
@@ -4966,6 +4968,51 @@ implements OnInit, OnDestroy
         SalesInvoiceBikeUnit[] =
         [];
 
+    // Every active bike (model and colour) : the shelf shows the
+    // ones with no stock as "Out of stock" (owner 2026-12-02).
+    // Loaded once, when the shelf first opens.
+    bikeModels:
+        SalesInvoiceBikeModel[] =
+        [];
+
+    private bikeModelsAsked =
+        false;
+
+    private loadBikeModels():
+        void
+    {
+        if (this.bikeModelsAsked)
+        {
+            return;
+        }
+
+        this.bikeModelsAsked =
+            true;
+
+        this.salesInvoiceService
+            .getBikeModels()
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe
+            ({
+                next:
+                    models =>
+                    {
+                        this.bikeModels =
+                            models;
+
+                        this.refresh();
+                    },
+                error:
+                    () =>
+                    {
+                        // the shelf still works with the bikes in
+                        // stock; asked again on the next opening
+                        this.bikeModelsAsked =
+                            false;
+                    }
+            });
+    }
+
     bikeUnitsLoading:
         boolean =
         false;
@@ -7634,6 +7681,8 @@ implements OnInit, OnDestroy
 
         this.bikeShelfOpen =
             true;
+
+        this.loadBikeModels();
 
         this.refresh();
     }
@@ -10994,6 +11043,51 @@ implements OnInit, OnDestroy
         number
     {
         return roundMoney(Math.max(0, this.figures.Due - this.returnAdjusted));
+    }
+
+    // Checks received on the invoice that are not cleared yet
+    // (owner 2026-12-02) : inside Paid, shown under it on a saved
+    // invoice. The customer file and registration are held.
+    get checkInHand():
+        number
+    {
+        return !this.isEditable && this.invoice
+            ? roundMoney(Math.max(0, this.invoice.CheckInHand || 0))
+            : 0;
+    }
+
+    // The recovery charge of a dishonoured check that is still due
+    // (owner 2026-12-03) : not the price, shown on its own row
+    get checkCharge():
+        number
+    {
+        return !this.isEditable && this.invoice
+            ? roundMoney(Math.max(0, this.invoice.CheckCharge || 0))
+            : 0;
+    }
+
+    // Dishonoured / Pending / Deposited : the title of the yellow
+    // row under Paid
+    get checkTitle():
+        string
+    {
+        const stage =
+            checkStageOf(this.invoice?.CheckNote);
+
+        return stage === 'Dishonoured' ? 'Check dishonoured'
+            : stage === 'Deposited' ? 'Check deposited, waiting in clearing'
+            : 'Check in hand, not deposited yet';
+    }
+
+    get checkNote():
+        string
+    {
+        const text =
+            this.invoice?.CheckNote ?? '';
+
+        return text
+            ? text.charAt(0).toUpperCase() + text.slice(1)
+            : '';
     }
 
     // Registration fees still to collect that are NOT on the

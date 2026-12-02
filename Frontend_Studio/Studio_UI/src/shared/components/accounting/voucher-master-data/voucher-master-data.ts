@@ -731,6 +731,13 @@ implements OnInit
     get dueSelectedBranch():
         number
     {
+        // central collection : the chosen branch, else the
+        // Corporate Office itself
+        if (this.receiptCentral)
+        {
+            return Number(this.creditForBranch) || Number(this.receiptBranchId);
+        }
+
         return this.showReceiptDues
             ? Number(this.receiptBranchId)
             : Number(this.creditForBranch) || 0;
@@ -744,9 +751,31 @@ implements OnInit
         void
     {
         // a receipt stays in its own branch : the panel only shows
-        if (this.showReceiptDues)
+        if (this.showReceiptDues && !this.receiptCentral)
         {
             return;
+        }
+
+        // central collection : a click selects the branch whose due
+        // is received (its own row = the Corporate Office itself)
+        if (this.receiptCentral)
+        {
+            if (this.dueIdle)
+            {
+                return;
+            }
+
+            if (branchId === Number(this.receiptBranchId))
+            {
+                this.onCreditForBranchChange(null);
+
+                return;
+            }
+
+            if (!this.forBranchItems.some(x => Number(x.value) === branchId))
+            {
+                return;
+            }
         }
 
         this.onCreditForBranchChange(branchId);
@@ -757,7 +786,7 @@ implements OnInit
     private receiptWrongBranchText():
         string
     {
-        if (!this.showReceiptDues || this.branchDues.length === 0)
+        if (!this.showReceiptDues || this.receiptCentral || this.branchDues.length === 0)
         {
             return '';
         }
@@ -777,6 +806,62 @@ implements OnInit
         }
 
         return `This customer's due is in ${others.map(x => `${x.BranchName} (Tk ${Math.round(x.Owed).toLocaleString('en-US')})`).join(', ')}. Receive it there.`;
+    }
+
+    //-----------------------------------------------------------
+    // Central collection (owner 2026-12-02) : a Receipt Voucher of
+    // a Corporate Office branch receives a customer's due of the
+    // other branches. The Associate Branch box shows with a
+    // Customer; the Due By Branch panel selects it by a click.
+    // Only a branch that is really owed can be chosen.
+    //-----------------------------------------------------------
+
+    get receiptCentral():
+        boolean
+    {
+        return this._mode === 'receipt'
+            &&
+            this.forBranchItems.length > 0
+            &&
+            Number(this.receiptBranchId) > 0
+            &&
+            this.data.LedgerType === 'Customer';
+    }
+
+    // the text of the refusal, else ''
+    private receiptCentralText():
+        string
+    {
+        if (!this.receiptCentral || this.branchDues.length === 0)
+        {
+            return '';
+        }
+
+        const own =
+            Number(this.receiptBranchId);
+
+        if (this.creditForBranch)
+        {
+            const target =
+                this.branchDues.find(x => x.BranchId === Number(this.creditForBranch));
+
+            return Math.round(target?.Owed ?? 0) > 0
+                ? ''
+                : `This customer has no due in ${target?.BranchName || this.creditForBranchName || 'that branch'}. Choose the branch that holds the due.`;
+        }
+
+        const here =
+            Math.round(this.branchDues.find(x => x.BranchId === own)?.Owed ?? 0);
+
+        const others =
+            this.branchDues.filter(x => x.BranchId !== own && Math.round(x.Owed) > 0);
+
+        if (here > 0 || others.length === 0)
+        {
+            return '';
+        }
+
+        return `This customer's due is in ${others.map(x => `${x.BranchName} (Tk ${Math.round(x.Owed).toLocaleString('en-US')})`).join(', ')}. Choose it as the Associate Branch.`;
     }
 
     // Account Details keeps the height it has with the Due By
@@ -915,6 +1000,42 @@ implements OnInit
                                     })
                                 );
 
+                            this.branchInHand =
+                                {};
+
+                            for (const d of ((rows ?? []) as any[]))
+                            {
+                                this.branchInHand[Number(d.branchId ?? d.BranchId) || 0] =
+                                    Number(d.checkInHand ?? d.CheckInHand) || 0;
+                            }
+
+                            // central collection : the only branch
+                            // that is owed is selected by itself
+                            if (this.receiptCentral && !this.creditForBranch)
+                            {
+                                const own =
+                                    Number(this.receiptBranchId);
+
+                                const here =
+                                    Math.round(this.branchDues.find(x => x.BranchId === own)?.Owed ?? 0);
+
+                                const owing =
+                                    this.branchDues.filter
+                                    (
+                                        x =>
+                                            x.BranchId !== own
+                                            &&
+                                            Math.round(x.Owed) > 0
+                                            &&
+                                            this.forBranchItems.some(i => Number(i.value) === x.BranchId)
+                                    );
+
+                                if (here <= 0 && owing.length === 1)
+                                {
+                                    this.onCreditForBranchChange(owing[0].BranchId);
+                                }
+                            }
+
                             // told at once, not only on Add
                             const wrong =
                                 this.receiptWrongBranchText();
@@ -950,9 +1071,24 @@ implements OnInit
     get showForBranch():
         boolean
     {
-        return this.isPayment
+        return (
+                this.isPayment
+                &&
+                this.forBranchItems.length > 0
+            )
+            ||
+            this.receiptCentral;
+    }
+
+    // the box must be filled : a payment's Supplier / Customer row.
+    // A receipt may stay with the Corporate Office itself (advance,
+    // a due of its own).
+    get forBranchMust():
+        boolean
+    {
+        return this.forBranchRequired
             &&
-            this.forBranchItems.length > 0;
+            !this.receiptCentral;
     }
 
     // Supplier / Customer rows must say the branch; a General
@@ -978,6 +1114,38 @@ implements OnInit
 
     branchDuesLoading =
         false;
+
+    // Receipt Voucher : the customer's checks received and not
+    // cleared yet, per branch (owner 2026-12-02). They post nothing
+    // until they clear, so the due still holds them.
+    private branchInHand:
+        Record<number, number> =
+        {};
+
+    inHand
+    (
+        branchId:
+            number
+    ):
+        number
+    {
+        return Math.round(this.branchInHand[Number(branchId)] || 0);
+    }
+
+    // the line under the Due By Branch panel, '' = none
+    get inHandText():
+        string
+    {
+        if (this.dueIdle)
+        {
+            return '';
+        }
+
+        return this.branchDues
+            .filter(x => this.inHand(x.BranchId) > 0)
+            .map(x => `${x.BranchName} Tk ${this.inHand(x.BranchId).toLocaleString('en-US')}`)
+            .join(', ');
+    }
 
     private branchHintFor =
         '';
@@ -1043,7 +1211,7 @@ implements OnInit
             return this.branchDues;
         }
 
-        return this.showForBranch
+        return this.showForBranch && !this.receiptCentral
             ? this.forBranchItems.map
             (
                 x =>
@@ -1176,6 +1344,16 @@ implements OnInit
 
         this.branchDues =
             [];
+
+        this.branchInHand =
+            {};
+
+        // Receipt Voucher : a new customer, the branch is found again
+        if (this._mode === 'receipt')
+        {
+            this.creditForBranch =
+                null;
+        }
 
         // Receipt Voucher : what the customer owes in each branch
         if (code && this.showReceiptDues)
@@ -3082,7 +3260,7 @@ implements OnInit
         this.creditError =
             '';
 
-        if (this.showForBranch)
+        if (this.showForBranch || this._mode === 'receipt')
         {
             this.creditForBranch =
                 null;
@@ -3168,7 +3346,7 @@ implements OnInit
         (
             this.showForBranch
             &&
-            this.forBranchRequired
+            this.forBranchMust
             &&
             !this.creditForBranch
         )
@@ -3185,7 +3363,9 @@ implements OnInit
         if (this.showReceiptDues && this.branchDues.length > 0)
         {
             const wrong =
-                this.receiptWrongBranchText();
+                this.receiptCentral
+                    ? this.receiptCentralText()
+                    : this.receiptWrongBranchText();
 
             if (wrong)
             {
@@ -3195,15 +3375,67 @@ implements OnInit
                 return;
             }
 
+            // central collection : the due of the Associate Branch
+            const central =
+                this.receiptCentral && !!this.creditForBranch;
+
+            const target =
+                this.branchDues.find
+                (
+                    x =>
+                        x.BranchId === Number(central ? this.creditForBranch : this.receiptBranchId)
+                );
+
             const here =
-                Math.round(
-                    this.branchDues.find(x => x.BranchId === Number(this.receiptBranchId))?.Owed ?? 0);
+                Math.round(target?.Owed ?? 0);
+
+            const where =
+                central
+                    ? (target?.BranchName || 'that branch')
+                    : 'this branch';
+
+            // a check of this customer is in hand for that branch :
+            // the due still holds it, so the same due is not
+            // received twice without a question
+            const hand =
+                this.inHand(Number(central ? this.creditForBranch : this.receiptBranchId));
+
+            if (hand > 0 && Math.round(amount) > Math.max(here - hand, 0) && !this.excessConfirmed)
+            {
+                this.confirmDialog.open(
+                    'Check In Hand',
+                    `Due at ${where} : Tk ${Math.max(here, 0).toLocaleString('en-US')}
+Check in hand, not cleared : Tk ${hand.toLocaleString('en-US')}
+
+Receive Tk ${Math.round(amount).toLocaleString('en-US')} anyway?`,
+                    () =>
+                        setTimeout(
+                            () =>
+                            {
+                                this.excessConfirmed = true;
+
+                                this.addCredit();
+
+                                this.excessConfirmed = false;
+
+                                this.cdr.detectChanges();
+                            }),
+                    'Yes, Add',
+                    'Cancel',
+                    'primary');
+
+                return;
+            }
 
             if (here > 0 && Math.round(amount) > here && !this.excessConfirmed)
             {
                 this.confirmDialog.open(
                     'Receive More Than The Due',
-                    `This branch is owed Tk ${here.toLocaleString('en-US')} by this customer. Receive Tk ${Math.round(amount).toLocaleString('en-US')} (Tk ${Math.round(amount - here).toLocaleString('en-US')} as advance)?`,
+                    `Due at ${where} : Tk ${here.toLocaleString('en-US')}
+Receiving : Tk ${Math.round(amount).toLocaleString('en-US')}
+Advance : Tk ${Math.round(amount - here).toLocaleString('en-US')}
+
+Receive it?`,
                     () =>
                         setTimeout(
                             () =>
@@ -3227,7 +3459,7 @@ implements OnInit
         // Above what that branch owes : ask once (advances are
         // allowed, a wrong branch is the risk)
         const due =
-            this.showForBranch && this.forBranchRequired
+            this.showForBranch && this.forBranchMust
                 ? this.branchDues.find(x => x.BranchId === Number(this.creditForBranch))
                 : undefined;
 
@@ -3332,6 +3564,12 @@ implements OnInit
         this.creditLedger =
             '';
 
+        if (this._mode === 'receipt')
+        {
+            this.creditForBranch =
+                null;
+        }
+
         // the amount of the row just added does not stay in the box
         this.creditAmountText =
             '';
@@ -3398,6 +3636,12 @@ implements OnInit
     {
         this.creditLedger =
             '';
+
+        if (this._mode === 'receipt')
+        {
+            this.creditForBranch =
+                null;
+        }
 
         // the amount of the row just added does not stay in the box
         this.creditAmountText =

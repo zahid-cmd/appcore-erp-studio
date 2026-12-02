@@ -375,6 +375,21 @@ public abstract class SalesInvoiceControllerBase : ControllerBase
 
 
     //===========================================================
+    // Sales Invoices - MB : every active bike (model and colour) :
+    // the Motor Bike Shelf shows the ones out of stock too
+    //   GET bike-models
+    //===========================================================
+
+    [HttpGet("bike-models")]
+    public Task<IActionResult> GetBikeModels()
+    {
+        return Run(
+            async () => Ok(await _repository.GetBikeModelsAsync()),
+            "Failed to load the bike models.");
+    }
+
+
+    //===========================================================
     // Sales Invoices - MB : the free accessories that go with the
     // bikes on the invoice (and the stock of the branch)
     //   GET bike-gifts?warehouseId=3&productIds=5,8&date=2026-11-30&invoiceId=12

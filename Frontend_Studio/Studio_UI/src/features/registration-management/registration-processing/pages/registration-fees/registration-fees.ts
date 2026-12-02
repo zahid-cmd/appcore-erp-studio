@@ -164,7 +164,7 @@ const RULES:
         'A reason is required (at least 5 characters).',
         'Registrations with money collected and not cancelled are listed : the same as Cancel on a Collection row.',
         'No voucher is written. Money already received stays held by the company until it is refunded or forfeited.',
-        'The Customer File goes back to Not Collected : a name transfer is possible again.',
+        'The Customer File goes back to Open (no registration fee) : a name transfer is possible again.',
         'A cancellation is not taken back. To register the bike again, take a new registration on Collection.'
     ],
     Refund:

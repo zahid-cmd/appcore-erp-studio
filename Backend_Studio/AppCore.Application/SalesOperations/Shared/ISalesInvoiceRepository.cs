@@ -50,6 +50,10 @@ public interface ISalesInvoiceRepository
         long warehouseId,
         long invoiceId);
 
+    // Sales Invoices - MB : every active bike (model and colour),
+    // so the Motor Bike Shelf can show the ones out of stock
+    Task<List<SalesInvoiceBikeModelDto>> GetBikeModelsAsync();
+
     // Sales Invoices - MB : the free accessories that go with the
     // bikes (schemes valid on the date) and the branch's stock; a
     // posted invoice : what was given / is pending

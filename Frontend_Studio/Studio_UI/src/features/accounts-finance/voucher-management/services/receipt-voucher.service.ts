@@ -196,7 +196,14 @@ export class ReceiptVoucherService
                 this.num(item, 'Amount'),
 
             ShortNotes:
-                this.text(item, 'ShortNotes')
+                this.text(item, 'ShortNotes'),
+
+            // central collection : the Associate Branch of the row
+            ForBranchId:
+                this.num(item, 'ForBranchId') || null,
+
+            ForBranchName:
+                this.text(item, 'ForBranchName')
         };
     }
 
@@ -575,7 +582,21 @@ export class ReceiptVoucherService
                             this.num(item, 'PeriodMonth'),
 
                         Message:
-                            this.text(item, 'Message')
+                            this.text(item, 'Message'),
+
+                        // Corporate Office branch : the Associate
+                        // Branch list (empty otherwise)
+                        ForBranches:
+                            ((item?.forBranches ?? item?.ForBranches ?? []) as any[]).map
+                            (
+                                x =>
+                                ({
+                                    BranchId:
+                                        Number(x?.branchId ?? x?.BranchId) || 0,
+                                    BranchName:
+                                        String(x?.branchName ?? x?.BranchName ?? '')
+                                })
+                            )
                     })
                 )
             );

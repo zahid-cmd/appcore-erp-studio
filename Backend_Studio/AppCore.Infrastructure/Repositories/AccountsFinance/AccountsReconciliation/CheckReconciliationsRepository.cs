@@ -1428,11 +1428,17 @@ public class CheckReconciliationsRepository : ICheckReconciliationsRepository
 
                 foreach (PartySlice party in source.Parties)
                 {
-                    lines.Add(
+                    CheckReconciliationVoucherLines receivedLine =
                         Line(group, source.CheckNo, party.LedgerCode, party.LedgerName, party.SubGroupName,
                             party.PartyCode, PartyTypeOf(party), 0, party.Amount,
                             LineText($"Check {source.CheckNo} cleared ({source.VoucherNo})"),
-                            false));
+                            false);
+
+                    // received for another branch (central collection) :
+                    // that branch's books
+                    receivedLine.BranchId = party.BranchId;
+
+                    lines.Add(receivedLine);
                 }
             }
             else
@@ -1884,10 +1890,16 @@ public class CheckReconciliationsRepository : ICheckReconciliationsRepository
                             VoucherLedgerDto income =
                                 Need(ledgers, DishonourRecoveryLedger, "Cheque Dishonour Charges Recovery ledger");
 
-                            lines.Add(
+                            CheckReconciliationVoucherLines recoveryLine =
                                 Line(group, state.CheckNo, customer.LedgerCode, customer.LedgerName, customer.SubGroupName,
                                     customer.PartyCode, PartyTypeOf(customer), recovery, 0,
-                                    notes.Length > 0 ? notes : $"Dishonour charge on check {state.CheckNo}", true));
+                                    notes.Length > 0 ? notes : $"Dishonour charge on check {state.CheckNo}", true);
+
+                            // a check of another branch's customer (central
+                            // collection / payment) : that branch's books
+                            recoveryLine.BranchId = customer.BranchId;
+
+                            lines.Add(recoveryLine);
 
                             lines.Add(
                                 Line(group, state.CheckNo, income.LedgerCode, income.LedgerName, income.SubGroupName,
@@ -2393,7 +2405,8 @@ public class CheckReconciliationsRepository : ICheckReconciliationsRepository
                                 LedgerName = x.LedgerName,
                                 SubGroupName = x.SubGroupName,
                                 PartyCode = x.PartyCode,
-                                Amount = x.Amount
+                                Amount = x.Amount,
+                                BranchId = x.ForBranchId
                             })
                     .ToList(),
                 payments

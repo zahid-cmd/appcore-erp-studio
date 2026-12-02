@@ -133,6 +133,9 @@ export interface TrialBalancePrintData
 
 const TRIAL_BALANCE_PRINT_CSS = `
 .pv-page-inner { padding: 7mm 10mm 6mm; }
+/* Spare room under the last row : the preview's zoom can wrap a long name
+   onto one more line after the pages are cut (owner 2026-12-02) */
+.pv-page-body { padding-bottom: 7mm; }
 .sh { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: stretch; gap: 0 3mm; }
 .sh-card { display: flex; align-items: center; gap: 3mm; min-width: 0; padding: 2mm 3mm;
            border: 1px solid #cdd9ee; border-radius: 2mm; background: linear-gradient(180deg, #f7faff 0%, #ffffff 100%); }
@@ -163,9 +166,10 @@ table.tb-lines { width: 100%; border-collapse: collapse; table-layout: fixed; }
                padding: 1.3mm 1.4mm; border-bottom: 1px solid #0f172a; background: #f8fafc; white-space: nowrap; }
 .tb-lines thead tr:first-child th { border-top: 1.2px solid #0f172a; }
 .tb-lines th.c { text-align: center; }
-.tb-lines td { padding: 1mm 1.4mm; border-bottom: 1px solid #edf1f6; vertical-align: top; font-size: 7.6pt; overflow-wrap: anywhere; }
+.tb-lines td { padding: 1mm 1.4mm; border-bottom: 1px solid rgba(15, 23, 42, 0.05); vertical-align: top; font-size: 7.6pt; overflow-wrap: anywhere; }
 .tb-r { text-align: right !important; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.tb-rule { border-left: 1px solid #dbe3ef; }
+.tb-dash { color: #94a3b8; font-weight: 400; }
+.tb-rule { border-left: 1px solid rgba(30, 58, 138, 0.09); }
 .tb-code { margin-left: 1.2mm; font-size: 6.2pt; color: #94a3b8; white-space: nowrap; }
 .tb-l1 td { background: #eef3fc; font-weight: 800; color: #0b2a5b; }
 .tb-l2 td { background: #f8fafd; font-weight: 700; }
@@ -173,8 +177,9 @@ table.tb-lines { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .tb-l3 td { font-weight: 600; }
 .tb-l3 td:first-child { padding-left: 7mm; }
 .tb-l4 td:first-child { padding-left: 10mm; }
-.tb-lines tbody tr:last-child td { border-bottom: 0; }
-.tb-close td { padding-top: 1.6mm; padding-bottom: 1.6mm; border-top: 1.2px solid #0f172a; border-bottom: 1.2px solid #0f172a; font-size: 8.2pt; font-weight: 800; color: #0b2a5b; }
+/* Last row on each page : the same regular line as the other rows */
+.tb-lines tbody tr:last-child td { border-bottom: 1px solid rgba(15, 23, 42, 0.05); }
+.tb-close td { padding-top: 1.6mm; padding-bottom: 1.6mm; border-top: 2px solid #0f172a; border-bottom: 3.5px double #0f172a; font-size: 8.2pt; font-weight: 800; color: #0b2a5b; }
 .tb-none { padding: 6mm 0 !important; color: #64748b; text-align: center; }
 .tb-fine { margin-top: 2.5mm; font-size: 7pt; color: #64748b; }
 `;
@@ -439,7 +444,7 @@ function trialBalanceHtml
 
     const amount =
         (value: number) =>
-            Math.abs(value) < 0.005 ? '' : kit.money(value);
+            Math.abs(value) < 0.005 ? '<span class="tb-dash">-</span>' : kit.money(value);
 
     const cells =
         (opening: number, debit: number, credit: number, closing: number) =>

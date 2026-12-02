@@ -34,6 +34,13 @@ from '../../../../shared/components/controls/search-dropdown/search-dropdown';
 
 import
 {
+    ToggleSwitchComponent
+}
+from '../../../../shared/components/controls/toggle-switch/toggle-switch';
+
+import
+{
+    SalesInvoiceBikeModel,
     SalesInvoiceBikeUnit
 }
 from '../sales-invoice/sales-invoice.model';
@@ -77,6 +84,9 @@ interface BikeCard
     onInvoice:
         number;
 
+    // No bike of it in the warehouse : shown, cannot be opened
+    out?:
+        boolean;
     mrpMin:
         number;
 
@@ -149,7 +159,8 @@ function shortName(name: string): string
     imports:
     [
         CommonModule,
-        SearchDropdownComponent
+        SearchDropdownComponent,
+        ToggleSwitchComponent
     ],
 
     templateUrl:'./bike-shelf.html',
@@ -278,6 +289,14 @@ export class BikeShelfComponent
     @Input()
     units:
         SalesInvoiceBikeUnit[] =
+        [];
+
+    // Every active bike (model and colour) : the ones with no
+    // bike in the warehouse show as "Out of stock" (owner
+    // 2026-12-02)
+    @Input()
+    models:
+        SalesInvoiceBikeModel[] =
         [];
 
     // Chassis on this invoice already
@@ -498,13 +517,99 @@ export class BikeShelfComponent
             .sort((a, b) => a.name.localeCompare(b.name));
     }
 
+    // The models with no bike in the warehouse (search applied) :
+    // an unpriced bike in stock is not "out of stock", it stays
+    // hidden as before
+    // The switch beside the model box : OFF (default) = bikes in
+    // stock only, ON = the out of stock models show too (owner
+    // 2026-12-02)
+    showOut =
+        false;
+
+    onShowOut
+    (
+        value:
+            boolean
+    ):
+        void
+    {
+        this.showOut =
+            !!value;
+
+        // the chosen model may have no card any more
+        if (this.modelId !== null && !this.chips.some(x => x.id === this.modelId))
+        {
+            this.modelId =
+                null;
+        }
+    }
+
+    private get outCards():
+        BikeCard[]
+    {
+        if (!this.showOut)
+        {
+            return [];
+        }
+
+        const stocked =
+            new Set<number>((this.units ?? []).map(x => x.ProductId));
+
+        const words =
+            this.search.trim().toLowerCase().split(/\s+/).filter(w => w);
+
+        return (this.models ?? [])
+            .filter(m => !stocked.has(m.ProductId))
+            .filter
+            (
+                m =>
+                    words.every(
+                        word =>
+                            [m.ProductName, m.ProductCode, m.ModelName, m.ColorName]
+                                .some(x => (x ?? '').toLowerCase().includes(word)))
+            )
+            .map
+            (
+                m =>
+                {
+                    const hex =
+                        colorHex(m.ColorName || m.ProductName);
+
+                    return {
+                        productId:m.ProductId,
+                        name:shortName(m.ProductName),
+                        code:m.ProductCode,
+                        modelId:m.ProductSubCategoryId,
+                        modelName:m.ModelName || shortName(m.ProductName),
+                        colorName:m.ColorName,
+                        colorHex:hex,
+                        colorLight:['#f8fafc', '#c0c7d1', '#facc15'].includes(hex),
+                        imageUrl:m.ImageUrl || '',
+                        free:0,
+                        onInvoice:0,
+                        out:true,
+                        mrpMin:m.Mrp,
+                        mrpMax:m.Mrp
+                    } as BikeCard;
+                }
+            )
+            .sort((a, b) => a.name.localeCompare(b.name));
+    }
+
+    // In stock first, then the ones out of stock
+    private get allCards():
+        BikeCard[]
+    {
+        return [...this.cardsOf(this.searched), ...this.outCards];
+    }
+
     get chips():
         { id:number; label:string; count:number }[]
     {
         const models =
             new Map<number, { id:number; label:string; count:number }>();
 
-        this.cardsOf(this.searched).forEach
+        this.allCards.forEach
         (
             card =>
             {
@@ -558,7 +663,7 @@ export class BikeShelfComponent
     get cards():
         BikeCard[]
     {
-        return this.cardsOf(this.searched)
+        return this.allCards
             .filter(card => this.modelId === null || card.modelId === this.modelId);
     }
 
@@ -718,6 +823,12 @@ export class BikeShelfComponent
     ):
         void
     {
+        // out of stock : no chassis to pick
+        if (card.out)
+        {
+            return;
+        }
+
         this.productId =
             card.productId;
 
@@ -952,6 +1063,11 @@ export class BikeShelfComponent
     ):
         string
     {
+        if (card.out && !(card.mrpMin > 0))
+        {
+            return '-';
+        }
+
         return card.mrpMin === card.mrpMax
             ? this.money(card.mrpMin)
             : `${this.money(card.mrpMin)} - ${this.money(card.mrpMax)}`;

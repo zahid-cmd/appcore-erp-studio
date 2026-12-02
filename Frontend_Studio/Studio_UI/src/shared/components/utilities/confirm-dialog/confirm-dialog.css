@@ -739,3 +739,20 @@
 {
     overflow-wrap:anywhere;
 }
+
+
+/* =====================================================
+   Readable message (owner 2026-12-02) : a larger, darker
+   text; a line break in the message starts a new line.
+===================================================== */
+
+.action-message
+{
+    color:#1e293b;
+
+    font-size:14px;
+
+    line-height:1.6;
+
+    white-space:pre-line;
+}

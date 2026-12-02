@@ -365,3 +365,17 @@
     width: 340px;
     --dropdown-width: 340px;
 }
+
+
+/* A model with no bike in the warehouse : shown, cannot be opened
+   (owner 2026-12-02) */
+.ps-card.bs-card-out
+{
+    cursor: default;
+    opacity: 0.72;
+}
+
+.bs-out-switch
+{
+    flex: none;
+}
