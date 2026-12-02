@@ -117,11 +117,15 @@ public interface IServiceEnquiriesRepository
     Task<long> CreateScheduleForSaleAsync(
         SoldBikeInput input);
 
-    // Called by Sales Returns - MB : no more reminders
+    // Called by Sales Returns - MB / the invoice's cancel : no more
+    // reminders. chassisNo : only that bike of the invoice; reason :
+    // what is written on the bike (default "the sale was returned")
     Task VoidScheduleForSaleAsync(
         string saleDocType,
         long saleDocId,
-        long userId);
+        long userId,
+        string? chassisNo = null,
+        string? reason = null);
 
     //===========================================================
     // Follow-ups : calls / visits logged on a service enquiry

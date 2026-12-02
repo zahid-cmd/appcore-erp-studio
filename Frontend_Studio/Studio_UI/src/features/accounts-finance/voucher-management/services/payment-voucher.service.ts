@@ -196,7 +196,13 @@ export class PaymentVoucherService
                 this.num(item, 'Amount'),
 
             ShortNotes:
-                this.text(item, 'ShortNotes')
+                this.text(item, 'ShortNotes'),
+
+            ForBranchId:
+                this.num(item, 'ForBranchId') || null,
+
+            ForBranchName:
+                this.text(item, 'ForBranchName')
         };
     }
 
@@ -542,6 +548,20 @@ export class PaymentVoucherService
                     ({
                         VoucherNo:
                             this.text(item, 'VoucherNo'),
+                        GeneralLedgerOnly:
+                            !!(item?.generalLedgerOnly ?? item?.GeneralLedgerOnly),
+
+                        ForBranches:
+                            ((item?.forBranches ?? item?.ForBranches ?? []) as any[]).map
+                            (
+                                x =>
+                                ({
+                                    BranchId:
+                                        this.num(x, 'BranchId'),
+                                    BranchName:
+                                        this.text(x, 'BranchName')
+                                })
+                            ),
 
                         BranchId:
                             this.num(item, 'BranchId'),

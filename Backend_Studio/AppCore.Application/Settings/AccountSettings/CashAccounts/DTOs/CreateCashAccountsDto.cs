@@ -68,4 +68,10 @@ public class CreateCashAccountDto
 
     // Central Cash (Daily Cash Remittance) : one account only
     public bool IsCentralCash { get; set; }
+
+    // Petty Cash (Daily Expenses) : one account per branch
+    public bool IsPettyCash { get; set; }
+
+    // The most cash the Petty Cash may hold (0 = no limit)
+    public decimal PettyCashLimit { get; set; }
 }

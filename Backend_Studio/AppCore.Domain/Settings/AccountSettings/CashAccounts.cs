@@ -88,6 +88,19 @@ public class CashAccounts
 
     public bool IsCentralCash { get; set; }
 
+
+    //===============================================================
+    // Petty Cash (owner 2026-12-02) : the one cash account of the
+    // branch that Daily Expenses pays from
+    //===============================================================
+
+    public bool IsPettyCash { get; set; }
+
+    // Petty Cash Limit (owner 2026-12-02) : the most cash the Petty
+    // Cash may hold; a Fund Transfer that would take it above is
+    // refused. 0 = no limit. Used only with the Petty Cash tick.
+    public decimal PettyCashLimit { get; set; }
+
     //===========================================================
     // Soft Delete
     //===========================================================

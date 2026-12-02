@@ -663,7 +663,11 @@ implements OnInit, OnDestroy
 
             PaymentAccount:false,
 
-            IsCentralCash:false
+            IsCentralCash:false,
+
+            IsPettyCash:false,
+
+            PettyCashLimit:0
         };
     }
 
@@ -1244,7 +1248,13 @@ implements OnInit, OnDestroy
                             Boolean(response?.PaymentAccount ?? response?.paymentAccount ?? false),
 
                         IsCentralCash:
-                            Boolean(response?.IsCentralCash ?? response?.isCentralCash ?? false)
+                            Boolean(response?.IsCentralCash ?? response?.isCentralCash ?? false),
+
+                        IsPettyCash:
+                            Boolean(response?.IsPettyCash ?? response?.isPettyCash ?? false),
+
+                        PettyCashLimit:
+                            Number(response?.PettyCashLimit ?? response?.pettyCashLimit ?? 0) || 0
                     };
 
 
@@ -1346,6 +1356,54 @@ implements OnInit, OnDestroy
         this.onValueChange();
     }
 
+
+
+    //===========================================================
+    // Petty Cash Limit (owner 2026-12-02) : shown only with the
+    // Petty Cash tick; the most cash the account may hold, whole
+    // taka, 0 = no limit
+    //===========================================================
+
+    get pettyCashLimitText():
+        string
+    {
+        const limit =
+            Math.round(Number(this.entity.PettyCashLimit) || 0);
+
+        return limit > 0
+            ? String(limit)
+            : '';
+    }
+
+    onPettyCashLimitChange
+    (
+        value:
+            string | number
+    ):
+        void
+    {
+        const typed =
+            Number(String(value ?? '').replace(/,/g, ''));
+
+        this.entity.PettyCashLimit =
+            Number.isFinite(typed) && typed > 0
+                ? Math.round(typed)
+                : 0;
+
+        this.onValueChange();
+    }
+
+    // The tick taken off : the limit goes with it
+    onPettyCashChange():
+        void
+    {
+        if (!this.entity.IsPettyCash)
+        {
+            this.entity.PettyCashLimit = 0;
+        }
+
+        this.onValueChange();
+    }
 
 
     //===========================================================
@@ -1779,7 +1837,15 @@ implements OnInit, OnDestroy
                 this.entity.PaymentAccount,
 
             IsCentralCash:
-                this.entity.IsCentralCash
+                this.entity.IsCentralCash,
+
+            IsPettyCash:
+                this.entity.IsPettyCash,
+
+            PettyCashLimit:
+                this.entity.IsPettyCash
+                    ? Math.max(0, Math.round(Number(this.entity.PettyCashLimit) || 0))
+                    : 0
         };
 
 
@@ -1898,7 +1964,15 @@ implements OnInit, OnDestroy
                 this.entity.PaymentAccount,
 
             IsCentralCash:
-                this.entity.IsCentralCash
+                this.entity.IsCentralCash,
+
+            IsPettyCash:
+                this.entity.IsPettyCash,
+
+            PettyCashLimit:
+                this.entity.IsPettyCash
+                    ? Math.max(0, Math.round(Number(this.entity.PettyCashLimit) || 0))
+                    : 0
         };
 
 

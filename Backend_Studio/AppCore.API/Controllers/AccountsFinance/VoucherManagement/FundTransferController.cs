@@ -127,6 +127,22 @@ public class FundTransferController : ControllerBase
     }
 
 
+    //===========================================================
+    // Petty Cash of a Transfer To account (owner 2026-12-02)
+    //   GET petty-cash?ledgerCode=CSH-...
+    // Always 200; IsPettyCash false = not a Petty Cash account.
+    //===========================================================
+
+    [HttpGet("petty-cash")]
+
+    public async Task<ActionResult<FundTransferPettyCashDto>> GetPettyCash(
+        [FromQuery] string? ledgerCode)
+    {
+        return Ok(
+            await _repository.GetPettyCashAsync(
+                ledgerCode));
+    }
+
     // Internal id : the print documents of the reconciliation
     // pages load a source voucher by it (not used in links)
     [HttpGet("by-id/{id:long}")]

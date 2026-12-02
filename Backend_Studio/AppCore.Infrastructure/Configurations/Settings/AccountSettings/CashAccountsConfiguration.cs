@@ -155,6 +155,15 @@ public class CashAccountsConfiguration
         builder.Property(x => x.IsCentralCash)
                .IsRequired();
 
+        // Petty Cash (Daily Expenses)
+        builder.Property(x => x.IsPettyCash)
+               .IsRequired();
+
+        // Petty Cash Limit : the most cash it may hold (0 = no limit)
+        builder.Property(x => x.PettyCashLimit)
+               .HasPrecision(18, 2)
+               .IsRequired();
+
         //===========================================================
         // Soft Delete
         //===========================================================

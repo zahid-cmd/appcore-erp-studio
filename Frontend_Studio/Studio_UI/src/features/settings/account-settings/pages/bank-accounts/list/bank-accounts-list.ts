@@ -533,7 +533,7 @@ implements OnInit, OnDestroy
         bodyScrollable:true,
         fixedHeight:true,
         visibleRows:10,
-        rowHeight:32,
+        rowHeight:48,
         headerHeight:36,
         footerHeight:56
     };
@@ -554,15 +554,10 @@ implements OnInit, OnDestroy
             align:'center'
         },
         {
-            header:'Bank Account Code',
-            field:'BankAccountCode',
-            width:'140px',
-            align:'center'
-        },
-        {
-            header:'Display Name',
+            header:'Bank Account',
             field:'DisplayName',
-            width:'240px',
+            subField:'BankAccountCode',
+            width:'290px',
             align:'left'
         },
         {
@@ -574,7 +569,7 @@ implements OnInit, OnDestroy
         {
             header:'Branch',
             field:'Branch',
-            width:'170px',
+            width:'210px',
             align:'left'
         },
         {

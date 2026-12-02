@@ -89,7 +89,6 @@ from '../../../../../../shared/components/controls/textarea/textarea';
 
 import
 {
-    ControlSegmentComponent,
     ControlSegmentItem
 }
 from '../../../../../../shared/components/utilities/control-segment/control-segment';
@@ -294,7 +293,6 @@ const NO_PLACES:
         DatepickerComponent,
         TextboxComponent,
         TextareaComponent,
-        ControlSegmentComponent,
         CheckboxComponent,
         OrbitLoaderComponent,
         ProgressDialogComponent

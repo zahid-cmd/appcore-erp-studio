@@ -109,18 +109,6 @@ import
 }
 from '../../../../../../shared/components/membership/membership-card-face/membership-card-face';
 
-import
-{
-    FormGridComponent
-}
-from '../../../../../../shared/components/layout/form-grid/form-grid';
-
-import
-{
-    FormSectionComponent
-}
-from '../../../../../../shared/components/layout/form-section/form-section';
-
 //===============================================================
 // Form Controls
 //===============================================================
@@ -335,8 +323,6 @@ function dateText
         CommandCenterComponent,
         ControlTabsComponent,
         PageCanvasComponent,
-        FormGridComponent,
-        FormSectionComponent,
 
         //=======================================================
         // Form Controls

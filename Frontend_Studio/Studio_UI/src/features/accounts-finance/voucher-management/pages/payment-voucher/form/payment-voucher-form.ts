@@ -578,6 +578,10 @@ implements OnInit, OnDestroy
     {
         this.readLoginBranch();
 
+        // the Pay To layout of this branch, as it was last time :
+        // no change of layout when the server answers
+        this.restorePayRules(this.branchId);
+
         this.initializeMode();
 
         void this.loadSwitches();
@@ -599,6 +603,173 @@ implements OnInit, OnDestroy
         this.refreshDateWindow();
 
         this.cdr.detectChanges();
+    }
+
+    // Central payments switch ON and this is not a Corporate Office
+    // branch : General Ledger heads only (owner 2026-12-02; told by
+    // payment-voucher/defaults, the server refuses the rest)
+    generalLedgerOnly:
+        boolean = false;
+
+    // Corporate Office branch : the branches a Pay To row can be
+    // paid for (central payments, part 3). Empty = no For Branch.
+    forBranchItems:
+        { label:string; value:any }[] = [];
+
+    private applyPayRules
+    (
+        defaults:
+            PaymentVoucherDefaults
+    ):
+        void
+    {
+        this.generalLedgerOnly =
+            !!defaults.GeneralLedgerOnly;
+
+        this.forBranchItems =
+            (defaults.ForBranches ?? []).map
+            (
+                x =>
+                ({
+                    label:x.BranchName,
+                    value:x.BranchId
+                })
+            );
+
+        this.rememberPayRules(
+            Number(defaults.BranchId) || this.payRulesBranchId || this.branchId);
+
+        this.cdr.detectChanges();
+    }
+
+    //-----------------------------------------------------------
+    // The rules come from the server a moment after the page
+    // opens. Until then the form used to show the layout of a
+    // normal branch and then change (owner 2026-12-02). The last
+    // answer is kept in this browser per branch and shown at once;
+    // the server's answer still replaces it and the server checks
+    // every row on save.
+    //-----------------------------------------------------------
+
+    private payRulesBranchId =
+        0;
+
+    private payRulesKey
+    (
+        branchId:
+            number
+    ):
+        string
+    {
+        return `appcore.payment-voucher.pay-rules.${branchId}`;
+    }
+
+    private rememberPayRules
+    (
+        branchId:
+            number
+    ):
+        void
+    {
+        if (!(branchId > 0))
+        {
+            return;
+        }
+
+        try
+        {
+            localStorage.setItem(
+                this.payRulesKey(branchId),
+                JSON.stringify(
+                {
+                    generalLedgerOnly:this.generalLedgerOnly,
+                    forBranchItems:this.forBranchItems
+                }));
+        }
+        catch
+        {
+            // no storage : the layout settles when the server answers
+        }
+    }
+
+    private restorePayRules
+    (
+        branchId:
+            number
+    ):
+        void
+    {
+        this.payRulesBranchId =
+            branchId;
+
+        if (!(branchId > 0))
+        {
+            return;
+        }
+
+        try
+        {
+            const saved =
+                JSON.parse(localStorage.getItem(this.payRulesKey(branchId)) || 'null');
+
+            if (!saved)
+            {
+                return;
+            }
+
+            this.generalLedgerOnly =
+                !!saved.generalLedgerOnly;
+
+            this.forBranchItems =
+                Array.isArray(saved.forBranchItems)
+                    ? saved.forBranchItems
+                        .filter((x: any) => x && Number(x.value) > 0)
+                        .map((x: any) => ({ label:String(x.label ?? ''), value:Number(x.value) }))
+                    : [];
+        }
+        catch
+        {
+            // unreadable : wait for the server
+        }
+    }
+
+    // A saved voucher (Edit) : the same rules, without touching its
+    // number
+    private loadPayRules
+    (
+        branchId:
+            number,
+        date:
+            string
+    ):
+        void
+    {
+        if
+        (
+            !(branchId > 0)
+        )
+        {
+            return;
+        }
+
+        this.paymentVoucherService
+            .getDefaults(
+                branchId,
+                date
+            )
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe
+            ({
+                next:
+                    defaults =>
+                        this.applyPayRules(defaults),
+
+                error:
+                    () =>
+                    {
+                        // the server checks the rows on save
+                    }
+            });
     }
 
     // Multi Mode Payment Voucher : several payment modes
@@ -1714,6 +1885,13 @@ implements OnInit, OnDestroy
         this.voucher =
             item;
 
+        this.restorePayRules(
+            Number((item as any).BranchId) || this.branchId);
+
+        this.loadPayRules(
+            Number((item as any).BranchId) || this.branchId,
+            item.VoucherDate);
+
         this.step =
             1;
 
@@ -1954,6 +2132,8 @@ implements OnInit, OnDestroy
                 ):
                     void =>
                 {
+                    this.applyPayRules(defaults);
+
                     if
                     (
                         date !== this.entry.VoucherDate

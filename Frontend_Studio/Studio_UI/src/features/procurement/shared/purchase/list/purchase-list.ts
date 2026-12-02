@@ -176,11 +176,6 @@ import
 }
 from '../../../../../shared/components/controls/search-dropdown/search-dropdown';
 
-import
-{
-    DatepickerComponent
-}
-from '../../../../../shared/components/controls/datepicker/datepicker';
 
 // Item summary card (row hover)
 import
@@ -279,7 +274,6 @@ from '../../../../../shared/components/controls/date-range/date-range';
         ConfirmDialogComponent,
         ProgressDialogComponent,
         SearchDropdownComponent,
-        DatepickerComponent,
         ItemSummaryCardComponent,
         ToastComponent
     ],

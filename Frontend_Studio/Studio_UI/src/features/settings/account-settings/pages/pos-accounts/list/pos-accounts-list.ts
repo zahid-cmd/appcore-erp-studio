@@ -549,7 +549,7 @@ implements OnInit, OnDestroy
         bodyScrollable:true,
         fixedHeight:true,
         visibleRows:10,
-        rowHeight:32,
+        rowHeight:48,
         headerHeight:36,
         footerHeight:56
     };
@@ -570,15 +570,10 @@ implements OnInit, OnDestroy
             align:'center'
         },
         {
-            header:'POS Account Code',
-            field:'POSAccountCode',
-            width:'140px',
-            align:'center'
-        },
-        {
-            header:'POS Account Name',
+            header:'POS Account',
             field:'POSAccountName',
-            width:'240px',
+            subField:'POSAccountCode',
+            width:'290px',
             align:'left'
         },
         {
@@ -590,7 +585,7 @@ implements OnInit, OnDestroy
         {
             header:'Branch',
             field:'Branch',
-            width:'170px',
+            width:'210px',
             align:'left'
         },
         {

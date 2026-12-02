@@ -127,6 +127,25 @@ public class ReceiptVoucherController : ControllerBase
     }
 
 
+    //===========================================================
+    // What a customer owes in each branch of the company (the
+    // "Due By Branch" panel of the page; owner 2026-12-02)
+    //   GET branch-dues?branchId=1&ledgerCode=GLR-...
+    //===========================================================
+
+    [HttpGet("branch-dues")]
+
+    public async Task<ActionResult<List<ReceiptVoucherBranchDueDto>>> GetBranchDues(
+        [FromQuery] long branchId,
+        [FromQuery] string? ledgerCode)
+    {
+        return Ok(
+            await _repository.GetCustomerBranchDuesAsync(
+                branchId,
+                ledgerCode ?? string.Empty));
+    }
+
+
     // Internal id : the print documents of the reconciliation
     // pages load a source voucher by it (not used in links)
     [HttpGet("by-id/{id:long}")]
@@ -179,10 +198,15 @@ public class ReceiptVoucherController : ControllerBase
     {
         return Run(
             async () =>
-                Ok(
+            {
+                // a customer's due is received in its own branch
+                await _repository.EnsureCustomerDueBranchAsync(dto);
+
+                return Ok(
                     await _repository.CreateAsync(
                         dto,
-                        UserId)),
+                        UserId));
+            },
             "Create Receipt Voucher",
             badRequestOnInvalid: true);
     }
@@ -211,6 +235,9 @@ public class ReceiptVoucherController : ControllerBase
         return await Run(
             async () =>
             {
+                // a customer's due is received in its own branch
+                await _repository.EnsureCustomerDueBranchAsync(dto);
+
                 await _repository.UpdateAsync(
                     dto,
                     UserId);

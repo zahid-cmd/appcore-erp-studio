@@ -41,4 +41,9 @@ public class CheckReconciliationVoucherLines
 
     // Bank charge / dishonour fee / recovery rows
     public bool IsCharge { get; set; }
+
+    // Payment Voucher row paid for another branch (central payments,
+    // owner 2026-12-02) : this line is posted in that branch's
+    // books. Null = the voucher's branch, as before.
+    public long? BranchId { get; set; }
 }

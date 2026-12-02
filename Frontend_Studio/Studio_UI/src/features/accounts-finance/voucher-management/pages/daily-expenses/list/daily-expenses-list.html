@@ -1,0 +1,222 @@
+<div class="app-list-page dex-page">
+
+    <app-page-header
+        title="Daily Expenses"
+        subtitle="Small daily costs of the branch : paid from its Petty Cash"
+        icon="fas fa-receipt">
+
+        <div pageHeaderCenter>
+
+            <app-search-box
+                [value]="searchText"
+                placeholder="Search expense no, head, spent on..."
+                (valueChange)="onSearch($event)">
+            </app-search-box>
+
+        </div>
+
+        <div pageHeaderRight>
+
+            <app-command-center
+                command1Text="Add"
+                command1Icon="fas fa-plus"
+                command1Permission="add"
+                [command1Disabled]="!!blockMessage"
+                [command1Title]="blockMessage ? 'This branch has no Petty Cash account' : 'New entry'"
+                (command1Click)="add()"
+                command2Text="Refresh"
+                command2Icon="fas fa-rotate-right"
+                (command2Click)="refresh()"
+                [command3Visible]="false">
+            </app-command-center>
+
+        </div>
+
+    </app-page-header>
+
+    <app-page-toolbar>
+
+        <app-control-tabs
+            pageToolbarLeft
+            [tabs]="pageTabs"
+            selectedTab="list">
+        </app-control-tabs>
+
+        <app-date-range
+            pageToolbarLeft
+            [from]="dateFrom"
+            [to]="dateTo"
+            [searching]="!!searchText.trim()"
+            (rangeChange)="onRangeChange($event)">
+        </app-date-range>
+
+        <!-- the Petty Cash of the branch and what is in it -->
+        <span
+            pageToolbarRight
+            class="dex-cash"
+            [class.dex-cash-bad]="!!blockMessage"
+            [title]="blockMessage || pettyCashName">
+            <i class="fas fa-coins"></i>
+            @if (blockMessage)
+            {
+                No Petty Cash account
+            }
+            @else
+            {
+                {{ pettyCashName }} : Tk {{ money(pettyCashBalance) }}
+            }
+        </span>
+
+        <app-search-dropdown
+            pageToolbarRight
+            class="dex-status-dd"
+            placeholder="All Statuses"
+            [items]="statusFilterItems"
+            labelField="label"
+            valueField="value"
+            [value]="statusFilter"
+            (valueChange)="onTabChange($event || 'all')">
+        </app-search-dropdown>
+
+    </app-page-toolbar>
+
+    <app-page-canvas
+        [config]="canvasConfig">
+
+        <div canvasBody>
+
+            <app-list-table
+                [columns]="columns"
+                emptyTitle="No daily expenses"
+                emptySubtitle="Press Add to write the expenses of the day"
+                [rows]="pagedRows"
+                [serialOffset]="(currentPage - 1) * pageSize"
+                [loading]="loading"
+                [error]="loadFailed"
+                [actions]="tableActions"
+                [rowActions]="rowActions"
+                (rowAction)="onRowAction($event)"
+                (sortChange)="onSort($event)">
+            </app-list-table>
+
+        </div>
+
+        <app-pagination
+            canvasFooter
+            [totalRecords]="totalRecords"
+            [currentPage]="currentPage"
+            [pageSize]="pageSize"
+            (pageChange)="onPageChange($event)"
+            (pageSizeChange)="onPageSizeChange($event)">
+        </app-pagination>
+
+    </app-page-canvas>
+
+    <app-summary-line
+        [items]="summaryItems"
+        noun="entries"
+        [note]="summaryNote">
+    </app-summary-line>
+
+    <app-history-drawer
+        [opened]="historyOpened"
+        [title]="historyTitle"
+        [items]="historyItems"
+        (closed)="closeHistory()">
+    </app-history-drawer>
+
+
+    <!-- =====================================================
+         CANCEL A POSTED ENTRY : the reason
+    ====================================================== -->
+
+    @if (cancelRow)
+    {
+        <div
+            class="dex-backdrop"
+            [style.padding-top.px]="place.top"
+            [style.padding-right.px]="place.right"
+            [style.padding-bottom.px]="place.bottom"
+            [style.padding-left.px]="place.left">
+
+            <div
+                class="dex-modal dex-modal-small"
+                role="dialog"
+                aria-modal="true">
+
+                <header class="dex-head dex-head-bad">
+
+                    <span class="dex-head-icon"><i class="fas fa-ban"></i></span>
+
+                    <span class="dex-head-title">
+                        <b>Cancel &nbsp;·&nbsp; {{ cancelRow.ExpenseNo }}</b>
+                        <small>Tk {{ money(cancelRow.TotalAmount) }} goes back to {{ cancelRow.PettyCashName }} : the journal is reversed</small>
+                    </span>
+
+                    <button
+                        type="button"
+                        class="dex-x"
+                        title="Close"
+                        (click)="closeCancel()">
+                        <i class="fas fa-xmark"></i>
+                    </button>
+
+                </header>
+
+                <div class="dex-body">
+
+                    <app-textbox
+                        label="Reason"
+                        placeholder="Why is it cancelled"
+                        textCase="sentence"
+                        [required]="true"
+                        [autofocus]="true"
+                        [maxLength]="300"
+                        [value]="cancelReason"
+                        (valueChange)="onCancelReason($event)">
+                    </app-textbox>
+
+                    @if (cancelError)
+                    {
+                        <div class="dex-msg dex-msg-bad">
+                            <i class="fas fa-triangle-exclamation"></i>
+                            <span>{{ cancelError }}</span>
+                        </div>
+                    }
+
+                </div>
+
+                <footer class="dex-foot">
+
+                    <span class="dex-note">
+                        <i class="fas fa-circle-info"></i>
+                        This cannot be undone.
+                    </span>
+
+                    <button
+                        type="button"
+                        class="dex-close"
+                        (click)="closeCancel()">Close</button>
+
+                    <button
+                        type="button"
+                        class="dex-go dex-go-bad"
+                        (click)="doCancel()">
+                        <i class="fas fa-ban"></i>
+                        Cancel Entry
+                    </button>
+
+                </footer>
+
+            </div>
+
+        </div>
+    }
+
+    <app-toast></app-toast>
+
+    <app-confirm-dialog></app-confirm-dialog>
+
+    <app-progress-dialog></app-progress-dialog>
+
+</div>

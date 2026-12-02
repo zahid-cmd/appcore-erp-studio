@@ -199,6 +199,11 @@ public static class VoucherTypes
     // voucher itself.)
     public const string BikeGiftIssue = "GFI";
 
+    // Daily Expenses (owner 2026-12-02) : the small daily costs
+    // of a branch, paid from its Petty Cash. Dr each expense head
+    // / Cr the Petty Cash; posted when the entry is approved.
+    public const string DailyExpense = "DEX";
+
 
 
     public static readonly string[] All =
@@ -252,7 +257,8 @@ public static class VoucherTypes
         UsedBikeCost,
         UsedBikeSale,
         UsedBikePurchase,
-        BikeGiftIssue
+        BikeGiftIssue,
+        DailyExpense
     };
 
 

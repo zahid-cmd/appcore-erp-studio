@@ -234,4 +234,14 @@ export interface PaymentVoucherDefaults
 
     Message:
         string;
+
+    // This branch pays General Ledger heads only (central
+    // payments switch)
+    GeneralLedgerOnly?:
+        boolean;
+
+    // Corporate Office branch : the branches a Pay To row can be
+    // paid for (empty otherwise)
+    ForBranches?:
+        { BranchId:number; BranchName:string }[];
 }

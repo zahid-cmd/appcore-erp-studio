@@ -1,4 +1,4 @@
-<div class="vmd">
+<div class="vmd vmd-v2">
 
 
     <!-- =========================================================
@@ -25,7 +25,7 @@
 
             </div>
 
-            <div class="vmd-grid vmd-grid-3">
+            <div class="vmd-grid vmd-grid-2">
 
                 <app-textbox
 
@@ -59,23 +59,6 @@
 
                 </app-datepicker>
 
-                <app-dropdown
-
-                    [label]="moneyLabel"
-
-                    [placeholder]="isPayment ? 'Select payment mode' : 'Select receipt mode'"
-
-                    [items]="modeItems"
-
-                    [value]="debitMode || null"
-
-                    (valueChange)="onDebitModeChange($event)"
-
-                    [disabled]="!canAddDebit || modeLocked"
-
-                    [required]="true">
-
-                </app-dropdown>
 
             </div>
 
@@ -155,7 +138,7 @@
 
                 <i class="fas fa-hand-holding-dollar"></i>
 
-                <span>{{ moneyLabel }}{{ debitMode ? ' : ' + debitMode : '' }}</span>
+                <span>{{ moneyLabel }}</span>
 
                 <span
 
@@ -168,6 +151,17 @@
                     {{ isPayment ? 'Credit' : 'Debit' }}
 
                 </span>
+
+                <!-- the mode is chosen here, in the header of its own
+                     section (owner 2026-12-02) -->
+                <app-dropdown
+                    class="vmd-head-mode"
+                    [placeholder]="isPayment ? 'Select payment mode' : 'Select receipt mode'"
+                    [items]="modeItems"
+                    [value]="debitMode || null"
+                    (valueChange)="onDebitModeChange($event)"
+                    [disabled]="!canAddDebit || modeLocked">
+                </app-dropdown>
 
             </div>
 
@@ -252,6 +246,15 @@
                 <div class="vmd-add-cell">
                     <button
                         type="button"
+                        class="vmd-clear"
+                        [disabled]="!canAddDebit || loading"
+                        title="Clear what is chosen in this section"
+                        (click)="clearDebitSide()">
+                        <i class="fas fa-eraser"></i>
+                        Clear
+                    </button>
+                    <button
+                        type="button"
                         class="vmd-add"
                         [disabled]="!canAddDebit || loading"
                         (click)="addDebit()">
@@ -296,7 +299,11 @@
 
         <div
 
+            #accountCard
+
             class="vmd-card vmd-card-account"
+
+            [style.min-height.px]="accountMinHeight || null"
 
             [class.vmd-locked]="!canAddCredit">
 
@@ -321,7 +328,7 @@
                 <div class="vmd-curbal vmd-curbal-head">
                     @if (creditLedger)
                     {
-                        <span class="vmd-curbal-label">Current Balance</span>
+                        <span class="vmd-curbal-label">{{ creditBalanceLabel }}</span>
                         @if (creditBalanceLoading)
                         {
                             <b class="vmd-curbal-value"><i class="fas fa-spinner fa-spin"></i></b>
@@ -337,7 +344,7 @@
 
             </div>
 
-            <div class="vmd-grid vmd-grid-3 vmd-grid-entry">
+            <div class="vmd-grid vmd-grid-3 vmd-grid-entry" [class.vmd-grid-branch]="showForBranch">
 
                 <app-dropdown
 
@@ -359,6 +366,8 @@
 
                 <app-search-dropdown
 
+                    class="vmd-f-sub"
+
                     label="Account Sub-Group"
 
                     placeholder="Select"
@@ -377,6 +386,8 @@
 
                 <app-search-dropdown
 
+                    class="vmd-f-ledger"
+
                     label="Account Ledger"
 
                     placeholder="Select"
@@ -393,7 +404,35 @@
 
                 </app-search-dropdown>
 
+                <!-- Corporate Office voucher : the branch the row is
+                     paid for (owner 2026-12-02) -->
+
+                @if (showForBranch)
+                {
+                    <app-search-dropdown
+
+                        class="vmd-f-branch"
+
+                        label="Associate Branch"
+
+                        [placeholder]="forBranchRequired ? 'Select the branch' : 'This branch (own cost)'"
+
+                        [items]="forBranchItems"
+
+                        [value]="creditForBranch"
+
+                        (valueChange)="onCreditForBranchChange($event)"
+
+                        [disabled]="!canAddCredit"
+
+                        [required]="forBranchRequired">
+
+                    </app-search-dropdown>
+                }
+
                 <app-textbox
+
+                    class="vmd-f-amount"
 
                     label="Amount"
 
@@ -419,6 +458,8 @@
 
                 <app-textbox
 
+                    class="vmd-f-notes"
+
                     label="Short Notes"
 
                     placeholder="Optional"
@@ -433,7 +474,16 @@
 
                 </app-textbox>
 
-                <div class="vmd-add-cell">
+                <div class="vmd-add-cell vmd-f-add">
+                    <button
+                        type="button"
+                        class="vmd-clear"
+                        [disabled]="!canAddCredit || loading"
+                        title="Clear what is chosen in this section"
+                        (click)="clearCreditSide()">
+                        <i class="fas fa-eraser"></i>
+                        Clear
+                    </button>
                     <button
                         type="button"
                         class="vmd-add"
@@ -445,6 +495,56 @@
                 </div>
 
             </div>
+
+            <!-- Corporate Office voucher : what each branch owes on the
+                 picked supplier / customer; a click selects the branch
+                 (owner 2026-12-02) -->
+
+            @if (showBranchDues)
+            {
+                <div class="vmd-dues">
+
+                    <div class="vmd-dues-head">
+
+                        <span class="vmd-dues-title">
+                            <i class="fas fa-building"></i>
+                            Due By Branch
+                        </span>
+
+                        @if (branchDuesLoading)
+                        {
+                            <i class="fas fa-spinner fa-spin"></i>
+                        }
+                        @else
+                        {
+                            <span class="vmd-dues-note" [title]="showReceiptDues ? '' : 'Click a branch to select it'">All branches : <b>{{ dueIdle ? '-' : dueText(branchDuesTotal) }}</b></span>
+                        }
+
+                    </div>
+
+                    <div class="vmd-dues-grid">
+
+                        @for (due of dueRows; track due.BranchId)
+                        {
+                            <button
+                                type="button"
+                                class="vmd-due"
+                                [class.vmd-due-on]="due.BranchId === dueSelectedBranch"
+                                [class.vmd-due-view]="showReceiptDues"
+                                [class.vmd-due-zero]="dueIdle || due.Owed <= 0"
+                                [disabled]="!canAddCredit"
+                                [title]="due.BranchName"
+                                (click)="onDueClick(due.BranchId)">
+                                <i [class]="due.BranchId === dueSelectedBranch ? 'fas fa-circle-check' : 'far fa-circle'"></i>
+                                <span>{{ due.BranchName }}</span>
+                                <b>{{ dueIdle ? '-' : dueText(due.Owed) }}</b>
+                            </button>
+                        }
+
+                    </div>
+
+                </div>
+            }
 
             @if (creditError)
             {

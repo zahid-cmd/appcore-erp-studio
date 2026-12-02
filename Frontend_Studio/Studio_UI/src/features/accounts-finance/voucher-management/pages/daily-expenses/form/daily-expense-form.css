@@ -1,0 +1,67 @@
+/*===============================================================
+  Daily Expense Form
+  The look comes from the Payment Voucher form and the Voucher
+  Master Data (both style sheets are loaded by the component);
+  here only the few rules of this page.
+===============================================================*/
+
+/* The entry fills the body, like app-voucher-master-data does */
+
+.pvf-body > .vmd
+{
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+/* Expense Head / Spent On / Account Ledger : two of the three
+   columns */
+
+.dxf-span-2
+{
+    grid-column: span 2;
+
+    /* the Expense Head dropdown as wide as the Account Ledger
+       (owner 2026-12-02) */
+    display: block;
+
+    --dropdown-width: 100%;
+
+    width: 100%;
+
+    min-width: 0;
+}
+
+@media (max-width: 560px)
+{
+    .dxf-span-2
+    {
+        grid-column: auto;
+    }
+}
+
+/* More would be spent than the Petty Cash holds */
+
+.vmd-balance.dxf-balance-bad td
+{
+    background: #fff1f2;
+    color: #be123c;
+}
+
+/* Cancel : the reason alone (no cancel date) */
+
+.dxf-cx-fields
+{
+    display: block;
+}
+
+
+/* Spent On reaches the Add button (owner 2026-12-02) : two cells
+   wide, grown over the free part of the last cell */
+@media (min-width: 561px)
+{
+    .vmd-grid-entry > .dxf-span-2.dxf-spent
+    {
+        width: calc(150% + 9px - 184px);
+        max-width: none;
+    }
+}

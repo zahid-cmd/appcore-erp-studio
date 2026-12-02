@@ -279,4 +279,8 @@ public class LedgerVoucherLineDto
     public decimal Debit { get; set; }
 
     public decimal Credit { get; set; }
+
+    // Inter-branch voucher only : the branch whose books hold the
+    // line (empty when the voucher stays in one branch)
+    public string BranchName { get; set; } = string.Empty;
 }

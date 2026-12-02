@@ -960,7 +960,16 @@ public class BranchesRepository : IBranchesRepository
 
             //=======================================================
             // Create First Warehouse Automatically
+            //
+            // Not for a Corporate Office branch (wing 00, owner
+            // 2026-12-02) : it holds no stock, so no warehouse
             //=======================================================
+
+            WarehousesEntity? warehouse =
+                null;
+
+            if (wingSequenceNo != 0)
+            {
 
             string warehouseCode =
                 CodeGenerator.GenerateWarehouseCode(
@@ -975,7 +984,7 @@ public class BranchesRepository : IBranchesRepository
                 $"{entity.ShortName} Warehouse";
 
 
-            WarehousesEntity warehouse =
+            warehouse =
                 new WarehousesEntity
                 {
                     CompanyId =
@@ -1037,6 +1046,8 @@ public class BranchesRepository : IBranchesRepository
 
             await _context.SaveChangesAsync();
 
+            }
+
 
             //=======================================================
             // Activity History - Branch
@@ -1080,6 +1091,7 @@ public class BranchesRepository : IBranchesRepository
             // Activity History - Warehouse
             //=======================================================
 
+            if (warehouse != null)
             _context.ActivityHistories.Add(
 
                 new ActivityHistory

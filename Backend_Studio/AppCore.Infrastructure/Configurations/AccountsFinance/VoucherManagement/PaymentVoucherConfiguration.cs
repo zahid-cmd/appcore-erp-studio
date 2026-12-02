@@ -184,6 +184,10 @@ public class PaymentVoucherConfiguration
                .IsRequired()
                .HasMaxLength(250);
 
+        builder.Property(x => x.ForBranchName)
+               .IsRequired()
+               .HasMaxLength(200);
+
         builder.HasIndex(x => x.PaymentVoucherId)
                .HasDatabaseName("IX_PaymentVoucherLines_Voucher");
     }

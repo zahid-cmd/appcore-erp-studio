@@ -932,6 +932,33 @@ public class LedgerRegistersRepository
                         .ToList();
             }
 
+            // A ledger that is debited and credited the same figure
+            // in the voucher (the Inter-Branch Current Account of a
+            // transfer between branches) is not a counter head : the
+            // real heads are the accounts the money went to / came
+            // from. With it left in, the heads never add up to this
+            // ledger's figure and the lines cannot be shown one by
+            // one (owner 2026-12-02).
+            HashSet<string> washCodes =
+                side
+                    .GroupBy(x => x.LedgerCode)
+                    .Where(g => g.Any(x => x.Debit > 0) && g.Any(x => x.Credit > 0) && Money(g.Sum(x => x.Debit - x.Credit)) == 0m)
+                    .Select(g => g.Key)
+                    .ToHashSet();
+
+            if
+            (
+                washCodes.Count > 0
+                &&
+                contra.Any(x => !washCodes.Contains(x.LedgerCode))
+            )
+            {
+                contra =
+                    contra
+                        .Where(x => !washCodes.Contains(x.LedgerCode))
+                        .ToList();
+            }
+
             // Counter heads (lines of one ledger added together)
             var heads =
                 contra
@@ -1645,6 +1672,50 @@ public class LedgerRegistersRepository
 
 
     //===========================================================
+    // Inter-branch voucher (owner 2026-12-02) : the posting adds
+    // Inter-Branch Current Account lines, so one group holds the
+    // entry of every branch. Shown as one pair per branch (never
+    // two debits against two credits) : the branch of the first
+    // line first, debit before credit inside each branch. A group
+    // of one branch keeps its order.
+    //===========================================================
+
+    private static List<VoucherEntriesEntity> PairByBranch
+    (
+        List<VoucherEntriesEntity> rows
+    )
+    {
+        List<VoucherEntriesEntity> result =
+            new();
+
+        foreach (var group in rows.GroupBy(x => x.GroupNo).OrderBy(g => g.Key))
+        {
+            List<VoucherEntriesEntity> items =
+                group.ToList();
+
+            if (items.Select(x => x.BranchId).Distinct().Count() <= 1)
+            {
+                result.AddRange(items);
+
+                continue;
+            }
+
+            result.AddRange(
+                items
+                    .GroupBy(x => x.BranchId)
+                    .OrderBy(g => g.Min(x => x.LineNo))
+                    .SelectMany(
+                        g => g
+                            .OrderBy(x => x.Credit > 0m ? 1 : 0)
+                            .ThenBy(x => x.LineNo)
+                            .ThenBy(x => x.VoucherEntryId)));
+        }
+
+        return result;
+    }
+
+
+    //===========================================================
     // One voucher
     //===========================================================
 
@@ -1690,13 +1761,18 @@ public class LedgerRegistersRepository
             await BranchNamesAsync();
 
         List<VoucherEntriesEntity> original =
-            lines.Where(x => !x.IsReversal).ToList();
+            PairByBranch(lines.Where(x => !x.IsReversal).ToList());
 
         List<VoucherEntriesEntity> reversal =
-            lines.Where(x => x.IsReversal).ToList();
+            PairByBranch(lines.Where(x => x.IsReversal).ToList());
 
         List<VoucherEntriesEntity> main =
             original.Count > 0 ? original : reversal;
+
+        // Inter-branch voucher (owner 2026-12-02) : each line says
+        // its branch, the lines come one branch after the other
+        bool manyBranches =
+            main.Select(x => x.BranchId).Distinct().Count() > 1;
 
         LedgerVoucherLineDto ToLine(VoucherEntriesEntity x) =>
             new()
@@ -1706,7 +1782,12 @@ public class LedgerRegistersRepository
                 PartyName = PartyName(parties, x.PartyType, x.PartyCode),
                 Narration = Clean(x.Narration),
                 Debit = Money(x.Debit),
-                Credit = Money(x.Credit)
+                Credit = Money(x.Credit),
+
+                BranchName =
+                    manyBranches
+                        ? branches.GetValueOrDefault(x.BranchId, x.BranchCode)
+                        : string.Empty
             };
 
         LedgerVoucherDto voucher =
@@ -1715,7 +1796,12 @@ public class LedgerRegistersRepository
                 VoucherType = type,
                 VoucherNo = no,
                 VoucherDate = DateText(main[0].VoucherDate),
-                BranchName = branches.GetValueOrDefault(main[0].BranchId, main[0].BranchCode),
+                BranchName =
+                    string.Join(
+                        ", ",
+                        main
+                            .Select(x => branches.GetValueOrDefault(x.BranchId, x.BranchCode))
+                            .Distinct()),
                 Narration =
                     main
                         .Select(x => Clean(x.Narration))

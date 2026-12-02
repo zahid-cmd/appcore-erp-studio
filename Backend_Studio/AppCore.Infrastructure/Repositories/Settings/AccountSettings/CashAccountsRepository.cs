@@ -143,6 +143,12 @@ public class CashAccountsRepository : ICashAccountsRepository
                         IsCentralCash =
                             x.IsCentralCash,
 
+                        IsPettyCash =
+                            x.IsPettyCash,
+
+                        PettyCashLimit =
+                            x.PettyCashLimit,
+
                         IsDeleted =
                             x.IsDeleted,
 
@@ -829,6 +835,17 @@ public class CashAccountsRepository : ICashAccountsRepository
             dto.IsCentralCash,
             0);
 
+        await EnsureOnePettyCashAsync(
+            dto.IsPettyCash,
+            dto.IsCentralCash,
+            branch,
+            0);
+
+        if (dto.IsCentralCash)
+        {
+            await EnsureCorporateBranchAsync(branch);
+        }
+
 
         //===========================================================
         // Create Entity
@@ -870,6 +887,12 @@ public class CashAccountsRepository : ICashAccountsRepository
 
                 IsCentralCash =
                     dto.IsCentralCash,
+
+                IsPettyCash =
+                    dto.IsPettyCash,
+
+                PettyCashLimit =
+                    PettyCashLimitOf(dto.IsPettyCash, dto.PettyCashLimit),
 
                 IsDeleted =
                     false,
@@ -1024,6 +1047,29 @@ public class CashAccountsRepository : ICashAccountsRepository
             dto.IsCentralCash,
             entity.CashAccountId);
 
+        await EnsureOnePettyCashAsync(
+            dto.IsPettyCash,
+            dto.IsCentralCash,
+            branch,
+            entity.CashAccountId);
+
+        // an account that already is the Central Cash and stays in
+        // its branch is left alone (set before the Corporate Office
+        // rule); a new tick or a new branch is checked
+        if
+        (
+            dto.IsCentralCash
+            &&
+            (
+                !entity.IsCentralCash
+                ||
+                !string.Equals((entity.Branch ?? string.Empty).Trim(), branch, StringComparison.OrdinalIgnoreCase)
+            )
+        )
+        {
+            await EnsureCorporateBranchAsync(branch);
+        }
+
 
         //===========================================================
         // Update Entity (code is never taken from the form)
@@ -1056,6 +1102,12 @@ public class CashAccountsRepository : ICashAccountsRepository
 
         entity.IsCentralCash =
             dto.IsCentralCash;
+
+        entity.IsPettyCash =
+            dto.IsPettyCash;
+
+        entity.PettyCashLimit =
+            PettyCashLimitOf(dto.IsPettyCash, dto.PettyCashLimit);
 
 
         entity.ModifiedBy =
@@ -1411,6 +1463,120 @@ public class CashAccountsRepository : ICashAccountsRepository
         {
             throw new InvalidOperationException(
                 $"'{other}' is already the Central Cash account : only one cash account can be the Central Cash.");
+        }
+    }
+
+
+    //===========================================================
+    // Petty Cash Limit (owner 2026-12-02) : the most cash the Petty
+    // Cash may hold. Kept only with the Petty Cash tick; whole
+    // taka; 0 = no limit.
+    //===========================================================
+
+    private static decimal PettyCashLimitOf
+    (
+        bool isPettyCash,
+        decimal limit
+    )
+    {
+        if (!isPettyCash)
+        {
+            return 0m;
+        }
+
+        if (limit < 0m || limit != decimal.Truncate(limit))
+        {
+            throw new InvalidOperationException(
+                "The Petty Cash Limit must be in whole taka, 0 or more (0 = no limit).");
+        }
+
+        return limit;
+    }
+
+    //===========================================================
+    // Petty Cash (owner 2026-12-02) : one cash account per branch;
+    // Daily Expenses pays from it. Never the Central Cash.
+    //===========================================================
+
+    private async Task EnsureOnePettyCashAsync
+    (
+        bool isPettyCash,
+        bool isCentralCash,
+        string branch,
+        long ownId
+    )
+    {
+        if (!isPettyCash)
+        {
+            return;
+        }
+
+        if (isCentralCash)
+        {
+            throw new InvalidOperationException(
+                "One cash account cannot be both the Central Cash and the Petty Cash.");
+        }
+
+        string key =
+            branch.Trim().ToUpper();
+
+        string? other =
+            await _context
+                .Set<CashAccountsEntity>()
+                .AsNoTracking()
+                .Where(x => x.IsPettyCash && !x.IsDeleted && x.CashAccountId != ownId && (x.Branch ?? string.Empty).Trim().ToUpper() == key)
+                .Select(x => x.DisplayName == "" ? x.CashAccountName : x.DisplayName)
+                .FirstOrDefaultAsync();
+
+        if (other != null)
+        {
+            throw new InvalidOperationException(
+                $"'{other}' is already the Petty Cash of {branch} : a branch has one Petty Cash account.");
+        }
+    }
+
+
+    //===========================================================
+    // Central Cash (owner 2026-12-02) : it belongs to a branch of
+    // the Corporate Office wing (wing 00 : WNG-<company>-00)
+    //===========================================================
+
+    private async Task EnsureCorporateBranchAsync
+    (
+        string branch
+    )
+    {
+        string key =
+            branch.Trim().ToUpper();
+
+        List<string> wingCodes =
+            await
+            (
+                from b in _context.Set<AppCore.Domain.Entities.Settings.GeneralSettings.Branches>().AsNoTracking()
+                join w in _context.Set<AppCore.Domain.Entities.Settings.GeneralSettings.Wings>().AsNoTracking()
+                    on b.WingId equals w.WingId
+                where !b.IsDeleted && b.BranchName.Trim().ToUpper() == key
+                select w.WingCode
+            )
+            .ToListAsync();
+
+        bool corporate =
+            wingCodes.Any
+            (
+                code =>
+                {
+                    string[] parts = (code ?? string.Empty).Trim().Split('-');
+
+                    return parts.Length == 3
+                           && int.TryParse(parts[2], out int wingNo)
+                           && wingNo == 0;
+                }
+            );
+
+        if (!corporate)
+        {
+            throw new InvalidOperationException(
+                $"The Central Cash must be a cash account of a Corporate Office branch (wing 00). '{branch}' is not a Corporate Office branch.");
         }
     }
 

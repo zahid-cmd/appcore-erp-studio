@@ -90,4 +90,30 @@ public interface IFundTransferRepository
     // Public Id -> internal id (live rows only; null = not found)
     Task<long?> GetIdByPublicIdAsync(
         Guid publicId);
+
+
+    // Petty Cash Limit of an account chosen in Transfer To (owner
+    // 2026-12-02) : the limit, what it holds now, the room left
+    Task<FundTransferPettyCashDto> GetPettyCashAsync(
+        string? ledgerCode);
+}
+
+
+//===============================================================
+// Petty Cash of a Transfer To account (Cash Accounts : the Petty
+// Cash tick and its limit = the most cash it may hold)
+//===============================================================
+
+public class FundTransferPettyCashDto
+{
+    public bool IsPettyCash { get; set; }
+
+    // 0 = no limit
+    public decimal Limit { get; set; }
+
+    // What the account holds now
+    public decimal Balance { get; set; }
+
+    // Limit - Balance, never below 0 (0 when there is no limit)
+    public decimal Room { get; set; }
 }

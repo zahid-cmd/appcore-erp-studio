@@ -550,7 +550,7 @@ implements OnInit
 
         visibleRows:10,
 
-        rowHeight:32,
+        rowHeight:48,
 
         headerHeight:36,
 
@@ -576,23 +576,18 @@ implements OnInit
         },
 
         {
-            header:'Warehouse Code',
-            field:'WarehouseCode',
-            width:'140px',
-            align:'center'
-        },
-
-        {
             header:'Warehouse Name',
             field:'WarehouseName',
-            width:'200px',
+            // the code under the name (owner 2026-12-02)
+            subField:'WarehouseCode',
+            width:'260px',
             align:'left'
         },
 
         {
             header:'Display Name',
             field:'DisplayName',
-            width:'220px',
+            width:'260px',
             align:'left'
         },
 

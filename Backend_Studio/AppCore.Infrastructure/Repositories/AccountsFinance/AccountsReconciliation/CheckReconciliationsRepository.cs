@@ -191,6 +191,9 @@ public class CheckReconciliationsRepository : ICheckReconciliationsRepository
         public string PartyCode { get; set; } = string.Empty;
 
         public decimal Amount { get; set; }
+
+        // Payment Voucher : the row's For Branch (null = own)
+        public long? BranchId { get; set; }
     }
 
     // A check with its (locked) source voucher
@@ -1441,11 +1444,16 @@ public class CheckReconciliationsRepository : ICheckReconciliationsRepository
             {
                 foreach (PartySlice party in source.Parties)
                 {
-                    lines.Add(
+                    CheckReconciliationVoucherLines partyLine =
                         Line(group, source.CheckNo, party.LedgerCode, party.LedgerName, party.SubGroupName,
                             party.PartyCode, PartyTypeOf(party), party.Amount, 0,
                             LineText($"Check {source.CheckNo} cleared ({source.VoucherNo})"),
-                            false));
+                            false);
+
+                    // paid for another branch : that branch's books
+                    partyLine.BranchId = party.BranchId;
+
+                    lines.Add(partyLine);
                 }
 
                 lines.Add(
@@ -1561,7 +1569,8 @@ public class CheckReconciliationsRepository : ICheckReconciliationsRepository
                                 Credit = x.Credit,
                                 Narration = x.Narration,
                                 PartyType = x.PartyType,
-                                PartyCode = x.PartyCode
+                                PartyCode = x.PartyCode,
+                                BranchId = x.BranchId
                             })
                     .ToList()
             },
@@ -2493,7 +2502,8 @@ public class CheckReconciliationsRepository : ICheckReconciliationsRepository
                                 LedgerName = x.LedgerName,
                                 SubGroupName = x.SubGroupName,
                                 PartyCode = x.PartyCode,
-                                Amount = x.Amount
+                                Amount = x.Amount,
+                                BranchId = x.ForBranchId
                             })
                     .ToList(),
                 payments
@@ -2603,7 +2613,7 @@ public class CheckReconciliationsRepository : ICheckReconciliationsRepository
                     lines[index];
 
                 PartySlice? same =
-                    slices.FirstOrDefault(x => x.LedgerCode == line.LedgerCode && x.PartyCode == line.PartyCode);
+                    slices.FirstOrDefault(x => x.LedgerCode == line.LedgerCode && x.PartyCode == line.PartyCode && x.BranchId == line.BranchId);
 
                 if (same != null)
                 {
@@ -2619,7 +2629,8 @@ public class CheckReconciliationsRepository : ICheckReconciliationsRepository
                             LedgerName = line.LedgerName,
                             SubGroupName = line.SubGroupName,
                             PartyCode = line.PartyCode,
-                            Amount = take
+                            Amount = take,
+                            BranchId = line.BranchId
                         });
                 }
 

@@ -53,7 +53,7 @@
 
         <div
             canvasBody
-            class="ws-body appcore-scrollbar">
+            class="ws-body ws-wide-panel cs-body">
 
             <!-- ================= LEFT : the fields ================= -->
 
@@ -173,47 +173,82 @@
 
                     </div>
 
-                    <app-toggle-switch
-                        label="Collection account"
-                        onText="Yes"
-                        offText="No"
-                        [(value)]="entity.CollectionAccount"
-                        (valueChange)="onValueChange()"
-                        [disabled]="isViewMode">
-                    </app-toggle-switch>
+                    <!-- Two switches a row (owner 2026-12-02) -->
+                    <div class="cs-switches">
 
-                    <app-toggle-switch
-                        label="Payment account"
-                        onText="Yes"
-                        offText="No"
-                        [(value)]="entity.PaymentAccount"
-                        (valueChange)="onValueChange()"
-                        [disabled]="isViewMode">
-                    </app-toggle-switch>
+                        <app-toggle-switch
+                            label="Collection"
+                            onText="Yes"
+                            offText="No"
+                            [(value)]="entity.CollectionAccount"
+                            (valueChange)="onValueChange()"
+                            [disabled]="isViewMode">
+                        </app-toggle-switch>
 
-                    <!-- Daily Cash Remittance : one account only -->
-                    <app-toggle-switch
-                        label="Central Cash"
-                        onText="Yes"
-                        offText="No"
-                        [(value)]="entity.IsCentralCash"
-                        (valueChange)="onValueChange()"
-                        [disabled]="isViewMode">
-                    </app-toggle-switch>
+                        <app-toggle-switch
+                            label="Payment"
+                            onText="Yes"
+                            offText="No"
+                            [(value)]="entity.PaymentAccount"
+                            (valueChange)="onValueChange()"
+                            [disabled]="isViewMode">
+                        </app-toggle-switch>
 
-                    <app-toggle-switch
-                        label="Status"
-                        onText="Active"
-                        offText="Inactive"
-                        [(value)]="entity.Status"
-                        (valueChange)="onValueChange()"
-                        [disabled]="isViewMode">
-                    </app-toggle-switch>
+                        <!-- Daily Cash Remittance : one account only -->
+                        <app-toggle-switch
+                            label="Central Cash"
+                            onText="Yes"
+                            offText="No"
+                            [(value)]="entity.IsCentralCash"
+                            (valueChange)="onValueChange()"
+                            [disabled]="isViewMode">
+                        </app-toggle-switch>
+
+                        <!-- Daily Expenses : one account per branch -->
+                        <app-toggle-switch
+                            label="Petty Cash"
+                            onText="Yes"
+                            offText="No"
+                            [(value)]="entity.IsPettyCash"
+                            (valueChange)="onPettyCashChange()"
+                            [disabled]="isViewMode">
+                        </app-toggle-switch>
+
+                        <!-- Only with the Petty Cash tick : the most
+                             cash it may hold (owner 2026-12-02) -->
+                        @if (entity.IsPettyCash)
+                        {
+                            <app-textbox
+                                class="cs-limit"
+                                label="Petty Cash Limit (Tk)"
+                                placeholder="0 = no limit"
+                                inputMode="decimal"
+                                [taka]="true"
+                                [maxLength]="12"
+                                [value]="pettyCashLimitText"
+                                (valueChange)="onPettyCashLimitChange($event)"
+                                [disabled]="isViewMode">
+                            </app-textbox>
+                        }
+
+                        <app-toggle-switch
+                            class="cs-status"
+                            label="Status"
+                            onText="Active"
+                            offText="Inactive"
+                            [(value)]="entity.Status"
+                            (valueChange)="onValueChange()"
+                            [disabled]="isViewMode">
+                        </app-toggle-switch>
+
+                    </div>
 
                     <ul class="ws-uses">
                         <li><i class="fas fa-hand-holding-dollar"></i><span>Collection accounts show when money is received</span></li>
                         <li><i class="fas fa-money-bill-transfer"></i><span>Payment accounts show when money is paid</span></li>
                         <li><i class="fas fa-vault"></i><span>Central Cash : the one account the branches remit their daily cash to</span></li>
+                        <li><i class="fas fa-coins"></i><span>Petty Cash : the one account of the branch that Daily Expenses pays from</span></li>
+                        <li><i class="fas fa-gauge-high"></i><span>Petty Cash Limit : the most cash it may hold; a Fund Transfer above it is refused (0 = no limit)</span></li>
                     </ul>
 
                 </div>

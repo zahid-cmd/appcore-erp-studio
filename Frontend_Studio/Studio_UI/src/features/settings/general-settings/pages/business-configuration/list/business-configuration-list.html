@@ -231,6 +231,20 @@
                                             </div>
                                         </td>
 
+                                        <!-- Corporate Office : no business line -->
+                                        @if (isCorporate(row.WingCode))
+                                        {
+                                            @for (line of lines; track line)
+                                            {
+                                                <td
+                                                    class="bc-cell bc-cell-none"
+                                                    title="Corporate Office : runs no business line">
+                                                    <span class="bc-none">&ndash;</span>
+                                                </td>
+                                            }
+                                        }
+                                        @else
+                                        {
                                         @for (line of lines; track line)
                                         {
                                             <td
@@ -278,8 +292,15 @@
 
                                             </td>
                                         }
+                                        }
 
                                         <td class="bc-col-count">
+                                            @if (isCorporate(row.WingCode))
+                                            {
+                                                <span class="bc-count-none">No business line</span>
+                                            }
+                                            @else
+                                            {
                                             <div class="bc-count">
                                                 <span class="bc-count-text"><b>{{ lineCount(row) }}</b> of {{ lines.length }}</span>
                                                 <span class="bc-count-bar" aria-hidden="true">
@@ -292,6 +313,7 @@
                                                     }
                                                 </span>
                                             </div>
+                                            }
                                         </td>
 
                                     </tr>
@@ -377,13 +399,32 @@
 
                                     <span class="bc-wing-count">
 
-                                        {{ (wingDrafts[wing.WingId] ?? []).length }} core
+                                        {{ isCorporate(wing.WingCode) ? 'No line' : (wingDrafts[wing.WingId] ?? []).length + ' core' }}
 
                                     </span>
 
                                 </div>
 
 
+                                @if (isCorporate(wing.WingCode))
+                                {
+                                    <div class="bc-wing-locked">
+
+                                        <i class="fas fa-lock"></i>
+
+                                        <span>
+
+                                            <b>No business line</b>
+
+                                            The Corporate Office runs no business line :
+                                            accounts, payments and central cash only.
+
+                                        </span>
+
+                                    </div>
+                                }
+                                @else
+                                {
                                 <div class="bc-wing-section-label">Core business lines</div>
 
                                 <div class="bc-wing-lines">
@@ -452,6 +493,8 @@
                                     </button>
 
                                 </div>
+
+                                }
 
                             </div>
                         }

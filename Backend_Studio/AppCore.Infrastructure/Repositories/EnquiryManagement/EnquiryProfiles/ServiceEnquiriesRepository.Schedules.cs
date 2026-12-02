@@ -1217,22 +1217,35 @@ public partial class ServiceEnquiriesRepository
     (
         string saleDocType,
         long saleDocId,
-        long userId
+        long userId,
+        string? chassisNo = null,
+        string? reason = null
     )
     {
+        // (2026-12-02) one bike of the invoice only, when given
+        string chassis = CleanPlate(chassisNo, 50).Replace(" ", string.Empty);
+
+        string why = Squeeze(reason);
+
         List<ServiceVehiclesEntity> vehicles =
             await Vehicles
-                .Where(x => !x.IsDeleted && x.SaleSource == "Sale" && x.SaleDocType == saleDocType && x.SaleDocId == saleDocId)
+                .Where(x => !x.IsDeleted
+                            && x.IsActive
+                            && x.SaleSource == "Sale"
+                            && x.SaleDocType == saleDocType
+                            && x.SaleDocId == saleDocId
+                            && (chassis == "" || x.ChassisNo == chassis))
                 .ToListAsync();
 
         foreach (ServiceVehiclesEntity vehicle in vehicles)
         {
             vehicle.IsActive = false;
-            vehicle.Remarks = Cut($"Sale returned {Today():dd-MMM-yyyy}. {vehicle.Remarks}".Trim(), 500);
+            vehicle.Remarks =
+                Cut((why.Length > 0 ? $"{why} ({Today():dd-MMM-yyyy}). {vehicle.Remarks}" : $"Sale returned {Today():dd-MMM-yyyy}. {vehicle.Remarks}").Trim(), 500);
             vehicle.ModifiedBy = userId;
             vehicle.ModifiedDate = DateTime.UtcNow;
 
-            AddVehicleHistory(vehicle, "Update", "Stopped", DescribeVehicle(vehicle, "stopped : the sale was returned"), userId);
+            AddVehicleHistory(vehicle, "Update", "Stopped", DescribeVehicle(vehicle, why.Length > 0 ? $"stopped : {why}" : "stopped : the sale was returned"), userId);
         }
 
         await _context.SaveChangesAsync();

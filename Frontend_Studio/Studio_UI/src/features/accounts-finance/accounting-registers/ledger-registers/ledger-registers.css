@@ -561,18 +561,18 @@
     width:100%;
     border-collapse:collapse;
     table-layout:fixed;
-    font-size:12px;
+    font-size:13.5px;
 }
 
-.lr-table col.c-sl     { width:44px; }
-.lr-table col.c-date   { width:98px; }
-.lr-table col.c-vno    { width:215px; }
-.lr-table col.c-ref    { width:120px; }
-.lr-table col.c-status { width:104px; }
+.lr-table col.c-sl     { width:46px; }
+.lr-table col.c-date   { width:104px; }
+.lr-table col.c-vno    { width:225px; }
+.lr-table col.c-ref    { width:230px; }
+.lr-table col.c-status { width:100px; }
 .lr-table col.c-sub    { width:30%; }
-.lr-table col.c-amt    { width:116px; }
-.lr-table col.c-bal    { width:136px; }
-.lr-table col.c-note   { width:15%; }
+.lr-table col.c-amt    { width:122px; }
+.lr-table col.c-bal    { width:140px; }
+.lr-table col.c-note   { width:12%; }
 
 .lr-th-part span
 {
@@ -591,9 +591,9 @@
     border-bottom:1px solid #cfd9ea;
     background:#f1f5fb;
     color:#334155;
-    font-size:10.5px;
-    font-weight:800;
-    letter-spacing:.6px;
+    font-size:11.5px;
+    font-weight:600;
+    letter-spacing:.5px;
     text-align:left;
     text-transform:uppercase;
     white-space:nowrap;
@@ -604,7 +604,8 @@
     height:38px;
     padding:4px 10px;
     border-bottom:1px solid #f0f3f8;
-    color:#0f172a;
+    color:#1e293b;
+    font-weight:400;
     vertical-align:middle;
 }
 
@@ -628,14 +629,14 @@
     margin-left:6px;
     color:#94a3b8;
     font-family:'JetBrains Mono', 'Cascadia Mono', Consolas, monospace;
-    font-size:10.5px;
+    font-size:12px;
 }
 
 /* Short notes : the line's own narration */
 .lr-note-c
 {
     color:#475569;
-    font-size:11.5px;
+    font-size:12.5px;
     font-style:italic;
 }
 
@@ -647,7 +648,7 @@
     border-bottom:1px solid #e9eef6;
     background:#fbfcfe;
     color:#64748b;
-    font-size:11.5px;
+    font-size:12.5px;
 }
 
 .lr-table tr.lr-narr td
@@ -691,8 +692,8 @@
 
 .lr-sl
 {
-    color:#94a3b8;
-    font-size:11px;
+    color:#64748b;
+    font-size:12.5px;
     font-variant-numeric:tabular-nums;
 }
 
@@ -720,8 +721,8 @@
     background:transparent;
     color:#0b2a5b;
     font-family:'JetBrains Mono', 'Cascadia Mono', Consolas, monospace;
-    font-size:11.5px;
-    font-weight:700;
+    font-size:13px;
+    font-weight:500;
     cursor:pointer;
 }
 
@@ -763,7 +764,7 @@
 
 .lr-ledger
 {
-    font-weight:600;
+    font-weight:500;
 }
 
 .lr-party
@@ -775,7 +776,7 @@
 
 .lr-bal
 {
-    font-weight:700;
+    font-weight:600;
 }
 
 /* Balance on the ledger's normal side : green; other side : red */
@@ -1011,7 +1012,7 @@
 
     .lr-table col.c-vno
     {
-        width:210px;
+        width:215px;
     }
 }
 
@@ -1285,4 +1286,36 @@
     {
         margin-left: auto;
     }
+}
+
+
+/*---------------------------------------------------------------
+  Voucher view, inter-branch voucher : a slim heading over the
+  pair of each branch (owner 2026-12-02)
+---------------------------------------------------------------*/
+
+.lr-vlines tr.lr-vbranch td
+{
+    padding: 5px 10px;
+    border-top: 1px solid #dbe3ef;
+    background: #eef4ff;
+    color: #1e40af;
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+}
+
+.lr-vlines tr.lr-vbranch i
+{
+    margin-right: 5px;
+    font-size: 10.5px;
+}
+
+/* Ref No : full reference, readable mono */
+.lr-table td.lr-mono
+{
+    font-size:12.5px;
+    font-weight:400;
+    letter-spacing:0;
+    color:#334155;
 }

@@ -358,3 +358,252 @@ app-form-modal
 {
     flex: 1 0 auto;
 }
+
+
+/*---------------------------------------------------------------
+  Short Notes fills the row up to the Add button (owner
+  2026-12-02) : the notes box takes columns 2 and 3 of row 2, the
+  Add button sits on its right end
+---------------------------------------------------------------*/
+
+@media (min-width: 1101px)
+{
+    .te-grid-3 > .te-notes-wide
+    {
+        grid-column: 2 / -1;
+        grid-row: 2;
+        display: block;
+        justify-self: start;
+        width: calc(100% - 190px);
+        min-width: 0;
+    }
+
+    .te-grid-3 > .te-add-over
+    {
+        grid-column: 3;
+        grid-row: 2;
+        position: relative;
+        z-index: 1;
+        pointer-events: none;
+    }
+
+    .te-grid-3 > .te-add-over > *
+    {
+        pointer-events: auto;
+    }
+}
+
+
+/*---------------------------------------------------------------
+  Current balance of the chosen account : one fixed strip under
+  each card (owner 2026-12-02). Always there, same height, so the
+  cards never jump.
+---------------------------------------------------------------*/
+
+.tre-info
+{
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 12px;
+    height: 32px;
+    margin: 0 20px 12px;
+    padding: 0 12px;
+    border: 1px solid #dbeafe;
+    border-radius: 10px;
+    background: #f5f9ff;
+    color: #334155;
+    font-size: 12.5px;
+    white-space: nowrap;
+    overflow: hidden;
+}
+
+.tre-info > i
+{
+    color: #3b82f6;
+}
+
+.tre-info b
+{
+    font-weight: 800;
+}
+
+.tre-info-amount
+{
+    color: #0f172a;
+}
+
+.tre-info-amount.tre-info-minus
+{
+    color: #be123c;
+}
+
+.tre-info.tre-info-empty
+{
+    border-color: #e2e8f0;
+    background: #f8fafc;
+    color: #94a3b8;
+}
+
+.tre-info.tre-info-empty > i,
+.tre-info.tre-info-empty .tre-info-amount
+{
+    color: #cbd5e1;
+}
+
+.tre-info-tag
+{
+    margin-left: auto;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: #fef3c7;
+    color: #92400e;
+    font-weight: 800;
+    font-size: 11.5px;
+}
+
+.tre-info-muted
+{
+    color: #94a3b8;
+}
+
+.tre-info-room
+{
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: #dcfce7;
+    color: #166534;
+}
+
+.tre-info-room.tre-info-full
+{
+    background: #ffe4e6;
+    color: #be123c;
+}
+
+
+/*---------------------------------------------------------------
+  Clear button of a card, left of Add (owner 2026-12-02)
+---------------------------------------------------------------*/
+
+.vit-add-cell
+{
+    gap: 8px;
+}
+
+.te-clear
+{
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 7px;
+    background: #ffffff;
+    color: #475569;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.15s ease;
+}
+
+.te-clear > i
+{
+    font-size: 11px;
+    color: #64748b;
+}
+
+.te-clear:hover:not(:disabled)
+{
+    background: #f1f5f9;
+}
+
+.te-clear:disabled
+{
+    background: #f8fafc;
+    color: #94a3b8;
+    cursor: not-allowed;
+}
+
+/* Bank Transfer / MFS row : Charge / Notes left, Clear + Add right */
+.te-add-row > .te-clear
+{
+    margin-left: auto;
+}
+
+
+/*---------------------------------------------------------------
+  Layout 2 (owner 2026-12-02) : one more row in both sections, so
+  the Sub-Group and the Account are two cells wide.
+    Row 1 : Account Type | Account Sub-Group (two cells)
+    Row 2 : Account (two cells) | Amount
+    Row 3 : Short Notes ... Clear, Add
+            (Bank : Method, Reference; MFS : Transaction ID; their
+            Charge / Notes + Add row comes under it as before)
+  And more room : between the rows, around the boxes, under the
+  balance strip.
+---------------------------------------------------------------*/
+
+.vmd-v2 .tre-entry .vmd-grid.te-grid-3
+{
+    gap: 12px 18px;
+    padding: 14px 20px 14px;
+}
+
+.vmd-v2 .tre-entry .tre-info
+{
+    margin: 2px 20px 16px;
+}
+
+@media (min-width: 1101px)
+{
+    .vmd-v2 .tre-entry .te-grid-3 > app-search-dropdown:nth-of-type(1)
+    {
+        grid-row: 1;
+        grid-column: 2 / span 2;
+        --dropdown-width: 100%;
+    }
+
+    .vmd-v2 .tre-entry .te-grid-3 > app-search-dropdown:nth-of-type(2)
+    {
+        grid-row: 2;
+        grid-column: 1 / span 2;
+        --dropdown-width: 100%;
+    }
+
+    .vmd-v2 .tre-entry .te-grid-3 > app-textbox:nth-of-type(1)
+    {
+        grid-row: 2;
+        grid-column: 3;
+    }
+
+    /* Short Notes : the whole third row, up to Clear + Add */
+    .vmd-v2 .tre-entry .te-grid-3 > .te-notes-wide
+    {
+        grid-row: 3;
+        grid-column: 1 / -1;
+    }
+
+    .vmd-v2 .tre-entry .te-grid-3 > .te-add-over
+    {
+        grid-row: 3;
+        grid-column: 3;
+    }
+
+    /* Bank cheque : Method at the left, Clear + Add at the right */
+    .vmd-v2 .tre-entry .te-grid-3 > .te-add-cell:not(.te-add-row):not(.te-add-over)
+    {
+        grid-column: 3;
+    }
+}
+
+
+/* Clear : the same height and corners as Add (owner 2026-12-02) */
+.vmd-card .te-clear
+{
+    height: 36px;
+    border-radius: 9px;
+}

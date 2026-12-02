@@ -897,3 +897,624 @@
     background: #e8edf3;
     color: #334155;
 }
+
+
+/*---------------------------------------------------------------
+  Payment Voucher, Corporate Office (owner 2026-12-02) : three
+  balanced rows, the supplier / customer name two cells wide
+
+      Ledger Type       | Account Ledger (two cells)
+      Account Sub-Group | Associate Branch | Amount
+      Short Notes (two cells)               | Add
+---------------------------------------------------------------*/
+
+@media (min-width: 561px)
+{
+    .vmd-grid-branch > .vmd-f-sub
+    {
+        grid-row: 2;
+        grid-column: 1;
+    }
+
+    .vmd-grid-branch > .vmd-f-branch
+    {
+        grid-row: 2;
+        grid-column: 2;
+    }
+
+    .vmd-grid-branch > .vmd-f-ledger
+    {
+        grid-row: 1;
+        grid-column: 2 / span 2;
+
+        /* the box is 360px wide by default : fill both cells */
+        --dropdown-width: 100%;
+    }
+
+    .vmd-grid-branch > .vmd-f-amount
+    {
+        grid-row: 2;
+        grid-column: 3;
+    }
+
+    .vmd-grid-branch > .vmd-f-notes
+    {
+        grid-row: 3;
+        grid-column: 1 / span 2;
+    }
+
+    .vmd-grid-branch > .vmd-f-add
+    {
+        grid-row: 3;
+        grid-column: 3;
+    }
+}
+
+
+/*---------------------------------------------------------------
+  Payment Voucher, Corporate Office : what each branch owes on the
+  picked supplier / customer, a click selects the branch (owner
+  2026-12-02)
+---------------------------------------------------------------*/
+
+.vmd-dues
+{
+    margin: 0 20px 14px 22px;
+    padding: 8px 10px 10px;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background: #f8fafc;
+}
+
+.vmd-dues-head
+{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 20px;
+    margin-bottom: 7px;
+    color: #94a3b8;
+    font-size: 11.5px;
+}
+
+.vmd-dues-title
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: #475569;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.vmd-dues-title i
+{
+    color: #3b6fe0;
+    font-size: 11px;
+}
+
+/* fixed : two branches a row, the amount at the right edge */
+.vmd-dues-grid
+{
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 8px;
+}
+
+.vmd-due
+{
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    height: 32px;
+    padding: 0 10px;
+    border: 1px solid #dbe3ef;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #334155;
+    font-family: inherit;
+    font-size: 12.5px;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+}
+
+.vmd-due i
+{
+    flex: 0 0 auto;
+    color: #cbd5e1;
+    font-size: 13px;
+}
+
+.vmd-due span
+{
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-weight: 600;
+}
+
+.vmd-due b
+{
+    flex: 0 0 auto;
+    color: #1e40af;
+    font-weight: 700;
+}
+
+.vmd-due.vmd-due-zero b
+{
+    color: #94a3b8;
+    font-weight: 500;
+}
+
+.vmd-due:hover:not(:disabled)
+{
+    border-color: #93b4f5;
+    background: #f5f8ff;
+}
+
+.vmd-due.vmd-due-on
+{
+    border-color: #3b6fe0;
+    background: #e8f0ff;
+    color: #1e3a8a;
+}
+
+.vmd-due.vmd-due-on i
+{
+    color: #2563eb;
+}
+
+.vmd-due:disabled
+{
+    cursor: default;
+    opacity: 0.6;
+}
+
+@media (max-width: 560px)
+{
+    .vmd-dues-grid
+    {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* the total of all branches, at the right of the panel title */
+.vmd-dues-head .vmd-dues-note
+{
+    color: #64748b;
+}
+
+.vmd-dues-head .vmd-dues-note b
+{
+    color: #1e40af;
+    font-weight: 700;
+}
+
+/* Receipt Voucher : the panel only shows (the voucher's own branch
+   is marked), nothing to click */
+.vmd-due.vmd-due-view
+{
+    cursor: default;
+    pointer-events: none;
+}
+
+
+/*---------------------------------------------------------------
+  The mode box in the header of the Receipt / Payment Mode section
+  (owner 2026-12-02); its Account Ledger fills both cells
+---------------------------------------------------------------*/
+
+.vmd-card-header > .vmd-head-mode
+{
+    flex: 0 0 220px;
+    width: 220px;
+    margin-left: auto;
+    font-size: 14px;
+    font-weight: 400;
+    letter-spacing: 0;
+}
+
+.vmd-grid-money > app-search-dropdown:nth-of-type(2)
+{
+    --dropdown-width: 100%;
+}
+
+@media (max-width: 560px)
+{
+    .vmd-card-header > .vmd-head-mode
+    {
+        flex-basis: 150px;
+        width: 150px;
+    }
+}
+
+
+/*---------------------------------------------------------------
+  Short Notes reaches the Add button in both sections (owner
+  2026-12-02) : the button keeps one width at the right, the notes
+  box grows over the free part of the last cell
+---------------------------------------------------------------*/
+
+@media (min-width: 561px)
+{
+    .vmd-grid-entry > .vmd-add-cell
+    {
+        justify-self: end;
+    }
+
+    .vmd-grid-entry > .vmd-add-cell .vmd-add
+    {
+        width: 88px;
+        min-width: 88px;
+    }
+
+    /* one cell wide : over the gap and the next cell, up to the
+       button (88px) and a 12px space */
+    .vmd-grid-money > app-textbox:nth-of-type(2),
+    .vmd-grid-entry > .vmd-f-notes
+    {
+        width: calc(200% + var(--vmd-gap, 18px) - 184px);
+        max-width: none;
+    }
+
+    /* Corporate Office layout : the notes box is two cells wide */
+    .vmd-grid-branch > .vmd-f-notes
+    {
+        width: calc(150% + (var(--vmd-gap, 18px) / 2) - 184px);
+        max-width: none;
+    }
+}
+
+
+/*===============================================================
+  Layout 2 (owner 2026-12-02) : Voucher Information sits on the
+  right, before a narrower Detail Narration; the entry sections
+  take the whole left side. Account Details : Account Sub-Group
+  and Account Ledger two cells wide, on three rows.
+===============================================================*/
+
+@media (min-width: 1101px)
+{
+    .vmd.vmd-v2
+    {
+        grid-template-columns:
+            minmax(0, 5fr) minmax(0, 3.9fr) minmax(0, 4.1fr);
+        grid-template-areas:
+            "entry info narr"
+            "entry summary summary";
+    }
+
+    .vmd-v2 > .vmd-info
+    {
+        grid-area: info;
+    }
+
+    .vmd-v2 > .vmd-narr
+    {
+        grid-area: narr;
+    }
+
+    .vmd-v2 > .vmd-entry-col
+    {
+        grid-area: entry;
+    }
+
+    .vmd-v2 > .vmd-summary-slot
+    {
+        grid-area: summary;
+    }
+}
+
+@media (min-width: 561px)
+{
+    /* Row 1 : Ledger Type | Account Sub-Group (two cells)
+       Row 2 : Account Ledger (two cells) | Amount
+       Row 3 : Short Notes ... Add
+       (the Corporate Office layout keeps its own order) */
+    .vmd-v2 .vmd-grid-entry:not(.vmd-grid-branch) > .vmd-f-sub
+    {
+        grid-row: 1;
+        grid-column: 2 / span 2;
+        --dropdown-width: 100%;
+    }
+
+    .vmd-v2 .vmd-grid-entry:not(.vmd-grid-branch) > .vmd-f-ledger
+    {
+        grid-row: 2;
+        grid-column: 1 / span 2;
+        --dropdown-width: 100%;
+    }
+
+    .vmd-v2 .vmd-grid-entry:not(.vmd-grid-branch) > .vmd-f-amount
+    {
+        grid-row: 2;
+        grid-column: 3;
+    }
+
+    .vmd-v2 .vmd-grid-entry:not(.vmd-grid-branch) > .vmd-f-notes
+    {
+        grid-row: 3;
+        grid-column: 1 / span 2;
+        width: calc(150% + (var(--vmd-gap, 18px) / 2) - 184px);
+        max-width: none;
+    }
+
+    .vmd-v2 .vmd-grid-entry:not(.vmd-grid-branch) > .vmd-f-add
+    {
+        grid-row: 3;
+        grid-column: 3;
+    }
+}
+
+/* Voucher Information on the right : the whole Voucher No shows */
+@media (min-width: 1101px)
+{
+    .vmd-v2 > .vmd-info .vmd-grid-2
+    {
+        grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+        gap: 6px 12px;
+    }
+}
+
+
+/*===============================================================
+  Layout 2, polish (owner 2026-12-02) : one readable scale on the
+  whole page. Small texts (panel, hints, chips, balance) go up to
+  13px or more; the summary gives the Particulars the room, so a
+  ledger with its code stays on one line.
+===============================================================*/
+
+/* --- Transaction Summary --- */
+
+.vmd-v2 .vmd-table
+{
+    font-size: 15px;
+}
+
+.vmd-v2 .vmd-table th
+{
+    font-size: 13.5px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: #475569;
+}
+
+.vmd-v2 .vmd-col-sl
+{
+    width: 46px;
+}
+
+.vmd-v2 .vmd-col-notes
+{
+    width: 19%;
+}
+
+.vmd-v2 .vmd-col-num
+{
+    width: 132px;
+}
+
+.vmd-v2 .vmd-col-action
+{
+    width: 68px;
+}
+
+.vmd-v2 .vmd-ledger
+{
+    font-size: 15px;
+    line-height: 1.35;
+}
+
+.vmd-v2 .vmd-sub
+{
+    margin-top: 2px;
+    font-size: 13px;
+}
+
+.vmd-v2 .vmd-notes
+{
+    font-size: 14px;
+}
+
+.vmd-v2 .vmd-table-foot td
+{
+    font-size: 16px;
+}
+
+/* --- Section headers --- */
+
+.vmd-v2 .vmd-side
+{
+    font-size: 11.5px;
+}
+
+.vmd-v2 .vmd-count
+{
+    font-size: 13px;
+}
+
+.vmd-v2 .vmd-curbal.vmd-curbal-head .vmd-curbal-label
+{
+    font-size: 12.5px;
+    color: #64748b;
+}
+
+.vmd-v2 .vmd-curbal.vmd-curbal-head .vmd-curbal-value
+{
+    font-size: 14px;
+}
+
+/* --- Entry sections --- */
+
+.vmd-v2 .vmd-grid
+{
+    gap: 8px 18px;
+    padding: 10px 20px 12px;
+}
+
+/* a locked section stays readable */
+.vmd-v2 .vmd-locked .vmd-grid
+{
+    opacity: 0.85;
+}
+
+.vmd-v2 .vmd-error,
+.vmd-v2 .vmd-hint
+{
+    font-size: 13px;
+}
+
+/* --- Due By Branch --- */
+
+.vmd-v2 .vmd-dues
+{
+    margin-bottom: 12px;
+    padding: 9px 12px 11px;
+}
+
+.vmd-v2 .vmd-dues-head
+{
+    margin-bottom: 8px;
+    font-size: 12.5px;
+}
+
+.vmd-v2 .vmd-dues-title
+{
+    font-size: 13px;
+}
+
+.vmd-v2 .vmd-dues-head .vmd-dues-note
+{
+    font-size: 12.5px;
+}
+
+.vmd-v2 .vmd-due
+{
+    height: 34px;
+    font-size: 13px;
+}
+
+.vmd-v2 .vmd-due b
+{
+    font-size: 13px;
+}
+
+
+/*===============================================================
+  Layout 2, section headers (owner 2026-12-02) : deeper, and each
+  section with its own colour so it is known at a glance.
+  One colour for all of them (owner, same day) : the navy of the
+  Transaction Summary.
+  A solid badge with a white icon, a deeper tint behind the title,
+  a coloured line under the header.
+===============================================================*/
+
+.vmd-v2 .vmd-card-header
+{
+    --vmd-h-a: #cfd8ea;
+    --vmd-h-b: #e6ebf5;
+    --vmd-h-line: #d3deef;
+    --vmd-h-badge: #1e293b;
+    --vmd-h-text: #0f172a;
+
+    border-bottom: 1px solid var(--vmd-h-line);
+    background:
+        linear-gradient(100deg, #e8ecf2 0%, #e2edff 45%, #ffffff 100%);
+    color: var(--vmd-h-text);
+}
+
+.vmd-v2 .vmd-card-header > span:first-of-type
+{
+    color: var(--vmd-h-text);
+    font-weight: 700;
+}
+
+.vmd-v2 .vmd-card-header > i:first-child
+{
+    background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
+    color: #ffffff;
+    box-shadow: 0 2px 6px -2px #1d4ed8;
+}
+
+/* The entry sections had side-keyed (debit / credit) header rules :
+   here the section decides, also for the bar at the left */
+.vmd.vmd-v2 .vmd-entry-col .vmd-card > .vmd-card-header
+{
+    border-bottom: 1px solid var(--vmd-h-line);
+    background:
+        linear-gradient(100deg, #e8ecf2 0%, #e2edff 45%, #ffffff 100%);
+}
+
+.vmd.vmd-v2 .vmd-entry-col .vmd-card > .vmd-card-header > i:first-child
+{
+    background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
+    color: #ffffff;
+    box-shadow: 0 2px 6px -2px #1d4ed8;
+}
+
+.vmd.vmd-v2 .vmd-entry-col .vmd-card.vmd-card::before
+{
+    background: linear-gradient(180deg, #475569 0%, #1e293b 100%);
+}
+
+/* a section not open yet : still its own colour, a little softer */
+.vmd.vmd-v2 .vmd-entry-col .vmd-card.vmd-locked > .vmd-card-header
+{
+    filter: saturate(0.8);
+}
+
+
+/*---------------------------------------------------------------
+  Clear, left of Add in every entry section (owner 2026-12-02) :
+  the same look as the Fund Transfer one. The notes box stops
+  before it : Add 88 + space 8 + Clear 76 + space 12 = 184px
+---------------------------------------------------------------*/
+
+.vmd-add-cell,
+.vmd-v2 .vit-add-cell
+{
+    gap: 8px;
+}
+
+.vmd-clear
+{
+    flex: 0 0 76px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: 76px;
+    height: 36px;
+    padding: 0;
+    border: 1px solid #cbd5e1;
+    border-radius: 9px;
+    background: #ffffff;
+    color: #475569;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.15s ease;
+}
+
+.vmd-clear > i
+{
+    font-size: 11px;
+    color: #64748b;
+}
+
+.vmd-clear:hover:not(:disabled)
+{
+    background: #f1f5f9;
+}
+
+.vmd-clear:disabled
+{
+    background: #f8fafc;
+    color: #94a3b8;
+    cursor: not-allowed;
+}

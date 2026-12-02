@@ -1696,6 +1696,22 @@ public class AppDbContext
     set;
     } = null!;
 
+    // Daily Expenses : the entry and its expense heads
+    // (MANUAL : DailyExpenses_Engine.sql; NO Code Sync)
+    public DbSet<AppCore.Domain.Entities.AccountsFinance.VoucherManagement.DailyExpenses>
+    DailyExpenseRows
+    {
+    get;
+    set;
+    } = null!;
+
+    public DbSet<AppCore.Domain.Entities.AccountsFinance.VoucherManagement.DailyExpenseLines>
+    DailyExpenseLineRows
+    {
+    get;
+    set;
+    } = null!;
+
 
     // Spare Part ↔ Warehouse / Rack / Shelf (one row per warehouse)
     public DbSet<AppCore.Domain.Entities.Settings.ProductSettings.SparePartLocations>

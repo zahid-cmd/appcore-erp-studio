@@ -1601,6 +1601,8 @@ public class FundTransferRepository : IFundTransferRepository
                 .OrderBy(x => x.LineNo)
                 .ToListAsync();
 
+        await EnsurePettyCashLimitAsync(lines);
+
         await _postingService.PostAsync(
             new VoucherPostingRequest
             {
@@ -1630,6 +1632,140 @@ public class FundTransferRepository : IFundTransferRepository
         AddHistory(entity, "Post", "Posted", userId, now);
     }
 
+
+    //===========================================================
+    // Petty Cash Limit (owner 2026-12-02) : a Petty Cash account
+    // (Cash Accounts : the Petty Cash tick) may hold its limit at
+    // most. A transfer that would take it above is refused.
+    // Limit 0 = no limit.
+    //===========================================================
+
+    private async Task
+        EnsurePettyCashLimitAsync
+        (
+            List<FundTransferLines> lines
+        )
+    {
+        var incoming =
+            lines
+                .Where(x => IsSide(x.Side, ToSide) && !string.IsNullOrWhiteSpace(x.LedgerCode))
+                .GroupBy(x => x.LedgerCode)
+                .Select(g => new { LedgerCode = g.Key, Amount = g.Sum(x => x.Amount) })
+                .ToList();
+
+        if (incoming.Count == 0)
+        {
+            return;
+        }
+
+        List<string> codes =
+            incoming.Select(x => x.LedgerCode).ToList();
+
+        var limited =
+            await _context
+                .Set<AppCore.Domain.Entities.Settings.AccountSettings.CashAccounts>()
+                .AsNoTracking()
+                .Where(x => !x.IsDeleted && x.IsPettyCash && x.PettyCashLimit > 0 && codes.Contains(x.CashAccountCode))
+                .Select(x => new { x.CashAccountCode, x.CashAccountName, x.DisplayName, x.PettyCashLimit })
+                .ToListAsync();
+
+        foreach (var account in limited)
+        {
+            decimal coming =
+                incoming.First(x => x.LedgerCode == account.CashAccountCode).Amount;
+
+            // what leaves the same account in this transfer
+            decimal going =
+                lines
+                    .Where(x => IsSide(x.Side, FromSide) && x.LedgerCode == account.CashAccountCode)
+                    .Sum(x => x.Amount);
+
+            decimal balance =
+                await _context
+                    .Set<VoucherEntries>()
+                    .AsNoTracking()
+                    .Where(x => x.LedgerCode == account.CashAccountCode)
+                    .SumAsync(x => (decimal?)(x.Debit - x.Credit))
+                ?? 0m;
+
+            if (balance + coming - going <= account.PettyCashLimit)
+            {
+                continue;
+            }
+
+            string name =
+                string.IsNullOrWhiteSpace(account.DisplayName)
+                    ? account.CashAccountName
+                    : account.DisplayName;
+
+            decimal room =
+                Math.Max(0m, account.PettyCashLimit - balance);
+
+            static string Tk(decimal value) =>
+                Math.Round(value, 0).ToString("#,##0", CultureInfo.InvariantCulture);
+
+            throw new InvalidOperationException(
+                $"{name} may hold Tk {Tk(account.PettyCashLimit)} at most (Cash Accounts : Petty Cash Limit). " +
+                $"It has Tk {Tk(balance)} now, so Tk {Tk(room)} at most can be sent; Tk {Tk(coming)} is too much.");
+        }
+    }
+
+    //===========================================================
+    // Petty Cash of a Transfer To account : the form shows the
+    // limit and fills the amount with the room left
+    //===========================================================
+
+    public async Task<FundTransferPettyCashDto>
+        GetPettyCashAsync
+        (
+            string? ledgerCode
+        )
+    {
+        string code =
+            (ledgerCode ?? string.Empty).Trim();
+
+        if (code.Length == 0)
+        {
+            return new FundTransferPettyCashDto();
+        }
+
+        // Current balance : every account chosen on the form shows
+        // it (owner 2026-12-02), not only a Petty Cash
+        decimal balance =
+            await _context
+                .Set<VoucherEntries>()
+                .AsNoTracking()
+                .Where(x => x.LedgerCode == code)
+                .SumAsync(x => (decimal?)(x.Debit - x.Credit))
+            ?? 0m;
+
+        var account =
+            await _context
+                .Set<AppCore.Domain.Entities.Settings.AccountSettings.CashAccounts>()
+                .AsNoTracking()
+                .Where(x => !x.IsDeleted && x.IsPettyCash && x.CashAccountCode == code)
+                .Select(x => new { x.PettyCashLimit })
+                .FirstOrDefaultAsync();
+
+        if (account == null)
+        {
+            return new FundTransferPettyCashDto
+            {
+                Balance = balance
+            };
+        }
+
+        return new FundTransferPettyCashDto
+        {
+            IsPettyCash = true,
+            Limit = account.PettyCashLimit,
+            Balance = balance,
+            Room =
+                account.PettyCashLimit > 0
+                    ? Math.Max(0m, account.PettyCashLimit - balance)
+                    : 0m
+        };
+    }
 
     //===========================================================
     // Business date (Bangladesh time, whatever the server clock)

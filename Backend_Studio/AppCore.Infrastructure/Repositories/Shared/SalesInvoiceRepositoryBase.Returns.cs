@@ -2332,6 +2332,15 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 source.SalesInvoiceLineId,
                 why,
                 keepDelivered: true);
+
+            // The bike is ours again : no more a sold bike for
+            // Service (2026-12-02)
+            await AppCore.Infrastructure.Platform.Sales.ServiceVehicleSaleWriter.StopForInvoiceAsync(
+                _context,
+                invoice.SalesInvoiceId,
+                $"Sales return {row.ReturnNo}",
+                userId,
+                bike.ChassisNo);
         }
 
         row.Status = StatusPosted;
@@ -3554,6 +3563,15 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                     source.SalesInvoiceLineId,
                     why,
                     keepDelivered: true);
+
+                // The bike is ours again : no more a sold bike for
+                // Service (2026-12-02)
+                await AppCore.Infrastructure.Platform.Sales.ServiceVehicleSaleWriter.StopForInvoiceAsync(
+                    _context,
+                    invoice.SalesInvoiceId,
+                    $"Sales return {row.ReturnNo}",
+                    userId,
+                    bike.ChassisNo);
             }
         }
 

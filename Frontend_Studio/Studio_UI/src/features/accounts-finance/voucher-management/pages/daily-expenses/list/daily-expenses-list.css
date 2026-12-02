@@ -1,0 +1,257 @@
+/* Daily Expenses : the list and its cancel pop-up (light colors) */
+
+@import '../../../../../../shared/styles/app-list-page.css';
+
+
+/* ---------------------------------------------------------
+   Toolbar : the Petty Cash of the branch
+--------------------------------------------------------- */
+
+.dex-cash
+{
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 12px;
+    border: 1px solid #cfe0fb;
+    border-radius: 999px;
+    background: #f3f8ff;
+    color: #1e3a8a;
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.dex-cash.dex-cash-bad
+{
+    border-color: #fbd5d5;
+    background: #fff5f5;
+    color: #be123c;
+}
+
+.dex-status-dd
+{
+    width: 170px;
+}
+
+
+/* ---------------------------------------------------------
+   The pop-up
+--------------------------------------------------------- */
+
+.dex-backdrop
+{
+    position: fixed;
+    inset: 0;
+    z-index: 1200;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    box-sizing: border-box;
+    background: rgba(15, 23, 42, .45);
+}
+
+.dex-modal
+{
+    display: flex;
+    flex-direction: column;
+    width: min(980px, 100%);
+    max-height: 100%;
+    border-radius: 18px;
+    overflow: hidden;
+    background: #f8fafd;
+    box-shadow: 0 24px 60px rgba(15, 23, 42, .22), 0 0 0 1px rgba(15, 23, 42, .05);
+}
+
+.dex-modal.dex-modal-small
+{
+    width: min(560px, 100%);
+}
+
+.dex-head
+{
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 16px 20px 16px 22px;
+    border-bottom: 1px solid #dbe7fb;
+    background: linear-gradient(120deg, #f3f8ff 0%, #e6f0ff 55%, #dcebff 100%);
+    color: #0f172a;
+}
+
+.dex-head.dex-head-bad
+{
+    border-bottom-color: #fbd5d5;
+    background: linear-gradient(120deg, #fff6f6 0%, #ffecec 55%, #ffe2e2 100%);
+}
+
+.dex-head-icon
+{
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    background: #ffffff;
+    color: #1d4ed8;
+    font-size: 18px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, .12);
+}
+
+.dex-head-bad .dex-head-icon
+{
+    color: #be123c;
+}
+
+.dex-head-title
+{
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.dex-head-title b
+{
+    font-size: 16px;
+    font-weight: 800;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.dex-head-title small
+{
+    color: #475569;
+    font-size: 12.5px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.dex-x
+{
+    flex: 0 0 auto;
+    width: 34px;
+    height: 34px;
+    border: 0;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, .7);
+    color: #475569;
+    font-size: 15px;
+    cursor: pointer;
+}
+
+.dex-x:hover
+{
+    background: #ffffff;
+    color: #0f172a;
+}
+
+.dex-body
+{
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px 22px;
+}
+
+.dex-msg
+{
+    flex: 0 0 auto;
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    padding: 9px 13px;
+    border-radius: 10px;
+    background: #eef4ff;
+    color: #1e3a8a;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.dex-msg.dex-msg-bad
+{
+    background: #fff1f2;
+    color: #be123c;
+}
+
+.dex-msg i
+{
+    margin-top: 2px;
+}
+
+.dex-foot
+{
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 13px 22px;
+    border-top: 1px solid #e5ebf5;
+    background: #ffffff;
+}
+
+.dex-note
+{
+    flex: 1 1 auto;
+    min-width: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: #64748b;
+    font-size: 12.5px;
+    font-weight: 600;
+}
+
+.dex-close,
+.dex-go
+{
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 18px;
+    border-radius: 10px;
+    font-size: 13.5px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.dex-close
+{
+    border: 1px solid #d5deec;
+    background: #ffffff;
+    color: #334155;
+}
+
+.dex-go
+{
+    border: 0;
+    background: #2563eb;
+    color: #ffffff;
+}
+
+.dex-go:hover
+{
+    background: #1d4ed8;
+}
+
+.dex-go.dex-go-bad
+{
+    background: #e11d48;
+}
+
+.dex-go.dex-go-bad:hover
+{
+    background: #be123c;
+}

@@ -247,14 +247,23 @@ export class LedgerRegisters
         boolean = false;
 
     // Statement : Detail (one row per voucher line) or Summary
-    // (one row per voucher). Ledger Statements page only for now.
-    statementMode:
-        'detail' | 'summary' = 'detail';
+    // (one row per voucher). Every page has it (owner 2026-12-02);
+    // the registers (cash book ...) open on Summary, the Ledger
+    // Statements on Detail, until the user picks one.
+    private pickedStatementMode:
+        'detail' | 'summary' | null = null;
+
+    get statementMode():
+        'detail' | 'summary'
+    {
+        return this.pickedStatementMode
+            ?? (this.isRegister ? 'summary' : 'detail');
+    }
 
     get showStatementMode():
         boolean
     {
-        return !this.isRegister;
+        return true;
     }
 
     setStatementMode
@@ -269,7 +278,7 @@ export class LedgerRegisters
             return;
         }
 
-        this.statementMode = mode;
+        this.pickedStatementMode = mode;
 
         this.closeVoucher();
 
@@ -1547,6 +1556,23 @@ export class LedgerRegisters
         number
     {
         return lines.reduce((t, x) => t + x[side], 0);
+    }
+
+    // Inter-branch voucher : the total of one branch's pair
+    voucherBranchSum
+    (
+        lines:
+            LedgerVoucherLine[],
+        branchName:
+            string,
+        side:
+            'Debit' | 'Credit'
+    ):
+        number
+    {
+        return lines
+            .filter(x => x.BranchName === branchName)
+            .reduce((t, x) => t + x[side], 0);
     }
 
     //===========================================================

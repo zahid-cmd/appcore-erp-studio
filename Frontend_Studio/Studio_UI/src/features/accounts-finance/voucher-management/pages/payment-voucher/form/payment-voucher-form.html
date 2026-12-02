@@ -223,9 +223,27 @@
                  Payment Desk opens over it as a modal)
             ============================================== -->
 
+            @if (generalLedgerOnly && !isReadonly)
+            {
+                <div class="pvf-central-note">
+
+                    <i class="fas fa-building-columns"></i>
+
+                    <span>
+                        Supplier and Customer payments are made from the Corporate Office.
+                        This branch pays General Ledger heads only.
+                    </span>
+
+                </div>
+            }
+
             <app-voucher-master-data
 
                 mode="payment"
+
+                [generalLedgerOnly]="generalLedgerOnly"
+
+                [forBranchItems]="forBranchItems"
 
                 [readonly]="isReadonly"
 

@@ -323,6 +323,13 @@ implements OnInit
     tabs:
         ControlTab[] =
     [
+        // Wing Core Business first (owner 2026-12-02)
+        {
+            id:'core',
+
+            label:'Wing Core Business'
+        },
+
         {
             id:'overview',
 
@@ -333,19 +340,14 @@ implements OnInit
             id:'grants',
 
             label:'Extra Business'
-        },
-
-        {
-            id:'core',
-
-            label:'Wing Core Business'
         }
     ];
 
 
+    // opens on Wing Core Business (owner 2026-12-02)
     private currentTab:
         string =
-        'overview';
+        'core';
 
 
     get selectedTab():
@@ -1226,6 +1228,25 @@ implements OnInit
 
 
     // Click on an overview cell : edit the grant, or grant the line
+    // WNG-<company>-00 : the Corporate Office wing (owner
+    // 2026-12-02). Its branches run no business line : accounts,
+    // payments and central cash only. Nothing can be ticked or
+    // granted for them (the server refuses it too).
+    isCorporate
+    (
+        wingCode:
+            string | null | undefined
+    ):
+        boolean
+    {
+        const parts =
+            String(wingCode ?? '').trim().split('-');
+
+        return parts.length >= 3
+            && /^\d+$/.test(parts[2])
+            && Number(parts[2]) === 0;
+    }
+
     onCellClick
     (
         row:
@@ -1237,6 +1258,8 @@ implements OnInit
     {
         if
         (
+            this.isCorporate(row.WingCode)
+            ||
             !status
             ||
             status.Source === 'Core'
@@ -1434,8 +1457,14 @@ implements OnInit
     private buildBranchItems():
         void
     {
+        // (a Corporate Office branch takes no business line)
         this.branchItems =
-            this.overview.map(
+            this.overview
+            .filter(
+                row =>
+                    !this.isCorporate(row.WingCode)
+            )
+            .map(
                 row =>
                 ({
                     label:

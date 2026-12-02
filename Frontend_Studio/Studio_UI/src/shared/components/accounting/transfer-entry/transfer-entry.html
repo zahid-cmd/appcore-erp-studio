@@ -1,4 +1,4 @@
-<div class="vmd">
+<div class="vmd vmd-v2">
 
 
     <!-- =========================================================
@@ -111,11 +111,245 @@
 
 
     <!-- =========================================================
-         LEFT : Transfer From (credit, entered first), Transfer To
-         (debit); scrolls when the From card grows (cheque / charge)
+         LEFT : Transfer To (debit) on top : the destination is chosen
+         first (owner 2026-12-02); then Transfer From (credit), whose
+         amount the To row follows. Scrolls when the From card grows
+         (cheque / charge)
     ========================================================== -->
 
     <div class="vmd-col vmd-entry-col tre-entry appcore-scrollbar">
+
+        <!-- =====================================================
+             TRANSFER TO (DEBIT)
+        ====================================================== -->
+
+        <div
+
+            class="vmd-card"
+
+            [class.vmd-locked]="!canPickTo">
+
+            <div class="vmd-card-header">
+
+                <i class="fas fa-arrow-right-to-bracket"></i>
+
+                <span>Transfer To</span>
+
+                <span class="vmd-side vmd-side-debit">Debit</span>
+
+                <!-- Hint (grey / amber) or error (red); full text on hover -->
+
+                @if (to.error)
+                {
+                    <span
+
+                        class="vit-note vit-note-error"
+
+                        [title]="to.error">
+
+                        <i class="fas fa-circle-exclamation"></i>
+
+                        <span>{{ to.error }}</span>
+
+                    </span>
+                }
+                @else if (toHint && !readonly)
+                {
+                    <span
+
+                        class="vit-note"
+
+                        [class.vit-note-warn]="toHintWarn"
+
+                        [title]="toHint">
+
+                        <i [class]="toHintWarn ? 'fas fa-triangle-exclamation' : 'fas fa-circle-info'"></i>
+
+                        <span>{{ toHint }}</span>
+
+                    </span>
+                }
+
+            </div>
+
+            <div class="vmd-grid te-grid-3">
+
+                <app-dropdown
+
+                    label="Account Type"
+
+                    placeholder="Cash / Bank / MFS"
+
+                    [items]="typeItems"
+
+                    [value]="to.type || null"
+
+                    (valueChange)="onTypeChange('To', $event)"
+
+                    [disabled]="!canPickTo"
+
+                    [required]="true">
+
+                </app-dropdown>
+
+                <app-search-dropdown
+
+                    label="Account Sub-Group"
+
+                    placeholder="Select"
+
+                    [items]="to.subGroupItems"
+
+                    [value]="to.subGroup || null"
+
+                    (valueChange)="onSubGroupChange('To', $event)"
+
+                    [disabled]="!canPickTo || !to.type"
+
+                    [required]="true">
+
+                </app-search-dropdown>
+
+                <app-search-dropdown
+
+                    label="Account (any branch)"
+
+                    placeholder="Select"
+
+                    [items]="to.ledgerItems"
+
+                    [value]="to.ledger || null"
+
+                    (valueChange)="onLedgerChange('To', $event)"
+
+                    [disabled]="!canPickTo || !to.subGroup"
+
+                    [required]="true">
+
+                </app-search-dropdown>
+
+                <app-textbox
+
+                    label="Amount"
+
+                    placeholder="0"
+
+                    inputMode="decimal"
+
+                    [taka]="true"
+
+                    [value]="to.amountText"
+
+                    (valueChange)="onAmountText('To', $event)"
+
+                    (enterPressed)="add('To')"
+
+                    [readonly]="toAmountReadonly"
+
+                    [disabled]="!canPickTo"
+
+                    [required]="true">
+
+                </app-textbox>
+
+                <app-textbox
+
+                    class="te-notes-wide"
+
+                    label="Short Notes"
+
+                    placeholder="Optional"
+
+                    [value]="to.notes"
+
+                    (valueChange)="onNotes('To', $event)"
+
+                    (enterPressed)="add('To')"
+
+                    [disabled]="!canPickTo">
+
+                </app-textbox>
+
+                <div class="vit-add-cell te-add-over">
+
+                    <button
+
+                        type="button"
+
+                        class="te-clear"
+
+                        [disabled]="!canAddTo || loading"
+
+                        title="Clear what is chosen in this card"
+
+                        (click)="clearSide('To')">
+
+                        <i class="fas fa-eraser"></i>
+
+                        Clear
+
+                    </button>
+
+                    <button
+
+                        type="button"
+
+                        class="vit-add"
+
+                        [disabled]="!canAddTo || loading"
+
+                        (click)="add('To')">
+
+                        <i class="fas fa-plus"></i>
+
+                        Add
+
+                    </button>
+
+                </div>
+
+            </div>
+
+            <!-- Current balance of the chosen account : a fixed strip
+                 (owner 2026-12-02) -->
+
+            <div
+                class="tre-info"
+                [class.tre-info-empty]="balanceOf('To') === null">
+
+                <i class="fas fa-wallet"></i>
+
+                <span>Current Balance</span>
+
+                <b
+                    class="tre-info-amount"
+                    [class.tre-info-minus]="(balanceOf('To') ?? 0) < 0">
+                    {{ balanceOf('To') === null ? '–' : takaText(balanceOf('To')!) }}
+                </b>
+
+                @if (toPettyShown; as petty)
+                {
+                    <span class="tre-info-tag">Petty Cash</span>
+
+                    @if (petty.limit > 0)
+                    {
+                        <span>Limit <b>{{ takaText(petty.limit) }}</b></span>
+
+                        <span
+                            class="tre-info-room"
+                            [class.tre-info-full]="petty.room <= 0">
+                            Can take <b>{{ takaText(petty.room) }}</b>
+                        </span>
+                    }
+                    @else
+                    {
+                        <span class="tre-info-muted">No limit set</span>
+                    }
+                }
+
+            </div>
+
+        </div>
 
         <!-- =====================================================
              TRANSFER FROM (CREDIT)
@@ -247,6 +481,8 @@
 
                     (enterPressed)="add('From')"
 
+                    [readonly]="fromAmountLocked"
+
                     [disabled]="!canAddFrom"
 
                     [required]="true">
@@ -293,6 +529,8 @@
                 {
                     <app-textbox
 
+                        class="te-notes-wide"
+
                         label="Short Notes"
 
                         placeholder="Optional"
@@ -332,6 +570,8 @@
 
                     class="vit-add-cell te-add-cell"
 
+                    [class.te-add-over]="from.type !== 'Bank' && from.type !== 'MFS'"
+
                     [class.te-add-row]="from.type === 'MFS' || (from.type === 'Bank' && fromMethod !== 'Cheque')">
 
                     @if (from.type === 'MFS' || (from.type === 'Bank' && fromMethod !== 'Cheque'))
@@ -361,6 +601,24 @@
 
                         type="button"
 
+                        class="te-clear"
+
+                        [disabled]="!canAddFrom || loading"
+
+                        title="Clear what is chosen in this card"
+
+                        (click)="clearSide('From')">
+
+                        <i class="fas fa-eraser"></i>
+
+                        Clear
+
+                    </button>
+
+                    <button
+
+                        type="button"
+
                         class="vit-add"
 
                         [disabled]="!canAddFrom || loading"
@@ -379,181 +637,27 @@
 
             </div>
 
-        </div>
+            <!-- Current balance of the chosen account : a fixed strip
+                 (owner 2026-12-02) -->
 
+            <div
+                class="tre-info"
+                [class.tre-info-empty]="balanceOf('From') === null">
 
-        <!-- =====================================================
-             TRANSFER TO (DEBIT)
-        ====================================================== -->
+                <i class="fas fa-wallet"></i>
 
-        <div
+                <span>Current Balance</span>
 
-            class="vmd-card"
-
-            [class.vmd-locked]="!canAddTo">
-
-            <div class="vmd-card-header">
-
-                <i class="fas fa-arrow-right-to-bracket"></i>
-
-                <span>Transfer To</span>
-
-                <span class="vmd-side vmd-side-debit">Debit</span>
-
-                <!-- Hint (grey / amber) or error (red); full text on hover -->
-
-                @if (to.error)
-                {
-                    <span
-
-                        class="vit-note vit-note-error"
-
-                        [title]="to.error">
-
-                        <i class="fas fa-circle-exclamation"></i>
-
-                        <span>{{ to.error }}</span>
-
-                    </span>
-                }
-                @else if (toHint && !readonly)
-                {
-                    <span
-
-                        class="vit-note"
-
-                        [class.vit-note-warn]="toHintWarn"
-
-                        [title]="toHint">
-
-                        <i [class]="toHintWarn ? 'fas fa-triangle-exclamation' : 'fas fa-circle-info'"></i>
-
-                        <span>{{ toHint }}</span>
-
-                    </span>
-                }
-
-            </div>
-
-            <div class="vmd-grid te-grid-3">
-
-                <app-dropdown
-
-                    label="Account Type"
-
-                    placeholder="Cash / Bank / MFS"
-
-                    [items]="typeItems"
-
-                    [value]="to.type || null"
-
-                    (valueChange)="onTypeChange('To', $event)"
-
-                    [disabled]="!canAddTo"
-
-                    [required]="true">
-
-                </app-dropdown>
-
-                <app-search-dropdown
-
-                    label="Account Sub-Group"
-
-                    placeholder="Select"
-
-                    [items]="to.subGroupItems"
-
-                    [value]="to.subGroup || null"
-
-                    (valueChange)="onSubGroupChange('To', $event)"
-
-                    [disabled]="!canAddTo || !to.type"
-
-                    [required]="true">
-
-                </app-search-dropdown>
-
-                <app-search-dropdown
-
-                    label="Account (any branch)"
-
-                    placeholder="Select"
-
-                    [items]="to.ledgerItems"
-
-                    [value]="to.ledger || null"
-
-                    (valueChange)="onLedgerChange('To', $event)"
-
-                    [disabled]="!canAddTo || !to.subGroup"
-
-                    [required]="true">
-
-                </app-search-dropdown>
-
-                <app-textbox
-
-                    label="Amount"
-
-                    placeholder="0"
-
-                    inputMode="decimal"
-
-                    [taka]="true"
-
-                    [value]="to.amountText"
-
-                    (valueChange)="onAmountText('To', $event)"
-
-                    (enterPressed)="add('To')"
-
-                    [readonly]="toAmountLocked"
-
-                    [disabled]="!canAddTo"
-
-                    [required]="true">
-
-                </app-textbox>
-
-                <app-textbox
-
-                    label="Short Notes"
-
-                    placeholder="Optional"
-
-                    [value]="to.notes"
-
-                    (valueChange)="onNotes('To', $event)"
-
-                    (enterPressed)="add('To')"
-
-                    [disabled]="!canAddTo">
-
-                </app-textbox>
-
-                <div class="vit-add-cell">
-
-                    <button
-
-                        type="button"
-
-                        class="vit-add"
-
-                        [disabled]="!canAddTo || loading"
-
-                        (click)="add('To')">
-
-                        <i class="fas fa-plus"></i>
-
-                        Add
-
-                    </button>
-
-                </div>
+                <b
+                    class="tre-info-amount"
+                    [class.tre-info-minus]="(balanceOf('From') ?? 0) < 0">
+                    {{ balanceOf('From') === null ? '–' : takaText(balanceOf('From')!) }}
+                </b>
 
             </div>
 
         </div>
+
 
     </div>
 
@@ -739,7 +843,7 @@
 
                                     class="vmd-empty">
 
-                                    No entry yet. Start with the Transfer From account.
+                                    No entry yet. Choose Transfer To, then add Transfer From.
 
                                 </td>
 
@@ -793,7 +897,7 @@
 
                                         [disabled]="!canRemove(line)"
 
-                                        [title]="canRemove(line) ? 'Remove' : 'Remove the Transfer To rows first'"
+                                        [title]="canRemove(line) ? 'Remove' : 'Remove the Transfer From rows first'"
 
                                         [attr.aria-label]="'Remove ' + line.LedgerName"
 
@@ -860,7 +964,7 @@
 
                             class="vmd-num">
 
-                            {{ money(balance) }}
+                            {{ money(pending) }}
 
                         </td>
 

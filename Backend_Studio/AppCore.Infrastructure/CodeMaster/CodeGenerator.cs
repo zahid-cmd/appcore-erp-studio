@@ -380,7 +380,8 @@ public static class CodeGenerator
         }
 
 
-        if (wingSequenceNo < 1)
+        // 0 : the Corporate Office wing (owner 2026-12-02)
+        if (wingSequenceNo < 0)
 
         {
             throw new ArgumentException(
@@ -415,7 +416,8 @@ public static class CodeGenerator
         }
 
 
-        if (wingSequenceNo < 1)
+        // 0 : the Corporate Office wing (owner 2026-12-02)
+        if (wingSequenceNo < 0)
 
         {
             throw new ArgumentException(
@@ -461,7 +463,8 @@ public static class CodeGenerator
         }
 
 
-        if (wingSequenceNo < 1)
+        // 0 : the Corporate Office wing (owner 2026-12-02)
+        if (wingSequenceNo < 0)
 
         {
             throw new ArgumentException(

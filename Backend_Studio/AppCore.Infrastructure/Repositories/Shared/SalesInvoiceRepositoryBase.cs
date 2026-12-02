@@ -2493,6 +2493,13 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             entity.InvoiceNo,
             userId,
             now);
+
+        // Its bikes are no more sold bikes for Service (2026-12-02)
+        await AppCore.Infrastructure.Platform.Sales.ServiceVehicleSaleWriter.StopForInvoiceAsync(
+            _context,
+            entity.SalesInvoiceId,
+            $"Sales invoice {entity.InvoiceNo} cancelled",
+            userId);
     }
 
 
@@ -9394,6 +9401,18 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             _onSaleLines.Clear();
 
             await _context.SaveChangesAsync();
+        }
+
+        // MB : every chassis sold is known to Service (owner
+        // 2026-12-02) : a Service Vehicle with its brand's service
+        // schedule, counted from the invoice date
+        if (Page.PageType == "MB")
+        {
+            await AppCore.Infrastructure.Platform.Sales.ServiceVehicleSaleWriter.RegisterForInvoiceAsync(
+                _context,
+                entity,
+                lines,
+                userId);
         }
 
         // MB : one Customer File per chassis (owner 2026-11-11 :

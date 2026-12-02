@@ -575,7 +575,7 @@ implements OnInit, OnDestroy
         bodyScrollable:true,
         fixedHeight:true,
         visibleRows:10,
-        rowHeight:32,
+        rowHeight:48,
         headerHeight:36,
         footerHeight:56
     };
@@ -600,16 +600,11 @@ implements OnInit, OnDestroy
         },
 
         {
-            header:'Branch Code',
-            field:'BranchCode',
-            width:'180px',
-            align:'center'
-        },
-
-        {
             header:'Branch Name',
             field:'BranchName',
-            width:'230px',
+            // the code under the name (owner 2026-12-02)
+            subField:'BranchCode',
+            width:'280px',
             align:'left'
         },
 
@@ -623,7 +618,7 @@ implements OnInit, OnDestroy
         {
             header:'Wing',
             field:'WingName',
-            width:'160px',
+            width:'190px',
             align:'left'
         },
 

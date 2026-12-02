@@ -126,6 +126,43 @@ export class BrandPacksPageComponent implements OnInit
     readonly report =
         signal<BrandPackReport | null>(null);
 
+    // Redesign (owner 2026-12-02) : brand search, the picked brand,
+    // totals and the drop zone
+    readonly search =
+        signal('');
+
+    readonly dragOver =
+        signal(false);
+
+    readonly shownBrands =
+        computed(() =>
+        {
+            const q =
+                this.search().trim().toLowerCase();
+
+            return q
+                ? this.brands().filter(b => b.name.toLowerCase().includes(q))
+                : this.brands();
+        });
+
+    readonly selectedBrand =
+        computed(() => this.brands().find(b => b.name === this.selected()) ?? null);
+
+    readonly totalModels =
+        computed(() => this.brands().reduce((s, b) => s + (Number(b.models) || 0), 0));
+
+    readonly totalBikes =
+        computed(() => this.brands().reduce((s, b) => s + (Number(b.bikes) || 0), 0));
+
+    readonly filledBrands =
+        computed(() => this.brands().filter(b => (Number(b.models) || 0) > 0).length);
+
+    initialOf(name: string):
+        string
+    {
+        return (name || '?').trim().charAt(0).toUpperCase();
+    }
+
 
     // the report in blocks : a main line with its indented lines,
     // and the kind of change for its icon / colour
@@ -309,6 +346,37 @@ export class BrandPacksPageComponent implements OnInit
 
         input.value = '';
 
+        this.installFile(file);
+    }
+
+    // A pack dropped on the install zone (owner 2026-12-02)
+    onDragOver(event: DragEvent):
+        void
+    {
+        event.preventDefault();
+
+        this.dragOver.set(true);
+    }
+
+    onDragLeave():
+        void
+    {
+        this.dragOver.set(false);
+    }
+
+    onDrop(event: DragEvent):
+        void
+    {
+        event.preventDefault();
+
+        this.dragOver.set(false);
+
+        this.installFile(event.dataTransfer?.files?.[0]);
+    }
+
+    private installFile(file: File | undefined):
+        void
+    {
         if (!file || this.busy())
         {
             return;

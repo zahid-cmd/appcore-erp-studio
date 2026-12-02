@@ -30,6 +30,12 @@ export interface CashAccount
     // Central Cash (Daily Cash Remittance) : one account only
     IsCentralCash: boolean;
 
+    // Petty Cash (Daily Expenses) : one account per branch
+    IsPettyCash: boolean;
+
+    // The most cash the Petty Cash may hold (0 = no limit)
+    PettyCashLimit: number;
+
 }
 
 
@@ -59,6 +65,12 @@ export interface CreateCashAccount
 
     // Central Cash (Daily Cash Remittance) : one account only
     IsCentralCash: boolean;
+
+    // Petty Cash (Daily Expenses) : one account per branch
+    IsPettyCash: boolean;
+
+    // The most cash the Petty Cash may hold (0 = no limit)
+    PettyCashLimit: number;
 
 }
 
@@ -91,5 +103,11 @@ export interface UpdateCashAccount
 
     // Central Cash (Daily Cash Remittance) : one account only
     IsCentralCash: boolean;
+
+    // Petty Cash (Daily Expenses) : one account per branch
+    IsPettyCash: boolean;
+
+    // The most cash the Petty Cash may hold (0 = no limit)
+    PettyCashLimit: number;
 
 }

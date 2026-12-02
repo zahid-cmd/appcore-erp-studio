@@ -137,6 +137,99 @@ Routes =
 
                 // AUTO-END : SUB-004-001-003
 
+                //===========================================================
+                // Daily Expenses (MANUAL : hand-written page, owner
+                // 2026-12-02; no Code Sync)
+                //===========================================================
+
+                {
+                    path:'daily-expenses',
+
+                    data:
+                    {
+                        breadcrumb:'Daily Expenses'
+                    },
+
+                    children:
+                    [
+                        {
+                            path:'',
+                            redirectTo:'list',
+                            pathMatch:'full'
+                        },
+
+                        {
+                            path:'list',
+
+                            loadComponent:() =>
+                                import(
+                                    '../pages/daily-expenses/list/daily-expenses-list'
+                                )
+                                .then(
+                                    m =>
+                                        m.DailyExpensesList
+                                )
+                        },
+
+                        // The entry : a full page like the Payment
+                        // Voucher form (owner 2026-12-02 : no pop-up)
+
+                        {
+                            path:'add',
+
+                            data:
+                            {
+                                breadcrumb:'Add'
+                            },
+
+                            loadComponent:() =>
+                                import(
+                                    '../pages/daily-expenses/form/daily-expense-form'
+                                )
+                                .then(
+                                    m =>
+                                        m.DailyExpenseForm
+                                )
+                        },
+
+                        {
+                            path:'edit/:id',
+
+                            data:
+                            {
+                                breadcrumb:'Edit'
+                            },
+
+                            loadComponent:() =>
+                                import(
+                                    '../pages/daily-expenses/form/daily-expense-form'
+                                )
+                                .then(
+                                    m =>
+                                        m.DailyExpenseForm
+                                )
+                        },
+
+                        {
+                            path:'view/:id',
+
+                            data:
+                            {
+                                breadcrumb:'View'
+                            },
+
+                            loadComponent:() =>
+                                import(
+                                    '../pages/daily-expenses/form/daily-expense-form'
+                                )
+                                .then(
+                                    m =>
+                                        m.DailyExpenseForm
+                                )
+                        }
+                    ]
+                }
+
         ]
 
     }

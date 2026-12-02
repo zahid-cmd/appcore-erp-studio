@@ -240,6 +240,17 @@ public class BusinessConfigurationRepository : IBusinessConfigurationRepository
     }
 
 
+    // WNG-<company>-00 : the Corporate Office wing (owner 2026-12-02)
+    private static bool IsCorporateWing(string? wingCode)
+    {
+        string[] parts =
+            (wingCode ?? string.Empty).Trim().Split('-');
+
+        return parts.Length >= 3
+            && int.TryParse(parts[2], out int number)
+            && number == 0;
+    }
+
     private async Task<ValidGrant>
         ValidateAsync
         (
@@ -281,6 +292,25 @@ public class BusinessConfigurationRepository : IBusinessConfigurationRepository
                 "The selected Branch was not found. It may have been deleted.");
         }
 
+        //=======================================================
+        // Corporate Office (wing 00, owner 2026-12-02) : accounts,
+        // payments and central cash only; no business line
+        //=======================================================
+
+        string branchWingCode =
+            await _context
+                .Set<WingsEntity>()
+                .AsNoTracking()
+                .Where(x => x.WingId == branch.WingId)
+                .Select(x => x.WingCode)
+                .FirstOrDefaultAsync()
+            ?? string.Empty;
+
+        if (IsCorporateWing(branchWingCode))
+        {
+            throw new InvalidOperationException(
+                $"{branch.BranchName} is a Corporate Office branch : it runs no business line, so none can be given to it.");
+        }
 
         //=======================================================
         // Business Line (not a core line of the branch's wing)
@@ -813,6 +843,13 @@ public class BusinessConfigurationRepository : IBusinessConfigurationRepository
         {
             throw new KeyNotFoundException(
                 "Wing not found.");
+        }
+
+        // Corporate Office (wing 00) : no business line
+        if (IsCorporateWing(wing.WingCode))
+        {
+            throw new InvalidOperationException(
+                $"Wing '{wing.WingName}' is the Corporate Office : it runs no business line.");
         }
 
         List<string> lines =

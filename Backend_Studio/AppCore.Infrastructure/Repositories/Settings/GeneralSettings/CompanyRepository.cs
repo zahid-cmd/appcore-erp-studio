@@ -124,16 +124,24 @@ public class CompanyRepository : ICompanyRepository
     // own warehouse).
     //===========================================================
 
+    // Wing 00 (owner 2026-12-02) : Corporate Office. It runs no
+    // business line : central cash, central payments and accounts
+    // only. The array index is the wing number.
     private static readonly string[] DefaultWingNames =
     [
+        CorporateWingName,
         "Sales Center",
         "Service Center",
         "Accessory Shop",
         ResaleWingName
     ];
 
+    // (owner 2026-12-02 : "Resale & Exchange", was "... Shop")
     private const string ResaleWingName =
-        "Resale & Exchange Shop";
+        "Resale & Exchange";
+
+    public const string CorporateWingName =
+        "Corporate Office";
 
 
     private async Task<List<WingEntity>> AddDefaultWingsAsync
@@ -160,7 +168,7 @@ public class CompanyRepository : ICompanyRepository
         for (int i = 0; i < DefaultWingNames.Length; i++)
         {
             string wingCode =
-                CodeGenerator.GenerateWingCode(companySequenceNo, i + 1);
+                CodeGenerator.GenerateWingCode(companySequenceNo, i);
 
             // wing codes are unique in the table (deleted rows too)
             bool taken =

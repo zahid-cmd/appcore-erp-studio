@@ -30,8 +30,8 @@ INSERT INTO "Wings"
 SELECT
     w."CompanyId",
     left(w."WingCode", length(w."WingCode") - 2) || '04',
-    'Resale & Exchange Shop',
-    'Resale & Exchange Shop',
+    'Resale & Exchange',
+    'Resale & Exchange',
     TRUE,
     FALSE,
     w."CreatedBy",
@@ -44,7 +44,7 @@ WHERE w."WingCode" ~ '^WNG-[0-9]+-01$'
           SELECT 1
           FROM "Wings" x
           WHERE x."CompanyId" = w."CompanyId"
-            AND lower(x."WingName") = lower('Resale & Exchange Shop')
+            AND lower(x."WingName") IN (lower('Resale & Exchange'), lower('Resale & Exchange Shop'))
       )
   AND NOT EXISTS
       (
@@ -64,7 +64,7 @@ SELECT
     w."CreatedBy",
     now() AT TIME ZONE 'utc'
 FROM "Wings" w
-WHERE lower(w."WingName") = lower('Resale & Exchange Shop')
+WHERE lower(w."WingName") IN (lower('Resale & Exchange'), lower('Resale & Exchange Shop'))
   AND w."IsDeleted" = FALSE
   AND NOT EXISTS
       (

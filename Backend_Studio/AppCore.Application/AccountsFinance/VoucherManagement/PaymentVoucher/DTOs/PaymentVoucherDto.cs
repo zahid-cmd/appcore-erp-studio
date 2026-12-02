@@ -101,6 +101,12 @@ public class PaymentVoucherDebitDto
     public decimal Amount { get; set; }
 
     public string ShortNotes { get; set; } = string.Empty;
+
+    // Corporate Office voucher : the branch this row is paid for
+    // (null / 0 = the voucher's own branch)
+    public long? ForBranchId { get; set; }
+
+    public string ForBranchName { get; set; } = string.Empty;
 }
 
 

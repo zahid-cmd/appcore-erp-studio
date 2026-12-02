@@ -2916,6 +2916,142 @@ public class ReceiptVoucherRepository : IReceiptVoucherRepository
 
 
     //===========================================================
+    // Receipt Voucher page only (owner 2026-12-02) : what a
+    // customer owes in each branch of the voucher's company. A
+    // customer has one ledger; the books of each branch hold their
+    // own part of it.
+    //===========================================================
+
+    public async Task<List<ReceiptVoucherBranchDueDto>>
+        GetCustomerBranchDuesAsync
+        (
+            long branchId,
+            string ledgerCode
+        )
+    {
+        string code =
+            (ledgerCode ?? string.Empty).Trim();
+
+        if (branchId <= 0 || code.Length == 0)
+        {
+            return new();
+        }
+
+        long companyId =
+            await _context
+                .Set<AppCore.Domain.Entities.Settings.GeneralSettings.Branches>()
+                .AsNoTracking()
+                .Where(x => x.BranchId == branchId)
+                .Select(x => x.CompanyId)
+                .FirstOrDefaultAsync();
+
+        if (companyId <= 0)
+        {
+            return new();
+        }
+
+        var branches =
+            await _context
+                .Set<AppCore.Domain.Entities.Settings.GeneralSettings.Branches>()
+                .AsNoTracking()
+                .Where(x => x.CompanyId == companyId && !x.IsDeleted)
+                .OrderBy(x => x.BranchCode)
+                .Select(x => new { x.BranchId, x.BranchName, x.IsActive })
+                .ToListAsync();
+
+        List<long> ids =
+            branches
+                .Select(x => x.BranchId)
+                .ToList();
+
+        var sums =
+            await _context
+                .Set<VoucherEntries>()
+                .AsNoTracking()
+                .Where(x => x.LedgerCode == code && ids.Contains(x.BranchId))
+                .GroupBy(x => x.BranchId)
+                .Select(g => new { BranchId = g.Key, Due = g.Sum(x => x.Debit - x.Credit) })
+                .ToListAsync();
+
+        return branches
+            .Select(x => new
+            {
+                x.IsActive,
+                Row =
+                    new ReceiptVoucherBranchDueDto
+                    {
+                        BranchId = x.BranchId,
+                        BranchName = x.BranchName,
+                        Due = sums.FirstOrDefault(y => y.BranchId == x.BranchId)?.Due ?? 0m
+                    }
+            })
+            .Where(x => x.IsActive || x.Row.Due != 0m || x.Row.BranchId == branchId)
+            .Select(x => x.Row)
+            .ToList();
+    }
+
+
+    // The refusal : no due in the voucher's branch, a due in
+    // another branch. No due anywhere (advance, booking money) and
+    // a due here both pass.
+    public async Task
+        EnsureCustomerDueBranchAsync
+        (
+            CreateReceiptVoucherDto dto
+        )
+    {
+        int lineNo =
+            0;
+
+        foreach (ReceiptVoucherCreditDto row in dto.Credits ?? new())
+        {
+            lineNo++;
+
+            string code =
+                (row.LedgerCode ?? string.Empty).Trim();
+
+            if
+            (
+                code.Length == 0
+                ||
+                !string.Equals(row.LedgerType, "Customer", StringComparison.OrdinalIgnoreCase)
+            )
+            {
+                continue;
+            }
+
+            List<ReceiptVoucherBranchDueDto> dues =
+                await GetCustomerBranchDuesAsync(
+                    dto.BranchId,
+                    code);
+
+            decimal here =
+                dues
+                    .Where(x => x.BranchId == dto.BranchId)
+                    .Select(x => x.Due)
+                    .FirstOrDefault();
+
+            if (Math.Round(here) > 0m)
+            {
+                continue;
+            }
+
+            List<string> others =
+                dues
+                    .Where(x => x.BranchId != dto.BranchId && Math.Round(x.Due) > 0m)
+                    .Select(x => $"{x.BranchName} (Tk {Math.Round(x.Due).ToString("N0", CultureInfo.InvariantCulture)})")
+                    .ToList();
+
+            if (others.Count > 0)
+            {
+                throw new InvalidOperationException(
+                    $"Credit {lineNo} : this customer's due is in {string.Join(", ", others)}. Receive it there.");
+            }
+        }
+    }
+
+
+    //===========================================================
     // Public Id -> internal id (live rows only)
     //===========================================================
 

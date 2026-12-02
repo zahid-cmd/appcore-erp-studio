@@ -27,7 +27,8 @@
     display: flex;
     flex-direction: column;
     width: min(600px, 100%);
-    max-height: min(680px, calc(100vh - 48px));
+    /* (owner 2026-12-02 : no scroll) as tall as the screen allows */
+    max-height: calc(100vh - 48px);
     overflow: hidden;
     border: 1px solid #e2e8f0;
     border-radius: 18px;
@@ -45,7 +46,7 @@
     display: flex;
     align-items: center;
     gap: 14px;
-    padding: 18px 20px;
+    padding: 13px 18px;
     border-bottom: 1px solid #eef2f7;
     background: linear-gradient(135deg, #f8fbff, #eef4ff);
 }
@@ -117,9 +118,9 @@
 {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 10px;
     min-height: 0;
-    padding: 18px 20px;
+    padding: 12px 18px;
     overflow-y: auto;
 }
 
@@ -127,16 +128,16 @@
 {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 6px;
 }
 
 .bsw-branch
 {
     display: flex;
-    align-items: flex-start;
-    gap: 14px;
+    align-items: center;
+    gap: 12px;
     width: 100%;
-    padding: 14px 16px;
+    padding: 7px 14px;
     border: 1.5px solid #e2e8f0;
     border-radius: 14px;
     background: #ffffff;
@@ -212,13 +213,24 @@
     background: #94a3b8;
 }
 
+/* Compact card (owner 2026-12-02 : no scroll) : name and code on
+   the left, the business lines on the right */
+
 .bsw-branch-text
 {
-    display: flex;
+    display: grid;
     flex: 1 1 auto;
-    flex-direction: column;
-    gap: 4px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 12px;
+    row-gap: 1px;
+    align-items: center;
     min-width: 0;
+}
+
+.bsw-branch-name,
+.bsw-branch-meta
+{
+    grid-column: 1;
 }
 
 .bsw-branch-name
@@ -252,8 +264,11 @@
 {
     display: flex;
     flex-wrap: wrap;
+    justify-content: flex-end;
     gap: 6px;
-    margin-top: 4px;
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    max-width: 260px;
 }
 
 .bsw-line
@@ -338,7 +353,7 @@
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 14px 20px;
+    padding: 10px 18px;
     border-top: 1px solid #eef2f7;
     background: rgba(248, 250, 252, .9);
     backdrop-filter: blur(6px);

@@ -259,6 +259,12 @@ export interface VoucherCreditLine
     Amount: number;
 
     ShortNotes: string;
+
+    // Payment Voucher of a Corporate Office branch : the branch
+    // this row is paid for (empty = the voucher's own branch)
+    ForBranchId?: number | null;
+
+    ForBranchName?: string;
 }
 
 

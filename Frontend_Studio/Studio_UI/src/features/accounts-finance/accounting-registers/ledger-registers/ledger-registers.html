@@ -561,6 +561,13 @@
                                                             <tbody>
                                                                 @for (line of voucher.Lines; track $index)
                                                                 {
+                                                                    <!-- inter-branch voucher : one pair per branch -->
+                                                                    @if (line.BranchName && ($index === 0 || voucher.Lines[$index - 1].BranchName !== line.BranchName))
+                                                                    {
+                                                                        <tr class="lr-vbranch">
+                                                                            <td colspan="5"><i class="fas fa-building"></i> {{ line.BranchName }}</td>
+                                                                        </tr>
+                                                                    }
                                                                     <tr [class.is-this]="line.LedgerCode === statement.LedgerCode">
                                                                         <td class="lr-clip">
                                                                             @if (line.Credit > 0 && !line.Debit)
@@ -582,12 +589,26 @@
                                                                         <td class="r">{{ money(line.Debit) }}</td>
                                                                         <td class="r">{{ money(line.Credit) }}</td>
                                                                     </tr>
+                                                                    <!-- inter-branch voucher : the total of each branch -->
+                                                                    @if (line.BranchName && ($index === voucher.Lines.length - 1 || voucher.Lines[$index + 1].BranchName !== line.BranchName))
+                                                                    {
+                                                                        <tr class="lr-vtotal lr-vtotal-branch">
+                                                                            <td colspan="3" class="r">Total · {{ line.BranchName }}</td>
+                                                                            <td class="r">{{ total(voucherBranchSum(voucher.Lines, line.BranchName, 'Debit')) }}</td>
+                                                                            <td class="r">{{ total(voucherBranchSum(voucher.Lines, line.BranchName, 'Credit')) }}</td>
+                                                                        </tr>
+                                                                    }
                                                                 }
-                                                                <tr class="lr-vtotal">
-                                                                    <td colspan="3" class="r">Total</td>
-                                                                    <td class="r">{{ total(voucherSum(voucher.Lines, 'Debit')) }}</td>
-                                                                    <td class="r">{{ total(voucherSum(voucher.Lines, 'Credit')) }}</td>
-                                                                </tr>
+                                                                <!-- one total only when the voucher stays in one branch (two
+                                                                     branches added together would double the amount) -->
+                                                                @if (!voucher.Lines[0]?.BranchName)
+                                                                {
+                                                                    <tr class="lr-vtotal">
+                                                                        <td colspan="3" class="r">Total</td>
+                                                                        <td class="r">{{ total(voucherSum(voucher.Lines, 'Debit')) }}</td>
+                                                                        <td class="r">{{ total(voucherSum(voucher.Lines, 'Credit')) }}</td>
+                                                                    </tr>
+                                                                }
                                                                 @if (voucher.IsReversed)
                                                                 {
                                                                     <tr class="lr-vrev">

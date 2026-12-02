@@ -383,7 +383,7 @@ implements OnInit
 
         visibleRows:10,
 
-        rowHeight:32,
+        rowHeight:48,
 
         headerHeight:36,
 
@@ -413,21 +413,14 @@ implements OnInit
         },
 
         {
-            header:'User Profile Code',
-
-            field:'ProfileCode',
-
-            width:'150px',
-
-            align:'center'
-        },
-
-        {
             header:'User Name / Login ID',
 
             field:'UserName',
 
-            width:'190px',
+            // the profile code under the login id (owner 2026-12-02)
+            subField:'ProfileCode',
+
+            width:'210px',
 
             align:'left'
         },
@@ -467,7 +460,7 @@ implements OnInit
 
             field:'Email',
 
-            width:'220px',
+            width:'280px',
 
             align:'left'
         },

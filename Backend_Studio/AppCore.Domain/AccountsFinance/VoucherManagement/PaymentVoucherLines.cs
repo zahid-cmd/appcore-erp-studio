@@ -40,4 +40,13 @@ public class PaymentVoucherLines
     public decimal Amount { get; set; }
 
     public string ShortNotes { get; set; } = string.Empty;
+
+    // Central payments, part 3 (owner 2026-12-02) : a voucher of a
+    // Corporate Office branch pays this row for another branch. The
+    // debit is posted in that branch's books (the Inter-Branch
+    // Current Account lines come by themselves). Null = the
+    // voucher's own branch.
+    public long? ForBranchId { get; set; }
+
+    public string ForBranchName { get; set; } = string.Empty;
 }

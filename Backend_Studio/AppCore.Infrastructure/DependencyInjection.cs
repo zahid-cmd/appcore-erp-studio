@@ -1213,6 +1213,14 @@ public static class DependencyInjection
             AppCore.Infrastructure.Repositories.ResaleExchangeShop.UsedBikePurchases.UsedBikePurchasesRepository
         >();
 
+        // Daily Expenses (MANUAL : hand-written page) : Accounts &
+        // Finance > Voucher Management
+        services.AddScoped
+        <
+            AppCore.Application.AccountsFinance.VoucherManagement.DailyExpenses.IDailyExpensesRepository,
+            AppCore.Infrastructure.Repositories.AccountsFinance.VoucherManagement.DailyExpensesRepository
+        >();
+
 
         //=======================================================
         // Warranty Configuration Repository (manual, hand-

@@ -10,9 +10,29 @@ import
     Output,
     EventEmitter,
     ChangeDetectorRef,
+    ElementRef,
+    ViewChild,
     inject
 }
 from '@angular/core';
+
+import
+{
+    HttpClient
+}
+from '@angular/common/http';
+
+import
+{
+    environment
+}
+from '../../../../environments/environment';
+
+import
+{
+    ConfirmDialogService
+}
+from '../../utilities/confirm-dialog/confirm-dialog.service';
 
 import
 {
@@ -238,6 +258,12 @@ implements OnInit
     private readonly registers =
         inject(LedgerRegistersService);
 
+    private readonly http =
+        inject(HttpClient);
+
+    private readonly confirmDialog =
+        inject(ConfirmDialogService);
+
 
     //===========================================================
     // Current balance of the picked party / account ledger
@@ -263,8 +289,17 @@ implements OnInit
         const code =
             this.creditLedger.trim();
 
+        // For Branch chosen : what that branch's books show
+        const forBranch =
+            this.showForBranch
+                ? (this.creditForBranch ?? 0)
+                : 0;
+
+        const key =
+            `${code}|${forBranch}`;
+
         this.creditBalanceFor =
-            code;
+            key;
 
         this.creditBalanceText =
             '';
@@ -291,14 +326,14 @@ implements OnInit
             `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
         this.registers
-            .getStatement({ apiType:'general-ledger', ledgerCode:code, from:today, to:today, branchId:0, showCancelled:false } as any)
+            .getStatement({ apiType:'general-ledger', ledgerCode:code, from:today, to:today, branchId:forBranch, showCancelled:false } as any)
             .subscribe(
                 {
                     next:
                         x =>
                         {
                             // a newer pick wins
-                            if (this.creditBalanceFor !== code)
+                            if (this.creditBalanceFor !== key)
                             {
                                 return;
                             }
@@ -317,7 +352,7 @@ implements OnInit
                     error:
                         () =>
                         {
-                            if (this.creditBalanceFor !== code)
+                            if (this.creditBalanceFor !== key)
                             {
                                 return;
                             }
@@ -635,7 +670,7 @@ implements OnInit
     // Credit draft (Account Details)
     //===========================================================
 
-    readonly ledgerTypeItems:
+    private readonly allLedgerTypeItems:
         SelectItem[] =
         CREDIT_LEDGER_TYPES.map
         (
@@ -645,6 +680,659 @@ implements OnInit
                 value:type
             })
         );
+
+    private readonly generalLedgerItems:
+        SelectItem[] =
+        this.allLedgerTypeItems.filter
+        (
+            item =>
+                item.value === 'General Ledger'
+        );
+
+    // Payment Voucher, central payments switch : a branch that is
+    // not a Corporate Office branch is offered General Ledger only
+    // (owner 2026-12-02)
+    @Input()
+    generalLedgerOnly:
+        boolean =
+        false;
+
+    // Payment Voucher of a Corporate Office branch (central
+    // payments, owner 2026-12-02) : the branches a Pay To row can
+    // be paid for. Empty = the box is not shown.
+    @Input()
+    forBranchItems:
+        SelectItem[] =
+        [];
+
+    creditForBranch:
+        number | null =
+        null;
+
+    // Receipt Voucher : the voucher's own branch. A customer's due
+    // is received in the branch that holds it (owner 2026-12-02);
+    // 0 = no check (other users of this component)
+    @Input()
+    receiptBranchId:
+        number =
+        0;
+
+    get showReceiptDues():
+        boolean
+    {
+        return this._mode === 'receipt'
+            &&
+            Number(this.receiptBranchId) > 0
+            &&
+            this.data.LedgerType === 'Customer';
+    }
+
+    // The branch marked in the Due By Branch panel
+    get dueSelectedBranch():
+        number
+    {
+        return this.showReceiptDues
+            ? Number(this.receiptBranchId)
+            : Number(this.creditForBranch) || 0;
+    }
+
+    onDueClick
+    (
+        branchId:
+            number
+    ):
+        void
+    {
+        // a receipt stays in its own branch : the panel only shows
+        if (this.showReceiptDues)
+        {
+            return;
+        }
+
+        this.onCreditForBranchChange(branchId);
+    }
+
+    // Receipt : the customer owes nothing here and owes in another
+    // branch -> the text of the refusal, else ''
+    private receiptWrongBranchText():
+        string
+    {
+        if (!this.showReceiptDues || this.branchDues.length === 0)
+        {
+            return '';
+        }
+
+        const own =
+            Number(this.receiptBranchId);
+
+        const here =
+            Math.round(this.branchDues.find(x => x.BranchId === own)?.Owed ?? 0);
+
+        const others =
+            this.branchDues.filter(x => x.BranchId !== own && Math.round(x.Owed) > 0);
+
+        if (here > 0 || others.length === 0)
+        {
+            return '';
+        }
+
+        return `This customer's due is in ${others.map(x => `${x.BranchName} (Tk ${Math.round(x.Owed).toLocaleString('en-US')})`).join(', ')}. Receive it there.`;
+    }
+
+    // Account Details keeps the height it has with the Due By
+    // Branch panel shown (owner 2026-12-02) : the section below
+    // does not jump when another customer is picked. The red
+    // message line is not counted.
+    @ViewChild('accountCard')
+    private accountCard?:
+        ElementRef<HTMLElement>;
+
+    accountMinHeight =
+        0;
+
+    private keepAccountHeight():
+        void
+    {
+        setTimeout(
+            () =>
+            {
+                const card =
+                    this.accountCard?.nativeElement;
+
+                if (!card || !this.showBranchDues)
+                {
+                    return;
+                }
+
+                const error =
+                    card.querySelector('.vmd-error') as HTMLElement | null;
+
+                const height =
+                    Math.round(card.offsetHeight - (error?.offsetHeight ?? 0));
+
+                if (height > this.accountMinHeight)
+                {
+                    this.accountMinHeight =
+                        height;
+
+                    try
+                    {
+                        localStorage.setItem(
+                            this.accountHeightKey,
+                            String(height));
+                    }
+                    catch
+                    {
+                        // no storage : the height settles on the first pick
+                    }
+
+                    this.cdr.detectChanges();
+                }
+            });
+    }
+
+    // The height is kept in this browser per branch, so the section
+    // has it from the first paint (the number of branches decides it)
+    private get accountHeightKey():
+        string
+    {
+        return `appcore.receipt-voucher.account-height.${Number(this.receiptBranchId) || 0}`;
+    }
+
+    private restoreAccountHeight():
+        void
+    {
+        if (this._mode !== 'receipt' || !(Number(this.receiptBranchId) > 0))
+        {
+            return;
+        }
+
+        try
+        {
+            const saved =
+                Number(localStorage.getItem(this.accountHeightKey)) || 0;
+
+            // a sane value only (a stale one must not blow the page)
+            if (saved >= 200 && saved <= 520)
+            {
+                this.accountMinHeight =
+                    saved;
+            }
+        }
+        catch
+        {
+            // no storage
+        }
+    }
+
+    private loadReceiptDues
+    (
+        code:
+            string
+    ):
+        void
+    {
+        this.branchDuesLoading =
+            true;
+
+        this.http
+            .get<any[]>(
+                `${environment.apiUrl}/accounts-finance/voucher-management/receipt-voucher/branch-dues`,
+                {
+                    params:
+                    {
+                        branchId:String(Number(this.receiptBranchId) || 0),
+                        ledgerCode:code
+                    }
+                })
+            .subscribe(
+                {
+                    next:
+                        rows =>
+                        {
+                            // a newer pick wins
+                            if (this.branchHintFor !== code)
+                            {
+                                return;
+                            }
+
+                            this.branchDuesLoading =
+                                false;
+
+                            this.branchDues =
+                                ((rows ?? []) as any[]).map
+                                (
+                                    d =>
+                                    ({
+                                        BranchId:
+                                            Number(d.branchId ?? d.BranchId) || 0,
+                                        BranchName:
+                                            String(d.branchName ?? d.BranchName ?? ''),
+                                        Owed:
+                                            Number(d.due ?? d.Due) || 0,
+                                        Matches:
+                                            false
+                                    })
+                                );
+
+                            // told at once, not only on Add
+                            const wrong =
+                                this.receiptWrongBranchText();
+
+                            if (wrong)
+                            {
+                                this.creditError =
+                                    wrong;
+                            }
+
+                            this.cdr.detectChanges();
+
+                            this.keepAccountHeight();
+                        },
+                    error:
+                        () =>
+                        {
+                            if (this.branchHintFor !== code)
+                            {
+                                return;
+                            }
+
+                            // no panel : the server still checks on save
+                            this.branchDuesLoading =
+                                false;
+
+                            this.cdr.detectChanges();
+                        }
+                }
+            );
+    }
+
+    get showForBranch():
+        boolean
+    {
+        return this.isPayment
+            &&
+            this.forBranchItems.length > 0;
+    }
+
+    // Supplier / Customer rows must say the branch; a General
+    // Ledger row may stay with the Corporate Office itself
+    get forBranchRequired():
+        boolean
+    {
+        return this.data.LedgerType === 'Supplier'
+            ||
+            this.data.LedgerType === 'Customer';
+    }
+
+    //-----------------------------------------------------------
+    // Guards against paying for the wrong branch (owner
+    // 2026-12-02) : what each branch owes on the picked supplier /
+    // customer, the branch selected by the system (Supply Type,
+    // then the due) and a question before paying above the due
+    //-----------------------------------------------------------
+
+    branchDues:
+        { BranchId:number; BranchName:string; Owed:number; Matches:boolean }[] =
+        [];
+
+    branchDuesLoading =
+        false;
+
+    private branchHintFor =
+        '';
+
+    private excessConfirmed =
+        false;
+
+    //-----------------------------------------------------------
+    // Receipt Voucher : the Due By Branch panel shows from the
+    // start with the branches of the company and a dash for each;
+    // the figures come when a customer is picked. Account Details
+    // keeps one height (owner 2026-12-02).
+    //-----------------------------------------------------------
+
+    private receiptBranchList:
+        { BranchId:number; BranchName:string; Owed:number; Matches:boolean }[] =
+        [];
+
+    get receiptPanel():
+        boolean
+    {
+        return this._mode === 'receipt'
+            &&
+            Number(this.receiptBranchId) > 0
+            &&
+            this.receiptBranchList.length > 0;
+    }
+
+    // no figures to show yet : no customer picked, or still loading.
+    // The same on a Corporate Office Payment Voucher (owner, same
+    // day) : its panel is always there with the branches of the
+    // Associate Branch box, so Pay To keeps one height.
+    get dueIdle():
+        boolean
+    {
+        if (this.showForBranch)
+        {
+            return !(
+                this.forBranchRequired
+                &&
+                !!this.creditLedger
+                &&
+                this.branchDues.length > 0
+            );
+        }
+
+        return this.receiptPanel
+            &&
+            !(
+                this.showReceiptDues
+                &&
+                !!this.creditLedger
+                &&
+                this.branchDues.length > 0
+            );
+    }
+
+    get dueRows():
+        { BranchId:number; BranchName:string; Owed:number; Matches:boolean }[]
+    {
+        if (!this.dueIdle)
+        {
+            return this.branchDues;
+        }
+
+        return this.showForBranch
+            ? this.forBranchItems.map
+            (
+                x =>
+                ({
+                    BranchId:Number(x.value) || 0,
+                    BranchName:String(x.label ?? ''),
+                    Owed:0,
+                    Matches:false
+                })
+            )
+            : this.receiptBranchList;
+    }
+
+    private loadReceiptBranches():
+        void
+    {
+        if (this._mode !== 'receipt' || !(Number(this.receiptBranchId) > 0))
+        {
+            return;
+        }
+
+        // '-' is no ledger : every branch comes back with no due
+        this.http
+            .get<any[]>(
+                `${environment.apiUrl}/accounts-finance/voucher-management/receipt-voucher/branch-dues`,
+                {
+                    params:
+                    {
+                        branchId:String(Number(this.receiptBranchId) || 0),
+                        ledgerCode:'-'
+                    }
+                })
+            .subscribe(
+                {
+                    next:
+                        rows =>
+                        {
+                            this.receiptBranchList =
+                                ((rows ?? []) as any[]).map
+                                (
+                                    d =>
+                                    ({
+                                        BranchId:
+                                            Number(d.branchId ?? d.BranchId) || 0,
+                                        BranchName:
+                                            String(d.branchName ?? d.BranchName ?? ''),
+                                        Owed:
+                                            0,
+                                        Matches:
+                                            false
+                                    })
+                                );
+
+                            this.cdr.detectChanges();
+                        },
+                    error:
+                        () =>
+                        {
+                            // no list : the panel comes with the customer
+                        }
+                }
+            );
+    }
+
+    get showBranchDues():
+        boolean
+    {
+        // Receipt Voucher : the panel is always there, so Account
+        // Details has one height (owner 2026-12-02)
+        if (this.receiptPanel || this.showForBranch)
+        {
+            return true;
+        }
+
+        return (
+                this.showReceiptDues
+                ||
+                (this.showForBranch && this.forBranchRequired)
+            )
+            &&
+            !!this.creditLedger
+            &&
+            (this.branchDuesLoading || this.branchDues.length > 0);
+    }
+
+    dueText
+    (
+        value:
+            number
+    ):
+        string
+    {
+        const whole =
+            Math.round(Number(value) || 0);
+
+        if (whole === 0)
+        {
+            return 'No due';
+        }
+
+        if (whole > 0)
+        {
+            return `Tk ${whole.toLocaleString('en-US')}`;
+        }
+
+        // the other way round : a supplier holds our advance, a
+        // customer still owes us
+        return this.isPayment && this.data.LedgerType === 'Customer'
+            ? `Owes us Tk ${Math.abs(whole).toLocaleString('en-US')}`
+            : `Advance Tk ${Math.abs(whole).toLocaleString('en-US')}`;
+    }
+
+    // What the company owes this party in all the branches together
+    // (a party's account can be split : due in one branch, owing in
+    // another; owner 2026-12-02)
+    get branchDuesTotal():
+        number
+    {
+        return this.branchDues.reduce((t, x) => t + (Number(x.Owed) || 0), 0);
+    }
+
+    private loadBranchHint():
+        void
+    {
+        const code =
+            this.creditLedger.trim();
+
+        this.branchHintFor =
+            code;
+
+        this.branchDues =
+            [];
+
+        // Receipt Voucher : what the customer owes in each branch
+        if (code && this.showReceiptDues)
+        {
+            this.loadReceiptDues(code);
+
+            return;
+        }
+
+        if
+        (
+            !code
+            ||
+            !this.showForBranch
+            ||
+            !this.forBranchRequired
+        )
+        {
+            this.branchDuesLoading = false;
+
+            return;
+        }
+
+        // a new supplier / customer : the branch is found again
+        this.creditForBranch =
+            null;
+
+        this.branchDuesLoading =
+            true;
+
+        this.http
+            .get<any>(
+                `${environment.apiUrl}/accounts-finance/voucher-management/payment-voucher/branch-hint`,
+                {
+                    params:
+                    {
+                        ledgerCode:code,
+                        branchIds:this.forBranchItems.map(x => Number(x.value)).join(',')
+                    }
+                })
+            .subscribe(
+                {
+                    next:
+                        x =>
+                        {
+                            // a newer pick wins
+                            if (this.branchHintFor !== code)
+                            {
+                                return;
+                            }
+
+                            this.branchDuesLoading =
+                                false;
+
+                            this.branchDues =
+                                ((x?.dues ?? x?.Dues ?? []) as any[]).map
+                                (
+                                    d =>
+                                    ({
+                                        BranchId:
+                                            Number(d.branchId ?? d.BranchId) || 0,
+                                        BranchName:
+                                            String(d.branchName ?? d.BranchName ?? ''),
+                                        Owed:
+                                            Number(d.owed ?? d.Owed) || 0,
+                                        Matches:
+                                            !!(d.matches ?? d.Matches)
+                                    })
+                                );
+
+                            const suggested =
+                                Number(x?.suggestedBranchId ?? x?.SuggestedBranchId) || 0;
+
+                            if
+                            (
+                                suggested > 0
+                                &&
+                                !this.creditForBranch
+                                &&
+                                this.forBranchItems.some(i => Number(i.value) === suggested)
+                            )
+                            {
+                                this.onCreditForBranchChange(suggested);
+                            }
+
+                            this.cdr.detectChanges();
+                        },
+
+                    error:
+                        () =>
+                        {
+                            if (this.branchHintFor !== code)
+                            {
+                                return;
+                            }
+
+                            // no hint : the user chooses the branch
+                            this.branchDuesLoading =
+                                false;
+
+                            this.cdr.detectChanges();
+                        }
+                }
+            );
+    }
+
+    get creditForBranchName():
+        string
+    {
+        const item =
+            this.forBranchItems.find
+            (
+                x =>
+                    Number(x.value) === Number(this.creditForBranch)
+            );
+
+        return item && this.creditForBranch
+            ? String(item.label)
+            : '';
+    }
+
+    // The balance shown beside the card title : of the chosen
+    // branch when For Branch is set, else of every branch
+    get creditBalanceLabel():
+        string
+    {
+        return this.showForBranch && this.creditForBranchName
+            ? `Balance at ${this.creditForBranchName}`
+            : 'Current Balance';
+    }
+
+    onCreditForBranchChange
+    (
+        value:
+            any
+    ):
+        void
+    {
+        const id =
+            Number(value) || 0;
+
+        this.creditForBranch =
+            id > 0 ? id : null;
+
+        this.creditError =
+            '';
+
+        this.loadCreditBalance();
+    }
+
+    get ledgerTypeItems():
+        SelectItem[]
+    {
+        return this.generalLedgerOnly
+            ? this.generalLedgerItems
+            : this.allLedgerTypeItems;
+    }
 
     creditSubGroup:
         string =
@@ -686,6 +1374,10 @@ implements OnInit
     ngOnInit():
         void
     {
+        this.restoreAccountHeight();
+
+        this.loadReceiptBranches();
+
         if
         (
             !this.data.VoucherDate
@@ -1699,6 +2391,36 @@ implements OnInit
             String(input ?? '');
     }
 
+    // Clear (owner 2026-12-02) : empties the boxes of this section,
+    // the rows already added stay
+    clearDebitSide():
+        void
+    {
+        if (!this.modeLocked)
+        {
+            this.debitMode =
+                '';
+        }
+
+        this.debitSubGroup =
+            '';
+        this.debitLedger =
+            '';
+        this.debitLedgerItems =
+            [];
+        this.debitNotes =
+            '';
+        this.debitError =
+            '';
+        this.debitAmountText =
+            '';
+        this.debitAmountTouched =
+            false;
+
+        this.buildDebitSubGroupItems();
+        this.followBalance();
+    }
+
     addDebit():
         void
     {
@@ -2274,6 +2996,8 @@ implements OnInit
         this.creditError =
             '';
 
+        this.loadBranchHint();
+
         this.loadCreditBalance();
 
         this.followBalance();
@@ -2329,6 +3053,46 @@ implements OnInit
             this.debitAmountTouched =
                 false;
         }
+    }
+
+    // Clear (owner 2026-12-02) : empties the boxes of this section,
+    // the rows already added stay (and the Ledger Type they fixed)
+    clearCreditSide():
+        void
+    {
+        if (this.readonly)
+        {
+            return;
+        }
+
+        if (!this.ledgerTypeLocked)
+        {
+            this.data.LedgerType =
+                '';
+        }
+
+        this.creditSubGroup =
+            '';
+        this.creditLedger =
+            '';
+        this.creditAmountText =
+            '';
+        this.creditNotes =
+            '';
+        this.creditError =
+            '';
+
+        if (this.showForBranch)
+        {
+            this.creditForBranch =
+                null;
+        }
+
+        this.buildCreditSubGroupItems();
+        this.loadBranchHint();
+        this.loadCreditBalance();
+        this.followBalance();
+        this.emitAll();
     }
 
     addCredit():
@@ -2400,11 +3164,140 @@ implements OnInit
             return;
         }
 
+        if
+        (
+            this.showForBranch
+            &&
+            this.forBranchRequired
+            &&
+            !this.creditForBranch
+        )
+        {
+            this.creditError =
+                'Associate Branch is required : the branch this payment is for.';
 
+            return;
+        }
+
+        // Receipt Voucher (owner 2026-12-02) : a due is received
+        // in the branch that holds it; above this branch's due the
+        // rest is an advance, asked once
+        if (this.showReceiptDues && this.branchDues.length > 0)
+        {
+            const wrong =
+                this.receiptWrongBranchText();
+
+            if (wrong)
+            {
+                this.creditError =
+                    wrong;
+
+                return;
+            }
+
+            const here =
+                Math.round(
+                    this.branchDues.find(x => x.BranchId === Number(this.receiptBranchId))?.Owed ?? 0);
+
+            if (here > 0 && Math.round(amount) > here && !this.excessConfirmed)
+            {
+                this.confirmDialog.open(
+                    'Receive More Than The Due',
+                    `This branch is owed Tk ${here.toLocaleString('en-US')} by this customer. Receive Tk ${Math.round(amount).toLocaleString('en-US')} (Tk ${Math.round(amount - here).toLocaleString('en-US')} as advance)?`,
+                    () =>
+                        setTimeout(
+                            () =>
+                            {
+                                this.excessConfirmed = true;
+
+                                this.addCredit();
+
+                                this.excessConfirmed = false;
+
+                                this.cdr.detectChanges();
+                            }),
+                    'Yes, Add',
+                    'Cancel',
+                    'primary');
+
+                return;
+            }
+        }
+
+        // Above what that branch owes : ask once (advances are
+        // allowed, a wrong branch is the risk)
+        const due =
+            this.showForBranch && this.forBranchRequired
+                ? this.branchDues.find(x => x.BranchId === Number(this.creditForBranch))
+                : undefined;
+
+        if
+        (
+            due
+            &&
+            !this.excessConfirmed
+            &&
+            (
+                amount > Math.max(Math.round(due.Owed), 0)
+                ||
+                amount > Math.max(Math.round(this.branchDuesTotal), 0)
+            )
+        )
+        {
+            const party =
+                this.data.LedgerType === 'Customer' ? 'customer' : 'supplier';
+
+            const owed =
+                Math.max(Math.round(due.Owed), 0);
+
+            const pay =
+                Math.round(amount).toLocaleString('en-US');
+
+            // the total of all branches first : one branch can show
+            // a due while another branch is owed by the same party
+            const totalOwed =
+                Math.max(Math.round(this.branchDuesTotal), 0);
+
+            const question =
+                amount > totalOwed
+                    ? (totalOwed > 0
+                        ? `In all branches together the company owes this ${party} Tk ${totalOwed.toLocaleString('en-US')} only. Add Tk ${pay} (Tk ${Math.round(amount - totalOwed).toLocaleString('en-US')} more than the total due) for ${due.BranchName}?`
+                        : `In all branches together the company owes this ${party} nothing. Add Tk ${pay} as an advance for ${due.BranchName}?`)
+                    : (owed > 0
+                        ? `${due.BranchName} owes this ${party} Tk ${owed.toLocaleString('en-US')} only. Add Tk ${pay} (Tk ${Math.round(amount - owed).toLocaleString('en-US')} as advance) for ${due.BranchName}?`
+                        : `${due.BranchName} owes this ${party} nothing. Add Tk ${pay} as an advance for ${due.BranchName}?`);
+
+            this.confirmDialog.open(
+                'Pay More Than The Due',
+                question,
+                () =>
+                    setTimeout(
+                        () =>
+                        {
+                            this.excessConfirmed = true;
+
+                            this.addCredit();
+
+                            this.excessConfirmed = false;
+
+                            this.cdr.detectChanges();
+                        }),
+                'Yes, Add',
+                'Cancel',
+                'primary');
+
+            return;
+        }
 
         const line:
             VoucherCreditLine =
         {
+            ForBranchId:
+                this.showForBranch ? this.creditForBranch : null,
+
+            ForBranchName:
+                this.showForBranch ? this.creditForBranchName : '',
+
             LedgerType:
                 this.data.LedgerType,
 
@@ -2604,7 +3497,8 @@ implements OnInit
     {
         return [
             line.PartyCode,
-            line.SubGroupName || line.SubGroupCode
+            line.SubGroupName || line.SubGroupCode,
+            line.ForBranchName ? `For ${line.ForBranchName}` : ''
         ]
         .filter
         (

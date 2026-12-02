@@ -108,4 +108,20 @@ public interface IReceiptVoucherRepository
     // Public Id -> internal id (live rows only; null = not found)
     Task<long?> GetIdByPublicIdAsync(
         Guid publicId);
+
+
+    //===========================================================
+    // Receipt Voucher page only (owner 2026-12-02) : a customer's
+    // due is received in the branch that holds it
+    //===========================================================
+
+    Task<List<ReceiptVoucherBranchDueDto>> GetCustomerBranchDuesAsync(
+        long branchId,
+        string ledgerCode);
+
+    // Throws when a Customer row has no due in the voucher's branch
+    // while another branch holds one. Called by the page's save
+    // only : receipts made by other pages do not pass here.
+    Task EnsureCustomerDueBranchAsync(
+        CreateReceiptVoucherDto dto);
 }

@@ -417,6 +417,7 @@ function toVoucherLine
         PartyName:text(pick(x, 'PartyName')),
         Narration:text(pick(x, 'Narration')),
         Debit:num(pick(x, 'Debit')),
-        Credit:num(pick(x, 'Credit'))
+        Credit:num(pick(x, 'Credit')),
+        BranchName:text(pick(x, 'BranchName'))
     };
 }

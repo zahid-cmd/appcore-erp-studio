@@ -1648,3 +1648,62 @@
     align-content: start;
     gap: 10px;
 }
+
+
+/*---------------------------------------------------------------
+  Corporate Office (wing 00, owner 2026-12-02) : no business line
+---------------------------------------------------------------*/
+
+.bc-cell.bc-cell-none
+{
+    cursor: default;
+    background: #f8fafc;
+}
+
+.bc-none
+{
+    color: #cbd5e1;
+    font-size: 16px;
+    font-weight: 700;
+}
+
+.bc-count-none
+{
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: #f1f5f9;
+    color: #64748b;
+    font-size: 11.5px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.bc-wing-locked
+{
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin: 14px 18px 18px;
+    padding: 14px 14px;
+    border: 1px dashed #cbd5e1;
+    border-radius: 12px;
+    background: #f8fafc;
+    color: #64748b;
+    font-size: 12.5px;
+    line-height: 1.5;
+}
+
+.bc-wing-locked i
+{
+    margin-top: 3px;
+    color: #94a3b8;
+}
+
+.bc-wing-locked b
+{
+    display: block;
+    margin-bottom: 2px;
+    color: #334155;
+    font-size: 13px;
+}

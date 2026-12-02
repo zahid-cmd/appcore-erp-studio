@@ -201,6 +201,12 @@ extends CashAccount
 
     PaymentAccountText:
         string;
+
+    CentralCashText:
+        string;
+
+    PettyCashText:
+        string;
 }
 
 //===============================================================
@@ -530,7 +536,7 @@ implements OnInit, OnDestroy
         bodyScrollable:true,
         fixedHeight:true,
         visibleRows:10,
-        rowHeight:32,
+        rowHeight:48,
         headerHeight:36,
         footerHeight:56
     };
@@ -542,64 +548,18 @@ implements OnInit, OnDestroy
     readonly columns:
         ListTableColumn[] =
     [
-        // balanced widths, one scheme for every Settings list
-        {
-            header:'#',
-            field:'serial',
-            type:'serial',
-            width:'56px',
-            align:'center'
-        },
-        {
-            header:'Cash Account Code',
-            field:'CashAccountCode',
-            width:'140px',
-            align:'center'
-        },
-        {
-            header:'Cash Account Name',
-            field:'CashAccountName',
-            width:'240px',
-            align:'left'
-        },
-        {
-            header:'Display Name',
-            field:'DisplayName',
-            width:'240px',
-            align:'left'
-        },
-        {
-            header:'Branch',
-            field:'Branch',
-            width:'170px',
-            align:'left'
-        },
-        {
-            header:'Collection',
-            field:'CollectionAccountText',
-            width:'110px',
-            align:'center'
-        },
-        {
-            header:'Payment',
-            field:'PaymentAccountText',
-            width:'110px',
-            align:'center'
-        },
-        {
-            header:'Status',
-            field:'Status',
-            type:'status',
-            width:'130px',
-            align:'center'
-        },
-        {
-            header:'Actions',
-            field:'actions',
-            type:'actions',
-            width:'140px',
-            align:'center'
-        }
+        // Two-line rows : the code under the name; Central Cash
+        // shown (owner 2026-12-02)
+        { header:'#', field:'serial', type:'serial', width:'56px', align:'center' },
+        { header:'Cash Account', field:'CashAccountName', subField:'CashAccountCode', width:'270px', align:'left' },
+        { header:'Display Name', field:'DisplayName', width:'220px', align:'left' },
+        { header:'Branch', field:'Branch', width:'220px', align:'left' },
+        { header:'Collection', field:'CollectionAccountText', width:'105px', align:'center' },
+        { header:'Payment', field:'PaymentAccountText', width:'105px', align:'center' },
+        { header:'Central Cash', field:'CentralCashText', width:'120px', align:'center' },
+        { header:'Petty Cash', field:'PettyCashText', width:'150px', align:'center' },
+        { header:'Status', field:'Status', type:'status', width:'120px', align:'center' },
+        { header:'Actions', field:'actions', type:'actions', width:'140px', align:'center' }
     ];
 
     //===========================================================
@@ -778,11 +738,27 @@ implements OnInit, OnDestroy
             IsCentralCash:
                 this.bool(item, 'IsCentralCash', false),
 
+            // Petty Cash (Daily Expenses)
+            IsPettyCash:
+                this.bool(item, 'IsPettyCash', false),
+
+            PettyCashLimit:
+                Number(item?.PettyCashLimit ?? item?.pettyCashLimit ?? 0) || 0,
+
             CollectionAccountText:
                 this.toYesNo(collectionAccount),
 
             PaymentAccountText:
-                this.toYesNo(paymentAccount)
+                this.toYesNo(paymentAccount),
+
+            CentralCashText:
+                this.toYesNo(this.bool(item, 'IsCentralCash', false)),
+
+            // with its limit (the most cash it may hold) when set
+            PettyCashText:
+                this.bool(item, 'IsPettyCash', false) && Number(item?.PettyCashLimit ?? item?.pettyCashLimit ?? 0) > 0
+                    ? `Yes : Tk ${Math.round(Number(item?.PettyCashLimit ?? item?.pettyCashLimit ?? 0)).toLocaleString('en-IN')}`
+                    : this.toYesNo(this.bool(item, 'IsPettyCash', false))
         };
     }
 

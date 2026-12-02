@@ -96,6 +96,13 @@ public class PaymentVoucherRepository : IPaymentVoucherRepository
     private const string PostOnApprovalSwitch =
         "CFG-MOD-004-0012";
 
+    //   0057 Supplier And Customer Payments From Corporate Branch
+    //        Only (owner 2026-12-02, default OFF) : ON = a branch
+    //        that is not a Corporate Office branch (wing 00) pays
+    //        General Ledger heads only
+    private const string CorporateOnlySwitch =
+        "CFG-MOD-004-0057";
+
     //   0034 Payment Voucher : Max Lines (Value = most debit +
     //        credit rows; OFF = no limit)
     private const string MaxLinesSwitch =
@@ -674,7 +681,9 @@ public class PaymentVoucherRepository : IPaymentVoucherRepository
                             LedgerName = x.LedgerName,
                             PartyCode = x.PartyCode,
                             Amount = x.Amount,
-                            ShortNotes = x.ShortNotes
+                            ShortNotes = x.ShortNotes,
+                            ForBranchId = x.ForBranchId,
+                            ForBranchName = x.ForBranchName
                         }
                 )
                 .ToListAsync();
@@ -922,6 +931,20 @@ public class PaymentVoucherRepository : IPaymentVoucherRepository
             throw new InvalidOperationException(
                 "Ledger Type must be Supplier, Customer or General Ledger.");
 
+        // Central payments, part 3 : the branches this voucher can pay
+        // for (a Corporate Office voucher only; empty otherwise)
+        List<PaymentVoucherForBranchDto> forBranches =
+            await GetForBranchesAsync(input.Period.BranchId);
+
+        // Central payments : suppliers and customers are paid from
+        // the Corporate Office only (the switch)
+        if (input.LedgerType != "General Ledger"
+            && await IsGeneralLedgerOnlyAsync(input.Period.BranchId))
+        {
+            throw new InvalidOperationException(
+                $"{input.LedgerType} payments are made from the Corporate Office only (setting \"Supplier And Customer Payments From Corporate Branch Only\"). This branch can pay General Ledger heads only.");
+        }
+
         //=======================================================
         // Ledgers used by both sides
         //=======================================================
@@ -1120,9 +1143,45 @@ public class PaymentVoucherRepository : IPaymentVoucherRepository
                     $"Debit {lineNo} : amount must be more than 0 in whole taka (no paisa).");
             }
 
+            // For Branch (central payments, part 3)
+            long forBranchId =
+                party.ForBranchId.GetValueOrDefault() == input.Period.BranchId
+                    ? 0
+                    : party.ForBranchId.GetValueOrDefault();
+
+            string forBranchName =
+                string.Empty;
+
+            if (forBranchId > 0)
+            {
+                PaymentVoucherForBranchDto? target =
+                    forBranches.FirstOrDefault(x => x.BranchId == forBranchId);
+
+                if (forBranches.Count == 0)
+                {
+                    throw new InvalidOperationException(
+                        $"Debit {lineNo} : Associate Branch can be used in a Corporate Office branch only.");
+                }
+
+                if (target == null)
+                {
+                    throw new InvalidOperationException(
+                        $"Debit {lineNo} : the Associate Branch was not found (it may be inactive).");
+                }
+
+                forBranchName = target.BranchName;
+            }
+            else if (forBranches.Count > 0 && input.LedgerType != "General Ledger")
+            {
+                throw new InvalidOperationException(
+                    $"Debit {lineNo} : choose Associate Branch, the branch this {input.LedgerType.ToLowerInvariant()} payment is for.");
+            }
+
             input.Lines.Add(
                 new PaymentVoucherLines
                 {
+                    ForBranchId = forBranchId > 0 ? forBranchId : null,
+                    ForBranchName = Limit(forBranchName, 200),
                     LineNo = lineNo,
                     LedgerType = input.LedgerType,
                     SubGroupCode = Limit(ledger.SubGroupCode, 40),
@@ -2340,6 +2399,233 @@ public class PaymentVoucherRepository : IPaymentVoucherRepository
 
 
     //===========================================================
+    // Central payments (owner 2026-12-02) : with the switch ON a
+    // branch outside the Corporate Office wing (WNG-<company>-00)
+    // pays General Ledger heads only. Switch missing / OFF : every
+    // branch pays as before.
+    //===========================================================
+
+    public async Task<bool>
+        IsGeneralLedgerOnlyAsync
+        (
+            long branchId
+        )
+    {
+        if (!await IsSwitchOnAsync(CorporateOnlySwitch, false))
+        {
+            return false;
+        }
+
+        return !await IsCorporateBranchAsync(branchId);
+    }
+
+    // WNG-<company>-00 : the Corporate Office wing
+    private static bool IsCorporateWing(string? wingCode)
+    {
+        string[] parts =
+            (wingCode ?? string.Empty).Trim().Split('-');
+
+        return parts.Length >= 3
+            && int.TryParse(parts[2], out int number)
+            && number == 0;
+    }
+
+    private async Task<bool>
+        IsCorporateBranchAsync
+        (
+            long branchId
+        )
+    {
+        string wingCode =
+            await
+            (
+                from b in _context.Set<AppCore.Domain.Entities.Settings.GeneralSettings.Branches>().AsNoTracking()
+                join w in _context.Set<AppCore.Domain.Entities.Settings.GeneralSettings.Wings>().AsNoTracking()
+                    on b.WingId equals w.WingId
+                where b.BranchId == branchId
+                select w.WingCode
+            )
+            .FirstOrDefaultAsync()
+            ?? string.Empty;
+
+        return IsCorporateWing(wingCode);
+    }
+
+    //===========================================================
+    // Central payments, part 3 (owner 2026-12-02) : a voucher of a
+    // Corporate Office branch pays for the other branches of the
+    // company. Each Pay To row says which one (For Branch); the
+    // row is posted in that branch's books.
+    //===========================================================
+
+    public async Task<List<PaymentVoucherForBranchDto>>
+        GetForBranchesAsync
+        (
+            long branchId
+        )
+    {
+        var own =
+            await _context
+                .Set<AppCore.Domain.Entities.Settings.GeneralSettings.Branches>()
+                .AsNoTracking()
+                .Where(x => x.BranchId == branchId)
+                .Select(x => new { x.CompanyId })
+                .FirstOrDefaultAsync();
+
+        if (own == null || !await IsCorporateBranchAsync(branchId))
+        {
+            return new List<PaymentVoucherForBranchDto>();
+        }
+
+        var rows =
+            await
+            (
+                from b in _context.Set<AppCore.Domain.Entities.Settings.GeneralSettings.Branches>().AsNoTracking()
+                join w in _context.Set<AppCore.Domain.Entities.Settings.GeneralSettings.Wings>().AsNoTracking()
+                    on b.WingId equals w.WingId
+                where b.CompanyId == own.CompanyId
+                    && b.BranchId != branchId
+                    && b.IsActive
+                    && !b.IsDeleted
+                orderby b.BranchCode
+                select new { b.BranchId, b.BranchName, w.WingCode }
+            )
+            .ToListAsync();
+
+        // the other Corporate Office branches are not paid for
+        return rows
+            .Where(x => !IsCorporateWing(x.WingCode))
+            .Select(x => new PaymentVoucherForBranchDto { BranchId = x.BranchId, BranchName = x.BranchName })
+            .ToList();
+    }
+
+    //===========================================================
+    // Central payments : the branch a supplier / customer row is
+    // paid for, found by the system (owner 2026-12-02)
+    //   1. Supplier : the branches whose wing runs the supplier's
+    //      Supply Type (Motor Bikes / Spare Parts / Accessories)
+    //   2. one branch left : that one; several : the only one
+    //      that owes on the ledger
+    //   3. still not clear : nothing, the user chooses
+    // Read only; the user can always change the branch.
+    //===========================================================
+
+    public async Task<PaymentVoucherBranchHintDto>
+        GetBranchHintAsync
+        (
+            string ledgerCode,
+            IReadOnlyCollection<long> branchIds
+        )
+    {
+        PaymentVoucherBranchHintDto hint =
+            new();
+
+        string code =
+            (ledgerCode ?? string.Empty).Trim();
+
+        List<long> ids =
+            (branchIds ?? Array.Empty<long>())
+                .Where(x => x > 0)
+                .Distinct()
+                .ToList();
+
+        if (code.Length == 0 || ids.Count == 0)
+        {
+            return hint;
+        }
+
+        var branches =
+            await _context
+                .Set<AppCore.Domain.Entities.Settings.GeneralSettings.Branches>()
+                .AsNoTracking()
+                .Where(x => ids.Contains(x.BranchId) && !x.IsDeleted)
+                .OrderBy(x => x.BranchCode)
+                .Select(x => new { x.BranchId, x.BranchName, x.WingId })
+                .ToListAsync();
+
+        var sums =
+            await _context
+                .Set<AppCore.Domain.Platform.Accounting.VoucherEntries>()
+                .AsNoTracking()
+                .Where(x => x.LedgerCode == code && ids.Contains(x.BranchId))
+                .GroupBy(x => x.BranchId)
+                .Select(g => new { BranchId = g.Key, Owed = g.Sum(x => x.Credit - x.Debit) })
+                .ToListAsync();
+
+        string supplyType =
+            await _context
+                .Set<SupplierProfilesEntity>()
+                .AsNoTracking()
+                .Where(x => !x.IsDeleted && x.PayableLedgerCode == code)
+                .Select(x => x.SupplyType)
+                .FirstOrDefaultAsync()
+            ?? string.Empty;
+
+        hint.SupplyType =
+            supplyType;
+
+        List<long> wingIds =
+            branches
+                .Select(x => x.WingId)
+                .Distinct()
+                .ToList();
+
+        // the wings that run this Supply Type (General : none)
+        List<long> lineWings =
+            supplyType.Length == 0
+                ? new List<long>()
+                : await _context
+                    .Set<AppCore.Domain.Entities.Settings.GeneralSettings.WingBusinessLines>()
+                    .AsNoTracking()
+                    .Where(x => wingIds.Contains(x.WingId) && x.BusinessLine == supplyType)
+                    .Select(x => x.WingId)
+                    .ToListAsync();
+
+        hint.Dues =
+            branches
+                .Select(x => new PaymentVoucherBranchDueDto
+                {
+                    BranchId = x.BranchId,
+                    BranchName = x.BranchName,
+                    Owed = sums.FirstOrDefault(y => y.BranchId == x.BranchId)?.Owed ?? 0m,
+                    Matches = lineWings.Contains(x.WingId)
+                })
+                .ToList();
+
+        List<PaymentVoucherBranchDueDto> matches =
+            hint.Dues.Where(x => x.Matches).ToList();
+
+        List<PaymentVoucherBranchDueDto> candidates =
+            matches.Count > 0 ? matches : hint.Dues;
+
+        List<PaymentVoucherBranchDueDto> owingAll =
+            hint.Dues.Where(x => x.Owed > 0m).ToList();
+
+        if (candidates.Count == 1)
+        {
+            // the one branch of that kind; when it owes nothing
+            // and exactly one other branch does, the money decides
+            hint.SuggestedBranchId =
+                candidates[0].Owed <= 0m && owingAll.Count == 1
+                    ? owingAll[0].BranchId
+                    : candidates[0].BranchId;
+        }
+        else
+        {
+            List<PaymentVoucherBranchDueDto> owing =
+                candidates.Where(x => x.Owed > 0m).ToList();
+
+            if (owing.Count == 1)
+            {
+                hint.SuggestedBranchId =
+                    owing[0].BranchId;
+            }
+        }
+
+        return hint;
+    }
+
+    //===========================================================
     // System Configuration switch (by code; fallback when the
     // switch does not exist)
     //===========================================================
@@ -2447,7 +2733,10 @@ public class PaymentVoucherRepository : IPaymentVoucherRepository
                         ? string.Empty
                         : line.LedgerType,
 
-                    PartyCode = line.PartyCode
+                    PartyCode = line.PartyCode,
+
+                    // For Branch : that branch's books
+                    BranchId = line.ForBranchId
                 });
 
             remaining -= take;

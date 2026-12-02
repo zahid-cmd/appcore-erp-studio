@@ -120,10 +120,48 @@ public class PaymentVoucherController : ControllerBase
                 ? parsed
                 : BusinessToday();
 
-        return Ok(
+        PaymentVoucherDefaultsDto defaults =
             await _repository.GetDefaultsAsync(
                 branchId,
-                voucherDate));
+                voucherDate);
+
+        defaults.GeneralLedgerOnly =
+            await _repository.IsGeneralLedgerOnlyAsync(
+                defaults.BranchId > 0 ? defaults.BranchId : branchId);
+
+        defaults.ForBranches =
+            await _repository.GetForBranchesAsync(
+                defaults.BranchId > 0 ? defaults.BranchId : branchId);
+
+        return Ok(defaults);
+    }
+
+
+    //===========================================================
+    // Central payments : what each branch owes on a supplier /
+    // customer ledger and the branch to select by itself
+    //   GET branch-hint?ledgerCode=GLR-...&branchIds=1,2,3
+    //===========================================================
+
+    [HttpGet("branch-hint")]
+
+    public async Task<ActionResult<PaymentVoucherBranchHintDto>> GetBranchHint(
+        [FromQuery] string? ledgerCode,
+        [FromQuery] string? branchIds)
+    {
+        List<long> ids =
+            (branchIds ?? string.Empty)
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(x => long.TryParse(x, out long id) ? id : 0)
+                .Where(x => x > 0)
+                .Distinct()
+                .Take(200)
+                .ToList();
+
+        return Ok(
+            await _repository.GetBranchHintAsync(
+                ledgerCode ?? string.Empty,
+                ids));
     }
 
 

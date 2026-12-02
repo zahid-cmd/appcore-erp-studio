@@ -258,6 +258,8 @@ export interface LedgerVoucherLine
     Narration:string;
     Debit:number;
     Credit:number;
+    // inter-branch voucher : the branch of the line, else ''
+    BranchName:string;
 }
 
 export interface LedgerVoucher

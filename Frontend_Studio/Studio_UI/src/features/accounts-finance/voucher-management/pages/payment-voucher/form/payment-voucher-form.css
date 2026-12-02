@@ -913,3 +913,28 @@
         transform: none;
     }
 }
+
+
+/*---------------------------------------------------------------
+  Central payments switch : this branch pays General Ledger heads
+  only (owner 2026-12-02)
+---------------------------------------------------------------*/
+
+.pvf-central-note
+{
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin: 0 0 8px;
+    padding: 7px 12px;
+    border: 1px solid #dbeafe;
+    border-radius: 10px;
+    background: #f5f9ff;
+    color: #1e3a8a;
+    font-size: 12.5px;
+}
+
+.pvf-central-note > i
+{
+    color: #3b82f6;
+}

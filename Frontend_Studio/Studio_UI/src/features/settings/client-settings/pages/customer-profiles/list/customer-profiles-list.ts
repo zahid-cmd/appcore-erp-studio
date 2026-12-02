@@ -450,7 +450,7 @@ implements OnInit, OnDestroy
         bodyScrollable:true,
         fixedHeight:true,
         visibleRows:10,
-        rowHeight:32,
+        rowHeight:48,
         headerHeight:36,
         footerHeight:56
     };
@@ -470,20 +470,13 @@ implements OnInit, OnDestroy
             width:'56px',
             align:'center'
         },
-        {
-            header:'Customer Code',
-            field:'CustomerCode',
-            width:'140px',
-            align:'center',
-            // Corporate / Institution (Inbound)
-            flagField:'IsCorporate',
-            flagText:'Corporate'
-        },
         // "Walk-in" tag : Outside customers added at a sales counter
         {
             header:'Customer Name',
             field:'CustomerName',
-            width:'210px',
+            // the code under the name (owner 2026-12-02)
+            subField:'CustomerCode',
+            width:'300px',
             align:'left',
             flagField:'IsWalkIn',
             flagText:'Walk-in',
@@ -498,13 +491,13 @@ implements OnInit, OnDestroy
         {
             header:'Location',
             field:'LocationName',
-            width:'160px',
+            width:'230px',
             align:'left'
         },
         {
             header:'Receivable Ledger',
             field:'ReceivableLedgerCode',
-            width:'160px',
+            width:'200px',
             align:'left'
         },
         {

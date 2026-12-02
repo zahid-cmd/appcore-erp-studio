@@ -39,7 +39,7 @@ public class WingsController : ControllerBase
     private static readonly bool WingsAreFixed = true;
 
     private const string FixedMessage =
-        "Wings are fixed : every company has Sales Center, Service Center, Accessory Shop and Resale & Exchange Shop. They cannot be added, changed or deleted.";
+        "Wings are fixed : every company has Corporate Office, Sales Center, Service Center, Accessory Shop and Resale & Exchange. They cannot be added, changed or deleted.";
 
 
     //===============================================================

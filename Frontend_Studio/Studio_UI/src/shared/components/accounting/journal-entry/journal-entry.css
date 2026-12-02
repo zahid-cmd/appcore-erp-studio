@@ -206,3 +206,56 @@
 {
     flex: 1 0 auto;
 }
+
+
+/*---------------------------------------------------------------
+  Layout 2 (owner 2026-12-02), the same boxes as the Receipt
+  Voucher :
+    Row 1 : Ledger Type | Account Sub-Group (two cells)
+    Row 2 : Account Ledger (two cells) | Amount
+    Row 3 : Short Notes ... Add
+---------------------------------------------------------------*/
+
+@media (min-width: 561px)
+{
+    .vmd-v2 .jve-entry .vmd-grid-3 > app-search-dropdown:nth-of-type(1)
+    {
+        grid-row: 1;
+        grid-column: 2 / span 2;
+        --dropdown-width: 100%;
+    }
+
+    .vmd-v2 .jve-entry .vmd-grid-3 > app-search-dropdown:nth-of-type(2)
+    {
+        grid-row: 2;
+        grid-column: 1 / span 2;
+        --dropdown-width: 100%;
+    }
+
+    .vmd-v2 .jve-entry .vmd-grid-3 > app-textbox:nth-of-type(1)
+    {
+        grid-row: 2;
+        grid-column: 3;
+    }
+
+    .vmd-v2 .jve-entry .vmd-grid-3 > app-textbox:nth-of-type(2)
+    {
+        grid-row: 3;
+        grid-column: 1 / span 2;
+        width: calc(150% + 9px - 184px);
+        max-width: none;
+    }
+
+    .vmd-v2 .jve-entry .vmd-grid-3 > .vit-add-cell
+    {
+        grid-row: 3;
+        grid-column: 3;
+        justify-self: end;
+    }
+
+    .vmd-v2 .jve-entry .vmd-grid-3 > .vit-add-cell .vit-add
+    {
+        width: 88px;
+        min-width: 88px;
+    }
+}

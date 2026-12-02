@@ -36,6 +36,22 @@ public interface IPaymentVoucherRepository
         long branchId,
         DateOnly voucherDate);
 
+    // Central payments (owner 2026-12-02) : true when this branch
+    // may pay General Ledger heads only
+    Task<bool> IsGeneralLedgerOnlyAsync(
+        long branchId);
+
+    // Central payments, part 3 : the branches a Corporate Office
+    // voucher can pay for (empty when the branch is not one)
+    Task<List<PaymentVoucherForBranchDto>> GetForBranchesAsync(
+        long branchId);
+
+    // What each of the branches owes on a party ledger, and the
+    // branch to select by itself (Supply Type, then the due)
+    Task<PaymentVoucherBranchHintDto> GetBranchHintAsync(
+        string ledgerCode,
+        IReadOnlyCollection<long> branchIds);
+
 
     //===========================================================
     // Draft

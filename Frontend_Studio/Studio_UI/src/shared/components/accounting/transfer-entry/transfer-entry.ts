@@ -29,6 +29,19 @@ from '@angular/common';
 
 import
 {
+    HttpClient,
+    HttpParams
+}
+from '@angular/common/http';
+
+import
+{
+    environment
+}
+from '../../../../environments/environment';
+
+import
+{
     FormsModule
 }
 from '@angular/forms';
@@ -791,9 +804,7 @@ implements OnInit
     {
         return !this.readonly
             &&
-            line.Side === 'From'
-            &&
-            this.toLines.length === 0;
+            line.Side === 'From';
     }
 
     private openPopup():
@@ -1219,19 +1230,52 @@ implements OnInit
 
     //-----------------------------------------------------------
     // From card
+    //
+    // Owner 2026-12-02 : the destination is entered first. The To
+    // rows are added, then the From rows pay for them. The journal
+    // rule stays : one To and one From, several To and one From,
+    // or one To and several From; never several on both sides.
     //-----------------------------------------------------------
 
-    // From rows first; the last free line is kept for the To row
+    // Still to be paid by the From rows
+    get pending():
+        number
+    {
+        return roundMoney(
+            this.totalTo - this.totalFrom
+        );
+    }
+
     get canAddFrom():
         boolean
     {
         return !this.readonly
             &&
-            this.toLines.length === 0
+            this.toLines.length > 0
+            &&
+            this.pending > 0
+            &&
+            !(
+                this.toLines.length >= 2
+                &&
+                this.fromLines.length >= 1
+            )
             &&
             (this.multiMode || this.fromLines.length === 0)
             &&
-            this.linesLeft >= 2;
+            this.linesLeft >= 1;
+    }
+
+    // Several To rows, one From allowed or the last line : the
+    // From row pays the whole amount left
+    get fromAmountLocked():
+        boolean
+    {
+        return this.toLines.length >= 2
+            ||
+            !this.multiMode
+            ||
+            this.linesLeft === 1;
     }
 
     get fromHint():
@@ -1239,97 +1283,15 @@ implements OnInit
     {
         if
         (
-            this.toLines.length > 0
+            this.toLines.length === 0
         )
         {
-            return 'Transfer To rows exist : From is locked.';
+            return 'Add Transfer To first.';
         }
 
         if
         (
-            !this.multiMode
-            &&
-            this.fromLines.length > 0
-        )
-        {
-            return 'One From account (Multi Mode is OFF).';
-        }
-
-        if
-        (
-            this.maxLines > 0
-            &&
-            this.linesLeft < 2
-        )
-        {
-            return `Max ${this.maxLines} lines : last line kept for Transfer To.`;
-        }
-
-        return this.fromLines.length === 0
-            ? 'Start with the account the money leaves.'
-            : 'Add another From account, or go to Transfer To.';
-    }
-
-    get fromHintWarn():
-        boolean
-    {
-        return this.maxLines > 0
-            &&
-            this.linesLeft < 2
-            &&
-            this.toLines.length === 0;
-    }
-
-    //-----------------------------------------------------------
-    // To card
-    //-----------------------------------------------------------
-
-    get canAddTo():
-        boolean
-    {
-        return !this.readonly
-            &&
-            this.fromLines.length > 0
-            &&
-            this.balance > 0
-            &&
-            !(
-                this.fromLines.length >= 2
-                &&
-                this.toLines.length >= 1
-            )
-            &&
-            (this.multiMode || this.toLines.length === 0)
-            &&
-            this.linesLeft >= 1;
-    }
-
-    // Several From rows, one To allowed or the last line : the
-    // To row takes the whole balance
-    get toAmountLocked():
-        boolean
-    {
-        return this.fromLines.length >= 2
-            ||
-            !this.multiMode
-            ||
-            this.linesLeft === 1;
-    }
-
-    get toHint():
-        string
-    {
-        if
-        (
-            this.fromLines.length === 0
-        )
-        {
-            return 'Add the Transfer From account first.';
-        }
-
-        if
-        (
-            this.balance <= 0
+            this.pending <= 0
         )
         {
             return 'Balanced.';
@@ -1340,29 +1302,283 @@ implements OnInit
             this.atMaxLines
         )
         {
-            return `Max lines reached : ${this.money(this.balance)} still pending.`;
+            return `Max lines reached : ${this.money(this.pending)} still pending.`;
         }
 
         if
         (
-            this.toAmountLocked
+            this.fromAmountLocked
         )
         {
-            return `One To account for the full ${this.money(this.balance)}.`;
+            return `One From account for the full ${this.money(this.pending)}.`;
         }
 
-        return `${this.money(this.balance)} left to transfer.`;
+        return `${this.money(this.pending)} left to transfer.`;
+    }
+
+    get fromHintWarn():
+        boolean
+    {
+        return this.toLines.length > 0
+            &&
+            (
+                this.atMaxLines
+                ||
+                this.linesLeft === 1
+            );
+    }
+
+    //-----------------------------------------------------------
+    // To card
+    //-----------------------------------------------------------
+
+    //-----------------------------------------------------------
+    // Petty Cash chosen in Transfer To (owner 2026-12-02) : its
+    // limit (the most cash it may hold) is shown, and the amount
+    // is filled with the room left (still editable)
+    //-----------------------------------------------------------
+
+    private readonly http =
+        inject(HttpClient);
+
+    toPetty:
+        { limit:number; balance:number; room:number } | null =
+        null;
+
+    private toPettyFor =
+        '';
+
+    // Current balance of the account chosen on each side (owner
+    // 2026-12-02) : shown on a fixed strip under the card
+    private sideInfo:
+        Record<TransferSide, { code:string; balance:number } | null> =
+        {
+            From:null,
+            To:null
+        };
+
+    // null = no account chosen (or not loaded yet)
+    balanceOf
+    (
+        side:
+            TransferSide
+    ):
+        number | null
+    {
+        const info =
+            this.sideInfo[side];
+
+        const code =
+            this.draftOf(side).ledger;
+
+        return info && code && info.code === code
+            ? info.balance
+            : null;
+    }
+
+    // The Petty Cash figures, only while that account is chosen
+    get toPettyShown():
+        { limit:number; balance:number; room:number } | null
+    {
+        return this.toPetty
+            &&
+            this.to.ledger
+            &&
+            this.toPettyFor === this.to.ledger
+                ? this.toPetty
+                : null;
+    }
+
+    private loadInfo
+    (
+        side:
+            TransferSide
+    ):
+        void
+    {
+        const draft =
+            this.draftOf(side);
+
+        const code =
+            draft.ledger;
+
+        this.sideInfo[side] =
+            null;
+
+        if
+        (
+            side === 'To'
+        )
+        {
+            this.toPettyFor =
+                code;
+
+            this.toPetty =
+                null;
+        }
+
+        if
+        (
+            !code
+            ||
+            this.readonly
+        )
+        {
+            return;
+        }
+
+        this.http
+            .get<any>(
+                `${environment.apiUrl}/accounts-finance/voucher-management/fund-transfer/petty-cash`,
+                {
+                    params:new HttpParams().set('ledgerCode', code)
+                }
+            )
+            .subscribe
+            ({
+                next:
+                    x =>
+                    {
+                        // a newer pick wins
+                        if
+                        (
+                            draft.ledger !== code
+                        )
+                        {
+                            return;
+                        }
+
+                        this.sideInfo[side] =
+                        {
+                            code,
+                            balance:Number(x?.balance ?? x?.Balance ?? 0) || 0
+                        };
+
+                        if
+                        (
+                            side === 'To'
+                            &&
+                            (x?.isPettyCash ?? x?.IsPettyCash)
+                        )
+                        {
+                            this.toPetty =
+                            {
+                                limit:Number(x?.limit ?? x?.Limit ?? 0) || 0,
+                                balance:Number(x?.balance ?? x?.Balance ?? 0) || 0,
+                                room:Number(x?.room ?? x?.Room ?? 0) || 0
+                            };
+
+                            // the amount : the room left, until the
+                            // user types one
+                            if
+                            (
+                                this.toPetty.limit > 0
+                                &&
+                                !this.to.touched
+                            )
+                            {
+                                this.to.amountText =
+                                    this.toPetty.room > 0
+                                        ? Math.round(this.toPetty.room).toLocaleString('en-US')
+                                        : '';
+                            }
+                        }
+
+                        this.cdr.markForCheck();
+
+                        this.cdr.detectChanges();
+                    },
+
+                error:
+                    () =>
+                    {
+                        // the server still checks the limit on Post
+                    }
+            });
+    }
+
+    get toAmountReadonly():
+        boolean
+    {
+        return false;
+    }
+
+    takaText
+    (
+        value:
+            number
+    ):
+        string
+    {
+        return `Tk ${Math.round(Number(value) || 0).toLocaleString('en-IN')}`;
+    }
+
+    // To rows first; the last free line is kept for the From row
+    get canAddTo():
+        boolean
+    {
+        return !this.readonly
+            &&
+            this.fromLines.length === 0
+            &&
+            (this.multiMode || this.toLines.length === 0)
+            &&
+            this.linesLeft >= 2;
+    }
+
+    get canPickTo():
+        boolean
+    {
+        return this.canAddTo;
+    }
+
+    get toHint():
+        string
+    {
+        if
+        (
+            this.fromLines.length > 0
+        )
+        {
+            return 'Transfer From rows exist : To is locked.';
+        }
+
+        if
+        (
+            !this.multiMode
+            &&
+            this.toLines.length > 0
+        )
+        {
+            return 'One To account (Multi Mode is OFF).';
+        }
+
+        if
+        (
+            this.maxLines > 0
+            &&
+            this.linesLeft < 2
+        )
+        {
+            return `Max ${this.maxLines} lines : last line kept for Transfer From.`;
+        }
+
+        return this.toLines.length === 0
+            ? 'Choose the destination first, then Transfer From.'
+            : 'Add another To account, or go to Transfer From.';
     }
 
     get toHintWarn():
         boolean
     {
-        return this.atMaxLines
-            ||
-            this.linesLeft === 1;
+        return this.maxLines > 0
+            &&
+            this.linesLeft < 2
+            &&
+            this.fromLines.length === 0;
     }
 
-    // To rows : always removable; From rows : while no To row
+    // From rows : always removable; To rows : while no From row
     canRemove
     (
         line:
@@ -1373,9 +1589,9 @@ implements OnInit
         return !this.readonly
             &&
             (
-                line.Side === 'To'
+                line.Side === 'From'
                 ||
-                this.toLines.length === 0
+                this.fromLines.length === 0
             );
     }
 
@@ -1405,7 +1621,7 @@ implements OnInit
             this.balance !== 0
         )
         {
-            return `Balance remaining ${this.money(this.balance)} : From and To must be equal.`;
+            return `Balance remaining ${this.money(this.pending)} : From and To must be equal.`;
         }
 
         if
@@ -1678,6 +1894,44 @@ implements OnInit
         this.buildSubGroupItems(draft);
     }
 
+    // Clear button of a card (owner 2026-12-02) : empties what was
+    // chosen in that card before Add; the rows already added stay
+    clearSide
+    (
+        side:
+            TransferSide
+    ):
+        void
+    {
+        this.onTypeChange(side, '');
+
+        this.sideInfo[side] =
+            null;
+
+        if
+        (
+            side === 'From'
+        )
+        {
+            this.resetFromDraft();
+
+            this.refreshFromLeaves();
+        }
+        else
+        {
+            this.resetDraft(this.to);
+
+            this.toPetty =
+                null;
+
+            this.toPettyFor =
+                '';
+        }
+
+        // the From amount goes back to the amount left
+        this.followBalance();
+    }
+
     onSubGroupChange
     (
         side:
@@ -1725,7 +1979,7 @@ implements OnInit
             side === 'To'
         )
         {
-            this.followBalance();
+            this.loadInfo('To');
         }
         else
         {
@@ -1733,6 +1987,8 @@ implements OnInit
             this.fromCheckNo = '';
 
             this.refreshFromLeaves();
+
+            this.loadInfo('From');
         }
     }
 
@@ -1849,23 +2105,31 @@ implements OnInit
             '';
     }
 
-    // To amount follows the balance until the user types one
+    // From amount follows the amount left until the user types one
     private followBalance():
         void
     {
         if
         (
-            this.toAmountLocked
-            ||
-            !this.to.touched
+            this.toLines.length === 0
         )
         {
-            this.to.amountText =
-                this.balance > 0
-                    ? Math.round(this.balance).toLocaleString('en-US')
+            return;
+        }
+
+        if
+        (
+            this.fromAmountLocked
+            ||
+            !this.from.touched
+        )
+        {
+            this.from.amountText =
+                this.pending > 0
+                    ? Math.round(this.pending).toLocaleString('en-US')
                     : '';
 
-            this.to.touched =
+            this.from.touched =
                 false;
         }
     }
@@ -1959,8 +2223,8 @@ implements OnInit
             );
 
         const amount =
-            !isFrom && this.toAmountLocked
-                ? this.balance
+            isFrom && this.fromAmountLocked
+                ? this.pending
                 : roundMoney(parseMoney(draft.amountText));
 
         if
@@ -2009,13 +2273,31 @@ implements OnInit
 
         if
         (
-            !isFrom
+            isFrom
             &&
-            amount > this.balance
+            amount > this.pending
         )
         {
             draft.error =
-                `Amount cannot be more than the balance ${this.money(this.balance)}.`;
+                `Amount cannot be more than the amount left ${this.money(this.pending)}.`;
+
+            return;
+        }
+
+        // Petty Cash Limit : not above the room left
+        if
+        (
+            !isFrom
+            &&
+            this.toPetty
+            &&
+            this.toPetty.limit > 0
+            &&
+            amount > this.toPetty.room
+        )
+        {
+            draft.error =
+                `Petty Cash Limit ${this.takaText(this.toPetty.limit)} : ${this.takaText(this.toPetty.room)} at most can be sent.`;
 
             return;
         }
@@ -2105,6 +2387,12 @@ implements OnInit
             ];
 
             this.resetDraft(this.to);
+
+            this.toPetty =
+                null;
+
+            this.toPettyFor =
+                '';
         }
 
         this.buildSubGroupItems(this.from);
@@ -2246,7 +2534,7 @@ implements OnInit
         this.to.error =
             '';
 
-        this.to.touched =
+        this.from.touched =
             false;
 
         this.buildSubGroupItems(this.from);

@@ -1,4 +1,4 @@
-<div class="vmd">
+<div class="vmd vmd-v2">
 
 
     <!-- =========================================================
@@ -298,6 +298,15 @@
 
                 <div class="vit-add-cell">
 
+                    <button
+                        type="button"
+                        class="vmd-clear"
+                        [disabled]="!can || loading"
+                        title="Clear what is chosen in this section"
+                        (click)="clearSide(side)">
+                        <i class="fas fa-eraser"></i>
+                        Clear
+                    </button>
                     <button
 
                         type="button"

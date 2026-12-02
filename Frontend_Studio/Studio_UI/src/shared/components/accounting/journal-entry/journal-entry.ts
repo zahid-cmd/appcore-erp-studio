@@ -1540,6 +1540,23 @@ implements OnInit
     }
 
 
+    // Clear (owner 2026-12-02) : empties the boxes of one side, the
+    // lines already added stay
+    clearSide
+    (
+        side:
+            JournalSide
+    ):
+        void
+    {
+        const draft =
+            this.draftOf(side);
+
+        this.onTypeChange(side, '');
+        this.resetDraft(draft);
+        this.followBalance();
+    }
+
     //===========================================================
     // Add / remove
     //===========================================================

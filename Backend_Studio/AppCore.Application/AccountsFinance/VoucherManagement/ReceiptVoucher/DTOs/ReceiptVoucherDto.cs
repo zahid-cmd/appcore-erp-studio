@@ -202,3 +202,21 @@ public class ReceiptVoucherSavedDto
 
     public string VoucherNo { get; set; } = string.Empty;
 }
+
+
+//===============================================================
+// Receipt Voucher page : what a customer owes in each branch of
+// the company (owner 2026-12-02 : a due is received in the branch
+// that holds it)
+//===============================================================
+
+public class ReceiptVoucherBranchDueDto
+{
+    public long BranchId { get; set; }
+
+    public string BranchName { get; set; } = string.Empty;
+
+    // Debit - Credit of the customer's ledger in that branch
+    // (below zero : the customer holds an advance there)
+    public decimal Due { get; set; }
+}
