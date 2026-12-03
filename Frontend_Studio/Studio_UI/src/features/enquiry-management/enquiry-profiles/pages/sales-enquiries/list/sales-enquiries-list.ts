@@ -24,6 +24,8 @@
 // Imports
 //===============================================================
 
+import { plainBikeName } from '../../../../../../shared/print/customer-name';
+
 import
 {
     Component,
@@ -84,11 +86,16 @@ type SalesEnquiryRow =
     {
         DateText:string;
         EnquirerText:string;
+
+        // the mobile, on the second line of the Enquirer cell
+        EnquirerSub:string;
         ModelText:string;
         NextFollowUpText:string;
         StatusText:string;
+        StatusNote:string;
         StatusDot:string;
         InterestText:string;
+        InterestNote:string;
         InterestKey:string;
         ExecutiveText:string;
         ModelColourText:string;
@@ -512,7 +519,7 @@ implements OnInit
         bodyScrollable:true,
         fixedHeight:true,
         visibleRows:10,
-        rowHeight:32,
+        rowHeight:48,
         headerHeight:36,
         footerHeight:56
     };
@@ -528,13 +535,12 @@ implements OnInit
     [
         // balanced widths, one scheme for every list
         { header:'#',             field:'serial',           type:'serial', width:'56px',  align:'center' },
-        { header:'Enquiry No',    field:'EnquiryNo',        width:'170px', align:'left' },
-        { header:'Date',          field:'DateText',         width:'120px', align:'center' },
-        { header:'Enquirer',      field:'EnquirerText', width:'230px',     align:'left' },
-        { header:'Model',         field:'ModelColourText',  width:'200px', align:'left' },
-        { header:'Executive',     field:'ExecutiveText',    width:'160px', align:'left' },
-        { header:'Interest',      field:'InterestText',     width:'130px', align:'left', dotField:'InterestLevelColor' },
-        { header:'Status',        field:'StatusText',       width:'140px', align:'left', dotField:'StatusDot' },
+        { header:'Enquiry No',    field:'EnquiryNo',        subField:'DateText', width:'220px', align:'left' },
+        { header:'Enquirer',      field:'EnquirerText',     subField:'EnquirerSub', width:'270px', align:'left' },
+        { header:'Model',         field:'ModelColourText',  width:'180px', align:'left' },
+        { header:'Executive',     field:'ExecutiveText',    width:'140px', align:'left' },
+        { header:'Interest',      field:'InterestText',     subField:'InterestNote', width:'140px', align:'left', dotField:'InterestLevelColor' },
+        { header:'Status',        field:'StatusText',       subField:'StatusNote', width:'230px', align:'left', dotField:'StatusDot' },
         { header:'Next Follow-up', field:'NextFollowUpText', width:'150px', align:'left' },
         { header:'Actions',       field:'actions',          type:'actions', width:'130px', align:'center' }
     ];
@@ -782,15 +788,24 @@ implements OnInit
             DateText:
                 this.formatDate(item.EnquiryDate),
 
+            // name on top, mobile below it (owner 2026-12-03); a
+            // name saved as "NAME - mobile" shows the name only
             EnquirerText:
-                `${item.EnquirerName} - ${item.EnquirerMobile}`
+                (
+                    item.EnquirerMobile && (item.EnquirerName || '').endsWith(' - ' + item.EnquirerMobile)
+                        ? (item.EnquirerName || '').slice(0, -(' - ' + item.EnquirerMobile).length)
+                        : (item.EnquirerName || '')
+                )
                 +
                 (item.EnquiryFor === 'Referrer' ? ' (Referrer)' : ''),
 
+            EnquirerSub:
+                item.EnquirerMobile || '',
+
             ModelText:
                 item.SecondModelName
-                    ? `${item.ModelName} / ${item.SecondModelName}`
-                    : item.ModelName,
+                    ? `${plainBikeName(item.ModelName)} / ${plainBikeName(item.SecondModelName)}`
+                    : plainBikeName(item.ModelName),
 
             NextFollowUpText:
                 item.IsMatured || item.StatusStage === 'Lost'
@@ -799,30 +814,39 @@ implements OnInit
                       +
                       (dueSoon ? ' •' : ''),
 
+            // Status on line 1, its detail (invoice no / test ride) on line 2
             StatusText:
                 item.IsMatured
-                    ? `Matured${item.SaleNo ? ' · ' + item.SaleNo : ''}`
-                    : item.StatusName
-                      +
-                      (
-                          item.TestRideDate && item.StatusStage !== 'Lost'
-                              ? ` · Ride ${this.formatDate(item.TestRideDate).slice(0, 6)}${item.TestRideSlot ? ' · ' + item.TestRideSlot : ''}`
-                              : ''
-                      ),
+                    ? 'Matured'
+                    : item.StatusName,
+
+            StatusNote:
+                item.IsMatured
+                    ? (item.SaleNo ?? '')
+                    : item.TestRideDate && item.StatusStage !== 'Lost'
+                        ? `Ride ${this.formatDate(item.TestRideDate).slice(0, 6)}${item.TestRideSlot ? ' · ' + item.TestRideSlot : ''}`
+                        : '',
 
             StatusDot:
                 item.IsMatured
                     ? '#16A34A'
                     : item.StatusColor,
 
+            // the level on line 1, the days to purchase on line 2
             InterestText:
-                !item.InterestLevelName
-                    ? '—'
-                    : item.InterestAuto
-                        && item.DaysToPurchase !== null
-                        && item.DaysToPurchase !== undefined
-                        ? `${item.InterestLevelName} · ${item.DaysToPurchase === 0 ? 'due' : item.DaysToPurchase + 'd'}`
-                        : item.InterestLevelName,
+                item.InterestLevelName || '—',
+
+            InterestNote:
+                item.InterestLevelName
+                    && item.InterestAuto
+                    && item.DaysToPurchase !== null
+                    && item.DaysToPurchase !== undefined
+                    ? (
+                        item.DaysToPurchase > 0 ? `In ${item.DaysToPurchase} days`
+                        : this.daysPast(item.ExpectedPurchaseDate) > 0 ? `Overdue ${this.daysPast(item.ExpectedPurchaseDate)} ${this.daysPast(item.ExpectedPurchaseDate) === 1 ? 'day' : 'days'}`
+                        : 'Due today'
+                    )
+                    : '',
 
             InterestKey:
                 item.InterestLevelId
@@ -837,12 +861,44 @@ implements OnInit
             ModelColourText:
                 (
                     item.SecondModelName
-                        ? `${item.ModelName} / ${item.SecondModelName}`
-                        : item.ModelName
+                        ? `${plainBikeName(item.ModelName)} / ${plainBikeName(item.SecondModelName)}`
+                        : plainBikeName(item.ModelName)
                 )
                 +
                 (item.PreferredColor ? ` · ${item.PreferredColor}` : '')
         };
+    }
+
+
+    // Whole days a date (yyyy-MM-dd) lies behind today; 0 for today,
+    // a later date or no date. The API gives 0 days to purchase for a
+    // past date too, so "Due today" was shown for it (owner 2026-12-04)
+    private daysPast
+    (
+        date:
+            string | null | undefined
+    ):
+        number
+    {
+        const parts =
+            (date || '').slice(0, 10).split('-').map(Number);
+
+        if (parts.length !== 3 || parts.some(x => !Number.isFinite(x)))
+        {
+            return 0;
+        }
+
+        const now =
+            new Date();
+
+        const days =
+            Math.round
+            (
+                (Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - Date.UTC(parts[0], parts[1] - 1, parts[2]))
+                / 86400000
+            );
+
+        return Math.max(0, days);
     }
 
 

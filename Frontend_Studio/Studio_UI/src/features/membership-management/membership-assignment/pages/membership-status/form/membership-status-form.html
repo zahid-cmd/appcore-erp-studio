@@ -33,7 +33,15 @@
 
             [command2Visible]="!isViewMode"
 
-            [command3Visible]="false"
+            command3Text="Print"
+
+            command3Icon="fas fa-print"
+
+            command3Title="Print the Membership Certificate for the customer"
+
+            (command3Click)="printCertificate()"
+
+            [command3Visible]="canPrintCertificate"
 
             rightCommandIcon="fas fa-arrow-left"
 
@@ -183,10 +191,8 @@
                                         (valueChange)="onPurchaseDateChange($event)"
                                         [disabled]="!canTypePurchaseDate">
                                     </app-datepicker>
-                                    @if (entity.PurchaseDateSource)
-                                    {
-                                        <small class="mst-source">{{ sourceText(entity.PurchaseDateSource) }}</small>
-                                    }
+                                    <!-- (no foot note : the Sales Invoice box beside it
+                                         already names the invoice, owner 2026-12-04) -->
                                 </div>
 
                                 <div class="mst-date">
@@ -265,6 +271,15 @@
 
                     <div class="ws-hero">
 
+                        <!-- A saved membership : its own card only. Until
+                             the record arrives a quiet place holder, not
+                             the sample Gold card (owner 2026-12-04) -->
+                        @if (!cardReady)
+                        {
+                            <div class="mst-face-wait" aria-hidden="true"><i class="fas fa-id-card"></i></div>
+                        }
+                        @else
+                        {
                         <app-membership-card-face
                             class="mst-face"
                             mode="member"
@@ -273,15 +288,21 @@
                             [cardCode]="entity.CardCode"
                             [cardRank]="entity.CardRank"
                             [complimentary]="entity.IsComplimentary"
-                            [memberName]="entity.CustomerName"
+                            [memberName]="memberNameDisplay"
                             [memberNo]="membershipNoPreview"
                             [validThru]="validThruDisplay"
                             [chassisNo]="entity.ChassisNo">
                         </app-membership-card-face>
+                        }
 
                         <div class="ws-identity">
 
-                            <b [class.ws-new]="!entity.CustomerName">{{ entity.CustomerName || 'New membership' }}</b>
+                            <b [class.ws-new]="!entity.CustomerName">{{ memberNameDisplay || (cardReady ? 'New membership' : 'Loading...') }}</b>
+
+                            @if (entity.CustomerPhone)
+                            {
+                                <span class="mst-phone"><i class="fas fa-phone"></i>{{ entity.CustomerPhone }}</span>
+                            }
 
                             <div class="ws-chips">
                                 <span class="ws-chip" data-tone="info">{{ isOutsideCustomer ? 'Outside' : 'Inbound' }}</span>

@@ -14,6 +14,8 @@
 // single-booking call).
 //===============================================================
 
+import { plainBikeName } from '../../../../shared/print/customer-name';
+
 import
 {
     Injector
@@ -171,7 +173,7 @@ export function bookingSlipHtml
             ? `<table class="pv-split vd-lines si-lines">
   <colgroup><col style="width:9mm"><col><col style="width:22mm"></colgroup>
   <thead><tr><th class="vd-c">SL</th><th>${e(BOOKED_HEADS['MB'])}</th><th class="vd-r">Qty</th></tr></thead>
-  <tbody><tr><td class="vd-c">1</td><td><div class="vd-main">${e(b.ModelName || '-')}</div></td><td class="vd-r">1 <span class="si-unit">Unit</span></td></tr></tbody>
+  <tbody><tr><td class="vd-c">1</td><td><div class="vd-main">${e(plainBikeName(b.ModelName) || '-')}</div></td><td class="vd-r">1 <span class="si-unit">Unit</span></td></tr></tbody>
 </table>`
             : `<table class="pv-split vd-lines si-lines">
   <colgroup><col style="width:9mm"><col><col style="width:22mm"></colgroup>
@@ -184,12 +186,12 @@ export function bookingSlipHtml
                     (line, index) =>
                         `<tr>
   <td class="vd-c">${index + 1}</td>
-  <td><div class="vd-main">${e(line.ProductName)}</div><div class="vd-sub">${e([line.PartNumber, line.ProductCode].filter(x => !!x).join(' || '))}${line.Remarks ? ` <span class="si-div">||</span> ${e(line.Remarks)}` : ''}</div></td>
+  <td><div class="vd-main">${e(plainBikeName(line.ProductName))}</div><div class="vd-sub">${e([line.PartNumber, line.ProductCode].filter(x => !!x).join(' || '))}${line.Remarks ? ` <span class="si-div">||</span> ${e(line.Remarks)}` : ''}</div></td>
   <td class="vd-r">${e(qty(line.Quantity))}${line.Unit ? ` <span class="si-unit">${e(line.Unit)}</span>` : ''}</td>
 </tr>`
                 )
                 .join('')
-          : `<tr><td class="vd-c">-</td><td>${e(b.ModelName || '-')}</td><td class="vd-r">-</td></tr>`
+          : `<tr><td class="vd-c">-</td><td>${e(plainBikeName(b.ModelName) || '-')}</td><td class="vd-r">-</td></tr>`
   }</tbody>
 </table>`;
 

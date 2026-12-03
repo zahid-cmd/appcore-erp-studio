@@ -803,6 +803,12 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
         // MB : free accessories kept Pending on purpose
         public string GiftHold { get; set; } = string.Empty;
 
+        // MB : the Membership Card picked for this bike
+        public long? MembershipCardId { get; set; }
+
+        // MB : the fee of that card (in the invoice total)
+        public decimal MembershipFee { get; set; }
+
         public decimal Quantity { get; set; }
 
         public List<Slice> Slices { get; set; } = new();
@@ -965,6 +971,9 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
 
         // MB : registration on the invoice (in InvoiceTotal)
         public RegistrationOnInvoice.Chosen? Registration { get; set; }
+
+        // MB : Membership Fees of the cards picked (in InvoiceTotal)
+        public decimal MembershipFeeTotal { get; set; }
 
         // MB : the booking taken (its advance counts as paid)
         public long? BookingId { get; set; }
@@ -2319,6 +2328,30 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
     }
 
 
+    // Enquiry Driven Customer Setup (owner 2026-12-03) : MB only
+    public async Task<SalesInvoiceEnquiryLinkDto>
+        GetEnquiryLinkAsync
+        (
+            long invoiceId
+        )
+    {
+        return Page.PageType == "MB"
+            ? await AppCore.Infrastructure.Platform.Sales.EnquirySaleLink.ForFormAsync(_context, invoiceId)
+            : new SalesInvoiceEnquiryLinkDto();
+    }
+
+
+    // Membership Card On Bike Sale (switch CFG-MOD-008-0122, owner
+    // 2026-12-04) : MB only
+    public async Task<SalesInvoiceMembershipCardsDto>
+        GetMembershipCardsAsync()
+    {
+        return Page.PageType == "MB"
+            ? await AppCore.Infrastructure.Platform.Sales.MembershipSaleLink.ForFormAsync(_context)
+            : new SalesInvoiceMembershipCardsDto();
+    }
+
+
     // Every active bike (model and colour) with today's price card
     // MRP : the Motor Bike Shelf shows the ones with no stock as
     // "Out of stock" (owner 2026-12-02)
@@ -2555,6 +2588,18 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             entity.SalesInvoiceId,
             $"Sales invoice {entity.InvoiceNo} cancelled",
             userId);
+
+        // The memberships given with its bikes are cancelled
+        // (owner 2026-12-04)
+        // (a fee charged on the invoice went back with its journal :
+        // its Membership Fees Collection row is Cancelled)
+        await AppCore.Infrastructure.Platform.Sales.MembershipSaleLink.CancelForInvoiceAsync(
+            _context,
+            entity.SalesInvoiceId,
+            $"Sales invoice {entity.InvoiceNo} cancelled",
+            userId,
+            null,
+            true);
     }
 
 
@@ -4243,6 +4288,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                         Product = product,
                         Bike = bike,
                         GiftHold = AppCore.Infrastructure.Platform.Sales.BikeGiftWriter.CleanHold(row.GiftHold),
+                        MembershipCardId = (row.MembershipCardId ?? 0) > 0 ? row.MembershipCardId : null,
                         Quantity = 1m,
                         SpecialPercentTyped = row.SpecialDiscountPercent ?? 0m,
                         SpecialTkTyped = row.SpecialDiscountTk ?? 0m
@@ -5089,6 +5135,39 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             result.InvoiceTotal += result.Registration?.Total ?? 0m;
         }
 
+        // MB : Membership Fees (owner 2026-12-04) : the fee of each
+        // paid Membership Card picked for a bike is added to the
+        // total like the registration - no VAT, no discount; it is
+        // collected by the invoice's own payment. Switch 0122 OFF :
+        // no fee (and no membership at the post).
+        if (Page.PageType == "MB"
+            && result.Lines.Any(x => x.Bike != null && (x.MembershipCardId ?? 0) > 0)
+            && await AppCore.Infrastructure.Platform.Sales.MembershipSaleLink.OnAsync(_context))
+        {
+            Dictionary<long, decimal> cardFees =
+                (await new AppCore.Infrastructure.Configurations.MembershipManagement.MembershipAssignment.MembershipStatusRepository(_context)
+                    .CardsForSaleAsync())
+                .ToDictionary(x => x.MembershipCardId, x => x.FeeAmount);
+
+            foreach (PricedLine line in result.Lines.Where(x => x.Bike != null && (x.MembershipCardId ?? 0) > 0))
+            {
+                if (!cardFees.TryGetValue(line.MembershipCardId!.Value, out decimal cardFee))
+                {
+                    result.Errors.Add(
+                        $"Line {line.LineNo} : the Membership Card picked for chassis {line.Bike!.ChassisNo} is inactive or has no active policy - pick another card or clear it.");
+
+                    continue;
+                }
+
+                line.MembershipFee =
+                    decimal.Round(Math.Max(0m, cardFee), 2, MidpointRounding.AwayFromZero);
+            }
+
+            result.MembershipFeeTotal = result.Lines.Sum(x => x.MembershipFee);
+
+            result.InvoiceTotal += result.MembershipFeeTotal;
+        }
+
         result.VatInside = result.Lines.Sum(x => x.VatInside);
         result.BaseVat = result.Lines.Sum(x => x.BaseVat);
         result.Cost = result.Lines.Sum(x => x.Cost);
@@ -5732,6 +5811,8 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             ManufactureYear = x.Bike?.ManufactureYear,
             CkdStatus = x.Bike?.CkdStatus ?? string.Empty,
             GiftHold = x.GiftHold,
+            MembershipCardId = x.Bike != null ? x.MembershipCardId : null,
+            MembershipFee = x.Bike != null ? x.MembershipFee : 0m,
             DeliveryStatus = x.Bike != null ? DeliveryPending : string.Empty
         };
     }
@@ -5818,6 +5899,8 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             ManufactureYear = (x as IMotorBikeSaleLine)?.ManufactureYear,
             CkdStatus = (x as IMotorBikeSaleLine)?.CkdStatus ?? string.Empty,
             GiftHold = (x as IMotorBikeSaleLine)?.GiftHold ?? string.Empty,
+            MembershipCardId = (x as IMotorBikeSaleLine)?.MembershipCardId,
+            MembershipFee = (x as IMotorBikeSaleLine)?.MembershipFee ?? 0m,
             DeliveryStatus = (x as IMotorBikeSaleLine)?.DeliveryStatus ?? string.Empty,
             DeliveredDate =
                 (x as IMotorBikeSaleLine)?.DeliveredDate is DateOnly delivered
@@ -6298,6 +6381,93 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 item.PaidAmount += item.CheckCharge;
             }
         }
+
+        // Cancelled : the later due collections are kept too
+        Dictionary<long, decimal> later =
+            await CancelledLaterPaidAsync(rows);
+
+        foreach (SalesInvoiceListItemDto item in items)
+        {
+            if (later.TryGetValue(item.SalesInvoiceId, out decimal more))
+            {
+                item.PaidAmount += more;
+            }
+        }
+    }
+
+    //===========================================================
+    // A cancelled invoice : what was collected AFTER the sale (Due
+    // Collection receipts against it, still posted). The invoice
+    // saves only what was paid at the sale; a cancel keeps every
+    // receipt, so Paid ("To refund") is the two together
+    // (owner 2026-12-03). Shown only, nothing is saved.
+    //===========================================================
+    private async Task<Dictionary<long, decimal>> CancelledLaterPaidAsync(IReadOnlyCollection<THeader> rows)
+    {
+        Dictionary<long, decimal> result = new();
+
+        var cancelled =
+            rows
+                .Where(x => x.Status == StatusCancelled && x.PaymentTerm != TermEmi && (x.InvoiceNo ?? string.Empty).Length > 0)
+                .Select(x => new { x.SalesInvoiceId, x.CustomerId, InvoiceNo = x.InvoiceNo!, Own = x.ReceiptVoucherNo ?? string.Empty })
+                .ToList();
+
+        if (cancelled.Count == 0)
+        {
+            return result;
+        }
+
+        List<long> customerIds =
+            cancelled.Select(x => x.CustomerId).Distinct().ToList();
+
+        var customers =
+            await _context
+                .Set<CustomerProfilesEntity>()
+                .AsNoTracking()
+                .Where(x => customerIds.Contains(x.CustomerId))
+                .Select(x => new { x.CustomerId, x.ReceivableLedgerCode })
+                .ToListAsync();
+
+        List<string> invoiceNos =
+            cancelled.Select(x => x.InvoiceNo).Distinct().ToList();
+
+        // the customer's lines of the posted Receipt Vouchers made
+        // against these invoices
+        var lines =
+            await _context
+                .Set<VoucherEntries>()
+                .AsNoTracking()
+                .Where(x =>
+                    invoiceNos.Contains(x.ReferenceNo)
+                    && !x.IsReversal
+                    && _context
+                        .Set<AppCore.Domain.Entities.AccountsFinance.VoucherManagement.ReceiptVoucher>()
+                        .Any(r => r.VoucherNo == x.VoucherNo && r.Status == "Posted" && !r.IsDeleted))
+                .Select(x => new { x.ReferenceNo, x.VoucherNo, x.LedgerCode, x.Debit, x.Credit })
+                .ToListAsync();
+
+        foreach (var invoice in cancelled)
+        {
+            string code =
+                (customers.FirstOrDefault(x => x.CustomerId == invoice.CustomerId)?.ReceivableLedgerCode ?? string.Empty).Trim();
+
+            if (code.Length == 0)
+            {
+                continue;
+            }
+
+            decimal more =
+                lines
+                    .Where(x => x.ReferenceNo == invoice.InvoiceNo && x.VoucherNo != invoice.Own && x.LedgerCode == code)
+                    .Sum(x => x.Credit - x.Debit);
+
+            if (more > 0m)
+            {
+                result[invoice.SalesInvoiceId] = more;
+            }
+        }
+
+        return result;
     }
 
     // The list (owner 2026-11-29) : a posted invoice with a posted
@@ -6708,6 +6878,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             dto.RegistrationReversalNo = bike.RegistrationReversalNo ?? string.Empty;
             dto.RegistrationReversedDate = bike.RegistrationReversedDate;
             dto.RegistrationReverseReason = bike.RegistrationReverseReason ?? string.Empty;
+            dto.MembershipFeeTotal = bike.MembershipFeeTotal;
         }
 
         // Booking taken (MB / SP / AC)
@@ -6715,6 +6886,13 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
         dto.BookingIds = BookingIdList(x.BookingId, x.BookingIds);
         dto.BookingNo = x.BookingNo ?? string.Empty;
         dto.BookingAdvance = x.BookingAdvance;
+
+        // MB : the Sales Enquiry of the sale
+        if (Page.PageType == "MB")
+        {
+            (dto.SalesEnquiryId, dto.SalesEnquiryNo) =
+                await AppCore.Infrastructure.Platform.Sales.EnquirySaleLink.OfInvoiceAsync(_context, x.SalesInvoiceId);
+        }
 
         // Exchange (MB)
         dto.ExchangePurchaseId = x.ExchangePurchaseId;
@@ -6785,6 +6963,12 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             // the charge of a dishonoured check is not the price
             dto.CheckCharge = _checkCharges.GetValueOrDefault(x.SalesInvoiceId);
             dto.PaidAmount += dto.CheckCharge;
+        }
+
+        // Cancelled : the later due collections are kept too
+        if ((await CancelledLaterPaidAsync(new[] { x })).TryGetValue(x.SalesInvoiceId, out decimal laterPaid))
+        {
+            dto.PaidAmount += laterPaid;
         }
 
         return dto;
@@ -7907,7 +8091,8 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             CreateSalesInvoiceDto dto,
             bool canGiveSpecialDiscount,
             long userId,
-            bool quotation = false
+            bool quotation = false,
+            string invoiceNo = ""
         )
     {
         PageOf(dto.PageType);
@@ -7921,7 +8106,11 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                     CanSpecial = canGiveSpecialDiscount,
                     Posting = false,
                     UserId = userId,
-                    Quotation = quotation
+                    Quotation = quotation,
+
+                    // a saved draft being edited : its own bikes are
+                    // not on "another" open invoice (2026-12-03)
+                    InvoiceNo = (invoiceNo ?? string.Empty).Trim()
                 });
 
         // MB : Fuel / Electric of the bikes (the registration types
@@ -7966,6 +8155,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             RegistrationPartialAmount = priced.Registration?.Partial ?? 0m,
             RegistrationCount = priced.Registration?.Count ?? 0,
             RegistrationTotal = priced.Registration?.Total ?? 0m,
+            MembershipFeeTotal = priced.MembershipFeeTotal,
             BookingNo = priced.BookingNo,
             BookingAdvance = priced.BookingAdvance,
             ExchangePurchaseNo = priced.ExchangePurchaseNo,
@@ -8055,6 +8245,8 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             bikeHeader.RegistrationTotal = registration?.Total ?? 0m;
             bikeHeader.RegistrationCommission = registration?.Commission ?? 0m;
             bikeHeader.RegistrationStatus = registration != null ? RegistrationOnInvoice.StatusActive : string.Empty;
+
+            bikeHeader.MembershipFeeTotal = priced.MembershipFeeTotal;
         }
 
         // Booking (MB / SP / AC; its advance counts as paid)
@@ -8126,6 +8318,8 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             bike.CkdStatus = x.Bike.CkdStatus == "Yes" ? "Yes" : "No";
             bike.VatPayable = x.VatPayable;
             bike.GiftHold = x.GiftHold;
+            bike.MembershipCardId = x.MembershipCardId;
+            bike.MembershipFee = x.MembershipFee;
 
             if (string.IsNullOrWhiteSpace(bike.DeliveryStatus))
             {
@@ -8230,7 +8424,8 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                                 SpecialDiscountPercent = x.SpecialDiscountPercent != 0m ? x.SpecialDiscountPercent : null,
                                 SpecialDiscountTk = x.SpecialDiscountTk != 0m ? x.SpecialDiscountTk : null,
                                 MotorBikeUnitId = (x as IMotorBikeSaleLine)?.MotorBikeUnitId,
-                                GiftHold = (x as IMotorBikeSaleLine)?.GiftHold
+                                GiftHold = (x as IMotorBikeSaleLine)?.GiftHold,
+                                MembershipCardId = (x as IMotorBikeSaleLine)?.MembershipCardId
                             }
                     )
                     .ToList(),
@@ -8574,6 +8769,18 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
 
                 await _context.SaveChangesAsync();
 
+                // MB, Enquiry Driven Customer Setup ON : the Sales
+                // Enquiry the sale comes from (required)
+                if (Page.PageType == "MB")
+                {
+                    await AppCore.Infrastructure.Platform.Sales.EnquirySaleLink.LinkAsync(
+                        _context,
+                        entity,
+                        dto.SalesEnquiryId,
+                        userId,
+                        priced.Lines.Where(l => l.Bike != null).Select(l => l.Product.ProductId).FirstOrDefault());
+                }
+
                 // In-House EMI : the draft agreement; the invoice
                 // waits as a draft for its signed agreement paper
                 string? emiHold =
@@ -8689,6 +8896,18 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
 
                 await _context.SaveChangesAsync();
 
+                // MB, Enquiry Driven Customer Setup ON : the Sales
+                // Enquiry the sale comes from (required)
+                if (Page.PageType == "MB")
+                {
+                    await AppCore.Infrastructure.Platform.Sales.EnquirySaleLink.LinkAsync(
+                        _context,
+                        entity,
+                        dto.SalesEnquiryId,
+                        userId,
+                        priced.Lines.Where(l => l.Bike != null).Select(l => l.Product.ProductId).FirstOrDefault());
+                }
+
                 // In-House EMI : the draft agreement follows the
                 // invoice; it waits for the signed agreement paper
                 string? emiHold =
@@ -8751,6 +8970,12 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 AddHistory(entity, "Delete", "Deleted", userId, now);
 
                 await _context.SaveChangesAsync();
+
+                // Its Sales Enquiry is free again
+                if (Page.PageType == "MB")
+                {
+                    await AppCore.Infrastructure.Platform.Sales.EnquirySaleLink.ReopenAsync(_context, entity.SalesInvoiceId, userId);
+                }
 
                 // In-House EMI : its draft agreement goes too
                 await AppCore.Infrastructure.Repositories.EmiManagement.InHouseEmi.EmiAgreementWriter.RemoveDraftForInvoiceAsync(_context, entity, userId, now);
@@ -9103,7 +9328,12 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 ? Math.Min(withRegistration.RegistrationTotal, priced.InvoiceTotal)
                 : 0m;
 
-        Debit(receivable, priced.InvoiceTotal - registrationPart, narration, true);
+        // MB : the Membership Fees are entries of their own too
+        // (groups 21..), each with its own debit of the customer
+        decimal membershipFeePart =
+            Math.Min(priced.MembershipFeeTotal, Math.Max(0m, priced.InvoiceTotal - registrationPart));
+
+        Debit(receivable, priced.InvoiceTotal - registrationPart - membershipFeePart, narration, true);
 
         // Offers (Business Promotions) : Company funded to the
         // Campaign Discount ledger, Distributor funded to the
@@ -9297,6 +9527,62 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 RegistrationOnInvoice.CollectionLedger(_context),
                 registration.RegistrationTotal,
                 $"Registration fees : {registration.RegistrationTypeName} x {registration.RegistrationCount}");
+        }
+
+        //=======================================================
+        // MB : Membership Fees (owner 2026-12-04) : the fee of each
+        // card picked for a bike, Dr the customer / Cr the card's
+        // own Membership Fees ledger (MembershipCards.FeeLedgerCode,
+        // by code). One group per ledger : one debit, one credit.
+        //=======================================================
+
+        if (membershipFeePart > 0m)
+        {
+            List<long> feeCardIds =
+                priced.Lines
+                    .Where(x => x.MembershipFee > 0m && (x.MembershipCardId ?? 0) > 0)
+                    .Select(x => x.MembershipCardId!.Value)
+                    .Distinct()
+                    .ToList();
+
+            var feeCards =
+                await _context.Set<MembershipCardsEntity>()
+                    .AsNoTracking()
+                    .Where(x => feeCardIds.Contains(x.MembershipCardId))
+                    .Select(x => new { x.MembershipCardId, x.CardName, x.FeeLedgerCode })
+                    .ToListAsync();
+
+            int feeGroup = 21;
+
+            foreach (var byLedger in
+                priced.Lines
+                    .Where(x => x.MembershipFee > 0m && (x.MembershipCardId ?? 0) > 0)
+                    .GroupBy(x => x.MembershipCardId!.Value))
+            {
+                var feeCard =
+                    feeCards.FirstOrDefault(c => c.MembershipCardId == byLedger.Key);
+
+                string feeLedger =
+                    (feeCard?.FeeLedgerCode ?? string.Empty).Trim();
+
+                if (feeLedger.Length == 0)
+                {
+                    throw new InvalidOperationException(
+                        $"Membership Card '{feeCard?.CardName ?? "?"}' has no Membership Fees ledger : save the card once on Membership Cards.");
+                }
+
+                decimal feeAmount =
+                    byLedger.Sum(x => x.MembershipFee);
+
+                string feeText =
+                    $"Membership fees : {feeCard!.CardName} x {byLedger.Count()} ({entity.CustomerName})";
+
+                group = feeGroup++;
+
+                Debit(receivable, feeAmount, feeText, true);
+
+                Credit(feeLedger, feeAmount, feeText);
+            }
         }
 
         //=======================================================
@@ -9686,6 +9972,13 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             await _context.SaveChangesAsync();
         }
 
+        // MB : the Sales Enquiry of the sale is Matured (Enquiry
+        // Driven Customer Setup, owner 2026-12-03)
+        if (Page.PageType == "MB")
+        {
+            await AppCore.Infrastructure.Platform.Sales.EnquirySaleLink.MatureAsync(_context, entity, userId);
+        }
+
         // MB : every chassis sold is known to Service (owner
         // 2026-12-02) : a Service Vehicle with its brand's service
         // schedule, counted from the invoice date
@@ -9696,6 +9989,22 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 entity,
                 lines,
                 userId);
+        }
+
+        // MB : the Membership Card picked for a bike becomes its
+        // membership (switch 0122, owner 2026-12-04) : Pending
+        // until the bike is delivered; its fee is never in this
+        // invoice
+        if (Page.PageType == "MB")
+        {
+            await AppCore.Infrastructure.Platform.Sales.MembershipSaleLink.RegisterForInvoiceAsync(
+                _context,
+                entity,
+                lines,
+                userId,
+                _journalVouchers != null
+                    ? new AppCore.Infrastructure.Configurations.MembershipManagement.MembershipAssignment.MembershipFeesCollectionRepository(_context, _receiptVouchers, _journalVouchers)
+                    : null);
         }
 
         // MB : one Customer File per chassis (owner 2026-11-11 :
@@ -10387,6 +10696,12 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
 
                 RequireStatus(entity, "cancelled", StatusApproved, StatusPosted);
 
+                // Its Sales Enquiry is open again (owner 2026-12-03)
+                if (Page.PageType == "MB")
+                {
+                    await AppCore.Infrastructure.Platform.Sales.EnquirySaleLink.ReopenAsync(_context, entity.SalesInvoiceId, userId);
+                }
+
                 DateTime now =
                     DateTime.UtcNow;
 
@@ -10477,7 +10792,78 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                     // credit by what was paid, and Accounts refunds
                     // it (Payment Voucher) or it is used on the next
                     // sale. Same as Sales Returns.
+                    //
+                    // The kept receipts say so on the ledger (owner
+                    // 2026-12-03) : the cancel and its reason are added
+                    // to their narration. Text only, no figure moves.
                     //===================================================
+
+                    {
+                        List<string> viaReference =
+                            await _context
+                                .Set<AppCore.Domain.Platform.Accounting.VoucherEntries>()
+                                .Where(x => x.ReferenceNo == entity.InvoiceNo && !x.IsReversal)
+                                .Select(x => x.VoucherNo)
+                                .Distinct()
+                                .ToListAsync();
+
+                        long ownReceiptId =
+                            entity.ReceiptVoucherId ?? 0;
+
+                        List<AppCore.Domain.Entities.AccountsFinance.VoucherManagement.ReceiptVoucher> keptReceipts =
+                            await _context
+                                .Set<AppCore.Domain.Entities.AccountsFinance.VoucherManagement.ReceiptVoucher>()
+                                .Where
+                                (
+                                    x =>
+                                        x.Status == "Posted"
+                                        &&
+                                        !x.IsDeleted
+                                        &&
+                                        (x.ReceiptVoucherId == ownReceiptId || viaReference.Contains(x.VoucherNo))
+                                )
+                                .ToListAsync();
+
+                        if (keptReceipts.Count > 0)
+                        {
+                            const string cancelMark =
+                                "Invoice cancelled";
+
+                            string cancelNote =
+                                $"{cancelMark} {today:dd-MM-yyyy} : {reason}. Amount held for the customer - refund by Payment Voucher or use on the next sale.";
+
+                            List<string> keptNos =
+                                keptReceipts.Select(x => x.VoucherNo).ToList();
+
+                            foreach (var receipt in keptReceipts)
+                            {
+                                if (!receipt.Narration.Contains(cancelMark, StringComparison.OrdinalIgnoreCase))
+                                {
+                                    receipt.Narration =
+                                        Limit($"{receipt.Narration} | {cancelNote}", 500);
+                                }
+                            }
+
+                            List<AppCore.Domain.Platform.Accounting.VoucherEntries> keptEntries =
+                                await _context
+                                    .Set<AppCore.Domain.Platform.Accounting.VoucherEntries>()
+                                    .Where(x => keptNos.Contains(x.VoucherNo) && !x.IsReversal)
+                                    .ToListAsync();
+
+                            foreach (var keptEntry in keptEntries)
+                            {
+                                if (!keptEntry.Narration.Contains(cancelMark, StringComparison.OrdinalIgnoreCase))
+                                {
+                                    keptEntry.Narration =
+                                        Limit(
+                                            keptEntry.Narration.Trim().Length > 0
+                                                ? $"{keptEntry.Narration} | {cancelNote}"
+                                                : cancelNote,
+                                            500);
+                                }
+                            }
+                        }
+                    }
 
                     //===================================================
                     // Stock back to the same batches at their cost

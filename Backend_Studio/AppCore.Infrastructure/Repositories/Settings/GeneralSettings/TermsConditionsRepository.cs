@@ -73,6 +73,48 @@ public class TermsConditionsRepository
         ("SIRX", "Sales Invoice - Resale & Exchange", "Resale")
     };
 
+    // Sale types (2026-12-03) : the terms of a sales invoice can be
+    // limited to its sale type. MB has the four tabs; SP / AC have
+    // no In-House EMI.
+    private static readonly string[] AllSaleTypes = { "Cash", "Credit", "CardEmi", "InHouse" };
+
+    public static string[] SaleTypesOf(string? operationCode) =>
+        operationCode switch
+        {
+            "SIMB" => AllSaleTypes,
+            "SISP" or "SIAC" => new[] { "Cash", "Credit", "CardEmi" },
+            _ => Array.Empty<string>()
+        };
+
+    // '' when the operation has no sale types or the value is not one
+    private static string CleanSaleType(string operationCode, string? saleType)
+    {
+        string value = (saleType ?? string.Empty).Trim();
+
+        return SaleTypesOf(operationCode).FirstOrDefault(x => string.Equals(x, value, StringComparison.OrdinalIgnoreCase)) ?? string.Empty;
+    }
+
+    // The list a line is saved with : '' = every sale type
+    private static string CleanSaleTypes(string operationCode, string? saleTypes)
+    {
+        string[] allowed = SaleTypesOf(operationCode);
+
+        HashSet<string> asked =
+            (saleTypes ?? string.Empty)
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        List<string> kept = allowed.Where(asked.Contains).ToList();
+
+        return kept.Count == 0 || kept.Count == allowed.Length ? string.Empty : string.Join(",", kept);
+    }
+
+    // true = the line is for the sale type ('' sale type = no filter)
+    private static bool ForSaleType(TermsConditionLineDto line, string saleType) =>
+        saleType.Length == 0
+        || string.IsNullOrWhiteSpace(line.SaleTypes)
+        || line.SaleTypes.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Contains(saleType, StringComparer.OrdinalIgnoreCase);
+
     // Page switch "Print Terms & Conditions" of an operation :
     // CFG-TERMS-SIMB ... (TermsConditions_PrintSwitches.sql).
     // OFF = the document prints no terms. Missing = ON.
@@ -201,7 +243,7 @@ public class TermsConditionsRepository
             PrintLanguage = CleanLanguage(s.PrintLanguage),
             Note = s.Note,
             IsActive = s.IsActive,
-            Lines = lines.Select(l => new TermsConditionLineDto { TextEn = l.TextEn, TextBn = l.TextBn }).ToList()
+            Lines = lines.Select(l => new TermsConditionLineDto { TextEn = l.TextEn, TextBn = l.TextBn, IsDefault = l.IsDefault, SaleTypes = CleanSaleTypes(s.OperationCode, l.SaleTypes) }).ToList()
         };
     }
 
@@ -286,6 +328,7 @@ public class TermsConditionsRepository
                         Code = o.Code,
                         Name = o.Name,
                         Group = o.Group,
+                        SaleTypes = SaleTypesOf(o.Code).ToList(),
                         DefaultSetCode = d?.Code ?? string.Empty,
                         DefaultSetPublicId = d?.PublicId,
                         NextTitle = NextTitle(o.Code, titles.Where(t => t.OperationCode == o.Code).Select(t => t.Title))
@@ -315,7 +358,7 @@ public class TermsConditionsRepository
 
     private DbSet<DocumentTerms> Kept => _context.Set<DocumentTerms>();
 
-    public async Task KeepForDocumentAsync(string operationCode, Guid documentPublicId, long userId)
+    public async Task KeepForDocumentAsync(string operationCode, Guid documentPublicId, long userId, string? saleType = null)
     {
         string code = (operationCode ?? string.Empty).Trim().ToUpperInvariant();
 
@@ -324,12 +367,23 @@ public class TermsConditionsRepository
             return;
         }
 
-        // its own copy never changes
-        if (await Kept.AsNoTracking().AnyAsync(x => x.OperationCode == code && x.DocumentPublicId == documentPublicId))
+        string type = CleanSaleType(code, saleType);
+
+        // Its own copy never changes ... except a sales invoice whose
+        // sale type was changed (a draft moved from Cash to Credit) :
+        // its copy is taken again for the new sale type. A copy made
+        // before 2026-12-03 (no sale type on it) is left alone.
+        DocumentTerms? kept =
+            await Kept.FirstOrDefaultAsync(x => x.OperationCode == code && x.DocumentPublicId == documentPublicId);
+
+        if (kept != null && (type.Length == 0 || kept.SaleType.Length == 0 || kept.SaleType == type))
         {
             return;
         }
 
+        // A new copy takes the lines of the Default set that are for
+        // the sale type : the optional ones (Default OFF) as removed,
+        // so the form can still bring them in
         TermsConditionSetDto? set = await GetDefaultForAsync(code);
 
         if (set == null || set.Lines.Count == 0)
@@ -337,24 +391,42 @@ public class TermsConditionsRepository
             return;
         }
 
-        Kept.Add(
-            new DocumentTerms
-            {
-                OperationCode = code,
-                DocumentPublicId = documentPublicId,
-                SetCode = set.Code,
-                SetTitle = set.Title,
-                PrintLanguage = CleanLanguage(set.PrintLanguage),
-                LinesJson = System.Text.Json.JsonSerializer.Serialize(
-                    set.Lines.Select(l => new KeptLine { En = l.TextEn, Bn = l.TextBn }).ToList()),
-                CreatedBy = userId,
-                CreatedDate = DateTime.UtcNow
-            });
+        string json =
+            System.Text.Json.JsonSerializer.Serialize(
+                set.Lines
+                    .Where(l => ForSaleType(l, type))
+                    .Select(l => new KeptLine { En = l.TextEn, Bn = l.TextBn, Off = !l.IsDefault, Opt = !l.IsDefault })
+                    .ToList());
+
+        if (kept != null)
+        {
+            kept.SetCode = set.Code;
+            kept.SetTitle = set.Title;
+            kept.PrintLanguage = CleanLanguage(set.PrintLanguage);
+            kept.LinesJson = json;
+            kept.SaleType = type;
+        }
+        else
+        {
+            Kept.Add(
+                new DocumentTerms
+                {
+                    OperationCode = code,
+                    DocumentPublicId = documentPublicId,
+                    SetCode = set.Code,
+                    SetTitle = set.Title,
+                    PrintLanguage = CleanLanguage(set.PrintLanguage),
+                    LinesJson = json,
+                    SaleType = type,
+                    CreatedBy = userId,
+                    CreatedDate = DateTime.UtcNow
+                });
+        }
 
         await _context.SaveChangesAsync();
     }
 
-    public async Task<DocumentTermsDto> GetForDocumentAsync(string operationCode, Guid documentPublicId)
+    public async Task<DocumentTermsDto> GetForDocumentAsync(string operationCode, Guid documentPublicId, string? saleType = null)
     {
         string code = (operationCode ?? string.Empty).Trim().ToUpperInvariant();
 
@@ -397,7 +469,7 @@ public class TermsConditionsRepository
 
         return set == null
             ? new DocumentTermsDto()
-            : new DocumentTermsDto { SetCode = set.Code, SetTitle = set.Title, Kept = false, PrintLanguage = CleanLanguage(set.PrintLanguage), Lines = set.Lines };
+            : new DocumentTermsDto { SetCode = set.Code, SetTitle = set.Title, Kept = false, PrintLanguage = CleanLanguage(set.PrintLanguage), Lines = set.Lines.Where(l => l.IsDefault && ForSaleType(l, CleanSaleType(code, saleType))).ToList() };
     }
 
     // "En" = English, anything else = Bangla (the default)
@@ -413,6 +485,9 @@ public class TermsConditionsRepository
         // true = removed on this document (not printed); it stays
         // in the copy so the form can bring it back
         public bool Off { get; set; }
+
+        // true = an optional term of the set (2026-12-03)
+        public bool Opt { get; set; }
     }
 
 
@@ -432,9 +507,11 @@ public class TermsConditionsRepository
             .AnyAsync(x => x.ConfigurationCode == switchCode && !x.IsDeleted && !x.IsEnabled);
     }
 
-    public async Task<DocumentTermsChoiceDto> GetChoiceAsync(string operationCode, Guid? documentPublicId)
+    public async Task<DocumentTermsChoiceDto> GetChoiceAsync(string operationCode, Guid? documentPublicId, string? saleType = null)
     {
         string code = (operationCode ?? string.Empty).Trim().ToUpperInvariant();
+
+        string type = CleanSaleType(code, saleType);
 
         bool printOn = !await PrintOffAsync(code);
 
@@ -446,7 +523,9 @@ public class TermsConditionsRepository
                 await Kept.AsNoTracking()
                     .FirstOrDefaultAsync(x => x.OperationCode == code && x.DocumentPublicId == id);
 
-            if (kept != null)
+            // a copy taken for another sale type is not offered : the
+            // form shows the Default set of the sale type picked now
+            if (kept != null && (type.Length == 0 || kept.SaleType.Length == 0 || kept.SaleType == type))
             {
                 List<KeptLine> lines =
                     System.Text.Json.JsonSerializer.Deserialize<List<KeptLine>>(kept.LinesJson) ?? new();
@@ -458,7 +537,7 @@ public class TermsConditionsRepository
                     Kept = true,
                     PrintLanguage = CleanLanguage(kept.PrintLanguage),
                     PrintOn = printOn,
-                    Lines = lines.Select(l => new DocumentTermsChoiceLineDto { TextEn = l.En, TextBn = l.Bn, Removed = l.Off }).ToList()
+                    Lines = lines.Select(l => new DocumentTermsChoiceLineDto { TextEn = l.En, TextBn = l.Bn, Removed = l.Off, Optional = l.Opt }).ToList()
                 };
             }
         }
@@ -474,7 +553,12 @@ public class TermsConditionsRepository
                   Kept = false,
                   PrintLanguage = CleanLanguage(set.PrintLanguage),
                   PrintOn = printOn,
-                  Lines = set.Lines.Select(l => new DocumentTermsChoiceLineDto { TextEn = l.TextEn, TextBn = l.TextBn }).ToList()
+                  // the optional terms wait as removed
+                  Lines = set.Lines
+                      .Where(l => ForSaleType(l, type))
+                      .OrderByDescending(l => l.IsDefault)
+                      .Select(l => new DocumentTermsChoiceLineDto { TextEn = l.TextEn, TextBn = l.TextBn, Removed = !l.IsDefault, Optional = !l.IsDefault })
+                      .ToList()
               };
     }
 
@@ -495,14 +579,19 @@ public class TermsConditionsRepository
         DocumentTerms? kept =
             await Kept.FirstOrDefaultAsync(x => x.OperationCode == code && x.DocumentPublicId == documentPublicId);
 
+        string type = CleanSaleType(code, dto?.SaleType);
+
+        // a copy of another sale type is not chosen from
+        bool own = kept != null && (type.Length == 0 || kept.SaleType.Length == 0 || kept.SaleType == type);
+
         // The lines to choose from : its own copy, else the Default
         List<KeptLine> pool;
 
         TermsConditionSetDto? set = null;
 
-        if (kept != null)
+        if (own)
         {
-            pool = System.Text.Json.JsonSerializer.Deserialize<List<KeptLine>>(kept.LinesJson) ?? new();
+            pool = System.Text.Json.JsonSerializer.Deserialize<List<KeptLine>>(kept!.LinesJson) ?? new();
         }
         else
         {
@@ -514,7 +603,7 @@ public class TermsConditionsRepository
                 return;
             }
 
-            pool = set.Lines.Select(l => new KeptLine { En = l.TextEn, Bn = l.TextBn }).ToList();
+            pool = set.Lines.Where(l => ForSaleType(l, type)).Select(l => new KeptLine { En = l.TextEn, Bn = l.TextBn, Off = !l.IsDefault, Opt = !l.IsDefault }).ToList();
         }
 
         Dictionary<string, KeptLine> byKey = new();
@@ -536,7 +625,7 @@ public class TermsConditionsRepository
 
             if (byKey.TryGetValue(key, out KeptLine? found) && taken.Add(key))
             {
-                result.Add(new KeptLine { En = found.En, Bn = found.Bn, Off = line.Removed });
+                result.Add(new KeptLine { En = found.En, Bn = found.Bn, Off = line.Removed, Opt = found.Opt });
             }
         }
 
@@ -545,7 +634,7 @@ public class TermsConditionsRepository
         {
             if (taken.Add(LineKey(line.En, line.Bn)))
             {
-                result.Add(new KeptLine { En = line.En, Bn = line.Bn, Off = true });
+                result.Add(new KeptLine { En = line.En, Bn = line.Bn, Off = true, Opt = line.Opt });
             }
         }
 
@@ -554,6 +643,14 @@ public class TermsConditionsRepository
         if (kept != null)
         {
             kept.LinesJson = json;
+
+            if (!own)
+            {
+                kept.SetCode = set!.Code;
+                kept.SetTitle = set.Title;
+                kept.PrintLanguage = CleanLanguage(set.PrintLanguage);
+                kept.SaleType = type;
+            }
         }
         else
         {
@@ -566,6 +663,7 @@ public class TermsConditionsRepository
                     SetTitle = set.Title,
                     PrintLanguage = CleanLanguage(set.PrintLanguage),
                     LinesJson = json,
+                    SaleType = type,
                     CreatedBy = userId,
                     CreatedDate = DateTime.UtcNow
                 });
@@ -630,12 +728,26 @@ public class TermsConditionsRepository
                 throw new InvalidOperationException($"Line {lineNo} needs the English text (the Bangla text is optional).");
             }
 
-            c.Lines.Add(new TermsConditionLineDto { TextEn = en, TextBn = bn });
+            c.Lines.Add(new TermsConditionLineDto { TextEn = en, TextBn = bn, IsDefault = line.IsDefault, SaleTypes = CleanSaleTypes(c.OperationCode, line.SaleTypes) });
         }
 
         if (c.Lines.Count == 0)
         {
             throw new InvalidOperationException("Add at least one line.");
+        }
+
+        if (!c.Lines.Any(x => x.IsDefault))
+        {
+            throw new InvalidOperationException("Keep the Default tick on at least one line : a set with only optional lines prints nothing.");
+        }
+
+        // every sale type of the operation needs a term of its own
+        foreach (string type in SaleTypesOf(c.OperationCode))
+        {
+            if (!c.Lines.Any(x => x.IsDefault && ForSaleType(x, type)))
+            {
+                throw new InvalidOperationException($"No Default line is left for the sale type {SaleTypeName(type)} : its invoices would print no terms.");
+            }
         }
 
         if (c.Lines.Count > MaxLines)
@@ -645,6 +757,14 @@ public class TermsConditionsRepository
 
         return c;
     }
+
+    private static string SaleTypeName(string type) =>
+        type switch
+        {
+            "CardEmi" => "Credit Card EMI",
+            "InHouse" => "In-House EMI",
+            _ => type
+        };
 
     // Clears the operation's other Default (before this one is saved
     // as the Default : the database allows one per operation)
@@ -687,7 +807,9 @@ public class TermsConditionsRepository
                 TermsConditionSetId = setId,
                 LineNo = no,
                 TextEn = line.TextEn,
-                TextBn = line.TextBn
+                TextBn = line.TextBn,
+                IsDefault = line.IsDefault,
+                SaleTypes = line.SaleTypes
             });
         }
 
@@ -695,7 +817,7 @@ public class TermsConditionsRepository
     }
 
     private static string Summary(Checked c, bool isDefault) =>
-        $"{OperationName(c.OperationCode)}, {c.Lines.Count} line(s){(isDefault ? ", Default" : string.Empty)}.";
+        $"{OperationName(c.OperationCode)}, {c.Lines.Count} line(s){(c.Lines.Any(x => !x.IsDefault) ? $" ({c.Lines.Count(x => !x.IsDefault)} optional)" : string.Empty)}{(isDefault ? ", Default" : string.Empty)}.";
 
     public async Task<TermsConditionSetDto> CreateAsync(SaveTermsConditionSetDto dto, long userId)
     {

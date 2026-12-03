@@ -342,7 +342,7 @@
                                         <td>{{ line.CustomerName }}</td>
                                         <td>
                                             <span class="rgp-two">
-                                                <span>{{ line.ModelName }}</span>
+                                                <span>{{ (line.ModelName || '').replace('Motor Bikes - ', '') }}</span>
                                                 <small>{{ line.ChassisNo }}</small>
                                             </span>
                                         </td>
@@ -690,7 +690,7 @@
                                         <td>{{ line.CustomerName }}</td>
                                         <td>
                                             <span class="rgp-two">
-                                                <span>{{ line.ModelName }}</span>
+                                                <span>{{ (line.ModelName || '').replace('Motor Bikes - ', '') }}</span>
                                                 <small>{{ line.ChassisNo }}</small>
                                             </span>
                                         </td>

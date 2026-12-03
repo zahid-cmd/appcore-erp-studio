@@ -170,6 +170,22 @@ export class SearchDropdownComponent
     valueChange =
         new EventEmitter<any>();
 
+    // the text typed in the search box (a page may offer
+    // "add new" with it when nothing matches)
+    @Output()
+    searchChange =
+        new EventEmitter<string>();
+
+    // "No records found" : a button with this text (e.g. "New
+    // Location") adds the typed text in one click. Empty : no
+    // button, as before
+    @Input()
+    addNewText = '';
+
+    @Output()
+    addNew =
+        new EventEmitter<string>();
+
     /* =====================================================
        STATE
     ====================================================== */
@@ -414,6 +430,10 @@ export class SearchDropdownComponent
         this.searchText =
             value;
 
+        this.searchChange.emit(
+            value
+        );
+
         // typing : the first match is the one Enter takes
         this.activeIndex =
             value.trim() && this.filteredItems.length > 0
@@ -569,6 +589,26 @@ export class SearchDropdownComponent
     /* =====================================================
        OVERLAY CLOSED
     ====================================================== */
+
+    onAddNew():
+        void
+    {
+        const typed =
+            this.searchText;
+
+        this.isOpen =
+            false;
+
+        this.activeIndex = -1;
+
+        this.searchText =
+            '';
+
+        this.addNew.emit(
+            typed
+        );
+    }
+
 
     onOverlayClosed():
         void

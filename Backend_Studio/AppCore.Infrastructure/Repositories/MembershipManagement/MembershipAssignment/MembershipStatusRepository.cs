@@ -91,7 +91,7 @@ namespace AppCore.Infrastructure.Configurations.MembershipManagement.MembershipA
 //   Membership No : <card code>-<00001> per card (MC-01-002-00001).
 //===============================================================
 
-public class MembershipStatusRepository :
+public partial class MembershipStatusRepository :
     IMembershipStatusRepository
 {
     //===========================================================
@@ -340,6 +340,8 @@ public class MembershipStatusRepository :
 
                 CustomerType = string.IsNullOrWhiteSpace(x.CustomerType) ? (customer?.CustomerType ?? string.Empty) : x.CustomerType,
                 IsComplimentary = x.IsComplimentary,
+                GivenWithSale = x.GivenWithSale,
+                AwaitingDelivery = x.AwaitingDelivery,
                 SalesInvoiceId = x.SalesInvoiceId,
                 SalesInvoiceLineId = x.SalesInvoiceLineId,
                 SalesInvoiceNo = x.SalesInvoiceNo,
@@ -1073,7 +1075,9 @@ public class MembershipStatusRepository :
 
         await using var transaction = await _context.Database.BeginTransactionAsync();
 
-        if (m.Status == Pending && newStatus == Pending)
+        // (given with a sale, waiting for the delivery : its card,
+        // bike and dates belong to the sale; only Remarks change)
+        if (m.Status == Pending && newStatus == Pending && !m.AwaitingDelivery)
         {
             ValidateDates(dto.EnrollmentDate, dto.StartDate);
 
@@ -1130,6 +1134,11 @@ public class MembershipStatusRepository :
             m.Status = newStatus;
             m.StatusReason = reason;
             m.StatusDate = Today;
+
+            if (newStatus == Cancelled)
+            {
+                m.AwaitingDelivery = false;
+            }
         }
 
         m.Remarks = dto.Remarks?.Trim() ?? string.Empty;
@@ -1158,6 +1167,14 @@ public class MembershipStatusRepository :
             await _context.Set<MembershipEntity>()
                 .FirstOrDefaultAsync(x => x.MembershipId == id && !x.IsDeleted)
             ?? throw new KeyNotFoundException("Membership not found.");
+
+        // Given with a sale : it belongs to that invoice. Cancel or
+        // return the sale (or cancel the membership), never delete
+        if (m.GivenWithSale)
+        {
+            throw new InvalidOperationException(
+                $"Membership {m.MembershipNo} was given with the sale {m.SalesInvoiceNo}. It cannot be deleted; cancel it instead.");
+        }
 
         if (m.Status != Pending || m.FeeCollected)
         {

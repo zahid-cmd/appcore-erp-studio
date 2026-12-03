@@ -812,6 +812,41 @@ implements OnInit, OnDestroy
         }
     }
 
+    // Clear : a new draft starts again from the repository,
+    // an edited draft goes back to what is saved
+    onClear():
+        void
+    {
+        if (this.saving)
+        {
+            return;
+        }
+
+        if (this.mode === 'edit')
+        {
+            this.load();
+
+            return;
+        }
+
+        this.title =
+            '';
+
+        this.changeType =
+            'Feature';
+
+        this.releaseNotes =
+            '';
+
+        this.whatsNew =
+            '';
+
+        this.remarks =
+            '';
+
+        this.loadDraftDefaults(true);
+    }
+
     refillNotes():
         void
     {

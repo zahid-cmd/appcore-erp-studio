@@ -192,11 +192,24 @@ public class SalesEnquiriesController
 
     [HttpGet("defaults")]
     public Task<IActionResult> GetDefaults(
-        [FromQuery] DateOnly? enquiryDate)
+        [FromQuery] DateOnly? enquiryDate,
+        [FromQuery] long branchId)
     {
         return Run(
-            async () => Ok(await _repository.GetDefaultsAsync(enquiryDate)),
+            async () => Ok(await _repository.GetDefaultsAsync(enquiryDate, branchId)),
             "Sales enquiry defaults could not be loaded.");
+    }
+
+
+    // Referrer Sales page : the sales each referrer brought
+    [HttpGet("referrer-sales")]
+    public Task<IActionResult> GetReferrerSales(
+        [FromQuery] DateOnly? from,
+        [FromQuery] DateOnly? to)
+    {
+        return Run(
+            async () => Ok(await _repository.GetReferrerSalesAsync(from, to)),
+            "The referrer sales could not be loaded.");
     }
 
 

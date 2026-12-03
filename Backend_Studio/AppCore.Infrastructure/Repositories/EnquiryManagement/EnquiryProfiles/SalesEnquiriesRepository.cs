@@ -656,7 +656,8 @@ public partial class SalesEnquiriesRepository
     public async Task<SalesEnquiriesDefaultsDto>
         GetDefaultsAsync
         (
-            DateOnly? enquiryDate
+            DateOnly? enquiryDate,
+            long branchId = 0
         )
     {
         DateOnly date =
@@ -696,6 +697,10 @@ public partial class SalesEnquiriesRepository
 
         return new SalesEnquiriesDefaultsDto
         {
+            BranchIssue =
+                branchId > 0
+                    ? await EnquiryBranch.IssueAsync(_context, branchId, EnquiryBranch.SalesCenter)
+                    : string.Empty,
             PurchaseDateRequired = purchaseDateRequired,
 
             AutoInterest = autoInterest,
@@ -876,6 +881,29 @@ public partial class SalesEnquiriesRepository
                 .AsNoTracking()
                 .ToDictionaryAsync(x => x.EnquirySetupId);
 
+        // Every enquiry of this mobile, this one included
+        var counted =
+            await Enquiries
+                .AsNoTracking()
+                .Where(x => !x.IsDeleted && x.EnquirerMobile == digits)
+                .Select(x => new { x.IsMatured, x.StatusId })
+                .ToListAsync();
+
+        result.TotalEnquiries =
+            counted.Count;
+
+        result.SoldEnquiries =
+            counted.Count(x => x.IsMatured);
+
+        result.OpenEnquiries =
+            counted.Count(
+                x =>
+                    !x.IsMatured
+                    &&
+                    setups.TryGetValue(x.StatusId, out var stage)
+                    &&
+                    stage.Stage == "Open");
+
         var sales =
             await Enquiries
                 .AsNoTracking()
@@ -898,7 +926,10 @@ public partial class SalesEnquiriesRepository
                             x.EnquiryDate,
                             x.ModelName,
                             x.StatusId,
-                            x.IsMatured
+                            x.IsMatured,
+                            x.PublicId,
+                            x.SaleNo,
+                            x.CustomerName
                         })
                 .ToListAsync();
 
@@ -924,7 +955,16 @@ public partial class SalesEnquiriesRepository
                             StatusStage =
                                 x.IsMatured
                                     ? "Won"
-                                    : status?.Stage ?? string.Empty
+                                    : status?.Stage ?? string.Empty,
+                            PublicId = x.PublicId,
+                            SaleNo =
+                                x.IsMatured
+                                    ? x.SaleNo ?? string.Empty
+                                    : string.Empty,
+                            BuyerName =
+                                x.IsMatured
+                                    ? x.CustomerName ?? string.Empty
+                                    : string.Empty
                         };
                     })
                 .ToList();
@@ -1140,6 +1180,15 @@ public partial class SalesEnquiriesRepository
         {
             throw new InvalidOperationException(
                 "Branch not found. Log in to a branch first.");
+        }
+
+        // A new enquiry : from a Sales Center branch only
+        if
+        (
+            current == null
+        )
+        {
+            await EnquiryBranch.RequireAsync(_context, branch.BranchId, EnquiryBranch.SalesCenter);
         }
 
         input.Branch = branch;
@@ -1801,6 +1850,16 @@ public partial class SalesEnquiriesRepository
 
         long? keptMethod = entity.FollowUpMethodId;
 
+        // the stage before this save (a suspended one that is opened
+        // again gets its follow-up back, below)
+        string stageBefore =
+            await Setups
+                .AsNoTracking()
+                .Where(x => x.EnquirySetupId == entity.StatusId)
+                .Select(x => x.Stage)
+                .FirstOrDefaultAsync()
+            ?? string.Empty;
+
         CleanInput input =
             await NormalizeAsync(dto, entity);
 
@@ -1813,6 +1872,14 @@ public partial class SalesEnquiriesRepository
         Apply(entity, dto, input, contact);
 
         entity.NextFollowUpDate = input.Status.Stage == "Lost" ? null : keptNext;
+
+        // Suspended -> open again : the suspend cleared the follow-up
+        // date and the form cannot set one, so it is due today (else
+        // it never shows under Due / Lapsed) (owner 2026-12-04)
+        if (stageBefore == "Lost" && input.Status.Stage == "Open" && entity.NextFollowUpDate == null)
+        {
+            entity.NextFollowUpDate = Today();
+        }
 
         entity.FollowUpMethodId = keptMethod;
 

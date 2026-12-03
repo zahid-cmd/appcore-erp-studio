@@ -2790,6 +2790,13 @@
     cursor: help;
 }
 
+/* Minimized : the search row is the last thing in the card, so it
+   gets the same gap under it as above it (owner 2026-12-04) */
+.si-cust-card.si-cust-min .si-find-row
+{
+    padding-bottom: 8px;
+}
+
 .si-cust-mini
 {
     display: flex;
@@ -5074,6 +5081,26 @@
     box-shadow: 0 0 0 3px rgba(37, 99, 235, .12);
 }
 
+/* Membership Card of the bike (switch 0122, owner 2026-12-04) */
+.si-ckd.si-mcard
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    border-color: #c4b5fd;
+    background: #f5f3ff;
+    color: #6d28d9;
+}
+
+.si-ckd.si-mcard.si-mcard-none
+{
+    border-style: dashed;
+    border-color: #cbd5e1;
+    background: #f8fafc;
+    color: #64748b;
+    font-weight: 600;
+}
+
 
 /*---------------------------------------------------------------
   Summary : registration fees still to collect, beside the balance
@@ -6457,4 +6484,537 @@
     color: #a16207;
     font-size: 10.5px;
     font-weight: 400;
+}
+
+
+/* Enquiry Driven Customer Setup (owner 2026-12-03) : the Sales
+   Enquiry row of the Customer card */
+
+.si-enq-row
+{
+    display:flex;
+    align-items:flex-end;
+    gap:8px;
+    padding:8px 12px 0;
+}
+
+.si-enq-row app-search-dropdown
+{
+    flex:1 1 auto;
+    min-width:0;
+}
+
+.si-enq-new
+{
+    flex:0 0 auto;
+    white-space:nowrap;
+    margin-bottom:8px;
+}
+
+.si-enq-note
+{
+    padding:4px 12px 0;
+    font-size:12px;
+    line-height:1.4;
+    color:#64748b;
+}
+
+.si-enq-note i
+{
+    margin-right:4px;
+    color:#0ea5e9;
+}
+
+
+/* Enquiry Driven Customer Setup ON (owner 2026-12-03) : one search
+   box with a Search button, and the pop-up with the two panels */
+.si-find-row
+{
+    display:flex;
+    align-items:flex-end;
+    gap:8px;
+    padding:8px 12px 0;
+}
+
+.si-find-row app-textbox,
+.si-find-bar app-textbox
+{
+    flex:1 1 auto;
+    min-width:0;
+}
+
+.si-find-btn
+{
+    flex:0 0 auto;
+    white-space:nowrap;
+}
+
+.si-enq-missing i
+{
+    color:#d97706;
+}
+
+.si-find-modal
+{
+    max-width:1080px;
+}
+
+.si-find-body
+{
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+    overflow:hidden;
+}
+
+.si-find-bar
+{
+    display:flex;
+    align-items:flex-end;
+    gap:8px;
+}
+
+.si-find-hint
+{
+    padding:7px 10px;
+    border:1px solid #e2e8f0;
+    border-radius:9px;
+    background:#f8fafc;
+    color:#475569;
+    font-size:12.5px;
+}
+
+.si-find-hint.is-step
+{
+    border-color:#fde68a;
+    background:#fffbeb;
+    color:#92400e;
+}
+
+.si-find-hint i
+{
+    margin-right:5px;
+}
+
+.si-find-panels
+{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:12px;
+    min-height:0;
+}
+
+.si-find-panel
+{
+    display:flex;
+    flex-direction:column;
+    min-width:0;
+    height:min(380px, calc(100vh - 380px));
+    min-height:220px;
+    border:1px solid #e2e8f0;
+    border-radius:12px;
+    background:#ffffff;
+    overflow:hidden;
+}
+
+.si-find-head
+{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    padding:8px 10px;
+    border-bottom:1px solid #eef2f7;
+    background:#f1f5fb;
+    color:#1e293b;
+    font-size:13.5px;
+}
+
+.si-find-head > i
+{
+    color:#2563eb;
+}
+
+.si-find-head small
+{
+    padding:1px 8px;
+    border-radius:999px;
+    background:#ffffff;
+    color:#475569;
+    font-size:11.5px;
+    font-weight:600;
+}
+
+.si-find-head .si-btn
+{
+    margin-left:auto;
+}
+
+.si-find-list
+{
+    flex:1 1 0;
+    min-height:0;
+    padding:6px;
+    overflow-y:auto;
+}
+
+.si-find-item:hover
+{
+    background:#eef3fb;
+}
+
+.si-find-item.is-set
+{
+    background:#e0f2fe;
+    box-shadow:inset 3px 0 0 #0284c7;
+}
+
+.si-find-empty
+{
+    padding:14px 10px;
+    color:#475569;
+    font-size:13px;
+}
+
+@media (max-width: 860px)
+{
+    .si-find-panels
+    {
+        grid-template-columns:1fr;
+    }
+}
+
+.si-enq-complete
+{
+    padding:6px 12px 0;
+}
+
+/* Customer card : what the Sales Enquiry gave (not a customer yet) */
+.si-enq-card
+{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    padding:10px 12px;
+    border:1px dashed #93c5fd;
+    border-radius:12px;
+    background:#f5f9ff;
+}
+
+.si-enq-mark
+{
+    flex:0 0 auto;
+}
+
+.si-enq-card-main
+{
+    display:flex;
+    flex:1 1 auto;
+    flex-direction:column;
+    min-width:0;
+    gap:1px;
+}
+
+.si-enq-card-main > *
+{
+    overflow:hidden;
+    white-space:nowrap;
+    text-overflow:ellipsis;
+}
+
+.si-enq-card-main strong
+{
+    color:#1e293b;
+    font-size:14.5px;
+    font-weight:600;
+}
+
+.si-enq-card-main span
+{
+    color:#475569;
+    font-size:12.5px;
+}
+
+.si-enq-card-main em
+{
+    color:#b45309;
+    font-size:11.5px;
+    font-style:normal;
+}
+
+.si-enq-card
+{
+    flex-wrap:wrap;
+    align-content:space-between;
+    row-gap:6px;
+}
+
+.si-enq-card-main
+{
+    flex-basis:0;
+}
+
+/* the two buttons : below the details, full width of the card */
+.si-enq-card-actions
+{
+    display:flex;
+    flex:0 0 100%;
+    justify-content:flex-end;
+    gap:8px;
+}
+
+/* Customer card : the Sales Enquiry strip (switch ON) */
+.si-cust-slot.si-cust-slot-enq
+{
+    height: 146px;
+}
+
+.si-cust-enq
+{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    padding:5px 6px 5px 10px;
+    border:1px solid #bfdbfe;
+    border-radius:9px;
+    background:#eff6ff;
+    color:#1e3a8a;
+    font-size:12.5px;
+}
+
+.si-cust-enq > i
+{
+    flex:0 0 auto;
+    color:#2563eb;
+}
+
+.si-cust-enq-text
+{
+    display:flex;
+    flex:1 1 auto;
+    align-items:baseline;
+    gap:8px;
+    min-width:0;
+    overflow:hidden;
+    white-space:nowrap;
+}
+
+.si-cust-enq-text b
+{
+    flex:0 0 auto;
+    font-weight:700;
+}
+
+.si-cust-enq-text span,
+.si-cust-enq-text em
+{
+    overflow:hidden;
+    text-overflow:ellipsis;
+    color:#475569;
+    font-style:normal;
+}
+
+.si-cust-enq-text em
+{
+    color:#b45309;
+}
+
+.si-cust-enq-btn
+{
+    flex:0 0 auto;
+    padding:3px 10px;
+    border:1px solid #bfdbfe;
+    border-radius:999px;
+    background:#ffffff;
+    color:#1d4ed8;
+    font-size:12px;
+    font-weight:600;
+    cursor:pointer;
+}
+
+.si-cust-enq-btn:hover
+{
+    background:#dbeafe;
+}
+
+/* No enquiry : not a fault any more (the system adds it on
+   Save), so a calm blue note instead of the yellow warning */
+.si-cust-enq.is-missing
+{
+    border-color:#bfdbfe;
+    background:#eff6ff;
+    color:#1e40af;
+}
+
+.si-cust-enq.is-missing > i
+{
+    color:#2563eb;
+}
+
+.si-cust-enq.is-missing .si-cust-enq-btn
+{
+    border-color:#93c5fd;
+    color:#1d4ed8;
+}
+
+/* Plain customer box (switch OFF, quotations, SP / AC) : the same
+   look as the Search row of Enquiry Driven Customer Setup */
+.si-cust-search.si-cust-like-find
+{
+    display:flex;
+    align-items:flex-end;
+    gap:8px;
+    margin:0;
+    padding:8px 12px 0;
+}
+
+.si-cust-search.si-cust-like-find > app-textbox
+{
+    flex:1 1 auto;
+    min-width:0;
+}
+
+.si-cust-search.si-cust-like-find > .si-cust-new
+{
+    flex:0 0 38px;
+    width:38px;
+    height:38px;
+}
+
+.si-cust-search.si-cust-like-find > .si-cust-spin
+{
+    right:auto;
+    left:calc(100% - 190px);
+}
+
+.si-cust-search.si-cust-like-find > .si-cust-results
+{
+    left:12px;
+    right:12px;
+}
+
+/* Customer box (with and without the enquiry switch) : the search
+   icon is blue from the start, not only when the box has the cursor */
+:host ::ng-deep .si-find-row .textbox-prefix i,
+:host ::ng-deep .si-cust-like-find .textbox-prefix i
+{
+    color:#2563eb;
+}
+
+/* New customer "+" : white on the dark hover colour (the blue
+   icon rule above kept it blue on blue) */
+.si-cust-new:hover i
+{
+    color:#ffffff;
+}
+
+/* Find Customer and Enquiry : centred on the page canvas (right
+   of the sidebar), not on the whole window (owner 2026-12-03) */
+.si-modal-backdrop.si-find-backdrop
+{
+    box-sizing:border-box;
+    padding-left:calc(var(--sidebar-current-width, 0px) + 16px);
+}
+
+/* Find pop-up : each panel has its own search box (owner 2026-12-03) */
+.si-find-panel > .si-find-bar
+{
+    flex:0 0 auto;
+    padding:8px 8px 4px;
+}
+
+/* Find pop-up : the two sections use the height the old shared
+   search bar took; Customer Profiles (left) is green, Enquiry
+   Profiles (right) stays blue (owner 2026-12-03) */
+.si-find-modal .si-find-panel
+{
+    height:min(470px, calc(100vh - 320px));
+}
+
+.si-find-panel-cust
+{
+    border-color:#bfe6cf;
+}
+
+.si-find-panel-cust > .si-find-head
+{
+    border-bottom-color:#cdebd9;
+    background:linear-gradient(120deg, #c9f0d8 0%, #e3f7ea 55%, #f1fbf5 100%);
+}
+
+.si-find-panel-cust > .si-find-head > i
+{
+    color:#15803d;
+}
+
+.si-find-panel-cust > .si-find-head .si-btn-primary,
+.si-find-panel-cust > .si-find-head .si-btn-primary:hover:not(:disabled),
+.si-find-panel-cust > .si-find-bar .si-find-btn,
+.si-find-panel-cust > .si-find-bar .si-find-btn:hover:not(:disabled)
+{
+    border-color:transparent;
+    background:linear-gradient(135deg, #14532d 0%, #15803d 45%, #22c55e 100%);
+    color:#ffffff;
+    box-shadow:0 8px 18px rgba(22, 163, 74, .22), inset 0 1px 1px rgba(255, 255, 255, .18);
+}
+
+.si-find-panel-cust > .si-find-head .si-btn-primary i,
+.si-find-panel-cust > .si-find-bar .si-find-btn i
+{
+    color:#ffffff;
+}
+
+:host ::ng-deep .si-find-panel-cust .textbox-prefix i
+{
+    color:#15803d;
+}
+
+.si-find-panel-cust .si-find-item:hover
+{
+    background:#eefaf2;
+}
+
+.si-find-panel-cust .si-find-item.is-set
+{
+    background:#e6f7ec;
+    box-shadow:inset 3px 0 0 #16a34a;
+}
+
+/* Find pop-up : both section heads the same height, with or
+   without their New button (only the colour differs) */
+.si-find-modal .si-find-head
+{
+    box-sizing:border-box;
+    flex:0 0 48px;
+    height:48px;
+    padding-top:0;
+    padding-bottom:0;
+}
+
+/* Find pop-up : clear icon beside Search, one per section */
+.si-find-clear
+{
+    flex:0 0 38px;
+    width:38px;
+    height:38px;
+    padding:0;
+    justify-content:center;
+}
+
+/* Find pop-up : the clear icon of Customer Profiles is green */
+.si-find-panel-cust > .si-find-bar .si-find-clear,
+.si-find-panel-cust > .si-find-bar .si-find-clear:hover:not(:disabled)
+{
+    border-color:#bfe6cf;
+    background:linear-gradient(180deg, #ffffff 0%, #e6f7ec 100%);
+}
+
+.si-find-panel-cust > .si-find-bar .si-find-clear:hover:not(:disabled)
+{
+    border-color:#86d5a4;
+    background:linear-gradient(180deg, #f3fbf6 0%, #d5f1df 100%);
+}
+
+.si-find-panel-cust > .si-find-bar .si-find-clear i
+{
+    color:#15803d;
 }

@@ -42,6 +42,14 @@ public class TermsConditionLineDto
     public string TextEn { get; set; } = string.Empty;
 
     public string TextBn { get; set; } = string.Empty;
+
+    // true = on every new document; false = optional (picked per
+    // document in the form's pop-up). 2026-12-03
+    public bool IsDefault { get; set; } = true;
+
+    // Sales Invoices : '' = every sale type, else "Credit,InHouse"
+    // (Cash / Credit / CardEmi / InHouse). 2026-12-03
+    public string SaleTypes { get; set; } = string.Empty;
 }
 
 
@@ -94,6 +102,10 @@ public class SaveTermsConditionSetDto
 
 public class TermsOperationDto
 {
+    // The sale types of the operation's documents ([] = none) :
+    // Cash / Credit / CardEmi / InHouse
+    public List<string> SaleTypes { get; set; } = new();
+
     public string Code { get; set; } = string.Empty;
 
     public string Name { get; set; } = string.Empty;
@@ -149,6 +161,10 @@ public class DocumentTermsChoiceLineDto
     public string TextBn { get; set; } = string.Empty;
 
     public bool Removed { get; set; }
+
+    // true = an optional term of the set (Default OFF) : it
+    // starts as removed and is brought in per document
+    public bool Optional { get; set; }
 }
 
 
@@ -173,5 +189,8 @@ public class DocumentTermsChoiceDto
 
 public class SaveDocumentTermsChoiceDto
 {
+    // The document's sale type ('' = none)
+    public string SaleType { get; set; } = string.Empty;
+
     public List<DocumentTermsChoiceLineDto> Lines { get; set; } = new();
 }

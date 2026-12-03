@@ -186,7 +186,7 @@
                                             </td>
                                             <td>
                                                 <span class="rdb-mono">{{ r.ChassisNo }}</span>
-                                                <small class="cfd-sub">{{ r.BikeName }}</small>
+                                                <small class="cfd-sub">{{ (r.BikeName || '').replace('Motor Bikes - ', '') }}</small>
                                             </td>
                                             <td>
                                                 {{ r.CustomerName }}

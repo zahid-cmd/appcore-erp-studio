@@ -139,6 +139,24 @@ public class MembershipStatus
     }
 
 
+    // Given with a bike sale (the card picked on the Sales Invoice
+    // - MB, owner 2026-12-04; Membership_OnSale.sql)
+    public bool GivenWithSale
+    {
+        get;
+        set;
+    }
+
+
+    // ... and its bike is not delivered yet : no period. Start and
+    // Expiry are set on the delivery date; never Active before it
+    public bool AwaitingDelivery
+    {
+        get;
+        set;
+    }
+
+
     // Inbound : the Motor Bike sales invoice and its chassis line
     public long? SalesInvoiceId
     {

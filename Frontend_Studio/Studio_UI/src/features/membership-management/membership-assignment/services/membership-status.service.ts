@@ -315,6 +315,12 @@ export class MembershipStatusService
             IsComplimentary:
                 this.bool(item, 'IsComplimentary'),
 
+            GivenWithSale:
+                this.bool(item, 'GivenWithSale'),
+
+            AwaitingDelivery:
+                this.bool(item, 'AwaitingDelivery'),
+
             SalesInvoiceId:
                 this.pick(item, 'SalesInvoiceId') == null ? null : this.num(item, 'SalesInvoiceId'),
 

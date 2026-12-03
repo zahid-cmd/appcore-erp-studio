@@ -165,7 +165,7 @@
 
                         <div class="rpv-fact rpv-fact-two">
                             <i class="fas fa-motorcycle"></i>
-                            <span><small>Model</small><b>{{ record.Profile.ModelName || '-' }}</b></span>
+                            <span><small>Model</small><b>{{ (record.Profile.ModelName || '').replace('Motor Bikes - ', '') || '-' }}</b></span>
                         </div>
 
                         <div class="rpv-fact">

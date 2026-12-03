@@ -208,7 +208,7 @@ export class MenuOrderPageComponent implements OnInit
 
             this.toast.warning(
                 'Not saved',
-                'Click Refresh again to throw away the changes, or Save to keep them.');
+                'Click Clear again to throw away the changes, or Save to keep them.');
 
             return;
         }

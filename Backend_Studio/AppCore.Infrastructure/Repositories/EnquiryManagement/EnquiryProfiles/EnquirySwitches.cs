@@ -40,6 +40,9 @@ namespace AppCore.Infrastructure.Configurations.EnquiryManagement.EnquiryProfile
 //   0026 Service Reminder Lead Days  days         ON 7
 // Module
 //   0041 Website Enquiries per Hour  sends        ON 5
+//   0042 Enquiry Driven Customer Setup            OFF
+//        (EnquiryManagement_CustomerSetupSwitch.sql; read by
+//        Platform/Sales/EnquirySaleLink)
 //===============================================================
 
 public static class EnquirySwitches
@@ -75,6 +78,8 @@ public static class EnquirySwitches
     public const string ServiceLeadDays = "CFG-MOD-010-0026";
 
     public const string WebsiteSendsPerHour = "CFG-MOD-010-0041";
+
+    public const string CustomerSetup = "CFG-MOD-010-0042";
 
 
     private static async Task<SystemConfigurationsEntity?> FindAsync(AppDbContext context, string code)

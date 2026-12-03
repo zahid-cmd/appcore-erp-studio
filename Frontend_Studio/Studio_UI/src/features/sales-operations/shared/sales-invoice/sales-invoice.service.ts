@@ -364,6 +364,8 @@ export abstract class SalesInvoiceService
             ManufactureYear:this.num(item, 'ManufactureYear') || null,
             CkdStatus:this.text(item, 'CkdStatus'),
             GiftHold:this.text(item, 'GiftHold'),
+            MembershipCardId:this.num(item, 'MembershipCardId') || null,
+            MembershipFee:this.num(item, 'MembershipFee'),
             DeliveryStatus:this.text(item, 'DeliveryStatus'),
             DeliveredDate:this.text(item, 'DeliveredDate'),
             IsRegistered:this.bool(item, 'IsRegistered', false)
@@ -544,6 +546,7 @@ export abstract class SalesInvoiceService
             RegistrationPartialAmount:this.num(item, 'RegistrationPartialAmount'),
             RegistrationCount:this.num(item, 'RegistrationCount'),
             RegistrationTotal:this.num(item, 'RegistrationTotal'),
+            MembershipFeeTotal:this.num(item, 'MembershipFeeTotal'),
             RegistrationCommission:this.num(item, 'RegistrationCommission'),
             RegistrationStatus:this.text(item, 'RegistrationStatus'),
             RegistrationReversalNo:this.text(item, 'RegistrationReversalNo'),
@@ -556,6 +559,8 @@ export abstract class SalesInvoiceService
                     .filter(x => x > 0),
             BookingNo:this.text(item, 'BookingNo'),
             BookingAdvance:this.num(item, 'BookingAdvance'),
+            SalesEnquiryId:this.optionalId(item, 'SalesEnquiryId'),
+            SalesEnquiryNo:this.text(item, 'SalesEnquiryNo'),
             ExchangePurchaseId:this.optionalId(item, 'ExchangePurchaseId'),
             ExchangePurchaseNo:this.text(item, 'ExchangePurchaseNo'),
             ExchangeAmount:this.num(item, 'ExchangeAmount'),
@@ -902,6 +907,7 @@ export abstract class SalesInvoiceService
             RegistrationPartialAmount:this.num(item, 'RegistrationPartialAmount'),
             RegistrationCount:this.num(item, 'RegistrationCount'),
             RegistrationTotal:this.num(item, 'RegistrationTotal'),
+            MembershipFeeTotal:this.num(item, 'MembershipFeeTotal'),
             BookingNo:this.text(item, 'BookingNo'),
             BookingAdvance:this.num(item, 'BookingAdvance'),
             ExchangePurchaseNo:this.text(item, 'ExchangePurchaseNo'),
@@ -1174,6 +1180,87 @@ export abstract class SalesInvoiceService
 
     // MB : every active bike (model and colour) : the Motor Bike
     // Shelf shows the ones out of stock too
+    // MB : Membership Card On Bike Sale (switch 0122) - is it ON,
+    // and the cards the salesman may offer
+    getMembershipCards():
+        Observable<import('./sales-invoice.model').SalesInvoiceMembershipCards>
+    {
+        return this.http
+            .get<any>(`${this.apiUrl}/membership-cards`)
+            .pipe(
+                map
+                (
+                    response =>
+                    ({
+                        On:!!(response?.On ?? response?.on),
+                        Cards:
+                            ((response?.Cards ?? response?.cards ?? []) as any[]).map
+                            (
+                                x =>
+                                ({
+                                    MembershipCardId:this.num(x, 'MembershipCardId'),
+                                    CardCode:this.text(x, 'CardCode'),
+                                    CardName:this.text(x, 'CardName'),
+                                    IsComplimentary:this.bool(x, 'IsComplimentary'),
+                                    FeeAmount:this.num(x, 'FeeAmount'),
+                                    ValidityMonths:this.num(x, 'ValidityMonths'),
+                                    FreeServiceCount:this.num(x, 'FreeServiceCount'),
+                                    CardDesign:this.text(x, 'CardDesign'),
+                                    CardRank:this.num(x, 'CardRank'),
+                                    RenewalFee:this.num(x, 'RenewalFee'),
+                                    ServiceInterval:this.num(x, 'ServiceInterval'),
+                                    ServiceIntervalUnit:this.text(x, 'ServiceIntervalUnit'),
+                                    SparePartsDiscountPercent:this.num(x, 'SparePartsDiscountPercent'),
+                                    AccessoriesDiscountPercent:this.num(x, 'AccessoriesDiscountPercent'),
+                                    ServiceChargeDiscountPercent:this.num(x, 'ServiceChargeDiscountPercent')
+                                })
+                            )
+                    })
+                )
+            );
+    }
+
+    // MB : Enquiry Driven Customer Setup - is it ON, and the open
+    // Sales Enquiries (the invoice's own one stays in the list)
+    getEnquiryLink
+    (
+        invoiceId:
+            number
+    ):
+        Observable<import('./sales-invoice.model').SalesInvoiceEnquiryLink>
+    {
+        return this.http
+            .get<any>(`${this.apiUrl}/enquiry-link`, { params:{ invoiceId:String(invoiceId || 0) } })
+            .pipe(
+                map
+                (
+                    response =>
+                    ({
+                        Driven:!!(response?.Driven ?? response?.driven),
+                        Enquiries:
+                            ((response?.Enquiries ?? response?.enquiries ?? []) as any[]).map
+                            (
+                                x =>
+                                ({
+                                    SalesEnquiryId:this.num(x, 'SalesEnquiryId'),
+                                    EnquiryNo:this.text(x, 'EnquiryNo'),
+                                    EnquiryDate:this.text(x, 'EnquiryDate'),
+                                    BranchName:this.text(x, 'BranchName'),
+                                    EnquirerName:this.text(x, 'EnquirerName'),
+                                    EnquirerMobile:this.text(x, 'EnquirerMobile'),
+                                    ModelName:this.text(x, 'ModelName'),
+                                    PreferredColor:this.text(x, 'PreferredColor'),
+                                    IsCustomer:!!(x?.IsCustomer ?? x?.isCustomer),
+                                    EnquiryFor:this.text(x, 'EnquiryFor') === 'Referrer' ? 'Referrer' : 'Self',
+                                    ReferredBy:this.text(x, 'ReferredBy')
+                                })
+                            )
+                    })
+                )
+            );
+    }
+
+
     getBikeModels():
         Observable<SalesInvoiceBikeModel[]>
     {
@@ -1496,12 +1583,26 @@ export abstract class SalesInvoiceService
             CreateSalesInvoice,
         quotation:
             boolean =
-            false
+            false,
+
+        // The saved draft being edited ('' = a new invoice) : its own
+        // bikes are not "on another open invoice"
+        invoiceNo:
+            string =
+            ''
     ):
         Observable<SalesInvoiceQuote>
     {
+        const query =
+            [
+                quotation ? 'quotation=true' : '',
+                invoiceNo ? `invoiceNo=${encodeURIComponent(invoiceNo)}` : ''
+            ]
+            .filter(x => !!x)
+            .join('&');
+
         return this.http
-            .post<any>(`${this.apiUrl}/quote${quotation ? '?quotation=true' : ''}`, model)
+            .post<any>(`${this.apiUrl}/quote${query ? '?' + query : ''}`, model)
             .pipe(
                 map(item => this.normalizeQuote(item))
             );

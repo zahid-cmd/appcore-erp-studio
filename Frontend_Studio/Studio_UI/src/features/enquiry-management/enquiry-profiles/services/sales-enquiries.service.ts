@@ -358,7 +358,9 @@ export class SalesEnquiriesService
     getDefaults
     (
         enquiryDate:
-            string = ''
+            string = '',
+        branchId:
+            number = 0
     ):
         Observable<SalesEnquiriesDefaults>
     {
@@ -374,6 +376,15 @@ export class SalesEnquiriesService
                 params.set('enquiryDate', enquiryDate);
         }
 
+        if
+        (
+            branchId > 0
+        )
+        {
+            params =
+                params.set('branchId', String(branchId));
+        }
+
         return this.http
             .get<any>(
                 `${this.apiUrl}/defaults`,
@@ -383,6 +394,8 @@ export class SalesEnquiriesService
                 map(
                     response =>
                     ({
+                        BranchIssue:
+                            this.text(response, 'BranchIssue'),
                         NextEnquiryNo:
                             this.text(response, 'NextEnquiryNo'),
 
@@ -470,6 +483,9 @@ export class SalesEnquiriesService
                         CustomerId: this.optionalNum(response, 'CustomerId'),
                         CustomerCode: this.text(response, 'CustomerCode'),
                         CustomerName: this.text(response, 'CustomerName'),
+                        TotalEnquiries: this.num(response, 'TotalEnquiries'),
+                        SoldEnquiries: this.num(response, 'SoldEnquiries'),
+                        OpenEnquiries: this.num(response, 'OpenEnquiries'),
                         Enquiries:
                             ((this.pick(response, 'Enquiries') ?? []) as any[])
                                 .map(
@@ -481,7 +497,10 @@ export class SalesEnquiriesService
                                         EnquiryDate: this.text(x, 'EnquiryDate'),
                                         Subject: this.text(x, 'Subject'),
                                         StatusName: this.text(x, 'StatusName'),
-                                        StatusStage: this.text(x, 'StatusStage')
+                                        StatusStage: this.text(x, 'StatusStage'),
+                                        PublicId: this.text(x, 'PublicId'),
+                                        SaleNo: this.text(x, 'SaleNo'),
+                                        BuyerName: this.text(x, 'BuyerName')
                                     } as EnquirerHistory)
                                 )
                     })
@@ -598,5 +617,31 @@ export class SalesEnquiriesService
         return this.http.get<any[]>(
             `${this.apiUrl}/${publicId}/history`
         );
+    }
+
+
+    //===========================================================
+    // Referrer Sales : the sales each referrer brought
+    //===========================================================
+
+    getReferrerSales
+    (
+        from:
+            string,
+        to:
+            string
+    ):
+        Observable<any[]>
+    {
+        const params:
+            Record<string, string> =
+            {};
+
+        if (from) { params['from'] = from; }
+
+        if (to) { params['to'] = to; }
+
+        return this.http
+            .get<any[]>(`${this.apiUrl}/referrer-sales`, { params });
     }
 }

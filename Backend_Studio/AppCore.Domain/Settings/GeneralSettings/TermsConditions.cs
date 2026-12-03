@@ -67,6 +67,16 @@ public class TermsConditionLines
     public string TextEn { get; set; } = string.Empty;
 
     public string TextBn { get; set; } = string.Empty;
+
+    // true = the term goes on every new document; false = an
+    // optional term, brought in per document from the form's
+    // pop-up (2026-12-03, TermsConditions_LineDefault.sql)
+    public bool IsDefault { get; set; } = true;
+
+    // Sales Invoices : the sale types the term is for. '' = every
+    // sale type, else a list : "Credit,InHouse" (Cash / Credit /
+    // CardEmi / InHouse). 2026-12-03, TermsConditions_SaleTypes.sql
+    public string SaleTypes { get; set; } = string.Empty;
 }
 
 
@@ -99,6 +109,11 @@ public class DocumentTerms
 
     // The lines, one per row : [{"En":"...","Bn":"..."}]
     public string LinesJson { get; set; } = string.Empty;
+
+    // Sales Invoices : the sale type the copy was taken for (Cash /
+    // Credit / CardEmi / InHouse); '' = a copy made before
+    // 2026-12-03, or a document without sale types
+    public string SaleType { get; set; } = string.Empty;
 
     public long CreatedBy { get; set; }
 

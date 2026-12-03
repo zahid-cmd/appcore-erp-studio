@@ -54,6 +54,13 @@ public interface ISalesInvoiceRepository
     // so the Motor Bike Shelf can show the ones out of stock
     Task<List<SalesInvoiceBikeModelDto>> GetBikeModelsAsync();
 
+    // Sales Invoices - MB : Enquiry Driven Customer Setup - is it
+    // ON, and the Sales Enquiries the invoice can be made from
+    Task<SalesInvoiceEnquiryLinkDto> GetEnquiryLinkAsync(long invoiceId);
+
+    // Membership Card On Bike Sale (switch 0122) : MB only
+    Task<SalesInvoiceMembershipCardsDto> GetMembershipCardsAsync();
+
     // Sales Invoices - MB : the free accessories that go with the
     // bikes (schemes valid on the date) and the branch's stock; a
     // posted invoice : what was given / is pending
@@ -102,7 +109,11 @@ public interface ISalesInvoiceRepository
         CreateSalesInvoiceDto dto,
         bool canGiveSpecialDiscount,
         long userId,
-        bool quotation = false);
+        bool quotation = false,
+
+        // The saved draft being edited ('' = a new invoice) : its
+        // own bikes are not "on another open invoice"
+        string invoiceNo = "");
 
     Task<SalesInvoiceSavedDto> CreateAsync(
         CreateSalesInvoiceDto dto,

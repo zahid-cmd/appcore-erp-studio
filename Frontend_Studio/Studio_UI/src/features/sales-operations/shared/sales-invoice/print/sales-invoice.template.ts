@@ -56,6 +56,8 @@ import
 }
 from '../../../../../shared/print/document-terms';
 
+import { plainCustomerName, plainBikeName } from '../../../../../shared/print/customer-name';
+
 import
 {
     customerOnTop
@@ -109,6 +111,11 @@ export interface SalesInvoicePrintData
     // bike Delivery Challans
     deliveries?:
         BikeDelivery[];
+
+    // Allow Draft Print ON and the invoice is Draft / Approved :
+    // the A4 customer copy prints as a draft (DRAFT watermark)
+    draftCopy?:
+        boolean;
 
     // Set on a per bike paper (sales-invoice-per-bike.ts) : bike no
     // of how many; the chassis and motor number print under the bike
@@ -174,7 +181,7 @@ export function salesInvoicePart
     // (an accessory with no part number is saved as "- <name>" :
     // the dash is dropped, the name stays whole; owner 2026-12-02)
     const name =
-        (line.ProductName ?? '').replace(/^\s*-\s+/, '').trim();
+        plainBikeName(line.ProductName).replace(/^\s*-\s+/, '').trim();
 
     const part =
         line.PartNumber ?? '';
@@ -356,6 +363,9 @@ export function salesInvoiceDocumentHtml
         // MB : switch "Show Registration on Print" (default ON; the
         // office copy always shows it)
         showRegistration?:boolean;
+        // Switch "Print Workflow Dates" (default ON) : the Created /
+        // Approved / Posted dates at the foot
+        showWorkflow?:boolean;
     },
     // Customer copy : payment total and due (breakdown only when the
     // switch is ON, never the charges paid on top). Office copy :
@@ -383,6 +393,7 @@ function salesInvoiceCopyHtml
         customerPayments:boolean;
         showDiscount?:boolean;
         showRegistration?:boolean;
+        showWorkflow?:boolean;
     },
     copy:
         'customer' | 'office'
@@ -493,7 +504,7 @@ ${showSpecial ? '<td class="vd-r">-</td>' : ''}
         `<div class="si-cus">
   <div class="si-cus-head">Customer</div>
   <div class="si-cus-row">
-    ${fact('Name', invoice.CustomerName, invoice.CustomerCode)}
+    ${fact('Name', plainCustomerName(invoice.CustomerName, invoice.CustomerPhone), invoice.CustomerCode)}
     ${fact('Phone', invoice.CustomerPhone)}
     ${fact('Type', invoice.CustomerTag || invoice.CustomerType)}
     ${fact('Membership', invoice.MembershipCardName ? `${invoice.MembershipCardName}${invoice.MembershipDiscountPercent > 0 ? ` (${invoice.MembershipDiscountPercent}%)` : ''}` : '', invoice.MembershipNo)}
@@ -518,6 +529,7 @@ ${showSpecial ? '<td class="vd-r">-</td>' : ''}
             !shown.hide && invoice.SpecialDiscount > 0 ? sum(`Less Special Discount${invoice.InvoiceSpecialType === 'Percent' ? ` (${invoice.InvoiceSpecialValue}%)` : ''}`, -invoice.SpecialDiscount) : '',
             !shown.hide && invoice.FractionalDiscount > 0 ? sum('Less Fractional Discount', -invoice.FractionalDiscount) : '',
             shown.registration > 0 ? sum(`Add Registration${(invoice.RegistrationPartialAmount ?? 0) > 0 ? ' (partial payment)' : ''}${invoice.RegistrationTypeName ? ` : ${invoice.RegistrationTypeName}` : ''}${(invoice.RegistrationCount ?? 0) > 1 ? ` x ${salesInvoiceQty(invoice.RegistrationCount ?? 0)} chassis` : ''}`, shown.registration) : '',
+            (Number(invoice.MembershipFeeTotal) || 0) > 0 ? sum('Add Membership Fees', Number(invoice.MembershipFeeTotal) || 0) : '',
             sum('Invoice Total', shown.total, 'vd-total')
         ]
         .join('');
@@ -564,7 +576,7 @@ ${showSpecial ? '<td class="vd-r">-</td>' : ''}
                 ? '<div class="si-fine">Approved, not yet posted : no stock moved, no journal and no receipt yet.</div>'
                 : '',
             invoice.VatApplicable
-                ? `<div class="si-fine">Prices include VAT${shown.registration > 0 ? ' (registration : no VAT)' : ''}.</div>`
+                ? `<div class="si-fine">Prices include VAT.</div>`
                 : '',
             office && invoice.RegistrationStatus === 'Reversed'
                 ? `<div class="si-fine">Registration reversed by ${e(invoice.RegistrationReversalNo ?? '')} : ${e(invoice.RegistrationReverseReason ?? '')}</div>`
@@ -579,7 +591,7 @@ ${showSpecial ? '<td class="vd-r">-</td>' : ''}
         kit.voucherHead(
         {
             copy:data.perBike ? `Bike ${data.perBike.no} of ${data.perBike.of}` : office ? 'Office Copy' : 'Customer Copy',
-            title:salesInvoiceTitle(invoice),
+            title:data.draftCopy ? 'Draft Invoice' : salesInvoiceTitle(invoice),
             numberLabel:'Invoice No',
             number:invoice.InvoiceNo,
             meta:meta(invoice, kit),
@@ -590,7 +602,7 @@ ${showSpecial ? '<td class="vd-r">-</td>' : ''}
                     'Sales Invoice',
                     invoice.InvoiceNo,
                     kit.date(invoice.InvoiceDate),
-                    invoice.CustomerName,
+                    plainCustomerName(invoice.CustomerName, invoice.CustomerPhone),
                     `Tk ${kit.money(shown.total)}`,
                     status
                 ]
@@ -600,7 +612,7 @@ ${showSpecial ? '<td class="vd-r">-</td>' : ''}
             legal:options.legal
         });
 
-    return `<section class="pv-flow" data-watermark="${status === 'Cancelled' ? 'CANCELLED' : ''}">
+    return `<section class="pv-flow" data-watermark="${status === 'Cancelled' ? 'CANCELLED' : data.draftCopy ? 'DRAFT' : ''}">
 <div class="pv-run-head">
 ${head}
 </div>
@@ -621,7 +633,7 @@ ${paymentsBlock}
 ${notes}
 ${copy === 'customer' ? documentTermsHtml(data.terms) : ''}
 <div class="vd-after">
-${kit.workflow(workflow(invoice, kit))}
+${options.showWorkflow === false ? '' : kit.workflow(workflow(invoice, kit))}
 ${kit.signatures(['Prepared By', 'Checked By', 'Customer', 'Authorised By'])}
 </div>
 </div>
@@ -685,7 +697,7 @@ export function salesMoneyReceiptHtml
         `<div class="si-cus">
   <div class="si-cus-head">Received From</div>
   <div class="si-cus-row">
-    ${fact('Name', invoice.CustomerName, invoice.CustomerCode)}
+    ${fact('Name', plainCustomerName(invoice.CustomerName, invoice.CustomerPhone), invoice.CustomerCode)}
     ${fact('Phone', invoice.CustomerPhone)}
     ${fact('Type', invoice.CustomerTag || invoice.CustomerType)}
     ${fact('Address', invoice.CustomerAddress)}
@@ -695,7 +707,8 @@ export function salesMoneyReceiptHtml
     const items =
         [
             ...new Set((invoice.Lines ?? []).map(line => salesInvoicePart(line).name).filter(x => !!x)),
-            ...(shown.registration > 0 ? ['Registration'] : [])
+            ...(shown.registration > 0 ? ['Registration'] : []),
+            ...((Number(invoice.MembershipFeeTotal) || 0) > 0 ? ['Membership Fees'] : [])
         ]
             .join(', ');
 
@@ -751,7 +764,7 @@ export function salesMoneyReceiptHtml
                         'Money Receipt',
                         invoice.ReceiptVoucherNo,
                         kit.date(receiptDate),
-                        invoice.CustomerName,
+                        plainCustomerName(invoice.CustomerName, invoice.CustomerPhone),
                         `Tk ${kit.money(shown.paid)}`
                     ]
                     .filter(part => !!part)
@@ -761,7 +774,7 @@ export function salesMoneyReceiptHtml
             legal:options.legal
         });
 
-    return `<section class="pv-flow" data-watermark="${status === 'Cancelled' ? 'CANCELLED' : ''}">
+    return `<section class="pv-flow" data-watermark="${status === 'Cancelled' ? 'CANCELLED' : data.draftCopy ? 'DRAFT' : ''}">
 <div class="pv-run-head">
 ${head}
 </div>
@@ -772,7 +785,7 @@ ${received
   <div class="vd-amount-total"><span>Amount Received</span><b>Tk ${kit.money(shown.paid)}</b></div>
   <div class="vd-amount-words"><span>In Words</span><i>${e(kit.words(shown.paid))}</i></div>
 </div>
-<div class="si-mr-text">Received with thanks from <b>${e(invoice.CustomerName || invoice.CustomerCode)}</b> the sum of <b>Tk ${kit.money(shown.paid)}</b> against Sales Invoice <b>${e(invoice.InvoiceNo)}</b>${items ? ` for <b>${e(items)}</b>` : ''}.</div>`
+<div class="si-mr-text">Received with thanks from <b>${e(plainCustomerName(invoice.CustomerName, invoice.CustomerPhone) || invoice.CustomerCode)}</b> the sum of <b>Tk ${kit.money(shown.paid)}</b> against Sales Invoice <b>${e(invoice.InvoiceNo)}</b>${items ? ` for <b>${e(items)}</b>` : ''}.</div>`
         : ''}
 ${paymentsBlock}
 ${status === 'Cancelled' && invoice.CancelReason ? `<div class="vd-note vd-danger">Invoice cancelled on ${e(kit.date(invoice.CancelledDate))} : ${e(invoice.CancelReason)}</div>` : ''}
@@ -963,7 +976,7 @@ export function salesInvoiceDocumentSheet
         [],
         [label('Invoice No'), invoice.InvoiceNo, null, label('Status'), invoice.Status],
         [label('Invoice Date'), kit.date(invoice.InvoiceDate), null, label('Branch'), invoice.BranchName],
-        [label('Customer'), invoice.CustomerName, null, label('Phone'), invoice.CustomerPhone],
+        [label('Customer'), plainCustomerName(invoice.CustomerName, invoice.CustomerPhone), null, label('Phone'), invoice.CustomerPhone],
         [label('Warehouse'), invoice.WarehouseName, null, label('Sales Person'), invoice.SalesPersonName],
         [label('Journal'), invoice.JournalNo, null, label('Receipt'), invoice.ReceiptVoucherNo],
         [label('Narration'), invoice.Narration],
@@ -974,7 +987,7 @@ export function salesInvoiceDocumentSheet
             (line, index) =>
             [
                 index + 1,
-                line.ProductName,
+                plainBikeName(line.ProductName),
                 line.ProductCode,
                 line.Quantity,
                 line.MrpText || line.Mrp,

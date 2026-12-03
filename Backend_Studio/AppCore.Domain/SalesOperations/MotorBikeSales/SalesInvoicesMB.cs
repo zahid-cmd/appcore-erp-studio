@@ -41,6 +41,10 @@ public class SalesInvoicesMb
 
     public decimal RegistrationTotal { get; set; }
 
+    // Membership Fees of the cards picked for the bikes, in the
+    // invoice total (Membership_FeeOnInvoice.sql)
+    public decimal MembershipFeeTotal { get; set; }
+
     // Commission share (Registration Costs) of the total
     public decimal RegistrationCommission { get; set; }
 

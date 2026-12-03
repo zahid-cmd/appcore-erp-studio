@@ -9,6 +9,8 @@
 // (switches 0031 / 0002), the wording, and the switches.
 //===============================================================
 
+import { plainBikeName } from '../../../../../shared/print/customer-name';
+
 import
 {
     ReceiptVoucher
@@ -365,7 +367,7 @@ function moneyReceiptSlip
     // On account of : narration (party) or the GL names
     const account =
         isParty
-            ? voucher.Narration ?? ''
+            ? plainBikeName(voucher.Narration)
             : credits
                 .slice(0, 3)
                 .map(line => line.LedgerName)

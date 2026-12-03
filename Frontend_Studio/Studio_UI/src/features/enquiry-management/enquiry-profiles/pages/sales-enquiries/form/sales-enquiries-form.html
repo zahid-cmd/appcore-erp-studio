@@ -23,7 +23,7 @@
 
             (command1Click)="onSave()"
 
-            [command1Visible]="!isView && !entity.IsMatured"
+            [command1Visible]="!isView && !entity.IsMatured && !branchBlocked"
 
             command2Text="Clear"
 
@@ -31,9 +31,19 @@
 
             (command2Click)="onClear()"
 
-            [command2Visible]="mode === 'add'"
+            [command2Visible]="mode === 'add' && !branchBlocked"
 
-            [command3Visible]="false"
+            command3Text="Same Person"
+
+            command3Icon="fas fa-user-plus"
+
+            command3Title="New enquiry for the same person (one more bike)"
+
+            command3Permission="add"
+
+            (command3Click)="onSamePerson()"
+
+            [command3Visible]="canSamePerson"
 
             rightCommandIcon="fas fa-arrow-left"
 
@@ -47,8 +57,10 @@
 
 
 
+
     <!-- =====================================================
          SECTION 02 : PAGE TOOLBAR
+         left : the tab and the two steps ; right : Back / Next
     ====================================================== -->
 
     <app-page-toolbar>
@@ -63,333 +75,857 @@
 
         </app-control-tabs>
 
+        <app-step-tabs
 
-        @if (entity.IsMatured)
-        {
-            <span
+            pageToolbarLeft
 
-                pageToolbarRight
+            [steps]="formSteps"
 
-                class="se-matured-chip">
+            [current]="currentStep"
 
-                <i class="fas fa-circle-check"></i>
+            (currentChange)="onStepChange($event)">
 
-                Matured by sale {{ entity.SaleNo }}
+        </app-step-tabs>
 
-            </span>
-        }
+        <app-step-nav
+
+            pageToolbarRight
+
+            [steps]="formSteps"
+
+            [current]="currentStep"
+
+            (currentChange)="onStepChange($event)">
+
+        </app-step-nav>
 
     </app-page-toolbar>
 
 
 
     <!-- =====================================================
-         SECTION 03 : FORM BODY (no page canvas : the four
-         sections fill the rest of the page height)
+         SECTION 03 : PAGE CANVAS (workspace layout, owner
+         2026-12-03 : the same as Customer Profiles)
+         left : the fields in two steps ; right : the panel
     ====================================================== -->
 
-    <div
+    <app-page-canvas
 
-        #formBody
+        [config]="formConfig">
 
-        class="se-body"
+        <div
 
-        [class.se-loading]="loading">
+            canvasBody
 
-        @if (loading)
-        {
-            <app-orbit-loader
+            class="ws-body ws-wide-panel appcore-scrollbar">
 
-                title="Loading Sales Enquiry"
+            @if (loading)
+            {
+                <div class="ws-loading">
 
-                message="Please wait while the enquiry and its lists are loaded."
+                    <app-orbit-loader></app-orbit-loader>
 
-                size="medium"
+                    <span>Loading the enquiry...</span>
 
-                [showMessage]="true"
+                </div>
+            }
+            @else
+            {
+                <!-- ================= LEFT : the fields ================= -->
 
-                [overlay]="false">
+                <div class="ws-steps">
 
-            </app-orbit-loader>
-        }
-        @else
-        {
-            <app-form-grid
 
-                [columns]="4">
+                    <!-- ========== STEP 1 : Enquirer & Bike ========== -->
 
+                    <div
 
+                        class="ws-step"
 
-                <!-- =============================================
-                     SECTION 01
-                     ENQUIRY INFORMATION
-                ============================================== -->
+                        [class.ws-step-off]="currentStep !== 'p1'">
 
-                <app-form-section
 
-                    title="Enquiry Information"
+                        <!-- Enquirer (the person who contacted us) -->
 
-                    icon="fas fa-clipboard-list">
+                        <section class="ws-card">
 
+                            <header class="ws-card-head">
 
-                    <!-- Enquiry No : preview on Add, taken on save -->
+                                <i class="fas fa-user"></i>
 
-                    <app-textbox
+                                <span>Enquirer</span>
 
-                        label="Enquiry No"
+                                <small>Type the mobile first : a known person fills in by itself</small>
 
-                        placeholder="Auto generated"
+                            </header>
 
-                        [value]="entity.EnquiryNo"
+                            <div class="ws-grid se-cols-4">
 
-                        [readonly]="true">
+                                <div>
 
-                    </app-textbox>
+                                    <app-textbox
 
+                                        label="Mobile"
 
-                    <app-datepicker
+                                        placeholder="01XXXXXXXXX"
 
-                        label="Enquiry Date"
+                                        inputMode="tel"
 
-                        [required]="true"
+                                        [maxLength]="11"
 
-                        [value]="enquiryDate"
+                                        [value]="entity.EnquirerMobile"
 
-                        [maxDate]="today"
+                                        (valueChange)="onMobileChange($event)"
 
-                        [disabled]="locked"
+                                        [disabled]="locked"
 
-                        (valueChange)="onEnquiryDateChange($event)">
+                                        [required]="true">
 
-                    </app-datepicker>
+                                    </app-textbox>
 
+                                    @if (mobileWarning)
+                                    {
+                                        <span class="se-warning">
 
-                    <!-- Branch : the login branch (locked after saving) -->
+                                            <i class="fas fa-triangle-exclamation"></i>
 
-                    <app-textbox
+                                            {{ mobileWarning }}
 
-                        label="Branch"
+                                        </span>
+                                    }
 
-                        [value]="entity.BranchName"
+                                </div>
 
-                        [readonly]="true">
 
-                    </app-textbox>
+                                <app-textbox
 
+                                    label="Enquirer Name"
 
-                    <app-search-dropdown
+                                    placeholder="Enter name"
 
-                        label="Source of Enquiry"
+                                    textCase="upper"
 
-                        placeholder="Select source"
+                                    [maxLength]="150"
 
-                        [items]="sourceItems"
+                                    [value]="entity.EnquirerName"
 
-                        [value]="entity.SourceId || null"
+                                    (valueChange)="onTextChange('EnquirerName', $event)"
 
-                        (valueChange)="onSourceChange($event)"
+                                    [disabled]="locked"
 
-                        [disabled]="locked"
+                                    [required]="true">
 
-                        [required]="true">
+                                </app-textbox>
 
-                    </app-search-dropdown>
 
+                                <app-dropdown
 
-                    <app-search-dropdown
+                                    label="Enquiry For"
 
-                        label="Executive"
+                                    [items]="enquiryForItems"
 
-                        placeholder="Select executive"
+                                    [value]="entity.EnquiryFor"
 
-                        [items]="executiveItems"
+                                    (valueChange)="onEnquiryForChange($event)"
 
-                        [value]="entity.ExecutiveUserId || null"
+                                    [disabled]="locked"
 
-                        (valueChange)="onExecutiveChange($event)"
+                                    [required]="true">
 
-                        [disabled]="locked"
+                                </app-dropdown>
 
-                        [required]="true">
 
-                    </app-search-dropdown>
+                                <div>
 
+                                    <app-textbox
 
-                    <!-- Status : Open statuses or Lost (Won only by sale) -->
+                                        label="Alternate Phone"
 
-                    <app-search-dropdown
+                                        placeholder="01XXXXXXXXX"
 
-                        label="Enquiry Status"
+                                        inputMode="tel"
 
-                        placeholder="Select status"
+                                        [maxLength]="11"
 
-                        [items]="statusItems"
+                                        [value]="entity.AltPhone"
 
-                        [value]="entity.StatusId || null"
+                                        (valueChange)="onAltPhoneChange($event)"
 
-                        (valueChange)="onStatusChange($event)"
+                                        [disabled]="locked">
 
-                        [disabled]="locked"
+                                    </app-textbox>
 
-                        [required]="true">
+                                    @if (altPhoneWarning)
+                                    {
+                                        <span class="se-warning">
 
-                    </app-search-dropdown>
+                                            <i class="fas fa-triangle-exclamation"></i>
 
-                </app-form-section>
+                                            {{ altPhoneWarning }}
 
+                                        </span>
+                                    }
 
+                                </div>
 
-                <!-- =============================================
-                     SECTION 02
-                     ENQUIRER (the person who contacted us)
-                ============================================== -->
 
-                <app-form-section
+                                <div class="se-loc">
 
-                    title="Enquirer"
+                                    <app-search-dropdown
+    
+                                        label="Location"
+    
+                                        placeholder="Select area"
+    
+                                        [items]="locationItems"
+    
+                                        [value]="$any(entity.LocationId)"
+    
+                                        [required]="true"
+    
+                                        (valueChange)="onLocationChange($event)"
 
-                    icon="fas fa-user">
+                                        (searchChange)="onLocationSearch($event)"
 
+                                        [addNewText]="locked ? '' : 'New Location'"
 
-                    <!-- Mobile : 11 digits → known enquirer / customer -->
+                                        (addNew)="openNewLocation($event)"
+    
+                                        [disabled]="locked">
+    
+                                    </app-search-dropdown>
 
-                    <app-textbox
+                                    @if (!locked)
+                                    {
+                                        <button
 
-                        label="Mobile"
+                                            type="button"
 
-                        placeholder="01XXXXXXXXX"
+                                            class="se-loc-new"
 
-                        inputMode="tel"
+                                            title="New Location : the area is not in the list"
 
-                        [maxLength]="11"
+                                            aria-label="New Location"
 
-                        [value]="entity.EnquirerMobile"
+                                            (click)="openNewLocation()">
 
-                        (valueChange)="onMobileChange($event)"
+                                            <i class="fas fa-plus"></i>
 
-                        [disabled]="locked"
+                                        </button>
+                                    }
 
-                        [required]="true">
+                                </div>
 
-                    </app-textbox>
 
-                    @if (mobileWarning)
+                                <app-textbox
+
+                                    class="se-span-3"
+
+                                    label="Address"
+
+                                    placeholder="Enter address"
+
+                                    [maxLength]="300"
+
+                                    [value]="entity.Address"
+
+                                    (valueChange)="onTextChange('Address', $event)"
+
+                                    [disabled]="locked">
+
+                                </app-textbox>
+
+                            </div>
+
+                        </section>
+
+
+                        <!-- Interest (model without colour) -->
+
+                        <section class="ws-card">
+
+                            <header class="ws-card-head">
+
+                                <i class="fas fa-motorcycle"></i>
+
+                                <span>Interest</span>
+
+                            </header>
+
+                            <div class="ws-grid se-cols-4">
+
+                                <app-search-dropdown
+
+                                    label="Model"
+
+                                    placeholder="Select model"
+
+                                    [items]="modelItems"
+
+                                    [value]="entity.ModelId || null"
+
+                                    (valueChange)="onModelChange($event)"
+
+                                    [disabled]="locked"
+
+                                    [required]="true">
+
+                                </app-search-dropdown>
+
+
+                                <app-search-dropdown
+
+                                    label="Second Model"
+
+                                    placeholder="Optional second choice"
+
+                                    [items]="secondModelItems"
+
+                                    [value]="$any(entity.SecondModelId)"
+
+                                    (valueChange)="onSecondModelChange($event)"
+
+                                    [disabled]="locked || !entity.ModelId">
+
+                                </app-search-dropdown>
+
+
+                                <app-textbox
+
+                                    label="Preferred Colour"
+
+                                    placeholder="Optional, e.g. Racing Red"
+
+                                    textCase="title"
+
+                                    [maxLength]="50"
+
+                                    [value]="entity.PreferredColor"
+
+                                    (valueChange)="onTextChange('PreferredColor', $event)"
+
+                                    [disabled]="locked">
+
+                                </app-textbox>
+
+
+                                <app-search-dropdown
+
+                                    [label]="interestLabel"
+
+                                    placeholder="Select interest level"
+
+                                    [items]="interestItems"
+
+                                    [value]="$any(entity.InterestLevelId)"
+
+                                    (valueChange)="onInterestChange($event)"
+
+                                    [disabled]="locked || !!autoInterest"
+
+                                    [required]="true">
+
+                                </app-search-dropdown>
+
+
+                                <app-textbox
+
+                                    label="Quantity"
+
+                                    placeholder="1"
+
+                                    inputMode="numeric"
+
+                                    [value]="quantityText"
+
+                                    (valueChange)="onQuantityChange($event)"
+
+                                    [disabled]="locked"
+
+                                    [required]="true">
+
+                                </app-textbox>
+
+
+                                <app-textbox
+
+                                    label="Budget"
+
+                                    placeholder="0"
+
+                                    inputMode="decimal"
+
+                                    [value]="budgetText"
+
+                                    [taka]="true"
+
+                                    (valueChange)="onBudgetChange($event)"
+
+                                    [disabled]="locked">
+
+                                </app-textbox>
+
+
+                                <app-dropdown
+
+                                    label="Payment Mode"
+
+                                    [items]="paymentModeItems"
+
+                                    [value]="entity.PaymentMode"
+
+                                    (valueChange)="onPaymentModeChange($event)"
+
+                                    [disabled]="locked"
+
+                                    [required]="true">
+
+                                </app-dropdown>
+
+
+                                <app-datepicker
+
+                                    label="Expected Purchase Date"
+
+                                    [value]="$any(expectedPurchaseDate)"
+
+                                    [minDate]="enquiryDate"
+
+                                    [disabled]="locked"
+
+                                    [required]="purchaseDateRequired"
+
+                                    (valueChange)="onExpectedDateChange($event)">
+
+                                </app-datepicker>
+
+
+                                @if (entity.PaymentMode === 'Exchange')
+                                {
+                                    <app-textbox
+
+                                        class="ws-span-2"
+
+                                        label="Exchange Bike"
+
+                                        placeholder="Model, year, condition"
+
+                                        textCase="title"
+
+                                        [maxLength]="200"
+
+                                        [value]="entity.ExchangeBike"
+
+                                        (valueChange)="onTextChange('ExchangeBike', $event)"
+
+                                        [disabled]="locked"
+
+                                        [required]="true">
+
+                                    </app-textbox>
+                                }
+
+                            </div>
+
+                        </section>
+
+
+                        <!-- Enquiry Information (filled by itself) -->
+
+                        <section class="ws-card">
+
+                            <header class="ws-card-head">
+
+                                <i class="fas fa-clipboard-list"></i>
+
+                                <span>Enquiry Information</span>
+
+                                <small>{{ entity.BranchName }}</small>
+
+                            </header>
+
+                            <div class="ws-grid se-cols-5">
+
+                                <app-textbox
+
+                                    label="Enquiry No"
+
+                                    placeholder="Auto generated"
+
+                                    [value]="entity.EnquiryNo"
+
+                                    [readonly]="true">
+
+                                </app-textbox>
+
+
+                                <app-datepicker
+
+                                    label="Enquiry Date"
+
+                                    [required]="true"
+
+                                    [value]="enquiryDate"
+
+                                    [maxDate]="today"
+
+                                    [disabled]="locked"
+
+                                    (valueChange)="onEnquiryDateChange($event)">
+
+                                </app-datepicker>
+
+
+                                <app-search-dropdown
+
+                                    label="Source of Enquiry"
+
+                                    placeholder="Select source"
+
+                                    [items]="sourceItems"
+
+                                    [value]="entity.SourceId || null"
+
+                                    (valueChange)="onSourceChange($event)"
+
+                                    [disabled]="locked"
+
+                                    [required]="true">
+
+                                </app-search-dropdown>
+
+
+                                <app-search-dropdown
+
+                                    label="Executive"
+
+                                    placeholder="Select executive"
+
+                                    [items]="executiveItems"
+
+                                    [value]="entity.ExecutiveUserId || null"
+
+                                    (valueChange)="onExecutiveChange($event)"
+
+                                    [disabled]="locked"
+
+                                    [required]="true">
+
+                                </app-search-dropdown>
+
+
+                                <app-search-dropdown
+
+                                    label="Enquiry Status"
+
+                                    placeholder="Select status"
+
+                                    [items]="statusItems"
+
+                                    [value]="entity.StatusId || null"
+
+                                    (valueChange)="onStatusChange($event)"
+
+                                    [disabled]="locked"
+
+                                    [required]="true">
+
+                                </app-search-dropdown>
+
+                            </div>
+
+                        </section>
+
+                    </div>
+
+
+                    <!-- ========== STEP 2 : Follow-up ========== -->
+
+                    <div
+
+                        class="ws-step"
+
+                        [class.ws-step-off]="currentStep !== 'p2'">
+
+
+                        <!-- left : Next Follow-up over Remarks ; right : the
+                             follow-ups, full height (owner 2026-12-03) -->
+
+                        <div class="se-follow">
+
+                        <div class="ws-column">
+
+                        <section class="ws-card">
+
+                            <header class="ws-card-head">
+
+                                <i class="fas fa-phone-volume"></i>
+
+                                <span>Next Follow-up</span>
+
+                            </header>
+
+                            <div class="ws-grid ws-cols-2">
+
+                                @if (isLost)
+                                {
+                                    <app-search-dropdown
+
+                                        label="Suspend Reason"
+
+                                        placeholder="Select reason"
+
+                                        [items]="lostReasonItems"
+
+                                        [value]="$any(entity.LostReasonId)"
+
+                                        (valueChange)="onLostReasonChange($event)"
+
+                                        [disabled]="locked"
+
+                                        [required]="true">
+
+                                    </app-search-dropdown>
+                                }
+                                @else
+                                {
+                                    <app-datepicker
+
+                                        label="Next Follow-up Date"
+
+                                        [value]="$any(nextFollowUpDate)"
+
+                                        [minDate]="enquiryDate"
+
+                                        [disabled]="followUpLocked"
+
+                                        (valueChange)="onNextFollowUpChange($event)">
+
+                                    </app-datepicker>
+                                }
+
+
+                                <app-search-dropdown
+
+                                    label="Follow-up Method"
+
+                                    placeholder="Select method"
+
+                                    [items]="methodItems"
+
+                                    [value]="$any(entity.FollowUpMethodId)"
+
+                                    (valueChange)="onMethodChange($event)"
+
+                                    [disabled]="followUpLocked">
+
+                                </app-search-dropdown>
+
+                            </div>
+
+                        </section>
+
+
+                        <!-- Follow-ups : every call logged; Add follow-up opens
+                             the call pop-up (saved enquiries only) -->
+
+                        <!-- Remarks : the same note pad as Customer Profiles -->
+
+                        <section class="ws-card ws-notes">
+
+                            <header class="ws-card-head">
+
+                                <i class="fas fa-note-sticky"></i>
+
+                                <span>Remarks</span>
+
+                            </header>
+
+                            <app-note-pad
+
+                                placeholder="Anything the team should know"
+
+                                note="Only for your team, never printed"
+
+                                [maxLength]="500"
+
+                                [value]="entity.Remarks"
+
+                                (valueChange)="onRemarksChange($event)"
+
+                                [disabled]="locked">
+
+                            </app-note-pad>
+
+                        </section>
+
+                        </div>
+
+                        <section class="ws-card se-history">
+
+                            <header class="ws-card-head se-history-head">
+
+                                <span>
+
+                                    <i class="fas fa-clock-rotate-left"></i>
+
+                                    Follow-ups
+
+                                    <b class="fu-count">{{ calls.length }}</b>
+
+                                </span>
+
+                                @if (canLogCall)
+                                {
+                                    <button type="button" class="fu-add" [disabled]="progress.busy" (click)="openCall()">
+
+                                        <i class="fas fa-phone"></i>
+
+                                        Add follow-up
+
+                                    </button>
+                                }
+
+                            </header>
+
+                            @if (mode === 'add')
+                            {
+                                <span class="fu-empty">Save the enquiry first; then log every call here.</span>
+                            }
+                            @else if (callsLoading)
+                            {
+                                <span class="fu-empty">Loading…</span>
+                            }
+                            @else
+                            {
+                                <div class="fu-list appcore-scrollbar">
+
+                                    @for (c of calls; track c.SalesFollowUpId)
+                                    {
+                                        <div class="fu-call">
+
+                                            <span class="fu-dot" [style.background]="outcomeColor(c.Outcome)"></span>
+
+                                            <div class="fu-main">
+
+                                                <div class="fu-top">
+
+                                                    <b>{{ c.Outcome }}</b>
+
+                                                    <small>{{ formatDate(c.FollowUpDate) }} {{ callTime(c.FollowUpAt) }}</small>
+
+                                                </div>
+
+                                                @if (c.Note)
+                                                {
+                                                    <p>{{ c.Note }}</p>
+                                                }
+
+                                                <small class="fu-meta">
+
+                                                    {{ c.ExecutiveName }}{{ c.MethodName ? ' · ' + c.MethodName : '' }}
+
+                                                    @if (c.StatusFromName !== c.StatusToName)
+                                                    {
+                                                        · {{ c.StatusToName }}
+                                                    }
+
+                                                    @if (c.NextFollowUpDate)
+                                                    {
+                                                        · next {{ formatDate(c.NextFollowUpDate) }}
+                                                    }
+
+                                                </small>
+
+                                            </div>
+
+                                        </div>
+                                    }
+                                    @empty
+                                    {
+                                        <span class="fu-empty">No calls logged yet.</span>
+                                    }
+
+                                </div>
+                            }
+
+                        </section>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+
+                <!-- ================= RIGHT : the workspace ================= -->
+
+                <aside class="ws-panel">
+
+                    <div class="ws-hero">
+
+                        <app-workspace-art theme="bike"></app-workspace-art>
+
+                        <div class="ws-identity">
+
+                            <b [class.ws-new]="!entity.EnquirerName">{{ entity.EnquirerName || 'New enquiry' }}</b>
+
+                            <div class="ws-chips">
+
+                                @if (entity.EnquiryNo)
+                                {
+                                    <span
+
+                                        class="ws-chip"
+
+                                        data-tone="info">{{ entity.EnquiryNo }}</span>
+                                }
+
+                                @if (entity.EnquirerMobile)
+                                {
+                                    <span class="ws-chip">{{ entity.EnquirerMobile }}</span>
+                                }
+
+                                @if (entity.IsMatured)
+                                {
+                                    <span
+
+                                        class="ws-chip"
+
+                                        data-tone="ok">Matured</span>
+                                }
+                                @else if (statusText)
+                                {
+                                    <span class="ws-chip">{{ statusText }}</span>
+                                }
+
+                                @if (interestText)
+                                {
+                                    <span class="ws-chip">{{ interestText }}</span>
+                                }
+
+                            </div>
+
+                        </div>
+
+
+                        <!-- Maturity (written by the sale) -->
+
+                    @if (entity.IsMatured)
                     {
-                        <span class="se-warning">
+                        <div class="se-maturity">
 
-                            <i class="fas fa-triangle-exclamation"></i>
+                            <div><i class="fas fa-file-invoice"></i> Sale {{ entity.SaleNo }} · {{ formatDate(entity.MaturedDate) }}</div>
 
-                            {{ mobileWarning }}
+                            <div><i class="fas fa-user-check"></i> Customer {{ entity.CustomerName || '—' }}</div>
 
-                        </span>
+                            <div><i class="fas fa-hourglass-end"></i> Matured in {{ entity.MaturityDays ?? 0 }} day{{ entity.MaturityDays === 1 ? '' : 's' }}</div>
+
+                        </div>
                     }
 
 
-                    <app-textbox
-
-                        label="Enquirer Name"
-
-                        placeholder="Enter name"
-
-                        textCase="title"
-
-                        [maxLength]="150"
-
-                        [value]="entity.EnquirerName"
-
-                        (valueChange)="onTextChange('EnquirerName', $event)"
-
-                        [disabled]="locked"
-
-                        [required]="true">
-
-                    </app-textbox>
-
-
-                    <!-- Self = the enquirer may buy; Referrer = on behalf of someone -->
-
-                    <app-dropdown
-
-                        label="Enquiry For"
-
-                        [items]="enquiryForItems"
-
-                        [value]="entity.EnquiryFor"
-
-                        (valueChange)="onEnquiryForChange($event)"
-
-                        [disabled]="locked"
-
-                        [required]="true">
-
-                    </app-dropdown>
-
-
-                    <app-textbox
-
-                        label="Alternate Phone"
-
-                        placeholder="01XXXXXXXXX"
-
-                        inputMode="tel"
-
-                        [maxLength]="11"
-
-                        [value]="entity.AltPhone"
-
-                        (valueChange)="onAltPhoneChange($event)"
-
-                        [disabled]="locked">
-
-                    </app-textbox>
-
-                    @if (altPhoneWarning)
-                    {
-                        <span class="se-warning">
-
-                            <i class="fas fa-triangle-exclamation"></i>
-
-                            {{ altPhoneWarning }}
-
-                        </span>
-                    }
-
-
-                    <app-search-dropdown
-
-                        label="Location"
-
-                        placeholder="Select area"
-
-                        [items]="locationItems"
-
-                        [value]="$any(entity.LocationId)"
-
-                        (valueChange)="onLocationChange($event)"
-
-                        [disabled]="locked">
-
-                    </app-search-dropdown>
-
-
-                    <app-textbox
-
-                        label="Address"
-
-                        placeholder="Enter address"
-
-                        [maxLength]="300"
-
-                        [value]="entity.Address"
-
-                        (valueChange)="onTextChange('Address', $event)"
-
-                        [disabled]="locked">
-
-                    </app-textbox>
-
-
-                    <!-- What the mobile tells us -->
+                        <!-- This person : what the mobile tells us -->
 
                     @if (lookupBusy)
                     {
@@ -422,17 +958,41 @@
 
                                     <i class="fas fa-clock-rotate-left"></i>
 
-                                    Earlier enquiries ({{ lookup.Enquiries.length }})
+                                    Enquiries of this person : {{ lookup.TotalEnquiries }}
+
+                                    <span class="se-lookup-count se-count-sold">Sold {{ lookup.SoldEnquiries }}</span>
+
+                                    <span class="se-lookup-count">Open {{ lookup.OpenEnquiries }}</span>
 
                                 </div>
+
+                                <div class="se-lookup-list">
 
                                 @for (item of earlierEnquiries; track item.EnquiryNo)
                                 {
                                     <div class="se-lookup-item">
 
-                                        <span class="se-lookup-no">{{ item.EnquiryNo }}</span>
+                                        <a
 
-                                        <span class="se-lookup-subject">{{ formatDate(item.EnquiryDate) }} · {{ item.Subject }}</span>
+                                            class="se-lookup-no se-lookup-link"
+
+                                            title="Open in a new tab"
+
+                                            (click)="openEarlier(item)">
+
+                                            {{ item.EnquiryNo }}
+
+                                        </a>
+
+                                        <span
+
+                                            class="se-lookup-subject"
+
+                                            [title]="historyLine(item)">
+
+                                            {{ historyLine(item) }}
+
+                                        </span>
 
                                         <span
 
@@ -448,6 +1008,8 @@
 
                                     </div>
                                 }
+
+                                </div>
                             }
                             @else if (!lookup.CustomerId)
                             {
@@ -463,410 +1025,170 @@
                         </div>
                     }
 
-                </app-form-section>
+                        <ul class="ws-uses">
 
+                            <li><i class="fas fa-motorcycle"></i><span>One enquiry is one bike : a sale makes it Matured</span></li>
 
+                            <li><i class="fas fa-user-plus"></i><span>The same person can bring more bikes : Same Person opens a new enquiry</span></li>
 
-                <!-- =============================================
-                     SECTION 03
-                     INTEREST (model without colour)
-                ============================================== -->
+                            <li><i class="fas fa-phone"></i><span>Every call is logged in step 2, Follow-up</span></li>
 
-                <app-form-section
+                        </ul>
 
-                    title="Interest"
 
-                    icon="fas fa-motorcycle">
+                        <!-- The working branch cannot add a sales enquiry :
+                             said here, the form is locked -->
 
-
-                    <!-- Interest Level first : set by the days left to the
-                         Expected Purchase Date (before Payment Mode) -->
-
-                    <app-search-dropdown
-
-                        [label]="interestLabel"
-
-                        placeholder="Select interest level"
-
-                        [items]="interestItems"
-
-                        [value]="$any(entity.InterestLevelId)"
-
-                        (valueChange)="onInterestChange($event)"
-
-                        [disabled]="locked || !!autoInterest"
-
-                        [required]="true">
-
-                    </app-search-dropdown>
-
-
-                    <app-search-dropdown
-
-                        label="Model"
-
-                        placeholder="Select model"
-
-                        [items]="modelItems"
-
-                        [value]="entity.ModelId || null"
-
-                        (valueChange)="onModelChange($event)"
-
-                        [disabled]="locked"
-
-                        [required]="true">
-
-                    </app-search-dropdown>
-
-
-                    <app-search-dropdown
-
-                        label="Second Model"
-
-                        placeholder="Optional second choice"
-
-                        [items]="secondModelItems"
-
-                        [value]="$any(entity.SecondModelId)"
-
-                        (valueChange)="onSecondModelChange($event)"
-
-                        [disabled]="locked || !entity.ModelId">
-
-                    </app-search-dropdown>
-
-
-                    <app-textbox
-
-                        label="Preferred Colour"
-
-                        placeholder="Optional, e.g. Racing Red"
-
-                        textCase="none"
-
-                        [maxLength]="50"
-
-                        [value]="entity.PreferredColor"
-
-                        (valueChange)="onTextChange('PreferredColor', $event)"
-
-                        [disabled]="locked">
-
-                    </app-textbox>
-
-
-                    <div class="se-pair">
-
-                        <app-textbox
-
-                            label="Quantity"
-
-                            placeholder="1"
-
-                            inputMode="numeric"
-
-                            [value]="quantityText"
-
-                            (valueChange)="onQuantityChange($event)"
-
-                            [disabled]="locked"
-
-                            [required]="true">
-
-                        </app-textbox>
-
-
-                        <app-textbox
-
-                            label="Budget"
-
-                            placeholder="0"
-
-                            inputMode="decimal"
-
-                            [value]="budgetText"
-
-                            [taka]="true"
-
-                            (valueChange)="onBudgetChange($event)"
-
-                            [disabled]="locked">
-
-                        </app-textbox>
-
-                    </div>
-
-
-                    <app-datepicker
-
-                        label="Expected Purchase Date"
-
-                        [value]="$any(expectedPurchaseDate)"
-
-                        [minDate]="enquiryDate"
-
-                        [disabled]="locked"
-
-                        [required]="purchaseDateRequired"
-
-                        (valueChange)="onExpectedDateChange($event)">
-
-                    </app-datepicker>
-
-
-                    <app-dropdown
-
-                        label="Payment Mode"
-
-                        [items]="paymentModeItems"
-
-                        [value]="entity.PaymentMode"
-
-                        (valueChange)="onPaymentModeChange($event)"
-
-                        [disabled]="locked"
-
-                        [required]="true">
-
-                    </app-dropdown>
-
-
-                    @if (entity.PaymentMode === 'Exchange')
-                    {
-                        <app-textbox
-
-                            label="Exchange Bike"
-
-                            placeholder="Model, year, condition"
-
-                            textCase="none"
-
-                            [maxLength]="200"
-
-                            [value]="entity.ExchangeBike"
-
-                            (valueChange)="onTextChange('ExchangeBike', $event)"
-
-                            [disabled]="locked"
-
-                            [required]="true">
-
-                        </app-textbox>
-                    }
-
-
-                </app-form-section>
-
-
-
-                <!-- =============================================
-                     SECTION 04
-                     FOLLOW-UP & NOTES
-                ============================================== -->
-
-                <app-form-section
-
-                    title="Follow-up & Notes"
-
-                    icon="fas fa-phone-volume">
-
-
-                    @if (isLost)
-                    {
-                        <app-search-dropdown
-
-                            label="Suspend Reason"
-
-                            placeholder="Select reason"
-
-                            [items]="lostReasonItems"
-
-                            [value]="$any(entity.LostReasonId)"
-
-                            (valueChange)="onLostReasonChange($event)"
-
-                            [disabled]="locked"
-
-                            [required]="true">
-
-                        </app-search-dropdown>
-                    }
-                    @else
-                    {
-                        <app-datepicker
-
-                            label="Next Follow-up Date"
-
-                            [value]="$any(nextFollowUpDate)"
-
-                            [minDate]="enquiryDate"
-
-                            [disabled]="followUpLocked"
-
-                            (valueChange)="onNextFollowUpChange($event)">
-
-                        </app-datepicker>
-                    }
-
-
-                    <app-search-dropdown
-
-                        label="Follow-up Method"
-
-                        placeholder="Select method"
-
-                        [items]="methodItems"
-
-                        [value]="$any(entity.FollowUpMethodId)"
-
-                        (valueChange)="onMethodChange($event)"
-
-                        [disabled]="followUpLocked">
-
-                    </app-search-dropdown>
-
-
-                    <app-textarea
-
-                        label="Remarks"
-
-                        placeholder="Enter remarks"
-
-                        [rows]="3"
-
-                        [value]="entity.Remarks"
-
-                        (valueChange)="onRemarksChange($event)"
-
-                        [disabled]="locked">
-
-                    </app-textarea>
-
-
-                    <!-- Follow-ups : every call logged; Add follow-up opens
-                         the call pop-up (saved enquiries only) -->
-
-                    <div class="fu-block">
-
-                        <div class="fu-head">
-
-                            <span>
-
-                                <i class="fas fa-clock-rotate-left"></i>
-
-                                Follow-ups
-
-                                <b class="fu-count">{{ calls.length }}</b>
-
-                            </span>
-
-                            @if (canLogCall)
-                            {
-                                <button type="button" class="fu-add" [disabled]="progress.busy" (click)="openCall()">
-
-                                    <i class="fas fa-phone"></i>
-
-                                    Add follow-up
-
-                                </button>
-                            }
-
-                        </div>
-
-                        @if (mode === 'add')
+                        @if (branchBlocked)
                         {
-                            <span class="fu-empty">Save the enquiry first; then log every call here.</span>
-                        }
-                        @else if (callsLoading)
-                        {
-                            <span class="fu-empty">Loading…</span>
-                        }
-                        @else
-                        {
-                            <div class="fu-list">
+                            <div class="se-branch-issue">
 
-                                @for (c of calls; track c.SalesFollowUpId)
-                                {
-                                    <div class="fu-call">
+                                <i class="fas fa-store-slash"></i>
 
-                                        <span class="fu-dot" [style.background]="outcomeColor(c.Outcome)"></span>
-
-                                        <div class="fu-main">
-
-                                            <div class="fu-top">
-
-                                                <b>{{ c.Outcome }}</b>
-
-                                                <small>{{ formatDate(c.FollowUpDate) }} {{ callTime(c.FollowUpAt) }}</small>
-
-                                            </div>
-
-                                            @if (c.Note)
-                                            {
-                                                <p>{{ c.Note }}</p>
-                                            }
-
-                                            <small class="fu-meta">
-
-                                                {{ c.ExecutiveName }}{{ c.MethodName ? ' · ' + c.MethodName : '' }}
-
-                                                @if (c.StatusFromName !== c.StatusToName)
-                                                {
-                                                    · {{ c.StatusToName }}
-                                                }
-
-                                                @if (c.NextFollowUpDate)
-                                                {
-                                                    · next {{ formatDate(c.NextFollowUpDate) }}
-                                                }
-
-                                            </small>
-
-                                        </div>
-
-                                    </div>
-                                }
-                                @empty
-                                {
-                                    <span class="fu-empty">No calls logged yet.</span>
-                                }
+                                <span>{{ branchIssue }}</span>
 
                             </div>
                         }
 
                     </div>
 
+                </aside>
+            }
 
-                    <!-- Maturity (written by the sale) -->
+        </div>
 
-                    @if (entity.IsMatured)
-                    {
-                        <div class="se-maturity">
-
-                            <div><i class="fas fa-file-invoice"></i> Sale {{ entity.SaleNo }} · {{ formatDate(entity.MaturedDate) }}</div>
-
-                            <div><i class="fas fa-user-check"></i> Customer {{ entity.CustomerName || '—' }}</div>
-
-                            <div><i class="fas fa-hourglass-end"></i> Matured in {{ entity.MaturityDays ?? 0 }} day{{ entity.MaturityDays === 1 ? '' : 's' }}</div>
-
-                        </div>
-                    }
-
-                </app-form-section>
-
-            </app-form-grid>
-        }
-
-    </div>
+    </app-page-canvas>
 
 </div>
+
+
 
 
 
 <!-- =====================================================
      SECTION 04 : UTILITIES
 ====================================================== -->
+
+<!-- New Location (the area is not in the list) -->
+
+@if (locOpen)
+{
+    <app-form-modal
+
+        [opened]="true"
+
+        title="New Location"
+
+        subtitle="Added to Settings > General Settings > Locations and picked here"
+
+        icon="fas fa-location-dot"
+
+        width="560px"
+
+        saveText="Save"
+
+        saveIcon="fas fa-floppy-disk"
+
+        [busy]="locBusy"
+
+        [closeOnBackdrop]="false"
+
+        (save)="saveNewLocation()"
+
+        (closed)="closeNewLocation()">
+
+        <div class="se-loc-body">
+
+            <app-textbox
+
+                class="se-loc-full"
+
+                label="Location Name"
+
+                placeholder="Area, e.g. Uttara Sector 7"
+
+                textCase="title"
+
+                [maxLength]="100"
+
+                [value]="locName"
+
+                (valueChange)="onLocName($event)"
+
+                [disabled]="locBusy"
+
+                [required]="true">
+
+            </app-textbox>
+
+            <app-search-dropdown
+
+                label="District"
+
+                placeholder="Select district"
+
+                [items]="locDistrictItems"
+
+                [value]="locDistrict || null"
+
+                (valueChange)="onLocDistrict($event)"
+
+                [disabled]="locBusy"
+
+                [required]="true">
+
+            </app-search-dropdown>
+
+            <app-search-dropdown
+
+                label="Division"
+
+                placeholder="Follows the district"
+
+                [items]="locDivisionItems"
+
+                [value]="locDivision || null"
+
+                [disabled]="true"
+
+                [required]="true">
+
+            </app-search-dropdown>
+
+            <app-textbox
+
+                label="Postal Code"
+
+                placeholder="Optional"
+
+                textCase="none"
+
+                [maxLength]="10"
+
+                [value]="locPostal"
+
+                (valueChange)="onLocPostal($event)"
+
+                [disabled]="locBusy">
+
+            </app-textbox>
+
+            @if (locError)
+            {
+                <div class="se-loc-error">
+
+                    <i class="fas fa-circle-exclamation"></i>
+
+                    {{ locError }}
+
+                </div>
+            }
+
+        </div>
+
+    </app-form-modal>
+}
+
 
 <!-- Log a call (Sales Follow-up) -->
 

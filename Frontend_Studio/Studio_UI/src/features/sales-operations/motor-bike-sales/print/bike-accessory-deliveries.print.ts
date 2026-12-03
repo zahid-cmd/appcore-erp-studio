@@ -29,6 +29,8 @@ import
 }
 from '../../../../shared/print/print.models';
 
+import { plainCustomerName, plainBikeName } from '../../../../shared/print/customer-name';
+
 import
 {
     BikeAccessoryDelivery,
@@ -88,10 +90,10 @@ export function accessoriesChallanHtml(data: BikeAccessoryDeliveryPrintData, kit
                 { label:'Delivery Date', value:kit.date(d.DeliveryDate) },
                 { label:'Invoice No', value:d.Bike.SalesInvoiceNo },
                 { label:'Sale Date', value:kit.date(d.Bike.InvoiceDate) },
-                { label:'Model', value:[d.Bike.ModelName || d.Bike.ProductName, d.Bike.ColorName].filter(x => !!x).join(' · ') }
+                { label:'Model', value:[plainBikeName(d.Bike.ModelName || d.Bike.ProductName), d.Bike.ColorName].filter(x => !!x).join(' · ') }
             ],
             status:'',
-            qr:[kit.company?.CompanyName || 'AppCore ERP', title, d.DeliveryNo, d.Bike.ChassisNo, d.Bike.CustomerName].filter(x => !!x).join(' | ')
+            qr:[kit.company?.CompanyName || 'AppCore ERP', title, d.DeliveryNo, d.Bike.ChassisNo, plainCustomerName(d.Bike.CustomerName, d.Bike.CustomerPhone)].filter(x => !!x).join(' | ')
         });
 
     const cols =
@@ -113,12 +115,12 @@ export function accessoriesChallanHtml(data: BikeAccessoryDeliveryPrintData, kit
 </div>
 <div class="pv-body">
 <div class="bdp-info bdp-info-3">
-  <div><span>Customer</span><b>${e(d.Bike.CustomerName)}</b><i>${e(d.Bike.CustomerCode)} · ${e(d.Bike.CustomerPhone)}</i></div>
+  <div><span>Customer</span><b>${e(plainCustomerName(d.Bike.CustomerName, d.Bike.CustomerPhone))}</b><i>${e(d.Bike.CustomerCode)} · ${e(d.Bike.CustomerPhone)}</i></div>
   <div><span>Address</span><b>${e(d.Bike.CustomerAddress || '-')}</b></div>
   <div><span>Received by</span><b>${e(d.ReceiverName)}</b><i>${e(d.ReceivedBy)}${d.ReceiverPhone ? ' · ' + e(d.ReceiverPhone) : ''}</i></div>
 </div>
 <div class="bdp-info bdp-info-3">
-  <div><span>Motor Bike</span><b>${e(d.Bike.ModelName || d.Bike.ProductName)}</b><i>${e(d.Bike.BrandName)}${d.Bike.ColorName ? ' · ' + e(d.Bike.ColorName) : ''}</i></div>
+  <div><span>Motor Bike</span><b>${e(plainBikeName(d.Bike.ModelName || d.Bike.ProductName))}</b><i>${e(d.Bike.BrandName)}${d.Bike.ColorName ? ' · ' + e(d.Bike.ColorName) : ''}</i></div>
   <div><span>Chassis No / ${e(bikeNoWord(d.Bike.IsElectric))}</span><b class="bdp-no">${e(d.Bike.ChassisNo)}</b><i class="bdp-no">${e(d.Bike.EngineNo)}</i></div>
   <div><span>Bike Delivered</span><b>${e(d.BikeDeliveryNo)}</b><i>${e(kit.date(d.BikeDeliveryDate))}</i></div>
 </div>

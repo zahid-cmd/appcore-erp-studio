@@ -12,6 +12,10 @@ namespace AppCore.Application.EnquiryManagement.EnquiryProfiles;
 
 public class SalesEnquiriesDefaultsDto
 {
+    // "" = the working branch may add this enquiry; else why not
+    // (owner 2026-12-03 : Sales Center / Service Center only)
+    public string BranchIssue { get; set; } = string.Empty;
+
     // Preview only (the real number is taken on save)
     public string NextEnquiryNo { get; set; } = string.Empty;
 
@@ -121,6 +125,14 @@ public class EnquirerLookupDto
 
     public string CustomerName { get; set; } = string.Empty;
 
+    // Every enquiry of this mobile (a referrer brings several
+    // bikes, owner 2026-12-03) : how many, sold, still open
+    public int TotalEnquiries { get; set; }
+
+    public int SoldEnquiries { get; set; }
+
+    public int OpenEnquiries { get; set; }
+
     // Earlier enquiries of this mobile (newest first)
     public List<EnquirerHistoryDto> Enquiries { get; set; } = new();
 }
@@ -142,4 +154,11 @@ public class EnquirerHistoryDto
     public string StatusName { get; set; } = string.Empty;
 
     public string StatusStage { get; set; } = string.Empty;
+
+    public Guid PublicId { get; set; }
+
+    // Matured : the sale and who bought (may be another person)
+    public string SaleNo { get; set; } = string.Empty;
+
+    public string BuyerName { get; set; } = string.Empty;
 }

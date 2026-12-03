@@ -79,7 +79,9 @@ export function normalizeTermsSet
         IsActive:pick(x, 'IsActive') !== false,
         Lines:list(x, 'Lines').map(l => ({
             TextEn:text(l, 'TextEn'),
-            TextBn:text(l, 'TextBn')
+            TextBn:text(l, 'TextBn'),
+            IsDefault:pick(l, 'IsDefault') !== false,
+            SaleTypes:text(l, 'SaleTypes').split(',').map(x => x.trim()).filter(x => !!x)
         }))
     };
 }
@@ -145,7 +147,8 @@ export class TermsConditionsService
                         Group:text(o, 'Group'),
                         DefaultSetCode:text(o, 'DefaultSetCode'),
                         DefaultSetPublicId:text(o, 'DefaultSetPublicId'),
-                        NextTitle:text(o, 'NextTitle')
+                        NextTitle:text(o, 'NextTitle'),
+                        SaleTypes:list(o, 'SaleTypes').map(x => String(x ?? '')).filter(x => !!x)
                     }))
                 })));
     }
@@ -170,7 +173,7 @@ export class TermsConditionsService
             IsActive:t.IsActive,
             Lines:t.Lines
                 .filter(l => l.TextEn.trim() || l.TextBn.trim())
-                .map(l => ({ TextEn:l.TextEn, TextBn:l.TextBn }))
+                .map(l => ({ TextEn:l.TextEn, TextBn:l.TextBn, IsDefault:l.IsDefault !== false, SaleTypes:(l.SaleTypes ?? []).join(',') }))
         };
     }
 

@@ -75,15 +75,28 @@ from '../../../../../../shared/components/controls/control-tabs/control-tabs';
 
 import
 {
-    FormGridComponent
+    PageCanvasComponent,
+    PageCanvasConfig
 }
-from '../../../../../../shared/components/layout/form-grid/form-grid';
+from '../../../../../../shared/components/layout/page-canvas/page-canvas';
 
 import
 {
-    FormSectionComponent
+    WorkspaceArtComponent
 }
-from '../../../../../../shared/components/layout/form-section/form-section';
+from '../../../../../../shared/components/layout/workspace-art/workspace-art';
+
+import
+{
+    StepTabsComponent
+}
+from '../../../../../../shared/components/layout/step-tabs/step-tabs';
+
+import
+{
+    StepNavComponent
+}
+from '../../../../../../shared/components/layout/step-nav/step-nav';
 
 import
 {
@@ -108,6 +121,12 @@ import
     DropdownComponent
 }
 from '../../../../../../shared/components/controls/dropdown/dropdown';
+
+import
+{
+    NotePadComponent
+}
+from '../../../../../../shared/components/controls/note-pad/note-pad';
 
 import
 {
@@ -151,6 +170,12 @@ import
     ToastService
 }
 from '../../../../../../shared/components/utilities/toast/toast.service';
+
+import { FormModalComponent } from '../../../../../../shared/components/utilities/form-modal/form-modal';
+
+import { LocationsService } from '../../../../../settings/general-settings/services/locations.service';
+
+import { LocationDivisionOption } from '../../../../../settings/general-settings/models/locations.model';
 
 import
 {
@@ -231,18 +256,22 @@ interface Item
         PageToolbarComponent,
         CommandCenterComponent,
         ControlTabsComponent,
-        FormGridComponent,
-        FormSectionComponent,
+        PageCanvasComponent,
+        WorkspaceArtComponent,
+        StepTabsComponent,
+        StepNavComponent,
         TextboxComponent,
         TextareaComponent,
         SearchDropdownComponent,
         DropdownComponent,
         DatepickerComponent,
+        NotePadComponent,
         OrbitLoaderComponent,
         ToastComponent,
         ConfirmDialogComponent,
         ProgressDialogComponent,
-        SalesFollowUpDialog
+        SalesFollowUpDialog,
+        FormModalComponent
     ],
 
     templateUrl:'./sales-enquiries-form.html',
@@ -411,6 +440,9 @@ implements OnInit, AfterViewInit, OnDestroy
     private readonly toast =
         inject(ToastService);
 
+    private readonly locations =
+        inject(LocationsService);
+
     private readonly auth =
         inject(AuthenticationStorageService);
 
@@ -450,6 +482,73 @@ implements OnInit, AfterViewInit, OnDestroy
     selectedTab:
         string =
         'general';
+
+
+    //===========================================================
+    // Workspace layout (owner 2026-12-03 : the same as Customer
+    // Profiles) : two steps on the left, the panel on the right
+    //===========================================================
+
+    readonly formConfig:
+        PageCanvasConfig =
+    {
+        mode:'list',
+        showHeader:false,
+        showFooter:false,
+        reserveFooterSpace:false,
+        bodyScrollable:true,
+        fixedHeight:true
+    };
+
+    readonly formSteps =
+    [
+        { id:'p1', label:'Enquirer & Bike' },
+        { id:'p2', label:'Follow-up' }
+    ];
+
+    currentStep:
+        string =
+        'p1';
+
+    // Add : the working branch is not a Sales Center (owner
+    // 2026-12-03) : said on the form, Save is refused
+    branchIssue:
+        string =
+        '';
+
+    onStepChange
+    (
+        stepId:
+            string
+    ):
+        void
+    {
+        this.currentStep =
+            stepId === 'p2'
+                ? 'p2'
+                : 'p1';
+
+        this.cdr.detectChanges();
+    }
+
+
+    // The panel chips : the names of the status and the interest level
+    get statusText():
+        string
+    {
+        return this.statusItems.find(x => x.value === this.entity.StatusId)?.label
+            ?? this.entity.StatusName
+            ?? '';
+    }
+
+
+    get interestText():
+        string
+    {
+        return this.interestItems.find(x => x.value === this.entity.InterestLevelId)?.label
+            ?? this.entity.InterestLevelName
+            ?? '';
+    }
 
     get isView():
         boolean
@@ -641,7 +740,18 @@ implements OnInit, AfterViewInit, OnDestroy
             ||
             this.entity.IsMatured
             ||
+            this.branchBlocked
+            ||
             this.progress.busy;
+    }
+
+
+    // Add from a branch that is not a Sales Center : nothing can be
+    // typed, nothing saved (owner 2026-12-03)
+    get branchBlocked():
+        boolean
+    {
+        return this.mode === 'add' && !!this.branchIssue;
     }
 
 
@@ -763,7 +873,89 @@ implements OnInit, AfterViewInit, OnDestroy
     get earlierEnquiries():
         EnquirerHistory[]
     {
-        return (this.lookup?.Enquiries ?? []).slice(0, 4);
+        return this.lookup?.Enquiries ?? [];
+    }
+
+
+    // "12-Dec-2026 · Model · sold to Buyer (SIMB-...)"
+    historyLine
+    (
+        item:
+            EnquirerHistory
+    ):
+        string
+    {
+        const base =
+            `${this.formatDate(item.EnquiryDate)} · ${item.Subject}`;
+
+        if
+        (
+            !item.SaleNo
+        )
+        {
+            return base;
+        }
+
+        return item.BuyerName
+            ? `${base} · sold to ${item.BuyerName} (${item.SaleNo})`
+            : `${base} · sold (${item.SaleNo})`;
+    }
+
+
+    // An earlier enquiry opens in a new tab : what is typed here stays
+    openEarlier
+    (
+        item:
+            EnquirerHistory
+    ):
+        void
+    {
+        if
+        (
+            !item.PublicId
+        )
+        {
+            return;
+        }
+
+        const url =
+            this.router.serializeUrl(
+                this.router.createUrlTree(
+                    ['view', item.PublicId],
+                    {
+                        relativeTo:this.route.parent
+                    }
+                )
+            );
+
+        window.open(url, '_blank');
+    }
+
+
+    // A referrer brings one more bike (owner 2026-12-03) : a new
+    // enquiry with the same mobile, the details fill themselves
+    get canSamePerson():
+        boolean
+    {
+        return this.mode !== 'add'
+            && this.entity.SalesEnquiryId > 0
+            && this.entity.EnquirerMobile.length === 11;
+    }
+
+
+    onSamePerson():
+        void
+    {
+        void this.router.navigate(
+            ['add'],
+            {
+                relativeTo:this.route.parent,
+                queryParams:
+                {
+                    mobile:this.entity.EnquirerMobile
+                }
+            }
+        );
     }
 
     get isLost():
@@ -1079,6 +1271,8 @@ implements OnInit, AfterViewInit, OnDestroy
 
                 this.entity.EnquiryNo = d.NextEnquiryNo;
 
+                this.branchIssue = d.BranchIssue;
+
                 this.entity.SourceId = pick(d.Sources);
 
                 this.entity.StatusId =
@@ -1112,6 +1306,56 @@ implements OnInit, AfterViewInit, OnDestroy
                 this.budgetText = '';
 
                 this.loading = false;
+
+                // Opened from a Sales Invoice (owner 2026-12-03) : the
+                // buyer is at the counter, so the purchase is today and
+                // the interest is the nearest level (Super Hot), found
+                // by its days setting, not by its name
+                if
+                (
+                    String(this.route.snapshot.queryParamMap.get('returnUrl') ?? '').includes('/sales-invoices')
+                )
+                {
+                    this.expectedPurchaseDate = new Date(this.enquiryDate);
+
+                    const nearest =
+                        d.InterestLevels
+                            .filter(x => x.DaysFrom !== null && x.DaysFrom !== undefined)
+                            .sort((a, b) => Number(a.DaysFrom) - Number(b.DaysFrom))[0];
+
+                    if
+                    (
+                        nearest
+                    )
+                    {
+                        this.entity.InterestLevelId = nearest.Id;
+                    }
+
+                    this.applyAutoInterest();
+                }
+
+                // ?name= : typed on the Sales Invoice search (the lookup of
+                // the mobile below wins when the person is known)
+                const askedName =
+                    String(this.route.snapshot.queryParamMap.get('name') ?? '').trim();
+
+                if (askedName)
+                {
+                    this.entity.EnquirerName =
+                        askedName.substring(0, 150).toUpperCase();
+                }
+
+                // ?mobile=01... : a new enquiry for a known person
+                const mobile =
+                    this.digits(this.route.snapshot.queryParamMap.get('mobile') ?? '');
+
+                if
+                (
+                    mobile.length > 0 && mobile.length <= 11
+                )
+                {
+                    this.onMobileChange(mobile);
+                }
 
                 this.cdr.detectChanges();
 
@@ -1222,7 +1466,10 @@ implements OnInit, AfterViewInit, OnDestroy
         void
     {
         this.service
-            .getDefaults(this.toIso(this.enquiryDate) ?? '')
+            .getDefaults(
+                this.toIso(this.enquiryDate) ?? '',
+                this.mode === 'add' ? this.entity.BranchId : 0
+            )
             .subscribe
             ({
                 next:
@@ -1463,7 +1710,295 @@ implements OnInit, AfterViewInit, OnDestroy
 
     onLostReasonChange(value: any): void { this.entity.LostReasonId = this.toId(value); }
 
-    onLocationChange(value: any): void { this.entity.LocationId = this.toId(value); }
+    //===========================================================
+    // New Location (owner 2026-12-03) : the area is not in the
+    // list, it is added here in a small pop-up (Settings >
+    // General Settings > Locations) and picked at once
+    //===========================================================
+    locOpen = false;
+
+    locBusy = false;
+
+    locError = '';
+
+    locName = '';
+
+    locDivision = '';
+
+    locDistrict = '';
+
+    locPostal = '';
+
+    private locDivisions:
+        LocationDivisionOption[] = [];
+
+    locDivisionItems:
+        Item[] = [];
+
+    locDistrictItems:
+        Item[] = [];
+
+
+    // the last text typed in the Location search
+    private locTyped = '';
+
+    onLocationSearch(value: string): void
+    {
+        if
+        (
+            String(value ?? '').trim()
+        )
+        {
+            this.locTyped = String(value);
+        }
+    }
+
+
+    openNewLocation
+    (
+        asked?:
+            string
+    ):
+        void
+    {
+        // from the New Location row in the list : what was typed
+        const fromList =
+            typeof asked === 'string' && !!asked.trim();
+
+        if
+        (
+            fromList
+        )
+        {
+            this.locTyped = String(asked);
+        }
+
+        if
+        (
+            this.locked
+        )
+        {
+            return;
+        }
+
+        this.locOpen = true;
+
+        this.locBusy = false;
+
+        this.locError = '';
+
+        // what was typed in the Location search and matched no
+        // area : carried here, every word with a capital
+        const typed =
+            this.locTyped.trim().replace(/\s+/g, ' ');
+
+        this.locName =
+            typed && (fromList || !this.locationItems.some(x => String(x.label).toLowerCase().includes(typed.toLowerCase())))
+                ? typed.replace(/(^|\s)(\S)/g, (_m, space, letter) => space + letter.toUpperCase()).substring(0, 100)
+                : '';
+
+        this.locPostal = '';
+
+        if
+        (
+            this.locDivisions.length === 0
+        )
+        {
+            this.locations
+                .getDefaults()
+                .subscribe
+                ({
+                    next:
+                        d =>
+                        {
+                            this.locDivisions = d.Divisions ?? [];
+
+                            this.locDivisionItems =
+                                this.locDivisions.map(x => ({ label:x.Division, value:x.Division }));
+
+                            this.fillLocDistricts();
+
+                            this.cdr.detectChanges();
+                        },
+
+                    error:
+                        error =>
+                        {
+                            this.locError =
+                                this.errorText(error, 'The divisions could not be loaded.');
+
+                            this.cdr.detectChanges();
+                        }
+                });
+        }
+
+        this.cdr.detectChanges();
+    }
+
+
+    closeNewLocation():
+        void
+    {
+        if
+        (
+            this.locBusy
+        )
+        {
+            return;
+        }
+
+        this.locOpen = false;
+
+        this.cdr.detectChanges();
+    }
+
+
+    // Every district (owner 2026-12-03 : District first, the
+    // Division follows it)
+    private fillLocDistricts():
+        void
+    {
+        const districts =
+            this.locDivisions
+                .flatMap(x => x.Districts ?? [])
+                .filter((x, i, all) => all.indexOf(x) === i)
+                .sort((a, b) => a.localeCompare(b));
+
+        this.locDistrictItems =
+            districts.map(x => ({ label:x, value:x }));
+
+        if
+        (
+            !districts.includes(this.locDistrict)
+        )
+        {
+            this.locDistrict = '';
+
+            this.locDivision = '';
+        }
+    }
+
+
+    onLocName(value: string | number): void { this.locName = String(value ?? ''); }
+
+    onLocPostal(value: string | number): void { this.locPostal = String(value ?? '').replace(/\D/g, ''); }
+
+    onLocDistrict(value: any): void
+    {
+        this.locDistrict = String(value ?? '');
+
+        this.locDivision =
+            this.locDivisions.find(x => (x.Districts ?? []).includes(this.locDistrict))?.Division ?? '';
+
+        this.cdr.detectChanges();
+    }
+
+
+    saveNewLocation():
+        void
+    {
+        if
+        (
+            this.locBusy
+        )
+        {
+            return;
+        }
+
+        const name =
+            this.locName.trim();
+
+        this.locError =
+            !name
+                ? 'Location Name is required.'
+                : !this.locDistrict
+                    ? 'Choose the District.'
+                    : !this.locDivision
+                        ? 'No Division is set for this District.'
+                        : '';
+
+        if
+        (
+            this.locError
+        )
+        {
+            this.cdr.detectChanges();
+
+            return;
+        }
+
+        this.locBusy = true;
+
+        this.cdr.detectChanges();
+
+        const failed =
+            (error: unknown): void =>
+            {
+                this.locBusy = false;
+
+                this.locError =
+                    this.errorText(error, 'The location could not be saved.');
+
+                this.cdr.detectChanges();
+            };
+
+        this.locations
+            .create(
+            {
+                LocationCode:'',
+                LocationName:name,
+                DisplayName:'',
+                Division:this.locDivision,
+                District:this.locDistrict,
+                PostalCode:this.locPostal.trim(),
+                Remarks:'',
+                IsActive:true
+            })
+            .subscribe
+            ({
+                next:
+                    publicId =>
+                    {
+                        // its id, then it is picked
+                        this.locations
+                            .getById(String(publicId))
+                            .subscribe
+                            ({
+                                next:
+                                    saved =>
+                                    {
+                                        this.locBusy = false;
+
+                                        this.locOpen = false;
+
+                                        this.locationItems =
+                                        [
+                                            ...this.locationItems.filter(x => x.value !== saved.LocationId),
+                                            {
+                                                label:saved.DisplayName || saved.LocationName,
+                                                value:saved.LocationId
+                                            }
+                                        ];
+
+                                        this.entity.LocationId = saved.LocationId;
+
+                                        this.toast.success(
+                                            'New Location',
+                                            `Location ${saved.DisplayName || saved.LocationName} added.`);
+
+                                        this.cdr.detectChanges();
+                                    },
+
+                                error:failed
+                            });
+                    },
+
+                error:failed
+            });
+    }
+
+
+    onLocationChange(value: any): void { this.entity.LocationId = this.toId(value); this.locTyped = ''; }
 
 
     onStatusChange
@@ -1815,7 +2350,7 @@ implements OnInit, AfterViewInit, OnDestroy
                         !this.locked
                     )
                     {
-                        this.entity.EnquirerName = result.ContactName;
+                        this.entity.EnquirerName = (result.ContactName || '').toUpperCase();
 
                         this.entity.AltPhone = result.AltPhone;
 
@@ -1857,6 +2392,7 @@ implements OnInit, AfterViewInit, OnDestroy
         if (!this.enquiryDate) return 'Enquiry Date is required.';
 
         if (!(e.BranchId > 0)) return 'No branch : log in to a branch first.';
+        if (this.mode === 'add' && this.branchIssue) return this.branchIssue;
 
         if (!(e.SourceId > 0)) return 'Choose the Source of Enquiry.';
 
@@ -1867,6 +2403,9 @@ implements OnInit, AfterViewInit, OnDestroy
         if (this.mobileWarning || !e.EnquirerMobile) return 'Enter the enquirer\'s Mobile (11 digits starting with 01).';
 
         if (!e.EnquirerName.trim()) return 'Enquirer Name is required.';
+
+        // owner 2026-12-03 : Location is required
+        if (!(Number(e.LocationId) > 0)) return 'Choose the Location.';
 
         if (this.altPhoneWarning) return this.altPhoneWarning;
 
@@ -1926,7 +2465,7 @@ implements OnInit, AfterViewInit, OnDestroy
             InterestLevelId: e.InterestLevelId,
             ExecutiveUserId: e.ExecutiveUserId,
             EnquirerMobile: e.EnquirerMobile,
-            EnquirerName: e.EnquirerName.trim(),
+            EnquirerName: e.EnquirerName.trim().toUpperCase(),
             AltPhone: e.AltPhone,
             LocationId: e.LocationId,
             Address: e.Address.trim(),
@@ -1969,7 +2508,10 @@ implements OnInit, AfterViewInit, OnDestroy
             .subscribe
             ({
                 next:
-                (): void =>
+                (
+                    saved:
+                        unknown
+                ): void =>
                 {
                     this.toast.success(
                         isAdd ? 'Save Successful' : 'Update Successful',
@@ -1977,6 +2519,13 @@ implements OnInit, AfterViewInit, OnDestroy
                             ? `Sales enquiry for ${body.EnquirerName} saved.`
                             : `${e.EnquiryNo} updated.`
                     );
+
+                    // opened from a Sales Invoice - MB (New Enquiry) :
+                    // back there with the new enquiry picked
+                    if (isAdd && this.backToCaller(Number(saved)))
+                    {
+                        return;
+                    }
 
                     this.onBackToList();
                 },
@@ -2027,6 +2576,39 @@ implements OnInit, AfterViewInit, OnDestroy
         this.startNew();
     }
 
+
+    // ?returnUrl=/sales-operations/... (internal paths only) : the
+    // page that asked for a new enquiry gets it as ?enquiry=12
+    private backToCaller
+    (
+        enquiryId:
+            number
+    ):
+        boolean
+    {
+        const url =
+            String(this.route.snapshot.queryParamMap.get('returnUrl') ?? '').trim();
+
+        if (!url.startsWith('/') || url.startsWith('//') || !(enquiryId > 0))
+        {
+            return false;
+        }
+
+        const tree =
+            this.router.parseUrl(url);
+
+        tree.queryParams =
+        {
+            ...tree.queryParams,
+
+            enquiry:
+                enquiryId
+        };
+
+        void this.router.navigateByUrl(tree);
+
+        return true;
+    }
 
     onBackToList():
         void

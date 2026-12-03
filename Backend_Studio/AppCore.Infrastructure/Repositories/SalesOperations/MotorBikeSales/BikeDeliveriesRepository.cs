@@ -1044,6 +1044,10 @@ public class BikeDeliveriesRepository
         row.Line.DeliveryStatus = LineDelivered;
         row.Line.DeliveredDate = date;
 
+        // The membership given with this bike starts today (owner
+        // 2026-12-04) : Active when its fee is settled
+        await MembershipSaleLink.DeliveredAsync(_context, row.Line.SalesInvoiceLineId, date, userId);
+
         SalesWarrantyRecords? warranty = await BikeDeliveryWriter.CreateWarrantyAsync(_context, delivery, userId, now);
 
         // Gifts with the bike : handed over now; a gift that was
@@ -1130,6 +1134,9 @@ public class BikeDeliveriesRepository
 
         row.Line.DeliveryStatus = LinePending;
         row.Line.DeliveredDate = null;
+
+        // The membership given with this bike waits again
+        await MembershipSaleLink.UndeliveredAsync(_context, row.Line.SalesInvoiceLineId, userId);
 
         await BikeDeliveryWriter.VoidWarrantyAsync(_context, d.BikeDeliveryId, $"Delivery {d.DeliveryNo} undone : {why}", userId, now);
 

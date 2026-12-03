@@ -375,6 +375,37 @@ public abstract class SalesInvoiceControllerBase : ControllerBase
 
 
     //===========================================================
+    // Sales Invoices - MB : Enquiry Driven Customer Setup (owner
+    // 2026-12-03) : is it ON, and the open Sales Enquiries
+    //   GET enquiry-link?invoiceId=12
+    //===========================================================
+
+    [HttpGet("enquiry-link")]
+    public Task<IActionResult> GetEnquiryLink(
+        [FromQuery] long invoiceId = 0)
+    {
+        return Run(
+            async () => Ok(await _repository.GetEnquiryLinkAsync(invoiceId)),
+            "Failed to load the sales enquiries.");
+    }
+
+
+    //===========================================================
+    // Sales Invoices - MB : Membership Card On Bike Sale (switch
+    // CFG-MOD-008-0122, owner 2026-12-04) : is it ON, and the cards
+    //   GET membership-cards
+    //===========================================================
+
+    [HttpGet("membership-cards")]
+    public Task<IActionResult> GetMembershipCards()
+    {
+        return Run(
+            async () => Ok(await _repository.GetMembershipCardsAsync()),
+            "Failed to load the membership cards.");
+    }
+
+
+    //===========================================================
     // Sales Invoices - MB : every active bike (model and colour) :
     // the Motor Bike Shelf shows the ones out of stock too
     //   GET bike-models
@@ -574,7 +605,8 @@ public abstract class SalesInvoiceControllerBase : ControllerBase
     [HttpPost("quote")]
     public async Task<IActionResult> Quote(
         CreateSalesInvoiceDto dto,
-        [FromQuery] bool quotation = false)
+        [FromQuery] bool quotation = false,
+        [FromQuery] string? invoiceNo = null)
     {
         long userId = UserId;
 
@@ -584,7 +616,7 @@ public abstract class SalesInvoiceControllerBase : ControllerBase
             await HasAsync(ActivitySpecial);
 
         return await Run(
-            async () => Ok(await _repository.QuoteAsync(dto, canSpecial, userId, quotation)),
+            async () => Ok(await _repository.QuoteAsync(dto, canSpecial, userId, quotation, invoiceNo ?? string.Empty)),
             "Failed to price the sales invoice.");
     }
 
@@ -662,7 +694,7 @@ public abstract class SalesInvoiceControllerBase : ControllerBase
                 var saved = await _repository.CreateAsync(dto, true, userId);
 
                 // the invoice keeps today's Default terms
-                await this.KeepTermsAsync("SI", PageType, saved.PublicId);
+                await this.KeepTermsAsync("SI", PageType, saved.PublicId, DocumentTermsExtensions.TermsSaleType(dto.PaymentTerm, dto.EmiType));
 
                 return Ok(saved);
             },
@@ -725,7 +757,7 @@ public abstract class SalesInvoiceControllerBase : ControllerBase
                 var saved = await _repository.UpdateAsync(dto, true, userId);
 
                 // an invoice without its own terms yet takes today's Default
-                await this.KeepTermsAsync("SI", PageType, publicId);
+                await this.KeepTermsAsync("SI", PageType, publicId, DocumentTermsExtensions.TermsSaleType(dto.PaymentTerm, dto.EmiType));
 
                 return Ok(saved);
             },

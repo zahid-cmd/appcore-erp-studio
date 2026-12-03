@@ -67,7 +67,13 @@
                             <span class="dtc-no">{{ i + 1 }}</span>
 
                             <div class="dtc-text">
-                                <div>{{ text(line) }}</div>
+                                <div>
+                                    @if (line.Optional)
+                                    {
+                                        <span class="dtc-opt">Optional</span>
+                                    }
+                                    {{ text(line) }}
+                                </div>
                                 @if (otherText(line))
                                 {
                                     <small>{{ otherText(line) }}</small>
@@ -103,7 +109,7 @@
 
                 <header class="dtc-pane-head">
                     <i class="fas fa-ban"></i>
-                    <span>Removed (not printed)</span>
+                    <span>Not printed (removed / optional)</span>
                     <b>{{ draftRemoved.length }}</b>
 
                     @if (!readonly && draftRemoved.length > 0)
@@ -127,12 +133,18 @@
                             @if (!readonly)
                             {
                                 <span class="dtc-tools">
-                                    <button type="button" class="dtc-add" title="Bring back" (click)="bringBack(line)"><i class="fas fa-arrow-left"></i></button>
+                                    <button type="button" class="dtc-add" title="Print on this document" (click)="bringBack(line)"><i class="fas fa-arrow-left"></i></button>
                                 </span>
                             }
 
                             <div class="dtc-text">
-                                <div>{{ text(line) }}</div>
+                                <div>
+                                    @if (line.Optional)
+                                    {
+                                        <span class="dtc-opt">Optional</span>
+                                    }
+                                    {{ text(line) }}
+                                </div>
                                 @if (otherText(line))
                                 {
                                     <small>{{ otherText(line) }}</small>
@@ -145,7 +157,7 @@
                     {
                         <div class="dtc-empty">
                             <i class="fas fa-circle-check"></i>
-                            <span>Nothing is removed : the full set prints.</span>
+                            <span>Nothing here : the full set prints.</span>
                         </div>
                     }
 

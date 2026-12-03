@@ -256,6 +256,22 @@ public class MembershipStatusDto
     }
 
 
+    // Given with a bike sale; its bike is not delivered yet (no
+    // period : Start / Expiry come with the delivery, 2026-12-04)
+    public bool GivenWithSale
+    {
+        get;
+        set;
+    }
+
+
+    public bool AwaitingDelivery
+    {
+        get;
+        set;
+    }
+
+
     // Inbound : the Motor Bike sales invoice and its chassis line
     public long? SalesInvoiceId
     {

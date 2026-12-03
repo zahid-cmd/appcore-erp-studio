@@ -69,6 +69,8 @@ import
 }
 from '../../../../../shared/print/document-terms';
 
+import { plainCustomerName, plainBikeName } from '../../../../../shared/print/customer-name';
+
 
 export interface SalesQuotationPrintData
 {
@@ -134,7 +136,7 @@ export function salesQuotationHtml
         `<div class="si-cus">
   <div class="si-cus-head">Quotation For</div>
   <div class="si-cus-row">
-    ${fact('Name', q.CustomerName, q.IsProspect ? 'Prospect' : q.CustomerCode)}
+    ${fact('Name', plainCustomerName(q.CustomerName, q.CustomerPhone), q.IsProspect ? 'Prospect' : q.CustomerCode)}
     ${fact('Phone', q.CustomerPhone)}
     ${fact('Address', q.CustomerAddress)}
     ${fact('Valid Until', q.ValidUntil ? kit.date(q.ValidUntil) : 'No expiry', q.IsExpired && q.Status === 'Open' ? 'Expired' : '')}
@@ -151,7 +153,7 @@ export function salesQuotationHtml
                 (line, index) =>
                     `<tr>
   <td class="vd-c">${index + 1}</td>
-  <td><div class="vd-main">${e(line.ProductName)}</div><div class="vd-sub">${e([line.PartNumber, line.ProductCode].filter(x => !!x).join(' || '))}${line.DiscountLabel ? ` <span class="si-div">||</span> ${e(line.DiscountLabel)}` : ''}</div>${(line.Units ?? []).length > 0 ? `<div class="vd-sub">${(line.Units ?? []).map(u => `Chassis <b>${e(u.ChassisNo)}</b> <span class="si-div">||</span> Engine <b>${e(u.EngineNo)}</b>${u.ColorName ? ` <span class="si-div">||</span> ${e(u.ColorName)}` : ''}`).join('<br>')}</div>` : ''}</td>
+  <td><div class="vd-main">${e(plainBikeName(line.ProductName))}</div><div class="vd-sub">${e([line.PartNumber, line.ProductCode].filter(x => !!x).join(' || '))}${line.DiscountLabel ? ` <span class="si-div">||</span> ${e(line.DiscountLabel)}` : ''}</div>${(line.Units ?? []).length > 0 ? `<div class="vd-sub">${(line.Units ?? []).map(u => `Chassis <b>${e(u.ChassisNo)}</b> <span class="si-div">||</span> Engine <b>${e(u.EngineNo)}</b>${u.ColorName ? ` <span class="si-div">||</span> ${e(u.ColorName)}` : ''}`).join('<br>')}</div>` : ''}</td>
   <td class="vd-r">${e(qty(line.Quantity))}${line.Unit ? ` <span class="si-unit">${e(line.Unit)}</span>` : ''}</td>
   <td class="vd-r">${kit.money(line.UnitPrice)}</td>
   <td class="vd-r">${kit.money(line.GrossAmount)}</td>
@@ -197,7 +199,7 @@ export function salesQuotationHtml
                     page.docTitle,
                     q.QuotationNo,
                     kit.date(q.QuotationDate),
-                    q.CustomerName,
+                    plainCustomerName(q.CustomerName, q.CustomerPhone),
                     `Tk ${kit.money(q.QuotationTotal)}`
                 ]
                 .filter(part => !!part)

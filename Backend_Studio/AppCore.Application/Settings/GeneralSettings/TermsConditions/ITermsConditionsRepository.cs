@@ -25,17 +25,18 @@ public interface ITermsConditionsRepository
     // first save on (2026-11-21). Called on every create / update :
     // a document that already has its copy keeps it. Nothing is
     // kept when the operation has no active Default set.
-    Task KeepForDocumentAsync(string operationCode, Guid documentPublicId, long userId);
+    // saleType : Sales Invoices only (Cash / Credit / CardEmi / InHouse)
+    Task KeepForDocumentAsync(string operationCode, Guid documentPublicId, long userId, string? saleType = null);
 
     // What the document prints : its kept copy, else today's
     // Default set, else no lines
-    Task<DocumentTermsDto> GetForDocumentAsync(string operationCode, Guid documentPublicId);
+    Task<DocumentTermsDto> GetForDocumentAsync(string operationCode, Guid documentPublicId, string? saleType = null);
 
     // The Terms & Conditions button of a document form : the lines
     // to choose from. A saved document : its own copy with the
     // removed lines; a new one (null) or one without a copy :
     // today's Default set, nothing removed.
-    Task<DocumentTermsChoiceDto> GetChoiceAsync(string operationCode, Guid? documentPublicId);
+    Task<DocumentTermsChoiceDto> GetChoiceAsync(string operationCode, Guid? documentPublicId, string? saleType = null);
 
     // The choice made on the form (order, removed lines) becomes
     // the document's copy. Only lines of its copy (or of the

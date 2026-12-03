@@ -555,3 +555,70 @@
         grid-column: span 2;
     }
 }
+
+/* The member's phone, on its own line under the name (owner
+   2026-12-04) */
+.ws-identity > .mst-phone
+{
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin-top: 2px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #475569;
+}
+
+.ws-identity > .mst-phone i
+{
+    font-size: 10px;
+    color: #94a3b8;
+}
+
+/* The right card section (owner 2026-12-04) : air between the card
+   and the member's name, and a line under the member before the
+   status boxes */
+.ws-panel .ws-hero > .ws-identity
+{
+    align-items: center;
+    text-align: center;
+    gap: 5px;
+    margin-top: 10px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.ws-panel .ws-hero > .ws-identity > .ws-chips
+{
+    justify-content: center;
+    margin-top: 4px;
+}
+
+/* Place holder of the card while a saved membership loads */
+.mst-face-wait
+{
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    aspect-ratio: 1.586;
+    border: 1px dashed #cbd5e1;
+    border-radius: 14px;
+    background: linear-gradient(110deg, #f1f5f9 30%, #f8fafc 50%, #f1f5f9 70%);
+    background-size: 200% 100%;
+    color: #cbd5e1;
+    font-size: 30px;
+    animation: mst-face-wait 1.2s linear infinite;
+}
+
+@keyframes mst-face-wait
+{
+    from { background-position: 200% 0; }
+    to { background-position: -200% 0; }
+}
+
+.ws-panel .ws-hero > .ws-identity > b
+{
+    max-width: 100%;
+}

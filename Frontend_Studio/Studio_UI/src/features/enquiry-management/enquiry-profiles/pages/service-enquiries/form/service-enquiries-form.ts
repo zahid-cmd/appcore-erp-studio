@@ -377,7 +377,14 @@ implements OnInit, AfterViewInit, OnDestroy
     // Form locked : view, converted, or saving
     get locked(): boolean
     {
-        return this.isView || this.entity.IsConverted || this.progress.busy;
+        return this.isView || this.entity.IsConverted || this.branchBlocked || this.progress.busy;
+    }
+
+    // Add from a branch that is not a Service Center : nothing can
+    // be typed, nothing saved (owner 2026-12-03)
+    get branchBlocked(): boolean
+    {
+        return this.mode === 'add' && !!this.branchIssue;
     }
 
     get isService(): boolean
@@ -437,6 +444,10 @@ implements OnInit, AfterViewInit, OnDestroy
     private statusStages = new Map<number, string>();
 
     private defaults: ServiceEnquiriesDefaults | null = null;
+
+    // Add : the working branch is not a Service Center (owner
+    // 2026-12-03) : said on the form, Save is refused
+    branchIssue: string = '';
 
     private parts: PartOption[] = [];
 
@@ -669,6 +680,8 @@ implements OnInit, AfterViewInit, OnDestroy
 
             this.entity.EnquiryNo = d.NextEnquiryNo;
 
+            this.branchIssue = d.BranchIssue;
+
             this.entity.SourceId = pick(d.Sources);
 
             this.entity.StatusId =
@@ -758,7 +771,7 @@ implements OnInit, AfterViewInit, OnDestroy
     private loadDefaults(done: () => void): void
     {
         this.service
-            .getDefaults(this.toIso(this.enquiryDate) ?? '')
+            .getDefaults(this.toIso(this.enquiryDate) ?? '', this.mode === 'add' ? this.entity.BranchId : 0)
             .subscribe
             ({
                 next: (defaults: ServiceEnquiriesDefaults): void =>
@@ -1426,6 +1439,8 @@ implements OnInit, AfterViewInit, OnDestroy
         if (!this.enquiryDate) return 'Enquiry Date is required.';
 
         if (!(e.BranchId > 0)) return 'No branch : log in to a branch first.';
+
+        if (this.mode === 'add' && this.branchIssue) return this.branchIssue;
 
         if (!(e.SourceId > 0)) return 'Choose the Source of Enquiry.';
 

@@ -34,6 +34,8 @@
 // Imports
 //===============================================================
 
+import { plainBikeName } from '../../../../../../shared/print/customer-name';
+
 import
 {
     Component,
@@ -911,6 +913,7 @@ implements OnInit
                             x =>
                             ({
                                 ...x,
+                                BikeName:plainBikeName(x.BikeName),
                                 Kind:'file' as const,
                                 DateText:dateLabel(x.FileDate),
                                 StatusText:CustomerFilesList.fileStatusText(x),

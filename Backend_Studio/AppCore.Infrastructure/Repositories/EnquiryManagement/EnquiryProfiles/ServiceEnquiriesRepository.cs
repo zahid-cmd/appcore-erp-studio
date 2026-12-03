@@ -713,7 +713,8 @@ public partial class ServiceEnquiriesRepository
 
     public async Task<ServiceEnquiriesDefaultsDto> GetDefaultsAsync
     (
-        DateOnly? enquiryDate
+        DateOnly? enquiryDate,
+        long branchId = 0
     )
     {
         DateOnly date =
@@ -724,6 +725,10 @@ public partial class ServiceEnquiriesRepository
 
         return new ServiceEnquiriesDefaultsDto
         {
+            BranchIssue =
+                branchId > 0
+                    ? await EnquiryBranch.IssueAsync(_context, branchId, EnquiryBranch.ServiceCenter)
+                    : string.Empty,
             CallNoteRequired = callNoteRequired,
 
             NextEnquiryNo =
@@ -1253,6 +1258,12 @@ public partial class ServiceEnquiriesRepository
             await _context.Set<BranchesEntity>().AsNoTracking()
                 .FirstOrDefaultAsync(x => x.BranchId == dto.BranchId && !x.IsDeleted)
             ?? throw new InvalidOperationException("Branch not found. Log in to a branch first.");
+
+        // A new enquiry : from a Service Center branch only
+        if (current == null)
+        {
+            await EnquiryBranch.RequireAsync(_context, input.Branch.BranchId, EnquiryBranch.ServiceCenter);
+        }
 
         // Enquiry Setup choices
         await RequireSetupAsync(dto.SourceId, "Source", "Source of Enquiry", current?.SourceId);

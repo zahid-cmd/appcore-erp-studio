@@ -1,4 +1,4 @@
-@import '../../../../../../shared/styles/app-form-page.css';
+@import '../../../../../../shared/styles/app-workspace-form.css';
 
 /* =====================================================
    FORM BODY : no page canvas. Takes the rest of the page
@@ -538,4 +538,372 @@
 {
     color:#64748b;
     font-size:11.5px;
+}
+
+
+/* Every enquiry of this person (a referrer brings several bikes) */
+.se-lookup-count
+{
+    padding:1px 8px;
+
+    border:1px solid #cbd5e1;
+
+    border-radius:999px;
+
+    background:#ffffff;
+
+    color:#334155;
+
+    font-size:11px;
+
+    font-weight:600;
+}
+
+
+.se-count-sold
+{
+    border-color:#a7f3d0;
+
+    background:#ecfdf5;
+
+    color:#065f46;
+}
+
+
+.se-lookup-list
+{
+    display:flex;
+
+    flex-direction:column;
+
+    gap:6px;
+
+    max-height:132px;
+
+    overflow-y:auto;
+}
+
+
+.se-lookup-link
+{
+    color:#1d4ed8;
+
+    cursor:pointer;
+
+    text-decoration:none;
+}
+
+
+.se-lookup-link:hover
+{
+    text-decoration:underline;
+}
+
+
+
+/* =====================================================
+   WORKSPACE LAYOUT (owner 2026-12-03 : the same as
+   Customer Profiles). The page's own pieces only; the
+   rest is shared/styles/app-workspace-form.css
+===================================================== */
+
+.se-cols-4
+{
+    grid-template-columns:repeat(4, minmax(0, 1fr));
+}
+
+
+.se-cols-5
+{
+    grid-template-columns:repeat(5, minmax(0, 1fr));
+}
+
+
+@media (max-width:1280px)
+{
+    .se-cols-4,
+    .se-cols-5
+    {
+        grid-template-columns:repeat(2, minmax(0, 1fr));
+    }
+}
+
+
+.ws-grid > app-datepicker,
+.ws-grid > div > app-textbox
+{
+    display:block;
+
+    width:100%;
+
+    min-width:0;
+}
+
+
+.ws-grid .se-warning
+{
+    margin-top:4px;
+}
+
+
+/* Follow-up history : the card's title row holds the button */
+.se-history-head > span
+{
+    display:inline-flex;
+
+    align-items:center;
+
+    gap:8px;
+}
+
+
+.se-history-head > .fu-add
+{
+    margin-left:auto;
+}
+
+
+/* the calls scroll inside the card (AppCore scrollbar); the card
+   keeps the height of the step (owner 2026-12-03) */
+.se-history .fu-list
+{
+    flex:1 1 0;
+
+    min-height:120px;
+
+    max-height:none;
+
+    overflow-y:auto;
+
+    padding-right:4px;
+}
+
+
+/* The panel : this person's enquiries, one under the other */
+.ws-panel .se-lookup
+{
+    background:#ffffff;
+}
+
+
+.ws-panel .se-lookup-title
+{
+    flex-wrap:wrap;
+}
+
+
+.ws-panel .se-lookup-item
+{
+    grid-template-columns:minmax(0, 1fr) auto;
+
+    padding-left:0;
+
+    row-gap:2px;
+}
+
+
+.ws-panel .se-lookup-subject
+{
+    grid-column:1 / -1;
+
+    grid-row:2;
+
+    white-space:normal;
+}
+
+
+.ws-panel .se-lookup-list
+{
+    max-height:210px;
+}
+
+
+/* The working branch cannot add this enquiry (owner 2026-12-03) */
+.se-branch-issue
+{
+    display:flex;
+
+    align-items:center;
+
+    gap:10px;
+
+    padding:10px 14px;
+
+    border:1px solid #fecaca;
+
+    border-radius:10px;
+
+    background:#fef2f2;
+
+    color:#991b1b;
+
+    font-size:13px;
+
+    font-weight:600;
+
+    line-height:1.5;
+}
+
+
+/* Step 2 : Next Follow-up over Remarks on the left, the follow-ups
+   on the right at full height and narrower (owner 2026-12-03) */
+.se-follow
+{
+    display:grid;
+
+    grid-template-columns:minmax(0, 1.6fr) minmax(0, 1fr);
+
+    gap:14px;
+
+    align-items:stretch;
+
+    min-width:0;
+}
+
+
+.se-follow > .ws-column > :last-child
+{
+    flex:1 1 auto;
+}
+
+
+@media (max-width:900px)
+{
+    .se-follow
+    {
+        grid-template-columns:minmax(0, 1fr);
+    }
+}
+
+
+/* Address : the rest of its row */
+.se-span-3
+{
+    grid-column:span 3;
+}
+
+
+@media (max-width:1280px)
+{
+    .se-span-3
+    {
+        grid-column:1 / -1;
+    }
+}
+
+
+/* Remarks : the note pad takes the full width and half the height
+   of its card; the card keeps its height (owner 2026-12-03) */
+.ws-notes > app-note-pad
+{
+    flex:1 1 0;
+
+    width:100%;
+
+    min-height:150px;
+}
+
+
+.ws-notes::after
+{
+    content:'';
+
+    flex:1 1 0;
+}
+
+
+/* in the panel : at the bottom of the card, under the notes */
+.ws-hero > .se-branch-issue
+{
+    align-items:flex-start;
+
+    margin-top:auto;
+}
+
+
+.ws-hero > .se-branch-issue > i
+{
+    margin-top:3px;
+}
+
+
+/* New Location : the + beside the Location box and its pop-up */
+.se-loc
+{
+    display:flex;
+
+    align-items:flex-end;
+
+    gap:6px;
+
+    min-width:0;
+}
+
+
+.se-loc > app-search-dropdown
+{
+    flex:1 1 auto;
+
+    min-width:0;
+}
+
+
+.se-loc-new
+{
+    flex:0 0 auto;
+
+    width:38px;
+
+    height:38px;
+
+    border:1px solid #bfdbfe;
+
+    border-radius:10px;
+
+    background:#eff6ff;
+
+    color:#1d4ed8;
+
+    cursor:pointer;
+}
+
+
+.se-loc-new:hover
+{
+    background:#dbeafe;
+}
+
+
+.se-loc-body
+{
+    display:grid;
+
+    grid-template-columns:1fr 1fr;
+
+    gap:12px 14px;
+
+    padding:4px 2px;
+}
+
+
+.se-loc-full,
+.se-loc-error
+{
+    grid-column:1 / -1;
+}
+
+
+.se-loc-error
+{
+    padding:8px 10px;
+
+    border:1px solid #fecaca;
+
+    border-radius:9px;
+
+    background:#fef2f2;
+
+    color:#b91c1c;
+
+    font-size:12.5px;
 }

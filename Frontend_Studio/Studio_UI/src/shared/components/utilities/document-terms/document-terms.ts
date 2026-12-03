@@ -64,10 +64,15 @@ from '../form-modal/form-modal';
 // and moved. The wording is never changed here (Settings > General
 // Settings > Terms & Conditions).
 //
+// A term whose Default tick is OFF in Settings is optional : it
+// starts on the right (tag "Optional") and is brought in for this
+// document only (2026-12-03).
+//
 // Nothing is saved by the pop-up itself. After the form has saved
 // its document it calls saveFor(publicId) : the choice becomes the
 // document's copy. A form whose choice was never changed sends
-// nothing : the server keeps the full Default set, as before.
+// nothing : the server keeps the Default set (its optional terms
+// as removed).
 //===============================================================
 
 export interface DocumentTermsLine
@@ -79,6 +84,11 @@ export interface DocumentTermsLine
         string;
 
     Removed:
+        boolean;
+
+    // true = an optional term of the set (Default OFF in Settings) :
+    // it waits on the right until it is brought in
+    Optional?:
         boolean;
 }
 
@@ -122,6 +132,17 @@ implements OnChanges
     @Input()
     readonly =
         false;
+
+    // Sales Invoices : the sale type picked on the form (Cash /
+    // Credit / CardEmi / InHouse; '' = none). The terms follow it :
+    // a change loads the terms of the new sale type (a choice made
+    // for the old one is dropped).
+    @Input()
+    saleType =
+        '';
+
+    private loadedSaleType =
+        '';
 
     // The choice was changed in the pop-up (the form has something
     // to save)
@@ -177,7 +198,15 @@ implements OnChanges
         void
     {
         const key =
-            `${this.operation}|${this.publicId ?? ''}`;
+            `${this.operation}|${this.publicId ?? ''}|${this.saleType}`;
+
+        if (this.saleType !== this.loadedSaleType)
+        {
+            // the choice was made from the other sale type's terms
+            this.loadedSaleType = this.saleType;
+            this.dirty = false;
+            this.opened = false;
+        }
 
         if
         (
@@ -207,7 +236,7 @@ implements OnChanges
             const answer =
                 await firstValueFrom(
                     this.http.get<any>(
-                        `${this.baseUrl}/${encodeURIComponent(this.operation)}${id ? '/' + encodeURIComponent(id) : ''}`
+                        `${this.baseUrl}/${encodeURIComponent(this.operation)}${id ? '/' + encodeURIComponent(id) : ''}${this.saleType ? '?saleType=' + encodeURIComponent(this.saleType) : ''}`
                     )
                 );
 
@@ -227,7 +256,8 @@ implements OnChanges
                         ({
                             TextEn:String(line?.TextEn ?? line?.textEn ?? ''),
                             TextBn:String(line?.TextBn ?? line?.textBn ?? ''),
-                            Removed:!!(line?.Removed ?? line?.removed)
+                            Removed:!!(line?.Removed ?? line?.removed),
+                            Optional:!!(line?.Optional ?? line?.optional)
                         }));
 
             this.loaded = true;
@@ -471,7 +501,7 @@ implements OnChanges
             await firstValueFrom(
                 this.http.put<void>(
                     `${this.baseUrl}/${encodeURIComponent(this.operation)}/${encodeURIComponent(id)}`,
-                    { Lines:this.lines }
+                    { Lines:this.lines, SaleType:this.saleType }
                 )
             );
 

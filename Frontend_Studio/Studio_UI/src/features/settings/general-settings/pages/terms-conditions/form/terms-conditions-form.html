@@ -168,7 +168,7 @@
                 <header class="tc-card-head">
                     <i class="fas fa-list-ol"></i>
                     <span>Terms</span>
-                    <span class="tc-head-note">{{ filledLines.length }} line{{ filledLines.length === 1 ? '' : 's' }} · {{ banglaCount }} in Bangla</span>
+                    <span class="tc-head-note">{{ filledLines.length }} line{{ filledLines.length === 1 ? '' : 's' }} · {{ banglaCount }} in Bangla{{ optionalCount ? ' · ' + optionalCount + ' optional' : '' }}</span>
                     <button
                         type="button"
                         class="tc-btn tc-btn-ghost"
@@ -198,18 +198,14 @@
                                 <th class="tc-c-no">#</th>
                                 <th>English</th>
                                 <th>Bangla (optional)</th>
-                                @if (!isViewMode)
-                                {
-                                    <th class="tc-c-tools"></th>
-                                }
                             </tr>
                         </thead>
 
                         <tbody>
                             @for (line of entity.Lines; track $index; let i = $index)
                             {
-                                <tr>
-                                    <td class="tc-c-no"><span class="tc-no">{{ i + 1 }}</span></td>
+                                <tr class="tc-row-text">
+                                    <td class="tc-c-no" rowspan="2"><span class="tc-no">{{ i + 1 }}</span></td>
                                     <td>
                                         <textarea
                                             class="tc-input"
@@ -231,17 +227,73 @@
                                             [disabled]="isViewMode"
                                             (input)="onLineText(line, 'TextBn', $event)"></textarea>
                                     </td>
-                                    @if (!isViewMode)
-                                    {
-                                        <td class="tc-c-tools">
-                                            <span class="tc-tools">
-                                                <button type="button" title="Move up" [disabled]="i === 0" (click)="moveLine(i, -1)"><i class="fas fa-arrow-up"></i></button>
-                                                <button type="button" title="Move down" [disabled]="i === entity.Lines.length - 1" (click)="moveLine(i, 1)"><i class="fas fa-arrow-down"></i></button>
-                                                <button type="button" title="Insert a line below" (click)="insertLine(i)"><i class="fas fa-plus"></i></button>
-                                                <button type="button" class="tc-danger" title="Remove line" (click)="removeLine(i)"><i class="fas fa-xmark"></i></button>
-                                            </span>
-                                        </td>
-                                    }
+                                </tr>
+
+                                <!-- the options of the term : Default, the sale
+                                     types that show it, the line buttons -->
+                                <tr class="tc-row-opts">
+                                    <td colspan="2">
+                                        <div class="tc-opts">
+
+                                            <label
+                                                class="tc-def"
+                                                [class.is-off]="!line.IsDefault"
+                                                [title]="line.IsDefault ? 'On every new document' : 'Optional : picked on the document when needed'">
+                                                <input
+                                                    type="checkbox"
+                                                    [checked]="line.IsDefault"
+                                                    [disabled]="isViewMode"
+                                                    (change)="onLineDefault(line, $event)">
+                                                <span>{{ line.IsDefault ? 'Default' : 'Optional' }}</span>
+                                            </label>
+
+                                            @if (saleTypeKeys.length > 0)
+                                            {
+                                                <span class="tc-opts-sep"></span>
+
+                                                <span class="tc-opts-label">Sale Types</span>
+
+                                                <label
+                                                    class="tc-all"
+                                                    [class.on]="lineAllTypes(line)"
+                                                    title="Ticked : every sale type shows this term">
+                                                    <input
+                                                        type="checkbox"
+                                                        [checked]="lineAllTypes(line)"
+                                                        [disabled]="isViewMode"
+                                                        (change)="onLineAllTypes(line, $event)">
+                                                    <span>All Types</span>
+                                                </label>
+
+                                                <span class="tc-types">
+                                                    @for (key of saleTypeKeys; track key)
+                                                    {
+                                                        <button
+                                                            type="button"
+                                                            class="tc-type"
+                                                            [class.on]="lineHasType(line, key)"
+                                                            [disabled]="isViewMode"
+                                                            [title]="lineHasType(line, key) ? saleTypeName(key) + ' invoices show this term' : saleTypeName(key) + ' invoices do not show this term'"
+                                                            (click)="onLineSaleType(line, key)">
+                                                            <i [class]="lineHasType(line, key) ? 'fas fa-check' : 'fas fa-minus'"></i>
+                                                            {{ saleTypeName(key) }}
+                                                        </button>
+                                                    }
+                                                </span>
+                                            }
+
+                                            @if (!isViewMode)
+                                            {
+                                                <span class="tc-tools">
+                                                    <button type="button" title="Move up" [disabled]="i === 0" (click)="moveLine(i, -1)"><i class="fas fa-arrow-up"></i></button>
+                                                    <button type="button" title="Move down" [disabled]="i === entity.Lines.length - 1" (click)="moveLine(i, 1)"><i class="fas fa-arrow-down"></i></button>
+                                                    <button type="button" title="Insert a line below" (click)="insertLine(i)"><i class="fas fa-plus"></i></button>
+                                                    <button type="button" class="tc-danger" title="Remove line" (click)="removeLine(i)"><i class="fas fa-xmark"></i></button>
+                                                </span>
+                                            }
+
+                                        </div>
+                                    </td>
                                 </tr>
                             }
                         </tbody>
@@ -296,6 +348,19 @@
                         (click)="setPreview(true)">বাংলা</button>
                 </span>
 
+                @if (saleTypeKeys.length > 0)
+                {
+                    <span class="tc-seg">
+                        @for (key of saleTypeKeys; track key)
+                        {
+                            <button
+                                type="button"
+                                [class.on]="previewType === key"
+                                (click)="setPreviewType(key)">{{ saleTypeName(key) }}</button>
+                        }
+                    </span>
+                }
+
                 <span class="tc-note">
                     The documents print this set in <b>{{ entity.PrintLanguage === 'En' ? 'English' : 'Bangla' }}</b> (Print Language).
                 </span>
@@ -308,10 +373,10 @@
 
                 <div class="tc-paper-title">{{ previewBangla ? 'শর্তাবলী' : 'Terms & Conditions' }}</div>
 
-                @if (filledLines.length > 0)
+                @if (previewLines.length > 0)
                 {
                     <ol>
-                        @for (line of filledLines; track $index)
+                        @for (line of previewLines; track $index)
                         {
                             <li [class.tc-fallback]="previewBangla && !line.TextBn.trim()">{{ previewText(line) }}</li>
                         }
@@ -323,6 +388,13 @@
                 }
 
             </div>
+
+            @if (optionalCount > 0)
+            {
+                <p class="tc-note">
+                    {{ optionalCount }} optional line(s) are not shown : they print only on a document they are picked for.
+                </p>
+            }
 
             @if (previewBangla && banglaCount < filledLines.length)
             {

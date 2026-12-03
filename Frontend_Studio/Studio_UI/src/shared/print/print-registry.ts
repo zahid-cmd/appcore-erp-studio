@@ -609,5 +609,26 @@ export const PRINT_SOURCES:
     'resale-purchase-invoice':
         () =>
             import('../../features/resale-exchange-shop/print/resale-purchase-invoice.print')
-                .then(module => module.RESALE_PURCHASE_INVOICE_PRINT)
+                .then(module => module.RESALE_PURCHASE_INVOICE_PRINT),
+
+    // Enquiry Management : Reference Sales (the sales each
+    // referrer brought, for a period; the id is the page's token)
+    'reference-sales':
+        () =>
+            import('../../features/enquiry-management/enquiry-profiles/print/reference-sales.print')
+                .then(module => module.REFERENCE_SALES_PRINT),
+
+    // Membership Management : the Membership Status list as on
+    // screen (tab, card, search; the id is the page's token)
+    'membership-list':
+        () =>
+            import('../../features/membership-management/membership-assignment/print/membership-list.print')
+                .then(module => module.MEMBERSHIP_LIST_PRINT),
+
+    // Membership Management : the Membership Certificate of one
+    // membership, a paper for the customer (by its public id)
+    'membership-certificate':
+        () =>
+            import('../../features/membership-management/membership-assignment/print/membership-certificate.print')
+                .then(module => module.MEMBERSHIP_CERTIFICATE_PRINT)
 };

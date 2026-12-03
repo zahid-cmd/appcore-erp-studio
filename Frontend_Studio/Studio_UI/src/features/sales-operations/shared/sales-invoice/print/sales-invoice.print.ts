@@ -19,6 +19,8 @@
 // Accounts & Finance).
 //===============================================================
 
+import { plainBikeName } from '../../../../../shared/print/customer-name';
+
 import
 {
     Injector,
@@ -363,7 +365,7 @@ function invoiceReceiptDocument
             .map(
                 x =>
                     [
-                        x.ProductName,
+                        plainBikeName(x.ProductName),
                         `Chassis ${x.ChassisNo}`,
                         x.EngineNo ? `${x.IsElectric ? 'Motor' : 'Engine'} ${x.EngineNo}` : ''
                     ]
@@ -476,7 +478,7 @@ async function loadPdiHold
     for (const line of pending)
     {
         const name =
-            String(line.ChassisNo || line.ProductName || 'Bike');
+            String(line.ChassisNo || plainBikeName(line.ProductName) || 'Bike');
 
         try
         {
@@ -505,7 +507,7 @@ async function loadPdiHold
     }
 
     return {
-        hold:pending.map(line => String(line.ChassisNo || line.ProductName || 'Bike')),
+        hold:pending.map(line => String(line.ChassisNo || plainBikeName(line.ProductName) || 'Bike')),
         sheets,
         notes
     };
@@ -676,16 +678,49 @@ export function salesInvoicePrintSource
                         .getById(String(id))
                 );
 
+            // Allow Draft Print (0116 / 0117 / 0118) : a Draft or
+            // Approved invoice prints as a draft copy
+            let draftCopy =
+                false;
+
+            if
+            (
+                !!page.switches.PRINT_DRAFT
+                &&
+                ['Draft', 'Approved'].includes(String(invoice.Status ?? ''))
+            )
+            {
+                try
+                {
+                    draftCopy =
+                        switchOn(
+                            await injector.get(VoucherSwitchesService).load(),
+                            page.switches.PRINT_DRAFT.toUpperCase(),
+                            false);
+                }
+                catch
+                {
+                    draftCopy =
+                        false;
+                }
+            }
+
+            // a draft copy is not held for the PDI
             const pdi =
-                await loadPdiHold(injector, page, invoice);
+                draftCopy
+                    ? { hold:[] as string[], sheets:[] as BikeDeliverySheet[], notes:[] as string[] }
+                    : await loadPdiHold(injector, page, invoice);
 
             return {
                 invoice,
+
+                draftCopy,
                 terms:
                     await loadDocumentTerms(
                         injector,
                         `SI${page.pageType}`,
-                        id
+                        id,
+                        termsSaleType(invoice)
                     ),
                 receipt:
                     await loadReceipt(
@@ -718,7 +753,7 @@ export function salesInvoicePrintSource
             (
                 !status
                 ||
-                status === 'Draft'
+                (status === 'Draft' && !data.draftCopy)
             )
             {
                 return 'A draft sales invoice cannot be printed. Approve it first.';
@@ -780,7 +815,8 @@ export function salesInvoicePrintSource
                                 stamp:kit.isOn(VOUCHER_SWITCH.PRINT_STAMP, true),
                                 customerPayments:!!page.switches.PRINT_CUSTOMER_PAYMENTS && kit.isOn(page.switches.PRINT_CUSTOMER_PAYMENTS, false),
                                 showDiscount:!page.switches.PRINT_SHOW_DISCOUNT || kit.isOn(page.switches.PRINT_SHOW_DISCOUNT, true),
-                                showRegistration:!page.switches.PRINT_SHOW_REGISTRATION || kit.isOn(page.switches.PRINT_SHOW_REGISTRATION, true)
+                                showRegistration:!page.switches.PRINT_SHOW_REGISTRATION || kit.isOn(page.switches.PRINT_SHOW_REGISTRATION, true),
+                                showWorkflow:kit.isOn(page.switches.PRINT_WORKFLOW_DATES, true)
                             },
                             'customer'
                         ),
@@ -807,7 +843,7 @@ export function salesInvoicePrintSource
                 // held (PDI pending) : left out
                 available:
                     data =>
-                        pdiBlock(data).length === 0,
+                        !data.draftCopy && pdiBlock(data).length === 0,
 
                 render:
                     (data, kit) =>
@@ -822,7 +858,8 @@ export function salesInvoicePrintSource
                                 stamp:kit.isOn(VOUCHER_SWITCH.PRINT_STAMP, true),
                                 customerPayments:!!page.switches.PRINT_CUSTOMER_PAYMENTS && kit.isOn(page.switches.PRINT_CUSTOMER_PAYMENTS, false),
                                 showDiscount:!page.switches.PRINT_SHOW_DISCOUNT || kit.isOn(page.switches.PRINT_SHOW_DISCOUNT, true),
-                                showRegistration:!page.switches.PRINT_SHOW_REGISTRATION || kit.isOn(page.switches.PRINT_SHOW_REGISTRATION, true)
+                                showRegistration:!page.switches.PRINT_SHOW_REGISTRATION || kit.isOn(page.switches.PRINT_SHOW_REGISTRATION, true),
+                                showWorkflow:kit.isOn(page.switches.PRINT_WORKFLOW_DATES, true)
                             },
                             'office'
                         ),
@@ -845,6 +882,11 @@ export function salesInvoicePrintSource
                 title:'Money Receipt',
 
                 icon:'fas fa-hand-holding-dollar',
+
+                // a draft copy : nothing is received on paper yet
+                available:
+                    data =>
+                        !data.draftCopy,
 
                 render:
                     (data, kit) =>
@@ -889,7 +931,7 @@ export function salesInvoicePrintSource
                 // held (PDI pending) : left out, like the invoice
                 available:
                     data =>
-                        hasPerBike(data) && pdiBlock(data).length === 0,
+                        !data.draftCopy && hasPerBike(data) && pdiBlock(data).length === 0,
 
                 render:
                     (data, kit) =>
@@ -905,7 +947,8 @@ export function salesInvoicePrintSource
                                             stamp:kit.isOn(VOUCHER_SWITCH.PRINT_STAMP, true),
                                             customerPayments:!!page.switches.PRINT_CUSTOMER_PAYMENTS && kit.isOn(page.switches.PRINT_CUSTOMER_PAYMENTS, false),
                                             showDiscount:!page.switches.PRINT_SHOW_DISCOUNT || kit.isOn(page.switches.PRINT_SHOW_DISCOUNT, true),
-                                            showRegistration:!page.switches.PRINT_SHOW_REGISTRATION || kit.isOn(page.switches.PRINT_SHOW_REGISTRATION, true)
+                                            showRegistration:!page.switches.PRINT_SHOW_REGISTRATION || kit.isOn(page.switches.PRINT_SHOW_REGISTRATION, true),
+                                showWorkflow:kit.isOn(page.switches.PRINT_WORKFLOW_DATES, true)
                                         },
                                         'customer'))
                             .join('\n'),
@@ -990,7 +1033,7 @@ export function salesInvoicePrintSource
                 // held (PDI pending) : left out
                 available:
                     data =>
-                        pdiBlock(data).length === 0,
+                        !data.draftCopy && pdiBlock(data).length === 0,
 
                 render:
                     (data, kit) =>
@@ -1013,4 +1056,29 @@ export function salesInvoicePrintSource
             }
         ]
     };
+}
+
+
+// The sale type of the invoice, for its Terms & Conditions
+function termsSaleType
+(
+    invoice:
+        any
+):
+    string
+{
+    const term =
+        String(invoice?.PaymentTerm ?? '');
+
+    if (term === 'Credit')
+    {
+        return 'Credit';
+    }
+
+    if (term === 'EMI')
+    {
+        return String(invoice?.EmiType ?? '') === 'InHouse' ? 'InHouse' : 'CardEmi';
+    }
+
+    return 'Cash';
 }

@@ -27,6 +27,11 @@ export interface TermsOperation
     DefaultSetPublicId:
         string;
 
+    // The sale types of the operation's documents ([] = none) :
+    // Cash / Credit / CardEmi / InHouse
+    SaleTypes:
+        string[];
+
     // Title the next set gets (e.g. "Sales Invoice - MB 2")
     NextTitle:
         string;
@@ -72,6 +77,16 @@ export interface TermsConditionLine
 
     TextBn:
         string;
+
+    // true = on every new document; false = optional (picked per
+    // document in the form's Terms & Conditions pop-up)
+    IsDefault:
+        boolean;
+
+    // Sales Invoices : the sale types the term is for ([] = every
+    // sale type) : Cash / Credit / CardEmi / InHouse
+    SaleTypes:
+        string[];
 }
 
 export interface TermsConditionSet
@@ -124,5 +139,16 @@ export interface TermsConditionDefaults
 export function emptyTermsLine():
     TermsConditionLine
 {
-    return { TextEn:'', TextBn:'' };
+    return { TextEn:'', TextBn:'', IsDefault:true, SaleTypes:[] };
 }
+
+
+// Sale types of the sales invoices (a term can be limited to some)
+export const TERMS_SALE_TYPE_NAMES:
+    Record<string, string> =
+{
+    Cash:'Cash',
+    Credit:'Credit',
+    CardEmi:'Card EMI',
+    InHouse:'In-House EMI'
+};

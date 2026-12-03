@@ -15,7 +15,7 @@ ROLLBACK;
                  their Sales Returns, Bike Deliveries, Warranty
                  records, VAT challans of those invoices, the
                  gifts given with the bikes (their accessory stock
-                 goes back)
+                 goes back), their Accessories Delivery challans
     Bookings     every Booking - MB (+ collections)
     Quotations   every Sales Quotation - MB (+ lines)
     Registration Customer Files made by the invoices (+ fees,
@@ -631,6 +631,13 @@ BEGIN
     IF to_regclass('public."BikeGiftIssues"') IS NOT NULL THEN
         DELETE FROM public."BikeGiftIssues" WHERE "SalesInvoiceId" = ANY (v_ids);
         GET DIAGNOSTICS n = ROW_COUNT; RAISE NOTICE 'BikeGiftIssues : %', n;
+    END IF;
+
+    -- ---------- Accessories Delivery challans (ADL-...) of these
+    -- invoices : the head only, its items are the gifts above ----------
+    IF to_regclass('public."BikeAccessoryDeliveries"') IS NOT NULL THEN
+        DELETE FROM public."BikeAccessoryDeliveries" WHERE "SalesInvoiceNo" = ANY (v_nos);
+        GET DIAGNOSTICS n = ROW_COUNT; RAISE NOTICE 'BikeAccessoryDeliveries : %', n;
     END IF;
 
     IF to_regclass('public."BikeDeliveries"') IS NOT NULL THEN

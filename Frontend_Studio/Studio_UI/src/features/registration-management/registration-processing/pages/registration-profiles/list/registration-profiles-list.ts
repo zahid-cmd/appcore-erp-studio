@@ -2,6 +2,8 @@
 // Imports
 //===============================================================
 
+import { plainBikeName } from '../../../../../../shared/print/customer-name';
+
 import
 {
     ChangeDetectorRef,
@@ -966,6 +968,7 @@ export class RegistrationProfilesList
 
         return {
             ...x,
+            ModelName:plainBikeName(x.ModelName),
             ProfileDateText:this.dateText(x.ProfileDate),
             AmountText:formatMoney(x.Amount),
             AmountTitle:x.RegistrationTypeName ? `Registration type : ${x.RegistrationTypeName}` : '',

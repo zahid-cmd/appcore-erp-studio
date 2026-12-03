@@ -2,6 +2,8 @@
 // Imports
 //===============================================================
 
+import { plainBikeName, plainCustomerName } from '../../../../../shared/print/customer-name';
+
 import
 {
     TextareaComponent
@@ -192,6 +194,12 @@ import
     CkdStatusChange
 }
 from '../../../../inventory-management/inventory-status/ckd-documents/ckd-status-dialog/ckd-status-dialog';
+
+import
+{
+    MembershipCardPickComponent
+}
+from '../membership-card-pick/membership-card-pick';
 
 
 import
@@ -443,6 +451,10 @@ interface EntryLine
     // MB : free accessories kept Pending on purpose ("4,9")
     GiftHold?:
         string;
+
+    // MB : the Membership Card picked for this bike (null = none)
+    MembershipCardId?:
+        number | null;
 }
 
 // One row of the items table : what was entered + the server's
@@ -544,7 +556,8 @@ const SALES_INVOICE_DEFAULTS_CACHE =
         ChargePreviewComponent,
         BikeShelfComponent,
         ProductShelfComponent,
-        CkdStatusDialogComponent
+        CkdStatusDialogComponent,
+        MembershipCardPickComponent
 
     ],
 
@@ -1148,6 +1161,14 @@ implements OnInit, OnDestroy
         string
     {
         return `${this.isQuotation ? 'SQ' : 'SI'}${this.page.pageType}`;
+    }
+
+    // The terms follow the sale type of the invoice (the tab of
+    // MB, the payment term of SP / AC); a quotation has none
+    get termsSaleType():
+        string
+    {
+        return this.isQuotation ? '' : this.saleTab;
     }
 
     // The saved document ('' = a new one)
@@ -1942,6 +1963,8 @@ implements OnInit, OnDestroy
 
         this.pickReturnedCustomer();
 
+        this.loadEnquiryLink(0);
+
         this.takeQuotationFromRoute();
     }
 
@@ -2484,6 +2507,16 @@ implements OnInit, OnDestroy
         this.registrationOpen =
             false;
 
+        // MB : the Sales Enquiry of the sale (Enquiry Driven
+        // Customer Setup)
+        this.enquiryId =
+            invoice.SalesEnquiryId ?? null;
+
+        this.enquiryNo =
+            invoice.SalesEnquiryNo ?? '';
+
+        this.loadEnquiryLink(invoice.SalesInvoiceId);
+
         // MB : the booking taken (advance paid already)
         this.bookingId =
             invoice.BookingId ?? null;
@@ -2564,6 +2597,9 @@ implements OnInit, OnDestroy
 
         this.setInitialState();
 
+        // view mode too : Print on a Draft / Approved invoice
+        this.loadDraftPrintSwitch();
+
         if
         (
             this.isEditable
@@ -2623,7 +2659,8 @@ implements OnInit, OnDestroy
             ColorName:line.ColorName ?? '',
             ManufactureYear:line.ManufactureYear ?? null,
             CkdStatus:line.CkdStatus ?? '',
-            GiftHold:line.GiftHold ?? ''
+            GiftHold:line.GiftHold ?? '',
+            MembershipCardId:line.MembershipCardId ?? null
         };
     }
 
@@ -2670,6 +2707,36 @@ implements OnInit, OnDestroy
                         // The saved card stays
                     }
             });
+    }
+
+
+    //===========================================================
+    // Allow Draft Print (0116 / 0117 / 0118) : read for a saved
+    // invoice in any mode (the payment setup is not loaded on view)
+    //===========================================================
+    private loadDraftPrintSwitch():
+        void
+    {
+        const code =
+            this.page.switches.PRINT_DRAFT;
+
+        if (!code)
+        {
+            return;
+        }
+
+        void this.voucherSwitches
+            .load()
+            .then
+            (
+                switches =>
+                {
+                    this.draftPrintOn =
+                        switchOn(switches, code.toUpperCase(), false);
+
+                    this.refresh();
+                }
+            );
     }
 
 
@@ -2727,6 +2794,12 @@ implements OnInit, OnDestroy
                     // Missing switch = one receipt mode (RV page)
                     this.multiMode =
                         switchOn(switches, VOUCHER_SWITCH.RV_MULTI_MODE, false);
+
+                    // Allow Draft Print (0116 / 0117 / 0118)
+                    this.draftPrintOn =
+                        !!this.page.switches.PRINT_DRAFT
+                        &&
+                        switchOn(switches, this.page.switches.PRINT_DRAFT.toUpperCase(), false);
 
                     this.refresh();
                 }
@@ -3079,6 +3152,35 @@ implements OnInit, OnDestroy
         this.refresh();
     }
 
+    // Search button of the plain customer box : the list under
+    // the box opens at once
+    searchCustomerNow():
+        void
+    {
+        if (this.customer || !this.isEditable)
+        {
+            return;
+        }
+
+        if (this.customerQuery.trim().length < 3)
+        {
+            this.customerMessage =
+                'Type at least 3 letters or digits of the phone or name, then press Search.';
+
+            this.refresh();
+
+            return;
+        }
+
+        this.customerMessage =
+            '';
+
+        this.scheduleCustomerSearch(this.customerQuery);
+
+        this.refresh();
+    }
+
+
     private scheduleCustomerSearch
     (
         text:
@@ -3349,15 +3451,30 @@ implements OnInit, OnDestroy
         const corporate =
             this.isBikes && this.saleType === 'Corporate';
 
+        // the enquiry picked comes back too (?enquiry=12)
+        const backParams =
+            [
+                corporate ? 'saleType=Corporate' : '',
+                this.showEnquiry && this.enquiryId ? `enquiry=${this.enquiryId}` : '',
+
+                // back from Customer Profiles : it does not open by itself again
+                this.showEnquiry ? 'newcust=1' : ''
+            ]
+            .filter(x => x !== '');
+
         const back =
             this.router.url.split('?')[0]
             +
-            (corporate ? '?saleType=Corporate' : '');
+            (backParams.length > 0 ? '?' + backParams.join('&') : '');
 
         const phone =
             isCustomerPhone(this.phoneText)
                 ? this.phoneText
                 : '';
+
+        // the enquirer himself becomes the customer : his name too
+        const enquirer =
+            this.showEnquiry ? this.enquiryPicked : null;
 
         void this.router.navigate(
             [
@@ -3374,6 +3491,11 @@ implements OnInit, OnDestroy
 
                     phone:
                         phone || null,
+
+                    name:
+                        enquirer && enquirer.EnquiryFor !== 'Referrer' && phone && enquirer.EnquirerMobile === phone
+                            ? enquirer.EnquirerName || null
+                            : null,
 
                     // MB : the customer's category follows the tab
                     // (Individual / Corporate) and is locked there
@@ -3536,6 +3658,13 @@ implements OnInit, OnDestroy
                         this.lookedUpPhone =
                             phone;
 
+                        // back from New Enquiry (switch ON) : asked once
+                        const autoNew =
+                            this.enquiryAutoCustomer;
+
+                        this.enquiryAutoCustomer =
+                            false;
+
                         if
                         (
                             result.Found
@@ -3553,6 +3682,54 @@ implements OnInit, OnDestroy
                                 // for the next event)
                                 this.refresh();
                             }
+
+                            return;
+                        }
+
+                        // The enquirer is not a customer yet : Customer Profiles
+                        // opens filled with his name and mobile
+                        if (autoNew)
+                        {
+                            this.customer =
+                                null;
+
+                            // Asked first (owner 2026-12-03). No / closed :
+                            // the invoice stays as it loaded, no customer
+                            // filled; Complete Profile does it later
+                            const enquirer =
+                                this.enquiryPicked?.EnquirerName || 'The enquirer';
+
+                            this.customerQuery =
+                                '';
+
+                            this.phoneText =
+                                '';
+
+                            this.lookedUpPhone =
+                                '';
+
+                            this.customerMessage =
+                                '';
+
+                            this.canAddWalkIn =
+                                false;
+
+                            this.confirmDialog.open(
+                                'Complete Customer Profile',
+                                `The enquiry is saved. ${enquirer} is not a customer yet. Complete the customer profile now?`,
+                                () =>
+                                {
+                                    setTimeout(
+                                        () =>
+                                            this.completeProfile()
+                                    );
+                                },
+                                'Yes',
+                                'No',
+                                'primary'
+                            );
+
+                            this.refresh();
 
                             return;
                         }
@@ -4971,6 +5148,1316 @@ implements OnInit, OnDestroy
     // Every active bike (model and colour) : the shelf shows the
     // ones with no stock as "Out of stock" (owner 2026-12-02).
     // Loaded once, when the shelf first opens.
+    //===========================================================
+    // Enquiry Driven Customer Setup (owner 2026-12-03)
+    //
+    // The company has Enquiry Management and the switch
+    // CFG-MOD-010-0042 is ON : a Sales Invoice - MB starts from a
+    // Sales Enquiry (required). Picking it offers the enquirer's
+    // mobile as the customer; the buyer may be someone else (the
+    // father, brother or friend enquired) : any customer can be
+    // picked or added, the enquiry is linked all the same.
+    // OFF : nothing of this shows.
+    //===========================================================
+
+    enquiryDriven:
+        boolean =
+        false;
+
+    enquiryList:
+        import('../sales-invoice.model').SalesInvoiceEnquiry[] =
+        [];
+
+    enquiryItems:
+        SelectItem[] =
+        [];
+
+    enquiryId:
+        number | null =
+        null;
+
+    enquiryNo:
+        string =
+        '';
+
+    get showEnquiry():
+        boolean
+    {
+        return this.isBikes && !this.isQuotation && this.enquiryDriven;
+    }
+
+    get enquiryPicked():
+        import('../sales-invoice.model').SalesInvoiceEnquiry | null
+    {
+        return this.enquiryList.find(x => x.SalesEnquiryId === this.enquiryId) ?? null;
+    }
+
+    // A new document : the cursor waits in the customer box (with
+    // and without Enquiry Driven Customer Setup). It gives up when
+    // the user is already somewhere else.
+    private focusCustomerBox
+    (
+        tries:
+            number = 40
+    ):
+        void
+    {
+        setTimeout
+        (
+            () =>
+            {
+                if (this.customer || this.enquiryLinkInvoiceId > 0 || this.finderOpen)
+                {
+                    return;
+                }
+
+                const active =
+                    document.activeElement;
+
+                if (active && active !== document.body && active.tagName !== 'BUTTON')
+                {
+                    return;
+                }
+
+                const box =
+                    document.querySelector('.si-find-row input, .si-cust-like-find input') as HTMLInputElement | null;
+
+                if (box && !box.readOnly && !box.disabled)
+                {
+                    box.focus();
+
+                    return;
+                }
+
+                if (tries > 0)
+                {
+                    this.focusCustomerBox(tries - 1);
+                }
+            },
+            150
+        );
+    }
+
+
+    private loadEnquiryLink
+    (
+        invoiceId:
+            number
+    ):
+        void
+    {
+        this.enquiryLinkInvoiceId =
+            invoiceId;
+
+        // (the Membership Card pick of the bikes, switch 0122)
+        this.loadMembershipCards();
+
+        if (!this.isBikes || this.isQuotation)
+        {
+            this.focusCustomerBox();
+
+            return;
+        }
+
+        this.salesInvoiceService
+            .getEnquiryLink(invoiceId)
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe
+            ({
+                next:
+                    link =>
+                    {
+                        this.enquiryDriven =
+                            link.Driven;
+
+                        this.enquiryList =
+                            link.Enquiries;
+
+                        this.enquiryItems =
+                            link.Enquiries.map
+                            (
+                                x =>
+                                ({
+                                    label:
+                                        [x.EnquiryNo, x.EnquirerName, x.EnquirerMobile, x.ModelName]
+                                            .filter(t => !!t)
+                                            .join(' · '),
+                                    value:
+                                        x.SalesEnquiryId
+                                })
+                            );
+
+                        // back from New Enquiry / New customer : ?enquiry=12
+                        const asked =
+                            Number(this.route.snapshot.queryParamMap.get('enquiry') ?? 0);
+
+                        if
+                        (
+                            link.Driven
+                            &&
+                            !this.enquiryAskedDone
+                            &&
+                            !this.enquiryId
+                            &&
+                            asked > 0
+                            &&
+                            this.isEditable
+                            &&
+                            link.Enquiries.some(x => x.SalesEnquiryId === asked)
+                        )
+                        {
+                            this.enquiryAskedDone =
+                                true;
+
+                            this.enquiryId =
+                                asked;
+
+                            if (!this.phoneText)
+                            {
+                                this.enquiryAutoCustomer =
+                                    this.route.snapshot.queryParamMap.get('newcust') !== '1';
+
+                                this.offerEnquirer();
+                            }
+                        }
+
+                        this.refresh();
+
+                        this.focusCustomerBox();
+                    },
+                error:
+                    () =>
+                    {
+                        // the server still asks for the enquiry on
+                        // save when the switch is ON
+                        this.focusCustomerBox();
+                    }
+            });
+    }
+
+    onEnquiryChange
+    (
+        value:
+            unknown
+    ):
+        void
+    {
+        const id =
+            Number(value ?? 0);
+
+        this.enquiryId =
+            id > 0 ? id : null;
+
+        this.actionError =
+            '';
+
+        this.onChanged();
+
+        this.offerEnquirer();
+
+        this.refresh();
+    }
+
+    // No customer yet : the enquirer's mobile is looked up (found :
+    // picked; not found : New customer keeps his name and mobile)
+    private offerEnquirer():
+        void
+    {
+        const enquiry =
+            this.enquiryPicked;
+
+        if
+        (
+            !enquiry
+            ||
+            this.customer
+            ||
+            !this.isEditable
+            ||
+            // a referrer is never the buyer : Link Customer on the card
+            enquiry.EnquiryFor === 'Referrer'
+            ||
+            !isCustomerPhone(enquiry.EnquirerMobile)
+        )
+        {
+            return;
+        }
+
+        this.customerQuery =
+            enquiry.EnquirerMobile;
+
+        this.phoneText =
+            enquiry.EnquirerMobile;
+
+        this.lookedUpPhone =
+            '';
+
+        this.findCustomer();
+    }
+
+    //===========================================================
+    // Switch ON : ONE search box with a Search button. The pop-up
+    // shows Customer Profiles and Enquiry Profiles side by side
+    // (owner 2026-12-03). Switch OFF : none of this is used.
+    //===========================================================
+    finderOpen:
+        boolean =
+        false;
+
+    finderTerm:
+        string =
+        '';
+
+    // what Customer Profiles was searched for
+    finderSearched:
+        string =
+        '';
+
+    // Enquiry Profiles has its own search box (owner 2026-12-03)
+    finderEnqTerm:
+        string =
+        '';
+
+    finderEnqSearched:
+        string =
+        '';
+
+    finderCustomers:
+        SalesInvoiceCustomerSearchItem[] =
+        [];
+
+    finderLoading:
+        boolean =
+        false;
+
+    finderError:
+        string =
+        '';
+
+    // the customer row picked in the pop-up (the enquiry is next)
+    finderCustomer:
+        SalesInvoiceCustomerSearchItem | null =
+        null;
+
+    // "Motor Bikes - REVOO - A04" is shown as "REVOO - A04"
+    readonly plainBike =
+        plainBikeName;
+
+    // "NAME - mobile" saved on an old enquiry : the name alone
+    readonly plainCustomer =
+        plainCustomerName;
+
+    // the enquiry row clicked in the pop-up : it goes to the
+    // invoice on OK only (owner 2026-12-03)
+    finderEnquiryId:
+        number | null =
+        null;
+
+    // what the pop-up shows as picked : the row clicked, else the
+    // enquiry already on the invoice
+    get finderEnquirySel():
+        number | null
+    {
+        return this.finderEnquiryId ?? this.enquiryId ?? null;
+    }
+
+    private get finderEnquiryRow():
+        import('../sales-invoice.model').SalesInvoiceEnquiry | null
+    {
+        const id =
+            this.finderEnquirySel;
+
+        return this.enquiryList.find(x => x.SalesEnquiryId === id) ?? null;
+    }
+
+    private finderSeq =
+        0;
+
+    // back from New Enquiry : the enquirer is not a customer yet,
+    // Customer Profiles opens by itself (once)
+    private enquiryAutoCustomer =
+        false;
+
+    private enquiryAskedDone =
+        false;
+
+    private enquiryLinkInvoiceId =
+        0;
+
+
+    // Typing only fills the box : nothing is searched until Search
+    onFindQuery
+    (
+        value:
+            string | number
+    ):
+        void
+    {
+        this.onCustomerQuery(value);
+
+        if (this.customerSearchTimer)
+        {
+            clearTimeout(this.customerSearchTimer);
+
+            this.customerSearchTimer =
+                null;
+        }
+
+        this.customerSearchSeq++;
+
+        this.closeCustomerResults();
+
+        this.refresh();
+    }
+
+
+    openFinder():
+        void
+    {
+        if (!this.showEnquiry || !this.isEditable)
+        {
+            return;
+        }
+
+        const term =
+            (
+                this.customer
+                    ? this.phoneText
+                    : (this.customerQuery || this.phoneText)
+            ).trim();
+
+        this.customerMessage =
+            '';
+
+        // The enquiry is on the invoice already and a full mobile is
+        // typed : the one customer under it is the buyer, no pop-up
+        const enquiryId =
+            this.enquiryId;
+
+        if
+        (
+            enquiryId
+            && !this.customer
+            && !!this.customerQuery.trim()
+            && /^[\d\s-]+$/.test(term)
+            && isCustomerPhone(term.replace(/\D/g, ''))
+        )
+        {
+            const seq =
+                ++this.finderSeq;
+
+            this.salesInvoiceService
+                .searchCustomers(term)
+                .pipe(takeUntilDestroyed(this.destroyRef))
+                .subscribe
+                ({
+                    next:
+                        items =>
+                        {
+                            if (seq !== this.finderSeq)
+                            {
+                                return;
+                            }
+
+                            const list =
+                                items ?? [];
+
+                            if (list.length === 1 && this.enquiryId === enquiryId && !this.customer)
+                            {
+                                this.finderApply(enquiryId, list[0]);
+                                return;
+                            }
+
+                            this.showFinder(term);
+                        },
+                    error:
+                        () =>
+                        {
+                            if (seq === this.finderSeq)
+                            {
+                                this.showFinder(term);
+                            }
+                        }
+                });
+
+            return;
+        }
+
+        // one or two letters are no search : the pop-up opens empty
+        this.showFinder(term.length < 3 ? '' : term);
+    }
+
+
+    // Another Buyer on the enquiry card : the enquiry stays, the
+    // pop-up opens for the customer
+    finderAnotherBuyer():
+        void
+    {
+        if (!this.showEnquiry || !this.isEditable)
+        {
+            return;
+        }
+
+        this.customerMessage =
+            '';
+
+        this.showFinder('');
+    }
+
+
+    private showFinder
+    (
+        term:
+            string
+    ):
+        void
+    {
+        // what was typed on the invoice is looked up on both sides
+        this.finderTerm =
+            term;
+
+        this.finderEnqTerm =
+            term;
+
+        this.finderEnqSearched =
+            term;
+
+        this.finderCustomer =
+            null;
+
+        this.finderEnquiryId =
+            null;
+
+        this.finderOpen =
+            true;
+
+        // enquiries added meanwhile show too
+        this.loadEnquiryLink(this.enquiryLinkInvoiceId);
+
+        this.runFinder();
+
+        // the cursor waits in the search box of the pop-up
+        setTimeout
+        (
+            () =>
+                (document.querySelector('.si-find-bar input') as HTMLInputElement | null)?.focus(),
+            60
+        );
+    }
+
+
+    closeFinder():
+        void
+    {
+        this.finderSeq++;
+
+        this.finderOpen =
+            false;
+
+        this.finderLoading =
+            false;
+
+        this.finderCustomers =
+            [];
+
+        this.finderCustomer =
+            null;
+
+        this.finderEnquiryId =
+            null;
+
+        this.finderError =
+            '';
+
+        this.refresh();
+    }
+
+
+    onFinderTerm
+    (
+        value:
+            string | number
+    ):
+        void
+    {
+        this.finderTerm =
+            String(value ?? '').substring(0, 60);
+    }
+
+
+    onFinderEnqTerm
+    (
+        value:
+            string | number
+    ):
+        void
+    {
+        this.finderEnqTerm =
+            String(value ?? '').substring(0, 60);
+
+        // an emptied box shows every open enquiry again
+        if (!this.finderEnqTerm.trim() && this.finderEnqSearched)
+        {
+            this.finderEnqSearched =
+                '';
+
+            this.refresh();
+        }
+    }
+
+
+    // Enquiry Profiles : the open enquiries are here already, the
+    // box only narrows them
+    runFinderEnq():
+        void
+    {
+        this.finderEnqSearched =
+            this.finderEnqTerm.trim();
+
+        this.refresh();
+    }
+
+
+    // Clear icon of a section : its search box, its list and the
+    // row selected here. What is on the invoice already stays.
+    finderClearCustomer():
+        void
+    {
+        this.finderTerm =
+            '';
+
+        this.runFinder();
+
+        this.finderFocus(0);
+    }
+
+
+    finderClearEnquiry():
+        void
+    {
+        this.finderEnqTerm =
+            '';
+
+        this.finderEnqSearched =
+            '';
+
+        this.finderEnquiryId =
+            null;
+
+        this.refresh();
+
+        this.finderFocus(1);
+    }
+
+
+    private finderFocus
+    (
+        index:
+            number
+    ):
+        void
+    {
+        setTimeout
+        (
+            () =>
+                (document.querySelectorAll('.si-find-panel > .si-find-bar input')[index] as HTMLInputElement | undefined)?.focus(),
+            60
+        );
+    }
+
+
+    runFinder():
+        void
+    {
+        const term =
+            this.finderTerm.trim();
+
+        const seq =
+            ++this.finderSeq;
+
+        const bringPhone =
+            this.finderBringPhone;
+
+        this.finderBringPhone =
+            '';
+
+        this.finderCustomer =
+            null;
+
+        this.finderCustomers =
+            [];
+
+        if (!term)
+        {
+            this.finderLoading =
+                false;
+
+            this.finderSearched =
+                '';
+
+            this.finderError =
+                '';
+
+            this.refresh();
+
+            return;
+        }
+
+        if (term.length < 3)
+        {
+            this.finderLoading =
+                false;
+
+            this.finderError =
+                'Type at least 3 letters or digits, then press Search.';
+
+            this.refresh();
+
+            return;
+        }
+
+        this.finderSearched =
+            term;
+
+        this.finderError =
+            '';
+
+        this.finderLoading =
+            true;
+
+        this.refresh();
+
+        this.salesInvoiceService
+            .searchCustomers(term)
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe
+            ({
+                next:
+                    items =>
+                    {
+                        if (seq !== this.finderSeq)
+                        {
+                            return;
+                        }
+
+                        this.finderLoading =
+                            false;
+
+                        this.finderCustomers =
+                            items ?? [];
+
+                        // asked by a double click on an enquiry : his
+                        // customer (same mobile) is selected, when one
+                        if (bringPhone)
+                        {
+                            const same =
+                                this.finderCustomers.filter(x => x.Phone1 === bringPhone || x.Phone2 === bringPhone);
+
+                            this.finderCustomer =
+                                same.length === 1 ? same[0] : null;
+
+                            this.finderBroughtId =
+                                this.finderCustomer?.CustomerId ?? null;
+                        }
+
+                        this.refresh();
+                    },
+
+                error:
+                    error =>
+                    {
+                        if (seq !== this.finderSeq)
+                        {
+                            return;
+                        }
+
+                        this.finderLoading =
+                            false;
+
+                        this.finderError =
+                            this.errorText(error, 'The customer search failed.');
+
+                        this.refresh();
+                    }
+            });
+    }
+
+
+    // Open enquiries : all of them, or those that match the
+    // enquiry search box (the one picked always stays)
+    get finderEnquiries():
+        import('../sales-invoice.model').SalesInvoiceEnquiry[]
+    {
+        const term =
+            this.finderEnqSearched.trim().toLowerCase();
+
+        if (!term)
+        {
+            return this.enquiryList;
+        }
+
+        return this.enquiryList.filter
+        (
+            x =>
+                x.SalesEnquiryId === this.enquiryId
+                ||
+                x.SalesEnquiryId === this.finderEnquiryId
+                ||
+                [x.EnquiryNo, x.EnquirerName, x.EnquirerMobile, x.ModelName]
+                    .some(text => (text || '').toLowerCase().includes(term))
+        );
+    }
+
+
+    isFinderCustomer
+    (
+        item:
+            SalesInvoiceCustomerSearchItem
+    ):
+        boolean
+    {
+        return this.finderCustomer
+            ? this.finderCustomer.CustomerId === item.CustomerId
+            : (!!this.customer && this.customer.CustomerId === item.CustomerId);
+    }
+
+
+    // one side is picked, the other is still to pick
+    get finderStep():
+        boolean
+    {
+        return (!!this.finderCustomer || !!this.customer) !== !!this.finderEnquirySel;
+    }
+
+
+    get finderHint():
+        string
+    {
+        const hasCustomer =
+            !!this.finderCustomer || !!this.customer;
+
+        const enquiryId =
+            this.finderEnquirySel;
+
+        // an enquiry row is clicked : nothing is on the invoice yet
+        const waiting =
+            !!this.finderEnquiryId && this.finderEnquiryId !== this.enquiryId;
+
+        if (hasCustomer && !enquiryId)
+        {
+            return this.finderCustomer ? 'Customer selected. Click his Sales Enquiry on the right too, or press OK.' : 'Customer picked. Now click the Sales Enquiry on the right and press OK, or press New Enquiry.';
+        }
+
+        if (!hasCustomer && enquiryId)
+        {
+            if (this.finderEnquiryRow?.EnquiryFor === 'Referrer')
+            {
+                return waiting
+                    ? 'Referrer selected. Click the customer he brought on the left too, then press OK.'
+                    : 'Referrer picked. Search and click the customer he brought on the left, then press OK. Or press New Customer.';
+            }
+
+            if (waiting && this.finderEnquiryRow && !this.finderEnquiryRow.IsCustomer)
+            {
+                return 'Enquiry selected. He is not a customer yet : press New Customer. Another buyer : click him on the left, then OK.';
+            }
+
+            return waiting
+                ? 'Enquiry selected. Press OK : the enquirer is the buyer. Another buyer : click him on the left too, then OK.'
+                : 'Enquiry picked. OK : the enquirer is the buyer. Another buyer : click him on the left, then OK. Or press New Customer.';
+        }
+
+        if (hasCustomer && enquiryId)
+        {
+            return waiting || !!this.finderCustomer
+                ? 'Both are selected. Press OK to take them to the invoice.'
+                : 'Both are picked. Click another row and press OK to change it.';
+        }
+
+        return 'Search each side in its own box. Click the rows and press OK. Nothing found : press New Enquiry, the customer is added after it.';
+    }
+
+
+    // A customer row : selected only (a second click lets it go).
+    // OK takes it to the invoice (owner 2026-12-03)
+    finderPickCustomer
+    (
+        item:
+            SalesInvoiceCustomerSearchItem
+    ):
+        void
+    {
+        // clicked by hand : he stays whatever enquiry is clicked next
+        this.finderBroughtId =
+            null;
+
+        this.finderCustomer =
+            this.finderCustomer?.CustomerId === item.CustomerId
+                ? null
+                : item;
+
+        this.refresh();
+    }
+
+
+    // OK with a customer row selected
+    private finderTakeCustomer
+    (
+        item:
+            SalesInvoiceCustomerSearchItem
+    ):
+        void
+    {
+
+        // the enquiry is known already (on the invoice, or its row
+        // is clicked here) : done
+        const enquiryId =
+            this.finderEnquirySel;
+
+        if (enquiryId)
+        {
+            this.finderApply(enquiryId, item);
+
+            return;
+        }
+
+        // one open enquiry of his own under this customer's phone :
+        // that one (a referrer's enquiry is not his own purchase)
+        const own =
+            this.enquiryList.filter
+            (
+                x =>
+                    !!x.EnquirerMobile
+                    &&
+                    x.EnquiryFor !== 'Referrer'
+                    &&
+                    (x.EnquirerMobile === item.Phone1 || x.EnquirerMobile === item.Phone2)
+            );
+
+        if (own.length === 1)
+        {
+            this.finderApply(own[0].SalesEnquiryId, item);
+
+            return;
+        }
+
+        // none : the customer alone goes to the invoice. A repeat
+        // customer gets his enquiry from the system on Save; for a
+        // first sale Save asks for the enquiry
+        if (own.length === 0)
+        {
+            this.closeFinder();
+
+            if (!this.customer || this.customer.CustomerId !== item.CustomerId)
+            {
+                this.pickCustomer(item);
+            }
+
+            return;
+        }
+
+        this.refresh();
+    }
+
+
+    // Double click on an enquiry row : the enquiry is selected and
+    // his customer (by the enquiry's mobile) is searched and selected
+    // on the left. A Referrer's enquiry brings nobody : the buyer is
+    // another person. OK still takes them to the invoice
+    // (owner 2026-12-04)
+    private finderBringPhone =
+        '';
+
+    // the customer a double click brought : he goes with his enquiry
+    // (another enquiry row clicked : he is let go)
+    private finderBroughtId:
+        number | null = null;
+
+    private finderDropBrought():
+        void
+    {
+        if (this.finderBroughtId && this.finderCustomer?.CustomerId === this.finderBroughtId)
+        {
+            this.finderCustomer =
+                null;
+        }
+
+        this.finderBroughtId =
+            null;
+    }
+
+    finderBringCustomer
+    (
+        enquiry:
+            import('../sales-invoice.model').SalesInvoiceEnquiry
+    ):
+        void
+    {
+        // (the two clicks before it selected it and let it go)
+        this.finderEnquiryId =
+            enquiry.SalesEnquiryId;
+
+        const phone =
+            (enquiry.EnquirerMobile || '').trim();
+
+        if (enquiry.EnquiryFor === 'Referrer' || !enquiry.IsCustomer || !phone)
+        {
+            this.finderDropBrought();
+
+            this.refresh();
+
+            return;
+        }
+
+        this.finderTerm =
+            phone;
+
+        this.finderBringPhone =
+            phone;
+
+        this.runFinder();
+    }
+
+
+    // An enquiry row : selected only (a second click lets it go).
+    // OK takes it to the invoice, Close leaves the invoice as it was
+    finderPickEnquiry
+    (
+        enquiry:
+            import('../sales-invoice.model').SalesInvoiceEnquiry
+    ):
+        void
+    {
+        this.finderDropBrought();
+
+        this.finderEnquiryId =
+            this.finderEnquiryId === enquiry.SalesEnquiryId
+                ? null
+                : enquiry.SalesEnquiryId;
+
+        this.refresh();
+    }
+
+
+    private finderApply
+    (
+        enquiryId:
+            number,
+
+        customer:
+            SalesInvoiceCustomerSearchItem | null
+    ):
+        void
+    {
+        this.enquiryId =
+            enquiryId;
+
+        this.actionError =
+            '';
+
+        this.onChanged();
+
+        this.closeFinder();
+
+        if (customer)
+        {
+            if (!this.customer || this.customer.CustomerId !== customer.CustomerId)
+            {
+                this.pickCustomer(customer);
+            }
+        }
+        else if (!this.customer)
+        {
+            // the enquirer himself is the customer
+            this.offerEnquirer();
+        }
+
+        this.refresh();
+    }
+
+
+    // OK on the pop-up : back to the invoice with the enquiry
+    // picked. The enquirer is not a customer yet : asked once
+    // (Yes : Customer Profiles; No : the Complete Profile button
+    // stays on the Customer card)
+    finderOk():
+        void
+    {
+        if (this.finderCustomer)
+        {
+            this.finderTakeCustomer(this.finderCustomer);
+
+            return;
+        }
+
+        this.finderTakeEnquiry();
+
+        const enquiry =
+            this.enquiryPicked;
+
+        const picked =
+            this.finderCustomer;
+
+        this.closeFinder();
+
+        if (!enquiry || this.customer)
+        {
+            return;
+        }
+
+        if (picked)
+        {
+            this.pickCustomer(picked);
+
+            return;
+        }
+
+        // a referrer : Link Customer waits on the card
+        if (enquiry.EnquiryFor === 'Referrer')
+        {
+            return;
+        }
+
+        if (enquiry.IsCustomer)
+        {
+            this.offerEnquirer();
+
+            return;
+        }
+
+        this.confirmDialog.open(
+            'Complete Customer Profile',
+            `${enquiry.EnquirerName || 'The enquirer'} is not a customer yet. Complete the customer profile now?`,
+            () =>
+            {
+                setTimeout(
+                    () =>
+                        this.completeProfile()
+                );
+            },
+            'Yes',
+            'No',
+            'primary'
+        );
+    }
+
+
+    // The enquiry row clicked in the pop-up goes to the invoice
+    private finderTakeEnquiry():
+        void
+    {
+        if (!this.finderEnquiryId || this.finderEnquiryId === this.enquiryId)
+        {
+            return;
+        }
+
+        this.enquiryId =
+            this.finderEnquiryId;
+
+        this.actionError =
+            '';
+
+        this.onChanged();
+    }
+
+
+    // Customer card : the enquiry picked, its enquirer not a
+    // customer yet (name, mobile, bike) with Complete Profile
+    get enquiryCard():
+        import('../sales-invoice.model').SalesInvoiceEnquiry | null
+    {
+        const enquiry =
+            this.showEnquiry && this.isEditable && !this.customer
+                ? this.enquiryPicked
+                : null;
+
+        return enquiry && (!enquiry.IsCustomer || enquiry.EnquiryFor === 'Referrer')
+            ? enquiry
+            : null;
+    }
+
+
+    // Card strip : the enquirer is another person than the buyer
+    enquirerIsOther
+    (
+        enquiry:
+            import('../sales-invoice.model').SalesInvoiceEnquiry
+    ):
+        boolean
+    {
+        return !!this.customer
+            && !!enquiry.EnquirerMobile
+            && enquiry.EnquirerMobile !== this.customer.Phone;
+    }
+
+
+    enquiryStripTitle
+    (
+        enquiry:
+            import('../sales-invoice.model').SalesInvoiceEnquiry
+    ):
+        string
+    {
+        return [
+            `Sales Enquiry ${enquiry.EnquiryNo}`,
+            enquiry.ModelName,
+            enquiry.PreferredColor,
+            `Enquirer : ${enquiry.EnquirerName} ${enquiry.EnquirerMobile}`
+        ]
+        .filter(x => !!x)
+        .join(' · ');
+    }
+
+
+    // Complete Profile : Customer Profiles opens for the enquirer
+    // of the enquiry picked (name, mobile, location)
+    completeProfile():
+        void
+    {
+        const enquiry =
+            this.enquiryPicked;
+
+        if (!enquiry || this.customer || !this.isEditable)
+        {
+            return;
+        }
+
+        if (isCustomerPhone(enquiry.EnquirerMobile))
+        {
+            this.phoneText =
+                enquiry.EnquirerMobile;
+        }
+
+        this.openNewCustomer();
+    }
+
+
+    // New Customer : Customer Profiles with what is known
+    finderNewCustomer():
+        void
+    {
+        if (this.customer)
+        {
+            return;
+        }
+
+        this.finderTakeEnquiry();
+
+        const enquiry =
+            this.enquiryPicked;
+
+        // what stands in the customer box now (searched or not),
+        // else what was searched last
+        const boxText =
+            this.finderTerm.trim() || this.finderSearched;
+
+        const typed =
+            boxText.replace(/\D/g, '');
+
+        if (/^[\d\s-]+$/.test(boxText) && isCustomerPhone(typed))
+        {
+            this.phoneText =
+                typed;
+        }
+        else if (enquiry && enquiry.EnquiryFor === 'Referrer')
+        {
+            // a referrer is not the buyer : the new customer is the
+            // person he brought, so nothing of the referrer is carried
+            // (owner 2026-12-04)
+            this.phoneText =
+                '';
+        }
+        else if (enquiry && !enquiry.IsCustomer && isCustomerPhone(enquiry.EnquirerMobile))
+        {
+            this.phoneText =
+                enquiry.EnquirerMobile;
+        }
+
+        this.closeFinder();
+
+        this.openNewCustomer();
+    }
+
+
+    // New Enquiry : Sales Enquiries with what is known, back here
+    // with the enquiry picked (?enquiry=12)
+    finderNewEnquiry():
+        void
+    {
+        if (!this.isEditable)
+        {
+            return;
+        }
+
+        const typed =
+            (this.finderEnqSearched || this.finderEnqTerm || this.finderSearched).trim();
+
+        const digits =
+            typed.replace(/\D/g, '');
+
+        const isPhone =
+            /^[\d\s-]+$/.test(typed) && digits.length > 0;
+
+        const picked =
+            this.finderCustomer;
+
+        const mobile =
+            picked?.Phone1
+            ||
+            this.customer?.Phone
+            ||
+            (isPhone ? digits.substring(0, 11) : '');
+
+        const name =
+            picked
+                ? (picked.CustomerName || picked.DisplayName)
+                : (this.customer?.Name || (/[a-zA-Z]/.test(typed) ? typed : ''));
+
+        void this.router.navigate(
+            [
+                '/enquiry-management/enquiry-profiles/sales-enquiries/add'
+            ],
+            {
+                queryParams:
+                {
+                    returnUrl:
+                        this.router.url.split('?')[0],
+
+                    mobile:
+                        mobile || null,
+
+                    name:
+                        name || null
+                }
+            }
+        );
+    }
+
+
+    // A walk-in buyer with no enquiry yet : Sales Enquiries opens
+    // and comes back here with the new enquiry picked
+    openNewEnquiry():
+        void
+    {
+        if (!this.isEditable)
+        {
+            return;
+        }
+
+        void this.router.navigate(
+            [
+                '/enquiry-management/enquiry-profiles/sales-enquiries/add'
+            ],
+            {
+                queryParams:
+                {
+                    returnUrl:
+                        this.router.url.split('?')[0]
+                }
+            }
+        );
+    }
+
     bikeModels:
         SalesInvoiceBikeModel[] =
         [];
@@ -7973,6 +9460,142 @@ implements OnInit, OnDestroy
     // editing by this click.
     //-----------------------------------------------------------
 
+    //-----------------------------------------------------------
+    // Membership Card On Bike Sale (switch CFG-MOD-008-0122, owner
+    // 2026-12-04) : the Membership chip of a bike opens a pop-up;
+    // the card picked stays on the line. Posting gives the
+    // membership (it starts on the delivery date; a paid card is
+    // Active after its fee is collected in Membership Fees
+    // Collection). Nothing of it is in the invoice's money.
+    //-----------------------------------------------------------
+
+    cardPickOn = false;
+
+    membershipCards:
+        import('../sales-invoice.model').SalesInvoiceMembershipCard[] = [];
+
+    membershipPickOpen = false;
+
+    membershipPickEntry:
+        EntryLine | null = null;
+
+    private loadMembershipCards():
+        void
+    {
+        if (!this.isBikes || this.isQuotation)
+        {
+            return;
+        }
+
+        this.salesInvoiceService
+            .getMembershipCards()
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe
+            ({
+                next:
+                    result =>
+                    {
+                        this.cardPickOn = result.On;
+
+                        this.membershipCards = result.Cards;
+
+                        this.refresh();
+                    },
+                error:
+                    () =>
+                    {
+                        this.cardPickOn = false;
+                    }
+            });
+    }
+
+    // The chip shows : the switch is ON, or the line has a card
+    // already (a posted invoice, the switch turned OFF later)
+    membershipShown
+    (
+        entry:
+            EntryLine
+    ):
+        boolean
+    {
+        return !!entry?.ChassisNo && (this.cardPickOn || !!entry.MembershipCardId);
+    }
+
+    membershipName
+    (
+        entry:
+            EntryLine
+    ):
+        string
+    {
+        const id =
+            Number(entry?.MembershipCardId) || 0;
+
+        if (!id)
+        {
+            return '';
+        }
+
+        return this.membershipCards.find(x => x.MembershipCardId === id)?.CardName || 'Card';
+    }
+
+    openMembershipPick
+    (
+        entry:
+            EntryLine,
+        event?:
+            Event
+    ):
+        void
+    {
+        event?.stopPropagation();
+
+        if (!this.isEditable || !this.cardPickOn || !entry?.ChassisNo)
+        {
+            return;
+        }
+
+        this.membershipPickEntry = entry;
+        this.membershipPickOpen = true;
+
+        this.refresh();
+    }
+
+    onMembershipPick
+    (
+        cardId:
+            number | null
+    ):
+        void
+    {
+        if (this.membershipPickEntry && this.isEditable)
+        {
+            const before =
+                Number(this.membershipPickEntry.MembershipCardId) || 0;
+
+            this.membershipPickEntry.MembershipCardId =
+                cardId || null;
+
+            // The card's fee is in the invoice total (Membership
+            // Fees, owner 2026-12-04) : priced again
+            if (before !== (Number(cardId) || 0))
+            {
+                this.scheduleQuote();
+            }
+        }
+
+        this.closeMembershipPick();
+    }
+
+    closeMembershipPick():
+        void
+    {
+        this.membershipPickOpen = false;
+        this.membershipPickEntry = null;
+
+        this.refresh();
+    }
+
     ckdDialogOpen = false;
 
     ckdDialogUnitId:
@@ -10133,7 +11756,7 @@ implements OnInit, OnDestroy
 
         this.quoteSubscription =
             this.salesInvoiceService
-                .quote(this.buildPayload(), this.isQuotation)
+                .quote(this.buildPayload(), this.isQuotation, this.isQuotation ? '' : (this.invoice?.InvoiceNo ?? ''))
                 .pipe(takeUntilDestroyed(this.destroyRef))
                 .subscribe
                 ({
@@ -10775,7 +12398,8 @@ implements OnInit, OnDestroy
                                 ...this.buildPayload(),
                                 Payments:this.deskRows.map(row => this.paymentRow(row))
                             },
-                            this.isQuotation)
+                            this.isQuotation,
+                            this.isQuotation ? '' : (this.invoice?.InvoiceNo ?? ''))
                         .pipe(takeUntilDestroyed(this.destroyRef))
                         .subscribe
                         ({
@@ -12016,7 +13640,8 @@ implements OnInit, OnDestroy
                         SpecialDiscountPercent:line.SpecialPercent,
                         SpecialDiscountTk:line.SpecialTk ?? null,
                         MotorBikeUnitId:line.MotorBikeUnitId ?? null,
-                        GiftHold:line.GiftHold ?? ''
+                        GiftHold:line.GiftHold ?? '',
+                        MembershipCardId:line.MembershipCardId ?? null
                     })
                 ),
             InvoiceSpecialType:special > 0 ? this.specialType : 'None',
@@ -12039,6 +13664,7 @@ implements OnInit, OnDestroy
             BookingId:this.isQuotation ? null : this.bookingId,
             BookingIds:this.isQuotation ? [] : [...this.bookingIds],
             ExchangePurchaseId:this.exchangeSent,
+            SalesEnquiryId:this.showEnquiry ? this.enquiryId : null,
             QuotationId:this.isQuotation ? null : this.quotationLinkId
         };
     }
@@ -12272,14 +13898,16 @@ implements OnInit, OnDestroy
             case 'Draft':
                 return [
                     ...(flags?.CanApprove ? [approve] : []),
-                    edit
+                    edit,
+                    ...(canPrint && this.draftPrintOn ? [print] : [])
                 ];
 
             case 'Approved':
                 return [
                     ...(flags?.CanPost ? [post] : []),
                     ...(flags?.CanReturn ? [returnToDraft] : []),
-                    ...(flags?.CanCancel ? [cancel] : [])
+                    ...(flags?.CanCancel ? [cancel] : []),
+                    ...(canPrint && this.draftPrintOn ? [print] : [])
                 ];
 
             case 'Posted':
@@ -12463,6 +14091,9 @@ implements OnInit, OnDestroy
         {
             return this.quotationSaveIssue();
         }
+
+        // no enquiry picked : the server makes one for a repeat
+        // customer and asks for it on a first sale
 
         if
         (
@@ -14976,6 +16607,17 @@ implements OnInit, OnDestroy
         return this.quote?.RegistrationTotal ?? 0;
     }
 
+    // Membership Fees (owner 2026-12-04) : the fees of the paid
+    // Membership Cards picked for the bikes, in the invoice total
+    // like the registration (edit : the quote; view : the invoice)
+    get membershipFeeTotal():
+        number
+    {
+        return this.isEditable
+            ? this.quote?.MembershipFeeTotal ?? 0
+            : this.invoice?.MembershipFeeTotal ?? 0;
+    }
+
     get registrationText():
         string
     {
@@ -15652,6 +17294,12 @@ implements OnInit, OnDestroy
         }
     }
 
+    // Allow Draft Print : a Draft / Approved invoice prints its
+    // A4 customer copy with a DRAFT watermark
+    draftPrintOn =
+        false;
+
+
     get canPrintHere():
         boolean
     {
@@ -15659,7 +17307,7 @@ implements OnInit, OnDestroy
             &&
             !!this.invoice
             &&
-            this.status !== 'Draft';
+            (this.status !== 'Draft' || this.draftPrintOn);
     }
 
 
@@ -15752,6 +17400,11 @@ implements OnInit, OnDestroy
                 // everything goes but the master voucher info (invoice
                 // no, date, warehouse, sales person, sale type, term)
                 this.resetEntry();
+
+                // the Sales Enquiry picked goes with the customer
+                this.enquiryId = null;
+
+                this.enquiryNo = '';
 
                 this.categoryId = null;
 

@@ -730,6 +730,17 @@
                                 </span>
                             }
 
+                            <!-- View : the Sales Enquiry of the sale -->
+                            @if (isBikes && enquiryNo && !isEditable)
+                            {
+                                <span
+                                    class="si-corp-note"
+                                    title="The Sales Enquiry this sale came from">
+                                    <i class="fas fa-bullhorn"></i>
+                                    {{ enquiryNo }}
+                                </span>
+                            }
+
                             <!-- Booking (Booking Management) : the customer's open bookings;
                                  the advance is paid already (owner 2026-11-30 : moved
                                  here from the Motor Bike card; 2026-12-01 : the Add
@@ -826,11 +837,42 @@
                             </div>
                         }
 
-                        @if (isEditable)
+                        <!-- Enquiry Driven Customer Setup (owner 2026-12-03) :
+                             the sale starts from a Sales Enquiry -->
+                        @if (showEnquiry && isEditable)
+                        {
+                            <div class="si-find-row">
+
+                                <app-textbox
+                                    placeholder="Phone or name (at least 3 letters or digits)"
+                                    textCase="none"
+                                    [prefixIcon]="customer ? 'fas fa-lock' : 'fas fa-magnifying-glass'"
+                                    [readonly]="!!customer"
+                                    [maxLength]="60"
+                                    [required]="true"
+                                    [value]="customerBoxText"
+                                    (valueChange)="onFindQuery($event)"
+                                    (enterPressed)="openFinder()">
+                                </app-textbox>
+
+                                <button
+                                    type="button"
+                                    class="si-btn si-btn-primary si-find-btn"
+                                    title="Search Customer Profiles and Enquiry Profiles"
+                                    (click)="openFinder()">
+                                    <i class="fas fa-magnifying-glass"></i>
+                                    Search
+                                </button>
+
+                            </div>
+
+                        }
+
+                        @if (isEditable && !showEnquiry)
                         {
                             <div
 
-                                class="si-fields si-cust-search"
+                                class="si-fields si-cust-search si-cust-like-find"
 
                                 [class.si-cust-has-add]="!customer"
 
@@ -838,7 +880,7 @@
 
                                 <app-textbox
 
-                                    placeholder="Phone, name or code"
+                                    placeholder="Phone or name (at least 3 letters or digits)"
 
                                     textCase="none"
 
@@ -859,6 +901,20 @@
                                     (blur)="onCustomerBlur()">
 
                                 </app-textbox>
+
+                                <!-- the same Search button as with Enquiry Driven
+                                     Customer Setup ON (owner 2026-12-03) : here it
+                                     opens the list under the box -->
+                                <button
+                                    type="button"
+                                    class="si-btn si-btn-primary si-find-btn"
+                                    title="Search Customer Profiles"
+                                    [disabled]="!!customer"
+                                    (mousedown)="$event.preventDefault()"
+                                    (click)="searchCustomerNow()">
+                                    <i class="fas fa-magnifying-glass"></i>
+                                    Search
+                                </button>
 
                                 @if (!customer)
                                 {
@@ -968,7 +1024,7 @@
                         <!-- Fixed-height slot : empty state / not found /
                              Add Customer / the picked customer's card -->
 
-                        <div class="si-cust-slot" [class.si-cust-slot-hidden]="customer && customerCollapsed">
+                        <div class="si-cust-slot" [class.si-cust-slot-hidden]="customer && customerCollapsed" [class.si-cust-slot-enq]="showEnquiry && isEditable && (!!customer || !!enquiryCard)">
 
                             @if (customer)
                             {
@@ -1057,6 +1113,62 @@
                                         </div>
 
                                     </div>
+
+
+                                    <!-- Enquiry Driven Customer Setup : the Sales
+                                         Enquiry of this sale, inside the card -->
+                                    @if (showEnquiry && isEditable)
+                                    {
+                                        @if (enquiryPicked; as enq)
+                                        {
+                                            <div class="si-cust-enq">
+
+                                                <i class="fas fa-clipboard-check"></i>
+
+                                                <span class="si-cust-enq-text" [title]="enquiryStripTitle(enq)">
+                                                    <b>{{ enq.EnquiryNo }}</b>
+                                                    <span>{{ plainBike(enq.ModelName) || 'No model' }}{{ enq.PreferredColor ? ' · ' + enq.PreferredColor : '' }}</span>
+                                                    @if (enquirerIsOther(enq))
+                                                    {
+                                                        <em>Referrer : {{ enq.EnquirerName }} · {{ enq.EnquirerMobile }}</em>
+                                                    }
+                                                    @else if (enq.ReferredBy)
+                                                    {
+                                                        <em>Referred by {{ enq.ReferredBy }}</em>
+                                                    }
+                                                </span>
+
+                                                <button
+                                                    type="button"
+                                                    class="si-cust-enq-btn"
+                                                    title="Pick another enquiry or another buyer"
+                                                    (click)="openFinder()">
+                                                    Change
+                                                </button>
+
+                                            </div>
+                                        }
+                                        @else
+                                        {
+                                            <div class="si-cust-enq is-missing">
+
+                                                <i class="fas fa-circle-info"></i>
+
+                                                <span class="si-cust-enq-text">
+                                                    <b>No enquiry found</b>
+                                                    <span>It will be added on Save</span>
+                                                </span>
+
+                                                <button
+                                                    type="button"
+                                                    class="si-cust-enq-btn"
+                                                    (click)="openFinder()">
+                                                    Pick Enquiry
+                                                </button>
+
+                                            </div>
+                                        }
+                                    }
 
                                 </div>
                             }
@@ -1242,6 +1354,74 @@
 
                                 </div>
                             }
+                            @else if (enquiryCard; as enq)
+                            {
+                                <!-- Enquiry picked, the enquirer is not a
+                                     customer yet : what the enquiry gave -->
+                                <div class="si-enq-card">
+
+                                    <span class="si-customer-mark si-enq-mark">{{ (enq.EnquirerName || '?').trim().charAt(0) }}</span>
+
+                                    <div class="si-enq-card-main">
+
+                                        <strong>{{ enq.EnquirerName }}</strong>
+
+                                        <span>{{ enq.EnquirerMobile }} · {{ enq.EnquiryNo }} · {{ bookingDateText(enq.EnquiryDate) }}</span>
+
+                                        <span>{{ plainBike(enq.ModelName) || 'No model' }}{{ enq.PreferredColor ? ' · ' + enq.PreferredColor : '' }}</span>
+
+                                        @if (enq.EnquiryFor === 'Referrer')
+                                        {
+                                            <em>Referrer of this sale · he is not the buyer. Link the customer he brought.</em>
+                                        }
+                                        @else
+                                        {
+                                            <em>From the Sales Enquiry · not a customer yet. Who is buying?</em>
+                                        }
+                                    </div>
+
+                                    @if (enq.EnquiryFor === 'Referrer')
+                                    {
+                                        <div class="si-enq-card-actions">
+
+                                            <button
+                                                type="button"
+                                                class="si-btn si-btn-sm si-btn-primary"
+                                                title="Pick the customer this referrer brought, or make a new customer. The referrer stays free for more sales"
+                                                (click)="finderAnotherBuyer()">
+                                                <i class="fas fa-link"></i>
+                                                Link Customer
+                                            </button>
+
+                                        </div>
+                                    }
+                                    @else
+                                    {
+                                        <div class="si-enq-card-actions">
+
+                                            <button
+                                                type="button"
+                                                class="si-btn si-btn-sm si-btn-primary"
+                                                title="Customer Profiles opens with the enquirer's name, mobile and location; after saving you come back here with the customer picked"
+                                                (click)="completeProfile()">
+                                                <i class="fas fa-user-plus"></i>
+                                                Complete Profile
+                                            </button>
+
+                                            <button
+                                                type="button"
+                                                class="si-btn si-btn-sm si-btn-light"
+                                                title="Someone else is buying : pick the customer, the enquiry stays"
+                                                (click)="finderAnotherBuyer()">
+                                                <i class="fas fa-user-group"></i>
+                                                Another Buyer
+                                            </button>
+
+                                        </div>
+                                    }
+
+                                </div>
+                            }
                             @else if (customerMessage)
                             {
                                 <div class="si-cust-state si-cust-state-missing">
@@ -1322,7 +1502,7 @@
 
                                     <span class="si-picked-name">
 
-                                        <b>{{ vr.entry.ProductName }}</b>
+                                        <b>{{ (vr.entry.ProductName || '').replace('Motor Bikes - ', '') }}</b>
 
                                         <span class="si-pb-ids">
                                             <em class="si-pb-code">{{ vr.entry.ProductCode }}</em>
@@ -1419,7 +1599,7 @@
 
                                             <span class="si-ib-main">
 
-                                                <b>{{ o.entry.ProductName }}</b>
+                                                <b>{{ (o.entry.ProductName || '').replace('Motor Bikes - ', '') }}</b>
 
                                                 <span class="si-ib-nos">
 
@@ -1593,7 +1773,7 @@
 
                                         <span class="si-picked-name">
 
-                                            <b>{{ b.ProductName }}</b>
+                                            <b>{{ (b.ProductName || '').replace('Motor Bikes - ', '') }}</b>
 
                                             <span class="si-pb-ids">
                                                 <em class="si-pb-code">{{ b.ProductCode }}</em>
@@ -1784,7 +1964,7 @@
 
                                             <span class="si-ib-main">
 
-                                                <b>{{ o.entry.ProductName }}</b>
+                                                <b>{{ (o.entry.ProductName || '').replace('Motor Bikes - ', '') }}</b>
 
                                                 <span class="si-ib-nos">
 
@@ -1965,7 +2145,7 @@
 
                                                             <span class="si-result-main">
 
-                                                                <b>{{ product.PartName || product.ProductName }}</b>
+                                                                <b>{{ (product.PartName || product.ProductName || '').replace('Motor Bikes - ', '') }}</b>
 
                                                                 <i>{{ product.ProductCode }}{{ product.PartNumber ? ' || ' + product.PartNumber : '' }}</i>
 
@@ -2095,7 +2275,7 @@
 
                                         <span class="si-picked-name">
 
-                                            <b>{{ selectedProduct.PartName || selectedProduct.ProductName }}</b>
+                                            <b>{{ (selectedProduct.PartName || selectedProduct.ProductName || '').replace('Motor Bikes - ', '') }}</b>
 
                                             <i>{{ selectedProduct.ProductCode }}{{ selectedProduct.PartNumber ? ' || ' + selectedProduct.PartNumber : '' }}</i>
 
@@ -2498,6 +2678,32 @@
                                                             <i class="fas fa-pen"></i>
                                                         </button>
 
+                                                        <!-- Membership Card of this bike (switch 0122, owner 2026-12-04) -->
+                                                        @if (membershipShown(row.entry))
+                                                        {
+                                                            @if (isEditable && cardPickOn)
+                                                            {
+                                                                <button
+                                                                    type="button"
+                                                                    class="si-ckd si-ckd-btn si-mcard"
+                                                                    [class.si-mcard-none]="!row.entry.MembershipCardId"
+                                                                    title="Pick a Membership Card for this bike (optional). Its fee is never part of this invoice"
+                                                                    (click)="openMembershipPick(row.entry, $event)"
+                                                                    (dblclick)="$event.stopPropagation()">
+                                                                    <i class="fas fa-id-card"></i>
+                                                                    {{ membershipName(row.entry) || 'Membership' }}
+                                                                    <i class="fas fa-pen"></i>
+                                                                </button>
+                                                            }
+                                                            @else
+                                                            {
+                                                                <span class="si-ckd si-mcard" title="Membership Card given with this bike">
+                                                                    <i class="fas fa-id-card"></i>
+                                                                    {{ membershipName(row.entry) }}
+                                                                </span>
+                                                            }
+                                                        }
+
                                                         @if (row.priced?.DeliveryStatus && !isEditable)
                                                         {
                                                             <span class="si-ckd">{{ row.priced?.DeliveryStatus }}</span>
@@ -2896,6 +3102,7 @@
                                     class="si-doc-terms"
                                     [operation]="termsOperation"
                                     [publicId]="termsPublicId"
+                                    [saleType]="termsSaleType"
                                     [readonly]="isReadonly"
                                     (changed)="onTermsChanged()">
                                 </app-document-terms>
@@ -3201,6 +3408,22 @@
                                         }
 
                                         <b>{{ registrationTotal > 0 ? '+ ' : '' }}{{ money(registrationTotal) }}</b>
+
+                                    </div>
+                                }
+
+                                <!-- MB : Membership Fees (the paid Membership Cards
+                                     picked for the bikes; in the total, no VAT /
+                                     discount) -->
+                                @if (isBikes && membershipFeeTotal > 0)
+                                {
+                                    <div
+                                        class="si-sum-row"
+                                        title="The fee of the Membership Card picked for the bike : collected with this invoice">
+
+                                        <span>Membership Fees</span>
+
+                                        <b>+ {{ money(membershipFeeTotal) }}</b>
 
                                     </div>
                                 }
@@ -3625,6 +3848,303 @@
          Footer : status note, Close, Okay
     ====================================================== -->
 
+
+    <!-- ======================================================
+         ENQUIRY DRIVEN CUSTOMER SETUP : the search pop-up
+         (Customer Profiles | Enquiry Profiles), switch ON only
+    ====================================================== -->
+    @if (finderOpen)
+    {
+        <div class="si-modal-backdrop si-find-backdrop">
+
+            <div
+                class="si-modal si-find-modal"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="si-find-title">
+
+                <div class="si-modal-head">
+
+                    <span class="si-modal-icon">
+                        <i class="fas fa-magnifying-glass"></i>
+                    </span>
+
+                    <div class="si-modal-title">
+                        <strong id="si-find-title">Find Customer and Enquiry</strong>
+                        <span>Pick the customer and the Sales Enquiry of this sale</span>
+                    </div>
+
+                    <button
+                        type="button"
+                        class="si-modal-x"
+                        title="Close"
+                        aria-label="Close"
+                        (click)="closeFinder()">
+                        <i class="fas fa-xmark"></i>
+                    </button>
+
+                </div>
+
+                <div class="si-modal-body si-find-body">
+
+                    <div class="si-find-hint" [class.is-step]="finderStep">
+                        <i class="fas fa-circle-info"></i>
+                        {{ finderHint }}
+                    </div>
+
+                    <div class="si-find-panels">
+
+                        <!-- Customer Profiles -->
+                        <section class="si-find-panel si-find-panel-cust">
+
+                            <header class="si-find-head">
+
+                                <i class="fas fa-user"></i>
+
+                                <b>Customer Profiles</b>
+
+                                <small>{{ finderCustomers.length }}</small>
+
+                                @if (!customer)
+                                {
+                                    <button
+                                        type="button"
+                                        class="si-btn si-btn-sm si-btn-primary"
+                                        title="New customer : Customer Profiles opens with what is known, after saving you come back here with the customer picked"
+                                        (click)="finderNewCustomer()">
+                                        <i class="fas fa-plus"></i>
+                                        New Customer
+                                    </button>
+                                }
+
+                            </header>
+
+                            <div class="si-find-bar">
+
+                                <app-textbox
+                                    placeholder="Phone, name or customer code"
+                                    textCase="none"
+                                    prefixIcon="fas fa-magnifying-glass"
+                                    [maxLength]="60"
+                                    [value]="finderTerm"
+                                    (valueChange)="onFinderTerm($event)"
+                                    (enterPressed)="runFinder()">
+                                </app-textbox>
+
+                                <button
+                                    type="button"
+                                    class="si-btn si-btn-primary si-find-btn"
+                                    (click)="runFinder()">
+                                    <i class="fas fa-magnifying-glass"></i>
+                                    Search
+                                </button>
+
+                                <button
+                                    type="button"
+                                    class="si-btn si-btn-light si-find-clear"
+                                    title="Clear : the customer search and the customer row selected here"
+                                    aria-label="Clear"
+                                    (click)="finderClearCustomer()">
+                                    <i class="fas fa-eraser"></i>
+                                </button>
+
+                            </div>
+
+                            <div class="si-find-list appcore-scrollbar">
+
+                                @if (finderLoading)
+                                {
+                                    <div class="si-find-empty"><i class="fas fa-spinner fa-spin"></i> Searching...</div>
+                                }
+                                @else if (finderError)
+                                {
+                                    <div class="si-find-empty si-text-rose"><i class="fas fa-circle-exclamation"></i> {{ finderError }}</div>
+                                }
+                                @else
+                                {
+                                    @for (item of finderCustomers; track item.CustomerId)
+                                    {
+                                        <button
+                                            type="button"
+                                            class="si-cust-row si-find-item"
+                                            [class.is-set]="isFinderCustomer(item)"
+                                            (click)="finderPickCustomer(item)">
+
+                                            <span class="si-cust-main">
+                                                <strong>{{ item.CustomerName || item.DisplayName }}</strong>
+                                                <span>
+                                                    {{ item.CustomerCode }} · {{ item.Phone1 }}{{ item.Phone2 ? ' / ' + item.Phone2 : '' }}
+                                                </span>
+                                            </span>
+
+                                            <span class="si-cust-side">
+                                                <span
+                                                    class="si-cust-tag"
+                                                    [class.is-walkin]="item.IsWalkIn"
+                                                    [class.is-inbound]="!item.IsWalkIn && item.CustomerType === 'Inbound'">
+                                                    {{ customerTypeLabel(item) }}
+                                                </span>
+                                                <span class="si-cust-match">{{ item.MatchedOn }}</span>
+                                            </span>
+
+                                        </button>
+                                    }
+
+                                    @if (finderCustomers.length === 0)
+                                    {
+                                        <div class="si-find-empty">
+                                            <i class="fas fa-circle-info"></i>
+                                            @if (finderSearched)
+                                            {
+                                                No customer matches "{{ finderSearched }}".
+                                            }
+                                            @else
+                                            {
+                                                Type the phone, name or customer code, then press Search.
+                                            }
+                                        </div>
+                                    }
+                                }
+
+                            </div>
+
+                        </section>
+
+                        <!-- Enquiry Profiles (open Sales Enquiries) -->
+                        <section class="si-find-panel">
+
+                            <header class="si-find-head">
+
+                                <i class="fas fa-clipboard-question"></i>
+
+                                <b>Enquiry Profiles</b>
+
+                                <small>{{ finderEnquiries.length }}</small>
+
+                                <button
+                                    type="button"
+                                    class="si-btn si-btn-sm si-btn-primary"
+                                    title="New enquiry : Sales Enquiries opens with what is known, after saving you come back here with it picked"
+                                    (click)="finderNewEnquiry()">
+                                    <i class="fas fa-plus"></i>
+                                    New Enquiry
+                                </button>
+
+                            </header>
+
+                            <div class="si-find-bar">
+
+                                <app-textbox
+                                    placeholder="Enquiry no, name, phone or model"
+                                    textCase="none"
+                                    prefixIcon="fas fa-magnifying-glass"
+                                    [maxLength]="60"
+                                    [value]="finderEnqTerm"
+                                    (valueChange)="onFinderEnqTerm($event)"
+                                    (enterPressed)="runFinderEnq()">
+                                </app-textbox>
+
+                                <button
+                                    type="button"
+                                    class="si-btn si-btn-primary si-find-btn"
+                                    (click)="runFinderEnq()">
+                                    <i class="fas fa-magnifying-glass"></i>
+                                    Search
+                                </button>
+
+                                <button
+                                    type="button"
+                                    class="si-btn si-btn-light si-find-clear"
+                                    title="Clear : the enquiry search and the enquiry row selected here"
+                                    aria-label="Clear"
+                                    (click)="finderClearEnquiry()">
+                                    <i class="fas fa-eraser"></i>
+                                </button>
+
+                            </div>
+
+                            <div class="si-find-list appcore-scrollbar">
+
+                                @for (enq of finderEnquiries; track enq.SalesEnquiryId)
+                                {
+                                    <button
+                                        type="button"
+                                        class="si-cust-row si-find-item"
+                                        [class.is-set]="enq.SalesEnquiryId === finderEnquirySel"
+                                        title="Double click : bring his customer to the left"
+                                        (click)="finderPickEnquiry(enq)"
+                                        (dblclick)="finderBringCustomer(enq)">
+
+                                        <span class="si-cust-main">
+                                            <strong>{{ plainCustomer(enq.EnquirerName, enq.EnquirerMobile) }}</strong>
+                                            <span>
+                                                {{ enq.EnquiryNo }} · {{ enq.EnquirerMobile }}{{ enq.ModelName ? ' · ' + plainBike(enq.ModelName) : '' }}
+                                            </span>
+                                        </span>
+
+                                        <span class="si-cust-side">
+                                            <span
+                                                class="si-cust-tag"
+                                                [class.is-inbound]="enq.IsCustomer && enq.EnquiryFor !== 'Referrer'"
+                                                [class.is-walkin]="enq.EnquiryFor === 'Referrer'">
+                                                {{ enq.EnquiryFor === 'Referrer' ? 'Referrer' : enq.IsCustomer ? 'Customer' : 'Not a customer yet' }}
+                                            </span>
+                                            <span class="si-cust-match">{{ bookingDateText(enq.EnquiryDate) }}</span>
+                                        </span>
+
+                                    </button>
+                                }
+
+                                @if (finderEnquiries.length === 0)
+                                {
+                                    <div class="si-find-empty">
+                                        <i class="fas fa-circle-info"></i>
+                                        {{ finderEnqSearched ? 'No open enquiry matches "' + finderEnqSearched + '".' : 'No open enquiry.' }} Press New Enquiry.
+                                    </div>
+                                }
+
+                            </div>
+
+                        </section>
+
+                    </div>
+
+                </div>
+
+                <div class="si-modal-foot">
+
+                    <span class="si-modal-note">
+                        <i class="fas fa-circle-info"></i>
+                        A sale needs the customer and the Sales Enquiry. No enquiry picked : the system makes it on Save. Double click an enquiry to bring its customer.
+                    </span>
+
+                    <button
+                        type="button"
+                        class="si-btn si-btn-light"
+                        (click)="closeFinder()">
+                        Close
+                    </button>
+
+                    @if (finderCustomer || (finderEnquiryId && finderEnquiryId !== enquiryId) || (enquiryId && !customer))
+                    {
+                        <button
+                            type="button"
+                            class="si-btn si-btn-primary"
+                            title="Back to the invoice with what is selected here"
+                            (click)="finderOk()">
+                            <i class="fas fa-check"></i>
+                            OK
+                        </button>
+                    }
+
+                </div>
+
+            </div>
+
+        </div>
+    }
+
+
     <!-- =====================================================
          BOOKING (MB) : the customer's open bookings
     ====================================================== -->
@@ -3711,7 +4231,7 @@
 
                                     <b>{{ b.BookingNo }}</b>
 
-                                    <span>{{ b.ModelName || 'No model booked' }}</span>
+                                    <span>{{ (b.ModelName || '').replace('Motor Bikes - ', '') || 'No model booked' }}</span>
 
                                 </span>
 
@@ -5144,6 +5664,17 @@
         (closed)="closeBikeShelf()">
 
     </app-bike-shelf>
+
+    <!-- Membership Card of a line's chassis (the Membership chip on the grid) -->
+    <app-membership-card-pick
+        [open]="membershipPickOpen"
+        [chassisNo]="membershipPickEntry?.ChassisNo || ''"
+        [productName]="membershipPickEntry?.ProductName || ''"
+        [cards]="membershipCards"
+        [cardId]="membershipPickEntry?.MembershipCardId ?? null"
+        (apply)="onMembershipPick($event)"
+        (closed)="closeMembershipPick()">
+    </app-membership-card-pick>
 
     <!-- CKD status of a line's chassis (the CKD chip on the grid) -->
     <app-ckd-status-dialog

@@ -13,6 +13,8 @@
 // Imports
 //===============================================================
 
+import { plainBikeName } from '../../../../../shared/print/customer-name';
+
 import
 {
     ChangeDetectorRef,
@@ -436,6 +438,9 @@ export class SalesQuotationList
                                 x =>
                                 ({
                                     ...x,
+
+                                    // "Motor Bikes - " is not shown (owner 2026-12-03)
+                                    ItemsText:plainBikeName(x.ItemsText),
                                     DateText:this.dateText(x.QuotationDate),
                                     ValidText:x.ValidUntil ? this.dateText(x.ValidUntil) : '-',
                                     TotalText:formatMoney(x.QuotationTotal),

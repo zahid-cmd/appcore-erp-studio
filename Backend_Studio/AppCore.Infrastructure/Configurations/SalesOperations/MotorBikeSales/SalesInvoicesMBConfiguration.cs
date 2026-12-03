@@ -45,6 +45,9 @@ public class SalesInvoicesMbConfiguration
 
         builder.Property(x => x.RegistrationTotal).HasPrecision(18, 2);
 
+        // (Membership_FeeOnInvoice.sql)
+        builder.Property(x => x.MembershipFeeTotal).HasPrecision(18, 2);
+
         builder.Property(x => x.RegistrationCommission).HasPrecision(18, 2);
 
         builder.Property(x => x.RegistrationStatus).IsRequired().HasMaxLength(20);

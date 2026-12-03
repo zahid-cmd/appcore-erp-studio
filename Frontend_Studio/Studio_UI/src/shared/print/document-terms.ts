@@ -49,7 +49,12 @@ export async function loadDocumentTerms
     operation:
         string,
     publicId:
-        number | string
+        number | string,
+
+    // Sales Invoices : Cash / Credit / CardEmi / InHouse (used for
+    // a document that has no kept copy yet)
+    saleType:
+        string = ''
 ):
     Promise<string[]>
 {
@@ -60,7 +65,7 @@ export async function loadDocumentTerms
                 injector
                     .get(HttpClient)
                     .get<any>(
-                        `${environment.apiUrl}/settings/general-settings/terms-conditions/document/${encodeURIComponent(operation)}/${encodeURIComponent(String(publicId))}`
+                        `${environment.apiUrl}/settings/general-settings/terms-conditions/document/${encodeURIComponent(operation)}/${encodeURIComponent(String(publicId))}${saleType ? '?saleType=' + encodeURIComponent(saleType) : ''}`
                     )
             );
 
@@ -131,11 +136,11 @@ export function documentTermsHtml
 }
 
 
-// Looks like the narration row of a voucher : the small heading
-// left, the numbered lines right
+// A heading with a line under it across the page, then the
+// numbered lines from the left edge (owner 2026-12-03)
 export const DOCUMENT_TERMS_CSS = `
-.dt-terms { display: grid; grid-template-columns: 28mm minmax(0, 1fr); gap: 4mm; margin-top: 3mm; padding: 3mm 0; border-top: 1px dashed #cbd5e1; break-inside: avoid; }
-.dt-terms span { padding-top: 0.6mm; font-size: 6.6pt; font-weight: 700; letter-spacing: 0.9pt; text-transform: uppercase; color: #64748b; }
-.dt-terms ol { margin: 0; padding-left: 5mm; font-size: 8.2pt; line-height: 1.45; color: #334155; }
+.dt-terms { margin-top: 3mm; padding-top: 3mm; break-inside: avoid; }
+.dt-terms span { display: block; padding-bottom: 1.2mm; border-bottom: 1px solid #94a3b8; font-size: 7.4pt; font-weight: 700; letter-spacing: 0.9pt; text-transform: uppercase; color: #334155; }
+.dt-terms ol { margin: 1.8mm 0 0; padding-left: 4.5mm; font-size: 8.2pt; line-height: 1.45; color: #334155; }
 .dt-terms li { margin: 0 0 0.6mm; }
 `;

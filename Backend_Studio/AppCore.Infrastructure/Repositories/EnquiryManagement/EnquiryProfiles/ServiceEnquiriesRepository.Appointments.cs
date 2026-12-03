@@ -402,7 +402,7 @@ public partial class ServiceEnquiriesRepository
             BreakTo = timeSlot?.BreakTo is TimeOnly breakto ? Hm(breakto) : string.Empty,
             Message =
                 timeSlot == null
-                    ? "No default Service Appointment time slot. Set one in Enquiry Setup › Time Slots (active and Default : Yes)."
+                    ? "No default Service Appointment time slot. Set one in Enquiry Settings › Time Slots (active and Default : Yes)."
                     : string.Empty,
             Slots =
                 slots
@@ -622,7 +622,7 @@ public partial class ServiceEnquiriesRepository
 
         EnquirySetupsEntity timeSlot =
             await ServiceTimeSlotAsync()
-            ?? throw new InvalidOperationException("No default Service Appointment time slot. Set one in Enquiry Setup › Time Slots.");
+            ?? throw new InvalidOperationException("No default Service Appointment time slot. Set one in Enquiry Settings › Time Slots.");
 
         TimeOnly start =
             ParseHm(slotStart)

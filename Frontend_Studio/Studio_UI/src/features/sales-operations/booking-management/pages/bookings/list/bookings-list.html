@@ -397,7 +397,7 @@
                             <dt>{{ itemLabel }}</dt>
                             @if (isBikes)
                             {
-                                <dd>{{ viewRow.ModelName }}</dd>
+                                <dd>{{ (viewRow.ModelName || '').replace('Motor Bikes - ', '') }}</dd>
                             }
                             @else
                             {
@@ -405,7 +405,7 @@
                                     @for (l of viewRow.Lines; track $index)
                                     {
                                         <div class="bk-item-line">
-                                            <span>{{ l.ProductName }} <small>{{ l.PartNumber || l.ProductCode }}</small></span>
+                                            <span>{{ (l.ProductName || '').replace('Motor Bikes - ', '') }} <small>{{ l.PartNumber || l.ProductCode }}</small></span>
                                             <b>{{ qtyText(l.Quantity) }} {{ l.Unit }}</b>
                                         </div>
                                     }
@@ -616,7 +616,7 @@
                         {
                             <strong id="bkm-title">Collect {{ deskBooking?.BookingNo }}</strong>
 
-                            <span>{{ deskBooking?.CustomerName }} · {{ deskBooking?.ModelName }} · advance so far {{ money(deskBooking?.AdvanceAmount ?? 0) }}</span>
+                            <span>{{ deskBooking?.CustomerName }} · {{ (deskBooking?.ModelName || '').replace('Motor Bikes - ', '') }} · advance so far {{ money(deskBooking?.AdvanceAmount ?? 0) }}</span>
                         }
 
                     </div>
@@ -1648,7 +1648,7 @@
                                         @for (l of editRow.Lines; track $index)
                                         {
                                             <div class="bk-item-line">
-                                                <span>{{ l.ProductName }} <small>{{ l.PartNumber || l.ProductCode }}</small></span>
+                                                <span>{{ (l.ProductName || '').replace('Motor Bikes - ', '') }} <small>{{ l.PartNumber || l.ProductCode }}</small></span>
                                                 <b>{{ qtyText(l.Quantity) }} {{ l.Unit }}</b>
                                             </div>
                                         }
@@ -1883,7 +1883,7 @@
 
                         <strong>Cancel {{ cancelRow.BookingNo }}</strong>
 
-                        <span>{{ cancelRow.CustomerName }} · {{ cancelRow.ModelName }} · advance {{ money(cancelRow.AdvanceAmount) }}</span>
+                        <span>{{ cancelRow.CustomerName }} · {{ (cancelRow.ModelName || '').replace('Motor Bikes - ', '') }} · advance {{ money(cancelRow.AdvanceAmount) }}</span>
 
                     </div>
 
@@ -2193,7 +2193,7 @@
 
                                 (click)="pickItem(p)">
 
-                                <b>{{ p.ProductName }}</b>
+                                <b>{{ (p.ProductName || '').replace('Motor Bikes - ', '') }}</b>
 
                                 <small>{{ p.PartNumber ? p.PartNumber + ' · ' : '' }}{{ p.ProductCode }}{{ p.Unit ? ' · ' + p.Unit : '' }}</small>
 
@@ -2337,7 +2337,7 @@
 
                             <td>
 
-                                <div class="bkm-part">{{ l.ProductName }}</div>
+                                <div class="bkm-part">{{ (l.ProductName || '').replace('Motor Bikes - ', '') }}</div>
 
                                 <div class="bkm-sub">{{ l.PartNumber ? l.PartNumber + ' · ' : '' }}{{ l.ProductCode }}</div>
 

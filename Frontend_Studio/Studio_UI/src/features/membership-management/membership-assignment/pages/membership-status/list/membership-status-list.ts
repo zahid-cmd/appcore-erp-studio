@@ -184,6 +184,14 @@ import
 }
 from '../../../services/membership-status.service';
 
+import
+{
+    MEMBERSHIP_LIST_DOC_KEY,
+    MEMBERSHIP_LIST_PRINT_KEY,
+    saveMembershipListPrintRequest
+}
+from '../../../print/membership-list.print';
+
 //===============================================================
 // Component
 //===============================================================
@@ -477,7 +485,8 @@ implements OnInit, OnDestroy
     readonly columns:
         ListTableColumn[] =
     [
-        // balanced widths, one scheme for every list
+        // Two-line rows (owner 2026-12-04) : the main value and a
+        // small second line under it, so nothing is cut short
         {
             header:'#',
             field:'serial',
@@ -486,70 +495,58 @@ implements OnInit, OnDestroy
             align:'center'
         },
         {
-            header:'Membership No',
+            // the card under the membership no
+            header:'Membership',
             field:'MembershipNo',
-            width:'170px',
-            align:'left'
-        },
-        {
-            header:'Card',
-            field:'CardName',
-            width:'140px',
-            align:'left'
-        },
-        {
-            header:'Customer',
-            field:'CustomerName',
+            subField:'CardName',
             width:'210px',
             align:'left'
         },
         {
-            // Inbound / Outside · Paid / Complimentary (2026-11-30)
-            header:'Type',
-            field:'TypeDisplay',
-            width:'170px',
-            align:'center'
+            // Inbound / Outside · Paid / Complimentary under the name
+            header:'Customer',
+            field:'CustomerName',
+            subField:'TypeDisplay',
+            width:'260px',
+            align:'left'
         },
         {
+            // the chassis under the bike
             header:'Motor Bike',
-            field:'MotorBikeName',
-            width:'180px',
+            field:'BikeDisplay',
+            subField:'ChassisDisplay',
+            width:'300px',
             align:'left'
         },
         {
-            header:'Chassis No',
-            field:'ChassisNo',
-            width:'160px',
-            align:'left'
-        },
-        {
-            header:'Start',
+            // start, with the expiry under it
+            header:'Period',
             field:'StartDisplay',
-            width:'120px',
+            subField:'ExpiryLine',
+            width:'150px',
             align:'center'
         },
         {
-            header:'Expiry',
-            field:'ExpiryDisplay',
-            width:'120px',
-            align:'center'
-        },
-        {
+            // the fee, with Received / Due / Complimentary under it
             header:'Fee',
             field:'FeeDisplay',
-            width:'110px',
+            subField:'FeeLine',
+            width:'130px',
             align:'right'
         },
         {
+            // taken / total, with the next due date under it
             header:'Free Services',
             field:'FreeServiceDisplay',
-            width:'120px',
+            subField:'NextServiceLine',
+            width:'150px',
             align:'center'
         },
         {
             header:'Status',
             field:'Status',
-            width:'120px',
+            subField:'StatusLine',
+            width:'150px',
             align:'left'
         },
         {
@@ -875,15 +872,21 @@ implements OnInit, OnDestroy
                                 TypeDisplay:
                                     `${item.CustomerType || 'Inbound'} · ${item.IsComplimentary ? 'Complimentary' : 'Paid'}`,
 
+                                // given with a bike sale, the bike not
+                                // delivered yet : no period (2026-12-04)
                                 StartDisplay:
-                                    this.dateText(
-                                        item.StartDate
-                                    ),
+                                    item.AwaitingDelivery
+                                        ? 'On delivery'
+                                        : this.dateText(
+                                            item.StartDate
+                                        ),
 
                                 ExpiryDisplay:
-                                    this.dateText(
-                                        item.ExpiryDate
-                                    ),
+                                    item.AwaitingDelivery
+                                        ? '-'
+                                        : this.dateText(
+                                            item.ExpiryDate
+                                        ),
 
                                 FeeDisplay:
                                     this.amountText(
@@ -893,7 +896,38 @@ implements OnInit, OnDestroy
                                 FreeServiceDisplay:
                                     item.FreeServiceCount + item.CarriedServiceCount > 0
                                         ? `${item.UsedCount} / ${item.FreeServiceCount + item.CarriedServiceCount} taken`
-                                        : 'None'
+                                        : 'None',
+
+                                // the second lines of the row (2026-12-04)
+                                // the bike without the words "Motor Bikes - "
+                                // (owner 2026-12-04)
+                                BikeDisplay:
+                                    String(item.MotorBikeName ?? '').replace(/Motor\s*Bikes?\s*-\s*/i, ''),
+
+                                ChassisDisplay:
+                                    item.ChassisNo ? `Chassis ${item.ChassisNo}` : '',
+
+                                ExpiryLine:
+                                    item.AwaitingDelivery
+                                        ? 'starts with the delivery'
+                                        : `to ${this.dateText(item.ExpiryDate)}`,
+
+                                FeeLine:
+                                    item.IsComplimentary || Number(item.FeeAmount ?? 0) <= 0
+                                        ? 'Complimentary'
+                                        : item.FeeCollected ? 'Received' : 'Due',
+
+                                NextServiceLine:
+                                    item.AwaitingDelivery || !item.NextDueDate
+                                        ? ''
+                                        : `next ${this.dateText(item.NextDueDate)}`,
+
+                                StatusLine:
+                                    item.AwaitingDelivery
+                                        ? 'Waiting for delivery'
+                                        : item.Status === 'Pending' && !item.FeeCollected
+                                            ? 'Waiting for the fee'
+                                            : ''
                             } as Membership)
                         );
 
@@ -1208,6 +1242,60 @@ implements OnInit, OnDestroy
             1;
 
         this.loadItems();
+    }
+
+    //===========================================================
+    // Print : the list as on screen (tab, card, search), every
+    // page of it, in the Print Engine (owner 2026-12-04)
+    //===========================================================
+
+    print():
+        void
+    {
+        if (this.loading)
+        {
+            return;
+        }
+
+        const token =
+            saveMembershipListPrintRequest
+            ({
+                tab:this.selectedTab,
+                tabLabel:this.tabs.find(x => x.id === this.selectedTab)?.label ?? '',
+                cardId:this.selectedCardId,
+                cardLabel:
+                    this.selectedCardId === null
+                        ? ''
+                        : String(this.cardFilterItems.find(x => x.value === this.selectedCardId)?.label ?? ''),
+                search:this.searchText.trim(),
+                sort:this.sortField,
+                dir:this.sortDirection
+            });
+
+        const url =
+            this.router.serializeUrl(
+                this.router.createUrlTree(
+                    ['/print-viewer', MEMBERSHIP_LIST_PRINT_KEY, token],
+                    {
+                        queryParams:
+                        {
+                            doc:MEMBERSHIP_LIST_DOC_KEY
+                        }
+                    }
+                )
+            );
+
+        // Not "noopener" : the new tab keeps this session's login
+        const tab =
+            window.open(url, '_blank');
+
+        if (!tab)
+        {
+            this.toast.error(
+                'Print Failed',
+                'The browser blocked the print tab. Allow pop-ups for this site.'
+            );
+        }
     }
 
     //===========================================================

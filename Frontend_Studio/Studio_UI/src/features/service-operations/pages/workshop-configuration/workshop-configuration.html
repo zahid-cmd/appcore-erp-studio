@@ -22,8 +22,9 @@
                 command1Icon="fas fa-floppy-disk"
                 command1Permission="add"
                 (command1Click)="onSave()"
-                command2Text="Refresh"
-                command2Icon="fas fa-rotate-right"
+                command2Text="Clear"
+                command2Icon="fas fa-eraser"
+                command2Title="Discard the changes that are not saved"
                 (command2Click)="onRefresh()"
                 rightCommandIcon="fas fa-clock-rotate-left"
                 rightCommandTitle="Activity history"
@@ -351,7 +352,7 @@
 
                 </div>
 
-                <span class="hp-note">{{ hasPending ? 'The list shows the rows waiting to be saved. Save writes them; Refresh drops them.' : 'Add puts the row on the list. Nothing is written until Save.' }}</span>
+                <span class="hp-note">{{ hasPending ? 'The list shows the rows waiting to be saved. Save writes them; Clear drops them.' : 'Add puts the row on the list. Nothing is written until Save.' }}</span>
 
             </section>
 

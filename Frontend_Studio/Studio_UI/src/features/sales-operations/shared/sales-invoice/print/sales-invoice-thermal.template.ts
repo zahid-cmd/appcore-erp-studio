@@ -22,6 +22,8 @@ import
 }
 from '../../../../../shared/print/print.models';
 
+import { plainCustomerName } from '../../../../../shared/print/customer-name';
+
 import
 {
     SalesInvoicePrintData,
@@ -71,6 +73,7 @@ function paperHeight
         + (invoice.SpecialDiscount > 0 ? 1 : 0)
         + (invoice.FractionalDiscount > 0 ? 1 : 0)
         + ((invoice.RegistrationTotal ?? 0) > 0 ? 1 : 0)
+        + ((invoice.MembershipFeeTotal ?? 0) > 0 ? 1 : 0)
         + 2
         + (invoice.Payments ?? []).length;
 
@@ -185,6 +188,7 @@ export function salesInvoiceThermalHtml
             shown.hide ? '' : invoice.SpecialDiscount > 0 ? row('Special Discount', `-${kit.money(invoice.SpecialDiscount)}`) : '',
             shown.hide ? '' : invoice.FractionalDiscount > 0 ? row('Fractional', `-${kit.money(invoice.FractionalDiscount)}`) : '',
             shown.registration > 0 ? row(`Registration x ${salesInvoiceQty(invoice.RegistrationCount ?? 0)}`, kit.money(shown.registration)) : '',
+            (invoice.MembershipFeeTotal ?? 0) > 0 ? row('Membership Fees', kit.money(invoice.MembershipFeeTotal ?? 0)) : '',
             row('TOTAL', `Tk ${kit.money(shown.total)}`, 'sit-total')
         ]
         .join('');
@@ -230,8 +234,8 @@ ${status === 'Cancelled' ? '<div class="sit-cancelled">CANCELLED</div>' : ''}
 <div class="sit-meta">
   ${row('Invoice', invoice.InvoiceNo)}
   ${row('Date', kit.date(invoice.InvoiceDate))}
-  ${row('Customer', invoice.CustomerName || invoice.CustomerCode)}
-  ${invoice.CustomerPhone && !(invoice.CustomerName ?? '').includes(invoice.CustomerPhone) ? row('Phone', invoice.CustomerPhone) : ''}
+  ${row('Customer', plainCustomerName(invoice.CustomerName, invoice.CustomerPhone) || invoice.CustomerCode)}
+  ${invoice.CustomerPhone ? row('Phone', invoice.CustomerPhone) : ''}
   ${invoice.SalesPersonName ? row('Served by', invoice.SalesPersonName) : ''}
 </div>
 <div class="sit-rule"></div>

@@ -56,6 +56,8 @@
 
     padding:16px;
 
+    padding-left:calc(var(--sidebar-current-width, 0px) + 16px);
+
     background:rgba(15, 23, 42, .45);
 }
 
@@ -463,6 +465,8 @@
     align-items: center;
     justify-content: center;
     padding: 20px 16px;
+    /* centred on the page canvas, not under the sidebar */
+    padding-left: calc(var(--sidebar-current-width, 0px) + 16px);
     background: rgba(15, 23, 42, 0.5);
     backdrop-filter: blur(3px);
     animation: mfm-fade-in 0.2s ease-out;

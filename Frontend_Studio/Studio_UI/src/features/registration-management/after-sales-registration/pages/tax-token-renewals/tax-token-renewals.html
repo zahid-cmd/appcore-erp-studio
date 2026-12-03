@@ -31,7 +31,7 @@
                 placeholder="0"
                 [value]="deskAmountText"
                 inputMode="decimal"
-                [maxLength]="15"
+                [maxLength]="15"
                 [taka]="true"
 
                 (valueChange)="onDeskAmount($event)">
@@ -269,7 +269,7 @@
                         <div class="ttr-facts">
                             <div><span>Customer</span><b>{{ b.CustomerName }}</b><small>{{ b.CustomerPhone }}</small></div>
                             <div><span>Reg No</span><b>{{ b.RegistrationNo }}</b><small>{{ b.RegistrationTypeName }}</small></div>
-                            <div><span>Chassis / Model</span><b class="ttr-mono">{{ b.ChassisNo }}</b><small>{{ b.ModelName }}</small></div>
+                            <div><span>Chassis / Model</span><b class="ttr-mono">{{ b.ChassisNo }}</b><small>{{ (b.ModelName || '').replace('Motor Bikes - ', '') }}</small></div>
                             <div><span>Token expires</span><b [class.ttr-late]="b.DaysLeft < 0">{{ day(b.TokenExpiry) }}</b><small>{{ daysText }}</small></div>
                             <div><span>Source</span><b>{{ b.Source }}</b><small>{{ b.ProfileNo }}</small></div>
                             <div><span>Branch</span><b>{{ b.BranchName }}</b></div>
@@ -302,7 +302,7 @@
                             placeholder="From BRTA's assessment"
                             [value]="brtaText"
                             inputMode="decimal"
-                            [maxLength]="15"
+                            [maxLength]="15"
                             [taka]="true"
 
                             (valueChange)="onBrta($event)"
@@ -314,7 +314,7 @@
                             placeholder="0.00 (when the token has run out)"
                             [value]="fineText"
                             inputMode="decimal"
-                            [maxLength]="15"
+                            [maxLength]="15"
                             [taka]="true"
 
                             (valueChange)="onFine($event)">
@@ -327,7 +327,7 @@
                             placeholder="0"
                             [value]="serviceText"
                             inputMode="decimal"
-                            [maxLength]="15"
+                            [maxLength]="15"
                             [taka]="true"
 
                             (valueChange)="onService($event)">

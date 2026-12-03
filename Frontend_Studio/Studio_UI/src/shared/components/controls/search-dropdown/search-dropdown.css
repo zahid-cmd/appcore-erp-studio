@@ -887,3 +887,59 @@
     letter-spacing: 0.5px;
     color: #16a34a;
 }
+
+
+/* "No records found" : add the typed text in one click */
+.dropdown-add-new
+{
+    display:flex;
+
+    align-items:center;
+
+    justify-content:center;
+
+    gap:8px;
+
+    width:calc(100% - 16px);
+
+    margin:0 8px 8px;
+
+    padding:8px 10px;
+
+    border:1px dashed #93c5fd;
+
+    border-radius:9px;
+
+    background:#eff6ff;
+
+    color:#1d4ed8;
+
+    font-size:13px;
+
+    font-weight:600;
+
+    cursor:pointer;
+}
+
+
+.dropdown-add-new:hover
+{
+    background:#dbeafe;
+}
+
+
+.dropdown-add-new span
+{
+    overflow:hidden;
+
+    white-space:nowrap;
+
+    text-overflow:ellipsis;
+}
+
+
+/* Add new under the rows found */
+.dropdown-add-new-more
+{
+    margin-top:6px;
+}

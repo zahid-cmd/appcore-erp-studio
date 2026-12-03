@@ -346,6 +346,10 @@ export interface EnquiryModelOption
 
 export interface SalesEnquiriesDefaults
 {
+    // '' = the working branch may add a sales enquiry
+    BranchIssue:
+        string;
+
     NextEnquiryNo:
         string;
 
@@ -411,6 +415,16 @@ export interface EnquirerHistory
 
     StatusStage:
         string;
+
+    PublicId:
+        string;
+
+    // Matured : the sale and who bought
+    SaleNo:
+        string;
+
+    BuyerName:
+        string;
 }
 
 
@@ -442,6 +456,16 @@ export interface EnquirerLookup
 
     CustomerName:
         string;
+
+    // Every enquiry of this mobile, this one included
+    TotalEnquiries:
+        number;
+
+    SoldEnquiries:
+        number;
+
+    OpenEnquiries:
+        number;
 
     Enquiries:
         EnquirerHistory[];

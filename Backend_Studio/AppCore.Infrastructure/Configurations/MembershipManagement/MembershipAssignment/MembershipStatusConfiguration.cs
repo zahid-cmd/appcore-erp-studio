@@ -165,6 +165,11 @@ public class MembershipStatusConfiguration
 
         builder.Property(x => x.IsComplimentary).IsRequired();
 
+        // Given with a bike sale (2026-12-04; Membership_OnSale.sql)
+        builder.Property(x => x.GivenWithSale).IsRequired();
+
+        builder.Property(x => x.AwaitingDelivery).IsRequired();
+
         builder.Property(x => x.SalesInvoiceId);
 
         builder.Property(x => x.SalesInvoiceLineId);

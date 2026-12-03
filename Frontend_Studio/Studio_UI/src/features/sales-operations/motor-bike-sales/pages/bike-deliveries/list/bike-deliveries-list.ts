@@ -2,6 +2,8 @@
 // Imports
 //===============================================================
 
+import { plainBikeName } from '../../../../../../shared/print/customer-name';
+
 import
 {
     Component,
@@ -367,7 +369,7 @@ implements OnInit
                             DeliveredText:x.DeliveryNo ? `${x.DeliveryNo} · ${shortDate(x.DeliveryDate)}` : '-',
                             InvoiceDateText:shortDate(x.InvoiceDate),
                             PhoneText:x.CustomerPhone || '',
-                            ModelText:x.ModelName || x.ProductName || '-',
+                            ModelText:plainBikeName(x.ModelName || x.ProductName) || '-',
                             DeliveryNoText:x.DeliveryNo || '-',
                             DeliveryDateText:x.DeliveryNo ? shortDate(x.DeliveryDate) : '',
                             IsDue:x.DueAmount > 0,

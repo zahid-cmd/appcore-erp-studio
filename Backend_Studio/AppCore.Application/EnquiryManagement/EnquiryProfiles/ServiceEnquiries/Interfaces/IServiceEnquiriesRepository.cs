@@ -42,7 +42,8 @@ public interface IServiceEnquiriesRepository
 
     // Next number for the date's month + every dropdown
     Task<ServiceEnquiriesDefaultsDto> GetDefaultsAsync(
-        DateOnly? enquiryDate);
+        DateOnly? enquiryDate,
+        long branchId = 0);
 
 
     // Spare parts and accessories with MRP and stock

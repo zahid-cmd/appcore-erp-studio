@@ -34,28 +34,10 @@ Routes =
             // SUBMENU ROUTE PLACEHOLDER
 
             //===========================================================
-            // Enquiry Setup (SUB-010-001-004)
-            // Hand-written : one page with five tabs, NO Code Sync.
-            // Keep this block outside the AUTO markers.
+            // Enquiry Setup (was SUB-010-001-004) : moved 2026-12-03
+            // to Enquiry Setup > Enquiry Settings, see
+            // routes/enquiry-management.routes.ts
             //===========================================================
-
-            {
-                path:'enquiry-setup',
-
-                data:
-                {
-                    breadcrumb:'Enquiry Setup'
-                },
-
-                loadChildren:() =>
-                    import(
-                        './enquiry-setup.routes'
-                    )
-                    .then(
-                        m =>
-                            m.EnquirySetupRoutes
-                    )
-            },
 
             //===========================================================
             // Enquiry Dashboard (SUB-010-001-001)
@@ -78,6 +60,28 @@ Routes =
                     .then(
                         m =>
                             m.EnquiryDashboardRoutes
+                    )
+            },
+
+            //===========================================================
+            // Referrer Sales (hand-written, read only, NO Code Sync)
+            //===========================================================
+
+            {
+                path:'referrer-sales',
+
+                data:
+                {
+                    breadcrumb:'Reference Sales'
+                },
+
+                loadChildren:() =>
+                    import(
+                        './referrer-sales.routes'
+                    )
+                    .then(
+                        m =>
+                            m.ReferrerSalesRoutes
                     )
             },
 

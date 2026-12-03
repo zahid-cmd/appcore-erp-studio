@@ -14,6 +14,8 @@
 // Imports
 //===============================================================
 
+import { plainBikeName } from '../../../../../shared/print/customer-name';
+
 import
 {
     ChangeDetectorRef,
@@ -430,6 +432,9 @@ export class SalesReturnList
                                 x =>
                                 ({
                                     ...x,
+
+                                    // "Motor Bikes - " is not shown (owner 2026-12-03)
+                                    ItemsText:plainBikeName(x.ItemsText),
                                     DateText:this.dateText(x.ReturnDate),
                                     InvoiceText:x.SalesInvoiceNo,
                                     // (what the customer gets : after the deduction)

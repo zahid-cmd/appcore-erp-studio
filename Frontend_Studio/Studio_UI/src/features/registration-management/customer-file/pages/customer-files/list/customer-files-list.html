@@ -431,7 +431,7 @@
                                     <dd>{{ panelFile.BranchName || '—' }}</dd>
 
                                     <dt>Motor Bike</dt>
-                                    <dd>{{ panelFile.BikeName }} <span class="cf-tag">{{ panelFile.VehiclePower }}</span></dd>
+                                    <dd>{{ (panelFile.BikeName || '').replace('Motor Bikes - ', '') }} <span class="cf-tag">{{ panelFile.VehiclePower }}</span></dd>
 
                                     <dt>Chassis / {{ fileNoWord(panelFile) }}</dt>
                                     <dd>{{ panelFile.ChassisNo }} · {{ panelFile.EngineNo }}</dd>
@@ -948,7 +948,7 @@
                                     <dl class="cf-facts">
 
                                         <dt>Motor Bike</dt>
-                                        <dd>{{ transferFile.BikeName }}</dd>
+                                        <dd>{{ (transferFile.BikeName || '').replace('Motor Bikes - ', '') }}</dd>
 
                                         <dt>Chassis / {{ fileNoWord(transferFile) }}</dt>
                                         <dd>{{ transferFile.ChassisNo }} · {{ transferFile.EngineNo }}</dd>

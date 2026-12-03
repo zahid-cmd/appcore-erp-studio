@@ -273,6 +273,15 @@ implements OnInit
         return short || 'CARD NAME';
     }
 
+    // The full card name always fits on one line : a long name
+    // ("SILVER CARD - COMPLEMENTARY") is drawn smaller instead of
+    // being cut with "..." (owner 2026-12-04)
+    get titleSize():
+        string
+    {
+        return membershipCardTitleSize(this.title);
+    }
+
     get tierText():
         string
     {
@@ -327,4 +336,23 @@ implements OnInit
             ? String(this.chassisNo ?? '').trim()
             : '';
     }
+}
+
+// Font size (cqw, the card is 100 wide) at which a card name fits
+// the 86 wide face on one line; 7.6 for a short name. Used by the
+// card face and by the printed card.
+export function membershipCardTitleSize
+(
+    title:
+        string
+):
+    string
+{
+    const length =
+        Math.max(1, String(title ?? '').length);
+
+    const size =
+        Math.max(2.8, Math.min(7.6, 86 / (length * 0.74)));
+
+    return `${Math.round(size * 100) / 100}cqw`;
 }

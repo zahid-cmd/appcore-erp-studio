@@ -330,6 +330,14 @@ interface CustomerDraft
 // Component
 //===============================================================
 
+import { SalesEnquiriesService } from '../../../../../enquiry-management/enquiry-profiles/services/sales-enquiries.service';
+
+import { LocationsService } from '../../../../general-settings/services/locations.service';
+
+import { LocationDivisionOption } from '../../../../general-settings/models/locations.model';
+
+import { FormModalComponent } from '../../../../../../shared/components/utilities/form-modal/form-modal';
+
 @Component(
 {
     selector:'customer-profiles-form',
@@ -373,7 +381,8 @@ interface CustomerDraft
 
         ToastComponent,
         ConfirmDialogComponent,
-        ProgressDialogComponent
+        ProgressDialogComponent,
+        FormModalComponent
     ],
 
     templateUrl:'./customer-profiles-form.html',
@@ -414,6 +423,14 @@ implements OnInit, OnDestroy
     private readonly customerProfilesService =
         inject(CustomerProfilesService);
 
+    // the enquirer's Location (Enquiry Driven Customer Setup)
+    private readonly salesEnquiries =
+        inject(SalesEnquiriesService);
+
+    // Location came from the Sales Enquiry : shown, not changed here
+    enquiryLocationLocked =
+        false;
+
     private readonly confirmDialog =
         inject(ConfirmDialogService);
 
@@ -425,6 +442,9 @@ implements OnInit, OnDestroy
 
     private readonly cdr =
         inject(ChangeDetectorRef);
+
+    private readonly locationsService =
+        inject(LocationsService);
 
     //===========================================================
     // Progress Configuration
@@ -1246,6 +1266,48 @@ implements OnInit, OnDestroy
                 this.entity.Phone1 =
                     phone;
 
+                // ?name= : the enquirer of a Sales Enquiry who
+                // becomes the customer (Sales Invoices - MB)
+                const name =
+                    String(this.route.snapshot.queryParamMap.get('name') ?? '').trim().substring(0, 150);
+
+                if (name)
+                {
+                    this.entity.CustomerName =
+                        name;
+                
+                    // the Location given on the enquiry comes too, and
+                    // stays as it is (owner 2026-12-03)
+                    this.salesEnquiries
+                        .lookupEnquirer(phone)
+                        .subscribe
+                        ({
+                            next:
+                                found =>
+                                {
+                                    const locationId =
+                                        Number(found?.LocationId ?? 0);
+
+                                    if (locationId > 0 && !this.entity.LocationId)
+                                    {
+                                        this.entity.LocationId =
+                                            locationId;
+
+                                        this.enquiryLocationLocked =
+                                            true;
+
+                                        this.cdr.detectChanges();
+                                    }
+                                },
+
+                            error:
+                                () =>
+                                {
+                                    // the Location is picked by hand then
+                                }
+                        });
+                }
+
                 this.refreshDisplayName();
             }
         }
@@ -1461,6 +1523,322 @@ implements OnInit, OnDestroy
 
         this.cdr.detectChanges();
     }
+
+    //===========================================================
+    // New Location (owner 2026-12-03, as on Sales Enquiries) : the
+    // area is not in the list, it is added in a small pop-up
+    // (Settings > General Settings > Locations) and picked at once
+    //===========================================================
+    get locLocked():
+        boolean
+    {
+        return this.isViewMode
+            || this.isSaving
+            || (this.enquiryLocationLocked && !!this.entity.LocationId);
+    }
+
+    private locErrorText(error: any, fallback: string): string
+    {
+        const body =
+            error?.error;
+
+        const text =
+            typeof body === 'string'
+                ? body
+                : (body?.message ?? body?.Message ?? body?.title ?? '');
+
+        return String(text || '').trim() || fallback;
+    }
+
+    locOpen = false;
+
+    locBusy = false;
+
+    locError = '';
+
+    locName = '';
+
+    locDivision = '';
+
+    locDistrict = '';
+
+    locPostal = '';
+
+    private locDivisions:
+        LocationDivisionOption[] = [];
+
+    locDivisionItems:
+        any[] = [];
+
+    locDistrictItems:
+        any[] = [];
+
+
+    // the last text typed in the Location search
+    private locTyped = '';
+
+    onLocationSearch(value: string): void
+    {
+        if
+        (
+            String(value ?? '').trim()
+        )
+        {
+            this.locTyped = String(value);
+        }
+    }
+
+
+    openNewLocation
+    (
+        asked?:
+            string
+    ):
+        void
+    {
+        // from the New Location row in the list : what was typed
+        const fromList =
+            typeof asked === 'string' && !!asked.trim();
+
+        if
+        (
+            fromList
+        )
+        {
+            this.locTyped = String(asked);
+        }
+
+        if
+        (
+            this.locLocked
+        )
+        {
+            return;
+        }
+
+        this.locOpen = true;
+
+        this.locBusy = false;
+
+        this.locError = '';
+
+        // what was typed in the Location search and matched no
+        // area : carried here, every word with a capital
+        const typed =
+            this.locTyped.trim().replace(/\s+/g, ' ');
+
+        this.locName =
+            typed && (fromList || !this.locationItems.some(x => String(x.label).toLowerCase().includes(typed.toLowerCase())))
+                ? typed.replace(/(^|\s)(\S)/g, (_m, space, letter) => space + letter.toUpperCase()).substring(0, 100)
+                : '';
+
+        this.locPostal = '';
+
+        if
+        (
+            this.locDivisions.length === 0
+        )
+        {
+            this.locationsService
+                .getDefaults()
+                .subscribe
+                ({
+                    next:
+                        d =>
+                        {
+                            this.locDivisions = d.Divisions ?? [];
+
+                            this.locDivisionItems =
+                                this.locDivisions.map(x => ({ label:x.Division, value:x.Division }));
+
+                            this.fillLocDistricts();
+
+                            this.cdr.detectChanges();
+                        },
+
+                    error:
+                        error =>
+                        {
+                            this.locError =
+                                this.locErrorText(error, 'The divisions could not be loaded.');
+
+                            this.cdr.detectChanges();
+                        }
+                });
+        }
+
+        this.cdr.detectChanges();
+    }
+
+
+    closeNewLocation():
+        void
+    {
+        if
+        (
+            this.locBusy
+        )
+        {
+            return;
+        }
+
+        this.locOpen = false;
+
+        this.cdr.detectChanges();
+    }
+
+
+    // Every district (owner 2026-12-03 : District first, the
+    // Division follows it)
+    private fillLocDistricts():
+        void
+    {
+        const districts =
+            this.locDivisions
+                .flatMap(x => x.Districts ?? [])
+                .filter((x, i, all) => all.indexOf(x) === i)
+                .sort((a, b) => a.localeCompare(b));
+
+        this.locDistrictItems =
+            districts.map(x => ({ label:x, value:x }));
+
+        if
+        (
+            !districts.includes(this.locDistrict)
+        )
+        {
+            this.locDistrict = '';
+
+            this.locDivision = '';
+        }
+    }
+
+
+    onLocName(value: string | number): void { this.locName = String(value ?? ''); }
+
+    onLocPostal(value: string | number): void { this.locPostal = String(value ?? '').replace(/\D/g, ''); }
+
+    onLocDistrict(value: any): void
+    {
+        this.locDistrict = String(value ?? '');
+
+        this.locDivision =
+            this.locDivisions.find(x => (x.Districts ?? []).includes(this.locDistrict))?.Division ?? '';
+
+        this.cdr.detectChanges();
+    }
+
+
+    saveNewLocation():
+        void
+    {
+        if
+        (
+            this.locBusy
+        )
+        {
+            return;
+        }
+
+        const name =
+            this.locName.trim();
+
+        this.locError =
+            !name
+                ? 'Location Name is required.'
+                : !this.locDistrict
+                    ? 'Choose the District.'
+                    : !this.locDivision
+                        ? 'No Division is set for this District.'
+                        : '';
+
+        if
+        (
+            this.locError
+        )
+        {
+            this.cdr.detectChanges();
+
+            return;
+        }
+
+        this.locBusy = true;
+
+        this.cdr.detectChanges();
+
+        const failed =
+            (error: unknown): void =>
+            {
+                this.locBusy = false;
+
+                this.locError =
+                    this.locErrorText(error, 'The location could not be saved.');
+
+                this.cdr.detectChanges();
+            };
+
+        this.locationsService
+            .create(
+            {
+                LocationCode:'',
+                LocationName:name,
+                DisplayName:'',
+                Division:this.locDivision,
+                District:this.locDistrict,
+                PostalCode:this.locPostal.trim(),
+                Remarks:'',
+                IsActive:true
+            })
+            .subscribe
+            ({
+                next:
+                    publicId =>
+                    {
+                        // its id, then it is picked
+                        this.locationsService
+                            .getById(String(publicId))
+                            .subscribe
+                            ({
+                                next:
+                                    saved =>
+                                    {
+                                        this.locBusy = false;
+
+                                        this.locOpen = false;
+
+                                        this.locations =
+                                        [
+                                            ...this.locations.filter(x => Number(x.LocationId) !== Number(saved.LocationId)),
+                                            {
+                                                LocationId:Number(saved.LocationId),
+                                                DisplayName:saved.DisplayName || saved.LocationName,
+                                                IsActive:true
+                                            }
+                                        ];
+
+                                        this.buildLocationItems();
+
+                                        this.entity.LocationId = Number(saved.LocationId);
+
+                                        this.locTyped = '';
+
+                                        this.onValueChange();
+
+                                        this.toast.success(
+                                            'New Location',
+                                            `Location ${saved.DisplayName || saved.LocationName} added.`);
+
+                                        this.cdr.detectChanges();
+                                    },
+
+                                error:failed
+                            });
+                    },
+
+                error:failed
+            });
+    }
+
 
     // A dropdown may emit the value or the whole { label, value } item
     private unwrapValue

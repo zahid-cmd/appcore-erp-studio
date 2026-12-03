@@ -39,7 +39,7 @@
 
     <div class="mcf-name">
 
-        <b>{{ title }}</b>
+        <b [style.font-size]="titleSize">{{ title }}</b>
 
         <small>{{ tierText }}@if (cardCode) { · {{ cardCode }} }</small>
 

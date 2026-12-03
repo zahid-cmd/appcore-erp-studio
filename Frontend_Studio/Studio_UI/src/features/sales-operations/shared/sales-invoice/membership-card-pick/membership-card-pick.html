@@ -1,0 +1,162 @@
+@if (open)
+{
+    <div class="mcp-back" [style.padding]="canvasPadding" (click)="close()">
+
+        <div
+            class="mcp-box"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="mcp-title"
+            (click)="$event.stopPropagation()">
+
+            <div class="mcp-head">
+
+                <span class="mcp-mark"><i class="fas fa-id-card"></i></span>
+
+                <div class="mcp-title">
+                    <strong id="mcp-title">Membership Card</strong>
+                    <span>Chassis {{ chassisNo || '-' }}{{ productName ? ' · ' + productName : '' }}</span>
+                </div>
+
+                <button
+                    type="button"
+                    class="mcp-x"
+                    title="Close"
+                    aria-label="Close"
+                    (click)="close()">
+                    <i class="fas fa-xmark"></i>
+                </button>
+
+            </div>
+
+            <div class="mcp-body">
+
+                <div class="mcp-list appcore-scrollbar" role="radiogroup" aria-label="Membership Card">
+
+                    <button
+                        type="button"
+                        role="radio"
+                        class="mcp-card mcp-card-none"
+                        [class.is-on]="pick === null"
+                        [attr.aria-checked]="pick === null"
+                        (click)="choose(null)">
+                        <span class="mcp-dot"></span>
+                        <span class="mcp-art mcp-art-none"><i class="fas fa-ban"></i></span>
+                        <span class="mcp-card-main">
+                            <strong>No card</strong>
+                            <span>This bike is sold without a membership</span>
+                        </span>
+                    </button>
+
+                    @for (card of cards; track card.MembershipCardId)
+                    {
+                        <button
+                            type="button"
+                            role="radio"
+                            class="mcp-card"
+                            [class.is-on]="pick === card.MembershipCardId"
+                            [attr.aria-checked]="pick === card.MembershipCardId"
+                            (click)="choose(card.MembershipCardId)"
+                            (dblclick)="choose(card.MembershipCardId); onApply()">
+                            <span class="mcp-dot"></span>
+                            <!-- the real card, as on Membership Cards -->
+                            <app-membership-card-face
+                                class="mcp-face"
+                                mode="sample"
+                                [design]="card.CardDesign"
+                                [cardName]="card.CardName"
+                                [cardCode]="card.CardCode"
+                                [cardRank]="card.CardRank"
+                                [complimentary]="card.IsComplimentary">
+                            </app-membership-card-face>
+                            <span class="mcp-card-main">
+                                <span class="mcp-card-name">
+                                    <strong>{{ card.CardName }}</strong>
+                                    <em>{{ card.CardCode }}</em>
+                                </span>
+                                <span class="mcp-facts">
+                                    @for (fact of facilities(card); track fact.label)
+                                    {
+                                        <span class="mcp-fact" [class.mcp-fact-none]="fact.none">
+                                            <i [class]="fact.icon"></i>
+                                            <b>{{ fact.value }}</b>
+                                            <small>{{ fact.label }}</small>
+                                            <em>{{ fact.note }}</em>
+                                        </span>
+                                    }
+                                </span>
+                            </span>
+                            <span class="mcp-price" [class.mcp-price-free]="isFree(card)">
+                                <small>Card Fee</small>
+                                <b>{{ isFree(card) ? 'Free' : amountText(card.FeeAmount) }}</b>
+                                <small>{{ isFree(card) ? 'Complimentary' : 'Taka' }}</small>
+                            </span>
+                        </button>
+                    }
+
+                    @if (cards.length === 0)
+                    {
+                        <div class="mcp-empty">No active Membership Card with an active policy (Membership Setup).</div>
+                    }
+
+                </div>
+
+                <!-- the notice : what the pick means (owner 2026-12-04 :
+                     well noticeable) -->
+                @if (!picked)
+                {
+                    <div class="mcp-note" role="note">
+                        <span class="mcp-note-mark"><i class="fas fa-circle-info"></i></span>
+                        <span class="mcp-note-text">
+                            <strong>A card is optional</strong>
+                            <span>Posting the invoice gives the membership. It starts on the delivery date of the bike.</span>
+                        </span>
+                    </div>
+                }
+                @else if (isFree(picked))
+                {
+                    <div class="mcp-note mcp-note-free" role="note">
+                        <span class="mcp-note-mark"><i class="fas fa-gift"></i></span>
+                        <span class="mcp-note-text">
+                            <strong>Complimentary card : no fee</strong>
+                            <span>It becomes Active when the bike is delivered.</span>
+                        </span>
+                    </div>
+                }
+                @else
+                {
+                    <div class="mcp-note mcp-note-warn" role="note">
+                        <span class="mcp-note-mark"><i class="fas fa-triangle-exclamation"></i></span>
+                        <span class="mcp-note-text">
+                            <strong>Card Fee {{ amountText(picked.FeeAmount) }} Taka is added to this invoice</strong>
+                            <span>It shows as Membership Fees in the Payment Summary and is collected with the invoice. The card is Active when the bike is delivered.</span>
+                        </span>
+                        <span class="mcp-note-tag">Membership Fees</span>
+                    </div>
+                }
+
+            </div>
+
+            <div class="mcp-foot">
+
+                <button
+                    type="button"
+                    class="mcp-btn"
+                    (click)="close()">
+                    Close
+                </button>
+
+                <button
+                    type="button"
+                    class="mcp-btn mcp-btn-main"
+                    (click)="onApply()">
+                    <i class="fas fa-check"></i>
+                    Apply
+                </button>
+
+            </div>
+
+        </div>
+
+    </div>
+}

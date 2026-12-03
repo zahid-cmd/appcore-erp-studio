@@ -192,6 +192,12 @@ export interface SalesInvoiceLine
     // MB : free accessories kept Pending on purpose (accessory ids, "4,9")
     GiftHold?:
         string;
+    // MB : the Membership Card picked for this bike (null = none)
+    MembershipCardId?:
+        number | null;
+    // MB : the fee of that card, in the invoice total (0 = none)
+    MembershipFee?:
+        number;
     // Pending / Delivered / Cancelled
     DeliveryStatus?:
         string;
@@ -724,6 +730,9 @@ export interface SalesInvoiceQuote
         number;
     RegistrationTotal?:
         number;
+    // MB : Membership Fees of the cards picked (in the total)
+    MembershipFeeTotal?:
+        number;
     // MB : booking taken (its advance is paid already)
     BookingNo?:
         string;
@@ -1057,6 +1066,9 @@ export interface SalesInvoice
         number;
     RegistrationTotal?:
         number;
+    // MB : Membership Fees of the cards picked (in the total)
+    MembershipFeeTotal?:
+        number;
     RegistrationCommission?:
         number;
     RegistrationStatus?:
@@ -1085,6 +1097,12 @@ export interface SalesInvoice
         string;
     BookingAdvance?:
         number;
+    // MB : the Sales Enquiry of the sale (Enquiry Driven Customer
+    // Setup)
+    SalesEnquiryId?:
+        number | null;
+    SalesEnquiryNo?:
+        string;
     // The Sales Quotation it was made from
     QuotationId?:
         number | null;
@@ -1265,6 +1283,10 @@ export interface CreateSalesInvoice
     // several bookings of the customer (advances add up)
     BookingIds?:
         number[];
+    // MB, Enquiry Driven Customer Setup ON : the Sales Enquiry
+    // the sale comes from (required then)
+    SalesEnquiryId?:
+        number | null;
     // The Sales Quotation it is made from (Convert to Invoice)
     QuotationId?:
         number | null;
@@ -1797,4 +1819,98 @@ export function checkStageOf
         text.split('deposited').length - 1;
 
     return deposited >= checks ? 'Deposited' : 'Pending';
+}
+
+
+//===============================================================
+// Sales Invoices - MB : Enquiry Driven Customer Setup (owner
+// 2026-12-03). Driven = the company has Enquiry Management and the
+// switch CFG-MOD-010-0042 is ON; then the open Sales Enquiries the
+// invoice can be made from.
+//===============================================================
+
+export interface SalesInvoiceEnquiry
+{
+    SalesEnquiryId:
+        number;
+    EnquiryNo:
+        string;
+    EnquiryDate:
+        string;
+    BranchName:
+        string;
+    EnquirerName:
+        string;
+    EnquirerMobile:
+        string;
+    ModelName:
+        string;
+    PreferredColor:
+        string;
+    // the enquirer's mobile is a customer's phone already
+    IsCustomer:
+        boolean;
+
+    // Self / Referrer : a referrer is never the buyer, he stays
+    // free for more sales
+    EnquiryFor:
+        string;
+
+    // the invoice's own enquiry : the referrer who brought the sale
+    ReferredBy:
+        string;
+}
+
+// Membership Card On Bike Sale (switch CFG-MOD-008-0122, owner
+// 2026-12-04) : is the pick shown, and the cards it lists
+export interface SalesInvoiceMembershipCard
+{
+    MembershipCardId:
+        number;
+    CardCode:
+        string;
+    CardName:
+        string;
+    IsComplimentary:
+        boolean;
+    // 0 : Complimentary. Collected in Membership Fees Collection
+    FeeAmount:
+        number;
+    ValidityMonths:
+        number;
+    FreeServiceCount:
+        number;
+    // The facilities of the card's policy (the pick pop-up)
+    CardDesign:
+        string;
+    CardRank:
+        number;
+    RenewalFee:
+        number;
+    ServiceInterval:
+        number;
+    ServiceIntervalUnit:
+        string;
+    SparePartsDiscountPercent:
+        number;
+    AccessoriesDiscountPercent:
+        number;
+    ServiceChargeDiscountPercent:
+        number;
+}
+
+export interface SalesInvoiceMembershipCards
+{
+    On:
+        boolean;
+    Cards:
+        SalesInvoiceMembershipCard[];
+}
+
+export interface SalesInvoiceEnquiryLink
+{
+    Driven:
+        boolean;
+    Enquiries:
+        SalesInvoiceEnquiry[];
 }

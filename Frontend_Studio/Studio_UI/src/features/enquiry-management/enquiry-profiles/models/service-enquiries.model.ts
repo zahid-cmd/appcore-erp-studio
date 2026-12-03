@@ -419,6 +419,10 @@ export interface PartOption
 
 export interface ServiceEnquiriesDefaults
 {
+    // '' = the working branch may add a service enquiry
+    BranchIssue:
+        string;
+
     NextEnquiryNo:
         string;
 

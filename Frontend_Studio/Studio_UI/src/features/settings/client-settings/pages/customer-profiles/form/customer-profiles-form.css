@@ -265,3 +265,78 @@
     align-self: start;
     height: 50%;
 }
+
+/* New Location : the + beside the Location box and its pop-up
+   (as on Sales Enquiries) */
+.cp-loc
+{
+    display:flex;
+    align-items:flex-end;
+    gap:6px;
+    min-width:0;
+}
+
+.cp-loc > app-search-dropdown
+{
+    flex:1 1 auto;
+    min-width:0;
+}
+
+.cp-loc-new
+{
+    flex:0 0 auto;
+    width:38px;
+    height:38px;
+    border:1px solid #bfdbfe;
+    border-radius:10px;
+    background:#eff6ff;
+    color:#1d4ed8;
+    cursor:pointer;
+}
+
+.cp-loc-new:hover
+{
+    background:#dbeafe;
+}
+
+.cp-loc-body
+{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:12px 14px;
+    padding:4px 2px;
+}
+
+.cp-loc-full,
+.cp-loc-error
+{
+    grid-column:1 / -1;
+}
+
+.cp-loc-error
+{
+    padding:8px 10px;
+    border:1px solid #fecaca;
+    border-radius:9px;
+    background:#fef2f2;
+    color:#b91c1c;
+    font-size:13px;
+}
+
+/* NID message : under the NID box, in the blank space of the
+   next row; it takes no row of its own */
+.cus-nid
+{
+    position:relative;
+    min-width:0;
+}
+
+.cus-nid-warning
+{
+    position:absolute;
+    top:100%;
+    left:0;
+    right:0;
+    margin:4px 0 0;
+    z-index:1;
+}

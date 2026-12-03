@@ -5,6 +5,7 @@
 import
 {
     Component,
+    OnDestroy,
     OnInit,
     ChangeDetectorRef,
     inject
@@ -43,6 +44,7 @@ import
     TermsConditionLine,
     TermsConditionSet,
     TermsOperation,
+    TERMS_SALE_TYPE_NAMES,
     emptyTermsLine
 }
 from '../../../models/terms-conditions.model';
@@ -88,8 +90,17 @@ from '../../../services/terms-conditions.service';
     styleUrl:'./terms-conditions-form.css'
 })
 export class TermsConditionsForm
-implements OnInit
+implements OnInit, OnDestroy
 {
+    // Progress bar : eases up to 90% while the server works, 100%
+    // when it answers (the same pattern as the other forms)
+    private progressTimer:
+        ReturnType<typeof setInterval> | null =
+        null;
+
+    private progressValue =
+        0;
+
     private readonly service = inject(TermsConditionsService);
 
     private readonly router = inject(Router);
@@ -153,8 +164,8 @@ implements OnInit
         return this.mode === 'add'
             ? 'Terms & Conditions'
             : this.mode === 'edit'
-                ? `Update Terms & Conditions ${this.entity.Code}`
-                : `View Terms & Conditions ${this.entity.Code}`;
+                ? 'Update Terms & Conditions'
+                : 'View Terms & Conditions';
     }
 
     get saveButtonText(): string
@@ -203,6 +214,50 @@ implements OnInit
     get filledLines(): TermsConditionLine[]
     {
         return this.entity.Lines.filter(l => l.TextEn.trim() || l.TextBn.trim());
+    }
+
+    // The lines every new document prints
+    get defaultLines(): TermsConditionLine[]
+    {
+        return this.filledLines.filter(l => l.IsDefault);
+    }
+
+    get optionalCount(): number
+    {
+        return this.filledLines.length - this.defaultLines.length;
+    }
+
+    // Sales Invoices : the sale types a term can be limited to
+    // ([] = the operation has none)
+    get saleTypeKeys(): string[]
+    {
+        return this.selectedOperation?.SaleTypes ?? [];
+    }
+
+    saleTypeName(key: string): string
+    {
+        return TERMS_SALE_TYPE_NAMES[key] ?? key;
+    }
+
+    // [] on the line = every sale type
+    lineHasType(line: TermsConditionLine, key: string): boolean
+    {
+        const own =
+            (line.SaleTypes ?? []).filter(x => this.saleTypeKeys.includes(x));
+
+        return own.length === 0 || own.includes(key);
+    }
+
+    // Print Preview : the sale type shown
+    previewType =
+        '';
+
+    get previewLines(): TermsConditionLine[]
+    {
+        const key =
+            this.saleTypeKeys.includes(this.previewType) ? this.previewType : (this.saleTypeKeys[0] ?? '');
+
+        return this.defaultLines.filter(l => !key || this.lineHasType(l, key));
     }
 
     get banglaCount(): number
@@ -459,6 +514,81 @@ implements OnInit
         return [this.entity.Code, this.titleText].filter(x => !!x).join(' · ');
     }
 
+    onLineDefault(line: TermsConditionLine, event: Event):
+        void
+    {
+        line.IsDefault = (event.target as HTMLInputElement).checked;
+        this.changed();
+    }
+
+    // "All Types" tick : the term is for every sale type
+    lineAllTypes(line: TermsConditionLine): boolean
+    {
+        return this.saleTypeKeys.every(key => this.lineHasType(line, key));
+    }
+
+    // Ticked : every sale type. A tick cannot be taken off here :
+    // the sale type buttons limit the term.
+    onLineAllTypes(line: TermsConditionLine, event: Event):
+        void
+    {
+        const box =
+            event.target as HTMLInputElement;
+
+        if (this.isViewMode)
+        {
+            return;
+        }
+
+        if (!box.checked)
+        {
+            box.checked = true;
+
+            this.toast.info('Sale Types', 'Click a sale type to switch it off for this term.');
+
+            return;
+        }
+
+        line.SaleTypes = [];
+
+        this.changed();
+    }
+
+    onLineSaleType(line: TermsConditionLine, key: string):
+        void
+    {
+        if (this.isViewMode)
+        {
+            return;
+        }
+
+        const keys =
+            this.saleTypeKeys;
+
+        const was =
+            this.lineHasType(line, key);
+
+        const on =
+            keys.filter(x => x === key ? !was : this.lineHasType(line, x));
+
+        if (on.length === 0)
+        {
+            this.toast.warning('Sale Types', 'A term needs at least one sale type. Remove the line if no invoice should show it.');
+            return;
+        }
+
+        line.SaleTypes = on.length === keys.length ? [] : on;
+
+        this.changed();
+    }
+
+    setPreviewType(key: string):
+        void
+    {
+        this.previewType = key;
+        this.cdr.detectChanges();
+    }
+
     setPreview(bangla: boolean):
         void
     {
@@ -469,6 +599,65 @@ implements OnInit
     previewText(line: TermsConditionLine): string
     {
         return this.previewBangla && line.TextBn.trim() ? line.TextBn : line.TextEn;
+    }
+
+    //===========================================================
+    // Progress
+    //===========================================================
+
+    private startProgress(title: string, message: string):
+        void
+    {
+        this.stopProgress();
+
+        this.progressValue = 0;
+
+        this.progressDialog.show(title, message, false);
+
+        this.progressTimer =
+            setInterval(
+                () =>
+                {
+                    this.progressValue =
+                        Math.min(90, this.progressValue + Math.max(0.4, (90 - this.progressValue) * 0.05));
+
+                    this.progressDialog.update(Math.round(this.progressValue));
+                },
+                100);
+
+        this.cdr.detectChanges();
+    }
+
+    private completeProgress(message: string, callback: () => void):
+        void
+    {
+        this.stopProgress();
+
+        this.progressDialog.update(100, message);
+
+        setTimeout(
+            () =>
+            {
+                this.progressDialog.close();
+                callback();
+            },
+            600);
+    }
+
+    private stopProgress():
+        void
+    {
+        if (this.progressTimer !== null)
+        {
+            clearInterval(this.progressTimer);
+            this.progressTimer = null;
+        }
+    }
+
+    ngOnDestroy():
+        void
+    {
+        this.stopProgress();
     }
 
     //===========================================================
@@ -489,6 +678,19 @@ implements OnInit
         if (lines.length === 0)
         {
             return 'Add at least one line.';
+        }
+
+        if (this.defaultLines.length === 0)
+        {
+            return 'Keep the Default tick on at least one line : a set with only optional lines prints nothing.';
+        }
+
+        const bare =
+            this.saleTypeKeys.find(key => !this.defaultLines.some(l => this.lineHasType(l, key)));
+
+        if (bare)
+        {
+            return `No Default line is left for the sale type ${this.saleTypeName(bare)} : its invoices would print no terms.`;
         }
 
         const missing =
@@ -524,21 +726,24 @@ implements OnInit
             {
                 this.isSaving = true;
 
-                this.progressDialog.show('Saving', 'Saving the terms & conditions...', false);
+                this.startProgress('Saving', 'Saving the terms & conditions...');
 
                 const done =
                     (message: string) =>
-                    {
-                        this.progressDialog.close();
-                        this.isSaving = false;
-                        this.setInitialState();
-                        this.toast.success('Success', message);
-                        this.goToList();
-                    };
+                        this.completeProgress(
+                            'Saved.',
+                            () =>
+                            {
+                                this.isSaving = false;
+                                this.setInitialState();
+                                this.toast.success('Success', message);
+                                this.goToList();
+                            });
 
                 const fail =
                     (error: any) =>
                     {
+                        this.stopProgress();
                         this.progressDialog.close();
                         this.isSaving = false;
                         this.toast.error('Error', error?.error?.message ?? 'The terms & conditions set could not be saved.');

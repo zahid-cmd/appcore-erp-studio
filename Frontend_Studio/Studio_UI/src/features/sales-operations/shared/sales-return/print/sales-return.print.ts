@@ -11,6 +11,8 @@
 // print switches.
 //===============================================================
 
+import { plainBikeName } from '../../../../../shared/print/customer-name';
+
 import
 {
     Injector
@@ -133,7 +135,7 @@ export function salesReturnHtml
                 (line, index) =>
                     `<tr>
   <td class="vd-c">${index + 1}</td>
-  <td><div class="vd-main">${e(line.ProductName)}</div><div class="vd-sub">${e(line.ChassisNo ? `Chassis ${line.ChassisNo} || Engine ${line.EngineNo}` : [line.PartNumber, line.ProductCode].filter(x => !!x).join(' || '))}${line.Reason ? ` <span class="si-div">||</span> ${e(line.Reason)}` : ''}</div></td>
+  <td><div class="vd-main">${e(plainBikeName(line.ProductName))}</div><div class="vd-sub">${e(line.ChassisNo ? `Chassis ${line.ChassisNo} || Engine ${line.EngineNo}` : [line.PartNumber, line.ProductCode].filter(x => !!x).join(' || '))}${line.Reason ? ` <span class="si-div">||</span> ${e(line.Reason)}` : ''}</div></td>
   <td class="vd-r">${e(qty(line.Quantity))}${line.Unit ? ` <span class="si-unit">${e(line.Unit)}</span>` : ''}</td>
   <td class="vd-r">${kit.money(line.UnitPrice)}</td>
   <td class="vd-r">${kit.money(line.GrossAmount)}</td>

@@ -122,6 +122,14 @@ public interface IMotorBikeSaleLine
     // user's check box, owner 2026-11-30) : accessory ids, "4,9";
     // '' = give everything the stock allows
     string GiftHold { get; set; }
+
+    // The Membership Card the salesman picked for this bike
+    // (owner 2026-12-04) : posting gives the membership; empty =
+    // no card
+    long? MembershipCardId { get; set; }
+
+    // The fee of that card, charged on this invoice (0 = none)
+    decimal MembershipFee { get; set; }
 }
 
 
@@ -167,4 +175,10 @@ public interface IMotorBikeSaleHeader
     DateTime? RegistrationReversedDate { get; set; }
 
     string RegistrationReverseReason { get; set; }
+
+    // Membership Fees (owner 2026-12-04) : the fees of the paid
+    // Membership Cards picked for the bikes. In the invoice total
+    // like the registration (no VAT, no discount); posted to each
+    // card's Membership Fees ledger.
+    decimal MembershipFeeTotal { get; set; }
 }

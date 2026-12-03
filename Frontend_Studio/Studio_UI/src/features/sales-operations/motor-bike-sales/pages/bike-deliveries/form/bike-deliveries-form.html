@@ -101,7 +101,7 @@
                                     alt="">
                             }
                             <div class="bdf-bike-text">
-                                <b>{{ bike.ModelName || bike.ProductName }}</b>
+                                <b>{{ (bike.ModelName || bike.ProductName || '').replace('Motor Bikes - ', '') }}</b>
                                 <span>{{ bike.BrandName }}{{ bike.ColorName ? ' · ' + bike.ColorName : '' }}{{ bike.ManufactureYear ? ' · ' + bike.ManufactureYear : '' }}</span>
                                 <span class="bdf-small">{{ bike.ProductCode }}</span>
                             </div>

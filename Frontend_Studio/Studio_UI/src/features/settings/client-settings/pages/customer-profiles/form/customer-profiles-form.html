@@ -282,21 +282,25 @@
                                     <!-- NID : 10 / 13 / 17 digits, unique among Inbound
                                          (Individual; a corporate customer has its
                                          contact person's NID instead) -->
-                                    <app-textbox
-                                        label="NID No"
-                                        placeholder="10, 13 or 17 digits"
-                                        [value]="entity.NidNo"
-                                        (valueChange)="onNidChange($event)"
-                                        [disabled]="isViewMode || isSaving"
-                                        [required]="true">
-                                    </app-textbox>
-                                    @if (!isViewMode && nidWarning)
-                                    {
-                                        <div class="cus-warning">
-                                            <i class="fas fa-triangle-exclamation"></i>
-                                            {{ nidWarning }}
-                                        </div>
-                                    }
+                                    <!-- the message sits in the blank space under
+                                         the NID box : no extra row (owner 2026-12-03) -->
+                                    <div class="cus-nid">
+                                        <app-textbox
+                                            label="NID No"
+                                            placeholder="10, 13 or 17 digits"
+                                            [value]="entity.NidNo"
+                                            (valueChange)="onNidChange($event)"
+                                            [disabled]="isViewMode || isSaving"
+                                            [required]="true">
+                                        </app-textbox>
+                                        @if (!isViewMode && nidWarning)
+                                        {
+                                            <div class="cus-warning cus-nid-warning">
+                                                <i class="fas fa-triangle-exclamation"></i>
+                                                {{ nidWarning }}
+                                            </div>
+                                        }
+                                    </div>
 
                                     <div class="cus-date-field">
                                         <label class="cus-date-label">Date of Birth *</label>
@@ -399,15 +403,31 @@
 
                                 <!-- Location : required for Inbound (2026-11-24,
                                      General Settings > Locations) -->
-                                <app-search-dropdown
-                                    label="Location"
-                                    placeholder="Select location"
-                                    [items]="locationItems"
-                                    [value]="entity.LocationId"
-                                    (valueChange)="onLocationChange($event)"
-                                    [disabled]="isViewMode || isSaving"
-                                    [required]="true">
-                                </app-search-dropdown>
+                                <div class="cp-loc">
+                                    <app-search-dropdown
+                                        label="Location"
+                                        placeholder="Select location"
+                                        [items]="locationItems"
+                                        [value]="entity.LocationId"
+                                        (valueChange)="onLocationChange($event)"
+                                        (searchChange)="onLocationSearch($event)"
+                                        [addNewText]="locLocked ? '' : 'New Location'"
+                                        (addNew)="openNewLocation($event)"
+                                        [disabled]="locLocked"
+                                        [required]="true">
+                                    </app-search-dropdown>
+                                    @if (!locLocked)
+                                    {
+                                        <button
+                                            type="button"
+                                            class="cp-loc-new"
+                                            title="New Location : the area is not in the list"
+                                            aria-label="New Location"
+                                            (click)="openNewLocation()">
+                                            <i class="fas fa-plus"></i>
+                                        </button>
+                                    }
+                                </div>
 
                                 <app-textarea class="ws-full"
                                     label="Present Address *"
@@ -650,14 +670,30 @@
                                 </app-textbox>
 
                                 <!-- Location : optional (General Settings > Locations) -->
-                                <app-search-dropdown
-                                    label="Location"
-                                    placeholder="Optional"
-                                    [items]="locationItems"
-                                    [value]="entity.LocationId"
-                                    (valueChange)="onLocationChange($event)"
-                                    [disabled]="isViewMode || isSaving">
-                                </app-search-dropdown>
+                                <div class="cp-loc">
+                                    <app-search-dropdown
+                                        label="Location"
+                                        placeholder="Optional"
+                                        [items]="locationItems"
+                                        [value]="entity.LocationId"
+                                        (valueChange)="onLocationChange($event)"
+                                        (searchChange)="onLocationSearch($event)"
+                                        [addNewText]="locLocked ? '' : 'New Location'"
+                                        (addNew)="openNewLocation($event)"
+                                        [disabled]="locLocked">
+                                    </app-search-dropdown>
+                                    @if (!locLocked)
+                                    {
+                                        <button
+                                            type="button"
+                                            class="cp-loc-new"
+                                            title="New Location : the area is not in the list"
+                                            aria-label="New Location"
+                                            (click)="openNewLocation()">
+                                            <i class="fas fa-plus"></i>
+                                        </button>
+                                    }
+                                </div>
                             </div>
 
                         </section>
@@ -858,6 +894,70 @@
 <!-- =====================================================
      SECTION 04 : UTILITIES
 ====================================================== -->
+
+<!-- New Location (the area is not in the list) -->
+@if (locOpen)
+{
+    <app-form-modal
+        [opened]="true"
+        title="New Location"
+        subtitle="Added to Settings > General Settings > Locations and picked here"
+        icon="fas fa-location-dot"
+        width="560px"
+        saveText="Save"
+        saveIcon="fas fa-floppy-disk"
+        [busy]="locBusy"
+        [closeOnBackdrop]="false"
+        (save)="saveNewLocation()"
+        (closed)="closeNewLocation()">
+        <div class="cp-loc-body">
+            <app-textbox
+                class="cp-loc-full"
+                label="Location Name"
+                placeholder="Area, e.g. Uttara Sector 7"
+                textCase="title"
+                [maxLength]="100"
+                [value]="locName"
+                (valueChange)="onLocName($event)"
+                [disabled]="locBusy"
+                [required]="true">
+            </app-textbox>
+            <app-search-dropdown
+                label="District"
+                placeholder="Select district"
+                [items]="locDistrictItems"
+                [value]="locDistrict || null"
+                (valueChange)="onLocDistrict($event)"
+                [disabled]="locBusy"
+                [required]="true">
+            </app-search-dropdown>
+            <app-search-dropdown
+                label="Division"
+                placeholder="Follows the district"
+                [items]="locDivisionItems"
+                [value]="locDivision || null"
+                [disabled]="true"
+                [required]="true">
+            </app-search-dropdown>
+            <app-textbox
+                label="Postal Code"
+                placeholder="Optional"
+                textCase="none"
+                [maxLength]="10"
+                [value]="locPostal"
+                (valueChange)="onLocPostal($event)"
+                [disabled]="locBusy">
+            </app-textbox>
+            @if (locError)
+            {
+                <div class="cp-loc-error">
+                    <i class="fas fa-circle-exclamation"></i>
+                    {{ locError }}
+                </div>
+            }
+        </div>
+    </app-form-modal>
+}
 
 <app-toast></app-toast>
 

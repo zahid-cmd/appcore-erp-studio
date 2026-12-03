@@ -118,6 +118,10 @@ public class CreateSalesInvoiceDto
 
     // The Sales Quotation it is made from (Convert to Invoice)
     public long? QuotationId { get; set; }
+
+    // MB, "Enquiry Driven Customer Setup" ON (owner 2026-12-03) :
+    // the Sales Enquiry the sale comes from (required then)
+    public long? SalesEnquiryId { get; set; }
 }
 
 
@@ -149,6 +153,10 @@ public class CreateSalesInvoiceLineDto
     // Sales Invoices - MB : free accessories of this bike to keep
     // Pending on purpose (accessory ids, "4,9"); '' = give all
     public string? GiftHold { get; set; }
+
+    // Sales Invoices - MB : the Membership Card picked for this
+    // bike (switch 0122); empty = no card
+    public long? MembershipCardId { get; set; }
 }
 
 
@@ -518,6 +526,12 @@ public class SalesInvoiceLineDto
 
     // Free accessories kept Pending on purpose (accessory ids)
     public string GiftHold { get; set; } = string.Empty;
+
+    // The Membership Card picked for this bike (empty = none)
+    public long? MembershipCardId { get; set; }
+
+    // The fee of that card, in the invoice total (0 = none)
+    public decimal MembershipFee { get; set; }
 
     // Pending / Delivered / Cancelled ('' = not a bike line)
     public string DeliveryStatus { get; set; } = string.Empty;
@@ -1120,6 +1134,9 @@ public class SalesInvoiceQuoteDto
 
     public decimal RegistrationTotal { get; set; }
 
+    // MB : Membership Fees of the cards picked (in the total)
+    public decimal MembershipFeeTotal { get; set; }
+
     // MB : the booking taken (its advance counts as paid)
     public string BookingNo { get; set; } = string.Empty;
 
@@ -1349,6 +1366,9 @@ public class SalesInvoiceDto
 
     public decimal RegistrationCommission { get; set; }
 
+    // MB : Membership Fees of the cards picked (in the total)
+    public decimal MembershipFeeTotal { get; set; }
+
     // '' / Active / Reversed
     public string RegistrationStatus { get; set; } = string.Empty;
 
@@ -1377,6 +1397,12 @@ public class SalesInvoiceDto
     public string BookingNo { get; set; } = string.Empty;
 
     public decimal BookingAdvance { get; set; }
+
+    // MB : the Sales Enquiry of the sale (Enquiry Driven Customer
+    // Setup)
+    public long? SalesEnquiryId { get; set; }
+
+    public string SalesEnquiryNo { get; set; } = string.Empty;
 
     // The Sales Quotation it was made from
     public long? QuotationId { get; set; }
@@ -1563,4 +1589,133 @@ public class SalesInvoiceCreditLimitDto
     public long CustomerId { get; set; }
 
     public decimal CreditLimit { get; set; }
+}
+
+
+//===============================================================
+// Sales Invoices - MB : Enquiry Driven Customer Setup (owner
+// 2026-12-03). Driven = the company has Enquiry Management and the
+// switch CFG-MOD-010-0042 is ON; then the open Sales Enquiries the
+// invoice can be made from.
+//   GET enquiry-link?invoiceId=12
+//===============================================================
+
+// Membership Card On Bike Sale (switch CFG-MOD-008-0122, owner
+// 2026-12-04) : is the pick shown, and the cards it lists
+public class SalesInvoiceMembershipCardsDto
+{
+    public bool On { get; set; }
+
+    public List<SalesInvoiceMembershipCardDto> Cards { get; set; } = new();
+}
+
+public class SalesInvoiceMembershipCardDto
+{
+    public long MembershipCardId { get; set; }
+
+    public string CardCode { get; set; } = string.Empty;
+
+    public string CardName { get; set; } = string.Empty;
+
+    public bool IsComplimentary { get; set; }
+
+    // The enrollment fee of the card's policy (0 : Complimentary).
+    // Collected in Membership Fees Collection, never on the invoice
+    public decimal FeeAmount { get; set; }
+
+    public int ValidityMonths { get; set; }
+
+    public int FreeServiceCount { get; set; }
+
+    // The facilities of the card's policy, shown beside the card
+    // in the pick pop-up (owner 2026-12-04). A sold bike is an
+    // Inbound customer : the policy's Inbound figures
+    public string CardDesign { get; set; } = string.Empty;
+
+    public int CardRank { get; set; }
+
+    public decimal RenewalFee { get; set; }
+
+    public int ServiceInterval { get; set; }
+
+    public string ServiceIntervalUnit { get; set; } = string.Empty;
+
+    public decimal SparePartsDiscountPercent { get; set; }
+
+    public decimal AccessoriesDiscountPercent { get; set; }
+
+    public decimal ServiceChargeDiscountPercent { get; set; }
+}
+
+public class SalesInvoiceEnquiryLinkDto
+{
+    public bool Driven { get; set; }
+
+    public List<SalesInvoiceEnquiryDto> Enquiries { get; set; } = new();
+}
+
+
+// Referrer Sales (Enquiry Management, owner 2026-12-03) : one sale
+// a referrer brought
+public class ReferrerSaleDto
+{
+    public long ReferrerEnquiryId { get; set; }
+
+    public string ReferrerEnquiryNo { get; set; } = string.Empty;
+
+    public string ReferrerName { get; set; } = string.Empty;
+
+    public string ReferrerMobile { get; set; } = string.Empty;
+
+    public long SalesInvoiceId { get; set; }
+
+    public string SaleNo { get; set; } = string.Empty;
+
+    public DateOnly? InvoiceDate { get; set; }
+
+    public string Status { get; set; } = string.Empty;
+
+    public string BranchName { get; set; } = string.Empty;
+
+    public string CustomerName { get; set; } = string.Empty;
+
+    public string CustomerPhone { get; set; } = string.Empty;
+
+    public string BikeName { get; set; } = string.Empty;
+
+    public decimal InvoiceTotal { get; set; }
+
+    // the buyer's own enquiry that carries the sale
+    public string EnquiryNo { get; set; } = string.Empty;
+}
+
+
+public class SalesInvoiceEnquiryDto
+{
+    public long SalesEnquiryId { get; set; }
+
+    public string EnquiryNo { get; set; } = string.Empty;
+
+    public DateOnly EnquiryDate { get; set; }
+
+    public string BranchName { get; set; } = string.Empty;
+
+    public string EnquirerName { get; set; } = string.Empty;
+
+    public string EnquirerMobile { get; set; } = string.Empty;
+
+    public string ModelName { get; set; } = string.Empty;
+
+    public string PreferredColor { get; set; } = string.Empty;
+
+    // The enquirer's mobile is a customer's phone already
+    public bool IsCustomer { get; set; }
+
+    // Self / Referrer : a referrer is never the buyer and stays
+    // free for more sales
+    public string EnquiryFor { get; set; } = "Self";
+
+    // The invoice's own enquiry : the referrer who brought the sale
+    // ("NAME - mobile - enquiry no"), else ""
+    public string ReferredBy { get; set; } = string.Empty;
 }

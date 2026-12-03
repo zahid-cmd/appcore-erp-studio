@@ -82,6 +82,11 @@ public class MembershipFeesCollectionRepository
 
     private const string FeeEnrollment = "Enrollment";
 
+    // A fee charged on the Sales Invoice - MB (Membership Fees in
+    // the invoice total, owner 2026-12-04) : no Receipt Voucher of
+    // its own, ReceiptVoucherNo keeps the invoice no
+    public const string FeeWithSale = "Sale";
+
     private const string HistoryModule = "Membership Management";
 
     private const string FeeHistoryEntity = "Membership Fee";
@@ -541,7 +546,9 @@ public class MembershipFeesCollectionRepository
                     throw new InvalidOperationException($"Membership {m.MembershipNo} has no fee.");
                 }
 
-                if (m.ExpiryDate < date)
+                // (given with a sale, bike not delivered : it has no
+                // period yet, so nothing can have expired)
+                if (!m.AwaitingDelivery && m.ExpiryDate < date)
                 {
                     throw new InvalidOperationException(
                         $"Membership {m.MembershipNo} expired on {m.ExpiryDate:dd-MMM-yyyy} : cancel it on Membership Status and enroll again.");
@@ -592,6 +599,9 @@ public class MembershipFeesCollectionRepository
                             VoucherDate = DateText(date),
                             BranchId = branchId,
                             Narration = Limit(narration, 500),
+                            // the card's Membership Fees ledger is auto-generated :
+                            // this page is its own module
+                            AllowAutoLedgers = true,
                             Debits = debits,
                             Credits =
                                 new List<ReceiptVoucherCreditDto>
@@ -637,11 +647,17 @@ public class MembershipFeesCollectionRepository
 
                 Fees.Add(fee);
 
-                m.Status = MActive;
+                // Given with a sale and the bike is not delivered
+                // yet : the fee is taken, the membership starts (and
+                // becomes Active) with the Bike Delivery (2026-12-04)
+                m.Status = m.AwaitingDelivery ? MPending : MActive;
                 m.FeeCollected = true;
                 m.FeeCollectedDate = date;
-                m.StatusDate = date;
-                m.StatusReason = string.Empty;
+                m.StatusDate = m.AwaitingDelivery ? null : date;
+                m.StatusReason =
+                    m.AwaitingDelivery
+                        ? MembershipStatusRepository.WaitingForDelivery
+                        : string.Empty;
                 m.ModifiedBy = userId;
                 m.ModifiedDate = now;
 
@@ -664,6 +680,211 @@ public class MembershipFeesCollectionRepository
             });
 
         return result;
+    }
+
+
+    //===========================================================
+    // Charged on the Sales Invoice - MB (owner 2026-12-04) : the
+    // fee was in the invoice total and its journal; this is only
+    // its row here (Paid, FeeType "Sale"). Runs inside the post.
+    //===========================================================
+
+    public async Task RecordForSaleAsync(
+        long membershipId,
+        string invoiceNo,
+        DateOnly date,
+        long branchId,
+        long userId)
+    {
+        MembershipEntity? m =
+            await _context.Set<MembershipEntity>()
+                .FirstOrDefaultAsync(x => x.MembershipId == membershipId && !x.IsDeleted);
+
+        if (m == null || m.FeeAmount <= 0m)
+        {
+            return;
+        }
+
+        MembershipCardEntity? card =
+            await _context.Set<MembershipCardEntity>()
+                .AsNoTracking()
+                .FirstOrDefaultAsync(x => x.MembershipCardId == m.MembershipCardId);
+
+        CustomerEntity? customer =
+            await _context.Set<CustomerEntity>()
+                .AsNoTracking()
+                .FirstOrDefaultAsync(x => x.CustomerId == m.CustomerId);
+
+        string customerName =
+            string.IsNullOrWhiteSpace(customer?.DisplayName) ? customer?.CustomerName ?? string.Empty : customer!.DisplayName;
+
+        string feeNo = await NextFeeNoAsync();
+
+        string narration =
+            $"Membership fee {m.MembershipNo} ({card?.CardName}, chassis {m.ChassisNo}) charged on the sales invoice {invoiceNo}";
+
+        MembershipFeesCollection fee =
+            new()
+            {
+                FeeNo = feeNo,
+                FeeType = FeeWithSale,
+                MembershipId = m.MembershipId,
+                MembershipNo = Limit(m.MembershipNo, 30),
+                MembershipCardId = m.MembershipCardId,
+                CardName = Limit(card?.CardName, 100),
+                FeeLedgerCode = Limit((card?.FeeLedgerCode ?? string.Empty).Trim(), 30),
+                CustomerId = m.CustomerId,
+                CustomerCode = Limit(customer?.CustomerCode, 20),
+                CustomerName = Limit(customerName, 200),
+                ChassisNo = Limit(m.ChassisNo, 50),
+                Amount = m.FeeAmount,
+                CollectedDate = date,
+                BranchId = branchId,
+                Narration = Limit(narration, 500),
+                ReceiptVoucherId = null,
+                ReceiptVoucherNo = Limit(invoiceNo, 50),
+                Status = Paid,
+                CreatedBy = userId,
+                CreatedDate = DateTime.UtcNow
+            };
+
+        Fees.Add(fee);
+
+        await _context.SaveChangesAsync();
+
+        AddHistory(FeeHistoryEntity, fee.MembershipFeeId, "Create", "Membership Fee Charged On The Sale",
+            $"{feeNo} : {Money(fee.Amount)} for {m.MembershipNo} charged on the sales invoice {invoiceNo}.", userId);
+
+        await _context.SaveChangesAsync();
+    }
+
+
+    //===========================================================
+    // Bike returned (owner 2026-12-04) : a fee charged on the
+    // invoice is credited back to the customer's ledger when the
+    // membership was not used - Journal Voucher Dr Membership
+    // Fees - <card> / Cr the customer's receivable (no cash). Used
+    // = no refund, the row stays Paid. Runs inside the return.
+    //===========================================================
+
+    public async Task RefundForSaleReturnAsync(
+        long salesInvoiceId,
+        string chassisNo,
+        string reason,
+        long branchId,
+        long userId)
+    {
+        string chassis =
+            (chassisNo ?? string.Empty).Trim().ToUpperInvariant();
+
+        List<MembershipEntity> memberships =
+            (await _context.Set<MembershipEntity>()
+                .Where(x => !x.IsDeleted && x.SalesInvoiceId == salesInvoiceId && x.Status == MCancelled)
+                .ToListAsync())
+            .Where(x => (x.ChassisNo ?? string.Empty).Trim().ToUpperInvariant() == chassis)
+            .ToList();
+
+        if (memberships.Count == 0)
+        {
+            return;
+        }
+
+        List<long> ids =
+            memberships.Select(x => x.MembershipId).ToList();
+
+        List<MembershipFeesCollection> rows =
+            await Fees
+                .Where(x => ids.Contains(x.MembershipId) && x.FeeType == FeeWithSale && x.Status == Paid)
+                .ToListAsync();
+
+        if (rows.Count == 0)
+        {
+            return;
+        }
+
+        Dictionary<long, string> used = await UsageAsync(ids);
+
+        DateOnly today = Today;
+
+        foreach (MembershipFeesCollection fee in rows)
+        {
+            MembershipEntity m =
+                memberships.First(x => x.MembershipId == fee.MembershipId);
+
+            if (used.TryGetValue(m.MembershipId, out string? usedText))
+            {
+                AddHistory(MembershipHistoryEntity, m.MembershipId, "Update", "Membership Fee Not Refunded",
+                    $"Membership {m.MembershipNo} ({m.ChassisNo}) was used ({usedText}) : its fee {Money(fee.Amount)} is not refunded ({reason}).", userId);
+
+                continue;
+            }
+
+            CustomerEntity customer =
+                await _context.Set<CustomerEntity>()
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(x => x.CustomerId == fee.CustomerId)
+                ?? throw new InvalidOperationException("The customer of the membership fee was not found.");
+
+            string receivable = (customer.ReceivableLedgerCode ?? string.Empty).Trim();
+
+            string feeLedger = (fee.FeeLedgerCode ?? string.Empty).Trim();
+
+            if (receivable.Length == 0 || feeLedger.Length == 0)
+            {
+                throw new InvalidOperationException(
+                    $"Membership fee {fee.FeeNo} cannot be credited back : the customer's receivable ledger or the card's Membership Fees ledger is missing.");
+            }
+
+            string reference = Limit($"{fee.MembershipNo} {fee.FeeNo} refund", 100);
+
+            JournalVoucherSavedDto journal =
+                await _journalVouchers.CreatePostedAsync(
+                    new CreateJournalVoucherDto
+                    {
+                        VoucherDate = DateText(today),
+                        BranchId = branchId > 0 ? branchId : fee.BranchId,
+                        Narration = Limit($"Membership fee refund {fee.FeeNo} ({fee.MembershipNo}, {fee.CardName}) to {fee.CustomerName} ({fee.CustomerCode}) : {reason}", 500),
+                        AllowAutoLedgers = true,
+                        Lines =
+                            new List<JournalVoucherLineDto>
+                            {
+                                new JournalVoucherLineDto
+                                {
+                                    Side = "Debit",
+                                    GroupNo = 1,
+                                    LedgerType = LedgerTypeGeneral,
+                                    LedgerCode = feeLedger,
+                                    Amount = fee.Amount,
+                                    ShortNotes = Limit(reference, 250)
+                                },
+                                new JournalVoucherLineDto
+                                {
+                                    Side = "Credit",
+                                    GroupNo = 1,
+                                    LedgerType = LedgerTypeCustomer,
+                                    LedgerCode = receivable,
+                                    Amount = fee.Amount,
+                                    ShortNotes = Limit(reference, 250)
+                                }
+                            }
+                    },
+                    reference,
+                    userId);
+
+            fee.Status = Refunded;
+            fee.RefundDate = today;
+            fee.RefundReason = Limit(reason, 500);
+            fee.RefundJournalVoucherId = journal.JournalVoucherId;
+            fee.RefundJournalVoucherNo = Limit(journal.VoucherNo, 50);
+            fee.RefundedBy = userId;
+            fee.ModifiedBy = userId;
+            fee.ModifiedDate = DateTime.UtcNow;
+
+            AddHistory(FeeHistoryEntity, fee.MembershipFeeId, "Refund", "Membership Fee Refunded",
+                $"{fee.FeeNo} : {Money(fee.Amount)} credited to {fee.CustomerName} ({fee.CustomerCode}) by {journal.VoucherNo} : {reason}", userId);
+        }
+
+        await _context.SaveChangesAsync();
     }
 
 
@@ -733,7 +954,16 @@ public class MembershipFeesCollectionRepository
             {
                 (MembershipFeesCollection fee, MembershipEntity m) = await LiveFeeAsync(publicId);
 
-                if (m.Status != MActive && m.Status != MSuspended)
+                // charged on the sales invoice : the invoice's money
+                if (fee.FeeType == FeeWithSale)
+                {
+                    throw new InvalidOperationException(
+                        $"{fee.FeeNo} was charged on the sales invoice {fee.ReceiptVoucherNo} : cancel or return the invoice instead.");
+                }
+
+                // (Pending with the fee collected : given with a
+                // sale, waiting for the delivery)
+                if (m.Status != MActive && m.Status != MSuspended && !(m.Status == MPending && m.AwaitingDelivery && m.FeeCollected))
                 {
                     throw new InvalidOperationException(
                         m.Status == MCancelled
@@ -766,7 +996,10 @@ public class MembershipFeesCollectionRepository
                 m.FeeCollected = false;
                 m.FeeCollectedDate = null;
                 m.StatusDate = null;
-                m.StatusReason = string.Empty;
+                m.StatusReason =
+                    m.AwaitingDelivery
+                        ? MembershipStatusRepository.WaitingForDelivery
+                        : string.Empty;
                 m.ModifiedBy = userId;
                 m.ModifiedDate = now;
 
@@ -858,6 +1091,7 @@ public class MembershipFeesCollectionRepository
                             VoucherDate = DateText(today),
                             BranchId = branch,
                             Narration = Limit($"Membership fee refund {fee.FeeNo} ({fee.MembershipNo}, {fee.CardName}) to {fee.CustomerName} ({fee.CustomerCode}) : {reason}", 500),
+                            AllowAutoLedgers = true,
                             Lines =
                                 new List<JournalVoucherLineDto>
                                 {

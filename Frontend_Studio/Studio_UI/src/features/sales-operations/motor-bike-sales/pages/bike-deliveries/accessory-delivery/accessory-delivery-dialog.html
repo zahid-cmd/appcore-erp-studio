@@ -18,7 +18,7 @@
                     <strong id="adl-title">Accessories Delivery</strong>
                     @if (sheet)
                     {
-                        <span>{{ sheet.Bike.ModelName || sheet.Bike.ProductName }}@if (sheet.Bike.ColorName) { · {{ sheet.Bike.ColorName }} } · Chassis {{ sheet.Bike.ChassisNo }} · {{ sheet.DeliveryNo }}</span>
+                        <span>{{ (sheet.Bike.ModelName || sheet.Bike.ProductName || '').replace('Motor Bikes - ', '') }}@if (sheet.Bike.ColorName) { · {{ sheet.Bike.ColorName }} } · Chassis {{ sheet.Bike.ChassisNo }} · {{ sheet.DeliveryNo }}</span>
                     }
                     @else
                     {

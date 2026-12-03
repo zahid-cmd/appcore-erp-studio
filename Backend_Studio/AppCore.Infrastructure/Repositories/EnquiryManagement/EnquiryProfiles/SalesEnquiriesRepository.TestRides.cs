@@ -445,7 +445,7 @@ public partial class SalesEnquiriesRepository
             BreakTo = timeSlot?.BreakTo is TimeOnly breakto ? Hm(breakto) : string.Empty,
             Message =
                 timeSlot == null
-                    ? "No default Test Ride time slot. Set one in Enquiry Setup › Time Slots (Used For : Test Ride, active and Default : Yes)."
+                    ? "No default Test Ride time slot. Set one in Enquiry Settings › Time Slots (Used For : Test Ride, active and Default : Yes)."
                     : string.Empty,
             Slots =
                 slots
@@ -668,7 +668,7 @@ public partial class SalesEnquiriesRepository
 
         EnquirySetupsEntity timeSlot =
             await RideTimeSlotAsync()
-            ?? throw new InvalidOperationException("No default Test Ride time slot. Set one in Enquiry Setup › Time Slots.");
+            ?? throw new InvalidOperationException("No default Test Ride time slot. Set one in Enquiry Settings › Time Slots.");
 
         TimeOnly start =
             ParseHm(slotStart)

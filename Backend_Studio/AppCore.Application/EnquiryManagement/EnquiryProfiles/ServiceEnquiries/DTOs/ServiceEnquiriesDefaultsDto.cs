@@ -12,6 +12,10 @@ namespace AppCore.Application.EnquiryManagement.EnquiryProfiles;
 
 public class ServiceEnquiriesDefaultsDto
 {
+    // "" = the working branch may add this enquiry; else why not
+    // (owner 2026-12-03 : Sales Center / Service Center only)
+    public string BranchIssue { get; set; } = string.Empty;
+
     // Preview only (the real number is taken on save)
     public string NextEnquiryNo { get; set; } = string.Empty;
 

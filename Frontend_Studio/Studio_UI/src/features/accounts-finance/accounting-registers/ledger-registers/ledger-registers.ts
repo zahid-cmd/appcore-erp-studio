@@ -857,6 +857,8 @@ export class LedgerRegisters
         void
     {
         this.showCodes = !!(event.target as HTMLInputElement | null)?.checked;
+
+        this.refreshView();
     }
 
     onNarrationChange
@@ -867,6 +869,8 @@ export class LedgerRegisters
         void
     {
         this.showNarration = !!(event.target as HTMLInputElement | null)?.checked;
+
+        this.refreshView();
     }
 
     onZeroBalanceChange
@@ -1031,6 +1035,17 @@ export class LedgerRegisters
         void
     {
         this.showCancelled = !!(event.target as HTMLInputElement | null)?.checked;
+
+        // live (owner 2026-12-03) : the view on screen loads again
+        // with or without the cancelled vouchers
+        if (this.statement || this.summary)
+        {
+            this.load();
+
+            return;
+        }
+
+        this.refreshView();
     }
 
 

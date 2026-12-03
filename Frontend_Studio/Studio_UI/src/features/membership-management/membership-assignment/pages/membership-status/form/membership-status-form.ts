@@ -109,6 +109,12 @@ import
 }
 from '../../../../../../shared/components/membership/membership-card-face/membership-card-face';
 
+import
+{
+    plainCustomerName
+}
+from '../../../../../../shared/print/customer-name';
+
 //===============================================================
 // Form Controls
 //===============================================================
@@ -2093,6 +2099,9 @@ implements OnInit, OnDestroy
                         ...response
                     };
 
+                    this.entityLoaded =
+                        true;
+
                     this.savedStatus =
                         response.Status;
 
@@ -3012,6 +3021,76 @@ implements OnInit, OnDestroy
         boolean
     {
         return this.mode === 'view';
+    }
+
+    // The right card is drawn once there is something to draw :
+    // at once on Add, after the record arrived on View / Edit
+    entityLoaded =
+        false;
+
+    get cardReady():
+        boolean
+    {
+        return this.isAddMode || this.entityLoaded;
+    }
+
+    // The member's name without the phone that the customer
+    // name carries ("NAME - 017..."); the phone has its own line
+    get memberNameDisplay():
+        string
+    {
+        return plainCustomerName(
+            this.entity?.CustomerName,
+            this.entity?.CustomerPhone
+        );
+    }
+
+    //===========================================================
+    // Print : the Membership Certificate, a paper for the
+    // customer (owner 2026-12-04). A saved membership only; a
+    // Cancelled one has no certificate
+    //===========================================================
+
+    get canPrintCertificate():
+        boolean
+    {
+        return !this.isAddMode
+            && !!this.entity?.PublicId
+            && this.entity.Status !== 'Cancelled';
+    }
+
+    printCertificate():
+        void
+    {
+        if (!this.canPrintCertificate)
+        {
+            return;
+        }
+
+        const url =
+            this.router.serializeUrl(
+                this.router.createUrlTree(
+                    ['/print-viewer', 'membership-certificate', this.entity.PublicId],
+                    {
+                        queryParams:
+                        {
+                            doc:'membership-form'
+                        }
+                    }
+                )
+            );
+
+        // Not "noopener" : the new tab keeps this session's login
+        const tab =
+            window.open(url, '_blank');
+
+        if (!tab)
+        {
+            this.toast.error(
+                'Print Failed',
+                'The browser blocked the print tab. Allow pop-ups for this site.'
+            );
+        }
     }
 
     get isEditMode():

@@ -23,7 +23,7 @@
 
             (command1Click)="onSave()"
 
-            [command1Visible]="!isView && !entity.IsConverted"
+            [command1Visible]="!isView && !entity.IsConverted && !branchBlocked"
 
             command2Text="Clear"
 
@@ -163,6 +163,18 @@
         </div>
 
     </app-page-toolbar>
+
+
+    @if (mode === 'add' && branchIssue)
+    {
+        <div class="se-branch-issue">
+
+            <i class="fas fa-store-slash"></i>
+
+            {{ branchIssue }}
+
+        </div>
+    }
 
 
 

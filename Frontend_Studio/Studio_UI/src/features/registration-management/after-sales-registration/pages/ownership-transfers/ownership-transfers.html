@@ -31,7 +31,7 @@
                 placeholder="0"
                 [value]="deskAmountText"
                 inputMode="decimal"
-                [maxLength]="15"
+                [maxLength]="15"
                 [taka]="true"
 
                 (valueChange)="onDeskAmount($event)">
@@ -306,7 +306,7 @@
                             [value]="brtaText"
                             inputMode="decimal"
                             [maxLength]="15"
-                            [required]="true"
+                            [required]="true"
                             [taka]="true"
 
                             (valueChange)="onBrta($event)">
@@ -317,7 +317,7 @@
                             placeholder="0"
                             [value]="serviceText"
                             inputMode="decimal"
-                            [maxLength]="15"
+                            [maxLength]="15"
                             [taka]="true"
 
                             (valueChange)="onService($event)">
@@ -501,7 +501,7 @@
                         <div class="ttr-facts otr-facts">
                             <div><span>From (seller)</span><b>{{ r.FromCustomerName }}</b><small>{{ r.FromCustomerPhone }}</small></div>
                             <div><span>To (buyer)</span><b>{{ r.ToCustomerName }}</b><small>{{ r.ToCustomerPhone }}</small></div>
-                            <div><span>Reg No</span><b>{{ r.RegistrationNo }}</b><small>{{ r.ModelName }}</small></div>
+                            <div><span>Reg No</span><b>{{ r.RegistrationNo }}</b><small>{{ (r.ModelName || '').replace('Motor Bikes - ', '') }}</small></div>
                             <div><span>Chassis</span><b class="ttr-mono">{{ r.ChassisNo }}</b></div>
                         </div>
 

@@ -73,7 +73,8 @@ function pick
 
 const text =
     (value: any): string =>
-        value === null || value === undefined ? '' : String(value);
+        // "Motor Bikes - " before a bike's name is not shown (owner 2026-12-03)
+        value === null || value === undefined ? '' : String(value).replace(/Motor Bikes\s+-\s+/gi, '');
 
 const num =
     (value: any): number =>

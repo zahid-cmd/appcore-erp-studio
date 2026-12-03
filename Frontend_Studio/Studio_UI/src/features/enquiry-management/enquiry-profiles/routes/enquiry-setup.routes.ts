@@ -10,7 +10,8 @@ from '@angular/router';
 
 
 //===============================================================
-// Enquiry Setup Routes
+// Enquiry Settings Routes (the page was named Enquiry Setup
+// until 2026-12-03; file and class names are kept)
 //
 // Hand-written page, NO Code Synchronization : one page (list
 // with five tabs; add / edit / view in a modal), so there are no
@@ -43,7 +44,7 @@ Routes =
 
         data:
         {
-            breadcrumb:'Enquiry Setup'
+            breadcrumb:'Enquiry Settings'
         },
 
         loadComponent:() =>

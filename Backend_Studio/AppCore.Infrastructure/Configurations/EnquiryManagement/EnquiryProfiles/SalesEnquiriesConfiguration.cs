@@ -149,6 +149,13 @@ public class SalesEnquiriesConfiguration
 
         builder.Property(x => x.CustomerName).IsRequired().HasMaxLength(200);
 
+        builder.Property(x => x.ReferredByEnquiryId);
+
+        builder.Property(x => x.IsAutoCreated).IsRequired();
+
+        builder.HasIndex(x => x.ReferredByEnquiryId)
+               .HasDatabaseName("IX_SalesEnquiries_ReferredByEnquiryId");
+
 
         // Soft Delete / Audit
         builder.Property(x => x.IsDeleted).IsRequired();

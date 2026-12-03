@@ -267,7 +267,7 @@
 
                             </span>
 
-                            <span class="dp-chassis-sub"><b class="dp-brand-tag">{{ c.BrandName || 'No brand' }}</b> · {{ c.ModelName }} · {{ c.CustomerName }}</span>
+                            <span class="dp-chassis-sub"><b class="dp-brand-tag">{{ c.BrandName || 'No brand' }}</b> · {{ (c.ModelName || '').replace('Motor Bikes - ', '') }} · {{ c.CustomerName }}</span>
 
                         </button>
                     }
@@ -309,7 +309,7 @@
 
                             <span>
 
-                                {{ c.BrandName || 'No brand' }} · {{ c.ModelName }} · Engine {{ c.EngineNo || '-' }}
+                                {{ c.BrandName || 'No brand' }} · {{ (c.ModelName || '').replace('Motor Bikes - ', '') }} · Engine {{ c.EngineNo || '-' }}
 
                                 @if (c.InvoiceNo)
                                 {

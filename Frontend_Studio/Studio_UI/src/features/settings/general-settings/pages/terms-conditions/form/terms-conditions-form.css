@@ -26,7 +26,7 @@
 .tc-body
 {
     display: grid;
-    grid-template-columns: minmax(330px, 0.85fr) minmax(0, 1.6fr);
+    grid-template-columns: minmax(300px, 0.55fr) minmax(0, 1.6fr);
     /* One row as tall as the canvas : both columns end on the
        same line and the page has no scroll of its own */
     grid-template-rows: minmax(0, 1fr);
@@ -572,4 +572,165 @@ app-dropdown
 .tc-fixed i
 {
     color: #94a3b8;
+}
+
+/* A term : its text row, then its options strip (2026-12-03) :
+   Default tick, sale types, line buttons */
+
+.tc-row-text td
+{
+    padding-top: 10px;
+    padding-bottom: 2px;
+    border-bottom: none;
+}
+
+.tc-row-text td.tc-c-no
+{
+    border-bottom: 1px solid #eef2f7;
+}
+
+.tc-row-opts td
+{
+    padding-top: 4px;
+    padding-bottom: 12px;
+}
+
+.tc-opts
+{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+}
+
+.tc-opts .tc-tools
+{
+    margin: 0 0 0 auto;
+}
+
+.tc-opts-sep
+{
+    width: 1px;
+    height: 20px;
+    background: #e2e8f0;
+}
+
+.tc-opts-label
+{
+    color: #64748b;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.tc-def
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 92px;
+    padding: 5px 12px 5px 9px;
+    border: 1px solid #bbf7d0;
+    border-radius: 999px;
+    background: #f0fdf4;
+    color: #166534;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    user-select: none;
+    box-sizing: border-box;
+}
+
+.tc-def input
+{
+    width: 15px;
+    height: 15px;
+    margin: 0;
+    accent-color: #16a34a;
+    cursor: inherit;
+}
+
+.tc-def.is-off
+{
+    border-color: #e2e8f0;
+    background: #f8fafc;
+    color: #64748b;
+}
+
+.tc-types
+{
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.tc-type
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 13px;
+    border: 1px solid #e2e8f0;
+    border-radius: 999px;
+    background: #f8fafc;
+    color: #94a3b8;
+    font-size: 12.5px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.tc-type i
+{
+    font-size: 10.5px;
+}
+
+.tc-type.on
+{
+    border-color: #bfdbfe;
+    background: #eff6ff;
+    color: #1d4ed8;
+}
+
+.tc-type:disabled
+{
+    cursor: default;
+}
+
+/* "All Types" tick of a term */
+
+.tc-all
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 12px 5px 9px;
+    border: 1px solid #e2e8f0;
+    border-radius: 999px;
+    background: #ffffff;
+    color: #64748b;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    user-select: none;
+}
+
+.tc-all input
+{
+    width: 15px;
+    height: 15px;
+    margin: 0;
+    accent-color: #1d4ed8;
+    cursor: inherit;
+}
+
+.tc-all.on
+{
+    border-color: #1d4ed8;
+    background: #1d4ed8;
+    color: #ffffff;
+}
+
+.tc-all.on input
+{
+    accent-color: #ffffff;
 }

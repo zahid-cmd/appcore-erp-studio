@@ -227,6 +227,14 @@ export interface Membership
     IsComplimentary:
         boolean;
 
+    // Given with a bike sale; its bike is not delivered yet (no
+    // period : Start / Expiry come with the delivery, 2026-12-04)
+    GivenWithSale?:
+        boolean;
+
+    AwaitingDelivery?:
+        boolean;
+
     SalesInvoiceId:
         number | null;
 

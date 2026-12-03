@@ -469,7 +469,8 @@ public class EmiAgreementPapersRepository
 
         dto.Clauses =
             (await _context.Set<TermsConditionLines>().AsNoTracking()
-                .Where(x => x.TermsConditionSetId == set.TermsConditionSetId)
+                // an optional clause (Default OFF) is not printed
+                .Where(x => x.TermsConditionSetId == set.TermsConditionSetId && x.IsDefault)
                 .OrderBy(x => x.LineNo)
                 .Select(x => new { x.TextBn, x.TextEn })
                 .ToListAsync())

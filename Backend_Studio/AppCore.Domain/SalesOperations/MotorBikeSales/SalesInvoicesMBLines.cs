@@ -49,4 +49,14 @@ public class SalesInvoicesMbLines
     // Free accessories kept Pending on purpose (accessory ids,
     // "4,9"). Column : SalesInvoicesMbLines_GiftHold.sql
     public string GiftHold { get; set; } = string.Empty;
+
+    // The Membership Card picked for this bike (owner 2026-12-04).
+    // Column : Membership_OnSale.sql
+    public long? MembershipCardId { get; set; }
+
+    // The fee of that card, charged on this invoice (owner
+    // 2026-12-04 : Membership Fees in the invoice total, like the
+    // registration). 0 = a Complimentary card / no card.
+    // Column : Membership_FeeOnInvoice.sql
+    public decimal MembershipFee { get; set; }
 }

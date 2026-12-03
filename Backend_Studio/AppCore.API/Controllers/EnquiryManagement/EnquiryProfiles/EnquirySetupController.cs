@@ -43,7 +43,7 @@ public class EnquirySetupController
     : ControllerBase
 {
     private const string PageRoute =
-        "/enquiry-management/%/enquiry-setup";
+        "/enquiry-management/%/enquiry-settings";
 
 
     private readonly IEnquirySetupRepository _repository;
@@ -112,7 +112,7 @@ public class EnquirySetupController
             ? null
             : Fail(
                 StatusCodes.Status403Forbidden,
-                $"You do not have the \"{activity}\" permission on Enquiry Setup.");
+                $"You do not have the \"{activity}\" permission on Enquiry Settings.");
     }
 
 

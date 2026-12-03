@@ -37,6 +37,8 @@ public class TermsConditionsConfiguration
         builder.Property(x => x.SetTitle).IsRequired().HasMaxLength(150);
         builder.Property(x => x.PrintLanguage).IsRequired().HasMaxLength(2);
         builder.Property(x => x.LinesJson).IsRequired();
+
+        builder.Property(x => x.SaleType).IsRequired().HasMaxLength(10);
         builder.Property(x => x.CreatedBy).IsRequired();
         builder.Property(x => x.CreatedDate).IsRequired();
         builder.HasIndex(x => new { x.OperationCode, x.DocumentPublicId }).IsUnique().HasDatabaseName("UX_DocumentTerms_Document");
@@ -68,6 +70,10 @@ public class TermsConditionsConfiguration
         builder.Property(x => x.TermsConditionLineId).ValueGeneratedOnAdd();
         builder.Property(x => x.TextEn).IsRequired().HasMaxLength(1000);
         builder.Property(x => x.TextBn).IsRequired().HasMaxLength(1000);
+
+        builder.Property(x => x.IsDefault).IsRequired();
+
+        builder.Property(x => x.SaleTypes).IsRequired().HasMaxLength(60);
         builder.HasIndex(x => new { x.TermsConditionSetId, x.LineNo }).HasDatabaseName("IX_TermsConditionLines_Set");
     }
 }

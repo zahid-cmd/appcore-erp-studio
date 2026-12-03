@@ -166,6 +166,14 @@ public class SalesEnquiries
 
     public string CustomerName { get; set; } = string.Empty;
 
+    // Referrer rules (owner 2026-12-03) : the enquiry of the
+    // referrer who brought this sale (he stays free for more sales)
+    public long? ReferredByEnquiryId { get; set; }
+
+    // Made by the system on a Sales Invoice (a repeat customer, or
+    // the buyer a referrer brought)
+    public bool IsAutoCreated { get; set; }
+
 
     //===========================================================
     // Soft Delete / Audit

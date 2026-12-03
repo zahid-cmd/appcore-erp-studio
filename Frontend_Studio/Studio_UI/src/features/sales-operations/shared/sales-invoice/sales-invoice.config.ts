@@ -112,6 +112,19 @@ export interface SalesInvoiceSwitchCodes
     PRINT_AFTER_PDI:
         string;
 
+    // Print : Allow Draft Print (owner 2026-12-03; MB 0116, SP
+    // 0117, AC 0118, default OFF). ON = a Draft or Approved
+    // invoice prints its A4 customer copy with a DRAFT watermark
+    // (no Money Receipt, no thermal, no office copy)
+    PRINT_DRAFT:
+        string;
+
+    // "Print Workflow Dates" (owner 2026-12-03 : MB 0119, SP 0120,
+    // AC 0121, default ON). OFF = the print leaves out the
+    // Created / Approved / Posted dates
+    PRINT_WORKFLOW_DATES:
+        string;
+
     // VAT Management : Sales VAT Applicable (Value = from date)
     SALES_VAT:
         string;
@@ -253,6 +266,8 @@ export const SI_SP_PAGE:
         PRINT_SHOW_DISCOUNT:'CFG-MOD-008-0035',
         PRINT_SHOW_REGISTRATION:'',
         PRINT_AFTER_PDI:'',
+        PRINT_DRAFT:'CFG-MOD-008-0117',
+        PRINT_WORKFLOW_DATES:'CFG-MOD-008-0120',
         SALES_VAT:'CFG-MOD-013-0002'
     }
 };
@@ -300,6 +315,8 @@ export const SI_AC_PAGE:
         PRINT_SHOW_DISCOUNT:'CFG-MOD-008-0055',
         PRINT_SHOW_REGISTRATION:'',
         PRINT_AFTER_PDI:'',
+        PRINT_DRAFT:'CFG-MOD-008-0118',
+        PRINT_WORKFLOW_DATES:'CFG-MOD-008-0121',
         SALES_VAT:'CFG-MOD-013-0004'
     }
 };
@@ -349,6 +366,8 @@ export const SI_MB_PAGE:
         PRINT_SHOW_DISCOUNT:'CFG-MOD-008-0082',
         PRINT_SHOW_REGISTRATION:'CFG-MOD-008-0083',
         PRINT_AFTER_PDI:'CFG-MOD-008-0106',
+        PRINT_DRAFT:'CFG-MOD-008-0116',
+        PRINT_WORKFLOW_DATES:'CFG-MOD-008-0119',
         SALES_VAT:''
     }
 };

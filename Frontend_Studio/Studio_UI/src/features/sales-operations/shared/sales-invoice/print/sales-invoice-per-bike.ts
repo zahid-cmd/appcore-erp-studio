@@ -197,8 +197,12 @@ export function perBikeData
     const fractional =
         split(Number(invoice.FractionalDiscount) || 0, lineTotals);
 
+    // Membership Fees : the fee of the card picked for each bike
+    const membershipFee =
+        lines.map(line => Number(line.MembershipFee) || 0);
+
     const totals =
-        lines.map((_, index) => money2(lineTotals[index] - fractional[index] + registration[index]));
+        lines.map((_, index) => money2(lineTotals[index] - fractional[index] + registration[index] + membershipFee[index]));
 
     const paid =
         split(Number(invoice.PaidAmount) || 0, totals);
@@ -251,6 +255,7 @@ export function perBikeData
                 FractionalDiscount:fractional[index],
                 RegistrationCount:registration[index] > 0 ? 1 : 0,
                 RegistrationTotal:registration[index],
+                MembershipFeeTotal:membershipFee[index],
                 InvoiceTotal:totals[index],
                 PaidAmount:paid[index],
                 DueAmount:due[index],

@@ -37,7 +37,8 @@ public interface ISalesEnquiriesRepository
 
     // Next number for the date's month + every dropdown
     Task<SalesEnquiriesDefaultsDto> GetDefaultsAsync(
-        DateOnly? enquiryDate);
+        DateOnly? enquiryDate,
+        long branchId = 0);
 
 
     // Known enquirer, matching customer and earlier enquiries
@@ -170,6 +171,12 @@ public interface ISalesEnquiriesRepository
     // The most recently deleted ride; false when none
     Task<bool> RestoreTestRideAsync(
         long userId);
+
+    // Referrer Sales : the sales each referrer brought
+    Task<List<AppCore.Application.SalesOperations.Shared.ReferrerSaleDto>> GetReferrerSalesAsync(
+        DateOnly? from,
+        DateOnly? to);
+
 
     // Website : free ride times of a day at a showroom
     Task<PublicRideSlotsDto> GetWebsiteRideSlotsAsync(

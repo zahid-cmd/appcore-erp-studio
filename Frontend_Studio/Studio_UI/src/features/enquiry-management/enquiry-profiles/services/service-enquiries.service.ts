@@ -257,7 +257,7 @@ export class ServiceEnquiriesService
     }
 
     // yyyy-MM-dd; empty = today
-    getDefaults(enquiryDate: string = ''): Observable<ServiceEnquiriesDefaults>
+    getDefaults(enquiryDate: string = '', branchId: number = 0): Observable<ServiceEnquiriesDefaults>
     {
         let params = new HttpParams();
 
@@ -266,10 +266,16 @@ export class ServiceEnquiriesService
             params = params.set('enquiryDate', enquiryDate);
         }
 
+        if (branchId > 0)
+        {
+            params = params.set('branchId', String(branchId));
+        }
+
         return this.http
             .get<any>(`${this.apiUrl}/defaults`, { params })
             .pipe(
                 map(response => ({
+                    BranchIssue: this.text(response, 'BranchIssue'),
                     NextEnquiryNo: this.text(response, 'NextEnquiryNo'),
                     Sources: this.options(response, 'Sources'),
                     Statuses: this.options(response, 'Statuses'),

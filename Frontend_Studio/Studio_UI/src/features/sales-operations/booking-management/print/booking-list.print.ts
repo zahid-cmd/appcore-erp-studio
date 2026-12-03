@@ -15,6 +15,8 @@
 // booking with a delivery date (owner, 2026-11-29).
 //===============================================================
 
+import { plainBikeName } from '../../../../shared/print/customer-name';
+
 import
 {
     Injector
@@ -437,7 +439,7 @@ function listHtml
   <td><div class="bl-main">${e(b.BookingNo)}</div>${b.SalesPersonName ? `<div class="bl-sub">${e(b.SalesPersonName)}</div>` : ''}</td>
   <td class="bl-nowrap">${e(kit.date(b.BookingDate))}</td>
   <td><div class="bl-main">${e(b.CustomerName)}</div><div class="bl-sub">${e(b.CustomerPhone || '')}</div></td>
-  <td>${e(b.ModelName || '-')}</td>
+  <td>${e(plainBikeName(b.ModelName) || '-')}</td>
   <td class="bl-nowrap">${b.ExpectedDate ? e(kit.date(b.ExpectedDate)) : '-'}</td>
   <td class="bl-nowrap${left.tone ? ` bl-${left.tone}` : ''}">${e(left.text)}</td>
   <td class="vd-r">${kit.money(b.AdvanceAmount)}</td>
@@ -555,7 +557,7 @@ function listSheet
                     kit.date(b.BookingDate),
                     b.CustomerName,
                     b.CustomerPhone,
-                    b.ModelName,
+                    plainBikeName(b.ModelName),
                     b.ExpectedDate ? kit.date(b.ExpectedDate) : '',
                     daysLeft(b, data.today).text,
                     { v:Number(b.AdvanceAmount) || 0, s:'money' },

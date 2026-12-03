@@ -42,6 +42,8 @@ import
 }
 from '../../../../shared/print/templates/voucher/voucher.styles';
 
+import { plainCustomerName, plainBikeName } from '../../../../shared/print/customer-name';
+
 import
 {
     BikeAccessoryDelivery,
@@ -135,10 +137,10 @@ function head(d: BikeDelivery, kit: PrintKit, title: string, copy: string): stri
             { label:'Delivery Date', value:kit.date(d.DeliveryDate) },
             { label:'Invoice No', value:d.Bike.SalesInvoiceNo },
             { label:'Sale Date', value:kit.date(d.Bike.InvoiceDate) },
-            { label:'Model', value:[d.Bike.ModelName || d.Bike.ProductName, d.Bike.ColorName].filter(x => !!x).join(' · ') }
+            { label:'Model', value:[plainBikeName(d.Bike.ModelName || d.Bike.ProductName), d.Bike.ColorName].filter(x => !!x).join(' · ') }
         ],
         status:d.Status === 'Undone' ? 'Cancelled' : '',
-        qr:[kit.company?.CompanyName || 'AppCore ERP', title, d.DeliveryNo, d.Bike.ChassisNo, d.Bike.CustomerName].filter(x => !!x).join(' | ')
+        qr:[kit.company?.CompanyName || 'AppCore ERP', title, d.DeliveryNo, d.Bike.ChassisNo, plainCustomerName(d.Bike.CustomerName, d.Bike.CustomerPhone)].filter(x => !!x).join(' | ')
     });
 }
 
@@ -167,10 +169,10 @@ function pdiSheetHtml(data: BikeDeliveryPrintData, kit: PrintKit, blank = false)
                     { label:'Sale Date', value:kit.date(d.Bike.InvoiceDate) },
                     { label:'PDI', value:'Pending' },
                     { label:'Branch', value:d.Bike.BranchName || '-' },
-                    { label:'Model', value:[d.Bike.ModelName || d.Bike.ProductName, d.Bike.ColorName].filter(x => !!x).join(' · ') }
+                    { label:'Model', value:[plainBikeName(d.Bike.ModelName || d.Bike.ProductName), d.Bike.ColorName].filter(x => !!x).join(' · ') }
                 ],
                 status:'',
-                qr:[kit.company?.CompanyName || 'AppCore ERP', 'PDI', d.Bike.SalesInvoiceNo, d.Bike.ChassisNo, d.Bike.CustomerName].filter(x => !!x).join(' | ')
+                qr:[kit.company?.CompanyName || 'AppCore ERP', 'PDI', d.Bike.SalesInvoiceNo, d.Bike.ChassisNo, plainCustomerName(d.Bike.CustomerName, d.Bike.CustomerPhone)].filter(x => !!x).join(' | ')
             })
             : head(d, kit, pdiTitle(d.SheetTitle), '');
 
@@ -247,7 +249,7 @@ ${blank ? `<div style="margin:0 0 2mm; padding:1.2mm 3mm; border:1px dashed #94a
 <div class="pv-body">
 <div class="bdp-top">
   <div class="bdp-info">
-    <div><span>Customer / Dealer</span><b>${e(d.Bike.CustomerName)}</b><i>${e(d.Bike.CustomerPhone)}</i></div>
+    <div><span>Customer / Dealer</span><b>${e(plainCustomerName(d.Bike.CustomerName, d.Bike.CustomerPhone))}</b><i>${e(d.Bike.CustomerPhone)}</i></div>
     <div><span>Address</span><b>${e(d.Bike.CustomerAddress || '-')}</b></div>
     <div><span>Chassis No</span><b class="bdp-no">${bigTail(d.Bike.ChassisNo, kit)}</b></div>
     <div><span>${e(word)}</span><b class="bdp-no">${bigTail(d.Bike.EngineNo, kit)}</b></div>
@@ -392,7 +394,7 @@ ${w.Parts.length ? `<table class="bdp-table"><thead><tr><th>Part warranty</th><t
 </div>
 <div class="pv-body">
 <div class="bdp-info bdp-info-3">
-  <div><span>Customer</span><b>${e(d.Bike.CustomerName)}</b><i>${e(d.Bike.CustomerCode)} · ${e(d.Bike.CustomerPhone)}</i></div>
+  <div><span>Customer</span><b>${e(plainCustomerName(d.Bike.CustomerName, d.Bike.CustomerPhone))}</b><i>${e(d.Bike.CustomerCode)} · ${e(d.Bike.CustomerPhone)}</i></div>
   <div><span>Address</span><b>${e(d.Bike.CustomerAddress || '-')}</b></div>
   <div><span>Received by</span><b>${e(d.ReceiverName)}</b><i>${e(d.ReceivedBy)}${d.ReceiverPhone ? ' · ' + e(d.ReceiverPhone) : ''}</i></div>
 </div>
@@ -401,7 +403,7 @@ ${w.Parts.length ? `<table class="bdp-table"><thead><tr><th>Part warranty</th><t
   <thead><tr><th class="bdp-c">SL</th><th>Motor Bike</th><th>Chassis No</th><th>${e(word)}</th><th class="bdp-c">Year</th><th class="bdp-c">Qty</th></tr></thead>
   <tbody><tr>
     <td class="bdp-c">1</td>
-    <td><b>${e(d.Bike.ModelName || d.Bike.ProductName)}</b><span class="bdp-en"> ${e(d.Bike.BrandName)}${d.Bike.ColorName ? ' · ' + e(d.Bike.ColorName) : ''}</span><div class="bdp-en">${e(d.Bike.ProductCode)}</div></td>
+    <td><b>${e(plainBikeName(d.Bike.ModelName || d.Bike.ProductName))}</b><span class="bdp-en"> ${e(d.Bike.BrandName)}${d.Bike.ColorName ? ' · ' + e(d.Bike.ColorName) : ''}</span><div class="bdp-en">${e(d.Bike.ProductCode)}</div></td>
     <td class="bdp-no">${bigTail(d.Bike.ChassisNo, kit)}</td>
     <td class="bdp-no">${bigTail(d.Bike.EngineNo, kit)}</td>
     <td class="bdp-c">${e(d.Bike.ManufactureYear ?? '-')}</td>

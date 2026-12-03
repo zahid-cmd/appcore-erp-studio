@@ -1545,3 +1545,30 @@
     color:#64748b;
     font-size:11.5px;
 }
+
+
+/* The working branch cannot add this enquiry (owner 2026-12-03) */
+.se-branch-issue
+{
+    display:flex;
+
+    align-items:center;
+
+    gap:10px;
+
+    padding:10px 14px;
+
+    border:1px solid #fecaca;
+
+    border-radius:10px;
+
+    background:#fef2f2;
+
+    color:#991b1b;
+
+    font-size:13px;
+
+    font-weight:600;
+
+    line-height:1.5;
+}

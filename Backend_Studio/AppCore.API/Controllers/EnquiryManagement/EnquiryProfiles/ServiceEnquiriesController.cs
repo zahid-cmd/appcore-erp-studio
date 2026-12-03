@@ -192,10 +192,11 @@ public class ServiceEnquiriesController
 
     [HttpGet("defaults")]
     public Task<IActionResult> GetDefaults(
-        [FromQuery] DateOnly? enquiryDate)
+        [FromQuery] DateOnly? enquiryDate,
+        [FromQuery] long branchId)
     {
         return Run(
-            async () => Ok(await _repository.GetDefaultsAsync(enquiryDate)),
+            async () => Ok(await _repository.GetDefaultsAsync(enquiryDate, branchId)),
             "Service enquiry defaults could not be loaded.");
     }
 

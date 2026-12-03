@@ -35,6 +35,8 @@
 // Imports
 //===============================================================
 
+import { plainBikeName } from '../../../../../../shared/print/customer-name';
+
 import
 {
     ChangeDetectorRef,
@@ -966,6 +968,9 @@ export class BookingsList
                                 b =>
                                 ({
                                     ...b,
+
+                                    // "Motor Bikes - " is not shown (owner 2026-12-03)
+                                    ModelName:plainBikeName(b.ModelName),
                                     DateText:this.dateText(b.BookingDate),
                                     AdvanceText:formatMoney(b.AdvanceAmount),
                                     ValidText:b.ValidUntil ? this.dateText(b.ValidUntil) : '-',

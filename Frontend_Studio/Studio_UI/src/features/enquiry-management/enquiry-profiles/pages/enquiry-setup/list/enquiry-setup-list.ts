@@ -419,7 +419,7 @@ implements OnInit
 
     historyTitle:
         string =
-        'Enquiry Setup History';
+        'Enquiry Settings History';
 
 
     historyItems:

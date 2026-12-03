@@ -295,6 +295,26 @@
 
                     </ng-container>
 
+                    <!-- Add new : also under the rows found, when
+                         something is typed (the area wanted may be
+                         another one than those that match) -->
+
+                    <button
+
+                        *ngIf="addNewText && searchText.trim() && filteredItems.length > 0"
+
+                        type="button"
+
+                        class="dropdown-add-new dropdown-add-new-more"
+
+                        (click)="onAddNew()">
+
+                        <i class="fas fa-plus"></i>
+
+                        <span>{{ addNewText }} : {{ searchText.trim() }}</span>
+
+                    </button>
+
                     <!-- =========================================
                          NO DATA
                     ========================================== -->
@@ -312,6 +332,22 @@
                             </span>
 
                         </div>
+
+                        <button
+
+                            *ngIf="addNewText"
+
+                            type="button"
+
+                            class="dropdown-add-new"
+
+                            (click)="onAddNew()">
+
+                            <i class="fas fa-plus"></i>
+
+                            <span>{{ addNewText }}{{ searchText.trim() ? ' : ' + searchText.trim() : '' }}</span>
+
+                        </button>
 
                     </ng-template>
 

@@ -2,6 +2,8 @@
 // Imports
 //===============================================================
 
+import { plainBikeName } from '../../../../../shared/print/customer-name';
+
 import
 {
     Component,
@@ -254,6 +256,11 @@ type SalesInvoiceRow =
 
         // Second line : the product(s)
         ProductLineText:
+            string;
+
+        // (owner 2026-12-03) second line of the customer cell : the
+        // mobile, then the product(s)
+        CustomerSubText:
             string;
 
         // (owner 2026-11-29) the tag beside the invoice date : Cash /
@@ -596,7 +603,8 @@ implements OnInit
         {
             header:'Invoice No / Date',
             field:'InvoiceNo',
-            width:'200px',
+            // (owner 2026-12-03) the full invoice number
+            width:'240px',
             align:'left',
             subField:'InvoiceDateText',
             // (owner 2026-11-29) Cash / Credit / CC EMI / IH EMI
@@ -610,9 +618,9 @@ implements OnInit
         {
             header:'Customer / Product',
             field:'CustomerText',
-            width:'260px',
+            width:'280px',
             align:'left',
-            subField:'ProductLineText',
+            subField:'CustomerSubText',
             flagField:'IsWalkIn',
             flagText:'Walk-in',
             flagTitleField:'CustomerTitle'
@@ -620,7 +628,7 @@ implements OnInit
         {
             header:'Items',
             field:'LineCountText',
-            width:'70px',
+            width:'60px',
             align:'center'
         },
         {
@@ -645,7 +653,7 @@ implements OnInit
                     header:'Adjusted',
                     field:'AdjustedText',
                     subField:'AdjustedSub',
-                    width:'120px',
+                    width:'105px',
                     align:'right'
                 } as ListTableColumn
             ]
@@ -654,7 +662,7 @@ implements OnInit
             header:'Due',
             field:'DueText',
             subField:'DueSub',
-            width:'120px',
+            width:'110px',
             align:'right',
             // (owner 2026-11-29) red while there is a due
             toneField:'DueTone'
@@ -665,7 +673,7 @@ implements OnInit
                 {
                     header:'Registration',
                     field:'RegistrationText',
-                    width:'190px',
+                    width:'165px',
                     align:'left',
                     dotField:'RegistrationDot'
                 } as ListTableColumn
@@ -1558,18 +1566,27 @@ implements OnInit
                         item.InvoiceDate
                     ),
 
+                // name on top; the mobile goes to the second line
+                // (the name is kept as "NAME - mobile")
                 CustomerText:
-                    item.CustomerName
+                    (
+                        item.CustomerPhone && (item.CustomerName || '').endsWith(' - ' + item.CustomerPhone)
+                            ? (item.CustomerName || '').slice(0, -(' - ' + item.CustomerPhone).length)
+                            : (item.CustomerName || '')
+                    )
                     ||
-                    [item.CustomerCode, item.CustomerPhone].filter(x => !!x).join(' - ')
+                    item.CustomerCode
                     ||
                     '-',
+
+                CustomerSubText:
+                    [item.CustomerPhone, plainBikeName(item.ProductText)].filter(x => !!x).join(' · '),
 
                 InvoiceTypeText:
                     invoiceTypeOf(item),
 
                 ProductLineText:
-                    item.ProductText ?? '',
+                    plainBikeName(item.ProductText),
 
                 InvoiceTypeTag:
                     ({ 'Cash':'Cash', 'Credit':'Credit', 'Credit Card EMI':'Credit Card EMI', 'In-House EMI':'In House EMI', 'EMI':'EMI' } as Record<string, string>)[invoiceTypeOf(item)] ?? '',
@@ -1578,7 +1595,7 @@ implements OnInit
                     ({ 'Cash':'green', 'Credit':'amber', 'Credit Card EMI':'blue', 'In-House EMI':'purple', 'EMI':'blue' } as Record<string, string>)[invoiceTypeOf(item)] ?? '',
 
                 DueTone:
-                    item.DueAmount > 0 ? 'danger' : '',
+                    item.Status !== 'Cancelled' && item.DueAmount > 0 ? 'danger' : '',
 
                 IsWalkIn:
                     item.CustomerTag === 'Walk-in',
@@ -1599,8 +1616,11 @@ implements OnInit
                     item.PaidAmount > 0
                         ? formatMoney(item.PaidAmount)
                         : '-',
+                // Cancelled : the money stays received (sales cash /
+                // Central Cash) until Accounts refunds it (owner 2026-12-03)
                 PaidSub:
-                    (item.CheckInHand ?? 0) > 0
+                    item.Status === 'Cancelled' && item.PaidAmount > 0 ? 'To refund'
+                    : (item.CheckInHand ?? 0) > 0
                         ? (
                             checkStageOf(item.CheckNote) === 'Dishonoured' ? 'Check dishonoured'
                             : checkStageOf(item.CheckNote) === 'Deposited' ? 'Waiting in clearing'
@@ -1623,7 +1643,7 @@ implements OnInit
                     .join(' + '),
 
                 DueText:
-                    item.DueAmount > 0
+                    item.Status !== 'Cancelled' && item.DueAmount > 0
                         ? formatMoney(item.DueAmount)
                         : '-',
                 DueSub:

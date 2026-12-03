@@ -2341,6 +2341,19 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 $"Sales return {row.ReturnNo}",
                 userId,
                 bike.ChassisNo);
+
+            // The membership given with this bike is cancelled
+            // (owner 2026-12-04)
+            await AppCore.Infrastructure.Platform.Sales.MembershipSaleLink.CancelForInvoiceAsync(
+                _context,
+                invoice.SalesInvoiceId,
+                $"Sales return {row.ReturnNo}",
+                userId,
+                bike.ChassisNo);
+
+            // The Sales Enquiry of the sale stays Matured : the sale did
+            // happen, the return is its own document. Only an invoice
+            // Cancel opens it again (owner 2026-12-04)
         }
 
         row.Status = StatusPosted;
@@ -3572,6 +3585,34 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                     $"Sales return {row.ReturnNo}",
                     userId,
                     bike.ChassisNo);
+
+                // The membership given with this bike is cancelled
+                // (owner 2026-12-04)
+                await AppCore.Infrastructure.Platform.Sales.MembershipSaleLink.CancelForInvoiceAsync(
+                    _context,
+                    invoice.SalesInvoiceId,
+                    $"Sales return {row.ReturnNo}",
+                    userId,
+                    bike.ChassisNo);
+
+                // Its fee was charged on the invoice : credited back
+                // to the customer's ledger when the membership was
+                // not used (owner 2026-12-04; a Journal Voucher, no
+                // cash). Used = no refund.
+                if (_journalVouchers != null)
+                {
+                    await new AppCore.Infrastructure.Configurations.MembershipManagement.MembershipAssignment.MembershipFeesCollectionRepository(_context, _receiptVouchers, _journalVouchers)
+                        .RefundForSaleReturnAsync(
+                            invoice.SalesInvoiceId,
+                            bike.ChassisNo ?? string.Empty,
+                            $"Sales return {row.ReturnNo}",
+                            invoice.BranchId,
+                            userId);
+                }
+
+                // The Sales Enquiry of the sale stays Matured : the sale did
+                // happen, the return is its own document. Only an invoice
+                // Cancel opens it again (owner 2026-12-04)
             }
         }
 

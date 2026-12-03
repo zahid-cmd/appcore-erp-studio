@@ -1,0 +1,190 @@
+<div class="app-list-page rs-page">
+
+    <!-- =====================================================
+         PAGE HEADER
+    ====================================================== -->
+
+    <app-page-header
+        title="Reference Sales"
+        subtitle="The Sales Invoices each referrer brought : customer, bike and amount"
+        icon="fas fa-people-arrows">
+
+        <div pageHeaderRight>
+
+            <app-command-center
+                command1Text="Refresh"
+                command1Icon="fas fa-rotate-right"
+                (command1Click)="refresh()"
+                command2Text="Print"
+                command2Icon="fas fa-print"
+                command2Title="Print or Excel the list on screen (Print Engine)"
+                (command2Click)="print()">
+            </app-command-center>
+
+        </div>
+
+    </app-page-header>
+
+    <!-- =====================================================
+         TOOLBAR : period | dates (custom), search
+    ====================================================== -->
+
+    <app-page-toolbar>
+
+        <app-control-tabs
+            pageToolbarLeft
+            [tabs]="periodTabs"
+            [selectedTab]="period"
+            (selectedTabChange)="onPeriodChange($event)">
+        </app-control-tabs>
+
+        <div
+            pageToolbarRight
+            class="rs-filters">
+
+            @if (period === 'custom')
+            {
+                <label class="rs-date">
+                    <span>From</span>
+                    <input
+                        type="date"
+                        [value]="customFrom"
+                        [max]="customTo"
+                        (change)="onCustomFrom($any($event.target).value)">
+                </label>
+
+                <label class="rs-date">
+                    <span>To</span>
+                    <input
+                        type="date"
+                        [value]="customTo"
+                        [min]="customFrom"
+                        (change)="onCustomTo($any($event.target).value)">
+                </label>
+            }
+
+            <label class="rs-search">
+                <i class="fas fa-magnifying-glass"></i>
+                <input
+                    type="text"
+                    maxlength="60"
+                    placeholder="Referrer, customer, sale no or bike"
+                    [value]="searchText"
+                    (input)="onSearch($any($event.target).value)">
+            </label>
+
+        </div>
+
+    </app-page-toolbar>
+
+    <!-- =====================================================
+         BODY
+    ====================================================== -->
+
+    <div class="rs-body">
+
+        <div class="rs-summary">
+            <span><b>{{ shown.length }}</b> referrers</span>
+            <span><b>{{ saleCount }}</b> {{ saleCount === 1 ? 'sale' : 'sales' }}</span>
+            <span>Total <b>{{ amountText(saleTotal) }}</b></span>
+        </div>
+
+        <!-- the referrers' canvas : its own background, a fixed
+             height and its own scroll (owner 2026-12-04) -->
+        <div class="rs-canvas appcore-scrollbar">
+
+        @if (loading)
+        {
+            <div class="rs-empty"><i class="fas fa-spinner fa-spin"></i> Loading...</div>
+        }
+        @else if (error)
+        {
+            <div class="rs-empty rs-error"><i class="fas fa-circle-exclamation"></i> {{ error }}</div>
+        }
+        @else if (shown.length === 0)
+        {
+            <div class="rs-empty"><i class="fas fa-circle-info"></i> No referred sale in this period.</div>
+        }
+        @else
+        {
+            @for (group of shown; track group.ReferrerEnquiryId)
+            {
+                <section class="rs-card">
+
+                    <header class="rs-card-head">
+
+                        <span class="rs-mark">{{ (group.ReferrerName || '?').trim().charAt(0) }}</span>
+
+                        <div class="rs-who">
+                            <strong>{{ group.ReferrerName }}</strong>
+                            <span>{{ group.ReferrerMobile }} · {{ group.ReferrerEnquiryNo }}</span>
+                        </div>
+
+                        <span class="rs-chip">{{ group.Counted }} {{ group.Counted === 1 ? 'sale' : 'sales' }}</span>
+
+                        <span class="rs-chip rs-chip-amount">{{ amountText(group.Total) }}</span>
+
+                    </header>
+
+                    <table class="rs-table">
+
+                        <!-- one set of widths : every referrer's columns line up (owner 2026-12-04) -->
+                        <colgroup>
+                            <col style="width:44px">
+                            <col style="width:20%">
+                            <col style="width:11%">
+                            <col style="width:20%">
+                            <col style="width:14%">
+                            <col style="width:14%">
+                            <col style="width:11%">
+                            <col>
+                        </colgroup>
+
+                        <thead>
+                            <tr>
+                                <th class="rs-num">#</th>
+                                <th>Sale No</th>
+                                <th>Date</th>
+                                <th>Customer</th>
+                                <th>Bike</th>
+                                <th>Branch</th>
+                                <th class="rs-right">Amount</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            @for (sale of group.Sales; track sale.SaleNo; let i = $index)
+                            {
+                                <tr>
+                                    <td class="rs-num">{{ i + 1 }}</td>
+                                    <td class="rs-code">{{ sale.SaleNo }}</td>
+                                    <td>{{ dateText(sale.InvoiceDate) }}</td>
+                                    <td>
+                                        {{ sale.CustomerName }}
+                                        @if (sale.CustomerPhone)
+                                        {
+                                            <span class="rs-cust-phone">{{ sale.CustomerPhone }}</span>
+                                        }
+                                    </td>
+                                    <td>{{ sale.BikeName }}</td>
+                                    <td>{{ sale.BranchName }}</td>
+                                    <td class="rs-right">{{ amountText(sale.InvoiceTotal) }}</td>
+                                    <td>
+                                        <span class="rs-status" [class.is-posted]="sale.Status === 'Posted'" [class.is-returned]="sale.Status === 'Returned' || sale.Status === 'Partly Returned'">{{ sale.Status }}</span>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+
+                    </table>
+
+                </section>
+            }
+        }
+
+        </div>
+
+    </div>
+
+</div>

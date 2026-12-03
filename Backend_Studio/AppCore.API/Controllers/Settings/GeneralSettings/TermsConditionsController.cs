@@ -124,20 +124,20 @@ public class TermsConditionsController
 
     // The terms a document prints (its kept copy, else today's Default)
     [HttpGet("document/{operationCode}/{publicId:guid}")]
-    public Task<IActionResult> GetForDocument(string operationCode, Guid publicId) =>
-        Run(async () => Ok(await _repository.GetForDocumentAsync(operationCode, publicId)), "The document terms could not be loaded.");
+    public Task<IActionResult> GetForDocument(string operationCode, Guid publicId, [FromQuery] string? saleType = null) =>
+        Run(async () => Ok(await _repository.GetForDocumentAsync(operationCode, publicId, saleType)), "The document terms could not be loaded.");
 
     // The Terms & Conditions button of the document forms
     // (2026-11-21) : the lines to choose from. New document :
     // today's Default set; a saved one : its own copy with the
     // removed lines.
     [HttpGet("document-choice/{operationCode}")]
-    public Task<IActionResult> GetChoice(string operationCode) =>
-        Run(async () => Ok(await _repository.GetChoiceAsync(operationCode, null)), "The terms could not be loaded.");
+    public Task<IActionResult> GetChoice(string operationCode, [FromQuery] string? saleType = null) =>
+        Run(async () => Ok(await _repository.GetChoiceAsync(operationCode, null, saleType)), "The terms could not be loaded.");
 
     [HttpGet("document-choice/{operationCode}/{publicId:guid}")]
-    public Task<IActionResult> GetChoiceOf(string operationCode, Guid publicId) =>
-        Run(async () => Ok(await _repository.GetChoiceAsync(operationCode, publicId)), "The terms could not be loaded.");
+    public Task<IActionResult> GetChoiceOf(string operationCode, Guid publicId, [FromQuery] string? saleType = null) =>
+        Run(async () => Ok(await _repository.GetChoiceAsync(operationCode, publicId, saleType)), "The terms could not be loaded.");
 
     // The choice of the form becomes the document's copy (sent by
     // the form right after the document is saved). Open to every

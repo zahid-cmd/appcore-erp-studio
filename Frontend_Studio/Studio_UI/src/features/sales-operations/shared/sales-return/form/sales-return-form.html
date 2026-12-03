@@ -212,7 +212,7 @@
 
                                             <span class="sr-hit-name">{{ row.CustomerName }}{{ row.CustomerPhone ? ' · ' + row.CustomerPhone : '' }}</span>
 
-                                            <span class="sr-hit-sub">{{ row.ItemsText }}</span>
+                                            <span class="sr-hit-sub">{{ (row.ItemsText || '').replace('Motor Bikes - ', '') }}</span>
 
                                             <span class="sr-hit-sub">
                                                 Tk {{ money(row.InvoiceTotal) }} · {{ qtyText(row.ReturnableQuantity) }} of {{ qtyText(row.SoldQuantity) }} left to return
@@ -295,7 +295,7 @@
 
                                             <div class="sr-line-name">
 
-                                                <div class="sr-main">{{ entry.line.ProductName }}</div>
+                                                <div class="sr-main">{{ (entry.line.ProductName || '').replace('Motor Bikes - ', '') }}</div>
 
                                                 <div class="sr-sub">
                                                     @if (entry.line.ChassisNo)
@@ -750,7 +750,7 @@
                                         <tr>
                                             <td class="sr-c">{{ i + 1 }}</td>
                                             <td>
-                                                <div class="sr-main">{{ line.ProductName }}</div>
+                                                <div class="sr-main">{{ (line.ProductName || '').replace('Motor Bikes - ', '') }}</div>
                                                 <div class="sr-sub">{{ line.ChassisNo ? 'Chassis ' + line.ChassisNo + ' · Engine ' + line.EngineNo : line.ProductCode }} · sold {{ qtyText(line.SoldQuantity) }}{{ line.RegistrationRefund > 0 ? ' · registration ' + money(line.RegistrationRefund) + ' refunded' : '' }}</div>
                                             </td>
                                             <td class="sr-r">{{ qtyText(line.Quantity) }}</td>
