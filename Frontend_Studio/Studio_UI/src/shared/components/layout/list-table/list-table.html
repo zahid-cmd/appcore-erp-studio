@@ -225,6 +225,13 @@
 
                             </span>
 
+                            <!-- A short note under the status
+                                 (tagField, e.g. "Delivery pending") -->
+                            <small
+                                *ngIf="getTag(row, column)"
+                                class="list-table-status-note"
+                                [attr.data-tone]="getTagTone(row, column)">{{ getTag(row, column) }}</small>
+
                         </ng-container>
 
 
@@ -711,7 +718,7 @@
                                 *ngIf="!column.dotIcon && (getSubValue(row, column) || getSubFigure(row, column))"
                                 class="list-table-stack">
                                 <span class="list-table-stack-main">{{ getCellValue(row, column) }}</span>
-                                <small class="list-table-stack-sub">{{ getSubValue(row, column) }}<ng-container *ngIf="getSubFigure(row, column)"><span *ngIf="getSubValue(row, column)" class="list-table-stack-bar">||</span><span class="list-table-stack-figure"><small>{{ getSubFigureLead(row, column) }}</small><b>{{ getSubFigureTail(row, column) }}</b></span></ng-container><span *ngIf="getTag(row, column)" class="list-table-tag" [attr.data-tone]="getTagTone(row, column)">{{ getTag(row, column) }}</span></small>
+                                <small class="list-table-stack-sub"><span class="list-table-stack-text">{{ getSubValue(row, column) }}</span><ng-container *ngIf="getSubFigure(row, column)"><span *ngIf="getSubValue(row, column)" class="list-table-stack-bar">||</span><span class="list-table-stack-figure"><small>{{ getSubFigureLead(row, column) }}</small><b>{{ getSubFigureTail(row, column) }}</b></span></ng-container><span *ngIf="getTag(row, column)" class="list-table-tag" [attr.data-tone]="getTagTone(row, column)">{{ getTag(row, column) }}</span></small>
                             </span>
 
                             <ng-container *ngIf="!column.dotIcon && !getSubValue(row, column) && !getSubFigure(row, column)">

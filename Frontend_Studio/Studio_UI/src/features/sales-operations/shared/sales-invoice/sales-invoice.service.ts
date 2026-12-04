@@ -608,6 +608,8 @@ export abstract class SalesInvoiceService
             CheckNote:this.text(item, 'CheckNote'),
             CheckCharge:this.num(item, 'CheckCharge'),
             RegistrationNote:this.text(item, 'RegistrationNote'),
+            BikeCount:this.num(item, 'BikeCount'),
+            DeliveryPending:this.num(item, 'DeliveryPending'),
             ProductText:this.text(item, 'ProductText'),
             CreatedDate:this.text(item, 'CreatedDate')
         };

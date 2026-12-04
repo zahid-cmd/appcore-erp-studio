@@ -367,6 +367,13 @@ public class SalesInvoiceListItemDto
     // Several chassis that differ : "2 collected, 1 partial"
     public string RegistrationNote { get; set; } = string.Empty;
 
+    // MB (owner 2026-12-04) : bikes of a posted invoice, and how many
+    // of them are not handed over yet (Bike Deliveries). 0 / 0 on
+    // SP / AC and on invoices that are not Posted.
+    public int BikeCount { get; set; }
+
+    public int DeliveryPending { get; set; }
+
     public DateTime CreatedDate { get; set; }
 }
 

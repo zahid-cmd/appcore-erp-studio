@@ -289,6 +289,12 @@ type SalesInvoiceRow =
         LineCountText:
             string;
 
+        DeliveryTag:
+            string;
+
+        DeliveryTone:
+            string;
+
         InvoiceTotalText:
             string;
 
@@ -685,6 +691,10 @@ implements OnInit
             // invoice with a posted sales return, else the status
             field:'StatusText',
             type:'status',
+            // MB (owner 2026-12-04) : the bike is not delivered yet,
+            // a note under the status
+            tagField:'DeliveryTag',
+            tagToneField:'DeliveryTone',
             width:'160px',
             align:'center'
         },
@@ -1608,6 +1618,17 @@ implements OnInit
 
                 LineCountText:
                     String(item.LineCount || 0),
+
+                // MB : bikes of a posted invoice still to hand over
+                // (a returned invoice has nothing to deliver)
+                DeliveryTag:
+                    (item.DeliveryPending ?? 0) <= 0 || (!!item.ReturnState && item.ReturnState !== 'Partly Returned') ? ''
+                    : (item.BikeCount ?? 0) > 1
+                        ? `Delivery pending ${item.DeliveryPending}/${item.BikeCount}`
+                        : 'Delivery pending',
+
+                DeliveryTone:
+                    'amber',
 
                 InvoiceTotalText:
                     formatMoney(item.InvoiceTotal),

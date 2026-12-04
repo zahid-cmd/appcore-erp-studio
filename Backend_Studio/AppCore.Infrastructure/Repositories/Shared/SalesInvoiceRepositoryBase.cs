@@ -4917,6 +4917,13 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                     .Distinct()
                     .ToList());
 
+        // What the earlier lines of this invoice already take from a
+        // batch (units, value) : two chassis lines of one batch must not
+        // both be costed as if the other was not there, or the batch's
+        // last taka goes below zero (CK_StockBatches_Quantities)
+        Dictionary<long, (decimal Units, decimal Value)> takenHere =
+            new();
+
         // MB : the card DP of each bike on the invoice date (the card
         // that gives the selling MRP) for the VAT payable
         Dictionary<long, decimal> cardDps =
@@ -4989,14 +4996,23 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 StockBatchesEntity batch =
                     slice.Batch;
 
+                (decimal Units, decimal Value) taken =
+                    takenHere.GetValueOrDefault(batch.StockBatchId);
+
                 decimal unitsLeft =
-                    batch.QuantityOnHand + batch.QuantityInTransit;
+                    batch.QuantityOnHand + batch.QuantityInTransit - taken.Units;
+
+                decimal valueLeft =
+                    Math.Max(batch.RemainingValue - taken.Value, 0m);
 
                 // The batch's last units take what is left of its value
                 slice.Cost =
                     slice.Quantity >= unitsLeft
-                        ? batch.RemainingValue
-                        : Math.Min(decimal.Round(slice.Quantity * batch.UnitCost, 0, MidpointRounding.AwayFromZero), batch.RemainingValue);
+                        ? valueLeft
+                        : Math.Min(decimal.Round(slice.Quantity * batch.UnitCost, 0, MidpointRounding.AwayFromZero), valueLeft);
+
+                takenHere[batch.StockBatchId] =
+                    (taken.Units + slice.Quantity, taken.Value + slice.Cost);
 
                 slice.PaShare =
                     AdjustmentShare(
@@ -6570,6 +6586,8 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             return;
         }
 
+        await FillDeliveryAsync(items);
+
         List<long> ids =
             items.Select(x => x.SalesInvoiceId).ToList();
 
@@ -6595,6 +6613,54 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 names.Count == 0 ? string.Empty
                 : names.Count == 1 ? names[0]
                 : $"{names[0]} +{names.Count - 1} more";
+        }
+    }
+
+    // MB : the bikes of each posted invoice still waiting for their
+    // delivery (owner 2026-12-04; the same rows as the Pending list
+    // of Bike Deliveries)
+    private async Task FillDeliveryAsync(List<SalesInvoiceListItemDto> items)
+    {
+        if (Page.PageType != "MB")
+        {
+            return;
+        }
+
+        List<long> ids =
+            items
+                .Where(x => x.Status == StatusPosted)
+                .Select(x => x.SalesInvoiceId)
+                .ToList();
+
+        if (ids.Count == 0)
+        {
+            return;
+        }
+
+        var bikes =
+            await _context
+                .Set<AppCore.Domain.Entities.SalesOperations.MotorBikeSales.SalesInvoicesMbLines>()
+                .AsNoTracking()
+                .Where(x => ids.Contains(x.SalesInvoiceId) && (x.MotorBikeUnitId ?? 0) > 0)
+                .GroupBy(x => x.SalesInvoiceId)
+                .Select(g => new
+                {
+                    SalesInvoiceId = g.Key,
+                    Bikes = g.Count(),
+                    Pending = g.Count(x => x.DeliveryStatus == "Pending")
+                })
+                .ToListAsync();
+
+        foreach (SalesInvoiceListItemDto item in items)
+        {
+            var found =
+                bikes.FirstOrDefault(x => x.SalesInvoiceId == item.SalesInvoiceId);
+
+            if (found != null)
+            {
+                item.BikeCount = found.Bikes;
+                item.DeliveryPending = found.Pending;
+            }
         }
     }
 

@@ -1081,6 +1081,48 @@ td.right .action-buttons
 }
 
 
+/* A short note under the status badge (tagField on a status
+   column; owner 2026-12-04 : "Delivery pending") */
+.list-table-status-note
+{
+    display: block;
+
+    margin-top: 1px;
+
+    font-size: 10px;
+
+    font-weight: 700;
+
+    line-height: 1.1;
+
+    letter-spacing: .2px;
+
+    white-space: nowrap;
+
+    color: #64748b;
+}
+
+.list-table-status-note[data-tone='amber']
+{
+    color: #b45309;
+}
+
+.list-table-status-note[data-tone='green']
+{
+    color: #1c7a43;
+}
+
+.list-table-status-note[data-tone='blue']
+{
+    color: #24509f;
+}
+
+.list-table-status-note[data-tone='purple']
+{
+    color: #6a3fa8;
+}
+
+
 /* =====================================================
    UTILITIES
 ===================================================== */
@@ -1823,6 +1865,31 @@ td.lt-tone-danger
     letter-spacing: .2px;
 
     vertical-align: 1px;
+}
+
+/* A tag is never cut off : the text before it gives way
+   (owner 2026-12-04, "Delivery pending" on the sales invoices) */
+.list-table-stack-sub:has(> .list-table-tag)
+{
+    display: flex;
+
+    align-items: center;
+}
+
+.list-table-stack-sub:has(> .list-table-tag) > .list-table-stack-text
+{
+    flex: 0 1 auto;
+
+    min-width: 0;
+
+    overflow: hidden;
+
+    text-overflow: ellipsis;
+}
+
+.list-table-stack-sub > .list-table-tag
+{
+    flex: 0 0 auto;
 }
 
 .list-table-tag[data-tone='green']

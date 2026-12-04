@@ -853,6 +853,12 @@ export interface SalesInvoiceListItem
     // several chassis that differ : "2 collected, 1 partial"
     RegistrationNote:
         string;
+    // MB : bikes of a posted invoice, and how many still wait for
+    // their delivery
+    BikeCount?:
+        number;
+    DeliveryPending?:
+        number;
     // The product(s) sold (list : under the customer)
     ProductText?:
         string;

@@ -387,9 +387,15 @@ function invoiceReceiptDocument
             last?.label === 'on account of'
         )
         {
+            // the card fee charged on the invoice is part of the money
+            const withFees =
+                (Number(data.invoice.MembershipFeeTotal) || 0) > 0
+                    ? ', with Membership Fees'
+                    : '';
+
             last.parts =
             [
-                { text:bikes.join('; ') },
+                { text:bikes.join('; ') + withFees },
                 { text:` (Invoice ${data.invoice.InvoiceNo})`, muted:true }
             ];
         }

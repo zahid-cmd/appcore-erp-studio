@@ -2687,7 +2687,7 @@
                                                                     type="button"
                                                                     class="si-ckd si-ckd-btn si-mcard"
                                                                     [class.si-mcard-none]="!row.entry.MembershipCardId"
-                                                                    title="Pick a Membership Card for this bike (optional). Its fee is never part of this invoice"
+                                                                    title="Pick a Membership Card for this bike (optional). The fee of a paid card is added to this invoice as Membership Fees"
                                                                     (click)="openMembershipPick(row.entry, $event)"
                                                                     (dblclick)="$event.stopPropagation()">
                                                                     <i class="fas fa-id-card"></i>
