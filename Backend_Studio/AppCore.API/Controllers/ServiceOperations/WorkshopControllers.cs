@@ -391,3 +391,32 @@ public class JobCardsController
             Conflict409);
     }
 }
+
+
+//===============================================================
+// General Service Follow-up (owner 2026-12-05) : a list only,
+// worked out when it is opened
+//   GET api/service-operations/workshop-management/general-service-follow-ups
+//===============================================================
+
+[ApiController]
+[Route("api/service-operations/workshop-management/general-service-follow-ups")]
+public class GeneralServiceFollowUpsController
+    : WsControllerBase
+{
+    private readonly IJobCardsRepository _repository;
+
+    public GeneralServiceFollowUpsController(IJobCardsRepository repository, IActivityHistoryRepository history, IEffectiveAccessRepository effectiveAccess, ILogger<GeneralServiceFollowUpsController> logger)
+        : base(history, effectiveAccess, logger)
+    {
+        _repository = repository;
+    }
+
+    protected override string PageRoute => "/service-operations/%/general-service-follow-ups";
+
+    protected override string PageName => "General Service Follow-up";
+
+    [HttpGet]
+    public Task<IActionResult> GetAll() =>
+        Run(async () => Ok(await _repository.GetGeneralFollowUpsAsync()), "The general service follow-ups could not be loaded.");
+}

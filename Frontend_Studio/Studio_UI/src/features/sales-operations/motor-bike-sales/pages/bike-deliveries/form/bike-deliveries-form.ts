@@ -426,14 +426,18 @@ implements OnInit
                     const today =
                         this.defaults.Today || toDay(new Date());
 
-                    this.deliveryDate = today;
-
-                    // PDI date : the sales invoice date, still editable
-                    // (owner 2026-11-27); never after today
+                    // Delivery date and PDI date : the sales invoice date
+                    // on load, both still editable (PDI owner 2026-11-27,
+                    // delivery owner 2026-12-05); never after today
                     const invoiceDay =
                         (this.bike.InvoiceDate || '').slice(0, 10);
 
-                    this.pdiDate = invoiceDay && invoiceDay <= today ? invoiceDay : today;
+                    const saleDay =
+                        invoiceDay && invoiceDay <= today ? invoiceDay : today;
+
+                    this.deliveryDate = saleDay;
+
+                    this.pdiDate = saleDay;
                     this.receiverName = this.bike.CustomerName;
                     this.receiverPhone = this.bike.CustomerPhone;
 

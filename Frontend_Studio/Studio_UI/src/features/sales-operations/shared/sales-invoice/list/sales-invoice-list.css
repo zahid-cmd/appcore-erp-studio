@@ -187,9 +187,9 @@
 
 .si-cash-btn.si-cash-btn-bad
 {
-    background: linear-gradient(120deg, #7f1d1d 0%, #b91c1c 55%, #dc2626 100%);
+    background: linear-gradient(120deg, #e11d48 0%, #f43f5e 55%, #fb923c 100%);
     color: #ffffff;
-    box-shadow: 0 5px 12px rgba(185, 28, 28, .30);
+    box-shadow: 0 5px 12px rgba(244, 63, 94, .32);
     animation: si-cash-pulse 1.4s ease-in-out infinite;
 }
 

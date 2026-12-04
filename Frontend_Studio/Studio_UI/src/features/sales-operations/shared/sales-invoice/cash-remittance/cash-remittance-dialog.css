@@ -42,12 +42,15 @@
     color: #0f172a;
 }
 
+/* Sales blocked (owner 2026-12-05 : the washed pink looked gloomy) :
+   a clean white band, a bright ribbon, solid red marks */
+
 .crm-blocked .crm-head
 {
-    border-bottom-color: #fbd5d5;
+    border-bottom-color: #ffd9de;
     background:
-        radial-gradient(520px 200px at 90% -50%, rgba(253, 186, 116, .45), transparent 70%),
-        linear-gradient(120deg, #fff6f6 0%, #ffecec 55%, #ffe2e2 100%);
+        radial-gradient(360px 150px at 100% 0%, rgba(255, 228, 230, .9), transparent 72%),
+        #ffffff;
 }
 
 .crm-head::after
@@ -63,7 +66,8 @@
 
 .crm-blocked .crm-head::after
 {
-    background: linear-gradient(90deg, #fde68a, #fdba74, #fca5a5);
+    height: 4px;
+    background: linear-gradient(90deg, #f43f5e 0%, #fb7185 35%, #fb923c 70%, #fbbf24 100%);
 }
 
 .crm-head-icon
@@ -83,9 +87,10 @@
 
 .crm-blocked .crm-head-icon
 {
-    border-color: #fbcaca;
-    color: #dc2626;
-    box-shadow: 0 6px 14px rgba(220, 38, 38, .12);
+    border-color: transparent;
+    background: linear-gradient(135deg, #f43f5e, #fb7185);
+    color: #ffffff;
+    box-shadow: 0 8px 18px rgba(244, 63, 94, .32);
 }
 
 .crm-head-title
@@ -145,16 +150,16 @@
 
 .crm-pill-bad
 {
-    background: #fee2e2;
-    border: 1px solid #fca5a5;
-    color: #b91c1c;
+    background: linear-gradient(120deg, #e11d48, #f43f5e);
+    border: 1px solid transparent;
+    color: #ffffff;
     animation: crm-pulse 1.4s ease-in-out infinite;
 }
 
 @keyframes crm-pulse
 {
-    0%, 100% { box-shadow: 0 0 0 0 rgba(248, 113, 113, .45); }
-    50%      { box-shadow: 0 0 0 9px rgba(248, 113, 113, 0); }
+    0%, 100% { box-shadow: 0 0 0 0 rgba(244, 63, 94, .45); }
+    50%      { box-shadow: 0 0 0 9px rgba(244, 63, 94, 0); }
 }
 
 .crm-head-cash
@@ -188,7 +193,7 @@
 
 .crm-blocked .crm-head-cash b
 {
-    color: #dc2626;
+    color: #e11d48;
 }
 
 /* live : an amount is being sent */
@@ -293,10 +298,28 @@
 
 .crm-fact.crm-fact-bad
 {
-    --tone: #ef4444;
-    --tint: #fee2e2;
-    --edge: #fbcaca;
-    background: #fff8f8;
+    --tone: #f43f5e;
+    --tint: #ffe4e6;
+    --edge: #fda4af;
+    background: #ffffff;
+    box-shadow: 0 6px 16px rgba(244, 63, 94, .14);
+}
+
+.crm-fact.crm-fact-bad::before
+{
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 4px;
+    background: linear-gradient(180deg, #f43f5e, #fb923c);
+}
+
+.crm-fact.crm-fact-bad .crm-fact-icon
+{
+    background: linear-gradient(135deg, #f43f5e, #fb7185);
+    color: #ffffff;
 }
 
 .crm-fact-icon
@@ -343,7 +366,7 @@
 
 .crm-fact.crm-fact-bad .crm-fact-text b
 {
-    color: #dc2626;
+    color: #e11d48;
 }
 
 .crm-line
@@ -363,9 +386,26 @@
 
 .crm-line.crm-line-bad
 {
-    border-left-color: #dc2626;
-    background: #fee2e2;
-    color: #991b1b;
+    padding: 11px 14px;
+    border: 1px solid #fda4af;
+    border-left: 5px solid #f43f5e;
+    background: #ffffff;
+    color: #9f1239;
+    font-size: 13px;
+    box-shadow: 0 4px 12px rgba(244, 63, 94, .10);
+}
+
+.crm-line.crm-line-bad > i
+{
+    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    background: #ffe4e6;
+    color: #e11d48;
+    font-size: 12px;
 }
 
 
@@ -642,10 +682,9 @@
 
 .crm-blocked .crm-transfer
 {
-    border-color: #fbcaca;
-    background:
-        radial-gradient(420px 140px at 50% -30%, rgba(254, 202, 202, .55), transparent 70%),
-        #ffffff;
+    border-color: #fda4af;
+    background: #ffffff;
+    box-shadow: 0 6px 18px rgba(244, 63, 94, .10);
 }
 
 .crm-transfer-tag
@@ -669,9 +708,10 @@
 
 .crm-blocked .crm-transfer-tag
 {
-    border-color: #f8c4c4;
-    background: #fee2e2;
-    color: #b91c1c;
+    border-color: transparent;
+    background: linear-gradient(120deg, #e11d48, #f43f5e);
+    color: #ffffff;
+    box-shadow: 0 4px 10px rgba(244, 63, 94, .28);
 }
 
 /* the two ends and the line between them */
@@ -807,9 +847,9 @@
     100% { left: calc(100% - 13px); opacity: 0; }
 }
 
-.crm-blocked .crm-link { color: #ef4444; }
-.crm-blocked .crm-link::before { border-top-color: #f8c4c4; }
-.crm-blocked .crm-link > .fas { border-color: #fbcaca; }
+.crm-blocked .crm-link { color: #f43f5e; }
+.crm-blocked .crm-link::before { border-top-color: #fda4af; }
+.crm-blocked .crm-link > .fas { border-color: #fda4af; box-shadow: 0 3px 8px rgba(244, 63, 94, .20); }
 
 /* the amount, its quick fills and the note */
 
@@ -953,8 +993,19 @@
 
 .crm-blocked .crm-go
 {
-    background: linear-gradient(120deg, #ef4444, #f87171);
-    box-shadow: 0 8px 18px rgba(239, 68, 68, .28);
+    background: linear-gradient(120deg, #e11d48 0%, #f43f5e 55%, #fb923c 100%);
+    box-shadow: 0 8px 18px rgba(244, 63, 94, .36);
+}
+
+.crm-blocked .crm-go:hover:not(:disabled)
+{
+    box-shadow: 0 12px 24px rgba(244, 63, 94, .46);
+}
+
+.crm-blocked .crm-go:disabled
+{
+    background: #cbd5e1;
+    box-shadow: none;
 }
 
 .crm-go:disabled

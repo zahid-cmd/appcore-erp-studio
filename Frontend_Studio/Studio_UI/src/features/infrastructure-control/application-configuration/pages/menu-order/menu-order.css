@@ -54,12 +54,17 @@
 {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+    /* each row as tall as its tallest card : a card never shrinks to
+       fit the pane (it was cutting the last pages off); the pane
+       scrolls instead, with the AppCore scrollbar (owner 2026-12-05) */
+    grid-auto-rows: max-content;
     align-content: start;
     gap: 10px;
 }
 
 .mo-card
 {
+    min-height: max-content;
     border: 1px solid #e7edf5;
     border-radius: 12px;
     overflow: hidden;

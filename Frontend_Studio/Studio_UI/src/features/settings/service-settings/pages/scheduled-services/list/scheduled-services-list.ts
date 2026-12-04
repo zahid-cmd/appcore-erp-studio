@@ -399,78 +399,68 @@ implements OnInit
             width:'56px',
             align:'center'
         },
+        // Two-line rows (owner 2026-12-04) : the main value with a
+        // small second line under it
         {
-            header:'Service Code',
-            field:'ServiceCodeDisplay',
-            width:'160px',
-            align:'center'
-        },
-        {
-            header:'Service Name',
+            header:'Service',
             field:'ServiceName',
-            width:'220px',
+            subField:'ServiceCodeDisplay',
+            width:'270px',
             align:'left'
         },
         {
             header:'Brand',
             field:'BrandName',
-            width:'120px',
+            subField:'PolicyCode',
+            width:'150px',
             align:'left'
-        },
-        {
-            header:'Seq',
-            field:'SequenceNo',
-            width:'60px',
-            align:'center'
         },
         {
             header:'Type',
             field:'ServiceType',
-            width:'80px',
+            subField:'PositionDisplay',
+            width:'130px',
             align:'center'
         },
         {
             header:'Due After',
             field:'DueAfterDisplay',
-            width:'110px',
+            subField:'GraceDisplay',
+            width:'140px',
             align:'center'
         },
         {
-            header:'Customer Charge',
-            field:'CustomerChargeDisplay',
-            width:'130px',
-            align:'right'
-        },
-        {
-            header:'Brand Reimbursement',
-            field:'BrandReimbursementDisplay',
-            width:'150px',
+            header:'Amount',
+            field:'AmountDisplay',
+            subField:'AmountNote',
+            width:'170px',
             align:'right'
         },
         {
             header:'Income Ledger',
             field:'IncomeLedgerDisplay',
-            width:'190px',
-            align:'center'
+            subField:'IncomeLedgerNameDisplay',
+            width:'250px',
+            align:'left'
         },
         {
             header:'Readiness',
             field:'Readiness',
-            width:'120px',
+            width:'130px',
             align:'center'
         },
         {
             header:'Status',
             field:'IsActive',
             type:'status',
-            width:'120px',
+            width:'140px',
             align:'center'
         },
         {
             header:'Actions',
             field:'actions',
             type:'actions',
-            width:'130px',
+            width:'140px',
             align:'center'
         }
     ];
@@ -579,7 +569,42 @@ implements OnInit
                                 IncomeLedgerDisplay:
                                     item.IncomeLedgerCode
                                     ||
-                                    '-'
+                                    '-',
+
+                                // second lines
+                                IncomeLedgerNameDisplay:
+                                    item.IncomeLedgerCode
+                                        ? (item.IncomeLedgerName || '')
+                                        : 'Made by Configure Ledgers',
+
+                                PositionDisplay:
+                                    `Service ${item.SequenceNo}`,
+
+                                GraceDisplay:
+                                    Number(item.GraceDays) > 0
+                                        ? `+ ${item.GraceDays} grace days`
+                                        : 'No grace days',
+
+                                // one amount per service : the customer
+                                // pays a Paid one, the brand a Free one
+                                AmountDisplay:
+                                    this.amountText(
+                                        item.ServiceType === 'Paid'
+                                            ? item.CustomerCharge
+                                            : item.BrandReimbursement,
+                                        // the amount comes from the policy :
+                                        // shown before the ledger exists too
+                                        Number(
+                                            item.ServiceType === 'Paid'
+                                                ? item.CustomerCharge
+                                                : item.BrandReimbursement
+                                        ) > 0
+                                    ),
+
+                                AmountNote:
+                                    item.ServiceType === 'Paid'
+                                        ? 'Customer Charge'
+                                        : 'Brand Reimbursement'
                             } as ScheduledService)
                         );
 
@@ -957,6 +982,27 @@ implements OnInit
             1;
 
         this.loadItems();
+    }
+
+    //===========================================================
+    // Configure Ledgers (owner 2026-12-04) : its own form page.
+    // A brand is picked there, its ledgers are shown, Save makes
+    // them.
+    //===========================================================
+
+    configureLedgers():
+        void
+    {
+        void this.router.navigate
+        (
+            [
+                'configure'
+            ],
+            {
+                relativeTo:
+                    this.route.parent
+            }
+        );
     }
 
     //===========================================================

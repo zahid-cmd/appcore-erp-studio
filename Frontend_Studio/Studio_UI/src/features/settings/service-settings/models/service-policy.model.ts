@@ -49,6 +49,11 @@ export interface ServicePolicySchedule
 
     GraceDays:
         number;
+
+    // Owner 2026-12-04 : the price is set on the policy.
+    // Free -> Brand Reimbursement, Paid -> Customer Charge
+    Amount:
+        number;
 }
 
 
@@ -88,6 +93,18 @@ export interface ServicePolicy
         number;
 
     WarrantyKm:
+        number;
+
+    // General Service follow-up (owner 2026-12-05) : every this
+    // long after the schedule ends, for FollowUpYears from the sale
+    GeneralServiceInterval:
+        number;
+
+    // Days / Months
+    GeneralServiceUnit:
+        string;
+
+    FollowUpYears:
         number;
 
     //===========================================================
@@ -151,6 +168,18 @@ export interface CreateServicePolicy
         number;
 
     WarrantyKm:
+        number;
+
+    // General Service follow-up (owner 2026-12-05) : every this
+    // long after the schedule ends, for FollowUpYears from the sale
+    GeneralServiceInterval:
+        number;
+
+    // Days / Months
+    GeneralServiceUnit:
+        string;
+
+    FollowUpYears:
         number;
 
     FreeServiceCount:

@@ -855,60 +855,24 @@
                                 </app-datepicker>
                             }
 
-                            @if (scheduleItems.length > 0 && canEdit)
+                            <!-- New Job (owner 2026-12-05) : the two service
+                                 boxes sit after Service Type, Remarks is here -->
+                            @if (simple)
                             {
-                                <app-search-dropdown
-                                    label="Scheduled Service"
-                                    placeholder="Which service of the schedule?"
-                                    [items]="scheduleItems"
-                                    labelField="label"
-                                    valueField="value"
-                                    [value]="scheduleId"
-                                    (valueChange)="onSchedule($event)">
-                                </app-search-dropdown>
+                                <div class="jc-remarks-wide">
+                                    <ng-container [ngTemplateOutlet]="remarksBox"></ng-container>
+                                </div>
                             }
-                            @else if (scheduleName)
+                            @else
                             {
-                                <app-textbox
-                                    label="Scheduled Service"
-                                    [value]="scheduleName"
-                                    [disabled]="true">
-                                </app-textbox>
-                            }
-
-                            <!-- The membership free service (owner 2026-11-30) :
-                                 only when the bike's membership offers it -->
-                            @if (membershipItems.length > 0 && canEdit)
-                            {
-                                <app-dropdown
-                                    label="Membership Service"
-                                    placeholder="Select"
-                                    [items]="membershipItems"
-                                    [value]="membershipClaim ? 1 : 0"
-                                    (valueChange)="onMembership($event)">
-                                </app-dropdown>
-
-                                @if (canConvert || membershipConvert)
-                                {
-                                    <app-toggle-switch
-                                        label="Convert (pays the paid service)"
-                                        onText="Yes"
-                                        offText="No"
-                                        [value]="membershipConvert"
-                                        (valueChange)="onConvert($event)">
-                                    </app-toggle-switch>
-                                }
-                            }
-                            @else if (membershipClaim && card?.MembershipText)
-                            {
-                                <app-textbox
-                                    label="Membership Service"
-                                    [value]="card?.MembershipText ?? ''"
-                                    [disabled]="true">
-                                </app-textbox>
+                                <ng-container [ngTemplateOutlet]="serviceBoxes"></ng-container>
                             }
 
                         </div>
+
+                        <!-- The two notes share one line (owner 2026-12-05 :
+                             two lines made the page scroll) -->
+                        <div class="jc-hints">
 
                         @if (membershipHint)
                         {
@@ -946,7 +910,89 @@
                             </div>
                         }
 
+                        </div>
+
                     </div>
+                    </ng-template>
+
+                    <!-- The Scheduled Service and Membership Service boxes :
+                         after Service Type on New Job, in the bike card on
+                         the full form -->
+                    <ng-template #serviceBoxes>
+                            <!-- Scheduled Service and Membership Service, side by
+                                 side (owner 2026-12-05) : always shown, the one
+                                 that does not apply is blocked, and only the
+                                 free service to use first can be picked -->
+                            @if (canEdit && (scheduleItems.length > 0 || !scheduleName))
+                            {
+                                <app-search-dropdown
+                                    label="Scheduled Service"
+                                    [placeholder]="schedulePlaceholder"
+                                    [items]="scheduleItems"
+                                    labelField="label"
+                                    valueField="value"
+                                    [value]="scheduleId"
+                                    [disabled]="scheduleBlocked"
+                                    (valueChange)="onSchedule($event)">
+                                </app-search-dropdown>
+                            }
+                            @else if (scheduleName)
+                            {
+                                <app-textbox
+                                    label="Scheduled Service"
+                                    [value]="scheduleName"
+                                    [disabled]="true">
+                                </app-textbox>
+                            }
+
+                            <!-- The membership free service (owner 2026-11-30) :
+                                 blocked, not hidden, when the bike has no
+                                 membership or it is not open (owner 2026-12-05) -->
+                            @if (canEdit && !(membershipItems.length === 0 && membershipClaim && card?.MembershipText))
+                            {
+                                <!-- every free service of the membership,
+                                     like the schedule (owner 2026-12-05) -->
+                                <app-search-dropdown
+                                    label="Membership Service"
+                                    [placeholder]="membershipPlaceholder"
+                                    [items]="membershipItems"
+                                    labelField="label"
+                                    valueField="value"
+                                    [value]="membershipValue"
+                                    [disabled]="membershipBlocked"
+                                    (valueChange)="onMembership($event)">
+                                </app-search-dropdown>
+
+                                @if (canConvert || membershipConvert)
+                                {
+                                    <app-toggle-switch
+                                        label="Convert (pays the paid service)"
+                                        onText="Yes"
+                                        offText="No"
+                                        [value]="membershipConvert"
+                                        (valueChange)="onConvert($event)">
+                                    </app-toggle-switch>
+                                }
+                            }
+                            @else if (membershipClaim && card?.MembershipText)
+                            {
+                                <app-textbox
+                                    label="Membership Service"
+                                    [value]="card?.MembershipText ?? ''"
+                                    [disabled]="true">
+                                </app-textbox>
+                            }
+                    </ng-template>
+
+                    <ng-template #remarksBox>
+                        <app-textbox
+                            label="Remarks"
+                            placeholder="Optional"
+                            [value]="remarks"
+                            [maxLength]="500"
+                            [disabled]="!canEdit"
+                            (valueChange)="onText('remarks', $event)">
+                        </app-textbox>
                     </ng-template>
 
         @if (simple)
@@ -1010,7 +1056,7 @@
                     {
                         <div class="se-banner se-banner-info">
                             <i class="fas fa-circle-info"></i>
-                            <span>A job card is made from a service estimate (Create Job Card on the estimate). Free Service, Warranty, Rework and Internal jobs can be made here.</span>
+                            <span>A job card is made from a service estimate (Create Job Card on the estimate). Schedule Free Service, Warranty Service, Rework and Internal jobs can be made here.</span>
                         </div>
                     }
 
@@ -1083,14 +1129,9 @@
                                     (valueChange)="onPick('jobType', $event)">
                                 </app-dropdown>
 
-                                <app-textbox
-                                    label="Remarks"
-                                    placeholder="Optional"
-                                    [value]="remarks"
-                                    [maxLength]="500"
-                                    [disabled]="!canEdit"
-                                    (valueChange)="onText('remarks', $event)">
-                                </app-textbox>
+                                <!-- (owner 2026-12-05) the two service boxes
+                                     just after Service Type -->
+                                <ng-container [ngTemplateOutlet]="serviceBoxes"></ng-container>
 
                             </div>
 
@@ -1275,7 +1316,7 @@
             {
                 <div class="se-banner se-banner-info">
                     <i class="fas fa-circle-info"></i>
-                    <span>A job card is made from a service estimate (Create Job Card on the estimate). Free Service, Warranty, Rework and Internal jobs can be made here.</span>
+                    <span>A job card is made from a service estimate (Create Job Card on the estimate). Schedule Free Service, Warranty Service, Rework and Internal jobs can be made here.</span>
                 </div>
             }
             @else if (card?.EstimateNo)

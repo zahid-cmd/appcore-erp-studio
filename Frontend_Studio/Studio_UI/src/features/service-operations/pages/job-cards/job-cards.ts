@@ -39,6 +39,8 @@ import
 }
 from 'rxjs';
 
+import { plainBikeName, plainCustomerName } from '../../../../shared/print/customer-name';
+
 import { PageHeaderComponent } from '../../../../shared/components/layout/page-header/page-header';
 import { PageToolbarComponent } from '../../../../shared/components/layout/page-toolbar/page-toolbar';
 import { ControlTab, ControlTabsComponent } from '../../../../shared/components/controls/control-tabs/control-tabs';
@@ -2177,14 +2179,33 @@ implements OnInit
     onPick(field: 'fuelLevel' | 'jobType', value: any):
         void
     {
+        const before = this[field];
+
         this[field] = String(value ?? '');
 
-        // One free service per visit
-        if (field === 'jobType' && this.jobType === 'Free Service' && this.membershipClaim)
+        // Schedule Free / Paid Service and Membership Service are set
+        // by their own boxes (owner 2026-12-05) : not picked by hand
+        // without the service
+        if (field === 'jobType')
         {
-            this.membershipClaim = false;
-            this.membershipConvert = false;
-            this.toast.info('Membership', 'One free service per visit : the membership free service is not used on this job.');
+            const picked = this.pickedSchedule?.ServiceType ?? '';
+
+            const refuse =
+                this.jobType === 'Schedule Free Service' && picked !== 'Free' ? 'Pick the free service of the bike in the Scheduled Service box : the Service Type is set from it.'
+                : this.jobType === 'Schedule Paid Service' && picked !== 'Paid' ? 'Pick the paid service of the bike in the Scheduled Service box : the Service Type is set from it.'
+                : this.jobType === 'Membership Service' && !this.membershipClaim ? 'Use the membership free service in the Membership Service box : the Service Type is set from it.'
+                : '';
+
+            if (refuse)
+            {
+                this.toast.error('Service Type', refuse);
+
+                // the box shows the pick already : it is told the
+                // value first, then put back
+                this.cdr.detectChanges();
+
+                this.jobType = before;
+            }
         }
 
         this.cdr.detectChanges();
@@ -2211,8 +2232,31 @@ implements OnInit
     {
         this.scheduleId = Number(value) || null;
 
-        const schedule =
+        let schedule =
             this.schedules.find(x => x.ServiceVehicleScheduleId === this.scheduleId);
+
+        // A free service that cannot be taken on this job is not
+        // picked (owner 2026-12-05) : lapsed, or the membership free
+        // service is the one to use first
+        const refuse =
+            schedule?.ServiceType !== 'Free' ? ''
+            : schedule.StatusText === 'Missed' ? `${schedule.ServiceName} lapsed${schedule.LastDate ? ' on ' + wsDay(schedule.LastDate) : ''} : it cannot be taken.`
+            : this.jobDate && this.openDay(schedule) && this.jobDate < this.openDay(schedule) ? `${schedule.ServiceName} is due on ${wsDay(schedule.DueDate)} : it can be taken from ${wsDay(this.openDay(schedule))}.`
+            : this.logicalFree === 'membership' ? `Use the membership free service ${this.membership?.ServiceNo ?? ''} first : it is open now${this.membership?.ToDate ? ' till ' + wsDay(this.membership.ToDate) : ''}.`
+            : '';
+
+        if (refuse)
+        {
+            this.toast.error('Scheduled Service', refuse);
+
+            // the box shows the pick already : it is told the value
+            // first, then emptied, so it clears on screen
+            this.cdr.detectChanges();
+
+            this.scheduleId = null;
+
+            schedule = undefined;
+        }
 
         this.scheduleName = schedule?.ServiceName ?? '';
         this.enquiryId = schedule?.ServiceEnquiryId ?? null;
@@ -2221,10 +2265,12 @@ implements OnInit
         {
             this.addService(`Scheduled:${schedule.ScheduledServiceId}`, false);
 
-            if (this.jobTypeItems.some(x => x.value === `${schedule.ServiceType} Service`))
-            {
-                this.jobType = `${schedule.ServiceType} Service`;
-            }
+            this.setJobType(`Schedule ${schedule.ServiceType} Service`);
+        }
+        else if (this.jobType.startsWith('Schedule '))
+        {
+            // no scheduled service on the job any more
+            this.setJobType('General Service');
         }
 
         // One free service per visit : a brand free service drops the
@@ -2279,6 +2325,170 @@ implements OnInit
         return this.membershipClaim && this.pickedSchedule?.ServiceType === 'Paid';
     }
 
+    //-----------------------------------------------------------
+    // Which free service to use (owner 2026-12-05) : the two never
+    // go together, and only the logical one can be picked - the one
+    // that lapses earlier when both are open on the job date
+    //-----------------------------------------------------------
+
+    // The first day a FREE schedule service can be taken : grace
+    // days before its due date, the same days it has after it
+    // (owner 2026-12-05 : "grace days both sides"). yyyy-MM-dd
+    private openDay(schedule: JobCardScheduleOption):
+        string
+    {
+        const due = (schedule.DueDate || '').slice(0, 10);
+
+        const last = (schedule.LastDate || '').slice(0, 10);
+
+        if (!due)
+        {
+            return '';
+        }
+
+        const day = (text: string): number =>
+            Date.UTC(Number(text.slice(0, 4)), Number(text.slice(5, 7)) - 1, Number(text.slice(8, 10)));
+
+        const grace =
+            last && last > due ? day(last) - day(due) : 0;
+
+        return new Date(day(due) - grace).toISOString().slice(0, 10);
+    }
+
+    // The brand free service due now that lapses first
+    private get brandDue():
+        JobCardScheduleOption | null
+    {
+        return this.schedules
+            .filter(x => x.ServiceType === 'Free' && x.StatusText === 'Due' && !!x.LastDate)
+            .sort((a, b) => a.LastDate.localeCompare(b.LastDate))[0] ?? null;
+    }
+
+    get logicalFree():
+        'brand' | 'membership' | ''
+    {
+        const brand = this.brandDue;
+
+        const open = !!this.membership?.Available;
+
+        if (brand && open)
+        {
+            return brand.LastDate <= (this.membership?.ToDate || '9999')
+                ? 'brand'
+                : 'membership';
+        }
+
+        return brand ? 'brand' : open ? 'membership' : '';
+    }
+
+    get scheduleBlocked():
+        boolean
+    {
+        return this.scheduleItems.length === 0;
+    }
+
+    get schedulePlaceholder():
+        string
+    {
+        return this.scheduleItems.length > 0 ? 'Which service of the schedule?'
+            : this.serviceVehicleId ? 'No service left on the schedule'
+            : 'No schedule : not a bike sold by us';
+    }
+
+    get membershipBlocked():
+        boolean
+    {
+        // (owner 2026-12-05) the box is open whenever the bike has a
+        // membership : a service that cannot be taken on this job is
+        // refused with its reason when it is picked (membershipRefuse)
+        return !this.membership;
+    }
+
+    // Why the membership free service cannot be taken on this job
+    // ('' : it can)
+    private get membershipRefuse():
+        string
+    {
+        const m = this.membership;
+
+        if (!m)
+        {
+            return 'No membership on this bike.';
+        }
+
+        if (!m.Available)
+        {
+            return m.Reason || 'The membership free service is not open on the job date.';
+        }
+
+        if (this.pickedSchedule?.ServiceType === 'Free')
+        {
+            return `One free service per visit : ${this.pickedSchedule.ServiceName} is on this job.`;
+        }
+
+        // Convert (owner 2026-11-30, said again 2026-12-05) : a PAID
+        // scheduled service, due or early, can be waived by the
+        // membership free service - never refused by the rule below
+        if (this.pickedSchedule?.ServiceType === 'Paid')
+        {
+            return '';
+        }
+
+        return this.logicalFree === 'brand'
+            ? `Use ${this.brandDue?.ServiceName ?? 'the brand free service'} first : it lapses earlier.`
+            : '';
+    }
+
+    // Why this free service of the membership cannot be taken on the
+    // job ('' : it is the one that can)
+    private membershipServiceRefuse(serviceNo: number):
+        string
+    {
+        const m = this.membership;
+
+        if (!m)
+        {
+            return 'No membership on this bike.';
+        }
+
+        if (serviceNo === m.ServiceNo)
+        {
+            return this.membershipRefuse;
+        }
+
+        const row =
+            (m.Services ?? []).find(x => x.ServiceNo === serviceNo);
+
+        const name =
+            `Free service ${serviceNo}`;
+
+        return !row ? `${name} is not on this membership.`
+            : row.State === 'Taken' ? `${name} is taken already${row.JobCardNo ? ' (' + row.JobCardNo + ')' : ''}.`
+            : row.State === 'In Job' ? `${name} is on job card ${row.JobCardNo}.`
+            : row.State === 'Lapsed' ? `${name} lapsed${row.ToDate ? ' on ' + wsDay(row.ToDate) : ''} : it cannot be taken.`
+            : m.Available ? `Take free service ${m.ServiceNo} first : it is open now.`
+            : `${name} is due on ${wsDay(row.DueDate)} : it can be taken from ${wsDay(row.FromDate)}.`;
+    }
+
+    // A refused pick, for one screen pass : the box is told the
+    // value first, then it is put back
+    private membershipPick:
+        number | null = null;
+
+    // null : the box shows its placeholder
+    get membershipValue():
+        number | null
+    {
+        return this.membershipPick
+            ?? (this.membershipClaim && this.membership?.ServiceNo ? this.membership.ServiceNo : null);
+    }
+
+    get membershipPlaceholder():
+        string
+    {
+        return !this.membership ? 'No membership on this bike' : 'Which free service?';
+    }
+
     private clearMembership():
         void
     {
@@ -2330,20 +2540,39 @@ implements OnInit
 
                 const m = this.membership;
 
+                // (owner 2026-12-05) every free service of the
+                // membership is listed, like the schedule; one that
+                // cannot be taken is refused with the reason
+                const card =
+                    m ? `${m.CardName}${m.IsComplimentary ? ' (Complimentary)' : ''}` : '';
+
+                const services =
+                    m?.Services ?? [];
+
                 this.membershipItems =
-                    m && m.Available
-                        ? [
-                            { label:'Not used on this job', value:0 },
+                    !m ? []
+                    : services.length > 0
+                        ? services.map(x => (
                             {
                                 label:[
-                                    `Free service ${m.ServiceNo} of ${m.TotalServices}`,
-                                    `${m.CardName}${m.IsComplimentary ? ' (Complimentary)' : ''}`,
-                                    m.ToDate ? `till ${wsDay(m.ToDate)}` : ''
+                                    `Free service ${x.ServiceNo} of ${m.TotalServices}`,
+                                    x.DueDate ? `due ${wsDay(x.DueDate)}` : '',
+                                    x.FromDate && x.ToDate ? `open ${wsDay(x.FromDate)} to ${wsDay(x.ToDate)}` : '',
+                                    x.State === 'In Job' && x.JobCardNo ? `In Job ${x.JobCardNo}` : x.State
                                 ].filter(v => !!v).join('  |  '),
-                                value:1
-                            }
-                          ]
-                        : [];
+                                value:x.ServiceNo
+                            }))
+                        : m.ServiceNo
+                            ? [
+                                {
+                                    label:[
+                                        `Free service ${m.ServiceNo} of ${m.TotalServices} - ${card}`,
+                                        m.Available ? (m.ToDate ? `till ${wsDay(m.ToDate)}` : '') : 'not open'
+                                    ].filter(v => !!v).join('  |  '),
+                                    value:m.ServiceNo
+                                }
+                              ]
+                            : [];
 
                 // Not available (any more) : a new job cannot take it
                 if (!m || (!m.Available && !m.IsHeld))
@@ -2375,7 +2604,24 @@ implements OnInit
     onMembership(value: any):
         void
     {
-        this.membershipClaim = Number(value) === 1;
+        const serviceNo =
+            Number(value) || 0;
+
+        const refuse =
+            serviceNo > 0 ? this.membershipServiceRefuse(serviceNo) : '';
+
+        this.membershipClaim = serviceNo > 0 && !refuse;
+
+        if (refuse)
+        {
+            this.toast.error('Membership Service', refuse);
+
+            // the box shows the pick already : it is told the value
+            // first, then put back
+            this.membershipPick = serviceNo;
+            this.cdr.detectChanges();
+            this.membershipPick = null;
+        }
 
         if (this.membershipClaim)
         {
@@ -2387,7 +2633,7 @@ implements OnInit
                 this.toast.info('Membership', 'One free service per visit : the brand free service is taken off this job.');
             }
 
-            this.setJobType(this.membershipConvert && this.canConvert ? 'Paid Service' : 'Membership Service');
+            this.setJobType(this.membershipConvert && this.canConvert ? 'Schedule Paid Service' : 'Membership Service');
         }
         else
         {
@@ -2396,6 +2642,8 @@ implements OnInit
             if (this.jobType === 'Membership Service')
             {
                 this.jobType = '';
+
+                this.setJobType(this.pickedSchedule ? `Schedule ${this.pickedSchedule.ServiceType} Service` : 'General Service');
             }
         }
 
@@ -2416,7 +2664,7 @@ implements OnInit
         }
 
         this.membershipConvert = on;
-        this.setJobType(on ? 'Paid Service' : 'Membership Service');
+        this.setJobType(on ? 'Schedule Paid Service' : 'Membership Service');
         this.cdr.detectChanges();
     }
 
@@ -2590,7 +2838,7 @@ implements OnInit
 
             if (!hit)
             {
-                hit = { key, customerId:bike.CustomerId ?? null, name:bike.CustomerName ?? '', mobile:bike.Mobile ?? '', bikes:[] };
+                hit = { key, customerId:bike.CustomerId ?? null, name:plainCustomerName(bike.CustomerName, bike.Mobile), mobile:bike.Mobile ?? '', bikes:[] };
                 hits.push(hit);
             }
 
@@ -2605,6 +2853,20 @@ implements OnInit
         return hits;
     }
 
+    // "REVOO - A04" : no "Motor Bikes - " in front, the brand once
+    private bikeLabel(bike: JobCardBike): string
+    {
+        const model =
+            plainBikeName(bike.ModelName).trim();
+
+        const brand =
+            String(bike.BrandName ?? '').trim();
+
+        return brand && !model.toLowerCase().startsWith(brand.toLowerCase())
+            ? `${brand} ${model}`.trim()
+            : model;
+    }
+
     hitBikeText(hit: CustomerHit): string
     {
         const bike = hit.bikes[0];
@@ -2615,7 +2877,7 @@ implements OnInit
         }
 
         const text =
-            [bike.RegistrationNo || bike.ChassisNo, [bike.BrandName, bike.ModelName].filter(x => !!x).join(' ')].filter(x => !!x).join(' · ');
+            [bike.RegistrationNo || bike.ChassisNo, this.bikeLabel(bike)].filter(x => !!x).join(' · ');
 
         return hit.bikes.length > 1 ? `${text} ...` : text;
     }
@@ -2802,7 +3064,9 @@ implements OnInit
         this.brandManagementId = bike.BrandManagementId ?? null;
         this.colorName = bike.ColorName ?? '';
         this.customerId = bike.CustomerId ?? null;
-        this.customerName = bike.CustomerName ?? '';
+        // a sold bike keeps its customer as "NAME - mobile" : the
+        // mobile has its own box here (owner 2026-12-05)
+        this.customerName = plainCustomerName(bike.CustomerName, bike.Mobile);
         this.mobile = bike.Mobile ?? '';
 
         this.purchaseDate = (bike.PurchaseDate || bike.SaleDate || '').substring(0, 10);
@@ -2821,7 +3085,7 @@ implements OnInit
 
         this.scheduleItems =
             this.schedules.map(x => ({
-                label:[x.ServiceName, x.ServiceType, x.DueDate ? `due ${wsDay(x.DueDate)}` : '', x.LastDate ? `till ${wsDay(x.LastDate)}` : '', x.StatusText, x.EnquiryNo].filter(v => !!v).join('  |  '),
+                label:[x.ServiceName, x.ServiceType, x.DueDate ? `due ${wsDay(x.DueDate)}` : '', x.ServiceType === 'Free' && x.LastDate && this.openDay(x) ? `open ${wsDay(this.openDay(x))} to ${wsDay(x.LastDate)}` : x.LastDate ? `till ${wsDay(x.LastDate)}` : '', x.StatusText, x.EnquiryNo].filter(v => !!v).join('  |  '),
                 value:x.ServiceVehicleScheduleId
             }));
 

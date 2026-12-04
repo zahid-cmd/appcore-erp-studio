@@ -47,6 +47,7 @@ import
     JobRequirement,
     SaveJobRequirement,
     PartsBackOrder,
+    GeneralServiceFollowUp,
     PartsDocument,
     PartsKind,
     PartsLookups,
@@ -717,6 +718,11 @@ export class WsService
     getPartsBackOrders(): Observable<PartsBackOrder[]>
     {
         return this.get<PartsBackOrder[]>('workshop-management/parts-back-orders');
+    }
+
+    getGeneralFollowUps(): Observable<GeneralServiceFollowUp[]>
+    {
+        return this.get<GeneralServiceFollowUp[]>('workshop-management/general-service-follow-ups');
     }
 
 

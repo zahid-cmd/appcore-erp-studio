@@ -1,31 +1,3 @@
-<!-- =====================================================
-     SERVICE SCHEDULE PAGE (opened from the command center)
-====================================================== -->
-
-@if (showSchedule)
-{
-<service-schedule
-
-    [schedules]="entity.Schedules"
-
-    [warrantyYears]="entity.WarrantyYears"
-
-    [warrantyKm]="entity.WarrantyKm"
-
-    [brandName]="selectedBrandName"
-
-    [policyCode]="entity.PolicyCode"
-
-    [readonly]="isViewMode"
-
-    (applied)="onScheduleApplied($event)"
-
-    (closed)="onScheduleClosed()">
-
-</service-schedule>
-}
-@else
-{
 <div class="app-form-page">
 
 
@@ -63,13 +35,7 @@
 
             [command2Visible]="!isViewMode"
 
-            [command3Text]="scheduleButtonText"
-
-            command3Icon="fas fa-calendar-check"
-
-            (command3Click)="openSchedule()"
-
-            [command3Visible]="true"
+            [command3Visible]="false"
 
             rightCommandIcon="fas fa-arrow-left"
 
@@ -129,10 +95,10 @@
                         <header class="ws-card-head">
                             <i class="fas fa-scale-balanced"></i>
                             <span>Basic Information</span>
-                            <small>One policy per brand</small>
+                            <small>One policy per brand · General service : {{ generalNote }}</small>
                         </header>
 
-                        <div class="ws-grid ws-cols-2">
+                        <div class="ws-grid sp-basic">
 
                             <app-textbox
                                 label="Policy Code"
@@ -151,74 +117,42 @@
                                 [required]="true">
                             </app-search-dropdown>
 
-                        </div>
-
-                    </section>
-
-                    <section class="ws-card ws-notes">
-
-                        <header class="ws-card-head">
-                            <i class="fas fa-note-sticky"></i>
-                            <span>Remarks</span>
-                        </header>
-
-                        <app-note-pad
-                            placeholder="Anything the team should know"
-                            note="Only for your team, never printed"
-                            [maxLength]="500"
-                            [(value)]="entity.Remarks"
-                            (valueChange)="onValueChange()"
-                            [disabled]="isViewMode || isSaving">
-                        </app-note-pad>
-
-                    </section>
-
-                </div>
-
-                <div
-                    class="ws-step"
-                    [class.ws-step-off]="selectedTab !== 'limit'">
-
-                    <section class="ws-card">
-
-                        <header class="ws-card-head">
-                            <i class="fas fa-shield-halved"></i>
-                            <span>Free Service Limit</span>
-                            <small>Set the schedule from the command bar</small>
-                        </header>
-
-                        <div class="ws-grid ws-cols-2">
-
+                            <!-- General Service follow-up (owner 2026-12-05) : after
+                                 the scheduled services end, the customer is followed
+                                 up for a general service, up to the follow-up years.
+                                 On this row : a card of its own made the page scroll -->
                             <app-textbox
-                                label="Warranty (Years)"
+                                label="General Service Every"
                                 placeholder="e.g. 3"
-                                [value]="numberText(entity.WarrantyYears)"
-                                (valueChange)="onWarrantyValueChange('WarrantyYears', $event)"
+                                inputMode="numeric"
+                                [value]="entity.GeneralServiceInterval ? '' + entity.GeneralServiceInterval : ''"
+                                [maxLength]="4"
                                 [disabled]="isViewMode || isSaving"
-                                [required]="true">
+                                (valueChange)="onGeneralValueChange('GeneralServiceInterval', $event)">
                             </app-textbox>
 
-                            <app-textbox
-                                label="Warranty Km"
-                                placeholder="e.g. 40000"
-                                [value]="numberText(entity.WarrantyKm)"
-                                (valueChange)="onWarrantyValueChange('WarrantyKm', $event)"
+                            <app-dropdown
+                                label="Days / Months"
+                                placeholder="Select"
+                                [items]="generalUnitItems"
+                                [value]="entity.GeneralServiceUnit || 'Months'"
                                 [disabled]="isViewMode || isSaving"
-                                [required]="true">
-                            </app-textbox>
+                                (valueChange)="onGeneralUnitChange($event)">
+                            </app-dropdown>
 
                             <app-textbox
-                                label="Service Schedule"
-                                placeholder="Required : use Schedule above"
-                                [value]="scheduleSummary"
-                                [readonly]="true"
-                                [required]="true">
+                                label="Follow-up Years"
+                                placeholder="e.g. 5"
+                                inputMode="numeric"
+                                [value]="entity.FollowUpYears ? '' + entity.FollowUpYears : ''"
+                                [maxLength]="2"
+                                [disabled]="isViewMode || isSaving"
+                                (valueChange)="onGeneralValueChange('FollowUpYears', $event)">
                             </app-textbox>
 
                         </div>
 
                     </section>
-
 
                     <section class="ws-card">
 
@@ -228,7 +162,7 @@
                             <small>The brand receivable for reimbursed free services</small>
                         </header>
 
-                        <div class="ws-grid ws-cols-2">
+                        <div class="ws-grid ws-cols-3">
 
                             <app-search-dropdown
                                 label="Associated Sub Group"
@@ -254,6 +188,134 @@
                             </app-textbox>
 
                         </div>
+
+                    </section>
+
+                    <!-- Small on purpose (owner 2026-12-04) -->
+                    <section class="ws-card sp-remarks">
+
+                        <header class="ws-card-head">
+                            <i class="fas fa-note-sticky"></i>
+                            <span>Remarks</span>
+                        </header>
+
+                        <app-note-pad
+                            placeholder="Anything the team should know"
+                            note="Only for your team, never printed"
+                            [maxLength]="500"
+                            [(value)]="entity.Remarks"
+                            (valueChange)="onValueChange()"
+                            [disabled]="isViewMode || isSaving">
+                        </app-note-pad>
+
+                    </section>
+
+                </div>
+
+                <div
+                    class="ws-step"
+                    [class.ws-step-off]="selectedTab !== 'limit'">
+
+                    <!-- Step 2 : the setup builds the schedule
+                         (owner 2026-12-04) -->
+                    <service-schedule
+
+                        [embedded]="true"
+
+                        part="setup"
+
+                        [schedules]="entity.Schedules"
+
+                        [readonly]="isViewMode || isSaving"
+
+                        (changed)="onScheduleChanged($event)">
+
+                    </service-schedule>
+
+                </div>
+
+                <div
+                    class="ws-step"
+                    [class.ws-step-off]="selectedTab !== 'schedule'">
+
+                    <!-- Step 3 : the schedule, each row adjustable -->
+                    <service-schedule
+
+                        [embedded]="true"
+
+                        part="rows"
+
+                        [schedules]="entity.Schedules"
+
+                        [readonly]="isViewMode || isSaving"
+
+                        (changed)="onScheduleChanged($event)">
+
+                    </service-schedule>
+
+                </div>
+
+                <div
+                    class="ws-step"
+                    [class.ws-step-off]="selectedTab !== 'followup'">
+
+                    <!-- Step 4 : the general service follow-up after the
+                         schedule (owner 2026-12-05). A view only : the
+                         numbers are set on the Policy step -->
+                    <section class="ws-card sp-gen">
+
+                        <header class="ws-card-head">
+                            <i class="fas fa-phone-volume"></i>
+                            <span>General Service Follow-up</span>
+                            <small>{{ generalRows.length ? generalRows.length + ' follow-ups · ' + generalNote : 'Not set' }}</small>
+                        </header>
+
+                        @if (generalRows.length)
+                        {
+                            <div class="sp-gen-wrap appcore-scrollbar">
+
+                                <table class="sp-gen-table">
+
+                                    <thead>
+                                        <tr>
+                                            <th class="sp-gen-no">#</th>
+                                            <th>Follow-up</th>
+                                            <th>Due After</th>
+                                            <th class="sp-gen-num">Gap</th>
+                                            <th class="sp-gen-num">Day From Sale</th>
+                                            <th class="sp-gen-num">Year</th>
+                                        </tr>
+                                    </thead>
+
+                                    <tbody>
+                                        @for (row of generalRows; track row.no)
+                                        {
+                                            <tr>
+                                                <td class="sp-gen-no">{{ row.no }}</td>
+                                                <td>General service {{ row.no }}</td>
+                                                <td class="sp-gen-soft">{{ row.after }}</td>
+                                                <td class="sp-gen-num">{{ row.gap }}</td>
+                                                <td class="sp-gen-num"><span class="sp-gen-day">Day {{ row.day }}</span></td>
+                                                <td class="sp-gen-num">{{ row.year }}</td>
+                                            </tr>
+                                        }
+                                    </tbody>
+
+                                </table>
+
+                            </div>
+
+                            <footer class="sp-gen-foot">
+                                These days are when the customer takes no general service. A general service taken moves the next follow-up to that day + the gap. A General Service can be taken any time : it never waits for a date.
+                            </footer>
+                        }
+                        @else
+                        {
+                            <div class="sp-gen-empty">
+                                <i class="fas fa-phone-slash"></i>
+                                <span>No general service follow-up for this brand. Set General Service Every and Follow-up Years on the Policy step.</span>
+                            </div>
+                        }
 
                     </section>
 
@@ -308,7 +370,6 @@
     </app-page-canvas>
 
 </div>
-}
 
 
 

@@ -1,0 +1,261 @@
+<div class="app-form-page">
+
+
+    <!-- =====================================================
+         SECTION 01 : PAGE HEADER
+    ====================================================== -->
+
+    <app-page-header
+
+        art="helmet"
+
+        icon="fas fa-book"
+
+        title="Configure Ledgers"
+
+        subtitle="Pick a brand, see its ledgers, then save">
+
+        <app-command-center
+
+            pageHeaderRight
+
+            command1Text="Save"
+
+            command1Icon="fas fa-floppy-disk"
+
+            (command1Click)="onSave()"
+
+            command2Text="Clear"
+
+            command2Icon="fas fa-broom"
+
+            (command2Click)="onClear()"
+
+            [command3Visible]="false"
+
+            rightCommandIcon="fas fa-arrow-left"
+
+            (rightCommandClick)="onBackToList()">
+
+        </app-command-center>
+
+    </app-page-header>
+
+
+
+    <!-- =====================================================
+         SECTION 02 : PAGE CANVAS
+    ====================================================== -->
+
+    <app-page-canvas
+        [config]="formConfig">
+
+        <div
+            canvasBody
+            class="ws-body cl-body">
+
+            <!-- ================= LEFT ================= -->
+
+            <div class="ws-steps">
+
+                <div class="ws-step">
+
+                    <!-- ---------- Brand ---------- -->
+
+                    <section class="ws-card cl-brand">
+
+                        <!-- one line (owner 2026-12-04) : title, brand, Add, added brands -->
+
+                        <div class="cl-pick">
+
+                            <span class="cl-title">
+                                <i class="fas fa-motorcycle"></i>
+                                Brand
+                            </span>
+
+                            <app-search-dropdown
+                                [items]="brandItems"
+                                [value]="selectedBrandId"
+                                (valueChange)="onBrandChange($event)"
+                                [disabled]="isSaving || isLoading">
+                            </app-search-dropdown>
+
+                            <button
+                                type="button"
+                                class="cl-btn"
+                                [disabled]="!selectedBrandId || isSaving"
+                                (click)="addBrand()">
+                                <i class="fas fa-plus"></i>
+                                Add
+                            </button>
+
+                            @if (addedBrands.length)
+                            {
+                            <div class="cl-chips">
+
+                                @for (brand of addedBrands; track brand.id)
+                                {
+                                <span class="cl-chip">
+                                    {{ brand.name }} ({{ brand.count }})
+                                    <button
+                                        type="button"
+                                        title="Remove"
+                                        [disabled]="isSaving"
+                                        (click)="removeBrand(brand.id)">
+                                        <i class="fas fa-xmark"></i>
+                                    </button>
+                                </span>
+                                }
+
+                            </div>
+                            }
+
+                        </div>
+
+                    </section>
+
+                    <!-- ---------- Ledgers ---------- -->
+
+                    <section class="ws-card cl-list">
+
+                        <header class="ws-card-head">
+                            <i class="fas fa-list-ol"></i>
+                            <span>Ledgers To Be Created</span>
+                            <small>Service Code and Ledger Code are given on Save</small>
+                        </header>
+
+                        @if (!rows.length)
+                        {
+                        <div class="cl-empty">
+                            <i class="fas fa-book-open"></i>
+                            <strong>{{ emptyTitle }}</strong>
+                            <span>{{ emptyText }}</span>
+                        </div>
+                        }
+                        @else
+                        {
+                        <div class="cl-wrap appcore-scrollbar">
+
+                            <table class="cl-table">
+
+                                <thead>
+                                    <tr>
+                                        <th class="cl-c">#</th>
+                                        <th>Service Code</th>
+                                        <th>Ledger Code</th>
+                                        <th>Ledger Name</th>
+                                        <th>Brand</th>
+                                        <th class="cl-c">Type</th>
+                                        <th class="cl-r">Amount (Tk)</th>
+                                        <th>Result On Save</th>
+                                    </tr>
+                                </thead>
+
+                                <tbody>
+
+                                    @for (row of rows; track row.PublicId; let i = $index)
+                                    {
+                                    <tr [class.cl-row-skip]="!row.CanCreate">
+
+                                        <td class="cl-c">{{ i + 1 }}</td>
+
+                                        <td><span class="cl-code">{{ row.NewServiceCode || '-' }}</span></td>
+
+                                        <td><span class="cl-code">{{ row.NewLedgerCode || '-' }}</span></td>
+
+                                        <td>
+                                            <span class="cl-name">{{ row.ServiceName }}</span>
+                                            <small>Service {{ row.SequenceNo }}</small>
+                                        </td>
+
+                                        <td>
+                                            {{ row.BrandName }}
+                                            <small>{{ row.PolicyCode }}</small>
+                                        </td>
+
+                                        <td class="cl-c">
+                                            <span class="cl-type" [class.cl-free]="row.ServiceType === 'Free'">{{ row.ServiceType }}</span>
+                                        </td>
+
+                                        <td class="cl-r">
+                                            {{ row.AmountText }}
+                                            <small>{{ row.ServiceType === 'Free' ? 'Brand Reimbursement' : 'Customer Charge' }}</small>
+                                        </td>
+
+                                        <td>
+                                            @if (row.CanCreate && previewProblem && !row.NewLedgerCode)
+                                            {
+                                            <span class="cl-state cl-skip" [title]="previewProblem"><i class="fas fa-triangle-exclamation"></i> {{ previewProblem }}</span>
+                                            }
+                                            @else if (row.CanCreate)
+                                            {
+                                            <span class="cl-state"><i class="fas fa-circle-check"></i> Ledger will be created</span>
+                                            }
+                                            @else
+                                            {
+                                            <span class="cl-state cl-skip"><i class="fas fa-triangle-exclamation"></i> No amount on the Service Policy</span>
+                                            }
+                                        </td>
+
+                                    </tr>
+                                    }
+
+                                </tbody>
+
+                            </table>
+
+                        </div>
+                        }
+
+                    </section>
+
+                </div>
+
+            </div>
+
+            <!-- ================= RIGHT : the workspace ================= -->
+
+            <aside class="ws-panel">
+
+                <div class="ws-hero">
+
+                    <app-workspace-art theme="helmet"></app-workspace-art>
+
+                    <div class="ws-identity">
+
+                        <b [class.ws-new]="!addedBrands.length">{{ addedBrands.length ? brandSummary : 'No brand added' }}</b>
+
+                    </div>
+
+                    <div class="cl-stats">
+                        <div class="cl-stat"><strong>{{ addedBrands.length }}</strong><span>Brands</span></div>
+                        <div class="cl-stat cl-ok"><strong>{{ createCount }}</strong><span>To Create</span></div>
+                        <div class="cl-stat cl-warn"><strong>{{ skipCount }}</strong><span>No Amount</span></div>
+                    </div>
+
+                    <ul class="ws-uses">
+                        <li><i class="fas fa-book"></i><span>One income ledger per scheduled service</span></li>
+                        <li><i class="fas fa-coins"></i><span>The amount comes from the Service Policy</span></li>
+                    </ul>
+
+                </div>
+
+            </aside>
+
+        </div>
+
+    </app-page-canvas>
+
+</div>
+
+
+
+<!-- =====================================================
+     SECTION 03 : UTILITIES
+====================================================== -->
+
+<app-toast></app-toast>
+
+<app-confirm-dialog></app-confirm-dialog>
+
+<app-progress-dialog></app-progress-dialog>

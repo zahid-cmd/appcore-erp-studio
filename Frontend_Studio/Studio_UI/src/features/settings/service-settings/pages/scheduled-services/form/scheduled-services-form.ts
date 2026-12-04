@@ -388,7 +388,8 @@ implements OnInit, OnDestroy
     readonly formSteps =
     [
         { id:'general', label:'Service' },
-        { id:'parameters', label:'Parameters & Charges' }
+        { id:'parameters', label:'Parameters' },
+        { id:'charges', label:'Charges & Ledger' }
     ];
 
     onTabChange
@@ -907,6 +908,18 @@ implements OnInit, OnDestroy
     // Display Helpers
     //===========================================================
 
+    // What the Service Name dropdown shows as picked. In Configure
+    // (Add) mode the list items are keyed by PublicId, in Edit / View
+    // by the number id : the picked value must be of the same kind,
+    // or the box stays on "Select Option" (owner 2026-12-04).
+    get selectedServiceValue():
+        string | number
+    {
+        return this.isAddMode
+            ? (this.entityId || '')
+            : this.selectedServiceId;
+    }
+
     get selectedServiceId():
         number
     {
@@ -1287,7 +1300,7 @@ implements OnInit, OnDestroy
         {
             this.toast.error(
                 'Validation',
-                'Brand Reimbursement is required for a free service.'
+                'This free service has no Brand Reimbursement. Enter it on the Service Policy.'
             );
 
             return;
@@ -1302,7 +1315,7 @@ implements OnInit, OnDestroy
         {
             this.toast.error(
                 'Validation',
-                'Customer Charge is required for a paid service.'
+                'This paid service has no Customer Charge. Enter it on the Service Policy.'
             );
 
             return;

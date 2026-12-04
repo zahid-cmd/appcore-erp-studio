@@ -6,6 +6,8 @@ import
 {
     Component,
     OnInit,
+    OnChanges,
+    SimpleChanges,
     Input,
     Output,
     EventEmitter,
@@ -100,16 +102,27 @@ from '../../../models/service-policy-schedule.util';
 // side by side in the canvas.
 //
 // Row 1 is due after the sale date, every other row after the
-// previous service. Days control the schedule; km is reference
-// only. A Free row whose standard due day is past the warranty
-// is marked and blocks Apply.
+// previous service. Only the time gap controls the schedule
+// (owner 2026-12-04 : no km, no warranty limit); it is typed in
+// days or in months (1 month = 30 days) and kept in days.
 //===============================================================
+
+// A gap typed in months is kept in days
+const DAYS_PER_MONTH =
+    30;
 
 @Component(
 {
     selector:'service-schedule',
 
     standalone:true,
+
+    // Embedded : the cards fill the form step, level with the
+    // workspace panel on the right
+    host:
+    {
+        '[class.ss-host-embedded]':'embedded'
+    },
 
     imports:
     [
@@ -130,7 +143,7 @@ from '../../../models/service-policy-schedule.util';
 })
 
 export class ServiceScheduleComponent
-implements OnInit
+implements OnInit, OnChanges
 {
     //===========================================================
     // Dependency Injection
@@ -156,16 +169,6 @@ implements OnInit
         [];
 
     @Input()
-    warrantyYears:
-        number =
-        0;
-
-    @Input()
-    warrantyKm:
-        number =
-        0;
-
-    @Input()
     brandName:
         string =
         '';
@@ -177,6 +180,29 @@ implements OnInit
 
     @Input()
     readonly:
+        boolean =
+        false;
+
+    // Embedded in step 2 of the Service Policy form (owner
+    // 2026-12-04) : no page header, no Apply; every change is
+    // sent to the form at once (changed)
+    @Input()
+    embedded:
+        boolean =
+        false;
+
+    // Embedded : which part is shown ("setup" = Schedule Setup and
+    // Summary, "rows" = the schedule table)
+    @Input()
+    part:
+        'setup' | 'rows' =
+        'rows';
+
+    @Output()
+    changed =
+        new EventEmitter<ServicePolicySchedule[]>();
+
+    private loading:
         boolean =
         false;
 
@@ -239,10 +265,11 @@ implements OnInit
         'Free and paid services of the policy';
     }
 
-    get warrantyDays():
+    // Standard due day of the last service of the schedule
+    get lastDay():
         number
     {
-        return (this.warrantyYears || 0) * DAYS_PER_YEAR;
+        return this.dueDays[this.rows.length - 1] ?? 0;
     }
 
     get summary():
@@ -301,6 +328,50 @@ implements OnInit
     ngOnInit():
         void
     {
+        this.load();
+    }
+
+    // Embedded : the form loaded another policy or cleared the rows
+    ngOnChanges
+    (
+        changes:
+            SimpleChanges
+    ):
+        void
+    {
+        if
+        (
+            this.embedded
+            &&
+            changes['schedules']
+            &&
+            !changes['schedules'].firstChange
+            &&
+            JSON.stringify(this.schedules ?? []) !== JSON.stringify(this.rows)
+        )
+        {
+            this.load();
+        }
+    }
+
+    private load():
+        void
+    {
+        this.loading =
+            true;
+
+        this.init();
+
+        this.loading =
+            false;
+
+        // the setup boxes are filled after the rows were drawn
+        this.cdr.detectChanges();
+    }
+
+    private init():
+        void
+    {
         this.rows =
             (this.schedules ?? []).map(
                 row =>
@@ -316,6 +387,27 @@ implements OnInit
                 this.rows
             );
 
+        // Embedded : the form was cleared
+        if
+        (
+            this.embedded
+            &&
+            !this.rows.length
+        )
+        {
+            this.quickFill.TotalServices =
+                0;
+
+            this.quickFill.FreePositions =
+                '';
+
+            this.quickFill.FreeServices =
+                0;
+
+            this.quickFill.PaidServices =
+                0;
+        }
+
         // Quick Fill starts from the current rows when there are some
         if
         (
@@ -324,6 +416,12 @@ implements OnInit
         {
             this.quickFill.TotalServices =
                 this.rows.length;
+
+            this.quickFill.FreeServices =
+                this.rows.filter(row => row.ServiceType === 'Free').length;
+
+            this.quickFill.PaidServices =
+                this.rows.length - this.quickFill.FreeServices;
 
             this.quickFill.FreePositions =
                 this.compactPositions(
@@ -335,9 +433,6 @@ implements OnInit
             this.quickFill.FirstDays =
                 this.rows[0].IntervalDays;
 
-            this.quickFill.FirstKm =
-                this.rows[0].IntervalKm;
-
             if
             (
                 this.rows.length > 1
@@ -345,13 +440,25 @@ implements OnInit
             {
                 this.quickFill.OtherDays =
                     this.rows[1].IntervalDays;
-
-                this.quickFill.OtherKm =
-                    this.rows[1].IntervalKm;
             }
 
             this.quickFill.GraceDays =
                 this.rows[0].GraceDays;
+
+            // the amount of the first free / first paid service
+            this.quickFill.FreeAmount =
+                this.rows.find(row => row.ServiceType === 'Free')?.Amount ?? 0;
+
+            this.quickFill.PaidAmount =
+                this.rows.find(row => row.ServiceType !== 'Free')?.Amount ?? 0;
+        }
+        else
+        {
+            this.quickFill.FreeAmount =
+                0;
+
+            this.quickFill.PaidAmount =
+                0;
         }
     }
 
@@ -366,6 +473,23 @@ implements OnInit
             renumberSchedule(
                 this.rows
             );
+
+        if
+        (
+            this.embedded
+            &&
+            !this.loading
+        )
+        {
+            this.changed.emit(
+                this.rows.map(
+                    row =>
+                    ({
+                        ...row
+                    })
+                )
+            );
+        }
 
         this.cdr.detectChanges();
     }
@@ -414,23 +538,18 @@ implements OnInit
             : this.rows[index - 1]?.ServiceName ?? '';
     }
 
-    isBeyondWarranty
+    // Whole months of a gap in days (1 month = 30 days); blank
+    // when the days are not a round number of months
+    monthsText
     (
-        index:
+        days:
             number
     ):
-        boolean
+        string
     {
-        const row =
-            this.rows[index];
-
-        return !!row
-            &&
-            row.ServiceType === 'Free'
-            &&
-            this.warrantyDays > 0
-            &&
-            (this.dueDays[index] ?? 0) > this.warrantyDays;
+        return days > 0 && days % DAYS_PER_MONTH === 0
+            ? String(days / DAYS_PER_MONTH)
+            : '';
     }
 
     //===========================================================
@@ -445,11 +564,12 @@ implements OnInit
         days:
             number,
 
-        km:
+        grace:
             number,
 
-        grace:
-            number
+        amount:
+            number =
+            0
     ):
         ServicePolicySchedule
     {
@@ -460,8 +580,9 @@ implements OnInit
             ServiceTypeNo:0,
             ServiceName:'',
             IntervalDays:days,
-            IntervalKm:km,
-            GraceDays:grace
+            IntervalKm:0,
+            GraceDays:grace,
+            Amount:amount
         };
     }
 
@@ -475,8 +596,8 @@ implements OnInit
             this.newRow(
                 'Paid',
                 last?.IntervalDays ?? this.quickFill.OtherDays,
-                last?.IntervalKm ?? this.quickFill.OtherKm,
-                last?.GraceDays ?? this.quickFill.GraceDays
+                last?.GraceDays ?? this.quickFill.GraceDays,
+                this.quickFill.PaidAmount
             )
         );
 
@@ -542,6 +663,33 @@ implements OnInit
                 ? 'Paid'
                 : 'Free';
 
+        // the amount of the other type does not fit : take the
+        // standard amount of the new type
+        row.Amount =
+            row.ServiceType === 'Free'
+                ? this.quickFill.FreeAmount
+                : this.quickFill.PaidAmount;
+
+        this.refresh();
+    }
+
+    // Amount of one service (whole taka)
+    onRowAmount
+    (
+        row:
+            ServicePolicySchedule,
+
+        value:
+            any
+    ):
+        void
+    {
+        row.Amount =
+            this.toNumber(
+                value,
+                8
+            );
+
         this.refresh();
     }
 
@@ -551,7 +699,7 @@ implements OnInit
             ServicePolicySchedule,
 
         field:
-            'IntervalDays' | 'IntervalKm' | 'GraceDays',
+            'IntervalDays' | 'GraceDays',
 
         value:
             any
@@ -561,8 +709,28 @@ implements OnInit
         row[field] =
             this.toNumber(
                 value,
-                field === 'IntervalKm' ? 6 : 4
+                4
             );
+
+        this.refresh();
+    }
+
+    // Gap typed in months : kept as days
+    onRowMonths
+    (
+        row:
+            ServicePolicySchedule,
+
+        value:
+            any
+    ):
+        void
+    {
+        row.IntervalDays =
+            this.toNumber(
+                value,
+                2
+            ) * DAYS_PER_MONTH;
 
         this.refresh();
     }
@@ -579,17 +747,65 @@ implements OnInit
     {
         TotalServices:0,
         FreePositions:'',
+        // Embedded (Schedule Setup) : typed counts, free first
+        FreeServices:0,
+        PaidServices:0,
         FirstDays:30,
-        FirstKm:1000,
         OtherDays:60,
-        OtherKm:2500,
-        GraceDays:0
+        GraceDays:0,
+        // Owner 2026-12-04 : standard amount of a free service
+        // (Brand Reimbursement) and of a paid one (Customer Charge)
+        FreeAmount:0,
+        PaidAmount:0
     };
+
+    // A standard amount goes to every service of its type; the
+    // schedule itself is not built again
+    onQuickFillAmount
+    (
+        field:
+            'FreeAmount' | 'PaidAmount',
+
+        value:
+            any
+    ):
+        void
+    {
+        if
+        (
+            this.readonly
+        )
+        {
+            return;
+        }
+
+        const amount =
+            this.toNumber(
+                value,
+                8
+            );
+
+        this.quickFill[field] =
+            amount;
+
+        this.rows
+            .filter(
+                row =>
+                    (row.ServiceType === 'Free') === (field === 'FreeAmount')
+            )
+            .forEach(
+                row =>
+                    row.Amount =
+                        amount
+            );
+
+        this.refresh();
+    }
 
     onQuickFillNumber
     (
         field:
-            'TotalServices' | 'FirstDays' | 'FirstKm' | 'OtherDays' | 'OtherKm' | 'GraceDays',
+            'TotalServices' | 'FreeServices' | 'PaidServices' | 'FirstDays' | 'OtherDays' | 'GraceDays',
 
         value:
             any
@@ -599,8 +815,32 @@ implements OnInit
         this.quickFill[field] =
             this.toNumber(
                 value,
-                field.endsWith('Km') ? 6 : field === 'TotalServices' ? 2 : 4
+                field === 'TotalServices' || field === 'FreeServices' || field === 'PaidServices' ? 2 : 4
             );
+
+        this.autoBuild();
+
+        this.cdr.detectChanges();
+    }
+
+    // Gap typed in months : kept as days
+    onQuickFillMonths
+    (
+        field:
+            'FirstDays' | 'OtherDays',
+
+        value:
+            any
+    ):
+        void
+    {
+        this.quickFill[field] =
+            this.toNumber(
+                value,
+                2
+            ) * DAYS_PER_MONTH;
+
+        this.autoBuild();
 
         this.cdr.detectChanges();
     }
@@ -617,7 +857,66 @@ implements OnInit
             String(value ?? '')
                 .replace(/[^0-9,\-\s]/g, '');
 
+        this.autoBuild();
+
         this.cdr.detectChanges();
+    }
+
+    //===========================================================
+    // Embedded : the schedule is built from the setup as it is
+    // typed (owner 2026-12-04 : no Generate button). The rows can
+    // then be adjusted one by one in the Service Schedule step;
+    // a later change of the setup builds them again.
+    //===========================================================
+
+    private autoBuild():
+        void
+    {
+        if
+        (
+            !this.embedded
+            ||
+            this.readonly
+        )
+        {
+            return;
+        }
+
+        // Free services first, then the paid ones (60 at most)
+        const free =
+            Math.min(
+                this.quickFill.FreeServices,
+                60
+            );
+
+        const total =
+            Math.min(
+                free + this.quickFill.PaidServices,
+                60
+            );
+
+        this.quickFill.TotalServices =
+            total;
+
+        this.rows =
+            Array.from(
+                { length:total },
+                (_, index) =>
+                    this.newRow(
+                        index < free
+                            ? 'Free'
+                            : 'Paid',
+                        index === 0
+                            ? this.quickFill.FirstDays
+                            : this.quickFill.OtherDays,
+                        this.quickFill.GraceDays,
+                        index < free
+                            ? this.quickFill.FreeAmount
+                            : this.quickFill.PaidAmount
+                    )
+            );
+
+        this.refresh();
     }
 
     // "1-3, 5, 7, 13" -> [1, 2, 3, 5, 7, 13]
@@ -812,9 +1111,6 @@ implements OnInit
                                 index === 0
                                     ? this.quickFill.FirstDays
                                     : this.quickFill.OtherDays,
-                                index === 0
-                                    ? this.quickFill.FirstKm
-                                    : this.quickFill.OtherKm,
                                 this.quickFill.GraceDays
                             )
                     );
@@ -931,25 +1227,6 @@ implements OnInit
             this.toast.error(
                 'Validation',
                 `Service #${badRow + 1} : enter Due After (Days).`
-            );
-
-            return;
-        }
-
-        const late =
-            this.rows.findIndex(
-                (_, index) =>
-                    this.isBeyondWarranty(index)
-            );
-
-        if
-        (
-            late >= 0
-        )
-        {
-            this.toast.error(
-                'Validation',
-                `${this.rows[late].ServiceName} falls beyond the ${this.warrantyYears}-year warranty.`
             );
 
             return;

@@ -1920,3 +1920,49 @@ export interface SalesInvoiceEnquiryLink
     Enquiries:
         SalesInvoiceEnquiry[];
 }
+
+
+//===============================================================
+// Sales Invoices - MB : the service schedule of a bike sold on the
+// invoice (owner 2026-12-05 : printed with the invoice; dates only)
+//===============================================================
+
+export interface SalesInvoiceServiceScheduleRow
+{
+    SequenceNo:
+        number;
+    ServiceName:
+        string;
+    // Free / Paid
+    ServiceType:
+        string;
+    DueDate:
+        string;
+    // the last day of the service (due day + grace days)
+    LastDate:
+        string;
+    GraceDays:
+        number;
+    Status:
+        string;
+}
+
+export interface SalesInvoiceServiceSchedule
+{
+    ChassisNo:
+        string;
+    EngineNo:
+        string;
+    ModelName:
+        string;
+    BrandName:
+        string;
+    ColorName:
+        string;
+    PolicyCode:
+        string;
+    SaleDate:
+        string;
+    Rows:
+        SalesInvoiceServiceScheduleRow[];
+}

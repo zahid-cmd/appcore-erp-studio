@@ -650,17 +650,30 @@ public class MembershipServicesRepository :
                 ??
                 subCategory.IncomeSubGroupName;
 
-            await MembershipCardAccounts.ResolveParentAsync(
-                _context,
-                subCategory.IncomeSubGroupCode,
-                "Membership Services income",
-                true);
+            var incomeParent =
+                await MembershipCardAccounts.ResolveParentAsync(
+                    _context,
+                    subCategory.IncomeSubGroupCode,
+                    "Membership Services income",
+                    true);
 
-            await MembershipCardAccounts.ResolveParentAsync(
-                _context,
-                MembershipCardAccounts.ServiceExpenseSubGroupCode,
-                "Membership Service Charges",
-                true);
+            var expenseParent =
+                await MembershipCardAccounts.ResolveParentAsync(
+                    _context,
+                    MembershipCardAccounts.ServiceExpenseSubGroupCode,
+                    "Membership Service Charges",
+                    true);
+
+            // shown on the form before Save (owner 2026-12-05)
+            result.NextIncomeLedgerCode =
+                await MembershipCardAccounts.NextLedgerCodeAsync(
+                    _context,
+                    incomeParent);
+
+            result.NextExpenseLedgerCode =
+                await MembershipCardAccounts.NextLedgerCodeAsync(
+                    _context,
+                    expenseParent);
         }
         catch
         (

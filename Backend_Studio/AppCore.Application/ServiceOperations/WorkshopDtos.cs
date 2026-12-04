@@ -813,6 +813,29 @@ public class JobCardMembershipDto
     public bool IsHeld { get; set; }
 
     public bool IsConverted { get; set; }
+
+    // Every free service of the membership, in order (owner
+    // 2026-12-05 : the job card lists them all, like the schedule)
+    public List<JobCardMembershipServiceDto> Services { get; set; } = new();
+}
+
+
+// One free service of the bike's membership, for the job card list
+public class JobCardMembershipServiceDto
+{
+    public int ServiceNo { get; set; }
+
+    // yyyy-MM-dd
+    public string DueDate { get; set; } = string.Empty;
+
+    public string FromDate { get; set; } = string.Empty;
+
+    public string ToDate { get; set; } = string.Empty;
+
+    // Taken / In Job / Available / Upcoming / Lapsed
+    public string State { get; set; } = string.Empty;
+
+    public string JobCardNo { get; set; } = string.Empty;
 }
 
 
@@ -971,4 +994,51 @@ public class JobCardLookupsDto
     public List<string> JobTypes { get; set; } = new();
 
     public List<string> FuelLevels { get; set; } = new();
+}
+
+
+// General Service Follow-up (Service Operations > Workshop
+// Management, owner 2026-12-05) : one sold bike and the day its
+// next general service is to be followed up. Days are yyyy-MM-dd.
+public class GeneralServiceFollowUpDto
+{
+    public long ServiceVehicleId { get; set; }
+
+    public string CustomerName { get; set; } = string.Empty;
+
+    public string Mobile { get; set; } = string.Empty;
+
+    public string BrandName { get; set; } = string.Empty;
+
+    public string ModelName { get; set; } = string.Empty;
+
+    public string ChassisNo { get; set; } = string.Empty;
+
+    public string RegistrationNo { get; set; } = string.Empty;
+
+    public string BranchName { get; set; } = string.Empty;
+
+    public string SaleDate { get; set; } = string.Empty;
+
+    // The due date of the last scheduled service
+    public string ScheduleEndDate { get; set; } = string.Empty;
+
+    // The last general service taken after the schedule ('' : none)
+    public string LastGeneralDate { get; set; } = string.Empty;
+
+    public string LastJobCardNo { get; set; } = string.Empty;
+
+    // Last general service (or the schedule end) + the interval
+    public string NextDate { get; set; } = string.Empty;
+
+    // Sale date + the follow-up years
+    public string FollowUpUntil { get; set; } = string.Empty;
+
+    // "3 Months" / "90 Days"
+    public string EveryText { get; set; } = string.Empty;
+
+    // Overdue / Due / Upcoming
+    public string Status { get; set; } = string.Empty;
+
+    public int DaysLate { get; set; }
 }

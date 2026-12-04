@@ -90,6 +90,11 @@ public class ServicePolicyScheduleConfiguration
         builder.Property(x => x.GraceDays)
                .IsRequired();
 
+        // Free : brand reimbursement. Paid : customer charge.
+        builder.Property(x => x.Amount)
+               .IsRequired()
+               .HasPrecision(18, 2);
+
 
         //===========================================================
         // Audit Information

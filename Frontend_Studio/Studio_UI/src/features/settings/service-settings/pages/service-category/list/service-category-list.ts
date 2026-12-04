@@ -449,52 +449,52 @@ implements OnInit, OnDestroy
         {
             header:'Category Code',
             field:'CategoryCode',
-            width:'130px',
+            width:'140px',
             align:'center'
         },
         {
             header:'Category Name',
             field:'CategoryName',
-            width:'220px',
+            width:'240px',
             align:'left'
         },
         {
             header:'Category Type',
             field:'CategoryType',
-            width:'150px',
-            align:'left'
+            width:'160px',
+            align:'center'
         },
         {
             header:'Brand',
             field:'BrandDisplay',
-            width:'140px',
-            align:'left'
+            width:'150px',
+            align:'center'
         },
         {
             header:'Income Group',
             field:'IncomeGroupCode',
-            width:'140px',
+            width:'150px',
             align:'center'
         },
         {
             header:'Sub Category',
             field:'SubCategoryCreationAllowed',
             type:'boolean',
-            width:'120px',
+            width:'150px',
             align:'center'
         },
         {
             header:'Status',
             field:'IsActive',
             type:'status',
-            width:'120px',
+            width:'150px',
             align:'center'
         },
         {
             header:'Actions',
             field:'actions',
             type:'actions',
-            width:'130px',
+            width:'150px',
             align:'center'
         }
     ];

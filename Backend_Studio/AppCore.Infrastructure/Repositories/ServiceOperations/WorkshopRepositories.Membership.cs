@@ -43,11 +43,11 @@ namespace AppCore.Infrastructure.Repositories.ServiceOperations;
 //                       membership line (labour, Tk 0) is put on
 //                       and kept on by every save.
 //   Claim + Convert     the free service pays the bike's PAID
-//                       scheduled service (Service Type "Paid
-//                       Service"); no membership line : the
+//                       scheduled service (Service Type "Schedule
+//                       Paid Service"); no membership line : the
 //                       invoice waives the paid line (step 5).
 //   Only one free service per visit : no claim with a free brand
-//   service or Service Type "Free Service".
+//   service or Service Type "Schedule Free Service".
 //
 // Unclaimed / changed : the row goes in the same save. A cancelled
 // or deleted card keeps its row but it does not count; another
@@ -61,9 +61,9 @@ public partial class JobCardsRepository
 
     private const string MembershipJob = "Membership Service";
 
-    private const string PaidJob = "Paid Service";
+    private const string PaidJob = "Schedule Paid Service";
 
-    private const string FreeJob = "Free Service";
+    private const string FreeJob = "Schedule Free Service";
 
 
     private sealed class MembershipPlan
@@ -163,7 +163,20 @@ public partial class JobCardsRepository
             IsComplimentary = card?.IsComplimentary ?? false,
             ExpiryDate = HrCalendar.Day(m.ExpiryDate),
             TotalServices = rows.Count(x => x.State != MembershipFreeServices.OutOfPeriod),
-            ServiceName = service == null ? string.Empty : ServiceDisplay(service)
+            ServiceName = service == null ? string.Empty : ServiceDisplay(service),
+            Services =
+                rows.Where(x => x.State != MembershipFreeServices.OutOfPeriod)
+                    .OrderBy(x => x.ServiceNo)
+                    .Select(x => new JobCardMembershipServiceDto
+                    {
+                        ServiceNo = x.ServiceNo,
+                        DueDate = HrCalendar.Day(x.DueDate),
+                        FromDate = HrCalendar.Day(x.FromDate),
+                        ToDate = HrCalendar.Day(x.ToDate),
+                        State = x.State,
+                        JobCardNo = x.JobCardNo
+                    })
+                    .ToList()
         };
 
         if (held != null)
@@ -260,7 +273,7 @@ public partial class JobCardsRepository
 
             if (jobType != PaidJob)
             {
-                throw new InvalidOperationException("Convert : the Service Type is Paid Service.");
+                throw new InvalidOperationException("Convert : the Service Type is Schedule Paid Service.");
             }
         }
         else if (jobType != MembershipJob)

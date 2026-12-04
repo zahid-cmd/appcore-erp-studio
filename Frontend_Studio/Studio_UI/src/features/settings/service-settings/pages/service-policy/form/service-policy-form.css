@@ -1,11 +1,16 @@
 @import '../../../../../../shared/styles/app-workspace-form.css';
 
 /* Workspace layout : the fields left, the workspace panel right;
-   the Remarks note pad fills what is left of its card */
+   the Remarks note pad is kept small */
 
-.ws-notes > app-note-pad
+/* Remarks fills the step down to the foot of the workspace panel
+   (owner 2026-12-05 : both sides the same height); never smaller
+   than the small pad of 2026-12-04 */
+.sp-remarks > app-note-pad
 {
     flex: 1 1 auto;
+    height: 96px;
+    min-height: 96px;
 }
 
 
@@ -19,4 +24,128 @@
 :host
 {
     display: block;
+}
+
+
+/* Basic Information : code, brand and the general service follow-up
+   on one row (owner 2026-12-05 : no scroll on the page) */
+.sp-basic
+{
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 0.9fr) minmax(0, 1fr);
+}
+
+@media (max-width: 1100px)
+{
+    .sp-basic
+    {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+
+/*---------------------------------------------------------------
+  Step 4 : General Service follow-up, a view only (owner 2026-12-05)
+---------------------------------------------------------------*/
+
+.sp-gen
+{
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.sp-gen-wrap
+{
+    max-height: 420px;
+    overflow-y: auto;
+    margin: 12px 16px 0;
+    border: 1px solid #e6ecf5;
+    border-radius: 12px;
+}
+
+.sp-gen-table
+{
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+}
+
+.sp-gen-table th
+{
+    position: sticky;
+    top: 0;
+    padding: 9px 14px;
+    background: #f5f8fd;
+    color: #64748b;
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    text-align: left;
+    border-bottom: 1px solid #e6ecf5;
+}
+
+.sp-gen-table td
+{
+    padding: 7px 14px;
+    color: #1e293b;
+    font-weight: 600;
+    border-bottom: 1px solid #f1f5f9;
+}
+
+.sp-gen-table tbody tr:nth-child(odd)
+{
+    background: #fbfdff;
+}
+
+.sp-gen-table .sp-gen-no
+{
+    width: 50px;
+    text-align: center;
+    color: #94a3b8;
+}
+
+.sp-gen-table .sp-gen-num
+{
+    text-align: center;
+}
+
+.sp-gen-table .sp-gen-soft
+{
+    color: #64748b;
+    font-weight: 500;
+}
+
+.sp-gen-day
+{
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: #eef2ff;
+    color: #3730a3;
+    font-size: 12.5px;
+    font-weight: 700;
+}
+
+.sp-gen-foot
+{
+    padding: 10px 18px 14px;
+    color: #64748b;
+    font-size: 13px;
+}
+
+.sp-gen-empty
+{
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 26px 20px;
+    color: #64748b;
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.sp-gen-empty i
+{
+    color: #94a3b8;
 }

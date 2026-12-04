@@ -69,7 +69,7 @@ internal static class Est
 
     // The customer does not pay for these jobs : no estimate is
     // needed for their job card
-    public static readonly string[] NoEstimateJobTypes = { "Free Service", "Warranty", "Rework", Ws.Internal };
+    public static readonly string[] NoEstimateJobTypes = { "Schedule Free Service", "Warranty Service", "Rework", Ws.Internal };
 
     public static List<string> Next(string status) =>
         status switch

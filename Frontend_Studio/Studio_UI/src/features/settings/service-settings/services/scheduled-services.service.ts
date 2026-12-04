@@ -297,6 +297,68 @@ export class ScheduledServicesService
 
 
     //===========================================================
+    // Create Ledgers (owner 2026-12-04)
+    //
+    // Gives every pending service of the policies its Service
+    // Code and its own Income Ledger. The amounts come from the
+    // Service Policy.
+    //===========================================================
+
+    createLedgers
+    (
+        brandIds:
+            number[] =
+            [],
+
+        // true : nothing is saved, only the codes come back
+        preview:
+            boolean =
+            false
+    ):
+        Observable<{ Created:number; Skipped:string[]; Rows:{ PublicId:string; ServiceCode:string; IncomeLedgerCode:string }[] }>
+    {
+        return this.http
+            .post<any>(
+                `${this.apiUrl}/${preview ? 'preview-ledgers' : 'create-ledgers'}`,
+                {
+                    BrandManagementIds:
+                        brandIds
+                }
+            )
+            .pipe(
+                map(
+                    response =>
+                    ({
+                        Created:
+                            Number(this.pick(response, 'Created') ?? 0),
+
+                        Skipped:
+                            (this.pick(response, 'Skipped') ?? []).map(
+                                (text: any) =>
+                                    String(text)
+                            ),
+
+                        Rows:
+                            (this.pick(response, 'Rows') ?? []).map(
+                                (row: any) =>
+                                ({
+                                    PublicId:
+                                        String(this.pick(row, 'PublicId') ?? ''),
+
+                                    ServiceCode:
+                                        String(this.pick(row, 'ServiceCode') ?? ''),
+
+                                    IncomeLedgerCode:
+                                        String(this.pick(row, 'IncomeLedgerCode') ?? '')
+                                })
+                            )
+                    })
+                )
+            );
+    }
+
+
+    //===========================================================
     // Get History
     //===========================================================
 

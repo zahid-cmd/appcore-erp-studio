@@ -238,6 +238,15 @@ export const serviceOperationsRoutes:
                     { path:'', redirectTo:'list', pathMatch:'full' },
                     { path:'list', data:{ breadcrumb:'Parts Back-Orders' }, loadComponent:() => import('../pages/parts-back-orders/parts-back-orders').then(m => m.PartsBackOrdersPage) }
                 ]
+            },
+            {
+                path:'general-service-follow-ups',
+                data:{ breadcrumb:'General Service Follow-up' },
+                children:
+                [
+                    { path:'', redirectTo:'list', pathMatch:'full' },
+                    { path:'list', data:{ breadcrumb:'General Service Follow-up' }, loadComponent:() => import('../pages/general-service-follow-ups/general-service-follow-ups').then(m => m.GeneralServiceFollowUpsPage) }
+                ]
             }
         ]
     },

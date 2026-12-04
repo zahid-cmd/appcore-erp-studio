@@ -1184,6 +1184,52 @@ export abstract class SalesInvoiceService
     // Shelf shows the ones out of stock too
     // MB : Membership Card On Bike Sale (switch 0122) - is it ON,
     // and the cards the salesman may offer
+    // Sales Invoices - MB : the service schedule of each bike sold on
+    // the invoice (owner 2026-12-05 : printed with the invoice)
+    getServiceSchedules
+    (
+        invoiceId:
+            number
+    ):
+        Observable<import('./sales-invoice.model').SalesInvoiceServiceSchedule[]>
+    {
+        return this.http
+            .get<any[]>(`${this.apiUrl}/service-schedule`, { params:{ invoiceId:String(invoiceId || 0) } })
+            .pipe(
+                map
+                (
+                    response =>
+                        (response ?? []).map
+                        (
+                            x =>
+                            ({
+                                ChassisNo:this.text(x, 'ChassisNo'),
+                                EngineNo:this.text(x, 'EngineNo'),
+                                ModelName:this.text(x, 'ModelName'),
+                                BrandName:this.text(x, 'BrandName'),
+                                ColorName:this.text(x, 'ColorName'),
+                                PolicyCode:this.text(x, 'PolicyCode'),
+                                SaleDate:this.text(x, 'SaleDate').substring(0, 10),
+                                Rows:
+                                    ((x?.Rows ?? x?.rows ?? []) as any[]).map
+                                    (
+                                        r =>
+                                        ({
+                                            SequenceNo:this.num(r, 'SequenceNo'),
+                                            ServiceName:this.text(r, 'ServiceName'),
+                                            ServiceType:this.text(r, 'ServiceType'),
+                                            DueDate:this.text(r, 'DueDate').substring(0, 10),
+                                            LastDate:this.text(r, 'LastDate').substring(0, 10),
+                                            GraceDays:this.num(r, 'GraceDays'),
+                                            Status:this.text(r, 'Status')
+                                        })
+                                    )
+                            })
+                        )
+                )
+            );
+    }
+
     getMembershipCards():
         Observable<import('./sales-invoice.model').SalesInvoiceMembershipCards>
     {

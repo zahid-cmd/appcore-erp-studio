@@ -142,6 +142,15 @@ export class ServicePolicyService
             WarrantyKm:
                 num('WarrantyKm'),
 
+            GeneralServiceInterval:
+                num('GeneralServiceInterval'),
+
+            GeneralServiceUnit:
+                text('GeneralServiceUnit') || 'Months',
+
+            FollowUpYears:
+                num('FollowUpYears'),
+
             FreeServiceCount:
                 num('FreeServiceCount'),
 
@@ -174,7 +183,10 @@ export class ServicePolicyService
                             Number(this.pick(row, 'IntervalKm') ?? 0),
 
                         GraceDays:
-                            Number(this.pick(row, 'GraceDays') ?? 0)
+                            Number(this.pick(row, 'GraceDays') ?? 0),
+
+                        Amount:
+                            Number(this.pick(row, 'Amount') ?? 0)
                     })
                 ),
 

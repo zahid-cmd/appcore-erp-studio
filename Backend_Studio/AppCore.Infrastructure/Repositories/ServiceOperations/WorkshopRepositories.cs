@@ -117,9 +117,13 @@ internal static class Ws
             _ => new()
         };
 
+    // The Service Types of a job card (owner 2026-12-05 : renamed;
+    // General Service first, it is the default of a new card).
+    // Saved job cards and bills are renamed by
+    // Database\ServiceOperations_ServiceTypes_Rename.sql
     public static readonly string[] JobTypes =
     {
-        "Free Service", "Paid Service", "General Repair", "Warranty", "Membership Service", "Rework", "Internal"
+        "General Service", "Schedule Free Service", "Schedule Paid Service", "Membership Service", "Warranty Service", "Rework", "Internal"
     };
 
     public const string Internal = "Internal";
@@ -1037,7 +1041,7 @@ public partial class JobCardsRepository
             // an off module's job type is not offered (job cards
             // saved with it before stay valid)
             JobTypes = Ws.JobTypes
-                .Where(x => x != "Warranty"
+                .Where(x => x != "Warranty Service"
                             || AppCore.Application.Platform.Tenancy.ModuleSwitch.IsOn(
                                 AppCore.Application.Platform.Tenancy.ModuleKeys.Warranty))
                 .Where(x => x != "Membership Service"
@@ -1223,16 +1227,13 @@ public partial class JobCardsRepository
 
         DateOnly today = HrCalendar.Today();
 
-        // Enquiry Management off for this company : its sold bikes
-        // and their service positions are not offered (bikes of
-        // earlier job cards still are)
-        bool enquiryOn =
-            AppCore.Application.Platform.Tenancy.ModuleSwitch.IsOn(AppCore.Application.Platform.Tenancy.ModuleKeys.Enquiry);
+        // Owner 2026-12-05 : the sold bikes and their service
+        // positions are offered with Enquiry Management off too
+        // (the schedule belongs to the sold bike)
 
         List<ServiceVehicles> vehicles =
             await _context.Set<ServiceVehicles>().AsNoTracking()
-                .Where(x => enquiryOn
-                         && !x.IsDeleted
+                .Where(x => !x.IsDeleted
                          && (x.ChassisNo.ToLower().Contains(text)
                              || x.EngineNo.ToLower().Contains(text)
                              || x.RegistrationNo.ToLower().Contains(text)
@@ -2015,6 +2016,16 @@ public partial class JobCardsRepository
                 {
                     throw new InvalidOperationException($"{schedule.ServiceName} lapsed on {schedule.LastDate:dd-MMM-yyyy}.");
                 }
+
+                // Not open yet (owner 2026-12-05) : a free service is
+                // taken from grace days before its due date, not earlier
+                DateOnly openDay = ScheduleOpenDay(schedule);
+
+                if (jobDate < openDay)
+                {
+                    throw new InvalidOperationException(
+                        $"{schedule.ServiceName} is due on {schedule.DueDate:dd-MMM-yyyy} : it can be taken from {openDay:dd-MMM-yyyy}.");
+                }
             }
 
             entity.ServiceVehicleScheduleId = schedule.ServiceVehicleScheduleId;
@@ -2362,14 +2373,24 @@ public partial class JobCardsRepository
     // grace) or out of the warranty; a paid one is only "Missed"
     private static string ScheduleStatusText(ServiceVehicles vehicle, ServiceVehicleSchedules row, DateOnly day)
     {
-        if (row.ServiceType == "Free"
-            && vehicle.WarrantyUntil.HasValue
-            && (day > vehicle.WarrantyUntil.Value || row.DueDate > vehicle.WarrantyUntil.Value))
-        {
-            return "Out of warranty";
-        }
+        // (owner 2026-12-04) the warranty does not cut a free service
+        // any more : its own window decides. (owner 2026-12-05) the
+        // window of a free service is grace days on BOTH sides of the
+        // due date : due - grace .. due + grace
+        return day > row.LastDate ? "Missed" : day >= ScheduleOpenDay(row) ? "Due" : row.Status;
+    }
 
-        return day > row.LastDate ? "Missed" : day >= row.DueDate ? "Due" : row.Status;
+
+    // The first day a schedule position can be taken : a FREE service
+    // opens grace days before its due date (owner 2026-12-05 : "grace
+    // days both sides"); a paid one counts from its due date here, but
+    // is never refused for being early (the membership free service
+    // can waive it on the due date or before)
+    private static DateOnly ScheduleOpenDay(ServiceVehicleSchedules row)
+    {
+        return row.ServiceType == "Free"
+            ? row.DueDate.AddDays(-Math.Max(0, row.GraceDays))
+            : row.DueDate;
     }
 
 

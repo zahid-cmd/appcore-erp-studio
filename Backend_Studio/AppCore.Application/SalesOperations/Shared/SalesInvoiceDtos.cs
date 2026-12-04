@@ -1726,3 +1726,49 @@ public class SalesInvoiceEnquiryDto
     // ("NAME - mobile - enquiry no"), else ""
     public string ReferredBy { get; set; } = string.Empty;
 }
+
+
+//===============================================================
+// Sales Invoices - MB : the service schedule of each bike sold on
+// the invoice (owner 2026-12-05 : printed with the invoice so the
+// customer knows the maintenance dates). Dates only, no amounts.
+//===============================================================
+
+public class SalesInvoiceServiceScheduleDto
+{
+    public string ChassisNo { get; set; } = string.Empty;
+
+    public string EngineNo { get; set; } = string.Empty;
+
+    public string ModelName { get; set; } = string.Empty;
+
+    public string BrandName { get; set; } = string.Empty;
+
+    public string ColorName { get; set; } = string.Empty;
+
+    public string PolicyCode { get; set; } = string.Empty;
+
+    public DateOnly SaleDate { get; set; }
+
+    public List<SalesInvoiceServiceScheduleRowDto> Rows { get; set; } = new();
+}
+
+
+public class SalesInvoiceServiceScheduleRowDto
+{
+    public int SequenceNo { get; set; }
+
+    public string ServiceName { get; set; } = string.Empty;
+
+    // Free / Paid
+    public string ServiceType { get; set; } = string.Empty;
+
+    public DateOnly DueDate { get; set; }
+
+    // the last day of the service (due day + grace days)
+    public DateOnly LastDate { get; set; }
+
+    public int GraceDays { get; set; }
+
+    public string Status { get; set; } = string.Empty;
+}

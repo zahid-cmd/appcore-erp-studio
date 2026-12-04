@@ -55,6 +55,29 @@ Routes =
 
 
     //===========================================================
+    // Configure Ledgers (owner 2026-12-04)
+    //===========================================================
+
+    {
+        path:'configure',
+
+        data:
+        {
+            breadcrumb:'Configure Ledgers'
+        },
+
+        loadComponent:() =>
+            import(
+                '../pages/scheduled-services/configure/configure-ledgers'
+            )
+            .then(
+                m =>
+                    m.ConfigureLedgers
+            )
+    },
+
+
+    //===========================================================
     // Add
     //===========================================================
 

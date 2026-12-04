@@ -36,8 +36,8 @@ namespace AppCore.Infrastructure.Platform.Sales;
 // Invoice cancelled / bike returned : the Service Vehicle is
 // stopped (Inactive, no more reminders), with the reason.
 //
-// Runs inside the invoice's transaction. Enquiry Management off for
-// this company : nothing is made. A bike whose model is not a
+// Runs inside the invoice's transaction. Made with Enquiry
+// Management off too (owner 2026-12-05). A bike whose model is not a
 // Motor Bikes sub category is left out (the sale is never refused
 // because of the service side).
 //===============================================================
@@ -47,8 +47,10 @@ public static class ServiceVehicleSaleWriter
     public const string SaleDocType = "Sales Invoice - MB";
 
 
-    private static bool EnquiryOn =>
-        ModuleSwitch.IsOn(ModuleKeys.Enquiry);
+    // Owner 2026-12-05 : the schedule belongs to the sold bike, not
+    // to Enquiry Management. It is made on every sale (the workshop
+    // needs it for the free services, the customer gets it printed
+    // with the invoice); Enquiry Management only adds the follow-up.
 
 
     //===========================================================
@@ -64,10 +66,6 @@ public static class ServiceVehicleSaleWriter
             long userId
         )
     {
-        if (!EnquiryOn)
-        {
-            return;
-        }
 
         var sold =
             lines

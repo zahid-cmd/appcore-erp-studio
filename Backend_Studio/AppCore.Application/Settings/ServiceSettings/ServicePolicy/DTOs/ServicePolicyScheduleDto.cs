@@ -94,4 +94,17 @@ public class ServicePolicyScheduleDto
         get;
         set;
     }
+
+
+    //===========================================================
+    // Amount of the service (owner 2026-12-04 : priced on the
+    // policy). Free : what the brand reimburses. Paid : what the
+    // customer is charged. Carried to Scheduled Services.
+    //===========================================================
+
+    public decimal Amount
+    {
+        get;
+        set;
+    }
 }

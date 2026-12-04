@@ -2235,6 +2235,35 @@ implements OnInit, OnDestroy
     }
 
 
+    // The next free service has a window to show (not on a job card)
+    get isNextOpen():
+        boolean
+    {
+        return Number(this.entity.NextServiceNo) > 0
+            && this.entity.NextState !== 'In Job';
+    }
+
+
+    // One free service card : its state colour, the next one marked
+    cardClass
+    (
+        service:
+            MembershipFreeService
+    ):
+        string
+    {
+        const state =
+            service.State.toLowerCase().replace(/ /g, '-');
+
+        const next =
+            Number(this.entity.NextServiceNo) > 0
+            &&
+            Number(service.ServiceNo) === Number(this.entity.NextServiceNo);
+
+        return `msv-card msv-card-${state}${next ? ' msv-card-next' : ''}`;
+    }
+
+
     // "Taken" column : the job date
     takenText
     (

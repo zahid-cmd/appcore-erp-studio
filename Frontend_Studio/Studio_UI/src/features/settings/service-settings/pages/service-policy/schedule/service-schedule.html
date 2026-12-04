@@ -1,78 +1,350 @@
-<div class="app-form-page">
+<!-- =====================================================
+     EMBEDDED : inside the Service Policy form (owner
+     2026-12-04). No header, no Apply, no Generate : every
+     change goes to the form at once.
+       part "setup" : Schedule Setup + Summary (step 2)
+       part "rows"  : the schedule table       (step 3)
+====================================================== -->
+
+@if (embedded && part === 'setup')
+{
+<div class="ss-embedded sx">
+
+    <!-- ================= Schedule Setup ================= -->
+
+    <section class="ss-card sx-card">
+
+        <header class="ss-card-head">
+            <i class="fas fa-wand-magic-sparkles"></i>
+            <span>Schedule Setup</span>
+            <small class="sx-head-note">{{ readonly ? 'How this schedule was set' : 'The schedule is built from these numbers' }}</small>
+        </header>
+
+        <!-- Number of services -->
+
+        <div class="sx-label">Number of services</div>
+
+        <div class="sx-counts">
+
+            <label class="sx-count sx-free">
+                <span><i class="fas fa-gift"></i> Free Services</span>
+                <input class="ss-input sx-big" inputmode="numeric" placeholder="0"
+                       [value]="numberText(quickFill.FreeServices)"
+                       [disabled]="readonly"
+                       (input)="onQuickFillNumber('FreeServices', $any($event.target).value)">
+            </label>
+
+            <span class="sx-op">+</span>
+
+            <label class="sx-count sx-paid">
+                <span><i class="fas fa-coins"></i> Paid Services</span>
+                <input class="ss-input sx-big" inputmode="numeric" placeholder="0"
+                       [value]="numberText(quickFill.PaidServices)"
+                       [disabled]="readonly"
+                       (input)="onQuickFillNumber('PaidServices', $any($event.target).value)">
+            </label>
+
+            <span class="sx-op">=</span>
+
+            <div class="sx-count sx-total">
+                <span><i class="fas fa-layer-group"></i> Total Services</span>
+                <strong>{{ quickFill.FreeServices + quickFill.PaidServices }}</strong>
+            </div>
+
+        </div>
+
+        <!-- Time between services -->
+
+        <div class="sx-label">Time between services</div>
+
+        <div class="sx-gaps">
+
+            <div class="sx-gap">
+
+                <div class="sx-gap-title">
+                    <i class="fas fa-flag-checkered"></i>
+                    <span>1st Service</span>
+                    <small>after the sale date</small>
+                </div>
+
+                <div class="sx-gap-fields">
+
+                    <label class="ss-field">
+                        <span>Days</span>
+                        <input class="ss-input" inputmode="numeric"
+                               [value]="numberText(quickFill.FirstDays)"
+                               [disabled]="readonly"
+                               (input)="onQuickFillNumber('FirstDays', $any($event.target).value)">
+                    </label>
+
+                    <span class="sx-or">or</span>
+
+                    <label class="ss-field">
+                        <span>Months</span>
+                        <input class="ss-input" inputmode="numeric"
+                               [value]="monthsText(quickFill.FirstDays)"
+                               [disabled]="readonly"
+                               (input)="onQuickFillMonths('FirstDays', $any($event.target).value)">
+                    </label>
+
+                </div>
+
+            </div>
+
+            <div class="sx-gap">
+
+                <div class="sx-gap-title">
+                    <i class="fas fa-rotate"></i>
+                    <span>Other Services</span>
+                    <small>after the previous service</small>
+                </div>
+
+                <div class="sx-gap-fields">
+
+                    <label class="ss-field">
+                        <span>Days</span>
+                        <input class="ss-input" inputmode="numeric"
+                               [value]="numberText(quickFill.OtherDays)"
+                               [disabled]="readonly"
+                               (input)="onQuickFillNumber('OtherDays', $any($event.target).value)">
+                    </label>
+
+                    <span class="sx-or">or</span>
+
+                    <label class="ss-field">
+                        <span>Months</span>
+                        <input class="ss-input" inputmode="numeric"
+                               [value]="monthsText(quickFill.OtherDays)"
+                               [disabled]="readonly"
+                               (input)="onQuickFillMonths('OtherDays', $any($event.target).value)">
+                    </label>
+
+                </div>
+
+            </div>
+
+            <div class="sx-gap">
+
+                <div class="sx-gap-title">
+                    <i class="fas fa-hourglass-half"></i>
+                    <span>Grace Days</span>
+                    <small>extra days after the due day</small>
+                </div>
+
+                <div class="sx-gap-fields">
+
+                    <label class="ss-field">
+                        <span>Days</span>
+                        <input class="ss-input" inputmode="numeric" placeholder="0"
+                               [value]="numberText(quickFill.GraceDays)"
+                               [disabled]="readonly"
+                               (input)="onQuickFillNumber('GraceDays', $any($event.target).value)">
+                    </label>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <!-- Amount per service (owner 2026-12-04) -->
+
+        <div class="sx-label">Amount per service</div>
+
+        <div class="sx-gaps sx-amounts">
+
+            <div class="sx-gap sx-amount-free">
+
+                <div class="sx-gap-title">
+                    <i class="fas fa-gift"></i>
+                    <span>Free Service</span>
+                    <small>the brand pays this to the company</small>
+                </div>
+
+                <div class="sx-gap-fields">
+
+                    <label class="ss-field">
+                        <span>Brand Reimbursement (Tk)</span>
+                        <input class="ss-input" inputmode="numeric" placeholder="0"
+                               [value]="numberText(quickFill.FreeAmount)"
+                               [disabled]="readonly"
+                               (input)="onQuickFillAmount('FreeAmount', $any($event.target).value)">
+                    </label>
+
+                </div>
+
+            </div>
+
+            <div class="sx-gap sx-amount-paid">
+
+                <div class="sx-gap-title">
+                    <i class="fas fa-coins"></i>
+                    <span>Paid Service</span>
+                    <small>the customer pays this</small>
+                </div>
+
+                <div class="sx-gap-fields">
+
+                    <label class="ss-field">
+                        <span>Customer Charge (Tk)</span>
+                        <input class="ss-input" inputmode="numeric" placeholder="0"
+                               [value]="numberText(quickFill.PaidAmount)"
+                               [disabled]="readonly"
+                               (input)="onQuickFillAmount('PaidAmount', $any($event.target).value)">
+                    </label>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <p class="sx-foot">
+            <i class="fas fa-circle-info"></i>
+            Free services come first, then the paid ones. Each service (gap and amount) can be adjusted in the Service Schedule step.
+        </p>
+
+    </section>
+
+    <!-- ================= Summary ================= -->
+
+    <section class="ss-card sx-summary">
+
+        <header class="ss-card-head">
+            <i class="fas fa-chart-simple"></i>
+            <span>Summary</span>
+        </header>
+
+        <div class="sx-tiles">
+            <div class="sx-tile sx-free"><strong>{{ freeCount }}</strong><span>Free</span></div>
+            <div class="sx-tile sx-paid"><strong>{{ paidCount }}</strong><span>Paid</span></div>
+            <div class="sx-tile sx-total"><strong>{{ rows.length }}</strong><span>Total</span></div>
+        </div>
+
+        <dl class="ss-stats">
+            <div>
+                <dt>Last Free Service</dt>
+                <dd>{{ lastFreeDay ? 'Day ' + lastFreeDay : '-' }}</dd>
+            </div>
+            <div>
+                <dt>Last Service</dt>
+                <dd>{{ lastDay ? 'Day ' + lastDay : '-' }}</dd>
+            </div>
+        </dl>
+
+    </section>
+
+</div>
+}
+@else if (embedded)
+{
+<div class="ss-embedded ss-rows-only">
+
+    <ng-container *ngTemplateOutlet="main"></ng-container>
+
+</div>
+}
+@else
+{
+    <div class="app-form-page">
 
 
-    <!-- =====================================================
-         PAGE HEADER
-    ====================================================== -->
+        <!-- =====================================================
+             PAGE HEADER
+        ====================================================== -->
 
-    <app-page-header
+        <app-page-header
 
-        icon="fas fa-calendar-check"
+            icon="fas fa-calendar-check"
 
-        title="Service Schedule"
+            title="Service Schedule"
 
-        [subtitle]="subtitle">
+            [subtitle]="subtitle">
 
-        <app-command-center
+            <app-command-center
 
-            pageHeaderRight
+                pageHeaderRight
 
-            command1Text="Apply"
+                command1Text="Apply"
 
-            command1Icon="fas fa-check"
+                command1Icon="fas fa-check"
 
-            (command1Click)="apply()"
+                (command1Click)="apply()"
 
-            [command1Visible]="!readonly"
+                [command1Visible]="!readonly"
 
-            command2Text="Clear"
+                command2Text="Clear"
 
-            command2Icon="fas fa-broom"
+                command2Icon="fas fa-broom"
 
-            (command2Click)="clearRows()"
+                (command2Click)="clearRows()"
 
-            [command2Visible]="!readonly"
+                [command2Visible]="!readonly"
 
-            [command3Visible]="false"
+                [command3Visible]="false"
 
-            rightCommandIcon="fas fa-arrow-left"
+                rightCommandIcon="fas fa-arrow-left"
 
-            (rightCommandClick)="back()">
+                (rightCommandClick)="back()">
 
-        </app-command-center>
+            </app-command-center>
 
-    </app-page-header>
-
-
-
-    <!-- =====================================================
-         PAGE TOOLBAR
-    ====================================================== -->
-
-    <app-page-toolbar>
-
-        <app-control-tabs
-
-            pageToolbarLeft
-
-            [tabs]="tabs"
-
-            [(selectedTab)]="selectedTab">
-
-        </app-control-tabs>
-
-    </app-page-toolbar>
+        </app-page-header>
 
 
 
-    <!-- =====================================================
-         PAGE CANVAS : Quick Fill (left) | Schedule (right)
-    ====================================================== -->
+        <!-- =====================================================
+             PAGE TOOLBAR
+        ====================================================== -->
 
-    <app-page-canvas>
+        <app-page-toolbar>
 
-        <div canvasBody class="ss-layout">
+            <app-control-tabs
 
+                pageToolbarLeft
+
+                [tabs]="tabs"
+
+                [(selectedTab)]="selectedTab">
+
+            </app-control-tabs>
+
+        </app-page-toolbar>
+
+
+
+        <!-- =====================================================
+             PAGE CANVAS : Quick Fill (left) | Schedule (right)
+        ====================================================== -->
+
+        <app-page-canvas>
+
+            <div canvasBody class="ss-layout">
+
+                <ng-container *ngTemplateOutlet="body"></ng-container>
+
+            </div>
+
+        </app-page-canvas>
+
+    </div>
+}
+
+
+<!-- =====================================================
+     BODY : Quick Fill + Summary (left) | Schedule (right)
+====================================================== -->
+
+<ng-template #body>
+
+    <ng-container *ngTemplateOutlet="side"></ng-container>
+
+    <ng-container *ngTemplateOutlet="main"></ng-container>
+
+</ng-template>
+
+
+<ng-template #side>
 
             <!-- =============================================
                  LEFT : QUICK FILL + SUMMARY
@@ -86,28 +358,58 @@
 
                     <header class="ss-card-head">
                         <i class="fas fa-wand-magic-sparkles"></i>
-                        <span>Quick Fill</span>
+                        <span>{{ embedded ? 'Schedule Setup' : 'Quick Fill' }}</span>
                     </header>
 
                     <div class="ss-form">
 
-                        <label class="ss-field ss-span-2">
-                            <span>Total Services <b>*</b></span>
-                            <input class="ss-input" inputmode="numeric" placeholder="e.g. 18"
-                                   [value]="numberText(quickFill.TotalServices)"
-                                   (input)="onQuickFillNumber('TotalServices', $any($event.target).value)">
-                        </label>
+                        @if (embedded)
+                        {
+                            <!-- Owner 2026-12-04 : the number of free and of
+                                 paid services is typed; the total follows.
+                                 Free services come first, then the paid. -->
 
-                        <label class="ss-field ss-span-2">
-                            <span>Free Positions</span>
-                            <input class="ss-input" placeholder="e.g. 1-3, 5, 7, 13"
-                                   [value]="quickFill.FreePositions"
-                                   (input)="onQuickFillPositions($any($event.target).value)">
-                            <small class="ss-help">
-                                {{ freePositionCount }} free;
-                                the other {{ quickFill.TotalServices > freePositionCount ? quickFill.TotalServices - freePositionCount : 0 }} are paid.
-                            </small>
-                        </label>
+                            <label class="ss-field">
+                                <span>Free Services</span>
+                                <input class="ss-input" inputmode="numeric" placeholder="e.g. 4"
+                                       [value]="numberText(quickFill.FreeServices)"
+                                       (input)="onQuickFillNumber('FreeServices', $any($event.target).value)">
+                            </label>
+
+                            <label class="ss-field">
+                                <span>Paid Services</span>
+                                <input class="ss-input" inputmode="numeric" placeholder="e.g. 8"
+                                       [value]="numberText(quickFill.PaidServices)"
+                                       (input)="onQuickFillNumber('PaidServices', $any($event.target).value)">
+                            </label>
+
+                            <label class="ss-field ss-span-2">
+                                <span>Total Services</span>
+                                <input class="ss-input" readonly tabindex="-1"
+                                       [value]="numberText(quickFill.FreeServices + quickFill.PaidServices)">
+                                <small class="ss-help">Free services come first, then the paid ones.</small>
+                            </label>
+                        }
+                        @else
+                        {
+                            <label class="ss-field ss-span-2">
+                                <span>Total Services <b>*</b></span>
+                                <input class="ss-input" inputmode="numeric" placeholder="e.g. 18"
+                                       [value]="numberText(quickFill.TotalServices)"
+                                       (input)="onQuickFillNumber('TotalServices', $any($event.target).value)">
+                            </label>
+
+                            <label class="ss-field ss-span-2">
+                                <span>Free Positions</span>
+                                <input class="ss-input" placeholder="e.g. 1-3, 5, 7, 13"
+                                       [value]="quickFill.FreePositions"
+                                       (input)="onQuickFillPositions($any($event.target).value)">
+                                <small class="ss-help">
+                                    {{ freePositionCount }} free;
+                                    the other {{ quickFill.TotalServices > freePositionCount ? quickFill.TotalServices - freePositionCount : 0 }} are paid.
+                                </small>
+                            </label>
+                        }
 
                         <div class="ss-subhead ss-span-2">1st service (after sale)</div>
 
@@ -119,10 +421,10 @@
                         </label>
 
                         <label class="ss-field">
-                            <span>Km (Ref.)</span>
+                            <span>or Months</span>
                             <input class="ss-input" inputmode="numeric"
-                                   [value]="numberText(quickFill.FirstKm)"
-                                   (input)="onQuickFillNumber('FirstKm', $any($event.target).value)">
+                                   [value]="monthsText(quickFill.FirstDays)"
+                                   (input)="onQuickFillMonths('FirstDays', $any($event.target).value)">
                         </label>
 
                         <div class="ss-subhead ss-span-2">Other services (after the previous one)</div>
@@ -135,10 +437,10 @@
                         </label>
 
                         <label class="ss-field">
-                            <span>Km (Ref.)</span>
+                            <span>or Months</span>
                             <input class="ss-input" inputmode="numeric"
-                                   [value]="numberText(quickFill.OtherKm)"
-                                   (input)="onQuickFillNumber('OtherKm', $any($event.target).value)">
+                                   [value]="monthsText(quickFill.OtherDays)"
+                                   (input)="onQuickFillMonths('OtherDays', $any($event.target).value)">
                         </label>
 
                         <!-- Grace Days and Generate, side by side -->
@@ -150,11 +452,14 @@
                                    (input)="onQuickFillNumber('GraceDays', $any($event.target).value)">
                         </label>
 
+                        @if (!embedded)
+                        {
                         <button type="button" class="ss-btn ss-btn-primary ss-gen-btn"
                                 (click)="generate()">
                             <i class="fas fa-bolt"></i>
                             Generate
                         </button>
+                        }
 
                     </div>
 
@@ -178,28 +483,13 @@
                         <div><dt>Total</dt><dd>{{ rows.length }}</dd></div>
 
                         <div>
-                            <dt>Free Service Limit</dt>
-                            <dd>
-                                @if (warrantyYears > 0)
-                                {
-                                {{ warrantyYears }} yr / {{ warrantyKm }} km
-                                }
-                                @else
-                                {
-                                <span class="ss-warn">Not set</span>
-                                }
-                            </dd>
+                            <dt>Last Free Service</dt>
+                            <dd>{{ lastFreeDay ? 'Day ' + lastFreeDay : '-' }}</dd>
                         </div>
 
                         <div>
-                            <dt>Last Free Service</dt>
-                            <dd [class.ss-warn]="warrantyDays > 0 && lastFreeDay > warrantyDays">
-                                {{ lastFreeDay ? 'Day ' + lastFreeDay : '-' }}
-                                @if (warrantyDays > 0)
-                                {
-                                <small>of {{ warrantyDays }}</small>
-                                }
-                            </dd>
+                            <dt>Last Service</dt>
+                            <dd>{{ lastDay ? 'Day ' + lastDay : '-' }}</dd>
                         </div>
 
                     </dl>
@@ -208,6 +498,10 @@
 
             </aside>
 
+</ng-template>
+
+
+<ng-template #main>
 
             <!-- =============================================
                  RIGHT : SCHEDULE TABLE
@@ -242,7 +536,7 @@
                 <div class="ss-empty">
                     <i class="fas fa-calendar-plus"></i>
                     <strong>No services yet</strong>
-                    <span>Fill in Quick Fill and press Generate, or add services one by one.</span>
+                    <span>{{ embedded ? 'Fill in Schedule Setup (step 2); the services come here by themselves.' : 'Fill in Quick Fill and press Generate, or add services one by one.' }}</span>
                 </div>
                 }
                 @else
@@ -258,9 +552,10 @@
                                 <th class="ss-c-type">Type</th>
                                 <th>Due After</th>
                                 <th class="ss-c-num">Days</th>
+                                <th class="ss-c-num">or Months</th>
                                 <th class="ss-c-num">Day From Sale</th>
-                                <th class="ss-c-num">Km (Ref.)</th>
                                 <th class="ss-c-num">Grace Days</th>
+                                <th class="ss-c-num">Amount (Tk)</th>
                                 @if (!readonly)
                                 {
                                 <th class="ss-c-act"></th>
@@ -272,25 +567,19 @@
 
                             @for (row of rows; track $index; let i = $index)
                             {
-                            <tr [class.ss-free]="row.ServiceType === 'Free'"
-                                [class.ss-late]="isBeyondWarranty(i)">
+                            <tr [class.ss-free]="row.ServiceType === 'Free'">
 
                                 <td class="ss-c-no">{{ i + 1 }}</td>
 
                                 <td class="ss-name">
                                     <span class="ss-dot"></span>
                                     {{ row.ServiceName }}
-                                    @if (isBeyondWarranty(i))
-                                    {
-                                    <i class="fas fa-triangle-exclamation ss-late-icon"
-                                       title="Beyond the warranty"></i>
-                                    }
                                 </td>
 
                                 <td class="ss-c-type">
                                     @if (readonly)
                                     {
-                                    {{ row.ServiceType }}
+                                    <span class="ss-type" [class.ss-type-free]="row.ServiceType === 'Free'">{{ row.ServiceType }}</span>
                                     }
                                     @else
                                     {
@@ -307,26 +596,62 @@
                                 <td class="ss-muted">{{ dueAfterText(i) }}</td>
 
                                 <td class="ss-c-num">
+                                    @if (readonly)
+                                    {
+                                    <span class="ss-val">{{ numberText(row.IntervalDays) || '-' }}</span>
+                                    }
+                                    @else
+                                    {
                                     <input class="ss-input ss-num" inputmode="numeric"
                                            [value]="numberText(row.IntervalDays)"
                                            [disabled]="readonly"
                                            (input)="onRowNumber(row, 'IntervalDays', $any($event.target).value)">
+                                    }
                                 </td>
 
-                                <td class="ss-c-num ss-muted">{{ dueDays[i] }}</td>
-
                                 <td class="ss-c-num">
+                                    @if (readonly)
+                                    {
+                                    <span class="ss-val">{{ monthsText(row.IntervalDays) || '-' }}</span>
+                                    }
+                                    @else
+                                    {
                                     <input class="ss-input ss-num" inputmode="numeric"
-                                           [value]="numberText(row.IntervalKm)"
+                                           [value]="monthsText(row.IntervalDays)"
                                            [disabled]="readonly"
-                                           (input)="onRowNumber(row, 'IntervalKm', $any($event.target).value)">
+                                           (input)="onRowMonths(row, $any($event.target).value)">
+                                    }
                                 </td>
 
+                                <td class="ss-c-num"><span class="ss-day">Day {{ dueDays[i] }}</span></td>
+
                                 <td class="ss-c-num">
+                                    @if (readonly)
+                                    {
+                                    <span class="ss-val">{{ numberText(row.GraceDays) || '-' }}</span>
+                                    }
+                                    @else
+                                    {
                                     <input class="ss-input ss-num" inputmode="numeric"
                                            [value]="numberText(row.GraceDays)"
                                            [disabled]="readonly"
                                            (input)="onRowNumber(row, 'GraceDays', $any($event.target).value)">
+                                    }
+                                </td>
+
+                                <!-- Free : Brand Reimbursement, Paid : Customer Charge -->
+                                <td class="ss-c-num"
+                                    [title]="row.ServiceType === 'Free' ? 'Brand Reimbursement' : 'Customer Charge'">
+                                    @if (readonly)
+                                    {
+                                    <span class="ss-val">{{ numberText(row.Amount) || '-' }}</span>
+                                    }
+                                    @else
+                                    {
+                                    <input class="ss-input ss-num ss-amount" inputmode="numeric" placeholder="0"
+                                           [value]="numberText(row.Amount)"
+                                           (input)="onRowAmount(row, $any($event.target).value)">
+                                    }
                                 </td>
 
                                 @if (!readonly)
@@ -361,15 +686,10 @@
                 <footer class="ss-legend">
                     <span><span class="ss-dot ss-dot-free"></span> Free</span>
                     <span><span class="ss-dot"></span> Paid</span>
-                    <span><span class="ss-dot ss-dot-late"></span> Free beyond warranty</span>
-                    <span class="ss-legend-note">Days control the schedule; km is for reference only.</span>
+                    <span class="ss-legend-note">{{ readonly ? '1 month = 30 days.' : 'Type the gap in days or in months (1 month = 30 days).' }} A free service is valid from its due day to the end of its grace days.</span>
                 </footer>
                 }
 
             </section>
 
-        </div>
-
-    </app-page-canvas>
-
-</div>
+</ng-template>

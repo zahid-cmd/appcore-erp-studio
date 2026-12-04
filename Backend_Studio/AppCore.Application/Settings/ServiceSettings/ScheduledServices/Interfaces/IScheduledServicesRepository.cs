@@ -51,6 +51,17 @@ public interface IScheduledServicesRepository
 
 
     //===========================================================
+    // Create Ledgers (owner 2026-12-04) : service code + income
+    // ledger for every pending service, all brands, in one go
+    //===========================================================
+
+    Task<CreateScheduledLedgersResultDto> CreateLedgersAsync(
+        long userId,
+        List<long>? brandIds = null,
+        bool preview = false);
+
+
+    //===========================================================
     // Exists
     //===========================================================
 

@@ -105,7 +105,7 @@ public class WorkshopConfigurations
         builder.Property(x => x.CustomerName).IsRequired().HasMaxLength(150);
         builder.Property(x => x.Mobile).IsRequired().HasMaxLength(20);
         builder.Property(x => x.FuelLevel).IsRequired().HasMaxLength(15);
-        builder.Property(x => x.JobType).IsRequired().HasMaxLength(20);
+        builder.Property(x => x.JobType).IsRequired().HasMaxLength(30);
         builder.Property(x => x.BasicRequirement).IsRequired().HasMaxLength(1000);
         builder.Property(x => x.PickupDrop).IsRequired();
         builder.Property(x => x.Status).IsRequired().HasMaxLength(15);

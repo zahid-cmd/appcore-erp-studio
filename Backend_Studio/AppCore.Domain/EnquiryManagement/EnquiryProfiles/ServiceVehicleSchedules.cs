@@ -9,8 +9,9 @@ namespace AppCore.Domain.Entities.EnquiryManagement.EnquiryProfiles;
 // Service Vehicle Schedules : one row per service position of
 // the brand's Service Policy, for one sold bike
 //
-// DueDate = sale date + IntervalDays; after a service is taken
-// the rest are counted again from that taken date. A date set
+// DueDate = sale date + the running total of IntervalDays up to
+// this row : fixed on the sale date, a taken service never moves
+// the later ones (owner 2026-12-05). A date set
 // by hand (DueDateEdited) is kept.
 // Status (stored) : Upcoming · Enquired (a Service Enquiry was
 // raised, ServiceEnquiryId) · Taken · Skipped.

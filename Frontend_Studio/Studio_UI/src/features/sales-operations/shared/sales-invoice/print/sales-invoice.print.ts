@@ -23,6 +23,19 @@ import { plainBikeName } from '../../../../../shared/print/customer-name';
 
 import
 {
+    serviceScheduleHtml,
+    SERVICE_SCHEDULE_CSS
+}
+from './sales-invoice-service-schedule';
+
+import
+{
+    SalesInvoiceServiceSchedule
+}
+from '../sales-invoice.model';
+
+import
+{
     Injector,
     Type
 }
@@ -650,6 +663,45 @@ async function loadDeliveries
 }
 
 
+// MB, posted : the service schedule of each bike sold (made on
+// Post from the brand's Service Policy)
+async function loadServiceSchedules
+(
+    injector:
+        Injector,
+    page:
+        SalesInvoicePageConfig,
+    service:
+        Type<SalesInvoiceService>,
+    invoice:
+        any
+):
+    Promise<SalesInvoiceServiceSchedule[]>
+{
+    if
+    (
+        page.pageType !== 'MB'
+        ||
+        String(invoice?.Status ?? '') !== 'Posted'
+    )
+    {
+        return [];
+    }
+
+    try
+    {
+        return await firstValueFrom(
+            injector
+                .get(service)
+                .getServiceSchedules(Number(invoice.SalesInvoiceId) || 0));
+    }
+    catch
+    {
+        return [];
+    }
+}
+
+
 //===============================================================
 // Source
 //===============================================================
@@ -740,7 +792,9 @@ export function salesInvoicePrintSource
                 pdiNotes:
                     pdi.notes,
                 deliveries:
-                    await loadDeliveries(injector, invoice)
+                    await loadDeliveries(injector, invoice),
+                serviceSchedules:
+                    await loadServiceSchedules(injector, page, service, invoice)
             };
         },
 
@@ -919,6 +973,39 @@ export function salesInvoicePrintSource
                 // was received
                 css:
                     SLIP_DOCUMENT_CSS() + SALES_INVOICE_DOCUMENT_CSS()
+            },
+
+            // Service Schedule (owner 2026-12-05) : the dates of the
+            // free and paid services of each bike sold, for the
+            // customer. Only when the bike has a schedule.
+            {
+                key:'service-schedule',
+
+                title:'Service Schedule',
+
+                icon:'fas fa-calendar-check',
+
+                available:
+                    data =>
+                        !data.draftCopy
+                        &&
+                        (data.serviceSchedules ?? []).length > 0
+                        &&
+                        pdiBlock(data).length === 0,
+
+                render:
+                    (data, kit) =>
+                        serviceScheduleHtml(
+                            data,
+                            kit,
+                            {
+                                logo:kit.isOn(VOUCHER_SWITCH.PRINT_LOGO, true),
+                                legal:kit.isOn(VOUCHER_SWITCH.PRINT_BIN_TIN, true),
+                                stamp:kit.isOn(VOUCHER_SWITCH.PRINT_STAMP, true)
+                            }),
+
+                css:
+                    SALES_INVOICE_DOCUMENT_CSS() + SERVICE_SCHEDULE_CSS()
             },
 
             // Corporate (several bikes; owner 2026-12-01) : each bike's

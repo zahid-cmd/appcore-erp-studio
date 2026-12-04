@@ -188,6 +188,13 @@ export interface MembershipServicesDefaults
     NextServiceCode:
         string;
 
+    // The ledger codes a new service gets on Save
+    NextIncomeLedgerCode:
+        string;
+
+    NextExpenseLedgerCode:
+        string;
+
     IncomeSubGroupCode:
         string;
 

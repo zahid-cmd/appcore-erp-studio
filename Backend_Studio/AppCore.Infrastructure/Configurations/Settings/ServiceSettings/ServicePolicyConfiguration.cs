@@ -105,6 +105,17 @@ public class ServicePolicyConfiguration
         builder.Property(x => x.WarrantyKm)
                .IsRequired();
 
+        // General Service follow-up (owner 2026-12-05)
+        builder.Property(x => x.GeneralServiceInterval)
+               .IsRequired();
+
+        builder.Property(x => x.GeneralServiceUnit)
+               .IsRequired()
+               .HasMaxLength(10);
+
+        builder.Property(x => x.FollowUpYears)
+               .IsRequired();
+
 
         //===========================================================
         // Schedule Summary (counted from the schedule rows)

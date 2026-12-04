@@ -1508,6 +1508,13 @@ model
         this.entity.ServiceCode =
             d.NextServiceCode;
 
+        // the ledger codes Save will give (owner 2026-12-05)
+        this.entity.IncomeLedgerCode =
+            d.NextIncomeLedgerCode;
+
+        this.entity.ExpenseLedgerCode =
+            d.NextExpenseLedgerCode;
+
         this.entity.ServiceSubCategoryId =
             d.NextSubCategoryId;
 

@@ -396,6 +396,22 @@ public abstract class SalesInvoiceControllerBase : ControllerBase
     //   GET membership-cards
     //===========================================================
 
+    //===========================================================
+    // Sales Invoices - MB : the service schedule of each bike sold
+    // on the invoice (owner 2026-12-05 : printed with the invoice)
+    //   GET service-schedule?invoiceId=12
+    //===========================================================
+
+    [HttpGet("service-schedule")]
+    public Task<IActionResult> GetServiceSchedule(
+        [FromQuery] long invoiceId = 0)
+    {
+        return Run(
+            async () => Ok(await _repository.GetServiceSchedulesAsync(invoiceId)),
+            "Failed to load the service schedule.");
+    }
+
+
     [HttpGet("membership-cards")]
     public Task<IActionResult> GetMembershipCards()
     {

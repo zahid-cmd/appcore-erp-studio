@@ -1081,7 +1081,7 @@ public class ScheduledServicesRepository :
             )
             {
                 throw new InvalidOperationException(
-                    "Brand Reimbursement is required for a free service.");
+                    "This free service has no Brand Reimbursement. Enter it on the Service Policy.");
             }
 
             return (0, reimbursement);
@@ -1101,7 +1101,7 @@ public class ScheduledServicesRepository :
             )
             {
                 throw new InvalidOperationException(
-                    "Customer Charge is required for a paid service.");
+                    "This paid service has no Customer Charge. Enter it on the Service Policy.");
             }
 
             return (customer, 0);
@@ -1338,11 +1338,15 @@ public class ScheduledServicesRepository :
                 $"'{entity.ServiceName}' is no longer in the Service Policy.");
         }
 
+        // Owner 2026-12-04 : the amounts come from the Service Policy
+        // (carried here by the sync above); this save no longer
+        // prices, it only keeps status / remarks and makes the code
+        // and ledger when they are missing
         (decimal customerCharge, decimal brandReimbursement) =
             ValidateCharges(
                 entity.ServiceType,
-                dto.CustomerCharge,
-                dto.BrandReimbursement);
+                entity.CustomerCharge,
+                entity.BrandReimbursement);
 
         bool firstSave =
             string.IsNullOrWhiteSpace(entity.ServiceCode)
@@ -1431,6 +1435,211 @@ public class ScheduledServicesRepository :
         await _context.SaveChangesAsync();
 
         await transaction.CommitAsync();
+    }
+
+
+    //===========================================================
+    // Create Ledgers (owner 2026-12-04)
+    //
+    // Every service that is in a policy and has no service code /
+    // income ledger yet gets both, and becomes Ready. Brands whose
+    // Scheduled Services sub category is missing, and services with
+    // no amount on the policy, are skipped and reported.
+    //===========================================================
+
+    public async Task<CreateScheduledLedgersResultDto>
+        CreateLedgersAsync
+        (
+            long userId,
+            List<long>? brandIds = null,
+
+            // true : the same work, then everything is rolled back.
+            // The page shows the codes before Save (owner 2026-12-05)
+            bool preview = false
+        )
+    {
+        await ScheduledServicesSync.SyncAllAsync(
+            _context,
+            userId);
+
+        // Configure Ledgers page (owner 2026-12-04) : only the
+        // brands picked there; none picked = every brand
+        List<long> brands =
+            (brandIds ?? new List<long>())
+                .Where(x => x > 0)
+                .Distinct()
+                .ToList();
+
+        bool allBrands =
+            brands.Count == 0;
+
+        List<ScheduledServiceEntity> pending =
+            await _context
+                .Set<ScheduledServiceEntity>()
+                .Where
+                (
+                    x =>
+                        !x.IsDeleted
+                        &&
+                        x.InPolicy
+                        &&
+                        (
+                            allBrands
+                            ||
+                            brands.Contains(x.BrandManagementId)
+                        )
+                        &&
+                        (
+                            !x.IsConfigured
+                            ||
+                            x.ServiceCode == null
+                            ||
+                            x.ServiceCode == ""
+                            ||
+                            x.IncomeLedgerCode == null
+                            ||
+                            x.IncomeLedgerCode == ""
+                        )
+                )
+                .OrderBy(x => x.BrandManagementId)
+                .ThenBy(x => x.ServicePolicyId)
+                .ThenBy(x => x.SequenceNo)
+                .ToListAsync();
+
+        CreateScheduledLedgersResultDto result =
+            new();
+
+        // one message per brand that cannot be done
+        Dictionary<long, string> brandProblems =
+            new();
+
+        await using var transaction =
+            await _context.Database.BeginTransactionAsync();
+
+        foreach
+        (
+            ScheduledServiceEntity entity
+            in pending
+        )
+        {
+            if (brandProblems.ContainsKey(entity.BrandManagementId))
+            {
+                continue;
+            }
+
+            bool hasAmount =
+                string.Equals(entity.ServiceType, FreeType, StringComparison.OrdinalIgnoreCase)
+                    ? entity.BrandReimbursement > 0
+                    : entity.CustomerCharge > 0;
+
+            if (!hasAmount)
+            {
+                result.Skipped.Add(
+                    $"{entity.ServiceName} : no amount on the Service Policy.");
+
+                continue;
+            }
+
+            ServiceSubCategoryEntity subCategory;
+
+            LedgerParent parent;
+
+            try
+            {
+                subCategory =
+                    await ResolveSubCategoryAsync(
+                        entity,
+                        true);
+
+                parent =
+                    await ResolveLedgerParentAsync(
+                        subCategory);
+            }
+            catch (InvalidOperationException ex)
+            {
+                brandProblems[entity.BrandManagementId] =
+                    ex.Message;
+
+                result.Skipped.Add(
+                    ex.Message);
+
+                continue;
+            }
+
+            entity.ServiceSubCategoryId ??=
+                subCategory.ServiceSubCategoryId;
+
+            if (string.IsNullOrWhiteSpace(entity.ServiceCode))
+            {
+                entity.ServiceCode =
+                    await NextServiceCodeAsync(
+                        subCategory);
+            }
+
+            if (string.IsNullOrWhiteSpace(entity.IncomeLedgerCode))
+            {
+                entity.IncomeLedgerCode =
+                    await NextLedgerCodeAsync(
+                        parent);
+            }
+
+            entity.IncomeLedgerName =
+                entity.ServiceName;
+
+            entity.IsConfigured =
+                true;
+
+            entity.ModifiedBy =
+                userId;
+
+            entity.ModifiedDate =
+                DateTime.UtcNow;
+
+            await SyncLedgerAsync(
+                entity,
+                parent,
+                userId);
+
+            AddHistory(
+                entity,
+                "Update",
+                "Configured",
+                userId);
+
+            // saved one by one : the next code is read from the table
+            await _context.SaveChangesAsync();
+
+            result.Created++;
+
+            result.Rows.Add(
+                new ScheduledLedgerCodeDto
+                {
+                    PublicId =
+                        entity.PublicId,
+
+                    ServiceCode =
+                        entity.ServiceCode,
+
+                    IncomeLedgerCode =
+                        entity.IncomeLedgerCode,
+
+                    IncomeLedgerName =
+                        entity.IncomeLedgerName
+                });
+        }
+
+        if (preview)
+        {
+            await transaction.RollbackAsync();
+
+            _context.ChangeTracker.Clear();
+
+            return result;
+        }
+
+        await transaction.CommitAsync();
+
+        return result;
     }
 
 

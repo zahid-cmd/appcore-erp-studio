@@ -432,60 +432,61 @@ implements OnInit
             width:'56px',
             align:'center'
         },
+        // Two-line rows (owner 2026-12-05) : the main value with a
+        // small second line under it
         {
-            header:'Service Code',
-            field:'ServiceCode',
-            width:'160px',
-            align:'center'
+            header:'Service',
+            field:'DisplayName',
+            subField:'ServiceCodeDisplay',
+            width:'300px',
+            align:'left'
         },
         {
             header:'Membership Card',
             field:'MembershipType',
-            width:'150px',
-            align:'left'
-        },
-        {
-            header:'Service Name',
-            field:'DisplayName',
-            width:'280px',
+            subField:'SubCategoryDisplay',
+            width:'210px',
             align:'left'
         },
         {
             header:'Service Value',
             field:'ServiceValueDisplay',
-            width:'120px',
+            subField:'ValueNote',
+            width:'150px',
             align:'right'
+        },
+        {
+            header:'Income Ledger',
+            field:'IncomeLedgerDisplay',
+            subField:'IncomeLedgerNameDisplay',
+            width:'260px',
+            align:'left'
+        },
+        {
+            header:'Expense Ledger',
+            field:'ExpenseLedgerDisplay',
+            subField:'ExpenseLedgerNameDisplay',
+            width:'260px',
+            align:'left'
         },
         {
             header:'Readiness',
             field:'Readiness',
-            width:'100px',
-            align:'center'
-        },
-        {
-            header:'Income Ledger',
-            field:'IncomeLedgerCode',
-            width:'180px',
-            align:'center'
-        },
-        {
-            header:'Expense Ledger',
-            field:'ExpenseLedgerCode',
-            width:'180px',
+            width:'120px',
             align:'center'
         },
         {
             header:'Status',
             field:'IsActive',
             type:'status',
-            width:'120px',
+            width:'130px',
             align:'center'
         },
         {
             header:'Actions',
             field:'actions',
             type:'actions',
-            width:'130px',
+            width:'140px',
             align:'center'
         }
     ];
@@ -587,6 +588,35 @@ implements OnInit
                                     .join(' - ')
                                     ||
                                     '-',
+
+                                // second lines of the two-line rows
+                                ServiceCodeDisplay:
+                                    item.ServiceCode
+                                    ||
+                                    '-',
+
+                                ValueNote:
+                                    'Labour value',
+
+                                IncomeLedgerDisplay:
+                                    item.IncomeLedgerCode
+                                    ||
+                                    '-',
+
+                                IncomeLedgerNameDisplay:
+                                    item.IncomeLedgerCode
+                                        ? (item.IncomeLedgerName || '')
+                                        : 'Made on Save',
+
+                                ExpenseLedgerDisplay:
+                                    item.ExpenseLedgerCode
+                                    ||
+                                    '-',
+
+                                ExpenseLedgerNameDisplay:
+                                    item.ExpenseLedgerCode
+                                        ? (item.ExpenseLedgerName || '')
+                                        : 'Made on Save',
 
                                 ServiceValueDisplay:
                                     !(Number(item.ServiceValue ?? 0) > 0)

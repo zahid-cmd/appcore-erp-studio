@@ -342,6 +342,12 @@ export class MembershipServicesService
                         NextServiceCode:
                             String(this.pick(response, 'NextServiceCode') ?? ''),
 
+                        NextIncomeLedgerCode:
+                            String(this.pick(response, 'NextIncomeLedgerCode') ?? ''),
+
+                        NextExpenseLedgerCode:
+                            String(this.pick(response, 'NextExpenseLedgerCode') ?? ''),
+
                         IncomeSubGroupCode:
                             String(this.pick(response, 'IncomeSubGroupCode') ?? ''),
 

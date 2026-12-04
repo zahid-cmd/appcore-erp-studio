@@ -154,6 +154,12 @@ import
 }
 from '../../../../../../shared/components/controls/search-dropdown/search-dropdown';
 
+import
+{
+    DropdownComponent
+}
+from '../../../../../../shared/components/controls/dropdown/dropdown';
+
 //===============================================================
 // Utilities
 //===============================================================
@@ -214,7 +220,6 @@ from '../../../models/service-policy.model';
 import
 {
     renumberSchedule,
-    firstFreeBeyondWarranty,
     scheduleSummary
 }
 from '../../../models/service-policy-schedule.util';
@@ -266,6 +271,7 @@ from '../../../services/service-policy.service';
 
         TextboxComponent,
         SearchDropdownComponent,
+        DropdownComponent,
 
         //=======================================================
         // Service Schedule page
@@ -406,7 +412,9 @@ implements OnInit, OnDestroy
     readonly formSteps =
     [
         { id:'general', label:'Policy' },
-        { id:'limit', label:'Limit & Ledger' }
+        { id:'limit', label:'Schedule Setup' },
+        { id:'schedule', label:'Service Schedule' },
+        { id:'followup', label:'General Service' }
     ];
 
     onTabChange
@@ -586,6 +594,9 @@ implements OnInit, OnDestroy
             BrandManagementId:0,
             WarrantyYears:0,
             WarrantyKm:0,
+            GeneralServiceInterval:0,
+            GeneralServiceUnit:'Months',
+            FollowUpYears:0,
             FreeServiceCount:0,
             PaidServiceCount:0,
             Schedules:[],
@@ -1117,6 +1128,117 @@ implements OnInit, OnDestroy
     }
 
     //===========================================================
+    // General Service follow-up (owner 2026-12-05)
+    //===========================================================
+
+    readonly generalUnitItems =
+    [
+        { label:'Months', value:'Months' },
+        { label:'Days', value:'Days' }
+    ];
+
+    onGeneralValueChange
+    (
+        field:
+            'GeneralServiceInterval' | 'FollowUpYears',
+
+        value:
+            any
+    ):
+        void
+    {
+        this.entity[field] =
+            this.toNumber(
+                value,
+                field === 'GeneralServiceInterval' ? 4 : 2
+            );
+
+        this.onValueChange();
+    }
+
+    onGeneralUnitChange
+    (
+        value:
+            any
+    ):
+        void
+    {
+        this.entity.GeneralServiceUnit =
+            String(value ?? '') === 'Days' ? 'Days' : 'Months';
+
+        this.onValueChange();
+    }
+
+    // The General Service step (owner 2026-12-05) : the follow-up days
+    // as they fall when no general service is taken, from the end of
+    // the schedule to the end of the follow-up years (1 month = 30
+    // days, 1 year = 365 days, as on the schedule)
+    get generalRows():
+        { no:number; after:string; gap:string; day:number; year:number }[]
+    {
+        const every = this.entity.GeneralServiceInterval || 0;
+
+        const years = this.entity.FollowUpYears || 0;
+
+        if (!(every > 0) || !(years > 0))
+        {
+            return [];
+        }
+
+        const days =
+            this.entity.GeneralServiceUnit === 'Days' ? every : every * 30;
+
+        const unit =
+            (this.entity.GeneralServiceUnit || 'Months').toLowerCase();
+
+        const gap =
+            `${every} ${every === 1 ? unit.slice(0, -1) : unit}`;
+
+        const last =
+            this.entity.Schedules.length;
+
+        let day =
+            this.entity.Schedules.reduce((sum, row) => sum + (Number(row.IntervalDays) || 0), 0);
+
+        const rows:
+            { no:number; after:string; gap:string; day:number; year:number }[] = [];
+
+        while (rows.length < 240)
+        {
+            day += days;
+
+            if (day > years * DAYS_PER_YEAR)
+            {
+                break;
+            }
+
+            rows.push(
+            {
+                no:rows.length + 1,
+                after:rows.length === 0 ? (last ? `Scheduled service ${last} (the last one)` : 'Sale Date') : `General service ${rows.length}`,
+                gap,
+                day,
+                year:Math.ceil(day / DAYS_PER_YEAR)
+            });
+        }
+
+        return rows;
+    }
+
+    // "Every 3 months after the last scheduled service, for 5 years from the sale"
+    get generalNote():
+        string
+    {
+        const every = this.entity.GeneralServiceInterval || 0;
+
+        const years = this.entity.FollowUpYears || 0;
+
+        return every > 0 && years > 0
+            ? `every ${every} ${(this.entity.GeneralServiceUnit || 'Months').toLowerCase()} after the schedule, for ${years} year${years === 1 ? '' : 's'} from the sale`
+            : 'no follow-up (empty)';
+    }
+
+    //===========================================================
     // Warranty limit in days (1 year = 365)
     //===========================================================
 
@@ -1136,27 +1258,10 @@ implements OnInit, OnDestroy
     }
 
     //===========================================================
-    // Service Schedule page : open / apply / close
+    // Service Schedule (step 2) : every change comes here at once
     //===========================================================
 
-    openSchedule():
-        void
-    {
-        if
-        (
-            this.isSaving
-        )
-        {
-            return;
-        }
-
-        this.showSchedule =
-            true;
-
-        this.cdr.detectChanges();
-    }
-
-    onScheduleApplied
+    onScheduleChanged
     (
         rows:
             ServicePolicySchedule[]
@@ -1166,34 +1271,13 @@ implements OnInit, OnDestroy
         this.entity.Schedules =
             rows;
 
-        renumberSchedule(
-            this.entity.Schedules
-        );
-
         this.entity.FreeServiceCount =
             rows.filter(row => row.ServiceType === 'Free').length;
 
         this.entity.PaidServiceCount =
             rows.length - this.entity.FreeServiceCount;
 
-        this.showSchedule =
-            false;
-
-        this.toast.success(
-            'Service Schedule',
-            `${rows.length} services applied. Save the policy to keep them.`
-        );
-
         this.onValueChange();
-    }
-
-    onScheduleClosed():
-        void
-    {
-        this.showSchedule =
-            false;
-
-        this.cdr.detectChanges();
     }
 
     get selectedBrandName():
@@ -1352,42 +1436,68 @@ implements OnInit, OnDestroy
             return;
         }
 
-        if
-        (
-            !(this.entity.WarrantyYears > 0)
-            ||
-            !(this.entity.WarrantyKm > 0)
-        )
-        {
-            fail('Enter the free service limit (Warranty Years and Warranty Km).');
-
-            return;
-        }
+        // Owner 2026-12-04 : no warranty years / km on the policy any
+        // more. Parts warranty comes from Warranty Management; a free
+        // service is valid by its own window (due day .. grace).
 
         if
         (
             !this.entity.Schedules.length
         )
         {
-            fail('The Service Schedule is required. Open Schedule and add the services.');
+            fail('The Service Schedule is required. Fill in Schedule Setup.');
 
-            this.openSchedule();
+            this.selectedTab =
+                'limit';
+
+            this.cdr.detectChanges();
 
             return;
         }
 
-        const lateFree =
-            firstFreeBeyondWarranty(
-                this.entity.Schedules,
-                this.entity.WarrantyYears
+        const badRow =
+            this.entity.Schedules.findIndex(
+                row =>
+                    !(row.IntervalDays > 0)
             );
 
         if
         (
-            lateFree >= 0
+            badRow >= 0
         )
         {
-            fail(`${this.entity.Schedules[lateFree].ServiceName} falls beyond the ${this.entity.WarrantyYears}-year warranty. Adjust the schedule.`);
+            fail(`Service #${badRow + 1} : enter the gap in days or months.`);
+
+            this.selectedTab =
+                'schedule';
+
+            this.cdr.detectChanges();
+
+            return;
+        }
+
+        // Owner 2026-12-04 : every service carries its amount
+        const noAmount =
+            this.entity.Schedules.findIndex(
+                row =>
+                    !(Number(row.Amount) > 0)
+            );
+
+        if
+        (
+            noAmount >= 0
+        )
+        {
+            fail(
+                this.entity.Schedules[noAmount].ServiceType === 'Free'
+                    ? `Service #${noAmount + 1} : enter the Brand Reimbursement of this free service.`
+                    : `Service #${noAmount + 1} : enter the Customer Charge of this paid service.`
+            );
+
+            this.selectedTab =
+                'schedule';
+
+            this.cdr.detectChanges();
 
             return;
         }
@@ -1434,6 +1544,15 @@ implements OnInit, OnDestroy
 
             WarrantyKm:
                 this.entity.WarrantyKm,
+
+            GeneralServiceInterval:
+                this.entity.GeneralServiceInterval || 0,
+
+            GeneralServiceUnit:
+                this.entity.GeneralServiceUnit || 'Months',
+
+            FollowUpYears:
+                this.entity.FollowUpYears || 0,
 
             FreeServiceCount:
                 this.entity.FreeServiceCount,

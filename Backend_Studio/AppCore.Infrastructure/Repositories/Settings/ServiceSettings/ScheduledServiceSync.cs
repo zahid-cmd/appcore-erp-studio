@@ -77,6 +77,30 @@ public static class ScheduledServicesSync
     }
 
 
+    // Paid : the customer is charged the policy row's amount
+    private static decimal ChargeOf
+    (
+        ServicePolicyScheduleEntity position
+    )
+    {
+        return string.Equals(position.ServiceType, "Paid", StringComparison.OrdinalIgnoreCase)
+            ? position.Amount
+            : 0m;
+    }
+
+
+    // Free : the brand reimburses the policy row's amount
+    private static decimal ReimbursementOf
+    (
+        ServicePolicyScheduleEntity position
+    )
+    {
+        return string.Equals(position.ServiceType, "Free", StringComparison.OrdinalIgnoreCase)
+            ? position.Amount
+            : 0m;
+    }
+
+
     private static string Clean
     (
         string? value
@@ -312,11 +336,12 @@ public static class ScheduledServicesSync
                             IsConfigured =
                                 false,
 
+                            // priced on the policy (owner 2026-12-04)
                             CustomerCharge =
-                                0,
+                                ChargeOf(position),
 
                             BrandReimbursement =
-                                0,
+                                ReimbursementOf(position),
 
                             Remarks =
                                 string.Empty,
@@ -347,6 +372,22 @@ public static class ScheduledServicesSync
                     position.ServiceType,
                     StringComparison.OrdinalIgnoreCase);
 
+            // A policy row saved before amounts lived on the policy has
+            // 0 : the service then keeps the amount it was priced with
+            // (unless its type changed, which makes that amount wrong)
+            bool priced =
+                position.Amount > 0;
+
+            decimal charge =
+                priced ? ChargeOf(position)
+                : typeChanged ? 0m
+                : row.CustomerCharge;
+
+            decimal reimbursement =
+                priced ? ReimbursementOf(position)
+                : typeChanged ? 0m
+                : row.BrandReimbursement;
+
             bool rowChanged =
                 typeChanged
                 ||
@@ -364,7 +405,11 @@ public static class ScheduledServicesSync
                 ||
                 row.IntervalKm != position.IntervalKm
                 ||
-                row.GraceDays != position.GraceDays;
+                row.GraceDays != position.GraceDays
+                ||
+                row.CustomerCharge != charge
+                ||
+                row.BrandReimbursement != reimbursement;
 
             if
             (
@@ -374,21 +419,13 @@ public static class ScheduledServicesSync
                 continue;
             }
 
-            // Free <-> Paid : the old price no longer applies
-            if
-            (
-                typeChanged
-            )
-            {
-                row.CustomerCharge =
-                    0;
+            // The amounts always follow the policy (owner 2026-12-04);
+            // a row that has its code and ledger stays Ready
+            row.CustomerCharge =
+                charge;
 
-                row.BrandReimbursement =
-                    0;
-
-                row.IsConfigured =
-                    false;
-            }
+            row.BrandReimbursement =
+                reimbursement;
 
             // Back in the policy (e.g. policy restored) : active again
             if

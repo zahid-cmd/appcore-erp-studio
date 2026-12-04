@@ -941,8 +941,8 @@
 .jc-open .se-card-header
 {
     box-sizing: border-box;
-    height: 50px;
-    min-height: 50px;
+    height: 42px;
+    min-height: 42px;
 }
 
 /* Job and Customer : the same height */
@@ -1357,4 +1357,49 @@
 .so-status-dd
 {
     width:210px;
+}
+
+
+/*---------------------------------------------------------------
+  The notes under the bike : the membership note and the sale note
+  on ONE line (owner 2026-12-05 : no scroll on the page)
+---------------------------------------------------------------*/
+
+.jc-hints
+{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    margin: auto 0 0;
+    border-top: 1px solid #e6ecf5;
+    border-radius: 0 0 14px 14px;
+    background:
+        linear-gradient(120deg, #edf3ff 0%, #f5f8fd 55%, #fafbfd 100%);
+}
+
+.jc-hints:empty
+{
+    display: none;
+}
+
+.jc-hints .se-hint
+{
+    margin: 0;
+    border-top: 0;
+    border-radius: 0;
+    background: none;
+    min-width: 0;
+}
+
+.jc-hints .se-hint + .se-hint
+{
+    padding-left: 4px;
+}
+
+
+/* New Job : Remarks in the bike card, two boxes wide (owner 2026-12-05) */
+.jc-remarks-wide
+{
+    grid-column: span 2;
+    min-width: 0;
 }

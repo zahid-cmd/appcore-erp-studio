@@ -176,6 +176,63 @@ public class ScheduledServicesController : ControllerBase
 
 
     //===========================================================
+    // Create Ledgers (owner 2026-12-04) : code + income ledger
+    // for every pending service
+    //===========================================================
+
+    [HttpPost("preview-ledgers")]
+    public async Task<ActionResult<CreateScheduledLedgersResultDto>> PreviewLedgers
+    (
+        [FromBody] CreateScheduledLedgersRequestDto? request
+    )
+    {
+        long userId = this.CurrentUserId();
+
+        try
+        {
+            // nothing is saved : the codes the brands would get
+            return Ok(
+                await _repository.CreateLedgersAsync(
+                    userId,
+                    request?.BrandManagementIds,
+                    true));
+        }
+        catch
+        (
+            InvalidOperationException ex
+        )
+        {
+            return BadRequest(ex.Message);
+        }
+    }
+
+
+    [HttpPost("create-ledgers")]
+    public async Task<ActionResult<CreateScheduledLedgersResultDto>> CreateLedgers
+    (
+        [FromBody] CreateScheduledLedgersRequestDto? request
+    )
+    {
+        long userId = this.CurrentUserId();
+
+        try
+        {
+            return Ok(
+                await _repository.CreateLedgersAsync(
+                    userId,
+                    request?.BrandManagementIds));
+        }
+        catch
+        (
+            InvalidOperationException ex
+        )
+        {
+            return BadRequest(ex.Message);
+        }
+    }
+
+
+    //===========================================================
     // Get History
     //===========================================================
 

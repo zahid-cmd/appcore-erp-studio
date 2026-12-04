@@ -359,121 +359,137 @@
                 canvasBody
                 class="mst-schedule-page">
 
-                <!-- Totals (owner 2026-11-30 : no windows; read only) -->
+                <!-- Service Schedule (owner 2026-12-05 : one summary band,
+                     then the free services as cards; read only) -->
 
-                <div class="mst-totals">
+                @let totals = scheduleTotals;
 
-                    <div class="mst-total">
-                        <span class="mst-total-value">{{ scheduleTotals.total }}</span>
-                        <span class="mst-total-label">Free Services</span>
+                <div class="msv-band">
+
+                    <!-- progress : how many are taken -->
+                    <div class="msv-progress">
+
+                        <div class="msv-progress-top">
+
+                            <span class="msv-icon"><i class="fas fa-calendar-check"></i></span>
+
+                            <span class="msv-title">
+                                <b>Free Services</b>
+                                <small>{{ entity.MembershipNo }} · {{ freeServiceDisplay }}</small>
+                            </span>
+
+                            <span class="msv-count">
+                                <b>{{ totals.taken }}</b>
+                                <small>of {{ totals.total }} taken</small>
+                            </span>
+
+                        </div>
+
+                        <div class="msv-bar">
+                            <i class="msv-bar-taken" [style.flex-grow]="totals.taken"></i>
+                            <i class="msv-bar-job" [style.flex-grow]="totals.inJob"></i>
+                            <i class="msv-bar-lapsed" [style.flex-grow]="totals.lapsed"></i>
+                            <i class="msv-bar-left" [style.flex-grow]="totals.remaining"></i>
+                        </div>
+
+                        <div class="msv-legend">
+                            <span class="msv-chip msv-chip-taken"><i></i><b>{{ totals.taken }}</b> Taken</span>
+                            <span class="msv-chip msv-chip-job"><i></i><b>{{ totals.inJob }}</b> In Job</span>
+                            <span class="msv-chip msv-chip-left"><i></i><b>{{ totals.remaining }}</b> Remaining</span>
+                            <span class="msv-chip msv-chip-lapsed"><i></i><b>{{ totals.lapsed }}</b> Lapsed</span>
+                        </div>
+
                     </div>
 
-                    <div class="mst-total mst-total-taken">
-                        <span class="mst-total-value">{{ scheduleTotals.taken }}</span>
-                        <span class="mst-total-label">Taken</span>
-                    </div>
+                    <!-- the next free service -->
+                    <div class="msv-next">
 
-                    <div class="mst-total mst-total-rescheduled">
-                        <span class="mst-total-value">{{ scheduleTotals.inJob }}</span>
-                        <span class="mst-total-label">In Job</span>
-                    </div>
+                        <span class="msv-next-icon"><i class="fas fa-forward-step"></i></span>
 
-                    <div class="mst-total mst-total-available">
-                        <span class="mst-total-value">{{ scheduleTotals.remaining }}</span>
-                        <span class="mst-total-label">Remaining</span>
-                    </div>
+                        <span class="msv-next-text">
 
-                    <div class="mst-total mst-total-lapsed">
-                        <span class="mst-total-value">{{ scheduleTotals.lapsed }}</span>
-                        <span class="mst-total-label">Lapsed</span>
+                            <small>Next Free Service</small>
+
+                            @if (isNextOpen)
+                            {
+                                <b>Service {{ entity.NextServiceNo }}</b>
+                                <span>{{ windowDate(entity.NextFromDate) }} &ndash; {{ windowDate(entity.NextToDate) }}</span>
+                            }
+                            @else
+                            {
+                                <b>{{ nextServiceText }}</b>
+                            }
+
+                        </span>
+
                     </div>
 
                 </div>
 
 
-                <!-- The free services -->
+                <!-- The free services : only this part scrolls -->
 
-                <div class="mst-schedule">
+                <div class="msv-list appcore-scrollbar">
 
-                    <div class="mst-schedule-head">
+                    @if (entity.FreeServices.length === 0)
+                    {
+                        <div class="mst-empty">This membership has no free services.</div>
+                    }
+                    @else
+                    {
+                        <div class="msv-grid">
 
-                        <i class="fas fa-calendar-check"></i>
+                            @for (service of entity.FreeServices; track service.ServiceNo)
+                            {
+                                <div
+                                    [class]="cardClass(service)">
 
-                        <span>Free Services</span>
+                                    <span class="msv-no">{{ service.ServiceNo }}</span>
 
-                        <span class="mst-schedule-count">
-                            {{ entity.MembershipNo }} · {{ freeServiceDisplay }} · {{ nextServiceText }}
-                        </span>
+                                    <div class="msv-card-main">
 
-                    </div>
+                                        <div class="msv-card-top">
 
-                    <!-- Only the list scrolls; the totals and this header stay -->
+                                            <b>{{ windowDate(service.DueDate) }}</b>
 
-                    <div class="mst-schedule-body appcore-scrollbar">
+                                            @if (service.IsEstimate)
+                                            {
+                                                <span class="mst-estimate" title="Moves with the day the earlier service is taken">est.</span>
+                                            }
 
-                        @if (entity.FreeServices.length === 0)
-                        {
-                            <div class="mst-empty">This membership has no free services.</div>
-                        }
-                        @else
-                        {
-                            <table class="mst-table">
+                                            @if (service.IsConverted)
+                                            {
+                                                <span class="mst-carried">converted</span>
+                                            }
 
-                                <thead>
-                                    <tr>
-                                        <th>#</th>
-                                        <th>Due</th>
-                                        <th>Can Be Taken</th>
-                                        <th>Status</th>
-                                        <th>Taken On</th>
-                                        <th>Job Card</th>
-                                        <th>Invoice</th>
-                                    </tr>
-                                </thead>
+                                            <span [class]="stateClass(service)">{{ service.State }}</span>
 
-                                <tbody>
+                                        </div>
 
-                                    @for (service of entity.FreeServices; track service.ServiceNo)
-                                    {
-                                        <tr>
+                                        <div class="msv-card-line">
+                                            <i class="fas fa-calendar-days"></i>
+                                            <span>{{ windowDate(service.FromDate) }} &ndash; {{ windowDate(service.ToDate) }}</span>
+                                        </div>
 
-                                            <td>
-                                                {{ service.ServiceNo }}
-                                                @if (service.IsConverted)
-                                                {
-                                                    <span class="mst-carried">converted</span>
-                                                }
-                                            </td>
+                                        @if (service.UsedDate || service.JobCardNo || service.InvoiceNo)
+                                        {
+                                            <div class="msv-card-line msv-card-done">
+                                                <i class="fas fa-wrench"></i>
+                                                <span>
+                                                    {{ takenText(service) }}
+                                                    @if (service.JobCardNo) { · {{ service.JobCardNo }} }
+                                                    @if (service.InvoiceNo) { · {{ service.InvoiceNo }} }
+                                                </span>
+                                            </div>
+                                        }
 
-                                            <td>
-                                                {{ windowDate(service.DueDate) }}
-                                                @if (service.IsEstimate)
-                                                {
-                                                    <span class="mst-estimate" title="Moves with the day the earlier service is taken">est.</span>
-                                                }
-                                            </td>
+                                    </div>
 
-                                            <td>{{ windowDate(service.FromDate) }} – {{ windowDate(service.ToDate) }}</td>
+                                </div>
+                            }
 
-                                            <td>
-                                                <span [class]="stateClass(service)">{{ service.State }}</span>
-                                            </td>
-
-                                            <td>{{ takenText(service) }}</td>
-
-                                            <td>{{ service.JobCardNo || '-' }}</td>
-
-                                            <td>{{ service.InvoiceNo || '-' }}</td>
-
-                                        </tr>
-                                    }
-
-                                </tbody>
-
-                            </table>
-                        }
-
-                    </div>
+                        </div>
+                    }
 
                 </div>
 

@@ -75,6 +75,36 @@ public class ServicePolicyDto
 
 
     //===========================================================
+    // General Service (owner 2026-12-05) : after the scheduled
+    // services end, the customer is followed up for a general
+    // service every this long, up to FollowUpYears from the sale
+    // date. 0 : no general service follow-up for the brand
+    //===========================================================
+
+    public int GeneralServiceInterval
+    {
+        get;
+        set;
+    }
+
+
+    // Days / Months
+    public string GeneralServiceUnit
+    {
+        get;
+        set;
+    } = "Months";
+
+
+    // Total follow-up years, counted from the sale date
+    public int FollowUpYears
+    {
+        get;
+        set;
+    }
+
+
+    //===========================================================
     // Schedule Summary (counted from the schedule rows)
     //===========================================================
 

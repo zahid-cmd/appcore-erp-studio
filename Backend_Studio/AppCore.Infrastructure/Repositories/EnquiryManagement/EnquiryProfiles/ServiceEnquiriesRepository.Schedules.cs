@@ -164,16 +164,21 @@ public partial class ServiceEnquiriesRepository
     }
 
 
-    // Due dates / km : from the sale, then from each taken service
+    // Due dates are FIXED ON THE SALE DATE (owner 2026-12-05) :
+    // IntervalDays is the gap after the previous service of the
+    // Service Policy (row 1 : after the sale), so a row is due on
+    // sale date + the running total of the gaps. The date a service
+    // was really taken never moves the later ones; one not taken by
+    // its last date is lapsed. A date set by hand (DueDateEdited)
+    // is kept for that row only.
+    // Km stays as it was (reference only).
     private static void Recalculate
     (
         ServiceVehiclesEntity vehicle,
         IEnumerable<ServiceVehicleSchedulesEntity> rows
     )
     {
-        DateOnly anchorDate = vehicle.SaleDate;
-
-        int anchorDays = 0;
+        DateOnly planDate = vehicle.SaleDate;
 
         int anchorKm = 0;
 
@@ -181,12 +186,10 @@ public partial class ServiceEnquiriesRepository
 
         foreach (ServiceVehicleSchedulesEntity row in rows.OrderBy(x => x.SequenceNo))
         {
+            planDate = planDate.AddDays(Math.Max(0, row.IntervalDays));
+
             if (row.Status == "Taken" && row.TakenDate.HasValue)
             {
-                anchorDate = row.TakenDate.Value;
-
-                anchorDays = row.IntervalDays;
-
                 if (row.TakenKm.HasValue)
                 {
                     anchorKm = row.TakenKm.Value;
@@ -199,7 +202,7 @@ public partial class ServiceEnquiriesRepository
 
             if (!row.DueDateEdited)
             {
-                row.DueDate = anchorDate.AddDays(Math.Max(0, row.IntervalDays - anchorDays));
+                row.DueDate = planDate;
             }
 
             row.LastDate = row.DueDate.AddDays(Math.Max(0, row.GraceDays));
@@ -241,10 +244,8 @@ public partial class ServiceEnquiriesRepository
                 return "Enquired";
         }
 
-        if (row.ServiceType == "Free" && OutOfWarranty(vehicle, row, today))
-        {
-            return "Out of warranty";
-        }
+        // (owner 2026-12-04) a free service goes by its own window
+        // (due .. due + grace) only; the warranty does not cut it
 
         if (today < row.DueDate.AddDays(-LeadDays))
         {
@@ -1386,7 +1387,7 @@ public partial class ServiceEnquiriesRepository
             ServiceVehicleSchedulesEntity? row =
                 (await Schedules.Where(x => rowIds.Contains(x.ServiceVehicleScheduleId)).ToListAsync())
                     .OrderBy(x => x.SequenceNo)
-                    .FirstOrDefault(x => !(x.ServiceType == "Free" && OutOfWarranty(vehicle, x, today)));
+                    .FirstOrDefault();
 
             if (row == null)
             {

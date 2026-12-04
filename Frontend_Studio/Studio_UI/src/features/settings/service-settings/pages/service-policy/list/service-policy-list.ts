@@ -455,12 +455,6 @@ implements OnInit, OnDestroy
             align:'left'
         },
         {
-            header:'Free Service Limit',
-            field:'WarrantyDisplay',
-            width:'180px',
-            align:'center'
-        },
-        {
             header:'Schedule',
             field:'ScheduleDisplay',
             width:'150px',

@@ -217,9 +217,10 @@ public class JobCards
     // '' / Empty / Quarter / Half / Three Quarter / Full
     public string FuelLevel { get; set; } = string.Empty;
 
-    // Free Service / Paid Service / General Repair / Warranty /
-    // Membership Service / Rework / Internal
-    public string JobType { get; set; } = "General Repair";
+    // General Service / Schedule Free Service / Schedule Paid
+    // Service / Membership Service / Warranty Service / Rework /
+    // Internal (owner 2026-12-05)
+    public string JobType { get; set; } = "General Service";
 
     // The schedule position a Free / Paid Service takes
     public long? ServiceVehicleScheduleId { get; set; }

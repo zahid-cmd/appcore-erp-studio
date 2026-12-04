@@ -70,6 +70,22 @@ public class MembershipServicesDefaultsDto
     } = string.Empty;
 
 
+    // The ledger codes a new service gets on Save (owner 2026-12-05 :
+    // shown on the form before saving)
+    public string NextIncomeLedgerCode
+    {
+        get;
+        set;
+    } = string.Empty;
+
+
+    public string NextExpenseLedgerCode
+    {
+        get;
+        set;
+    } = string.Empty;
+
+
     public string IncomeSubGroupCode
     {
         get;

@@ -1,0 +1,61 @@
+<div class="app-list-page">
+
+    <app-page-header
+        title="General Service Follow-up"
+        subtitle="Who to call for the next general service"
+        icon="fas fa-phone-volume">
+
+        <div pageHeaderCenter>
+
+            <app-search-box
+                [value]="searchText"
+                placeholder="Search customer, mobile, bike, chassis..."
+                (valueChange)="onSearch($event)">
+            </app-search-box>
+
+        </div>
+
+        <div pageHeaderRight>
+
+            <app-date-range
+                [from]="dateFrom"
+                [to]="dateTo"
+                [searching]="!!searchText.trim()"
+                (rangeChange)="onRangeChange($event)">
+            </app-date-range>
+
+        </div>
+
+    </app-page-header>
+
+    <app-page-canvas
+        [config]="listConfig">
+
+        <div canvasBody>
+
+            <app-list-table
+                [columns]="columns"
+                [rows]="rows"
+                [serialOffset]="(currentPage - 1) * pageSize"
+                [loading]="loading"
+                [error]="loadFailed"
+                emptyTitle="No follow-up in these dates"
+                emptySubtitle="Set General Service Every and Follow-up Years on the brand's Service Policy; a bike comes here after its scheduled services.">
+            </app-list-table>
+
+        </div>
+
+        <app-pagination
+            canvasFooter
+            [totalRecords]="totalRecords"
+            [currentPage]="currentPage"
+            [pageSize]="pageSize"
+            (pageChange)="onPageChange($event)"
+            (pageSizeChange)="onPageSizeChange($event)">
+        </app-pagination>
+
+    </app-page-canvas>
+
+    <app-toast></app-toast>
+
+</div>

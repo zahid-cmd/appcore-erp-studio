@@ -59,6 +59,10 @@ public interface IJobCardsRepository
     // The bike's membership free service on the job date (null : none)
     Task<JobCardMembershipDto?> GetMembershipAsync(string? chassisNo, string? jobDate, Guid? publicId);
 
+    // General Service Follow-up (owner 2026-12-05) : the sold bikes
+    // whose next general service is to be followed up
+    Task<List<GeneralServiceFollowUpDto>> GetGeneralFollowUpsAsync();
+
     // New Job page : a bike we do not sell (brand + typed model +
     // colour) joins the workshop's own list; the one already there
     // is answered when it is the same

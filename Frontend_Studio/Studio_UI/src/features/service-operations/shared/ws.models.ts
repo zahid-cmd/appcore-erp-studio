@@ -424,6 +424,19 @@ export interface JobCardMembership
     ToDate: string;
     IsHeld: boolean;
     IsConverted: boolean;
+    // every free service of the membership, in order
+    Services?: JobCardMembershipService[];
+}
+
+export interface JobCardMembershipService
+{
+    ServiceNo: number;
+    DueDate: string;
+    FromDate: string;
+    ToDate: string;
+    // Taken / In Job / Available / Upcoming / Lapsed
+    State: string;
+    JobCardNo: string;
 }
 
 export interface JobCardScheduleOption
@@ -974,6 +987,30 @@ export interface PartsLookups
     Employees: WsLookup[];
     Technicians: WsLookup[];
     IssueWithoutRequisition: boolean;
+}
+
+// General Service Follow-up (owner 2026-12-05) : a sold bike and
+// the day its next general service is to be followed up
+export interface GeneralServiceFollowUp
+{
+    ServiceVehicleId: number;
+    CustomerName: string;
+    Mobile: string;
+    BrandName: string;
+    ModelName: string;
+    ChassisNo: string;
+    RegistrationNo: string;
+    BranchName: string;
+    SaleDate: string;
+    ScheduleEndDate: string;
+    LastGeneralDate: string;
+    LastJobCardNo: string;
+    NextDate: string;
+    FollowUpUntil: string;
+    EveryText: string;
+    // Overdue / Due / Upcoming
+    Status: string;
+    DaysLate: number;
 }
 
 export interface PartsBackOrder

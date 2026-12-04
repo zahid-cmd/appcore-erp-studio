@@ -302,7 +302,7 @@ public static class MembershipCardAccounts
             ??
             throw new InvalidOperationException(
                 $"No '{MembershipServicesType}' service sub category was found. " +
-                "Add one first : Service Settings > Service Category (Differential Services), then Service Sub Category of type Membership Services.");
+                "Add one first : Service Operations > Service Setup > Service Category (Differential Services), then Service Sub Category of type Membership Services.");
 
         ServiceCategoryEntity category =
             await context

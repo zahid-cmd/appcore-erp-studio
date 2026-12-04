@@ -150,6 +150,7 @@ type ReceivingRow =
         DocumentText:string;
         // Purchase no, with "(on purchase)" when the purchase made it
         PurchaseText:string;
+        PurchaseNote:string;
     };
 
 
@@ -300,7 +301,7 @@ export class ReceivingList
         bodyScrollable:true,
         fixedHeight:true,
         visibleRows:10,
-        rowHeight:32,
+        rowHeight:48,
         headerHeight:36,
         footerHeight:56
     };
@@ -321,15 +322,16 @@ export class ReceivingList
         this.columns =
         [
             { header:'#', field:'serial', type:'serial', width:'55px', align:'center' },
-            { header:'Receiving No', field:'ReceivingNo', width:'210px', align:'center', sortable:true },
-            { header:'Date', field:'DateText', width:'135px', align:'center', sortable:true },
-            { header:'Purchase', field:'PurchaseText', width:'230px', align:'center', sortable:true },
+            // two-line rows (owner 2026-12-04) : the date under the
+            // receiving no, "On purchase" under the purchase no
+            { header:'Receiving No', field:'ReceivingNo', subField:'DateText', width:'240px', align:'left', sortable:true },
+            { header:'Purchase', field:'PurchaseText', subField:'PurchaseNote', width:'240px', align:'left', sortable:true },
             { header:'Supplier', field:'SupplierName', align:'left', sortable:true },
-            { header:'Invoice / 6.3', field:'DocumentText', width:'170px', align:'left', sortable:true },
-            { header:'Warehouse', field:'WarehouseName', width:'160px', align:'left', sortable:true },
+            { header:'Invoice / 6.3', field:'DocumentText', width:'150px', align:'left', sortable:true },
+            { header:'Warehouse', field:'WarehouseName', width:'200px', align:'left', sortable:true },
             { header:'Lines', field:'LineCount', width:'70px', align:'right', sortable:true },
-            { header:'Quantity', field:'QuantityText', width:'95px', align:'right', sortable:true },
-            { header:'Status', field:'Status', type:'status', width:'140px', align:'center', sortable:true },
+            { header:'Quantity', field:'QuantityText', width:'90px', align:'right', sortable:true },
+            { header:'Status', field:'Status', type:'status', width:'130px', align:'center', sortable:true },
             { header:'Actions', field:'actions', type:'actions', width:'80px', align:'center' }
         ];
 
@@ -491,9 +493,11 @@ export class ReceivingList
             DateText:formatReceivingDate(x.ReceivingDate),
             QuantityText:formatReceivingQty(x.TotalQuantity),
             DocumentText:[x.SupplierInvoiceNo, x.MushakNo].filter(v => !!v).join(' · '),
-            PurchaseText:x.ReceivedOn === 'Purchase'
-                ? `${x.PurchaseNo} (on purchase)`
-                : x.PurchaseNo
+            PurchaseText:x.PurchaseNo,
+
+            PurchaseNote:x.ReceivedOn === 'Purchase'
+                ? 'On purchase'
+                : ''
         });
     }
 

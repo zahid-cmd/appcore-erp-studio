@@ -14,6 +14,11 @@ ROLLBACK;
   database it stops and changes nothing.
 
   DELETES :
+    Memberships  every membership given to a customer (on a sale or
+                 by hand) with its free service windows and uses,
+                 and every membership fee collection (owner
+                 2026-12-05). Cards, policies and Membership
+                 Services (the setup) stay.
     Service      job cards, estimates, requisitions, parts issues
                  and returns, outsourcing, service invoices and
                  returns, free service claims
@@ -42,7 +47,7 @@ ROLLBACK;
     Opening balances, purchases, stock documents, customers,
     suppliers, products, ledgers, all setup and all switches.
     A voucher that a KEPT document still points to (a purchase,
-    payroll, a Fixed Asset, a membership fee ...) stays with its
+    payroll, a Fixed Asset ...) stays with its
     postings. The Messages tab lists them ("KEPT ...").
 
   STOPS, CHANGING NOTHING, when anything still refers to a deleted
@@ -67,6 +72,48 @@ END $$;
 DROP TABLE IF EXISTS tmp_fs_docs;
 
 CREATE TEMP TABLE tmp_fs_docs (no text) ON COMMIT DROP;
+
+
+--===============================================================
+-- PART 0 : Memberships given to customers (owner 2026-12-05)
+--
+-- A membership sits on a sold bike and (Membership On Sale) on its
+-- Sales Invoice : with the sales gone it has nothing to stand on.
+-- Its fee receipts are then no longer held by anything, so part 5
+-- deletes them with their postings.
+--===============================================================
+
+DO $$
+DECLARE
+    n bigint;
+BEGIN
+    IF to_regclass('public."MembershipServiceUses"') IS NOT NULL THEN
+        DELETE FROM public."MembershipServiceUses";
+        GET DIAGNOSTICS n = ROW_COUNT; RAISE NOTICE 'MembershipServiceUses : %', n;
+    END IF;
+
+    IF to_regclass('public."MembershipServiceWindows"') IS NOT NULL THEN
+        DELETE FROM public."MembershipServiceWindows";
+        GET DIAGNOSTICS n = ROW_COUNT; RAISE NOTICE 'MembershipServiceWindows : %', n;
+    END IF;
+
+    IF to_regclass('public."MembershipFees"') IS NOT NULL THEN
+        DELETE FROM public."MembershipFees";
+        GET DIAGNOSTICS n = ROW_COUNT; RAISE NOTICE 'MembershipFees : %', n;
+    END IF;
+
+    IF to_regclass('public."MembershipStatus"') IS NOT NULL THEN
+        DELETE FROM public."MembershipStatus";
+        GET DIAGNOSTICS n = ROW_COUNT; RAISE NOTICE 'MembershipStatus (memberships) : %', n;
+    END IF;
+
+    IF to_regclass('public."ActivityHistories"') IS NOT NULL THEN
+        DELETE FROM public."ActivityHistories"
+        WHERE  "EntityName" = 'Membership Status'
+           OR  "EntityName" LIKE 'Membership Fee%';
+        GET DIAGNOSTICS n = ROW_COUNT; RAISE NOTICE 'Membership history rows : %', n;
+    END IF;
+END $$;
 
 
 --===============================================================

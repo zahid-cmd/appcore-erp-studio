@@ -40,7 +40,8 @@ from '../../../../../shared/print/templates/voucher/voucher.styles';
 import
 {
     SalesInvoice,
-    SalesInvoiceLine
+    SalesInvoiceLine,
+    SalesInvoiceServiceSchedule
 }
 from '../sales-invoice.model';
 
@@ -116,6 +117,11 @@ export interface SalesInvoicePrintData
     // the A4 customer copy prints as a draft (DRAFT watermark)
     draftCopy?:
         boolean;
+
+    // MB, posted : the service schedule of each bike sold (owner
+    // 2026-12-05); [] = none (no Service Policy, or not posted)
+    serviceSchedules?:
+        SalesInvoiceServiceSchedule[];
 
     // Set on a per bike paper (sales-invoice-per-bike.ts) : bike no
     // of how many; the chassis and motor number print under the bike

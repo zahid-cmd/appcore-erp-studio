@@ -61,6 +61,10 @@ public interface ISalesInvoiceRepository
     // Membership Card On Bike Sale (switch 0122) : MB only
     Task<SalesInvoiceMembershipCardsDto> GetMembershipCardsAsync();
 
+    // Sales Invoices - MB : the service schedule of each bike sold
+    // on the invoice (printed with it)
+    Task<List<SalesInvoiceServiceScheduleDto>> GetServiceSchedulesAsync(long invoiceId);
+
     // Sales Invoices - MB : the free accessories that go with the
     // bikes (schemes valid on the date) and the branch's stock; a
     // posted invoice : what was given / is pending

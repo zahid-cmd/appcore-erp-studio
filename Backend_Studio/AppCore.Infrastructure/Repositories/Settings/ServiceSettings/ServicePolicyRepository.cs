@@ -135,11 +135,48 @@ public class ServicePolicyRepository :
     private const int MaxIntervalDays =
         3650;
 
+    private const decimal MaxScheduleAmount =
+        99999999.99m;
+
     private const int MaxIntervalKm =
         100000;
 
     private const int MaxGraceDays =
         365;
+
+    // General Service follow-up (owner 2026-12-05) : every 0 - 3650
+    // days or 0 - 120 months, for 0 - 50 years from the sale date.
+    // 0 on either : the brand has no general service follow-up
+    private static (int Every, string Unit, int Years) GeneralRule(int every, string? unit, int years)
+    {
+        string u =
+            string.Equals((unit ?? string.Empty).Trim(), "Days", StringComparison.OrdinalIgnoreCase)
+                ? "Days"
+                : "Months";
+
+        int max =
+            u == "Days" ? 3650 : 120;
+
+        if (every < 0 || every > max)
+        {
+            throw new InvalidOperationException(
+                $"General Service Every must be between 0 and {max} {u.ToLowerInvariant()}.");
+        }
+
+        if (years < 0 || years > 50)
+        {
+            throw new InvalidOperationException(
+                "Follow-up Years must be between 0 and 50.");
+        }
+
+        if (every > 0 && years == 0)
+        {
+            throw new InvalidOperationException(
+                "Follow-up Years : say for how many years from the sale date the customer is followed up.");
+        }
+
+        return (every, u, years);
+    }
 
     private const int MaxWarrantyKm =
         1000000;
@@ -216,6 +253,15 @@ public class ServicePolicyRepository :
 
                         WarrantyKm =
                             x.WarrantyKm,
+
+                        GeneralServiceInterval =
+                            x.GeneralServiceInterval,
+
+                        GeneralServiceUnit =
+                            x.GeneralServiceUnit,
+
+                        FollowUpYears =
+                            x.FollowUpYears,
 
                         FreeServiceCount =
                             x.FreeServiceCount,
@@ -636,7 +682,8 @@ public class ServicePolicyRepository :
                                 ServiceName = x.ServiceName,
                                 IntervalDays = x.IntervalDays,
                                 IntervalKm = x.IntervalKm,
-                                GraceDays = x.GraceDays
+                                GraceDays = x.GraceDays,
+                                Amount = x.Amount
                             }
                     )
                     .ToListAsync();
@@ -1090,6 +1137,26 @@ public class ServicePolicyRepository :
                 (
                     b =>
                         !b.IsDeleted
+                        &&
+                        // motor bike brands only (owner 2026-12-04) :
+                        // a Parts & Accessories brand has no bikes to
+                        // service; one that already has a policy stays
+                        // so that its policy still opens
+                        (
+                            b.BrandKind == null
+                            ||
+                            b.BrandKind != AppCore.Domain.Entities.Settings.ProductSettings.BrandKinds.PartsAccessories
+                            ||
+                            _context
+                                .Set<ServicePolicyEntity>()
+                                .Any
+                                (
+                                    p =>
+                                        p.BrandManagementId == b.BrandManagementId
+                                        &&
+                                        !p.IsDeleted
+                                )
+                        )
                 )
                 .OrderBy
                 (
@@ -1267,6 +1334,19 @@ public class ServicePolicyRepository :
                 $"Brand '{brand.BrandName}' is inactive.");
         }
 
+        // A service policy is for the bikes of a brand
+        // (owner 2026-12-04)
+        if
+        (
+            isNew
+            &&
+            brand.BrandKind == AppCore.Domain.Entities.Settings.ProductSettings.BrandKinds.PartsAccessories
+        )
+        {
+            throw new InvalidOperationException(
+                $"Brand '{brand.BrandName}' is a Parts & Accessories brand. Pick a Motor Bike brand.");
+        }
+
         return brand;
     }
 
@@ -1351,29 +1431,34 @@ public class ServicePolicyRepository :
             int warrantyKm
         )
     {
+        // (owner 2026-12-04) The warranty is not asked on the Service
+        // Policy any more : it comes from Warranty Management. The
+        // schedule goes by its time gaps only, so a free service is
+        // limited by its own window (due + grace), never by a
+        // warranty. Old policies keep the figures they have.
         if
         (
-            warrantyYears < 1
+            warrantyYears < 0
             ||
             warrantyYears > MaxWarrantyYears
         )
         {
             throw new InvalidOperationException(
-                $"Warranty (Years) is required (1 to {MaxWarrantyYears}).");
+                $"Warranty (Years) must be between 0 and {MaxWarrantyYears}.");
         }
 
         if
         (
-            warrantyKm < 1
+            warrantyKm < 0
             ||
             warrantyKm > MaxWarrantyKm
         )
         {
             throw new InvalidOperationException(
-                $"Warranty Km is required (1 to {MaxWarrantyKm:N0}).");
+                $"Warranty Km must be between 0 and {MaxWarrantyKm:N0}.");
         }
 
-        return warrantyYears * DaysPerYear;
+        return int.MaxValue;
     }
 
 
@@ -1482,6 +1567,26 @@ public class ServicePolicyRepository :
                     $"Service #{position} : Grace Days must be between 0 and {MaxGraceDays}.");
             }
 
+            // Owner 2026-12-04 : each service is priced here (Free :
+            // brand reimbursement, Paid : customer charge)
+            decimal amount =
+                Math.Round(
+                    row.Amount,
+                    2);
+
+            if
+            (
+                amount <= 0
+                ||
+                amount > MaxScheduleAmount
+            )
+            {
+                throw new InvalidOperationException(
+                    type == FreeType
+                        ? $"Service #{position} : enter the Brand Reimbursement of this free service."
+                        : $"Service #{position} : enter the Customer Charge of this paid service.");
+            }
+
             int typeNo =
                 type == FreeType
                     ? ++freeNo
@@ -1514,7 +1619,8 @@ public class ServicePolicyRepository :
                     ServiceName = name,
                     IntervalDays = row.IntervalDays,
                     IntervalKm = row.IntervalKm,
-                    GraceDays = row.GraceDays
+                    GraceDays = row.GraceDays,
+                    Amount = amount
                 }
             );
         }
@@ -1574,6 +1680,7 @@ public class ServicePolicyRepository :
                             IntervalDays = x.IntervalDays,
                             IntervalKm = x.IntervalKm,
                             GraceDays = x.GraceDays,
+                            Amount = x.Amount,
                             CreatedBy = userId,
                             CreatedDate = now
                         }
@@ -1869,6 +1976,12 @@ public class ServicePolicyRepository :
                 dto.WarrantyYears,
                 dto.WarrantyKm);
 
+        (int generalEvery, string generalUnit, int followUpYears) =
+            GeneralRule(
+                dto.GeneralServiceInterval,
+                dto.GeneralServiceUnit,
+                dto.FollowUpYears);
+
         List<ServicePolicyScheduleDto> schedule =
             BuildSchedule(
                 dto.Schedules,
@@ -1902,6 +2015,15 @@ public class ServicePolicyRepository :
 
                 WarrantyKm =
                     dto.WarrantyKm,
+
+                GeneralServiceInterval =
+                    generalEvery,
+
+                GeneralServiceUnit =
+                    generalUnit,
+
+                FollowUpYears =
+                    followUpYears,
 
                 FreeServiceCount =
                     schedule.Count(x => x.ServiceType == FreeType),
@@ -2056,6 +2178,12 @@ public class ServicePolicyRepository :
                 dto.WarrantyYears,
                 dto.WarrantyKm);
 
+        (int generalEvery, string generalUnit, int followUpYears) =
+            GeneralRule(
+                dto.GeneralServiceInterval,
+                dto.GeneralServiceUnit,
+                dto.FollowUpYears);
+
         List<ServicePolicyScheduleDto> schedule =
             BuildSchedule(
                 dto.Schedules,
@@ -2071,6 +2199,15 @@ public class ServicePolicyRepository :
 
         entity.WarrantyKm =
             dto.WarrantyKm;
+
+        entity.GeneralServiceInterval =
+            generalEvery;
+
+        entity.GeneralServiceUnit =
+            generalUnit;
+
+        entity.FollowUpYears =
+            followUpYears;
 
         entity.FreeServiceCount =
             schedule.Count(x => x.ServiceType == FreeType);

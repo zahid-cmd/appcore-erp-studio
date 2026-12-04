@@ -2341,6 +2341,78 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
     }
 
 
+    // Sales Invoices - MB : the service schedule of each bike sold
+    // on the invoice (owner 2026-12-05 : printed with the invoice).
+    // Made on Post from the brand's Service Policy; a stopped bike
+    // (cancelled / returned) is left out.
+    public async Task<List<SalesInvoiceServiceScheduleDto>>
+        GetServiceSchedulesAsync
+        (
+            long invoiceId
+        )
+    {
+        if (Page.PageType != "MB" || invoiceId <= 0)
+        {
+            return new List<SalesInvoiceServiceScheduleDto>();
+        }
+
+        var vehicles =
+            await _context
+                .Set<AppCore.Domain.Entities.EnquiryManagement.EnquiryProfiles.ServiceVehicles>()
+                .AsNoTracking()
+                .Where(x => !x.IsDeleted
+                         && x.IsActive
+                         && x.SaleDocType == AppCore.Infrastructure.Platform.Sales.ServiceVehicleSaleWriter.SaleDocType
+                         && x.SaleDocId == invoiceId)
+                .OrderBy(x => x.ServiceVehicleId)
+                .ToListAsync();
+
+        if (vehicles.Count == 0)
+        {
+            return new List<SalesInvoiceServiceScheduleDto>();
+        }
+
+        List<long> vehicleIds =
+            vehicles.Select(x => x.ServiceVehicleId).ToList();
+
+        var rows =
+            await _context
+                .Set<AppCore.Domain.Entities.EnquiryManagement.EnquiryProfiles.ServiceVehicleSchedules>()
+                .AsNoTracking()
+                .Where(x => vehicleIds.Contains(x.ServiceVehicleId))
+                .OrderBy(x => x.SequenceNo)
+                .ToListAsync();
+
+        return vehicles
+            .Select(v => new SalesInvoiceServiceScheduleDto
+            {
+                ChassisNo = v.ChassisNo,
+                EngineNo = v.EngineNo,
+                ModelName = v.ModelName,
+                BrandName = v.BrandName,
+                ColorName = v.ColorName,
+                PolicyCode = v.PolicyCode,
+                SaleDate = v.SaleDate,
+                Rows =
+                    rows
+                        .Where(r => r.ServiceVehicleId == v.ServiceVehicleId)
+                        .Select(r => new SalesInvoiceServiceScheduleRowDto
+                        {
+                            SequenceNo = r.SequenceNo,
+                            ServiceName = r.ServiceName,
+                            ServiceType = r.ServiceType,
+                            DueDate = r.DueDate,
+                            LastDate = r.LastDate,
+                            GraceDays = r.GraceDays,
+                            Status = r.Status
+                        })
+                        .ToList()
+            })
+            .Where(x => x.Rows.Count > 0)
+            .ToList();
+    }
+
+
     // Membership Card On Bike Sale (switch CFG-MOD-008-0122, owner
     // 2026-12-04) : MB only
     public async Task<SalesInvoiceMembershipCardsDto>
