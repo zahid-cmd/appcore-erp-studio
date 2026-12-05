@@ -116,6 +116,11 @@ public class ServicePolicyConfiguration
         builder.Property(x => x.FollowUpYears)
                .IsRequired();
 
+        // The charge of a General Service (owner 2026-12-06)
+        builder.Property(x => x.GeneralServiceCharge)
+               .IsRequired()
+               .HasPrecision(18, 2);
+
 
         //===========================================================
         // Schedule Summary (counted from the schedule rows)

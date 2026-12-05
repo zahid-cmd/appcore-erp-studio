@@ -50,8 +50,22 @@ public class ServiceVehicles
 
     public DateOnly SaleDate { get; set; }
 
-    // Sale (from the sales invoice) / Manual (sold before the ERP)
+    // Sale (from the sales invoice) / Manual (sold before the ERP) /
+    // Outside (a bike not sold by us, kept from its first job card :
+    // owner 2026-12-05)
     public string SaleSource { get; set; } = "Manual";
+
+    // An outside bike whose purchase date the customer did not give :
+    // false, and SaleDate is counted back from the last service (the
+    // last service date itself when that was a General Service)
+    public bool PurchaseDateKnown { get; set; } = true;
+
+    // An outside bike : the service it took last before it came to
+    // us (null : not told; 0 : General Service; 1.. : that scheduled
+    // service of the policy) and its date
+    public int? OutsideLastServiceNo { get; set; }
+
+    public DateOnly? OutsideLastServiceDate { get; set; }
 
     public string SaleDocType { get; set; } = string.Empty;
 

@@ -150,6 +150,18 @@
                                 (valueChange)="onGeneralValueChange('FollowUpYears', $event)">
                             </app-textbox>
 
+                            <!-- the charge of a General Service (owner 2026-12-06) :
+                                 Job Card Opening puts it on the job -->
+                            <app-textbox
+                                label="General Service Charge"
+                                placeholder="e.g. 500"
+                                inputMode="numeric"
+                                [value]="entity.GeneralServiceCharge ? '' + entity.GeneralServiceCharge : ''"
+                                [maxLength]="7"
+                                [disabled]="isViewMode || isSaving"
+                                (valueChange)="onGeneralValueChange('GeneralServiceCharge', $event)">
+                            </app-textbox>
+
                         </div>
 
                     </section>

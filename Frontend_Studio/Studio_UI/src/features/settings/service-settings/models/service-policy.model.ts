@@ -107,6 +107,11 @@ export interface ServicePolicy
     FollowUpYears:
         number;
 
+    // The charge of a General Service of the brand (owner
+    // 2026-12-06) : put on the job by Job Card Opening. 0 : none
+    GeneralServiceCharge:
+        number;
+
     //===========================================================
     // Schedule (+ counts taken from it)
     //===========================================================
@@ -180,6 +185,11 @@ export interface CreateServicePolicy
         string;
 
     FollowUpYears:
+        number;
+
+    // The charge of a General Service of the brand (owner
+    // 2026-12-06) : put on the job by Job Card Opening. 0 : none
+    GeneralServiceCharge:
         number;
 
     FreeServiceCount:

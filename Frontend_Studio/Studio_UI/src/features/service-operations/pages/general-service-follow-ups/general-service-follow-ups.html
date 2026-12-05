@@ -15,18 +15,27 @@
 
         </div>
 
-        <div pageHeaderRight>
-
-            <app-date-range
-                [from]="dateFrom"
-                [to]="dateTo"
-                [searching]="!!searchText.trim()"
-                (rangeChange)="onRangeChange($event)">
-            </app-date-range>
-
-        </div>
-
     </app-page-header>
+
+    <!-- the date range on its own row, as on Job Card Opening : in
+         the header it pushed the title out -->
+    <app-page-toolbar>
+
+        <app-control-tabs
+            pageToolbarLeft
+            [tabs]="[{ id:'list', label:'Follow-up List' }]"
+            selectedTab="list">
+        </app-control-tabs>
+
+        <app-date-range
+            pageToolbarLeft
+            [from]="dateFrom"
+            [to]="dateTo"
+            [searching]="!!searchText.trim()"
+            (rangeChange)="onRangeChange($event)">
+        </app-date-range>
+
+    </app-page-toolbar>
 
     <app-page-canvas
         [config]="listConfig">

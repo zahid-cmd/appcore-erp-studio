@@ -97,6 +97,15 @@ public class JobOutsourcingController
         return await Save("Add", userId => _repository.AddAsync(publicId, dto ?? new SaveOutsourcedPartDto(), above, userId), "The entry could not be saved.");
     }
 
+    // a saved entry is changed (owner 2026-12-06)
+    [HttpPut("{publicId:guid}/{partPublicId:guid}")]
+    public async Task<IActionResult> Edit(Guid publicId, Guid partPublicId, [FromBody] SaveOutsourcedPartDto? dto)
+    {
+        bool above = await CanAboveMrpAsync();
+
+        return await Save("Update", userId => _repository.EditAsync(publicId, partPublicId, dto ?? new SaveOutsourcedPartDto(), above, userId), "The entry could not be changed.");
+    }
+
     [HttpPut("{publicId:guid}/{partPublicId:guid}/cancel")]
     public async Task<IActionResult> Cancel(Guid publicId, Guid partPublicId, [FromBody] CancelOutsourcedPartDto? dto)
     {

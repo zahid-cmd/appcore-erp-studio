@@ -96,6 +96,15 @@ public class WorkshopConfigurations
         builder.Property(x => x.JobCardNo).IsRequired().HasMaxLength(30);
         builder.Property(x => x.WelcomeTokenNo).IsRequired().HasMaxLength(20);
         builder.Property(x => x.DeliveryTokenNo).IsRequired().HasMaxLength(20);
+
+        builder.Property(x => x.LastServiceTakenNo);
+
+        builder.Property(x => x.WorkStartedAt);
+
+        builder.Property(x => x.WorkDoneAt);
+        builder.Property(x => x.ReworkCount);
+
+        builder.Property(x => x.LastServiceTaken).IsRequired().HasMaxLength(160);
         builder.Property(x => x.ChassisNo).IsRequired().HasMaxLength(50);
         builder.Property(x => x.EngineNo).IsRequired().HasMaxLength(50);
         builder.Property(x => x.RegistrationNo).IsRequired().HasMaxLength(50);

@@ -19,11 +19,10 @@
 
             <div pageHeaderRight>
 
+                <!-- no Add (owner 2026-12-06) : the bill of a job is made
+                     by Job Card Closing; here its payment and delivery -->
                 <app-command-center
-                    command1Text="Add"
-                    command1Icon="fas fa-plus"
-                    command1Permission="add"
-                    (command1Click)="add()"
+                    [command1Visible]="false"
                     command2Text="Refresh"
                     command2Icon="fas fa-rotate-right"
                     (command2Click)="loadList()"

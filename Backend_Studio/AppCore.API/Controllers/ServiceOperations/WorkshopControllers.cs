@@ -214,11 +214,11 @@ public class JobCardsController
         Run(async () => Ok(await _repository.GetAllAsync()), "Job cards could not be loaded.");
 
     [HttpGet("lookups")]
-    public Task<IActionResult> GetLookups() =>
+    public Task<IActionResult> GetLookups([FromQuery] bool forNew = true) =>
         Run(
             async () =>
             {
-                JobCardLookupsDto lookups = await _repository.GetLookupsAsync();
+                JobCardLookupsDto lookups = await _repository.GetLookupsAsync(forNew);
 
                 lookups.Access =
                     new JobCardAccessDto
@@ -226,7 +226,9 @@ public class JobCardsController
                         CanOpen = await MayAsync("Add"),
                         CanEditOpen = await MayAsync("Update"),
                         CanAssign = await MayAsync(JobCardStageRules.AssignActivity),
-                        CanWork = await MayAsync(JobCardStageRules.WorkActivity)
+                        CanWork = await MayAsync(JobCardStageRules.WorkActivity),
+                        CanWorkDone = await MayAsync(JobCardStageRules.WorkDoneActivity),
+                        CanReopenWork = await MayAsync(JobCardStageRules.ReopenWorkActivity)
                     };
 
                 return Ok(lookups);
@@ -308,6 +310,13 @@ public class JobCardsController
     public Task<IActionResult> FindBikes([FromQuery] string? find) =>
         Run(async () => Ok(await _repository.FindBikesAsync(find)), "The bikes could not be searched.");
 
+    // New Job page, a bike not sold by us (owner 2026-12-05) : the
+    // schedule it will get when the card is saved, so the service of
+    // today is picked on the first card
+    [HttpGet("outside-schedule")]
+    public Task<IActionResult> PreviewOutsideSchedule([FromQuery] long brandId, [FromQuery] string? purchaseDate, [FromQuery] string? lastServiceDate, [FromQuery] int? lastServiceNo, [FromQuery] string? jobDate) =>
+        Run(async () => Ok(await _repository.PreviewOutsideScheduleAsync(brandId, purchaseDate, lastServiceDate, lastServiceNo, jobDate)), "The schedule could not be read.");
+
     // Job Card Opening : the bike's membership free service (owner
     // 2026-11-30). No membership : an empty object
     [HttpGet("membership")]
@@ -355,6 +364,16 @@ public class JobCardsController
     [HttpPut("{publicId:guid}/status")]
     public Task<IActionResult> ChangeStatus(Guid publicId, [FromBody] JobCardStatusChangeDto? dto) =>
         Staged(publicId, status => JobCardStageRules.ToChangeStatus(status, (dto?.Status ?? string.Empty).Trim()), userId => _repository.ChangeStatusAsync(publicId, dto ?? new JobCardStatusChangeDto(), userId), "The status could not be changed.");
+
+    // Work Done : the foreman / supervisor takes the bike back
+    [HttpPut("{publicId:guid}/work-done")]
+    public Task<IActionResult> WorkDone(Guid publicId) =>
+        Stage(JobCardStageRules.WorkDoneActivity, userId => _repository.WorkDoneAsync(publicId, userId), "The job could not be marked Work Done.");
+
+    // Reopen Work (owner 2026-12-06) : back to work, with a reason
+    [HttpPut("{publicId:guid}/reopen-work")]
+    public Task<IActionResult> ReopenWork(Guid publicId, [FromBody] JobCardStatusChangeDto? dto) =>
+        Stage(JobCardStageRules.ReopenWorkActivity, userId => _repository.ReopenWorkAsync(publicId, dto?.Note, userId), "The work of the job could not be reopened.");
 
     [HttpPost("{publicId:guid}/work")]
     public Task<IActionResult> StartWork(Guid publicId, [FromBody] StartJobCardWorkDto? dto) =>

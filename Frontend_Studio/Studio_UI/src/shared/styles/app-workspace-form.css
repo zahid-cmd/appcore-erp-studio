@@ -329,12 +329,16 @@ app-textarea
 {
     display: flex;
     flex-direction: column;
+    /* centred under the picture (owner 2026-12-06) */
+    align-items: center;
     gap: 6px;
     min-width: 0;
+    text-align: center;
 }
 
 .ws-identity > b
 {
+    max-width: 100%;
     overflow: hidden;
     color: #0f2a44;
     font-size: 18px;
@@ -354,6 +358,7 @@ app-textarea
 {
     display: flex;
     flex-wrap: wrap;
+    justify-content: center;
     gap: 6px;
 }
 

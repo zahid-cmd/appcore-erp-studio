@@ -92,10 +92,10 @@ export function openJobCardTokensPrint(router: Router, publicId: string): string
 
 const JOB_CARD_CSS = `
 .pv-page-inner { padding: 7mm 9mm 6mm; }
-.jcp-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin: 2.4mm 0 0; border: 1px solid #dbe3f0; border-radius: 1.8mm; overflow: hidden; }
-.jcp-facts > div { display: flex; flex-direction: column; gap: 0.5mm; min-width: 0; padding: 1.5mm 2.6mm; border-right: 1px solid #edf1f6; border-bottom: 1px solid #edf1f6; margin: 0 -1px -1px 0; }
-.jcp-facts span { font-size: 6.2pt; font-weight: 700; letter-spacing: 0.6pt; text-transform: uppercase; color: #64748b; }
-.jcp-facts b { font-size: 8.4pt; font-weight: 700; color: #0f172a; line-height: 1.25; overflow-wrap: anywhere; }
+.jcp-facts { display: grid; grid-template-columns: var(--jcp-token, 0mm) 1.25fr 0.9fr 1.45fr 0.8fr 1fr 1fr; gap: 0; margin: 2mm 0 0; border: 1px solid #dbe3f0; border-radius: 1.8mm; overflow: hidden; }
+.jcp-facts > div { display: flex; flex-direction: column; gap: 0.3mm; min-width: 0; padding: 1mm 2mm; border-right: 1px solid #edf1f6; border-bottom: 1px solid #edf1f6; margin: 0 -1px -1px 0; }
+.jcp-facts span { font-size: 5.6pt; font-weight: 700; letter-spacing: 0.5pt; text-transform: uppercase; color: #64748b; }
+.jcp-facts b { font-size: 7.8pt; font-weight: 700; color: #0f172a; line-height: 1.2; overflow-wrap: anywhere; }
 .jcp-title { margin: 3mm 0 1mm; font-size: 7.2pt; font-weight: 800; letter-spacing: 0.7pt; text-transform: uppercase; color: #0b2a5b; }
 .jcp-box { padding: 1.6mm 2.6mm; border: 1px solid #dbe3f0; border-radius: 1.8mm; font-size: 8pt; color: #0f172a; line-height: 1.4; overflow-wrap: anywhere; }
 .jcp-box ol { margin: 0; padding-left: 4.5mm; }
@@ -111,7 +111,27 @@ table.jcp-lines { width: 100%; border-collapse: collapse; }
 .jcp-check > div { display: flex; justify-content: space-between; gap: 2mm; border-bottom: 1px dotted #cbd5e1; }
 .jcp-check b { white-space: nowrap; }
 .jcp-fine { margin-top: 2.5mm; font-size: 7pt; color: #64748b; }
-.jcp-sign { margin-top: 12mm; }
+.jcp-sign { margin-top: 5.5mm; }
+.jcp-title { margin: 2.4mm 0 1mm; }
+.jcp-facts.has-token { --jcp-token: 25mm; }
+.jcp-facts:not(.has-token) > div:first-child { grid-column: 1 / span 2; }
+.jcp-facts > div.jcp-token { grid-row: 1 / span 2; align-items: center; justify-content: center; gap: 0.2mm; padding: 1mm; background: #dcfce7; border-right: 1px solid #86efac; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.jcp-facts > div.jcp-token span { color: #166534; }
+.jcp-facts > div.jcp-token small { font-size: 7.4pt; font-weight: 700; letter-spacing: 0.6pt; color: #166534; line-height: 1; }
+.jcp-facts > div.jcp-token b { font-size: 21pt; font-weight: 800; letter-spacing: 1pt; color: #15803d; line-height: 1; }
+.jcp-blank td { height: 6.6mm; border-bottom: 1px solid #cbd5e1; }
+.jcp-lines td, .jcp-lines th { border-right: 1px solid #edf1f6; }
+.jcp-lines td:last-child, .jcp-lines th:last-child { border-right: 0; }
+.jcp-kind { width: 15mm; color: #475569; }
+.jcp-w-qty { width: 14mm; }
+.jcp-w-money { width: 24mm; }
+.jcp-w-note { width: 42mm; }
+.jcp-hand { display: grid; grid-template-columns: 0.8fr 1.25fr 1fr 1.2fr; gap: 0 5mm; margin-top: 3mm; font-size: 7.4pt; color: #334155; }
+.jcp-hand > div { display: flex; align-items: flex-end; gap: 1.5mm; height: 6.4mm; white-space: nowrap; }
+.jcp-hand > div > i { flex: 1 1 auto; border-bottom: 1px solid #94a3b8; }
+.jcp-hand.jcp-hand-done { grid-template-columns: 1.25fr 0.9fr 0.85fr 1.1fr; margin-top: 1mm; }
+.jcp-hand > div > b { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; border-bottom: 1px solid #cbd5e1; font-size: 7.8pt; font-weight: 700; color: #0f172a; }
+.jcp-sign .pv-sign > small { display: block; margin-top: 0.3mm; font-size: 7.6pt; font-weight: 700; color: #0f172a; }
 `;
 
 // The tokens : two cards of the size and the look of a bank card
@@ -155,7 +175,7 @@ function tokensHtml(card: JobCard, kit: PrintKit): string
     }
 
     const bike =
-        [[card.BrandName, card.ModelName].filter(x => !!x).join(' '), card.RegistrationNo || card.ChassisNo]
+        [modelText(card.BrandName, card.ModelName), card.RegistrationNo || card.ChassisNo]
             .filter(x => !!x).join(' - ');
 
     // The serial token as on the page : mmdd001 (the month and the
@@ -207,6 +227,23 @@ ${slip(
 </section>`;
 }
 
+// The model as it is printed (owner 2026-12-05) : "REVOO - A04", not
+// "REVOO Motor Bikes - REVOO - A04". The product type in front of
+// the name goes; the brand is put in front only when the name does
+// not start with it already.
+function modelText(brand: string | null | undefined, model: string | null | undefined): string
+{
+    const b = (brand ?? '').trim();
+
+    const m = (model ?? '').trim().replace(/^motor\s*bikes?\s*-\s*/i, '');
+
+    return !b || m.toLowerCase().startsWith(b.toLowerCase()) ? m || b : `${b} - ${m}`;
+}
+
+// The rows of Parts & Service a job card with nothing else on it
+// has on one A4 page (blank rows make up what is missing)
+const FULL_ROWS = 14;
+
 function jobCardHtml(card: JobCard, kit: PrintKit): string
 {
     const e =
@@ -231,6 +268,82 @@ function jobCardHtml(card: JobCard, kit: PrintKit): string
     const work =
         card.WorkEntries ?? [];
 
+    // The serial token as on the page : the month and the day of the
+    // job, then the serial of the day (1205 001)
+    const tokenDate = (card.JobDate ?? '').substring(0, 10);
+
+    const tokenDay = tokenDate.length === 10 ? tokenDate.substring(5, 7) + tokenDate.substring(8, 10) : '';
+
+    const tokenSerial = (card.WelcomeTokenNo ?? '').replace(/^W-/, '');
+
+    // what the opening desk saw or was told
+    const observations =
+        (card.Observations ?? [])
+            .map(x => [(x.Observation ?? '').trim(), (x.Note ?? '').trim()].filter(v => !!v).join(' : '))
+            .filter(x => !!x);
+
+    // Parts & Service : one table (owner 2026-12-05). The services,
+    // then the parts, then blank rows the workshop writes on, so the
+    // card fills one A4 page.
+    const lines =
+        [
+            ...services.map(x => ({ kind:'Service', name:[x.ItemCode, x.ItemName].filter(v => !!v).join('  '), note:x.IsFree ? ['Free', x.Note].filter(v => !!v).join(' : ') : (x.Note ?? ''), qty:x.Quantity, rate:x.Rate, amount:x.Amount })),
+            ...parts.map(x => ({ kind:'Part', name:[x.ItemCode, x.ItemName].filter(v => !!v).join('  '), note:x.Note ?? '', qty:x.Quantity, rate:x.Rate, amount:x.Amount }))
+        ];
+
+    // the page holds FULL_ROWS rows; what else is printed takes rows
+    const used =
+        lines.length
+        + (observations.length > 0 ? 2 : 0)
+        + (card.BasicRequirement ? 2 : 0)
+        + (complaints.length > 0 ? 1 + complaints.length : 0)
+        + (work.length > 0 ? 2 + work.length : 0)
+        + (card.Remarks ? 1 : 0)
+        + (card.WorkDoneAt ? 1 : 0);
+
+    const blankRows =
+        Math.max(0, FULL_ROWS - used);
+
+    // What the assignment gave (owner 2026-12-05) : printed when it
+    // is known, a line to write on until then. The start : with the
+    // assignment when the technician is free, else when the earlier
+    // job of the technician is marked Work Done.
+    const startAt =
+        card.WorkStartedAt ?? '';
+
+    // the work is done : when, and the time it took
+    const doneAt =
+        card.WorkDoneAt ?? '';
+
+    const timeTaken =
+        doneAt && card.WorkMinutes != null ? wsMinutes(card.WorkMinutes) : '';
+
+    // the allowed time of the Assignment (owner 2026-12-06)
+    const allowedTime =
+        Number(card.AllowedMinutes) > 0 ? wsMinutes(Number(card.AllowedMinutes)) : '';
+
+    // the time deviation (owner 2026-12-06) : the time taken against
+    // the allowed time - Extra Time Taken, or Time Saved
+    const gap =
+        doneAt && card.WorkMinutes != null && Number(card.AllowedMinutes) > 0
+            ? Number(card.WorkMinutes) - Number(card.AllowedMinutes)
+            : 0;
+
+    const deviation =
+        gap > 0 ? { label:'Extra Time Taken', text:wsMinutes(gap) }
+            : gap < 0 ? { label:'Time Saved', text:wsMinutes(-gap) }
+            : null;
+
+    const technicianName =
+        card.TechnicianName || card.TechnicianNames || '';
+
+    const hand = (label: string, value: string | null | undefined) =>
+        `<div>${label}${(value ?? '').trim() ? `<b>${e(value)}</b>` : '<i></i>'}</div>`;
+
+    // a signature : the name under the role when it is known
+    const sign = (label: string, name: string | null | undefined) =>
+        `<div class="pv-sign">${label}${(name ?? '').trim() ? `<small>${e(name)}</small>` : ''}</div>`;
+
     return `<section class="pv-flow" data-watermark="">
 <div class="pv-run-head">
 ${kit.voucherHead(
@@ -241,47 +354,43 @@ ${kit.voucherHead(
         meta:
         [
             { label:'Date', value:wsDay(card.JobDate) },
-            { label:'Check-in', value:wsDateTime(card.CheckInAt) },
+            { label:'Entry Time', value:wsDateTime(card.CheckInAt) },
             { label:'Service Center', value:card.BranchName },
             { label:'Job Type', value:card.JobType }
         ],
-        status:card.Status,
+        // "Invoiced" is printed as "Closed" (owner 2026-12-06)
+        status:card.Status === 'Invoiced' ? 'Closed' : card.Status,
         qr:['Job Card', card.JobCardNo, card.ChassisNo, card.CustomerName].filter(x => !!x).join(' | ')
     })}
 </div>
 <div class="pv-body">
-<div class="jcp-facts">
+<div class="jcp-facts${tokenSerial ? ' has-token' : ''}">
+${tokenSerial ? `<div class="jcp-token"><span>Serial Token</span><small>${e(tokenDay)}</small><b>${e(tokenSerial)}</b></div>` : ''}
 ${fact('Customer', card.CustomerName)}
 ${fact('Mobile', card.Mobile)}
-${fact('Model', [card.BrandName, card.ModelName].filter(x => !!x).join(' '))}
+${fact('Model', modelText(card.BrandName, card.ModelName))}
 ${fact('Color', card.ColorName)}
 ${fact('Chassis No', card.ChassisNo)}
 ${fact('Engine No', card.EngineNo)}
 ${fact('Registration No', card.RegistrationNo)}
 ${fact('KM Reading', card.KmReading)}
-${fact('Fuel', card.FuelLevel)}
 ${fact('Service', card.ScheduleName)}
+${fact('Fuel', card.FuelLevel)}
 ${fact('Service Advisor', card.AdvisorName)}
 ${fact('Promised', wsDateTime(card.PromisedAt))}
 </div>
+${observations.length > 0 ? `<div class="jcp-title">Observations</div><div class="jcp-box">${observations.map((x, i) => `${i + 1}. ${e(x)}`).join(' &nbsp;&nbsp; ')}</div>` : ''}
 ${card.BasicRequirement ? `<div class="jcp-title">Basic Requirement</div><div class="jcp-box">${e(card.BasicRequirement)}</div>` : ''}
 ${complaints.length > 0 ? `<div class="jcp-title">Customer Complaints</div><div class="jcp-box"><ol>${complaints.map(x => `<li>${e(x)}</li>`).join('')}</ol></div>` : ''}
-<div class="jcp-title">Service / Labour</div>
+<div class="jcp-title">Parts &amp; Service</div>
 <table class="pv-split jcp-lines">
-  <thead><tr><th class="jcp-no">#</th><th>Service</th><th>Note</th><th class="jcp-r">Qty</th><th class="jcp-r">Rate</th><th class="jcp-r">Amount</th></tr></thead>
-  <tbody>${
-        services.length > 0
-            ? services.map((x, i) => `<tr><td class="jcp-no">${i + 1}</td><td>${e([x.ItemCode, x.ItemName].filter(v => !!v).join('  '))}</td><td>${e(x.IsFree ? ['Free', x.Note].filter(v => !!v).join(' : ') : x.Note)}</td><td class="jcp-r">${e(x.Quantity)}</td><td class="jcp-r">${wsMoney(x.Rate)}</td><td class="jcp-r">${wsMoney(x.Amount)}</td></tr>`).join('')
-            : '<tr><td colspan="6" class="jcp-c">-</td></tr>'
+  <thead><tr><th class="jcp-no">#</th><th class="jcp-kind">Type</th><th>Parts / Service</th><th class="jcp-w-note">Note</th><th class="jcp-r jcp-w-qty">Qty</th><th class="jcp-r jcp-w-money">Rate</th><th class="jcp-r jcp-w-money">Amount</th></tr></thead>
+  <tbody>${lines.map((x, i) => `<tr><td class="jcp-no">${i + 1}</td><td class="jcp-kind">${x.kind}</td><td>${e(x.name)}</td><td>${e(x.note)}</td><td class="jcp-r">${e(x.qty)}</td><td class="jcp-r">${wsMoney(x.rate)}</td><td class="jcp-r">${wsMoney(x.amount)}</td></tr>`).join('')}${
+        // the rows the workshop writes on
+        Array.from({ length:blankRows }, (_, i) => `<tr class="jcp-blank"><td class="jcp-no">${lines.length + i + 1}</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>`).join('')
     }</tbody>
-  <tfoot><tr class="jcp-close"><td class="jcp-no"></td><td colspan="4">Labour Total</td><td class="jcp-r">${wsMoney(card.LabourTotal)}</td></tr></tfoot>
+  <tfoot><tr class="jcp-close"><td class="jcp-no"></td><td colspan="5">Total${lines.length === 0 ? '' : ' (estimate)'}</td><td class="jcp-r">${lines.length === 0 ? '' : wsMoney((Number(card.LabourTotal) || 0) + (Number(card.PartsTotal) || 0))}</td></tr></tfoot>
 </table>
-${parts.length > 0 ? `<div class="jcp-title">Parts Needed</div>
-<table class="pv-split jcp-lines">
-  <thead><tr><th class="jcp-no">#</th><th>Part</th><th>Note</th><th class="jcp-r">Qty</th><th class="jcp-r">Rate</th><th class="jcp-r">Amount</th></tr></thead>
-  <tbody>${parts.map((x, i) => `<tr><td class="jcp-no">${i + 1}</td><td>${e([x.ItemCode, x.ItemName].filter(v => !!v).join('  '))}</td><td>${e(x.Note)}</td><td class="jcp-r">${e(x.Quantity)}</td><td class="jcp-r">${wsMoney(x.Rate)}</td><td class="jcp-r">${wsMoney(x.Amount)}</td></tr>`).join('')}</tbody>
-  <tfoot><tr class="jcp-close"><td class="jcp-no"></td><td colspan="4">Parts Total (estimate)</td><td class="jcp-r">${wsMoney(card.PartsTotal)}</td></tr></tfoot>
-</table>` : ''}
 ${checklist.length > 0 ? `<div class="jcp-title">Check-in Checklist</div><div class="jcp-check">${checklist.map(x => `<div><span>${e(x.ItemName)}${x.Note ? ` (${e(x.Note)})` : ''}</span><b>${e(x.Result || '____')}</b></div>`).join('')}</div>` : ''}
 ${work.length > 0 ? `<div class="jcp-title">Technician Time</div>
 <table class="jcp-lines">
@@ -290,7 +399,9 @@ ${work.length > 0 ? `<div class="jcp-title">Technician Time</div>
 </table>` : ''}
 ${card.Remarks ? `<div class="jcp-fine">Remarks : ${e(card.Remarks)}</div>` : ''}
 ${card.Status === 'Cancelled' && card.CancelReason ? `<div class="jcp-fine">Cancelled : ${e(card.CancelReason)}</div>` : ''}
-<div class="jcp-sign">${kit.signatures(['Customer', 'Service Advisor', 'Technician'])}</div>
+<div class="jcp-hand">${hand('Bay', card.BayName)}${hand('Foreman / Supervisor', card.SupervisorName)}${hand('Start Time', startAt ? wsDateTime(startAt) : '')}${hand('Expected Delivery', card.PromisedAt ? wsDateTime(card.PromisedAt) : '')}</div>
+${doneAt || allowedTime ? `<div class="jcp-hand jcp-hand-done">${doneAt ? hand('Work Done', wsDateTime(doneAt)) : ''}${allowedTime ? hand('Allowed Time', allowedTime) : ''}${doneAt ? hand('Time Taken', timeTaken) : ''}${deviation ? hand(deviation.label, deviation.text) : ''}</div>` : ''}
+<div class="jcp-sign"><div class="pv-signs" style="grid-template-columns:repeat(3, 1fr)">${sign('Technician', technicianName)}${sign('Service Engineer', card.ServiceEngineerName)}${sign('Service Advisor', card.AdvisorName)}</div></div>
 </div>
 <div class="pv-end">
 <div class="pv-printed">Printed ${e(kit.now())}</div>

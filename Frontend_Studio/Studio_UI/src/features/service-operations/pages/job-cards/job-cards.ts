@@ -45,6 +45,7 @@ import { PageHeaderComponent } from '../../../../shared/components/layout/page-h
 import { PageToolbarComponent } from '../../../../shared/components/layout/page-toolbar/page-toolbar';
 import { ControlTab, ControlTabsComponent } from '../../../../shared/components/controls/control-tabs/control-tabs';
 import { PageCanvasComponent, PageCanvasConfig } from '../../../../shared/components/layout/page-canvas/page-canvas';
+import { OrbitLoaderComponent } from '../../../../shared/components/utilities/orbit-loader/orbit-loader';
 import { StepTabsComponent, StepTabsStep } from '../../../../shared/components/layout/step-tabs/step-tabs';
 import { WorkspaceArtComponent } from '../../../../shared/components/layout/workspace-art/workspace-art';
 import { SearchDropdownComponent } from '../../../../shared/components/controls/search-dropdown/search-dropdown';
@@ -77,6 +78,8 @@ import
     JobCardBike,
     JobCardMotorBike,
     JobCardLookups,
+    JobCardPart,
+    JobCardService,
     JobCardScheduleOption,
     JobCardMembership,
     JobCardAccess,
@@ -90,9 +93,11 @@ import
     WsServiceItem,
     wsDateTime,
     wsDay,
+    wsModelText,
     wsMinutes,
     wsMoney,
-    wsStatusColor
+    wsStatusColor,
+    wsJobStatus
 }
 from '../../shared/ws.models';
 
@@ -171,6 +176,7 @@ interface CustomerHit
         PageHeaderComponent,
         PageToolbarComponent,
         PageCanvasComponent,
+        OrbitLoaderComponent,
         StepTabsComponent,
         WorkspaceArtComponent,
         ControlTabsComponent,
@@ -353,11 +359,124 @@ implements OnInit
         StepTabsStep[] =
     [
         { id:'open', label:'Job Opening' },
-        { id:'observations', label:'Observations' }
+        { id:'observations', label:'Observations' },
+        // the check-in checklist (owner 2026-12-05) : it was on the
+        // full form only
+        { id:'checklist', label:'Checklist' }
     ];
 
     openTab =
         'open';
+
+    // An assigned job (owner 2026-12-06) : what was done on it is
+    // seen before Work Done - its parts, its service charges and a
+    // summary, read only (they are changed on Job Card Requirements
+    // and Parts Issues)
+    private readonly workSteps:
+        StepTabsStep[] =
+    [
+        ...this.openSteps,
+        { id:'parts', label:'Parts' },
+        { id:'services', label:'Services' },
+        // the outside works and the parts bought outside, read only
+        // (owner 2026-12-06) : they are entered on Job Outsourcing
+        { id:'outsourcing', label:'Outsourcing' },
+        { id:'summary', label:'Summary' }
+    ];
+
+    // The posted outsourcing of the job : what the customer is billed
+    // for it (a cancelled entry does not count)
+    private outPosted(rows: OutsourcedPart[]):
+        OutsourcedPart[]
+    {
+        return rows.filter(x => x.Status === 'Posted');
+    }
+
+    get workOutWorksTotal():
+        number
+    {
+        return this.outPosted(this.outWorkRows).reduce((total, x) => total + (Number(x.SellAmount) || 0), 0);
+    }
+
+    get workOutPartsTotal():
+        number
+    {
+        return this.outPosted(this.outPartRows).reduce((total, x) => total + (Number(x.SellAmount) || 0), 0);
+    }
+
+    get workOutTotal():
+        number
+    {
+        return this.workOutWorksTotal + this.workOutPartsTotal;
+    }
+
+    // the live (not cancelled) lines of each group
+    get workOutWorksCount():
+        number
+    {
+        return this.outPosted(this.outWorkRows).length;
+    }
+
+    get workOutPartsCount():
+        number
+    {
+        return this.outPosted(this.outPartRows).length;
+    }
+
+    get workOutCount():
+        number
+    {
+        return this.outPosted(this.outWorkRows).length + this.outPosted(this.outPartRows).length;
+    }
+
+    get showWork():
+        boolean
+    {
+        return !!this.card && !['Open', 'Cancelled'].includes(this.card.Status);
+    }
+
+    get stepsShown():
+        StepTabsStep[]
+    {
+        return this.showWork ? this.workSteps : this.openSteps;
+    }
+
+    get workParts():
+        JobCardPart[]
+    {
+        return this.card?.Parts ?? [];
+    }
+
+    get workServices():
+        JobCardService[]
+    {
+        return this.card?.Services ?? [];
+    }
+
+    // of a part : what is still not issued (a typed part is not issued)
+    notIssued(part: JobCardPart):
+        number
+    {
+        return part.ItemId == null ? 0 : Math.max(0, (Number(part.Quantity) || 0) - (Number(part.Issued) || 0));
+    }
+
+    get notIssuedCount():
+        number
+    {
+        return this.workParts.filter(x => this.notIssued(x) > 0).length;
+    }
+
+    get workPartsTotal():
+        number
+    {
+        return Number(this.card?.PartsTotal) || 0;
+    }
+
+    get workServicesTotal():
+        number
+    {
+        return Number(this.card?.LabourTotal) || 0;
+    }
 
     // The bike : bought, serviced last (yyyy-MM-dd). A bike sold by
     // us : from the records, not changed here. A bike of another
@@ -367,6 +486,159 @@ implements OnInit
 
     lastServiceDate =
         '';
+
+    // A bike of another showroom, first time here (owner 2026-12-05) :
+    // which service that last one was. 0 : General Service; 1.. : that
+    // scheduled service of the brand's Service Policy; null : not told.
+    lastServiceTakenNo:
+        number | null = null;
+
+    // The scheduled services of the bike's brand, then General Service
+    // (a brand with no Service Policy : nothing, the box is not shown)
+    get lastServiceItems():
+        { label:string; value:number }[]
+    {
+        const rows =
+            (this.lookups?.LastServices ?? []).filter(x => x.BrandManagementId === this.brandManagementId);
+
+        return rows.length === 0
+            ? []
+            : [...rows.map(x => ({ label:x.Text, value:x.No })), { label:'General Service', value:0 }];
+    }
+
+    // A saved card of an outside bike : the service that was told,
+    // shown read only ('' : nothing was told)
+    get lastServiceTakenText():
+        string
+    {
+        const no = this.lastServiceTakenNo;
+
+        return no === null || no === undefined || !this.card
+            ? ''
+            : no === 0 ? 'General Service'
+            : this.card.LastServiceTaken
+                || this.lastServiceItems.find(x => x.value === no)?.label
+                || '';
+    }
+
+    // the model of a bike that is not typed : "REVOO - A04"
+    get modelShown():
+        string
+    {
+        return wsModelText(this.brandName, this.modelName);
+    }
+
+    // Asked for a typed bike with a last service date; needed when
+    // the purchase date is not given
+    get lastServiceTakenOff():
+        boolean
+    {
+        return !this.canEdit || !!this.serviceVehicleId || !this.lastServiceDate || this.bikeKnownHere;
+    }
+
+    // the bike picked was on an earlier job card here (not kept as
+    // a Service Vehicle) : the last service is known, nothing asked
+    bikeKnownHere = false;
+
+    // A bike not sold by us has no schedule until its first card is
+    // saved : the schedule it WILL get is read from its dates and put
+    // in the Scheduled Service box, so the service of today goes on
+    // this first card (owner 2026-12-05). The rows are not stored
+    // yet : their id is -SequenceNo, sent as OutsideScheduleNo.
+    private outsideNo = 0;
+
+    // The scheduled service the page picked by itself (not the
+    // user) : picked again when the dates or the last service taken
+    // change (owner 2026-12-06)
+    private outsideAutoId:
+        number | null = null;
+
+    private loadOutsideSchedule():
+        void
+    {
+        if (!this.simple || this.mode !== 'add' || this.serviceVehicleId)
+        {
+            return;
+        }
+
+        const no = ++this.outsideNo;
+
+        const brand = this.brandManagementId;
+
+        // by the purchase date; or from the scheduled service told
+        const known =
+            !!brand
+            && this.lastServiceItems.length > 0
+            && (!!this.purchaseDate || (!!this.lastServiceDate && (this.lastServiceTakenNo ?? 0) > 0));
+
+        if (!known)
+        {
+            this.putOutsideSchedule([]);
+            return;
+        }
+
+        this.ws.getOutsideSchedule(brand!, this.purchaseDate, this.lastServiceDate, this.lastServiceDate ? this.lastServiceTakenNo : null, this.jobDate).subscribe(
+        {
+            next:rows =>
+            {
+                if (no === this.outsideNo && !this.serviceVehicleId)
+                {
+                    this.putOutsideSchedule(rows ?? []);
+                }
+            },
+            // the card is saved without a scheduled service then
+            error:() => undefined
+        });
+    }
+
+    private putOutsideSchedule(rows: JobCardBike['Schedules']):
+        void
+    {
+        const had = this.scheduleId;
+
+        this.putSchedules(rows ?? []);
+
+        // the one picked is not on the schedule any more; or the page
+        // picked it by itself : the due one is found again below
+        if (had
+            && (had === this.outsideAutoId
+                || !(rows ?? []).some(x => x.ServiceVehicleScheduleId === had)))
+        {
+            this.onSchedule(null);
+        }
+
+        this.outsideAutoId = null;
+
+        // The service that is due now comes by itself, and the Service
+        // Type with it (owner 2026-12-05) : the first Due one that this
+        // job can take. None due : General Service stays.
+        if (!this.scheduleId)
+        {
+            const due =
+                (rows ?? []).find(x =>
+                    x.StatusText === 'Due'
+                    && !!x.ScheduledServiceId
+                    && (x.ServiceType !== 'Free'
+                        || (this.logicalFree !== 'membership'
+                            && !(this.jobDate && this.openDay(x) && this.jobDate < this.openDay(x)))));
+
+            if (due)
+            {
+                this.onSchedule(due.ServiceVehicleScheduleId);
+                this.outsideAutoId = this.scheduleId;
+            }
+        }
+
+        this.cdr.detectChanges();
+    }
+
+    onLastServiceTaken(value: any):
+        void
+    {
+        this.lastServiceTakenNo = value === null || value === undefined || value === '' ? null : Number(value);
+        this.loadOutsideSchedule();
+        this.cdr.detectChanges();
+    }
 
     // The observations of the opening desk : picked from the list
     // of Workshop Configuration. One at least; a customer with no
@@ -419,6 +691,8 @@ implements OnInit
                 this.defaultObservationId =
                     (lists?.Observations ?? []).find(x => x.IsDefault === true && x.IsActive !== false)?.WorkshopObservationId ?? null;
 
+                this.canAddObservation = lists?.CanAdd === true;
+
                 this.putDefaultObservation();
 
                 this.cdr.detectChanges();
@@ -447,6 +721,84 @@ implements OnInit
         }
 
         this.cdr.detectChanges();
+    }
+
+    // New Observation (owner 2026-12-05) : one that is not in the
+    // list is typed here; it goes to the list of Workshop
+    // Configuration and onto this job. The same page action as on the
+    // estimate : Add Observation (Service Estimates).
+    canAddObservation = false;
+
+    newObsOpen = false;
+
+    newObsText = '';
+
+    newObsSaving = false;
+
+    openNewObservation():
+        void
+    {
+        this.newObsOpen = !this.newObsOpen;
+        this.newObsText = '';
+        this.cdr.detectChanges();
+
+        if (this.newObsOpen)
+        {
+            setTimeout(() => (document.querySelector('.jc-obs-new input') as HTMLInputElement | null)?.focus());
+        }
+    }
+
+    onNewObsText(value: any):
+        void
+    {
+        this.newObsText = String(value ?? '');
+    }
+
+    addNewObservation():
+        void
+    {
+        const name = this.newObsText.trim();
+
+        if (!this.canAddObservation || this.newObsSaving)
+        {
+            return;
+        }
+
+        if (!name)
+        {
+            this.toast.error('Observation', 'Type the new observation, then press Add.');
+            return;
+        }
+
+        this.newObsSaving = true;
+        this.cdr.detectChanges();
+
+        this.ws.addEstimateObservation(name).subscribe(
+        {
+            next:observation =>
+            {
+                this.newObsSaving = false;
+                this.newObsOpen = false;
+                this.newObsText = '';
+
+                // into the list (it may be there already : the same name)
+                if (!this.observationItems.some(x => x.value === observation.WorkshopObservationId))
+                {
+                    this.observationItems =
+                        [...this.observationItems, { label:observation.Name, value:observation.WorkshopObservationId }]
+                            .sort((a, b) => a.label.localeCompare(b.label));
+                }
+
+                // ... and onto the job
+                this.onObservationPick(observation.WorkshopObservationId);
+            },
+            error:error =>
+            {
+                this.newObsSaving = false;
+                this.failed(error, 'The observation could not be added.');
+                this.cdr.detectChanges();
+            }
+        });
     }
 
     // The customer has no complaint : the only observation
@@ -493,9 +845,13 @@ implements OnInit
         this.remarks = '';
         this.purchaseDate = '';
         this.lastServiceDate = '';
+        this.lastServiceTakenNo = null;
+        this.checklist = this.checklist.map(x => ({ ...x, Result:'', Note:'' }));
         this.openObs = [];
         this.putDefaultObservation();
         this.observationPick = null;
+        this.newObsOpen = false;
+        this.newObsText = '';
         this.openTab = 'open';
 
         this.cdr.detectChanges();
@@ -505,6 +861,7 @@ implements OnInit
         void
     {
         this.purchaseDate = date ? hrToText(date) : '';
+        this.loadOutsideSchedule();
         this.cdr.detectChanges();
     }
 
@@ -512,6 +869,13 @@ implements OnInit
         void
     {
         this.lastServiceDate = date ? hrToText(date) : '';
+
+        if (!this.lastServiceDate)
+        {
+            this.lastServiceTakenNo = null;
+        }
+
+        this.loadOutsideSchedule();
         this.cdr.detectChanges();
     }
 
@@ -767,6 +1131,8 @@ implements OnInit
         { id:'Waiting Parts', label:'Waiting Parts' },
         { id:'Work Done', label:'Work Done' },
         { id:'Ready', label:'Ready' },
+        { id:'Invoiced', label:'Closed' },
+        { id:'Delivered', label:'Delivered' },
         { id:'Cancelled', label:'Cancelled' }
     ];
 
@@ -785,11 +1151,11 @@ implements OnInit
         // under the customer, the bike no under the model
         { header:'Job Card', field:'JobCardNo', width:'250px', align:'left', subField:'DateText', subFigureField:'TokenText' },
         { header:'Customer', field:'CustomerName', width:'230px', align:'left', subField:'Mobile' },
-        { header:'Model', field:'ModelName', width:'240px', align:'left', subField:'BikeText' },
+        { header:'Model', field:'ModelText', width:'240px', align:'left', subField:'BikeText' },
         { header:'Job Type', field:'JobType', width:'160px', align:'left' },
         { header:'Working Now', field:'WorkingNow', width:'150px', align:'left' },
         { header:'Status', field:'StatusText', width:'175px', align:'left', dotField:'StatusColor' },
-        { header:'Actions', field:'actions', type:'actions', width:'180px', align:'center' }
+        { header:'Actions', field:'actions', type:'actions', width:'215px', align:'center' }
     ];
 
     rowActions:
@@ -798,6 +1164,10 @@ implements OnInit
         // (no stage button on a row, owner 2026-11-18 : a job is
         // assigned on the Job Card Assignment page, closed on its own
         // page)
+        // ... but Work Done (owner 2026-12-05) : the foreman takes the
+        // bike back from the technician. The icon opens the job card,
+        // so the job is seen first; Work Done is pressed there.
+        { key:'workDone', icon:'fas fa-flag-checkered', title:'Work Done : open the job card to mark its work done', tone:'success', visible:row => !!row?.CanWorkDone },
         { key:'tokens', icon:'fas fa-ticket', title:'Print the tokens', tone:'primary' },
         { key:'print', icon:'fas fa-print', title:'Print the job card', tone:'primary' }
     ];
@@ -1146,6 +1516,9 @@ implements OnInit
         return wsStatusColor(this.card?.Status ?? 'Open');
     }
 
+    // "Invoiced" is shown as "Closed" (owner 2026-12-06)
+    readonly statusShown = wsJobStatus;
+
     // Header ribbon (2026-11-17 : the layout of the Service Estimate)
     get branchName(): string
     {
@@ -1273,10 +1646,11 @@ implements OnInit
                     this.all =
                         (cards ?? []).map(x => ({
                             ...x,
+                            ModelText:wsModelText(x.BrandName, x.ModelName),
                             DateText:wsDay(x.JobDate),
                             TokenText:jobToken(x.WelcomeTokenNo, x.JobDate),
                             // a later job of a busy technician : it waits
-                            StatusText:x.WaitingBehind ? `${x.Status} - Waiting` : x.Status === 'Open' ? 'Pending' : x.Status,
+                            StatusText:x.WaitingBehind ? `${x.Status} - Waiting` : x.Status === 'Open' ? 'Pending' : wsJobStatus(x.Status),
                             BikeText:x.RegistrationNo || x.ChassisNo || x.EngineNo,
                             StatusColor:x.WaitingBehind ? '#d97706' : wsStatusColor(x.Status),
                             WorkingNow:x.WorkingNow || (x.WaitingBehind ? `After ${x.WaitingBehind.slice(-5)}` : '')
@@ -1466,6 +1840,189 @@ implements OnInit
         {
             this.print(event.row?.PublicId, true);
         }
+
+        // the job card opens; Work Done is on its command center
+        if (event.key === 'workDone')
+        {
+            this.view(event.row);
+        }
+    }
+
+    // Work Done on the command center : a saved job whose work has
+    // started, for a user with the Job Card Work Done permission
+    get canWorkDone():
+        boolean
+    {
+        return this.mode !== 'add' && this.mode !== 'list' && !!this.card?.CanWorkDone && this.lookups?.Access?.CanWorkDone === true;
+    }
+
+    // Reopen Work (owner 2026-12-06) : a job marked Work Done goes
+    // back to work before it is closed - the reason is asked
+    get canReopenWork():
+        boolean
+    {
+        return this.mode !== 'add' && this.mode !== 'list' && !!this.card?.CanReopenWork && this.lookups?.Access?.CanReopenWork === true;
+    }
+
+    reopenOpen =
+        false;
+
+    reopenReason =
+        '';
+
+    reopenBusy =
+        false;
+
+    openReopen():
+        void
+    {
+        this.reopenReason = '';
+        this.reopenBusy = false;
+        this.reopenOpen = true;
+    }
+
+    closeReopen():
+        void
+    {
+        if (!this.reopenBusy)
+        {
+            this.reopenOpen = false;
+        }
+    }
+
+    onReopenReason(value: any):
+        void
+    {
+        this.reopenReason = String(value ?? '');
+    }
+
+    saveReopen():
+        void
+    {
+        const card = this.card;
+
+        const reason = this.reopenReason.trim();
+
+        if (!card?.PublicId)
+        {
+            return;
+        }
+
+        if (!reason)
+        {
+            this.toast.error('Reopen Work', 'Say why the work is reopened.');
+
+            return;
+        }
+
+        this.reopenBusy = true;
+
+        // the progress dialog, like every save (owner 2026-12-06)
+        this.reopenOpen = false;
+        this.cdr.detectChanges();
+
+        this.progress.show('Reopen Work', `Reopening the work of ${card.JobCardNo}...`);
+
+        this.ws.reopenWork(card.PublicId, reason).subscribe(
+        {
+            next:saved =>
+                this.progress.finish(() =>
+                {
+                    this.reopenBusy = false;
+
+                    this.toast.success('Reopen Work', `${saved.JobCardNo} is back in work : change its parts and services in Job Card Requirements.`);
+
+                    // back to the list : the job is in work again
+                    this.goToList();
+                }),
+            error:error =>
+            {
+                this.progress.fail();
+
+                // the pop-up comes back with the reason typed
+                this.reopenBusy = false;
+                this.reopenOpen = true;
+                this.failed(error, 'The work of the job could not be reopened.');
+                this.cdr.detectChanges();
+            }
+        });
+    }
+
+    // Work Done : asked first. The time of the work is closed, the
+    // technician and the bay are free, the next waiting job of the
+    // technician starts. Job Closing comes later.
+    workDone():
+        void
+    {
+        const row = this.card;
+
+        if (!row?.PublicId || this.isSaving)
+        {
+            return;
+        }
+
+        this.confirmDialog.open(
+            'Work Done',
+            `Mark the work of ${row.JobCardNo} done? ${row.TechnicianName ? row.TechnicianName + ' and the bay are' : 'The technician and the bay are'} free after it; the job waits for Job Closing.`,
+            () =>
+            {
+                // the progress dialog, like every save (owner 2026-12-06)
+                this.progress.show('Work Done', `Marking the work of ${row.JobCardNo} done...`);
+
+                this.ws.workDone(row.PublicId).subscribe(
+                {
+                    next:card =>
+                        this.progress.finish(() =>
+                        {
+                            this.toast.success('Work Done', `${card.JobCardNo} : the work is done${card.WorkMinutes != null ? ' in ' + wsMinutes(card.WorkMinutes) : ''}.`);
+
+                            // back to the list (owner 2026-12-06) : the job
+                            // waits there for Job Card Closing
+                            this.goToList();
+                        }),
+                    error:error =>
+                    {
+                        this.progress.fail();
+                        this.failed(error, 'The job could not be marked Work Done.');
+                    }
+                });
+            },
+            'Work Done',
+            'Not Yet');
+    }
+
+    // The times of the job on the panel : entry, start, work done
+    // and the time taken
+    get entryTimeText():
+        string
+    {
+        return this.card?.CheckInAt ? wsDateTime(this.card.CheckInAt) : '';
+    }
+
+    get startTimeText():
+        string
+    {
+        const card = this.card;
+
+        return !card ? ''
+            : card.WorkStartedAt ? wsDateTime(card.WorkStartedAt)
+            : card.AssignedAt && ['Assigned', 'Allocated'].includes(card.Status) ? 'Waiting'
+            : '';
+    }
+
+    get doneTimeText():
+        string
+    {
+        return this.card?.WorkDoneAt ? wsDateTime(this.card.WorkDoneAt) : '';
+    }
+
+    get timeTakenText():
+        string
+    {
+        const card = this.card;
+
+        return !card || card.WorkMinutes == null ? ''
+            : wsMinutes(card.WorkMinutes) + (card.WorkDoneAt ? '' : ' so far');
     }
 
     print(publicId?: string, tokens = false):
@@ -1493,15 +2050,25 @@ implements OnInit
             'Delete Job Card',
             `Delete ${row.JobCardNo}? Only an Open or a Cancelled job card with no technician time can be deleted.`,
             () =>
+            {
+                // the progress dialog, like every save (owner 2026-12-06)
+                this.progress.show('Deleting', `Deleting ${row.JobCardNo}...`);
+
                 this.ws.deleteJobCard(row.PublicId).subscribe(
                 {
                     next:() =>
+                        this.progress.finish(() =>
+                        {
+                            this.toast.success('Deleted', `${row.JobCardNo} was deleted.`);
+                            this.loadList();
+                        }),
+                    error:error =>
                     {
-                        this.toast.success('Deleted', `${row.JobCardNo} was deleted.`);
-                        this.loadList();
-                    },
-                    error:error => this.failed(error, 'The job card could not be deleted.')
-                }),
+                        this.progress.fail();
+                        this.failed(error, 'The job card could not be deleted.');
+                    }
+                });
+            },
             'Delete',
             'Keep',
             'danger');
@@ -1566,7 +2133,7 @@ implements OnInit
         const card$: Observable<JobCard | null> =
             this.mode === 'add' ? of(null) : this.ws.getJobCard(this.entityId);
 
-        forkJoin({ lookups:this.ws.getJobCardLookups(), card:card$ })
+        forkJoin({ lookups:this.ws.getJobCardLookups(this.mode === 'add'), card:card$ })
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe(
             {
@@ -1703,6 +2270,7 @@ implements OnInit
 
         this.purchaseDate = (card.PurchaseDate ?? '').substring(0, 10);
         this.lastServiceDate = (card.LastServiceDate ?? '').substring(0, 10);
+        this.lastServiceTakenNo = card.LastServiceTakenNo ?? null;
 
         this.openObs =
             (card.Observations ?? []).map(x => ({
@@ -1720,7 +2288,12 @@ implements OnInit
         this.outOpen = false;
         this.outCancel = '';
 
-        if (this.section === 'parts' || this.section === 'services')
+        this.outPartRows = [];
+        this.outWorkRows = [];
+
+        // (the step Outsourcing of an assigned job needs them too)
+        if (this.section === 'parts' || this.section === 'services'
+            || (this.simple && !['Open', 'Cancelled'].includes(card.Status)))
         {
             this.loadOutsourced();
         }
@@ -1745,6 +2318,7 @@ implements OnInit
         this.jobType = card.JobType ?? '';
         this.scheduleId = card.ServiceVehicleScheduleId ?? null;
         this.scheduleName = card.ScheduleName ?? '';
+        this.loadCardSchedules(card);
         this.membershipClaim = !!card.MembershipClaim;
         this.membershipConvert = !!card.MembershipConvert;
         this.membershipKey = '';
@@ -1900,6 +2474,7 @@ implements OnInit
         this.jobDate = date ? hrToText(date) : '';
         this.previewNo();
         this.loadMembership();
+        this.loadOutsideSchedule();
         this.cdr.detectChanges();
     }
 
@@ -2172,6 +2747,10 @@ implements OnInit
         this.brandName = model?.BrandName ?? '';
         this.brandManagementId = model?.BrandManagementId ?? null;
 
+        // the services of another brand's policy
+        this.lastServiceTakenNo = null;
+
+        this.loadOutsideSchedule();
         this.buildServiceItems();
         this.cdr.detectChanges();
     }
@@ -2392,6 +2971,9 @@ implements OnInit
     {
         return this.scheduleItems.length > 0 ? 'Which service of the schedule?'
             : this.serviceVehicleId ? 'No service left on the schedule'
+            // a bike not sold by us, of a brand with a Service Policy :
+            // its schedule comes from the dates given below
+            : this.lastServiceItems.length > 0 ? 'Give the bike dates'
             : 'No schedule : not a bike sold by us';
     }
 
@@ -3008,6 +3590,8 @@ implements OnInit
     {
         this.purchaseDate = '';
         this.lastServiceDate = '';
+        this.lastServiceTakenNo = null;
+        this.bikeKnownHere = false;
         this.chassisNo = '';
         this.engineNo = '';
         this.registrationNo = '';
@@ -3040,7 +3624,7 @@ implements OnInit
 
     bikeLine(bike: JobCardBike): string
     {
-        return [bike.RegistrationNo, bike.ChassisNo, [bike.BrandName, bike.ModelName].filter(x => !!x).join(' '), bike.ColorName]
+        return [bike.RegistrationNo, bike.ChassisNo, wsModelText(bike.BrandName, bike.ModelName), bike.ColorName]
             .filter(x => !!x)
             .join('  |  ');
     }
@@ -3071,23 +3655,21 @@ implements OnInit
 
         this.purchaseDate = (bike.PurchaseDate || bike.SaleDate || '').substring(0, 10);
         this.lastServiceDate = (bike.LastServiceDate ?? '').substring(0, 10);
+        this.lastServiceTakenNo = null;
+        this.bikeKnownHere = !bike.ServiceVehicleId && !bike.CustomerOnly && !!bike.LastServiceDate;
 
         this.bikeInfo =
             [
-                bike.SaleDate ? `Sold ${wsDay(bike.SaleDate)}` : 'Not sold by us',
+                bike.Outside
+                    ? (bike.SaleDate ? `Not sold by us, bought ${wsDay(bike.SaleDate)}` : 'Not sold by us')
+                    : bike.SaleDate ? `Sold ${wsDay(bike.SaleDate)}` : 'Not sold by us',
                 bike.SaleDate ? (bike.InWarranty ? 'In warranty' : 'Out of warranty') : '',
                 bike.LastKm ? `Last ${bike.LastKm} km` : ''
             ]
             .filter(x => !!x)
             .join('  |  ');
 
-        this.schedules = bike.Schedules ?? [];
-
-        this.scheduleItems =
-            this.schedules.map(x => ({
-                label:[x.ServiceName, x.ServiceType, x.DueDate ? `due ${wsDay(x.DueDate)}` : '', x.ServiceType === 'Free' && x.LastDate && this.openDay(x) ? `open ${wsDay(this.openDay(x))} to ${wsDay(x.LastDate)}` : x.LastDate ? `till ${wsDay(x.LastDate)}` : '', x.StatusText, x.EnquiryNo].filter(v => !!v).join('  |  '),
-                value:x.ServiceVehicleScheduleId
-            }));
+        this.putSchedules(bike.Schedules ?? []);
 
         this.scheduleId = null;
         this.scheduleName = '';
@@ -3095,9 +3677,62 @@ implements OnInit
 
         this.bikeChoices = [];
 
+        // a bike of an earlier card, not kept yet : by its dates
+        this.loadOutsideSchedule();
+
         this.buildServiceItems();
         this.loadMembership(true);
         this.cdr.detectChanges();
+    }
+
+    // The scheduled services of the bike, in the Scheduled Service box
+    private putSchedules(rows: JobCardBike['Schedules']):
+        void
+    {
+        this.schedules = rows ?? [];
+
+        this.scheduleItems =
+            this.schedules.map(x => ({
+                label:[x.ServiceName, x.ServiceType, x.DueDate ? `due ${wsDay(x.DueDate)}` : '', x.ServiceType === 'Free' && x.LastDate && this.openDay(x) ? `open ${wsDay(this.openDay(x))} to ${wsDay(x.LastDate)}` : x.LastDate ? `till ${wsDay(x.LastDate)}` : '', x.StatusText, x.EnquiryNo].filter(v => !!v).join('  |  '),
+                value:x.ServiceVehicleScheduleId
+            }));
+    }
+
+    // A saved card that can still be changed : the scheduled services
+    // of its bike are read, so one can be put on it (owner 2026-12-05 :
+    // an outside bike gets its schedule when its first card is saved)
+    private loadCardSchedules(card: JobCard):
+        void
+    {
+        const vehicleId = card.ServiceVehicleId ?? null;
+
+        const chassis = (card.ChassisNo ?? '').trim();
+
+        if (!vehicleId || chassis.length < 3 || !this.canEdit)
+        {
+            return;
+        }
+
+        this.ws.findBikes(chassis).subscribe(
+        {
+            next:bikes =>
+            {
+                if (this.card?.PublicId !== card.PublicId || this.serviceVehicleId !== vehicleId)
+                {
+                    return;
+                }
+
+                const bike = (bikes ?? []).find(x => x.ServiceVehicleId === vehicleId);
+
+                if (bike)
+                {
+                    this.putSchedules(bike.Schedules ?? []);
+                    this.cdr.detectChanges();
+                }
+            },
+            // the card works without them
+            error:() => undefined
+        });
     }
 
     // The bike is typed again (a bike not sold by us)
@@ -3618,17 +4253,22 @@ implements OnInit
 
         this.outSaving = true;
 
+        // the progress dialog, like every save (owner 2026-12-06)
+        this.progress.show('Cancelling', `Cancelling ${row.PurchaseNo}...`);
+
         this.ws.cancelOutsourcedPart(publicId, row.PublicId, this.outReason.trim()).subscribe(
         {
             next:out =>
-            {
-                this.outSaving = false;
-                this.outCancel = '';
-                this.toast.success('Success', `${row.PurchaseNo} was cancelled.`);
-                this.setOutsourced(out);
-            },
+                this.progress.finish(() =>
+                {
+                    this.outSaving = false;
+                    this.outCancel = '';
+                    this.toast.success('Success', `${row.PurchaseNo} was cancelled.`);
+                    this.setOutsourced(out);
+                }),
             error:error =>
             {
+                this.progress.fail();
                 this.outSaving = false;
                 this.failed(error, 'The outsourced part could not be cancelled.');
             }
@@ -3883,6 +4523,70 @@ implements OnInit
         row.Note = (event.target as HTMLInputElement).value;
     }
 
+    // The New Job page, step Checklist : how many are marked
+    get checkedCount(): number
+    {
+        return this.checklist.filter(x => !!x.Result).length;
+    }
+
+    get notOkCount(): number
+    {
+        return this.checklist.filter(x => x.Result === 'Not OK').length;
+    }
+
+    // The note of an item : shown for a Not OK item, for one that
+    // has a note, and for one opened with its note button
+    private readonly checkNotesOpen = new Set<number>();
+
+    checkNoteShown(row: CheckLine): boolean
+    {
+        return row.Result === 'Not OK' || !!(row.Note ?? '').trim() || this.checkNotesOpen.has(row.WorkshopChecklistItemId);
+    }
+
+    toggleCheckNote(row: CheckLine):
+        void
+    {
+        if (this.checkNotesOpen.has(row.WorkshopChecklistItemId))
+        {
+            this.checkNotesOpen.delete(row.WorkshopChecklistItemId);
+        }
+        else
+        {
+            this.checkNotesOpen.add(row.WorkshopChecklistItemId);
+        }
+
+        this.cdr.detectChanges();
+    }
+
+    // Every item is marked
+    get allChecked(): boolean
+    {
+        return this.checklist.length > 0 && this.checkedCount === this.checklist.length;
+    }
+
+    // All OK : every item not marked yet becomes OK (the marked ones
+    // stay as they are). Pressed again, when every item is marked :
+    // all the marks are taken off (owner 2026-12-05); the notes stay.
+    markAllOk():
+        void
+    {
+        const clear = this.allChecked;
+
+        for (const row of this.checklist)
+        {
+            if (clear)
+            {
+                row.Result = '';
+            }
+            else if (!row.Result)
+            {
+                row.Result = 'OK';
+            }
+        }
+
+        this.cdr.detectChanges();
+    }
+
     //===========================================================
     // Save
     //===========================================================
@@ -4011,10 +4715,33 @@ implements OnInit
                 return null;
             }
 
+            // no purchase date : which service the last one was
+            // (a brand with a Service Policy only)
+            if (!this.serviceVehicleId && this.jobType !== 'Internal' && !this.purchaseDate && this.lastServiceDate
+                && this.lastServiceTakenNo === null && this.lastServiceItems.length > 0 && !this.bikeKnownHere)
+            {
+                this.openTab = 'open';
+                this.toast.error('Validation', 'Pick the Last Service Taken : which service the bike took on the last service date. It is needed when the purchase date is not given.');
+                this.cdr.detectChanges();
+                return null;
+            }
+
             if (this.openObs.length === 0)
             {
                 this.openTab = 'observations';
                 this.toast.error('Validation', 'Pick one observation at least. The customer has no complaint : press No complaint or problem.');
+                this.cdr.detectChanges();
+                return null;
+            }
+
+            // the check-in checklist is compulsory (owner 2026-12-06) :
+            // every item marked OK, Not OK or N/A
+            if (this.checklist.length > 0 && !this.allChecked)
+            {
+                const left = this.checklist.length - this.checkedCount;
+
+                this.openTab = 'checklist';
+                this.toast.error('Validation', `The checklist is not complete : ${left} ${left === 1 ? 'item is' : 'items are'} not marked. Mark every item OK, Not OK or N/A (step Checklist).`);
                 this.cdr.detectChanges();
                 return null;
             }
@@ -4023,6 +4750,7 @@ implements OnInit
         return {
             PurchaseDate:this.simple ? this.purchaseDate : null,
             LastServiceDate:this.simple ? this.lastServiceDate : null,
+            LastServiceTakenNo:this.simple && !this.serviceVehicleId ? this.lastServiceTakenNo : null,
             Observations:this.simple
                 ? this.openObs.map(x => ({ WorkshopObservationId:x.WorkshopObservationId, Observation:x.Observation, Note:x.Note.trim() }))
                 : null,
@@ -4043,7 +4771,9 @@ implements OnInit
             KmReading:km,
             FuelLevel:this.fuelLevel,
             JobType:this.jobType,
-            ServiceVehicleScheduleId:this.scheduleId,
+            // below zero : a service of an outside bike's preview
+            ServiceVehicleScheduleId:this.scheduleId && this.scheduleId > 0 ? this.scheduleId : null,
+            OutsideScheduleNo:this.scheduleId && this.scheduleId < 0 ? -this.scheduleId : null,
             MembershipClaim:this.membershipClaim,
             MembershipConvert:this.membershipClaim && this.membershipConvert,
             ServiceEnquiryId:this.enquiryId,
@@ -4368,19 +5098,24 @@ implements OnInit
 
         this.isSaving = true;
 
+        // the progress dialog, like every save (owner 2026-12-06)
+        this.progress.show('Start Work', 'Starting the work...');
+
         this.ws.startWork(this.card.PublicId, this.workTechnicianId, this.workBayId, this.workNote.trim()).subscribe(
         {
             next:card =>
-            {
-                this.isSaving = false;
-                this.workTechnicianId = null;
-                this.workNote = '';
-                this.applyState(card);
-                this.toast.success('Technician Time', 'The work has started.');
-                this.cdr.detectChanges();
-            },
+                this.progress.finish(() =>
+                {
+                    this.isSaving = false;
+                    this.workTechnicianId = null;
+                    this.workNote = '';
+                    this.applyState(card);
+                    this.toast.success('Technician Time', 'The work has started.');
+                    this.cdr.detectChanges();
+                }),
             error:error =>
             {
+                this.progress.fail();
                 this.isSaving = false;
                 this.failed(error, 'The work could not be started.');
             }
@@ -4397,16 +5132,21 @@ implements OnInit
 
         this.isSaving = true;
 
+        // the progress dialog, like every save (owner 2026-12-06)
+        this.progress.show('Stop Work', 'Stopping the work...');
+
         this.ws.stopWork(this.card.PublicId, entry.JobCardWorkEntryId).subscribe(
         {
             next:card =>
-            {
-                this.isSaving = false;
-                this.applyState(card);
-                this.cdr.detectChanges();
-            },
+                this.progress.finish(() =>
+                {
+                    this.isSaving = false;
+                    this.applyState(card);
+                    this.cdr.detectChanges();
+                }),
             error:error =>
             {
+                this.progress.fail();
                 this.isSaving = false;
                 this.failed(error, 'The work could not be stopped.');
             }
@@ -4427,15 +5167,25 @@ implements OnInit
             'Remove Time Stamp',
             `Remove the time of ${entry.TechnicianName}?`,
             () =>
+            {
+                // the progress dialog, like every save (owner 2026-12-06)
+                this.progress.show('Removing', `Removing the time of ${entry.TechnicianName}...`);
+
                 this.ws.deleteWork(card.PublicId, entry.JobCardWorkEntryId).subscribe(
                 {
                     next:result =>
+                        this.progress.finish(() =>
+                        {
+                            this.applyState(result);
+                            this.cdr.detectChanges();
+                        }),
+                    error:error =>
                     {
-                        this.applyState(result);
-                        this.cdr.detectChanges();
-                    },
-                    error:error => this.failed(error, 'The work entry could not be removed.')
-                }),
+                        this.progress.fail();
+                        this.failed(error, 'The work entry could not be removed.');
+                    }
+                });
+            },
             'Remove',
             'Keep',
             'danger');

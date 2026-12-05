@@ -147,6 +147,19 @@ public class ServicePolicyRepository :
     // General Service follow-up (owner 2026-12-05) : every 0 - 3650
     // days or 0 - 120 months, for 0 - 50 years from the sale date.
     // 0 on either : the brand has no general service follow-up
+    // The General Service charge : whole taka, 0 = none
+    private static decimal GeneralCharge(decimal charge)
+    {
+        if (charge < 0m || charge > 9999999m)
+        {
+            throw new InvalidOperationException(
+                "General Service Charge must be between 0 and 9,999,999.");
+        }
+
+        return decimal.Round(charge, 0, MidpointRounding.AwayFromZero);
+    }
+
+
     private static (int Every, string Unit, int Years) GeneralRule(int every, string? unit, int years)
     {
         string u =
@@ -262,6 +275,9 @@ public class ServicePolicyRepository :
 
                         FollowUpYears =
                             x.FollowUpYears,
+
+                        GeneralServiceCharge =
+                            x.GeneralServiceCharge,
 
                         FreeServiceCount =
                             x.FreeServiceCount,
@@ -2025,6 +2041,9 @@ public class ServicePolicyRepository :
                 FollowUpYears =
                     followUpYears,
 
+                GeneralServiceCharge =
+                    GeneralCharge(dto.GeneralServiceCharge),
+
                 FreeServiceCount =
                     schedule.Count(x => x.ServiceType == FreeType),
 
@@ -2208,6 +2227,9 @@ public class ServicePolicyRepository :
 
         entity.FollowUpYears =
             followUpYears;
+
+        entity.GeneralServiceCharge =
+            GeneralCharge(dto.GeneralServiceCharge);
 
         entity.FreeServiceCount =
             schedule.Count(x => x.ServiceType == FreeType);

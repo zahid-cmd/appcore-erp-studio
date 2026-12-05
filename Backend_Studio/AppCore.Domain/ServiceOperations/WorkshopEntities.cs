@@ -241,6 +241,19 @@ public class JobCards
 
     public long? AssignedBy { get; set; }
 
+    // The work of the job (owner 2026-12-05). It starts with the
+    // assignment when the technician is free, else when the earlier
+    // job of the technician is marked Work Done; it ends when this
+    // job is marked Work Done (the technician and the bay are free
+    // again - Job Closing comes later, with the customer).
+    public DateTime? WorkStartedAt { get; set; }
+
+    public DateTime? WorkDoneAt { get; set; }
+
+    // Reopen Work (owner 2026-12-06) : how many times the work was
+    // taken back from Work Done for rework, before the job was closed
+    public int ReworkCount { get; set; }
+
     // The Assignment page (2026-11-18) : the foreman / supervisor
     // and the technician (one, an employee for now), the standard
     // time of the picked services and the time allowed for the job
@@ -270,6 +283,14 @@ public class JobCards
     public DateOnly? PurchaseDate { get; set; }
 
     public DateOnly? LastServiceDate { get; set; }
+
+    // A bike of another showroom, first time here : which service
+    // that last one was (owner 2026-12-05). null : not told; 0 :
+    // General Service; 1.. : that scheduled service of the brand's
+    // Service Policy. The text as it was shown.
+    public int? LastServiceTakenNo { get; set; }
+
+    public string LastServiceTaken { get; set; } = string.Empty;
 
     // What the engineer finds the bike needs
     public string BasicRequirement { get; set; } = string.Empty;

@@ -856,26 +856,20 @@
     align-items: start;
 }
 
-/* Row 1 : Job | Customer. Row 2 : the check-in | the token. Row 3 :
-   the bike, the whole width (in the page : job, check-in, customer,
-   bike, token) */
-.jc-open > :nth-child(3)
+/* Row 1 : Job | Customer. Row 2 : the bike, the whole width. Row 3 :
+   the check-in, the whole width (owner 2026-12-05 : the bike above
+   the check-in; the serial token is in the toolbar). In the page :
+   job, customer, bike, check-in. */
+.jc-open > :nth-child(2)
 {
     grid-column: 2 / -1;
     grid-row: 1;
 }
 
-.jc-open > :nth-child(2)
+.jc-open > :nth-child(4)
 {
-    grid-column: 1 / 3;
-    grid-row: 2;
-}
-
-.jc-open > :nth-child(5)
-{
-    grid-column: 3;
-    grid-row: 2;
-    align-self: stretch;
+    grid-column: 1 / -1;
+    grid-row: 3;
 }
 
 /* The token : as tall as the check-in, the number big */
@@ -930,10 +924,10 @@
     color: #16a34a;
 }
 
-.jc-open > :nth-child(4)
+.jc-open > :nth-child(3)
 {
     grid-column: 1 / -1;
-    grid-row: 3;
+    grid-row: 2;
 }
 
 /* Every card of the page : the same header, as tall as the one
@@ -947,7 +941,7 @@
 
 /* Job and Customer : the same height */
 .jc-open > :nth-child(1),
-.jc-open > :nth-child(3)
+.jc-open > :nth-child(2)
 {
     align-self: stretch;
 }
@@ -958,10 +952,11 @@
     grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
 }
 
-/* the bike, wide : chassis and engine numbers are long */
-.jc-open > :nth-child(4) .se-fields-3
+/* the bike, wide : motor bike | registration | chassis | engine
+   (chassis and engine numbers are long) */
+.jc-open > :nth-child(3) .se-fields-3
 {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 1.6fr) minmax(0, 1.2fr);
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1.5fr);
 }
 
 .jc-open-facts
@@ -1004,8 +999,7 @@
 
     .jc-open > :nth-child(2),
     .jc-open > :nth-child(3),
-    .jc-open > :nth-child(4),
-    .jc-open > :nth-child(5)
+    .jc-open > :nth-child(4)
     {
         grid-column: auto;
         grid-row: auto;
@@ -1026,10 +1020,218 @@
     min-height: 0;
 }
 
+/* --------------------------------------------------------------
+   An assigned job : its parts, its service charges and a summary,
+   read only (owner 2026-12-06)
+-------------------------------------------------------------- */
+
+.jcw-row
+{
+    display: grid;
+    gap: 12px;
+    align-items: center;
+    padding: 7px 20px;
+    font-size: 13px;
+    color: #0f172a;
+}
+
+.jcw-row-parts
+{
+    grid-template-columns: 30px minmax(0, 1fr) 90px 90px 100px 110px 120px;
+}
+
+.jcw-row-services
+{
+    grid-template-columns: 30px minmax(0, 1.3fr) minmax(0, 1fr) 70px 110px 120px;
+}
+
+.jcw-head
+{
+    flex: 0 0 auto;
+    border-bottom: 1px solid #e6ecf5;
+    color: #64748b;
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.jcw-rows
+{
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.jcw-rows > .jcw-row + .jcw-row
+{
+    border-top: 1px solid #f1f5f9;
+}
+
+.jcw-right
+{
+    text-align: right;
+}
+
+.jcw-no
+{
+    color: #64748b;
+}
+
+.jcw-name
+{
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.jcw-name > b,
+.jcw-note
+{
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 600;
+}
+
+.jcw-note
+{
+    font-weight: 400;
+    color: #475569;
+}
+
+.jcw-name > small
+{
+    color: #64748b;
+    font-size: 11.5px;
+    white-space: pre;
+}
+
+.jcw-row.is-short
+{
+    background: #fef2f2;
+}
+
+.jcw-row.is-short .jcw-short
+{
+    color: #b91c1c;
+    font-weight: 700;
+}
+
+.se-card-header > .jcw-count
+{
+    margin-left: auto;
+}
+
+.se-card-header > .jcw-warn
+{
+    margin-left: auto;
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: #fee2e2;
+    color: #b91c1c;
+    font-weight: 600;
+}
+
+.se-card-header > .jcw-warn + .jcw-count
+{
+    margin-left: 10px;
+}
+
+.jcw-sum
+{
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    padding: 16px 20px 6px;
+}
+
+.jcw-tile
+{
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 12px 16px;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background: #f8fafc;
+}
+
+.jcw-tile > span
+{
+    color: #64748b;
+    font-size: 12px;
+}
+
+.jcw-tile > b
+{
+    color: #0f172a;
+    font-size: 20px;
+}
+
+.jcw-tile > small
+{
+    color: #64748b;
+    font-size: 11.5px;
+}
+
+.jcw-tile-total
+{
+    border-color: #bbf7d0;
+    background: #f0fdf4;
+}
+
+.jcw-tile-total > b
+{
+    color: #15803d;
+}
+
+.jcw-facts
+{
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px 14px;
+    padding: 12px 20px;
+}
+
+.jcw-facts > div
+{
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.jcw-facts > div > span
+{
+    color: #64748b;
+    font-size: 11.5px;
+}
+
+.jcw-facts > div > b
+{
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: #0f172a;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.jcw-alert
+{
+    margin: 4px 20px 10px;
+    padding: 9px 14px;
+    border: 1px solid #fecaca;
+    border-radius: 8px;
+    background: #fef2f2;
+    color: #b91c1c;
+    font-size: 12.5px;
+}
+
 .jc-obs-pick
 {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto auto;
     gap: 14px;
     align-items: end;
     padding: 12px 20px;
@@ -1113,7 +1315,7 @@
     gap: 10px;
     height: auto;
     min-height: 0;
-    padding: 0 150px 0 0;
+    padding: 0;
     border: 0;
     border-radius: 0;
     background: none;
@@ -1400,6 +1602,679 @@
 /* New Job : Remarks in the bike card, two boxes wide (owner 2026-12-05) */
 .jc-remarks-wide
 {
-    grid-column: span 2;
+    grid-column: 1 / -1;
     min-width: 0;
+}
+
+/*---------------------------------------------------------------
+  New Job : the toolbar (owner 2026-12-05)
+
+  Steps | the customer search, a fixed block in the centre (the
+  box and Change, each with its own width : nothing moves when a
+  customer is picked) | the serial token at the right end, its
+  serial as tall as the toolbar.
+---------------------------------------------------------------*/
+
+.jc-tool-search.se-card-header
+{
+    display: grid;
+    grid-template-columns: minmax(0, 520px) 98px;
+    align-items: center;
+    justify-content: center;
+    column-gap: 12px;
+}
+
+.jc-tool-search .se-cust-search
+{
+    width: 100%;
+    max-width: none;
+}
+
+.jc-tool-search .se-head-link
+{
+    justify-self: start;
+    height: 34px;
+    padding: 0 12px;
+    border: 1px solid #c7d7f5;
+    border-radius: 9px;
+    background: #f4f8ff;
+    color: #1e3a8a;
+}
+
+.jc-tool-search .se-head-link:hover
+{
+    background: #e8f0ff;
+    text-decoration: none;
+}
+
+.jc-tool-search .se-head-link:disabled
+{
+    border-color: #e5eaf2;
+    background: #f8fafc;
+    color: #b6c0cf;
+    cursor: default;
+}
+
+/* The token : out to the top, the bottom and the right edge of the
+   toolbar (its padding is 8px 18px; with the step tabs it is 68px
+   tall, 66px inside its border) */
+.jc-tool-token
+{
+    flex: 0 0 auto;
+    display: flex;
+    align-items: stretch;
+    align-self: stretch;
+    height: 66px;
+    margin: -15px -18px -15px 6px;
+    border-left: 1px solid #dbe5f3;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.jc-tool-token-text
+{
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 3px;
+    /* a width of its own : the search does not move when the
+       token arrives */
+    min-width: 178px;
+    box-sizing: border-box;
+    padding: 0 12px 0 14px;
+    line-height: 1;
+}
+
+.jc-tool-token-text > small
+{
+    color: #64748b;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.jc-tool-token-text > small > i
+{
+    margin-right: 3px;
+    color: #1e3a8a;
+}
+
+/* the date in front of the serial */
+.jc-tool-token-text > span
+{
+    color: #334155;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+}
+
+/* the serial : a light green block, the whole height */
+.jc-tool-token > b
+{
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 116px;
+    padding: 0 16px;
+    background: #dcfce7;
+    color: #15803d;
+    font-size: 46px;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: 2px;
+}
+
+
+/*---------------------------------------------------------------
+  New Job : a new observation (owner 2026-12-05)
+---------------------------------------------------------------*/
+
+.jc-obs-new-btn
+{
+    border-color: #c7d7f5;
+    background: #f4f8ff;
+    color: #1e3a8a;
+}
+
+.jc-obs-new-btn.is-on
+{
+    border-color: #93b4f5;
+    background: #e8f0ff;
+    color: #1e3a8a;
+}
+
+.jc-obs-new
+{
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 10px;
+    align-items: center;
+    padding: 10px 20px;
+    border-bottom: 1px solid #e6ecf5;
+    background: #f8fbff;
+}
+
+.jc-obs-add-btn
+{
+    border-color: #2563eb;
+    background: #2563eb;
+    color: #ffffff;
+}
+
+.jc-obs-new .jc-obs-none-btn:disabled
+{
+    opacity: 0.6;
+    cursor: default;
+}
+
+
+/*---------------------------------------------------------------
+  New Job / Update Job / View Job : while it loads, the loader
+  alone (owner 2026-12-05)
+---------------------------------------------------------------*/
+
+.ws-body.jc-loading
+{
+    display: flex;
+    min-height: 420px;
+}
+
+.ws-body.jc-loading > :not(.se-loading)
+{
+    display: none;
+}
+
+/*---------------------------------------------------------------
+  New Job : the step Checklist (owner 2026-12-05)
+
+  A progress line under the header, then one tile per item, two in
+  a row. The tile takes the colour of its mark : green OK, red Not
+  OK, grey N/A.
+---------------------------------------------------------------*/
+
+.se-card-header > .jc-check-all
+{
+    height: 30px;
+    margin-left: auto;
+    padding: 0 12px;
+    font-size: 13px;
+}
+
+.se-card-header > .jc-check-all ~ .se-count
+{
+    margin-left: 8px;
+}
+
+.jc-check-all:disabled
+{
+    opacity: 0.5;
+    cursor: default;
+}
+
+.se-count.jc-check-bad
+{
+    background: #fee2e2;
+    color: #b91c1c;
+}
+
+.se-count.jc-check-done
+{
+    background: #dcfce7;
+    color: #15803d;
+}
+
+.jc-check-bar
+{
+    flex: 0 0 auto;
+    height: 4px;
+    background: #edf1f8;
+}
+
+.jc-check-bar > span
+{
+    display: block;
+    height: 100%;
+    border-radius: 0 4px 4px 0;
+    background: #22c55e;
+    transition: width .2s ease;
+}
+
+.jc-check-grid
+{
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 14px;
+    align-content: start;
+    align-items: start;
+    padding: 14px 20px 16px;
+    overflow-y: auto;
+}
+
+.jc-check-grid > .jc-obs-empty
+{
+    grid-column: 1 / -1;
+}
+
+.jc-check-tile
+{
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 9px 10px 9px 12px;
+    border: 1px solid #e3e9f2;
+    border-left: 4px solid #cbd5e1;
+    border-radius: 12px;
+    background: #ffffff;
+    transition: background .15s ease, border-color .15s ease;
+}
+
+.jc-check-tile.is-ok
+{
+    border-color: #bbf7d0;
+    border-left-color: #22c55e;
+    background: #f7fef9;
+}
+
+.jc-check-tile.is-bad
+{
+    border-color: #fecaca;
+    border-left-color: #ef4444;
+    background: #fff8f8;
+}
+
+.jc-check-tile.is-na
+{
+    border-left-color: #94a3b8;
+    background: #f8fafc;
+}
+
+.jc-check-line
+{
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.jc-check-no
+{
+    flex: 0 0 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: #eef2ff;
+    color: #1e3a8a;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 26px;
+    text-align: center;
+}
+
+.jc-check-line > b
+{
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    color: #0f172a;
+    font-size: 14.5px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.jc-check-note-btn
+{
+    flex: 0 0 30px;
+    height: 30px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: #94a3b8;
+    font-size: 15px;
+    cursor: pointer;
+}
+
+.jc-check-note-btn:hover,
+.jc-check-note-btn.is-on
+{
+    background: #eef2ff;
+    color: #1e3a8a;
+}
+
+.jc-check-note-btn:disabled
+{
+    cursor: default;
+}
+
+.jc-check-marks
+{
+    flex: 0 0 auto;
+    display: inline-flex;
+    gap: 6px;
+}
+
+.jc-mark
+{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 32px;
+    min-width: 58px;
+    padding: 0 12px;
+    border: 1px solid #d5dde9;
+    border-radius: 9px;
+    background: #ffffff;
+    color: #64748b;
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.jc-mark > i
+{
+    font-size: 11px;
+}
+
+.jc-mark-ok:hover
+{
+    border-color: #86efac;
+    color: #15803d;
+}
+
+.jc-mark-bad:hover
+{
+    border-color: #fca5a5;
+    color: #b91c1c;
+}
+
+.jc-mark-ok.is-on
+{
+    border-color: #22c55e;
+    background: #22c55e;
+    color: #ffffff;
+}
+
+.jc-mark-bad.is-on
+{
+    border-color: #ef4444;
+    background: #ef4444;
+    color: #ffffff;
+}
+
+.jc-mark-na.is-on
+{
+    border-color: #64748b;
+    background: #64748b;
+    color: #ffffff;
+}
+
+.jc-mark:disabled
+{
+    cursor: default;
+}
+
+.jc-mark:disabled:not(.is-on)
+{
+    opacity: 0.45;
+}
+
+.jc-check-note
+{
+    width: 100%;
+    margin-left: 36px;
+    width: calc(100% - 36px);
+    background: #ffffff;
+}
+
+@media (max-width: 1250px)
+{
+    .jc-check-grid
+    {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* New Job : the bikes of the customer in one row of chips, so the
+   page keeps its height (no scroll) when the list shows */
+
+.jc-open .se-found
+{
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+    max-height: 47px;
+    padding: 7px 20px;
+}
+
+.jc-open .se-found > .se-found-none
+{
+    display: none;
+}
+
+.jc-open .se-found > .se-bike
+{
+    flex: 0 1 auto;
+    min-width: 0;
+    gap: 14px;
+}
+
+.jc-open .se-found > .se-bike > span
+{
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* an assigned job (six steps, owner 2026-12-06) : no customer search,
+   the room goes to the steps; the token stays at the right end */
+.jc-tool-search.se-card-header.jc-tool-off
+{
+    display: none;
+}
+
+.jc-tool-search.jc-tool-off + .jc-tool-token
+{
+    margin-left: auto;
+}
+
+/* Reopen Work : the pop-up that asks the reason, in the look of the
+   confirm dialog (owner 2026-12-06) */
+.rw-pop
+{
+    position: fixed;
+    inset: 0;
+    z-index: 20000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    padding-left: var(--sidebar-current-width, 0px);
+    background: rgba(15, 23, 42, 0.15);
+    backdrop-filter: blur(1px);
+    -webkit-backdrop-filter: blur(1px);
+}
+
+.rw-box
+{
+    width: min(520px, calc(100vw - 32px));
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid #dbe5f1;
+    border-radius: 18px;
+    background: #ffffff;
+    box-shadow: 0 20px 40px rgba(15, 23, 42, 0.15);
+}
+
+.rw-head
+{
+    height: 50px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0 20px;
+    background: linear-gradient(135deg, #0f2a44, #2563eb);
+    color: #ffffff;
+}
+
+.rw-head-icon
+{
+    width: 36px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.16);
+    font-size: 16px;
+}
+
+.rw-head-title
+{
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+}
+
+.rw-body
+{
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 12px 22px 14px;
+}
+
+.rw-card
+{
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 10px 16px;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+}
+
+.rw-card-icon
+{
+    width: 44px;
+    height: 44px;
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 12px;
+    background: linear-gradient(180deg, rgba(220, 38, 38, 0.10), rgba(220, 38, 38, 0.16));
+    color: #dc2626;
+    font-size: 18px;
+}
+
+.rw-card-text
+{
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+}
+
+.rw-card-title
+{
+    color: #0f172a;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.rw-card-note
+{
+    color: #1e293b;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.rw-foot
+{
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    padding: 10px 22px;
+    border-top: 1px solid #eef2f7;
+}
+
+.rw-btn
+{
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 38px;
+    padding: 0 18px;
+    border: 1px solid #dbe5f1;
+    border-radius: 10px;
+    background: #ffffff;
+    color: #475569;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.rw-btn.is-main
+{
+    border-color: #2563eb;
+    background: linear-gradient(135deg, #101943 0%, #182451 52%, #223363 100%);
+    color: #ffffff;
+    box-shadow: 0 6px 14px rgba(37, 99, 235, 0.22);
+}
+
+.rw-btn:disabled
+{
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+/* the step Outsourcing of an assigned job, read only (owner 2026-12-06) */
+.jcw-row-out
+{
+    grid-template-columns: 30px minmax(0, 1.2fr) minmax(0, 1.4fr) minmax(0, 1fr) 60px 120px;
+}
+
+.jcw-group
+{
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 20px;
+    background: #f5f8fd;
+    border-top: 1px solid #e6ecf5;
+    border-bottom: 1px solid #e6ecf5;
+    font-size: 13px;
+    color: #0f172a;
+}
+
+.jcw-group i
+{
+    color: #2563eb;
+}
+
+.jcw-group span
+{
+    color: #64748b;
+    font-size: 12px;
+}
+
+.jcw-row.jcw-off
+{
+    opacity: 0.5;
+    text-decoration: line-through;
+}
+
+.jcw-sum.jcw-sum-four
+{
+    grid-template-columns: repeat(4, minmax(0, 1fr));
 }

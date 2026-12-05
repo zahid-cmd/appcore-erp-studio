@@ -59,6 +59,7 @@ import
     WsPartOption,
     wsBinText,
     wsDay,
+    wsModelText,
     wsMoney,
     wsStatusColor
 }
@@ -220,7 +221,10 @@ implements OnInit
     [
         { id:'all', label:'All' },
         { id:'Assigned', label:'Assigned' },
-        { id:'Allocated', label:'Allocated' }
+        { id:'Allocated', label:'Allocated' },
+        // a job in work : its requirement can still be changed
+        // (owner 2026-12-06)
+        { id:'In Progress', label:'In Progress' }
     ];
 
     selectedTab =
@@ -230,18 +234,17 @@ implements OnInit
         ListTableColumn[] =
     [
         { header:'#', field:'serial', type:'serial', width:'50px', align:'center' },
-        { header:'Job Card', field:'JobCardNo', width:'195px', align:'center' },
-        { header:'Serial Token', field:'TokenText', width:'100px', align:'center' },
-        { header:'Date', field:'DateText', width:'110px', align:'center' },
-        { header:'Customer', field:'CustomerName', width:'170px', align:'left' },
-        { header:'Mobile', field:'Mobile', width:'125px', align:'left' },
-        { header:'Model', field:'ModelName', width:'150px', align:'left' },
-        { header:'Bike', field:'BikeNoText', width:'110px', align:'left' },
-        { header:'Job Type', field:'JobType', width:'120px', align:'left' },
-        { header:'Parts', field:'PartsText', width:'90px', align:'right' },
-        { header:'Service', field:'ServiceText', width:'90px', align:'right' },
-        { header:'Total', field:'TotalText', width:'95px', align:'right' },
-        { header:'Status', field:'Status', width:'110px', align:'left', dotField:'StatusColor' },
+        // as on the Job Cards list (owner 2026-12-06 : the columns were
+        // cut) : the date and the token under the job card, the mobile
+        // under the customer, the bike under the model
+        { header:'Job Card', field:'JobCardNo', width:'250px', align:'left', subField:'DateText', subFigureField:'TokenText' },
+        { header:'Customer', field:'CustomerName', width:'230px', align:'left', subField:'Mobile' },
+        { header:'Model', field:'ModelText', width:'240px', align:'left', subField:'BikeNoText' },
+        { header:'Job Type', field:'JobType', width:'180px', align:'left' },
+        { header:'Parts', field:'PartsText', width:'105px', align:'right' },
+        { header:'Service', field:'ServiceText', width:'105px', align:'right' },
+        { header:'Total', field:'TotalText', width:'110px', align:'right' },
+        { header:'Status', field:'Status', width:'125px', align:'left', dotField:'StatusColor' },
         { header:'Actions', field:'actions', type:'actions', width:'95px', align:'center' }
     ];
 
@@ -342,11 +345,96 @@ implements OnInit
     partItems:
         Option[] = [];
 
+    // Hide Zero Stock Item (owner 2026-12-06) : the part list shows
+    // only the parts in stock
+    hideZeroStock =
+        false;
+
+    toggleZeroStock():
+        void
+    {
+        this.hideZeroStock = !this.hideZeroStock;
+
+        this.buildPartItems();
+
+        // a picked part that is hidden now is let go
+        if (this.partPick && !this.partItems.some(x => x.value === this.partPick))
+        {
+            this.partPick = null;
+        }
+
+        this.cdr.detectChanges();
+    }
+
+    // Exclude Accessories (owner 2026-12-06) : the part list shows
+    // the spare parts and lubricants only
+    excludeAccessories =
+        false;
+
+    toggleAccessories():
+        void
+    {
+        this.excludeAccessories = !this.excludeAccessories;
+
+        this.buildPartItems();
+
+        // a picked accessory that is hidden now is let go
+        if (this.partPick && !this.partItems.some(x => x.value === this.partPick))
+        {
+            this.partPick = null;
+        }
+
+        this.cdr.detectChanges();
+    }
+
+    private buildPartItems():
+        void
+    {
+        this.partItems =
+            this.parts
+                .filter(x => !this.hideZeroStock || (Number(x.OnHand) || 0) > 0)
+                .filter(x => !this.excludeAccessories || x.Kind !== 'Accessory')
+                .map(x => ({
+                    label:`${x.PartNumber || x.Code}  ${x.Name}  (${wsMoney(x.Price)}, stock ${x.OnHand})`,
+                    value:`${x.Kind}:${x.Id}`
+                }));
+    }
+
     partPick:
         any = null;
 
     serviceItems:
         Option[] = [];
+
+    // The Service list : a service that is on the job already is
+    // not offered again (owner 2026-12-06); the one loaded in the
+    // entry row stays. Kept until the lines or the pick change.
+    private serviceChoicesKey =
+        '';
+
+    private serviceChoicesList:
+        Option[] = [];
+
+    get serviceChoices():
+        Option[]
+    {
+        const onJob =
+            this.serviceLines
+                .filter(x => x.ItemId != null)
+                .map(x => `${x.ItemKind}:${x.ItemId}`);
+
+        const key = `${this.serviceItems.length}|${this.servicePick ?? ''}|${onJob.join(',')}`;
+
+        if (key !== this.serviceChoicesKey)
+        {
+            this.serviceChoicesKey = key;
+
+            this.serviceChoicesList =
+                this.serviceItems.filter(x => x.value === this.servicePick || !onJob.includes(String(x.value)));
+        }
+
+        return this.serviceChoicesList;
+    }
 
     servicePick:
         any = null;
@@ -409,10 +497,11 @@ implements OnInit
                 {
                     this.all =
                         (cards ?? [])
-                            .filter(x => x.Status === 'Assigned' || x.Status === 'Allocated')
+                            .filter(x => x.Status === 'Assigned' || x.Status === 'Allocated' || x.Status === 'In Progress')
                             .map(x => ({
                                 ...x,
                                 TokenText:jobToken(x),
+                                ModelText:wsModelText(x.BrandName, x.ModelName),
                                 DateText:wsDay(x.JobDate),
                                 BikeText:bikeText(x),
                                 BikeNoText:x.RegistrationNo || x.ChassisNo || x.EngineNo,
@@ -868,11 +957,7 @@ implements OnInit
             {
                 this.parts = parts ?? [];
 
-                this.partItems =
-                    this.parts.map(x => ({
-                        label:`${x.PartNumber || x.Code}  ${x.Name}  (${wsMoney(x.Price)}, stock ${x.OnHand})`,
-                        value:`${x.Kind}:${x.Id}`
-                    }));
+                this.buildPartItems();
 
                 this.cdr.detectChanges();
             },
@@ -1150,6 +1235,12 @@ implements OnInit
             icon:parts ? 'fas fa-gears' : 'fas fa-screwdriver-wrench',
             docWord:'requirement',
             salesMode:true,
+            // Hide Zero Stock Item : on the parts, as the page has it
+            zeroStockFilter:parts,
+            hideZeroStock:parts && this.hideZeroStock,
+            // Exclude Accessories : on the parts, as the page has it
+            accessoryFilter:parts,
+            excludeAccessories:parts && this.excludeAccessories,
             reclickAddsQty:true
         };
     }
@@ -1205,6 +1296,7 @@ implements OnInit
                         mrpText:price > 0 ? `Price ${wsMoney(price)}` : 'Price -',
                         stockText:`Stock ${quantityText(stock)}`,
                         stockQty:stock,
+                        accessory:x.Kind === 'Accessory',
                         stockTone:stock > 0 ? 'green' : 'red',
                         room:null,
                         inOrderQty:onLine,
@@ -1379,10 +1471,43 @@ implements OnInit
         return line.ItemKind === 'Membership';
     }
 
+    // The charge of the scheduled service of the job : put on by Job
+    // Card Opening; it cannot be changed or taken off here, a
+    // discount is given on the bill (owner 2026-12-06)
+    isOpeningLine(line: { ItemKind: string; ItemId: number | null }):
+        boolean
+    {
+        const itemId = this.card?.ScheduleItemId ?? null;
+
+        return (itemId != null && line.ItemKind === 'Scheduled' && line.ItemId === itemId)
+            || this.isGeneralLine(line);
+    }
+
+    // The General Service charge of the brand's Service Policy
+    isGeneralLine(line: { ItemKind: string; ItemCode?: string }):
+        boolean
+    {
+        return line.ItemKind === 'Other' && line.ItemCode === 'GENERAL-SERVICE';
+    }
+
+    // a line of the system : locked
+    isLockedLine(line: { ItemKind: string; ItemId: number | null }):
+        boolean
+    {
+        return this.isMemberLine(line) || this.isOpeningLine(line);
+    }
+
+    lockedText(line: { ItemKind: string; ItemId: number | null }):
+        string
+    {
+        return this.isMemberLine(line) ? 'Membership free service : set on Job Card Opening'
+            : 'Service charge set on Job Card Opening. A discount is given on the bill.';
+    }
+
     editService(line: ServiceLine, event: Event):
         void
     {
-        if (!this.canEdit || isBoxOrButton(event) || this.isMemberLine(line))
+        if (!this.canEdit || isBoxOrButton(event) || this.isLockedLine(line))
         {
             return;
         }
@@ -1611,6 +1736,13 @@ implements OnInit
         if (this.isMemberLine(line))
         {
             this.toast.error('Services', 'The membership free service comes from the job card (Job Card Opening) : change it there.');
+
+            return;
+        }
+
+        if (this.isOpeningLine(line))
+        {
+            this.toast.error('Services', 'This service charge comes from the job card (Job Card Opening) : it cannot be removed. A discount is given on the bill.');
 
             return;
         }

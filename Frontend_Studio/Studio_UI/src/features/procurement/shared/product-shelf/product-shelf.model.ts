@@ -77,6 +77,10 @@ export interface ShelfProduct
     stockText:
         string;
 
+    // an accessory : left out by the button Exclude Accessories
+    accessory?:
+        boolean;
+
     // The same figures, one by one, for the card's stock strip
     // (left out : the card shows stockText)
     stockQty?:
@@ -230,6 +234,24 @@ export interface ShelfOptions
     // A click on a card already picked adds one to its quantity,
     // and the first click starts it at 1. On by default on every
     // page (owner 2026-12-01); false = the second click does nothing
+    // The button Hide Zero Stock Item (owner 2026-12-06, Job Card
+    // Requirements) : only the items in stock; hideZeroStock : it
+    // starts on
+    zeroStockFilter?:
+        boolean;
+
+    hideZeroStock?:
+        boolean;
+
+    // The button Exclude Accessories (owner 2026-12-06, Job Card
+    // Requirements) : the items marked accessory are left out;
+    // excludeAccessories : it starts on
+    accessoryFilter?:
+        boolean;
+
+    excludeAccessories?:
+        boolean;
+
     reclickAddsQty?:
         boolean;
 }

@@ -83,6 +83,8 @@
                     [loading]="loading"
                     [error]="loadFailed"
                     [actions]="listActions"
+                    [rowActions]="rowActions"
+                    (rowAction)="onRowAction($event)"
                     (view)="view($event)">
                 </app-list-table>
 
@@ -181,6 +183,11 @@
                 command3Icon="fas fa-map-location-dot"
                 command3Title="Print one chart for all the job cards of the slip : where their parts sit"
                 (command3Click)="printAllCharts()"
+                command4Text="Print"
+                command4Icon="fas fa-print"
+                command4Title="Print the MIS slip"
+                (command4Click)="printSlip(posted?.PublicId)"
+                [command4Visible]="mode === 'view'"
                 rightCommandIcon="fas fa-arrow-left"
                 rightCommandTitle="Back to the list"
                 (rightCommandClick)="goToList()">

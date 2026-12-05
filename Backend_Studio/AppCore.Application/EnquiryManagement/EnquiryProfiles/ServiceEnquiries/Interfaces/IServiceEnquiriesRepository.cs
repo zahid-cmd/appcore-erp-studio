@@ -46,6 +46,11 @@ public interface IServiceEnquiriesRepository
         long branchId = 0);
 
 
+    // The job card lists : the models and the service items only
+    // (the enquiry dropdowns and the next enquiry number are not read)
+    Task<ServiceEnquiriesDefaultsDto> GetJobCardOptionsAsync();
+
+
     // Spare parts and accessories with MRP and stock
     Task<List<PartOptionDto>> GetPartsAsync();
 
@@ -117,6 +122,21 @@ public interface IServiceEnquiriesRepository
     // Called by Sales Invoices - MB on save (one call per bike)
     Task<long> CreateScheduleForSaleAsync(
         SoldBikeInput input);
+
+    // Called by the job card for a bike not sold by us, the first
+    // time it comes : the bike is kept (SaleSource "Outside") with
+    // its schedule. Returns the Service Vehicle (the one already
+    // there for the chassis, untouched, when there is one).
+    Task<long> RegisterOutsideBikeAsync(
+        OutsideBikeInput input);
+
+    // The schedule an outside bike will get when its first job card
+    // is saved (nothing is stored)
+    Task<List<OutsideSchedulePreviewDto>> PreviewOutsideScheduleAsync(
+        long brandId,
+        DateOnly? purchaseDate,
+        DateOnly? lastServiceDate,
+        int? lastServiceNo);
 
     // Called by Sales Returns - MB / the invoice's cancel : no more
     // reminders. chassisNo : only that bike of the invoice; reason :

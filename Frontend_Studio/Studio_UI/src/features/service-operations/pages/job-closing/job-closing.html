@@ -80,7 +80,7 @@
                     [actions]="listActions"
                     [rowActions]="rowActions"
                     emptyTitle="Nothing here"
-                    [emptySubtitle]="selectedTab === 'open' ? 'No job in work waits to be closed.' : 'No job is closed yet.'"
+                    [emptySubtitle]="selectedTab === 'open' ? 'No job with its work done waits to be closed.' : 'No job is closed yet.'"
                     (rowAction)="onRowAction($event)">
                 </app-list-table>
 
@@ -98,6 +98,56 @@
         </app-page-canvas>
 
         <app-toast></app-toast>
+
+        <app-progress-dialog></app-progress-dialog>
+
+        <!-- Reopen Work (owner 2026-12-06) : the reason is asked. The
+             look of the confirm dialog -->
+        @if (reopenJob)
+        {
+            <div class="rw-pop" (click)="closeReopen()">
+
+                <div class="rw-box" (click)="$event.stopPropagation()">
+
+                    <div class="rw-head">
+                        <div class="rw-head-icon"><i class="fas fa-triangle-exclamation"></i></div>
+                        <div class="rw-head-title">Reopen Work</div>
+                    </div>
+
+                    <div class="rw-body">
+
+                        <div class="rw-card">
+                            <div class="rw-card-icon"><i class="fas fa-rotate-left"></i></div>
+                            <div class="rw-card-text">
+                                <div class="rw-card-title">Reopen Work : {{ reopenJob.JobCardNo }}</div>
+                                <div class="rw-card-note">The job goes back to work (rework). Its parts and services can be changed again in Job Card Requirements, and it leaves Job Card Closing until Work Done is pressed again.</div>
+                            </div>
+                        </div>
+
+                        <app-textbox
+                            label="Reason"
+                            placeholder="Why the work is reopened"
+                            [value]="reopenReason"
+                            [maxLength]="300"
+                            [required]="true"
+                            (valueChange)="onReopenReason($event)">
+                        </app-textbox>
+
+                    </div>
+
+                    <div class="rw-foot">
+                        <button type="button" class="rw-btn" [disabled]="reopenBusy" (click)="closeReopen()">
+                            <i class="fas fa-xmark"></i> Cancel
+                        </button>
+                        <button type="button" class="rw-btn is-main" [disabled]="reopenBusy" (click)="saveReopen()">
+                            <i class="fas fa-rotate-left"></i> Reopen Work
+                        </button>
+                    </div>
+
+                </div>
+
+            </div>
+        }
 
     </div>
 }
@@ -363,7 +413,7 @@
                             }
                             @empty
                             {
-                                <div class="jr-empty">{{ pricing ? 'Pricing the job...' : priceFailed ? 'The job could not be priced (the server or the database did not answer). Press Price Again.' : !jobId ? (loading ? 'Loading the jobs...' : jobs.length === 0 ? 'No job in work waits to be closed.' : 'Select the job card : its bill shows here.') : 'The job has nothing to bill.' }}</div>
+                                <div class="jr-empty">{{ pricing ? 'Pricing the job...' : priceFailed ? 'The job could not be priced (the server or the database did not answer). Press Price Again.' : !jobId ? (loading ? 'Loading the jobs...' : jobs.length === 0 ? 'No job with its work done waits to be closed.' : 'Select the job card : its bill shows here.') : 'The job has nothing to bill.' }}</div>
                             }
 
                         </div>
@@ -651,18 +701,14 @@
                                         <small>{{ finding.Note }}</small>
                                     </span>
 
-                                    <select
-                                        class="jr-input jc-result"
-                                        [class.is-solved]="finding.Result === 'Solved'"
-                                        [class.is-open]="!!finding.Result && finding.Result !== 'Solved'"
-                                        [value]="finding.Result"
-                                        (change)="onResult(finding, $event)">
-                                        <option value="">Not marked</option>
-                                        @for (result of results; track result)
-                                        {
-                                            <option [value]="result" [selected]="finding.Result === result">{{ result }}</option>
-                                        }
-                                    </select>
+                                    <!-- the shared dropdown (owner 2026-12-06) -->
+                                    <app-dropdown
+                                        class="jc-result-dd"
+                                        placeholder="Not marked"
+                                        [items]="resultItems"
+                                        [value]="finding.Result || null"
+                                        (valueChange)="onResult(finding, $event)">
+                                    </app-dropdown>
 
                                     <input
                                         class="jr-input"
@@ -744,7 +790,7 @@
                                     <div><span>Opened</span><b>{{ dateTime(c.CheckInAt) || day(c.JobDate) }}</b></div>
                                     <div><span>Promised</span><b>{{ dateTime(c.PromisedAt) || '-' }}</b></div>
                                     <div><span>Service Type</span><b>{{ c.JobType || '-' }}</b></div>
-                                    <div><span>Status</span><b>{{ c.Status }}</b></div>
+                                    <div><span>Status</span><b>{{ statusShown(c.Status) }}</b></div>
                                     <div><span>Customer</span><b>{{ c.CustomerName }}{{ c.Mobile ? '  -  ' + c.Mobile : '' }}</b></div>
                                     <div><span>Bike</span><b>{{ c.BrandName }} {{ c.ModelName }}</b></div>
                                     <div><span>Registration / Chassis</span><b>{{ c.RegistrationNo || c.ChassisNo || '-' }}</b></div>
@@ -796,7 +842,7 @@
                                 {
                                     <div class="jc-row jc-row-three jr-line">
                                         <span class="jr-no">{{ i + 1 }}</span>
-                                        <span class="jr-name"><b>{{ step.Status }}</b></span>
+                                        <span class="jr-name"><b>{{ statusShown(step.Status) }}</b></span>
                                         <span>{{ dateTime(step.ChangedAt) }}</span>
                                         <span>{{ step.Note }}</span>
                                     </div>
@@ -830,7 +876,7 @@
                                 @if (job)
                                 {
                                     <span class="ws-chip" data-tone="info">{{ job.JobCardNo }}</span>
-                                    <span class="ws-chip">{{ job.Status }}</span>
+                                    <span class="ws-chip">{{ statusShown(job.Status) }}</span>
                                 }
                                 @else
                                 {

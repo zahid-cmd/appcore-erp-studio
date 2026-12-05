@@ -259,6 +259,12 @@ export class ProductShelfComponent
             this.reorderOnly =
                 false;
 
+            this.hideZero =
+                !!this.options.zeroStockFilter && !!this.options.hideZeroStock;
+
+            this.noAccessories =
+                !!this.options.accessoryFilter && !!this.options.excludeAccessories;
+
             this.tray =
                 [];
 
@@ -615,6 +621,16 @@ export class ProductShelfComponent
         boolean =
         false;
 
+    // Hide Zero Stock Item : only the items in stock
+    hideZero:
+        boolean =
+        false;
+
+    // Exclude Accessories : the items marked accessory are left out
+    noAccessories:
+        boolean =
+        false;
+
     boughtOnly:
         boolean =
         false;
@@ -813,6 +829,10 @@ export class ProductShelfComponent
         (
             item =>
                 (!this.reorderOnly || item.stockTone === 'red' || item.stockTone === 'amber')
+                &&
+                (!this.hideZero || (Number(item.stockQty) || 0) > 0)
+                &&
+                (!this.noAccessories || !item.accessory)
                 &&
                 (this.categoryId === null || item.categoryId === this.categoryId)
                 &&

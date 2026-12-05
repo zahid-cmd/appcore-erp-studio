@@ -53,7 +53,7 @@
 
         <app-command-center
             pageHeaderRight
-            [command1Text]="again ? 'Re-assign Job Card' : 'Assign Job Card'"
+            [command1Text]="again ? 'Update Assignment' : 'Assign Job Card'"
             command1Icon="fas fa-user-check"
             (command1Click)="save()"
             [command1Visible]="canAssign"
@@ -178,10 +178,13 @@
                                 <!-- the service : chosen when the job card was
                                      made, read only here -->
 
+                                <!-- a scheduled service : which one it is
+                                     (2nd Free Service - REVOO) -->
+
                                 <app-textbox
-                                    label="Service"
+                                    [label]="card?.ScheduleName ? 'Scheduled Service' : 'Service'"
                                     placeholder="From the job card"
-                                    [value]="card?.JobType || ''"
+                                    [value]="card?.ScheduleName || card?.JobType || ''"
                                     [readonly]="true">
                                 </app-textbox>
 
@@ -339,6 +342,58 @@
 
                 </div>
 
+                <!-- ---------- tab 3 : the check-in checklist of the job
+                     card, read only (it is marked when the job is
+                     opened) ---------- -->
+
+                <div class="ws-step" [class.ws-step-off]="tab !== 'checklist'">
+
+                    <div class="se-card ja-obs">
+
+                        <div class="se-card-header">
+                            <i class="fas fa-list-check"></i>
+                            <span>Check-in Checklist</span>
+                            @if (notOkCount > 0) { <small class="ja-check-bad">{{ notOkCount }} not OK</small> }
+                            <small [class.ja-check-count]="notOkCount > 0">{{ checkedCount }} of {{ checklistRows.length }} checked</small>
+                        </div>
+
+                        <div class="ja-check-grid appcore-scrollbar">
+
+                            @for (row of checklistRows; track $index; let i = $index)
+                            {
+                                <div
+                                    class="ja-check-tile"
+                                    [class.is-ok]="row.Result === 'OK'"
+                                    [class.is-bad]="row.Result === 'Not OK'"
+                                    [class.is-na]="row.Result === 'N/A'">
+
+                                    <div class="ja-check-line">
+                                        <span>{{ i + 1 }}</span>
+                                        <b [title]="row.ItemName">{{ row.ItemName }}</b>
+                                        <em>
+                                            @if (row.Result === 'OK') { <i class="fas fa-check"></i> }
+                                            @if (row.Result === 'Not OK') { <i class="fas fa-xmark"></i> }
+                                            {{ row.Result || 'Not checked' }}
+                                        </em>
+                                    </div>
+
+                                    @if (row.Note) { <div class="ja-check-note">{{ row.Note }}</div> }
+
+                                </div>
+                            }
+                            @empty
+                            {
+                                <div class="ja-obs-empty">
+                                    {{ card ? (cardWhole ? 'This job card has no checklist.' : 'Loading the checklist...') : 'Pick the job on the Job Assignment tab to see its checklist.' }}
+                                </div>
+                            }
+
+                        </div>
+
+                    </div>
+
+                </div>
+
             </div>
 
             <!-- ================= RIGHT : the panel ================= -->
@@ -364,6 +419,7 @@
                         <div><span>Standard Time</span><b>{{ standardMinutes != null && standardText.trim() ? minutesText(standardMinutes) : '-' }}</b></div>
                         <div><span>Allowed Time</span><b>{{ allowedMinutes ? minutesText(allowedMinutes) : '-' }}</b></div>
                         <div class="ja-wide"><span>Expected Delivery</span><b>{{ expectedText || '-' }}</b></div>
+                        @if (card?.ScheduleName) { <div class="ja-wide"><span>Scheduled Service</span><b>{{ card?.ScheduleName }}</b></div> }
                     </div>
 
                     <ul class="ws-uses">

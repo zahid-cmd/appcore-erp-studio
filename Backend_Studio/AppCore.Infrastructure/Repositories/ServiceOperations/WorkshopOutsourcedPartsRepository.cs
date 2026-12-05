@@ -259,6 +259,15 @@ public class WorkshopOutsourcedPartsRepository
     {
         JobCards card = await CardAsync(jobCardPublicId);
 
+        await AddInnerAsync(card, dto, canAboveMrp, userId, true);
+
+        return await ReadAsync(card, canAboveMrp);
+    }
+
+    // own : the entry is saved in its own transaction (false : the
+    // caller holds one - an entry that is changed)
+    private async Task<JobCardOutsourcedParts> AddInnerAsync(JobCards card, SaveOutsourcedPartDto dto, bool canAboveMrp, long userId, bool own)
+    {
         // The stages go in order : outsourcing for an assigned card only
         if (!Ws.Workable.Contains(card.Status))
         {
@@ -453,9 +462,9 @@ public class WorkshopOutsourcedPartsRepository
         }
         else
         {
-            string own = PostingLedgerCodes.TryGet(_context, work ? Wo.PurposeWorkWip : Wo.PurposePartsWip);
+            string ownWip = PostingLedgerCodes.TryGet(_context, work ? Wo.PurposeWorkWip : Wo.PurposePartsWip);
 
-            wip = own.Length > 0 ? own : wipOfSetup;
+            wip = ownWip.Length > 0 ? ownWip : wipOfSetup;
         }
 
         if (wip.Length == 0)
@@ -469,7 +478,8 @@ public class WorkshopOutsourcedPartsRepository
         // Fails here when the financial year of the date is not open
         await _numberService.ResolvePeriodAsync(card.BranchId, date);
 
-        await using var transaction = await _context.Database.BeginTransactionAsync();
+        await using Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction? transaction =
+            own ? await _context.Database.BeginTransactionAsync() : null;
 
         DateTime now = DateTime.UtcNow;
 
@@ -552,6 +562,126 @@ public class WorkshopOutsourcedPartsRepository
 
         await _context.SaveChangesAsync();
 
+        if (transaction != null)
+        {
+            await transaction.CommitAsync();
+        }
+
+        return entity;
+    }
+
+
+    //===========================================================
+    // A saved entry is changed (owner 2026-12-06), while the job is
+    // in work and not invoiced.
+    //   The journal of an entry is Dr WIP, Cr the payable, at the
+    //   cost, on the date. A change that leaves all of that as it is
+    //   (bill no, note, customer charge, quantity x rate of the same
+    //   cost) is made on the entry itself.
+    //   Any other change (the work or part, the vendor, the date, the
+    //   cost) : the entry is cancelled, its journal reversed, and a
+    //   new entry with a new number is saved - in one transaction.
+    //===========================================================
+
+    public async Task<OutsourcedPartsDto> EditAsync(Guid jobCardPublicId, Guid publicId, SaveOutsourcedPartDto dto, bool canAboveMrp, long userId)
+    {
+        JobCards card = await CardAsync(jobCardPublicId);
+
+        if (!Ws.Workable.Contains(card.Status))
+        {
+            throw new InvalidOperationException($"{card.JobCardNo} is {card.Status} : its outsourcing cannot be changed any more.");
+        }
+
+        JobCardOutsourcedParts entity =
+            await Rows.FirstOrDefaultAsync(x => x.PublicId == publicId && x.JobCardId == card.JobCardId)
+            ?? throw new KeyNotFoundException("The entry was not found.");
+
+        if (entity.Status != Wo.Posted)
+        {
+            throw new InvalidOperationException($"{entity.PurchaseNo} is {entity.Status} : it cannot be changed.");
+        }
+
+        if (await _context.Set<ServiceInvoices>().AsNoTracking().AnyAsync(x => x.JobCardId == card.JobCardId && x.Status == Sb.Posted))
+        {
+            throw new InvalidOperationException($"{card.JobCardNo} is invoiced : {entity.PurchaseNo} is billed on it. Return the invoice first (Service Returns).");
+        }
+
+        DateOnly date =
+            HrCalendar.ParseDay(dto.PurchaseDate)
+            ?? throw new InvalidOperationException("Give the date.");
+
+        decimal quantity = Ws.Round(dto.Quantity);
+        decimal costRate = Ws.Round(dto.CostRate);
+        decimal sellRate = Ws.Round(dto.SellRate);
+
+        if (quantity <= 0m)
+        {
+            throw new InvalidOperationException("Give the quantity.");
+        }
+
+        if (costRate <= 0m)
+        {
+            throw new InvalidOperationException("Give the cost : what the vendor charges for one.");
+        }
+
+        if (sellRate < 0m)
+        {
+            throw new InvalidOperationException("The selling rate cannot be below 0.");
+        }
+
+        string kind = (dto.ItemKind ?? string.Empty).Trim();
+
+        bool listed = kind == Wo.OutsideWork || ((kind == Wp.SparePart || kind == Wp.Accessory) && dto.ItemId != null);
+
+        bool sameItem =
+            entity.ItemKind == Wo.Other
+                ? !listed && string.Equals(Ws.Clean(dto.ItemName, 200, "Part"), entity.ItemName, StringComparison.OrdinalIgnoreCase)
+                : listed && kind == entity.ItemKind && dto.ItemId == entity.ItemId;
+
+        bool sameVendor =
+            dto.SupplierId == entity.SupplierId
+            && (entity.SupplierId != null
+                || string.Equals(Ws.Clean(dto.VendorName, 150, "Vendor"), entity.VendorName, StringComparison.OrdinalIgnoreCase));
+
+        bool sameJournal =
+            sameItem && sameVendor && date == entity.PurchaseDate && Ws.Round(quantity * costRate) == entity.CostAmount;
+
+        if (sameJournal)
+        {
+            if (entity.Mrp != null && entity.Mrp.Value > 0m && sellRate > entity.Mrp.Value && !canAboveMrp)
+            {
+                throw new InvalidOperationException($"{entity.ItemName} : the price is {entity.Mrp.Value:N2}. Selling above it needs the page action Sell Above MRP (Security & Permission > Activity Assignment, Job Cards).");
+            }
+
+            decimal sellBefore = entity.SellAmount;
+
+            if (entity.ItemKind == Wo.Other)
+            {
+                entity.ItemCode = Ws.Clean(dto.ItemCode, 40, "Part No");
+            }
+
+            entity.BillNo = Ws.Clean(dto.BillNo, 60, "Bill No");
+            entity.Quantity = quantity;
+            entity.CostRate = costRate;
+            entity.SellRate = sellRate;
+            entity.SellAmount = Ws.Round(quantity * sellRate);
+            entity.Note = Ws.Clean(dto.Note, 200, "Note");
+            entity.ModifiedBy = userId;
+            entity.ModifiedDate = DateTime.UtcNow;
+
+            Ws.AddHistory(_context, CardEntity, card.JobCardId, "Update", entity.ItemKind == Wo.OutsideWork ? "Outside Work Changed" : "Outsourced Part Changed", $"{card.JobCardNo} : {entity.PurchaseNo} ({entity.ItemName}, {entity.VendorName}) changed. Billed {sellBefore:N2} -> {entity.SellAmount:N2}; cost {entity.CostAmount:N2} as it was.", userId);
+
+            await _context.SaveChangesAsync();
+
+            return await ReadAsync(card, canAboveMrp);
+        }
+
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+
+        JobCardOutsourcedParts made = await AddInnerAsync(card, dto, canAboveMrp, userId, false);
+
+        await CancelInnerAsync(card, entity, $"Changed : replaced by {made.PurchaseNo}", userId, false);
+
         await transaction.CommitAsync();
 
         return await ReadAsync(card, canAboveMrp);
@@ -587,11 +717,19 @@ public class WorkshopOutsourcedPartsRepository
             throw new InvalidOperationException("Give the reason.");
         }
 
+        await CancelInnerAsync(card, entity, reason, userId, true);
+
+        return await ReadAsync(card, canAboveMrp);
+    }
+
+    private async Task CancelInnerAsync(JobCards card, JobCardOutsourcedParts entity, string reason, long userId, bool own)
+    {
         DateOnly today = HrCalendar.Today();
 
         DateOnly date = today < entity.PurchaseDate ? entity.PurchaseDate : today;
 
-        await using var transaction = await _context.Database.BeginTransactionAsync();
+        await using Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction? transaction =
+            own ? await _context.Database.BeginTransactionAsync() : null;
 
         if (await _postingService.IsPostedAsync(entity.PurchaseNo))
         {
@@ -607,8 +745,9 @@ public class WorkshopOutsourcedPartsRepository
 
         await _context.SaveChangesAsync();
 
-        await transaction.CommitAsync();
-
-        return await ReadAsync(card, canAboveMrp);
+        if (transaction != null)
+        {
+            await transaction.CommitAsync();
+        }
     }
 }

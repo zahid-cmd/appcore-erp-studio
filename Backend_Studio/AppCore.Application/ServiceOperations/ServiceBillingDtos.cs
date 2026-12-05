@@ -445,6 +445,10 @@ public class ClosingLookupsDto
     public string Today { get; set; } = string.Empty;
 
     public List<ClosingJobDto> Jobs { get; set; } = new();
+
+    // Reopen Work on a row of the list (owner 2026-12-06) : the
+    // "Job Card Reopen Work" permission of Job Cards, put in by the API
+    public bool CanReopenWork { get; set; }
 }
 
 

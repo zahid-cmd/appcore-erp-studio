@@ -37,7 +37,8 @@ import { DatepickerComponent } from '../../../../shared/components/controls/date
 import { SearchBoxComponent } from '../../../../shared/components/utilities/search-box/search-box';
 import { DateRange, DateRangeComponent, currentMonthRange, inDateRange } from '../../../../shared/components/controls/date-range/date-range';
 import { CommandCenterComponent } from '../../../../shared/components/utilities/command-center/command-center';
-import { ListTableColumn, ListTableComponent } from '../../../../shared/components/layout/list-table/list-table';
+import { ListTableColumn, ListTableComponent, ListTableRowAction, ListTableRowActionEvent } from '../../../../shared/components/layout/list-table/list-table';
+import { openPartsDocumentPrint } from '../../print/parts-document.print';
 import { PaginationComponent } from '../../../../shared/components/controls/pagination/pagination';
 import { HistoryDrawerComponent } from '../../../../shared/components/utilities/history-drawer/history-drawer';
 import { ToastComponent } from '../../../../shared/components/utilities/toast/toast';
@@ -260,11 +261,45 @@ implements OnInit
         { header:'Qty', field:'QuantityText', width:'80px', align:'right' },
         { header:'Cost', field:'CostText', width:'110px', align:'right' },
         { header:'Status', field:'Status', width:'95px', align:'left', dotField:'StatusColor' },
-        { header:'Actions', field:'actions', type:'actions', width:'80px', align:'center' }
+        { header:'Actions', field:'actions', type:'actions', width:'100px', align:'center' }
     ];
 
     readonly listActions =
         { view:true, edit:false, delete:false };
+
+    // Print of the MIS slip (owner 2026-12-06) : on the row of the
+    // list and on the View page
+    readonly rowActions:
+        ListTableRowAction[] =
+    [
+        { key:'print', icon:'fas fa-print', title:'Print the MIS slip', tone:'primary' }
+    ];
+
+    onRowAction(event: ListTableRowActionEvent):
+        void
+    {
+        if (event.key === 'print')
+        {
+            this.printSlip(event.row?.PublicId);
+        }
+    }
+
+    printSlip(publicId: string | null | undefined):
+        void
+    {
+        if (!publicId)
+        {
+            this.toast.error('Print', 'The slip is not saved yet.');
+            return;
+        }
+
+        const problem = openPartsDocumentPrint(this.router, 'issue', publicId);
+
+        if (problem)
+        {
+            this.toast.error('Print', problem);
+        }
+    }
 
     private all:
         any[] = [];
@@ -816,6 +851,16 @@ implements OnInit
         {
             if (what === 'part')
             {
+                // no part of the job waits any more (owner 2026-12-06) :
+                // the list is not opened empty, the Issue Parts button
+                // gets the cursor
+                if (this.entryJobId && this.entryPartItems.length === 0)
+                {
+                    (document.querySelector('app-command-center .command-button') as HTMLElement | null)?.focus();
+
+                    return;
+                }
+
                 const box = row.querySelector('.mi-e-part .dropdown-selector') as HTMLElement | null;
 
                 if (box && box.getAttribute('aria-expanded') !== 'true' && !box.classList.contains('disabled'))

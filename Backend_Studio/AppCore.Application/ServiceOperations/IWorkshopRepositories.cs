@@ -45,7 +45,9 @@ public interface IWorkshopSetupRepository
 // Job Cards
 public interface IJobCardsRepository
 {
-    Task<JobCardLookupsDto> GetLookupsAsync();
+    // forNew false : a saved card is opened, the next job card
+    // numbers and tokens are not worked out
+    Task<JobCardLookupsDto> GetLookupsAsync(bool forNew = true);
 
     // Spare parts and accessories with price and stock
     // branchId : only the parts of the business lines the service
@@ -62,6 +64,15 @@ public interface IJobCardsRepository
     // General Service Follow-up (owner 2026-12-05) : the sold bikes
     // whose next general service is to be followed up
     Task<List<GeneralServiceFollowUpDto>> GetGeneralFollowUpsAsync();
+
+    // An outside bike on the New Job page : the schedule it will get
+    // (ServiceVehicleScheduleId = -SequenceNo : not stored yet)
+    Task<List<JobCardScheduleOptionDto>> PreviewOutsideScheduleAsync(
+        long brandId,
+        string? purchaseDate,
+        string? lastServiceDate,
+        int? lastServiceNo,
+        string? jobDate);
 
     // New Job page : a bike we do not sell (brand + typed model +
     // colour) joins the workshop's own list; the one already there
@@ -94,6 +105,12 @@ public interface IJobCardsRepository
     Task<JobRequirementDto> GetRequirementAsync(Guid publicId);
 
     Task<JobRequirementDto> SaveRequirementAsync(Guid publicId, SaveJobRequirementDto dto, long userId);
+
+    // The work of the job is done : the technician and the bay are
+    // free, the next waiting job of the technician starts
+    Task<JobCardDto> WorkDoneAsync(Guid publicId, long userId);
+
+    Task<JobCardDto> ReopenWorkAsync(Guid publicId, string? reason, long userId);
 
     // A technician starts on the job now
     Task<JobCardDto> StartWorkAsync(Guid publicId, StartJobCardWorkDto dto, long userId);

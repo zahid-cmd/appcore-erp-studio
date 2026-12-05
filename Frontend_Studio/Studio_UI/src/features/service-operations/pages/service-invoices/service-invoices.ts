@@ -282,16 +282,17 @@ implements OnInit
         ListTableColumn[] =
     [
         { header:'#', field:'serial', type:'serial', width:'50px', align:'center' },
-        { header:'Invoice No', field:'InvoiceNo', width:'190px', align:'center' },
-        { header:'Date', field:'DateText', width:'105px', align:'center' },
-        { header:'Job Card', field:'JobCardNo', width:'105px', align:'center' },
-        { header:'Customer', field:'CustomerName', width:'180px', align:'left' },
-        { header:'Mobile', field:'Mobile', width:'115px', align:'left' },
-        { header:'Total', field:'TotalText', width:'110px', align:'right' },
-        { header:'Collected', field:'PaidText', width:'110px', align:'right' },
-        { header:'Due', field:'DueText', width:'100px', align:'right' },
-        { header:'Bike', field:'DeliveredText', width:'110px', align:'left' },
-        { header:'Status', field:'Status', width:'105px', align:'left', dotField:'StatusColor' },
+        // balanced like the Job Cards list (owner 2026-12-06) : the date
+        // under the invoice no, the mobile under the customer, the job
+        // card no in full
+        { header:'Invoice No', field:'InvoiceNo', width:'230px', align:'left', subField:'DateText' },
+        { header:'Job Card', field:'JobCardNo', width:'220px', align:'left' },
+        { header:'Customer', field:'CustomerName', width:'230px', align:'left', subField:'Mobile' },
+        { header:'Total', field:'TotalText', width:'120px', align:'right' },
+        { header:'Collected', field:'PaidText', width:'120px', align:'right' },
+        { header:'Due', field:'DueText', width:'120px', align:'right' },
+        { header:'Bike', field:'DeliveredText', width:'130px', align:'left' },
+        { header:'Status', field:'Status', width:'120px', align:'left', dotField:'StatusColor' },
         { header:'Actions', field:'actions', type:'actions', width:'135px', align:'center' }
     ];
 

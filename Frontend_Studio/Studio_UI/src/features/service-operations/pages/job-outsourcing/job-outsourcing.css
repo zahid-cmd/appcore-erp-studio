@@ -65,3 +65,44 @@
 {
     margin-top: auto;
 }
+
+/* a new line of the page that is not saved yet (owner 2026-12-06) */
+.jo-new
+{
+    background: #fffbeb;
+}
+
+.jo-new-tag
+{
+    display: inline-block;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: #fef3c7;
+    color: #b45309;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.jo-new-hint
+{
+    color: #b45309;
+}
+
+/* a saved entry : change (pencil) and cancel (owner 2026-12-06) */
+.jc-row.jc-row-out
+{
+    grid-template-columns: 30px minmax(0, 1.1fr) 100px minmax(0, 1.6fr) minmax(0, 1.2fr) 70px 100px 110px 60px;
+}
+
+.jo-acts
+{
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px;
+}
+
+.jo-pen
+{
+    color: #2563eb;
+}

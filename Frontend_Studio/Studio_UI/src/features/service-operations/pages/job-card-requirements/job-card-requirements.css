@@ -554,6 +554,51 @@
     margin-left: 10px;
 }
 
+/* Hide Zero Stock Item : above the part list, on the line of its label */
+.jr-part-box
+{
+    position: relative;
+    min-width: 0;
+}
+
+.jr-part-tools
+{
+    position: absolute;
+    top: -3px;
+    right: 0;
+    z-index: 1;
+    display: flex;
+    gap: 6px;
+}
+
+.jr-part-tools > .jr-zero
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 24px;
+    padding: 0 10px;
+    border: 1px solid #bfdbfe;
+    border-radius: 6px;
+    background: #ffffff;
+    color: #1d4ed8;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.jr-part-tools > .jr-zero:hover
+{
+    background: #eff6ff;
+}
+
+.jr-part-tools > .jr-zero.is-on
+{
+    border-color: #93c5fd;
+    background: #dbeafe;
+}
+
 /* a line loaded in the entry row (double click) : Add becomes Update */
 .jr-line.is-editing
 {

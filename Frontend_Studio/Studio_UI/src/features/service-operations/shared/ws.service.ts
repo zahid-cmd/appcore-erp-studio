@@ -310,9 +310,11 @@ export class WsService
     // Job Cards
     //===========================================================
 
-    getJobCardLookups(): Observable<JobCardLookups>
+    // forNew false : a saved card is opened (the next numbers and
+    // tokens are not worked out : faster)
+    getJobCardLookups(forNew = true): Observable<JobCardLookups>
     {
-        return this.get<JobCardLookups>(`${this.cards}/lookups`);
+        return this.get<JobCardLookups>(`${this.cards}/lookups${forNew ? '' : '?forNew=false'}`);
     }
 
     // The parts of the business lines the service center runs
@@ -355,6 +357,12 @@ export class WsService
         return this.post<OutsourcedParts>(`${this.outsourcing}/${jobCardPublicId}`, body);
     }
 
+    // a saved entry is changed (owner 2026-12-06)
+    editJobOutsourcing(jobCardPublicId: string, publicId: string, body: SaveOutsourcedPart): Observable<OutsourcedParts>
+    {
+        return this.put<OutsourcedParts>(`${this.outsourcing}/${jobCardPublicId}/${publicId}`, body);
+    }
+
     cancelJobOutsourcing(jobCardPublicId: string, publicId: string, reason: string): Observable<OutsourcedParts>
     {
         return this.put<OutsourcedParts>(`${this.outsourcing}/${jobCardPublicId}/${publicId}/cancel`, { Reason:reason });
@@ -381,6 +389,25 @@ export class WsService
     addServiceBike(body: { BrandManagementId: number; ModelName: string; ColorManagementId: number }): Observable<JobCardMotorBike>
     {
         return this.post<JobCardMotorBike>(`${this.cards}/service-bikes`, body);
+    }
+
+    // New Job page, a bike not sold by us : the schedule it will get
+    // when the card is saved (ServiceVehicleScheduleId = -SequenceNo)
+    getOutsideSchedule(brandId: number, purchaseDate: string, lastServiceDate: string, lastServiceNo: number | null, jobDate: string): Observable<JobCardBike['Schedules']>
+    {
+        let params =
+            new HttpParams()
+                .set('brandId', brandId)
+                .set('purchaseDate', purchaseDate ?? '')
+                .set('lastServiceDate', lastServiceDate ?? '')
+                .set('jobDate', jobDate ?? '');
+
+        if (lastServiceNo !== null && lastServiceNo !== undefined)
+        {
+            params = params.set('lastServiceNo', lastServiceNo);
+        }
+
+        return this.get<JobCardBike['Schedules']>(`${this.cards}/outside-schedule`, params);
     }
 
     findBikes(find: string): Observable<JobCardBike[]>
@@ -460,6 +487,20 @@ export class WsService
     changeJobCardStatus(publicId: string, status: string, note: string): Observable<JobCard>
     {
         return this.put<JobCard>(`${this.cards}/${publicId}/status`, { Status:status, Note:note });
+    }
+
+    // Work Done : the technician and the bay are free, the next
+    // waiting job of the technician starts
+    // Reopen Work : a job marked Work Done goes back to work, with
+    // the reason (before it is closed)
+    reopenWork(publicId: string, reason: string): Observable<JobCard>
+    {
+        return this.put<JobCard>(`${this.cards}/${publicId}/reopen-work`, { Status:'', Note:reason });
+    }
+
+    workDone(publicId: string): Observable<JobCard>
+    {
+        return this.put<JobCard>(`${this.cards}/${publicId}/work-done`, {});
     }
 
     startWork(publicId: string, technicianId: number, bayId: number | null, workNote: string): Observable<JobCard>

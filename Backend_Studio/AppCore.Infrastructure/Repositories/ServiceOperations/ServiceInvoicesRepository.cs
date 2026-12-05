@@ -69,12 +69,15 @@ internal static class Sb
 
     public static readonly string[] Modes = { "Cash", "Bank", "MFS" };
 
-    // A job card can be invoiced from here
-    public static readonly string[] Billable = { Ws.WorkDone, Ws.Ready };
+    // A job card is not invoiced from the Service Invoices page any
+    // more (owner 2026-12-06) : no Job Card Closing, no billing
+    public static readonly string[] Billable = System.Array.Empty<string>();
 
-    // Job Closing (owner 2026-11-19) : a job in work is closed and
-    // billed in one step
-    public static readonly string[] Closable = { Ws.InProgress, Ws.WaitingParts, Ws.WorkDone, Ws.Ready };
+    // Job Closing (owner 2026-11-19) : the job is closed and billed in
+    // one step. Owner 2026-12-06 : only after its work is marked Work
+    // Done - no Work Done, no Job Card Closing (Ready : the old step
+    // after Work Done)
+    public static readonly string[] Closable = { Ws.WorkDone, Ws.Ready };
 
     public const string MembershipJob = "Membership Service";
 
@@ -343,12 +346,12 @@ public class ServiceInvoicesRepository
         {
             if (!Sb.Closable.Contains(card.Status))
             {
-                priced.Errors.Add($"{card.JobCardNo} is {card.Status} : a job is closed when it is in work (In Progress).");
+                priced.Errors.Add($"{card.JobCardNo} is {card.Status} : mark its work done first (Work Done on the job card), then close it.");
             }
         }
-        else if (!Sb.Billable.Contains(card.Status))
+        else
         {
-            priced.Errors.Add($"{card.JobCardNo} is {card.Status} : a job card is invoiced when its work is done (Work Done or Ready).");
+            priced.Errors.Add($"{card.JobCardNo} : a job card is billed by Job Card Closing (Workshop Management). Receive the payment and deliver from the Service Invoices list.");
         }
 
         if (await Invoices.AsNoTracking().AnyAsync(x => x.JobCardId == card.JobCardId && x.Status == Sb.Posted))
@@ -1348,7 +1351,8 @@ public class ServiceInvoicesRepository
 
     private const string FindingObservation = "Observation";
 
-    private static readonly string[] FindingResults = { "Solved", "Needs Further Work", "Not Done" };
+    // (Service Provided : owner 2026-12-06)
+    private static readonly string[] FindingResults = { "Solved", "Service Provided", "Needs Further Work", "Not Done" };
 
     // Job Closing : what became of each complaint and observation is
     // written on the job card. Every one must be marked (owner
@@ -1395,7 +1399,7 @@ public class ServiceInvoicesRepository
 
         if (unmarked > 0)
         {
-            throw new InvalidOperationException($"{unmarked} observation(s) of the job are not marked : mark each one Solved, Needs Further Work or Not Done (tab Observations).");
+            throw new InvalidOperationException($"{unmarked} observation(s) of the job are not marked : mark each one Solved, Service Provided, Needs Further Work or Not Done (tab Observations).");
         }
     }
 
@@ -2276,6 +2280,18 @@ public class ServiceInvoicesRepository
         //-------------------------------------------------------
         // The job card
         //-------------------------------------------------------
+
+        // billed without Work Done : the work ends here, the next
+        // waiting job of the technician starts (owner 2026-12-05)
+        if (Ws.InHand.Contains(card.Status))
+        {
+            if (card.WorkStartedAt != null)
+            {
+                card.WorkDoneAt ??= DateTime.UtcNow;
+            }
+
+            await Ws.StartNextAsync(_context, card.TechnicianEmployeeId, card.JobCardId, userId);
+        }
 
         Sb.SetStatus(_context, card, Ws.Invoiced, $"Service invoice {invoice.InvoiceNo}", userId);
 

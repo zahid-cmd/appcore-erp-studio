@@ -597,6 +597,7 @@ implements OnInit, OnDestroy
             GeneralServiceInterval:0,
             GeneralServiceUnit:'Months',
             FollowUpYears:0,
+            GeneralServiceCharge:0,
             FreeServiceCount:0,
             PaidServiceCount:0,
             Schedules:[],
@@ -1140,7 +1141,7 @@ implements OnInit, OnDestroy
     onGeneralValueChange
     (
         field:
-            'GeneralServiceInterval' | 'FollowUpYears',
+            'GeneralServiceInterval' | 'FollowUpYears' | 'GeneralServiceCharge',
 
         value:
             any
@@ -1150,7 +1151,8 @@ implements OnInit, OnDestroy
         this.entity[field] =
             this.toNumber(
                 value,
-                field === 'GeneralServiceInterval' ? 4 : 2
+                field === 'GeneralServiceCharge' ? 7
+                    : field === 'GeneralServiceInterval' ? 4 : 2
             );
 
         this.onValueChange();
@@ -1553,6 +1555,9 @@ implements OnInit, OnDestroy
 
             FollowUpYears:
                 this.entity.FollowUpYears || 0,
+
+            GeneralServiceCharge:
+                this.entity.GeneralServiceCharge || 0,
 
             FreeServiceCount:
                 this.entity.FreeServiceCount,

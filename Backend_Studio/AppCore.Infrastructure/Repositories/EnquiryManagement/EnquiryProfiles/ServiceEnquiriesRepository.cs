@@ -711,6 +711,16 @@ public partial class ServiceEnquiriesRepository
     }
 
 
+    // The job card lists (owner 2026-12-05 : the job card opened
+    // slowly) : the models and the service items only
+    public async Task<ServiceEnquiriesDefaultsDto> GetJobCardOptionsAsync() =>
+        new ServiceEnquiriesDefaultsDto
+        {
+            Models = await ModelOptionsAsync(),
+            ServiceItems = await ServiceItemsAsync()
+        };
+
+
     public async Task<ServiceEnquiriesDefaultsDto> GetDefaultsAsync
     (
         DateOnly? enquiryDate,

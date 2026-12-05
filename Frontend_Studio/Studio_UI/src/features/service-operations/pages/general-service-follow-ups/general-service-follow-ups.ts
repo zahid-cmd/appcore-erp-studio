@@ -26,6 +26,8 @@ from '@angular/core/rxjs-interop';
 
 import { PageHeaderComponent } from '../../../../shared/components/layout/page-header/page-header';
 import { PageCanvasComponent, PageCanvasConfig } from '../../../../shared/components/layout/page-canvas/page-canvas';
+import { PageToolbarComponent } from '../../../../shared/components/layout/page-toolbar/page-toolbar';
+import { ControlTabsComponent } from '../../../../shared/components/controls/control-tabs/control-tabs';
 import { SearchBoxComponent } from '../../../../shared/components/utilities/search-box/search-box';
 import { ListTableColumn, ListTableComponent } from '../../../../shared/components/layout/list-table/list-table';
 import { PaginationComponent } from '../../../../shared/components/controls/pagination/pagination';
@@ -70,6 +72,8 @@ from '../../shared/ws.models';
         CommonModule,
         PageHeaderComponent,
         PageCanvasComponent,
+        PageToolbarComponent,
+        ControlTabsComponent,
         SearchBoxComponent,
         ListTableComponent,
         PaginationComponent,
@@ -121,8 +125,8 @@ implements OnInit
         { header:'Mobile', field:'Mobile', width:'125px', align:'center' },
         { header:'Bike', field:'BikeText', width:'140px', align:'left' },
         { header:'Chassis No', field:'ChassisNo', width:'155px', align:'left' },
-        { header:'Sold On', field:'SaleText', width:'115px', align:'center' },
-        { header:'Last Service', field:'LastText', width:'235px', align:'left' },
+        { header:'Sold On', field:'SaleText', width:'150px', align:'center' },
+        { header:'Last Service', field:'LastText', width:'200px', align:'left' },
         { header:'Till', field:'UntilText', width:'115px', align:'center' }
     ];
 
@@ -198,7 +202,8 @@ implements OnInit
         return {
             ...x,
             NextText:wsDay(x.NextDate),
-            SaleText:wsDay(x.SaleDate),
+            // a bike not sold by us : its purchase date, when known
+            SaleText:x.Outside ? `${wsDay(x.SaleDate) || 'Not known'} (outside)` : wsDay(x.SaleDate),
             UntilText:wsDay(x.FollowUpUntil),
             StatusText:x.Status === 'Overdue' ? `Overdue ${x.DaysLate} day${x.DaysLate === 1 ? '' : 's'}` : x.Status,
             CustomerText:plainCustomerName(x.CustomerName, x.Mobile),

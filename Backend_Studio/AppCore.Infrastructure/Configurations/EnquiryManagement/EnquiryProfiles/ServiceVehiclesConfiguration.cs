@@ -60,6 +60,12 @@ public class ServiceVehiclesConfiguration
 
         builder.Property(x => x.SaleSource).IsRequired().HasMaxLength(10);
 
+        builder.Property(x => x.PurchaseDateKnown).IsRequired().HasDefaultValue(true);
+
+        builder.Property(x => x.OutsideLastServiceNo);
+
+        builder.Property(x => x.OutsideLastServiceDate);
+
         builder.Property(x => x.SaleDocType).IsRequired().HasMaxLength(30);
 
         builder.Property(x => x.SaleDocId);

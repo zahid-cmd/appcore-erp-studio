@@ -202,6 +202,66 @@ public class SaveServiceVehicleDto
 }
 
 
+// What the job card passes for a bike not sold by us, the first
+// time it comes (owner 2026-12-05)
+public class OutsideBikeInput
+{
+    public string JobCardNo { get; set; } = string.Empty;
+
+    public long BranchId { get; set; }
+
+    public string ChassisNo { get; set; } = string.Empty;
+
+    public string EngineNo { get; set; } = string.Empty;
+
+    public string RegistrationNo { get; set; } = string.Empty;
+
+    // Product Sub Category of the bike
+    public long ModelId { get; set; }
+
+    public string ColorName { get; set; } = string.Empty;
+
+    public long? CustomerId { get; set; }
+
+    public string CustomerName { get; set; } = string.Empty;
+
+    public string Mobile { get; set; } = string.Empty;
+
+    // null : the customer did not give it
+    public DateOnly? PurchaseDate { get; set; }
+
+    public DateOnly? LastServiceDate { get; set; }
+
+    // null : not told; 0 : General Service; 1.. : that scheduled
+    // service of the policy (its SequenceNo)
+    public int? LastServiceNo { get; set; }
+
+    public long UserId { get; set; }
+}
+
+
+// One service of the schedule an outside bike will get (a preview :
+// nothing is stored until its first job card is saved)
+public class OutsideSchedulePreviewDto
+{
+    public int SequenceNo { get; set; }
+
+    // Free / Paid
+    public string ServiceType { get; set; } = string.Empty;
+
+    public string ServiceName { get; set; } = string.Empty;
+
+    public long? ScheduledServiceId { get; set; }
+
+    public int GraceDays { get; set; }
+
+    public DateOnly DueDate { get; set; }
+
+    // DueDate + GraceDays
+    public DateOnly LastDate { get; set; }
+}
+
+
 // What Sales Invoices - MB passes for each bike sold
 public class SoldBikeInput
 {

@@ -101,6 +101,34 @@
                         </app-search-dropdown>
                     }
 
+                    <!-- Exclude Accessories : the accessories are left out -->
+                    @if (options.accessoryFilter)
+                    {
+                        <button
+                            type="button"
+                            class="ps-zero"
+                            [class.is-on]="noAccessories"
+                            [title]="noAccessories ? 'The accessories are left out : click to show them too' : 'Take the accessories out of the list'"
+                            (click)="noAccessories = !noAccessories">
+                            <i class="fas" [class.fa-filter]="!noAccessories" [class.fa-filter-circle-xmark]="noAccessories"></i>
+                            {{ noAccessories ? 'Include Accessories' : 'Exclude Accessories' }}
+                        </button>
+                    }
+
+                    <!-- Hide Zero Stock Item : only the items in stock -->
+                    @if (options.zeroStockFilter)
+                    {
+                        <button
+                            type="button"
+                            class="ps-zero"
+                            [class.is-on]="hideZero"
+                            [title]="hideZero ? 'Only the items in stock are shown : click to show all' : 'Hide the items with no stock'"
+                            (click)="hideZero = !hideZero">
+                            <i class="fas" [class.fa-eye-slash]="!hideZero" [class.fa-eye]="hideZero"></i>
+                            {{ hideZero ? 'Show Zero Stock Item' : 'Hide Zero Stock Item' }}
+                        </button>
+                    }
+
                     <!-- Items at / below their Re-order Level -->
                     <label
                         class="ps-check ps-check-reorder"

@@ -241,6 +241,10 @@ public class JobCardPartDto
     public decimal Amount { get; set; }
 
     public string Note { get; set; } = string.Empty;
+
+    // Issued to the job, less what came back (the job card page shows
+    // it before Work Done, owner 2026-12-06)
+    public decimal Issued { get; set; }
 }
 
 public class JobCardWorkEntryDto
@@ -342,6 +346,10 @@ public class JobCardDto
     // "2nd Free Service" ('' : none)
     public string ScheduleName { get; set; } = string.Empty;
 
+    // The Scheduled Service of it : its service charge is put on
+    // the job by Job Card Opening and stays (owner 2026-12-06)
+    public long? ScheduleItemId { get; set; }
+
     // The membership free service claimed by the card (owner
     // 2026-11-30); Convert : it pays the paid scheduled service
     public bool MembershipClaim { get; set; }
@@ -426,6 +434,25 @@ public class JobCardDto
 
     public int AllowedMinutes { get; set; }
 
+    // The work of the job : started (null : it waits behind the
+    // earlier job of its technician), marked Work Done, and the
+    // minutes it took (to now while it is not done; null : not
+    // started)
+    public DateTime? WorkStartedAt { get; set; }
+
+    public DateTime? WorkDoneAt { get; set; }
+
+    public int? WorkMinutes { get; set; }
+
+    // It can be marked Work Done (started, not done yet)
+    public bool CanWorkDone { get; set; }
+
+    // Reopen Work : the reworks so far, and it can be reopened (it
+    // is Work Done, not closed yet)
+    public int ReworkCount { get; set; }
+
+    public bool CanReopenWork { get; set; }
+
     // It can be assigned / assigned again (Open ... Waiting Parts)
     public bool CanAssign { get; set; }
 
@@ -445,6 +472,11 @@ public class JobCardDto
     public string PurchaseDate { get; set; } = string.Empty;
 
     public string LastServiceDate { get; set; } = string.Empty;
+
+    // An outside bike : which service the last one was ('' : not told)
+    public int? LastServiceTakenNo { get; set; }
+
+    public string LastServiceTaken { get; set; } = string.Empty;
 
     public List<JobCardObservationDto> Observations { get; set; } = new();
 
@@ -542,6 +574,16 @@ public class SaveJobCardDto
     public string? PurchaseDate { get; set; }
 
     public string? LastServiceDate { get; set; }
+
+    // A bike of another showroom, first time here : the service it
+    // took last (0 : General Service; 1.. : that scheduled service
+    // of the brand's policy; null : not told)
+    public int? LastServiceTakenNo { get; set; }
+
+    // ... and the scheduled service it takes on this first card,
+    // picked from the preview (the SequenceNo of the policy). The
+    // bike has no schedule row yet : it is made on save.
+    public int? OutsideScheduleNo { get; set; }
 
     public List<JobCardObservationDto>? Observations { get; set; }
 
@@ -678,6 +720,13 @@ public class JobCardAccessDto
     // Job Card Work : the lines, the work and the statuses of an
     // assigned card
     public bool CanWork { get; set; }
+
+    // Job Card Work Done : the foreman / supervisor takes the bike
+    // back from the technician
+    public bool CanWorkDone { get; set; }
+
+    // Job Card Reopen Work
+    public bool CanReopenWork { get; set; }
 }
 
 // The stages of a job card and who may act on them. A stage is
@@ -701,6 +750,14 @@ public static class JobCardStageRules
     public const string AssignActivity = "Assign Job Card";
 
     public const string WorkActivity = "Job Card Work";
+
+    // Work Done (owner 2026-12-05) : its own page action, for the
+    // foreman / supervisor
+    public const string WorkDoneActivity = "Job Card Work Done";
+
+    // Reopen Work (owner 2026-12-06) : a job marked Work Done goes
+    // back to work (rework) before it is closed
+    public const string ReopenWorkActivity = "Job Card Reopen Work";
 
     // The desk pages : a waiting list each. A user of a desk page
     // has its stage without the page action on Job Cards :
@@ -839,6 +896,17 @@ public class JobCardMembershipServiceDto
 }
 
 
+public class JobCardLastServiceOptionDto
+{
+    public long BrandManagementId { get; set; }
+
+    // SequenceNo of the policy
+    public int No { get; set; }
+
+    // "2nd service - Free"
+    public string Text { get; set; } = string.Empty;
+}
+
 // A bike found for a new job card : a Service Vehicle, or a bike of
 // an earlier job card (ServiceVehicleId null)
 public class JobCardBikeDto
@@ -873,6 +941,9 @@ public class JobCardBikeDto
 
     // yyyy-MM-dd ('' : not sold by us)
     public string SaleDate { get; set; } = string.Empty;
+
+    // A bike not sold by us, kept from its first job card
+    public bool Outside { get; set; }
 
     // An open job card of the bike ('' : none)
     public string OpenJobCardNo { get; set; } = string.Empty;
@@ -983,6 +1054,11 @@ public class JobCardLookupsDto
 
     public Dictionary<long, string> BusyTechnicians { get; set; } = new();
 
+    // The scheduled services of the Service Policies, by brand : the
+    // box Last Service Taken of an outside bike (General Service is
+    // added on the page)
+    public List<JobCardLastServiceOptionDto> LastServices { get; set; } = new();
+
     // What the user may do (set by the controller)
     public JobCardAccessDto Access { get; set; } = new();
 
@@ -1027,6 +1103,9 @@ public class GeneralServiceFollowUpDto
     public string LastGeneralDate { get; set; } = string.Empty;
 
     public string LastJobCardNo { get; set; } = string.Empty;
+
+    // A bike not sold by us
+    public bool Outside { get; set; }
 
     // Last general service (or the schedule end) + the interval
     public string NextDate { get; set; } = string.Empty;

@@ -182,6 +182,12 @@ public interface IWorkshopOutsourcedPartsRepository
     // Saved and posted at once (Dr Workshop WIP, Cr the vendor)
     Task<OutsourcedPartsDto> AddAsync(Guid jobCardPublicId, SaveOutsourcedPartDto dto, bool canAboveMrp, long userId);
 
+    // A saved entry is changed while the job is in work (owner
+    // 2026-12-06). What does not touch the journal (bill no, note,
+    // customer charge) is changed on the entry itself; anything else
+    // cancels the entry (journal reversed) and saves a new one.
+    Task<OutsourcedPartsDto> EditAsync(Guid jobCardPublicId, Guid publicId, SaveOutsourcedPartDto dto, bool canAboveMrp, long userId);
+
     // The journal is reversed; not after the job card is invoiced
     Task<OutsourcedPartsDto> CancelAsync(Guid jobCardPublicId, Guid publicId, CancelOutsourcedPartDto dto, bool canAboveMrp, long userId);
 }

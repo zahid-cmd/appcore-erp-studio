@@ -151,6 +151,9 @@ export class ServicePolicyService
             FollowUpYears:
                 num('FollowUpYears'),
 
+            GeneralServiceCharge:
+                num('GeneralServiceCharge'),
+
             FreeServiceCount:
                 num('FreeServiceCount'),
 

@@ -187,7 +187,18 @@ public class JobClosingController
 
     [HttpGet("lookups")]
     public Task<IActionResult> GetLookups() =>
-        Run(async () => Ok(await _repository.GetClosingLookupsAsync()), "The jobs could not be loaded.");
+        Run(
+            async () =>
+            {
+                ClosingLookupsDto lookups = await _repository.GetClosingLookupsAsync();
+
+                // Reopen Work on a row (owner 2026-12-06) : the
+                // permission of the Job Cards page
+                lookups.CanReopenWork = await CanOn("/service-operations/%/job-cards", JobCardStageRules.ReopenWorkActivity);
+
+                return Ok(lookups);
+            },
+            "The jobs could not be loaded.");
 
     [HttpGet("history")]
     public Task<IActionResult> GetHistory() => History("ServiceInvoices");

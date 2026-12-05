@@ -42,6 +42,7 @@ import { ToastComponent } from '../../../../shared/components/utilities/toast/to
 import { ToastService } from '../../../../shared/components/utilities/toast/toast.service';
 import { ProgressDialogComponent } from '../../../../shared/components/utilities/progress-dialog/progress-dialog';
 import { AppProgressService as HrProgressService } from '../../../../shared/components/utilities/progress-dialog/progress-bar.service';
+import { ConfirmDialogService } from '../../../../shared/components/utilities/confirm-dialog/confirm-dialog.service';
 import { textToDate as hrToDate, dateToText as hrToText } from '../../../../shared/utils/date-text';
 import { WsService } from '../../shared/ws.service';
 import
@@ -49,6 +50,7 @@ import
     OutsourcedPart,
     OutsourcedParts,
     OutsourcingJob,
+    SaveOutsourcedPart,
     WorkshopOutsideWork,
     WsPartOption,
     wsDay,
@@ -69,6 +71,22 @@ interface Option
     token?: string;
 }
 
+// A line added from the pop-up that is not saved yet (owner
+// 2026-12-06) : it waits on the page until Save / Update is pressed
+interface PendingOut
+{
+    key: number;
+    work: boolean;
+    // the saved entry this line changes (null : a new line)
+    editOf: OutsourcedPart | null;
+    ItemName: string;
+    ItemCode: string;
+    VendorName: string;
+    CostAmount: number;
+    SellAmount: number;
+    body: SaveOutsourcedPart;
+}
+
 //===============================================================
 // Job Outsourcing (owner 2026-11-19; hand-written : NEVER run Code
 // Sync).
@@ -78,8 +96,10 @@ interface Option
 // List (the landing page) : the jobs in work with what is outsourced
 // for each so far. Form : the job card is picked, its entries show in
 // two sections; Add on a section opens a pop-up that stays open for
-// the next entry. An entry is saved and posted at once (Dr Workshop WIP,
-// Cr the payable ledger of Posting Setup : the vendor is typed).
+// the next entry. The pop-up only puts the line on the page (owner
+// 2026-12-06); Save / Update of the command center saves the new
+// lines : each one is posted then (Dr Workshop WIP, Cr the payable
+// ledger of Posting Setup : the vendor is typed).
 // Job Card Closing shows the entries and bills them; nothing is
 // entered there.
 //===============================================================
@@ -121,6 +141,8 @@ implements OnInit
     private readonly toast = inject(ToastService);
 
     private readonly progress = inject(HrProgressService);
+
+    private readonly confirmDialog = inject(ConfirmDialogService);
 
     private readonly cdr = inject(ChangeDetectorRef);
 
@@ -299,7 +321,30 @@ implements OnInit
     goToList():
         void
     {
-        void this.router.navigate(['../list'], { relativeTo:this.route });
+        this.leaveCheck(() => void this.router.navigate(['../list'], { relativeTo:this.route }));
+    }
+
+    // New lines that are not saved are lost when the page is left
+    private leaveCheck(then: () => void):
+        void
+    {
+        if (this.pending.length === 0)
+        {
+            then();
+            return;
+        }
+
+        this.confirmDialog.open(
+            'Lines Not Saved',
+            `${this.pending.length} new ${this.pending.length === 1 ? 'line is' : 'lines are'} not saved. Leave without saving?`,
+            () =>
+            {
+                this.pending = [];
+                then();
+            },
+            'Leave',
+            'Stay',
+            'danger');
     }
 
     //===========================================================
@@ -390,9 +435,10 @@ implements OnInit
     {
         this.loadJobs();
 
+        // the new lines that are not saved stay on the page
         if (this.jobId)
         {
-            this.loadOut(++this.detailRun);
+            this.loadOut(++this.detailRun, true);
         }
     }
 
@@ -433,8 +479,21 @@ implements OnInit
     onJob(value: any):
         void
     {
-        this.jobId = value ? String(value) : null;
-        this.loadOut(++this.detailRun);
+        const next = value ? String(value) : null;
+
+        if (next === this.jobId)
+        {
+            return;
+        }
+
+        this.leaveCheck(() =>
+        {
+            this.jobId = next;
+            this.loadOut(++this.detailRun);
+            this.cdr.detectChanges();
+        });
+
+        // "Stay" : the box shows the job of the page again
         this.cdr.detectChanges();
     }
 
@@ -446,27 +505,192 @@ implements OnInit
     // the posted entries : what the job carries
     private sum(rows: OutsourcedPart[], field: 'CostAmount' | 'SellAmount'): number
     {
-        return rows.filter(x => x.Status === 'Posted').reduce((total, x) => total + (Number(x[field]) || 0), 0);
+        return rows.filter(x => x.Status === 'Posted' && !this.isChanged(x)).reduce((total, x) => total + (Number(x[field]) || 0), 0);
+    }
+
+    // the new lines of the page count in the figures of the panel
+    private sumPending(rows: PendingOut[], field: 'CostAmount' | 'SellAmount'): number
+    {
+        return rows.reduce((total, x) => total + (Number(x[field]) || 0), 0);
     }
 
     get worksBilled(): number
     {
-        return this.sum(this.outsideWorks, 'SellAmount');
+        return this.sum(this.outsideWorks, 'SellAmount') + this.sumPending(this.pendingWorks, 'SellAmount');
     }
 
     get partsBilled(): number
     {
-        return this.sum(this.outsourcedParts, 'SellAmount');
+        return this.sum(this.outsourcedParts, 'SellAmount') + this.sumPending(this.pendingParts, 'SellAmount');
     }
 
     get costTotal(): number
     {
-        return this.sum(this.outRows, 'CostAmount');
+        return this.sum(this.outRows, 'CostAmount') + this.sumPending(this.pending, 'CostAmount');
     }
 
     get billedTotal(): number
     {
-        return this.sum(this.outRows, 'SellAmount');
+        return this.sum(this.outRows, 'SellAmount') + this.sumPending(this.pending, 'SellAmount');
+    }
+
+    //===========================================================
+    // The new lines : added by the pop-up, saved by Save / Update
+    // (owner 2026-12-06)
+    //===========================================================
+
+    pending:
+        PendingOut[] = [];
+
+    private pendingKey = 0;
+
+    get pendingWorks(): PendingOut[]
+    {
+        return this.pending.filter(x => x.work);
+    }
+
+    get pendingParts(): PendingOut[]
+    {
+        return this.pending.filter(x => !x.work);
+    }
+
+    // the job has saved entries already : the button says Update
+    get saveText(): string
+    {
+        return this.outRows.some(x => x.Status === 'Posted') ? 'Update' : 'Save';
+    }
+
+    // a saved entry with a change that is not saved yet : its changed
+    // line shows in its place
+    isChanged(row: OutsourcedPart): boolean
+    {
+        return this.pending.some(x => x.editOf?.PublicId === row.PublicId);
+    }
+
+    // The saved entry that is open in the pop-up (null : a new line)
+    outEdit:
+        OutsourcedPart | null = null;
+
+    // The pencil of a saved entry (owner 2026-12-06) : the pop-up
+    // opens with it; the change waits on the page for Update
+    editOut(row: OutsourcedPart):
+        void
+    {
+        const work = row.ItemKind === 'OutsideWork';
+
+        this.openOut(work);
+
+        if (!this.outOpen)
+        {
+            return;
+        }
+
+        this.outEdit = row;
+        this.outWorkId = work ? row.ItemId : null;
+        this.outTyped = !work && (row.ItemKind === 'Other' || row.ItemId === null);
+        this.outPick = !work && !this.outTyped ? `${row.ItemKind}:${row.ItemId}` : null;
+        this.outCode = this.outTyped ? row.ItemCode ?? '' : '';
+        this.outName = this.outTyped ? row.ItemName ?? '' : '';
+        this.outVendorTyped = row.SupplierId === null || row.SupplierId === undefined;
+        this.outSupplierId = this.outVendorTyped ? null : row.SupplierId;
+        this.outVendor = this.outVendorTyped ? row.VendorName ?? '' : '';
+        this.outDate = (row.PurchaseDate ?? '').substring(0, 10);
+        this.outBill = row.BillNo ?? '';
+        this.outQty = this.quantityOf(row.Quantity);
+        this.outCost = String(Number(row.CostRate) || 0);
+        this.outSell = String(Number(row.SellRate) || 0);
+        this.outNote = row.Note ?? '';
+
+        this.cdr.detectChanges();
+    }
+
+    removePending(row: PendingOut):
+        void
+    {
+        this.pending = this.pending.filter(x => x.key !== row.key);
+        this.cdr.detectChanges();
+    }
+
+    // Save / Update : the new lines are saved one after the other, in
+    // the order they were added. One that fails stops the rest : they
+    // stay on the page, not saved.
+    saveAll():
+        void
+    {
+        const publicId = this.jobId;
+
+        if (!publicId || this.outSaving)
+        {
+            return;
+        }
+
+        if (!this.canOutsource)
+        {
+            this.toast.error('Outsourcing', this.out ? `${this.out.JobCardNo} takes no outsourcing now.` : 'Select the job card first.');
+            return;
+        }
+
+        if (this.pending.length === 0)
+        {
+            this.toast.error('Outsourcing', 'Nothing new to save : add an outside work or an outsourced part first (Add).');
+            return;
+        }
+
+        const total = this.pending.length;
+
+        let saved = 0;
+
+        this.outOpen = false;
+        this.outSaving = true;
+
+        this.progress.show(this.saveText === 'Update' ? 'Updating' : 'Saving', `Saving ${total} ${total === 1 ? 'line' : 'lines'}...`);
+
+        const next = (): void =>
+        {
+            const line = this.pending[0];
+
+            if (!line || publicId !== this.jobId)
+            {
+                this.progress.finish(() =>
+                {
+                    this.outSaving = false;
+                    this.toast.success('Success', `${saved} ${saved === 1 ? 'line was' : 'lines were'} saved.`);
+                    this.loadJobs(true);
+                    this.cdr.detectChanges();
+                });
+
+                return;
+            }
+
+            (line.editOf
+                ? this.ws.editJobOutsourcing(publicId, line.editOf.PublicId, line.body)
+                : this.ws.addJobOutsourcing(publicId, line.body)).subscribe(
+            {
+                next:out =>
+                {
+                    saved++;
+                    this.pending = this.pending.filter(x => x.key !== line.key);
+                    this.setOut(out);
+                    next();
+                },
+                error:error =>
+                {
+                    this.progress.fail();
+                    this.outSaving = false;
+                    this.failed(error, `${line.ItemName} could not be saved.`);
+
+                    if (saved > 0)
+                    {
+                        this.toast.success('Saved', `${saved} of ${total} lines were saved before it stopped. The rest are still on the page, not saved.`);
+                        this.loadJobs(true);
+                    }
+
+                    this.cdr.detectChanges();
+                }
+            });
+        };
+
+        next();
     }
 
     //===========================================================
@@ -560,12 +784,17 @@ implements OnInit
     outSupplierItems:
         Option[] = [];
 
-    private loadOut(run: number):
+    private loadOut(run: number, keepPending = false):
         void
     {
         this.out = null;
         this.outOpen = false;
         this.outCancel = '';
+
+        if (!keepPending)
+        {
+            this.pending = [];
+        }
 
         if (!this.jobId)
         {
@@ -608,16 +837,17 @@ implements OnInit
         return this.out?.Lines ?? [];
     }
 
-    // the works done by a vendor
+    // the works done by a vendor (one with a change that is not
+    // saved shows as its changed line)
     get outsideWorks(): OutsourcedPart[]
     {
-        return this.outRows.filter(x => x.ItemKind === 'OutsideWork');
+        return this.outRows.filter(x => x.ItemKind === 'OutsideWork' && !this.isChanged(x));
     }
 
     // the parts bought outside for the job
     get outsourcedParts(): OutsourcedPart[]
     {
-        return this.outRows.filter(x => x.ItemKind !== 'OutsideWork');
+        return this.outRows.filter(x => x.ItemKind !== 'OutsideWork' && !this.isChanged(x));
     }
 
     get canOutsource(): boolean
@@ -700,6 +930,7 @@ implements OnInit
         }
 
         this.outOpen = true;
+        this.outEdit = null;
         this.outWork = work;
         this.outWorkId = null;
         this.outTyped = false;
@@ -926,64 +1157,79 @@ implements OnInit
             return;
         }
 
-        this.outSaving = true;
-        this.outAdded = '';
+        // The pop-up only puts the line on the page (owner 2026-12-06) :
+        // nothing is saved until Save / Update of the command center
+        const body: SaveOutsourcedPart =
+        {
+            PurchaseDate:this.outDate,
+            ItemKind:work ? 'OutsideWork' : this.outTyped ? 'Other' : kind,
+            ItemId:work ? this.outWorkId : this.outTyped ? null : Number(id) || null,
+            ItemCode:this.outTyped ? this.outCode.trim() : '',
+            ItemName:this.outTyped ? this.outName.trim() : '',
+            SupplierId:this.outVendorTyped ? null : this.outSupplierId,
+            VendorName:this.outVendorTyped ? this.outVendor.trim() : '',
+            BillNo:this.outBill.trim(),
+            Quantity:Number(this.outQty) || 0,
+            CostRate:Number(this.outCost) || 0,
+            SellRate:Number(this.outSell) || 0,
+            Note:this.outNote.trim()
+        };
+
+        const pickedWork =
+            work ? (this.works ?? []).find(x => x.WorkshopOutsideWorkId === this.outWorkId) : null;
+
+        const pickedPart =
+            !work && !this.outTyped ? (this.partOptions ?? []).find(x => `${x.Kind}:${x.Id}` === this.outPick) : null;
+
+        const name =
+            pickedWork?.Name ?? pickedPart?.Name ?? body.ItemName;
+
+        const editOf = this.outEdit;
+
+        this.pending =
+        [
+            // a second change of the same entry takes the place of the first
+            ...this.pending.filter(x => !editOf || x.editOf?.PublicId !== editOf.PublicId),
+            {
+                key:++this.pendingKey,
+                work,
+                editOf,
+                ItemName:name,
+                ItemCode:pickedWork?.Code ?? (pickedPart ? pickedPart.PartNumber || pickedPart.Code : body.ItemCode),
+                VendorName:this.outVendorTyped
+                    ? body.VendorName
+                    : String(this.outSupplierItems.find(x => x.value === this.outSupplierId)?.label ?? ''),
+                CostAmount:body.Quantity * body.CostRate,
+                SellAmount:body.Quantity * body.SellRate,
+                body
+            }
+        ];
+
+        // a change of a saved entry : the pop-up closes
+        if (editOf)
+        {
+            this.outEdit = null;
+            this.outOpen = false;
+            this.cdr.detectChanges();
+            return;
+        }
+
+        // the pop-up stays open for the next entry (owner 2026-11-19) :
+        // the date and the vendor stay, the rest is cleared
+        this.outAdded = `${name}  added to the list`;
+        this.outCount++;
+
+        this.outWorkId = null;
+        this.outPick = null;
+        this.outCode = '';
+        this.outName = '';
+        this.outBill = '';
+        this.outQty = '1';
+        this.outCost = '';
+        this.outSell = '';
+        this.outNote = '';
+
         this.cdr.detectChanges();
-
-        const before = new Set((this.out?.Lines ?? []).map(x => x.PublicId));
-
-        this.ws.addJobOutsourcing(
-            publicId,
-            {
-                PurchaseDate:this.outDate,
-                ItemKind:work ? 'OutsideWork' : this.outTyped ? 'Other' : kind,
-                ItemId:work ? this.outWorkId : this.outTyped ? null : Number(id) || null,
-                ItemCode:this.outTyped ? this.outCode.trim() : '',
-                ItemName:this.outTyped ? this.outName.trim() : '',
-                SupplierId:this.outVendorTyped ? null : this.outSupplierId,
-                VendorName:this.outVendorTyped ? this.outVendor.trim() : '',
-                BillNo:this.outBill.trim(),
-                Quantity:Number(this.outQty) || 0,
-                CostRate:Number(this.outCost) || 0,
-                SellRate:Number(this.outSell) || 0,
-                Note:this.outNote.trim()
-            })
-            .subscribe(
-            {
-                next:out =>
-                {
-                    this.outSaving = false;
-
-                    // the pop-up stays open for the next entry (owner
-                    // 2026-11-19) : the date and the vendor stay, the
-                    // rest is cleared
-                    const made = (out?.Lines ?? []).find(x => !before.has(x.PublicId));
-
-                    this.outAdded = made ? `${made.PurchaseNo}  ${made.ItemName}  added to the job` : 'Added to the job';
-                    this.outCount++;
-
-                    this.outWorkId = null;
-                    this.outPick = null;
-                    this.outCode = '';
-                    this.outName = '';
-                    this.outBill = '';
-                    this.outQty = '1';
-                    this.outCost = '';
-                    this.outSell = '';
-                    this.outNote = '';
-
-                    this.setOut(out);
-
-                    // the figures of the job in the list
-                    this.loadJobs(true);
-                },
-                error:error =>
-                {
-                    this.outSaving = false;
-                    this.failed(error, work ? 'The outside work could not be saved.' : 'The outsourced part could not be saved.');
-                    this.cdr.detectChanges();
-                }
-            });
     }
 
     startCancelOut(row: OutsourcedPart):

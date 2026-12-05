@@ -142,7 +142,7 @@
 /* a finding : # | what | result | note */
 .jc-row.jc-row-find
 {
-    grid-template-columns: 30px minmax(0, 1.6fr) 200px minmax(0, 1.4fr);
+    grid-template-columns: 30px minmax(0, 1.6fr) 260px minmax(0, 1fr);
 }
 
 /* the services : # | service | qty | rate | amount */
@@ -767,4 +767,159 @@
     color: #64748b;
     font-size: 12px;
     font-weight: 500;
+}
+
+/* Reopen Work : the pop-up that asks the reason, in the look of the
+   confirm dialog (owner 2026-12-06) */
+.rw-pop
+{
+    position: fixed;
+    inset: 0;
+    z-index: 20000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    padding-left: var(--sidebar-current-width, 0px);
+    background: rgba(15, 23, 42, 0.15);
+    backdrop-filter: blur(1px);
+    -webkit-backdrop-filter: blur(1px);
+}
+
+.rw-box
+{
+    width: min(520px, calc(100vw - 32px));
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid #dbe5f1;
+    border-radius: 18px;
+    background: #ffffff;
+    box-shadow: 0 20px 40px rgba(15, 23, 42, 0.15);
+}
+
+.rw-head
+{
+    height: 50px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0 20px;
+    background: linear-gradient(135deg, #0f2a44, #2563eb);
+    color: #ffffff;
+}
+
+.rw-head-icon
+{
+    width: 36px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.16);
+    font-size: 16px;
+}
+
+.rw-head-title
+{
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+}
+
+.rw-body
+{
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 12px 22px 14px;
+}
+
+.rw-card
+{
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 10px 16px;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+}
+
+.rw-card-icon
+{
+    width: 44px;
+    height: 44px;
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 12px;
+    background: linear-gradient(180deg, rgba(220, 38, 38, 0.10), rgba(220, 38, 38, 0.16));
+    color: #dc2626;
+    font-size: 18px;
+}
+
+.rw-card-text
+{
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+}
+
+.rw-card-title
+{
+    color: #0f172a;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.rw-card-note
+{
+    color: #1e293b;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.rw-foot
+{
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    padding: 10px 22px;
+    border-top: 1px solid #eef2f7;
+}
+
+.rw-btn
+{
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 38px;
+    padding: 0 18px;
+    border: 1px solid #dbe5f1;
+    border-radius: 10px;
+    background: #ffffff;
+    color: #475569;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.rw-btn.is-main
+{
+    border-color: #2563eb;
+    background: linear-gradient(135deg, #101943 0%, #182451 52%, #223363 100%);
+    color: #ffffff;
+    box-shadow: 0 6px 14px rgba(37, 99, 235, 0.22);
+}
+
+.rw-btn:disabled
+{
+    opacity: 0.6;
+    cursor: not-allowed;
 }

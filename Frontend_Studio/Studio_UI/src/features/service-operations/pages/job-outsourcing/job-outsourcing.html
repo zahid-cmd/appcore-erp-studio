@@ -135,12 +135,17 @@
 
         </div>
 
+        <!-- Save / Update saves the new lines of the page (owner 2026-12-06) -->
         <app-command-center
             pageHeaderRight
-            command1Text="Refresh"
-            command1Icon="fas fa-rotate-right"
-            (command1Click)="refresh()"
-            [command2Visible]="false"
+            [command1Text]="saveText"
+            command1Icon="fas fa-floppy-disk"
+            command1Permission="add"
+            [command1Visible]="canOutsource"
+            (command1Click)="saveAll()"
+            command2Text="Refresh"
+            command2Icon="fas fa-rotate-right"
+            (command2Click)="refresh()"
             [command3Visible]="false"
             rightCommandIcon="fas fa-arrow-left"
             rightCommandTitle="Back to the list"
@@ -157,7 +162,7 @@
             pageToolbarLeft
             class="jo-tip">
             <i class="fas fa-circle-info"></i>
-            An entry is posted at once; the job is billed for it when it is closed
+            Add puts a line on the list; {{ saveText }} saves it. The job is billed for it when it is closed
         </div>
 
         <div
@@ -223,13 +228,22 @@
                             <span class="jr-amount"><b>{{ money(row.SellAmount) }}</b></span>
                             @if (row.Status === 'Posted' && row.PublicId && canOutsource)
                             {
-                                <button
-                                    type="button"
-                                    class="jr-x"
-                                    title="Cancel : the journal is reversed"
-                                    (click)="startCancelOut(row)">
-                                    <i class="fas fa-xmark"></i>
-                                </button>
+                                <span class="jo-acts">
+                                    <button
+                                        type="button"
+                                        class="jr-x jo-pen"
+                                        title="Change this entry"
+                                        (click)="editOut(row)">
+                                        <i class="fas fa-pen"></i>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="jr-x"
+                                        title="Cancel : the journal is reversed"
+                                        (click)="startCancelOut(row)">
+                                        <i class="fas fa-xmark"></i>
+                                    </button>
+                                </span>
                             }
                             @else
                             {
@@ -294,7 +308,7 @@
                             <div class="mi-job jc-group">
                                 <i class="fas fa-screwdriver-wrench"></i>
                                 <b>Outside Works</b>
-                                <span>{{ outsideWorks.length }} {{ outsideWorks.length === 1 ? 'line' : 'lines' }}</span>
+                                <span>{{ outsideWorks.length + pendingWorks.length }} {{ outsideWorks.length + pendingWorks.length === 1 ? 'line' : 'lines' }}</span>
                                 @if (canOutsource)
                                 {
                                     <button
@@ -309,7 +323,34 @@
 
                             <ng-container *ngTemplateOutlet="outRowsTpl; context:{ rows:outsideWorks }"></ng-container>
 
-                            @if (outsideWorks.length === 0)
+                            @for (row of pendingWorks; track row.key; let i = $index)
+                            {
+                                <div class="jc-row jc-row-out jr-line jo-new">
+                                    <span class="jr-no">{{ outsideWorks.length + i + 1 }}</span>
+                                    <span class="jr-name">
+                                        <b class="jo-new-tag">{{ row.editOf ? row.editOf.PurchaseNo + ' changed' : 'Not saved' }}</b>
+                                        <small>{{ row.editOf ? 'Not saved' : '' }}{{ row.body.BillNo ? (row.editOf ? '  ' : '') + 'Bill ' + row.body.BillNo : '' }}</small>
+                                    </span>
+                                    <span>{{ day(row.body.PurchaseDate) }}</span>
+                                    <span class="jr-name">
+                                        <b>{{ row.ItemName }}</b>
+                                        <small>{{ row.ItemCode }}</small>
+                                    </span>
+                                    <span>{{ row.VendorName || '-' }}</span>
+                                    <span class="jr-amount">{{ quantityOf(row.body.Quantity) }}</span>
+                                    <span class="jr-amount">{{ money(row.CostAmount) }}</span>
+                                    <span class="jr-amount"><b>{{ money(row.SellAmount) }}</b></span>
+                                    <button
+                                        type="button"
+                                        class="jr-x"
+                                        [title]="row.editOf ? 'Drop this change : the entry stays as it was saved' : 'Take this new line off (it is not saved)'"
+                                        (click)="removePending(row)">
+                                        <i class="fas fa-xmark"></i>
+                                    </button>
+                                </div>
+                            }
+
+                            @if (outsideWorks.length === 0 && pendingWorks.length === 0)
                             {
                                 <div class="jc-none">No outside work is on the job.</div>
                             }
@@ -317,7 +358,7 @@
                             <div class="mi-job jc-group">
                                 <i class="fas fa-box-open"></i>
                                 <b>Outsourced Parts</b>
-                                <span>{{ outsourcedParts.length }} {{ outsourcedParts.length === 1 ? 'line' : 'lines' }}</span>
+                                <span>{{ outsourcedParts.length + pendingParts.length }} {{ outsourcedParts.length + pendingParts.length === 1 ? 'line' : 'lines' }}</span>
                                 @if (canOutsource)
                                 {
                                     <button
@@ -332,7 +373,34 @@
 
                             <ng-container *ngTemplateOutlet="outRowsTpl; context:{ rows:outsourcedParts }"></ng-container>
 
-                            @if (outsourcedParts.length === 0)
+                            @for (row of pendingParts; track row.key; let i = $index)
+                            {
+                                <div class="jc-row jc-row-out jr-line jo-new">
+                                    <span class="jr-no">{{ outsourcedParts.length + i + 1 }}</span>
+                                    <span class="jr-name">
+                                        <b class="jo-new-tag">{{ row.editOf ? row.editOf.PurchaseNo + ' changed' : 'Not saved' }}</b>
+                                        <small>{{ row.editOf ? 'Not saved' : '' }}{{ row.body.BillNo ? (row.editOf ? '  ' : '') + 'Bill ' + row.body.BillNo : '' }}</small>
+                                    </span>
+                                    <span>{{ day(row.body.PurchaseDate) }}</span>
+                                    <span class="jr-name">
+                                        <b>{{ row.ItemName }}</b>
+                                        <small>{{ row.ItemCode }}</small>
+                                    </span>
+                                    <span>{{ row.VendorName || '-' }}</span>
+                                    <span class="jr-amount">{{ quantityOf(row.body.Quantity) }}</span>
+                                    <span class="jr-amount">{{ money(row.CostAmount) }}</span>
+                                    <span class="jr-amount"><b>{{ money(row.SellAmount) }}</b></span>
+                                    <button
+                                        type="button"
+                                        class="jr-x"
+                                        [title]="row.editOf ? 'Drop this change : the entry stays as it was saved' : 'Take this new line off (it is not saved)'"
+                                        (click)="removePending(row)">
+                                        <i class="fas fa-xmark"></i>
+                                    </button>
+                                </div>
+                            }
+
+                            @if (outsourcedParts.length === 0 && pendingParts.length === 0)
                             {
                                 <div class="jc-none">No part was bought outside for the job.</div>
                             }
@@ -393,6 +461,11 @@
                         <div class="jc-grand"><span>To Bill</span><b>{{ money(billedTotal) }}</b></div>
                     </div>
 
+                    @if (pending.length > 0)
+                    {
+                        <div class="jc-hint jo-new-hint"><i class="fas fa-triangle-exclamation"></i> {{ pending.length }} {{ pending.length === 1 ? 'line is' : 'lines are' }} not saved : press {{ saveText }}</div>
+                    }
+
                     <div class="jc-hint"><i class="fas fa-circle-info"></i> Billed when the job is closed</div>
 
                 </div>
@@ -414,8 +487,8 @@
                         <span class="jo-ico"><i [class]="outWork ? 'fas fa-screwdriver-wrench' : 'fas fa-box-open'"></i></span>
 
                         <span class="jo-head-text">
-                            <b>{{ outWork ? 'Add Outside Work' : 'Add Outsourced Part' }}</b>
-                            <small>{{ job?.JobCardNo }}{{ job?.CustomerName ? '  -  ' + job?.CustomerName : '' }}</small>
+                            <b>{{ outEdit ? (outWork ? 'Change Outside Work' : 'Change Outsourced Part') : (outWork ? 'Add Outside Work' : 'Add Outsourced Part') }}</b>
+                            <small>{{ outEdit ? outEdit.PurchaseNo + '  -  ' : '' }}{{ job?.JobCardNo }}{{ job?.CustomerName ? '  -  ' + job?.CustomerName : '' }}</small>
                         </span>
 
                         <button
@@ -601,7 +674,7 @@
                         }
                         @else
                         {
-                            <span>Posted at once : the vendor is credited on the payable ledger of Posting Setup.</span>
+                            <span>{{ outEdit ? 'The change waits on the list. It is saved when ' + saveText + ' is pressed on the page.' : 'Add puts the line on the list. It is saved and posted when ' + saveText + ' is pressed on the page.' }}</span>
                         }
 
                         <button
@@ -616,8 +689,8 @@
                             class="jo-btn jo-btn-save"
                             [disabled]="outSaving"
                             (click)="saveOut()">
-                            <i [class]="outSaving ? 'fas fa-spinner fa-spin' : 'fas fa-plus'"></i>
-                            {{ outSaving ? 'Adding...' : 'Add To Job' }}
+                            <i [class]="outEdit ? 'fas fa-check' : 'fas fa-plus'"></i>
+                            {{ outEdit ? 'Change Line' : 'Add To List' }}
                         </button>
 
                     </div>

@@ -288,16 +288,47 @@
                                         class="jr-pick jr-pick-parts"
                                         (keydown.enter)="onEntryEnter($event, partRow)">
 
-                                        <app-search-dropdown
-                                            label="Part"
-                                            placeholder="Select a spare part, a lubricant or an accessory"
-                                            [items]="partItems"
-                                            labelField="label"
-                                            valueField="value"
-                                            [value]="partPick"
-                                            [disabled]="partEditKey !== null"
-                                            (valueChange)="onPartPick($event); focusEntry(partRow, 'qty')">
-                                        </app-search-dropdown>
+                                        <!-- the part list, and above it : only the parts in
+                                             stock (owner 2026-12-06) -->
+                                        <div class="jr-part-box">
+
+                                            <div class="jr-part-tools">
+
+                                            <!-- Exclude Accessories (owner 2026-12-06) -->
+                                            <button
+                                                type="button"
+                                                class="jr-zero"
+                                                [class.is-on]="excludeAccessories"
+                                                [title]="excludeAccessories ? 'The part list shows the spare parts and lubricants only : click to show the accessories too' : 'Take the accessories out of the part list'"
+                                                (click)="toggleAccessories()">
+                                                <i class="fas" [class.fa-filter]="!excludeAccessories" [class.fa-filter-circle-xmark]="excludeAccessories"></i>
+                                                {{ excludeAccessories ? 'Include Accessories' : 'Exclude Accessories' }}
+                                            </button>
+
+                                            <button
+                                                type="button"
+                                                class="jr-zero"
+                                                [class.is-on]="hideZeroStock"
+                                                [title]="hideZeroStock ? 'The part list shows only the parts in stock : click to show all' : 'Hide the parts with no stock from the part list'"
+                                                (click)="toggleZeroStock()">
+                                                <i class="fas" [class.fa-eye-slash]="!hideZeroStock" [class.fa-eye]="hideZeroStock"></i>
+                                                {{ hideZeroStock ? 'Show Zero Stock Item' : 'Hide Zero Stock Item' }}
+                                            </button>
+
+                                            </div>
+
+                                            <app-search-dropdown
+                                                label="Part"
+                                                placeholder="Select a spare part, a lubricant or an accessory"
+                                                [items]="partItems"
+                                                labelField="label"
+                                                valueField="value"
+                                                [value]="partPick"
+                                                [disabled]="partEditKey !== null"
+                                                (valueChange)="onPartPick($event); focusEntry(partRow, 'qty')">
+                                            </app-search-dropdown>
+
+                                        </div>
 
                                         <app-textbox
                                             label="Price"
@@ -491,7 +522,7 @@
                                         <app-search-dropdown
                                             label="Service"
                                             placeholder="Select a service : its charge can be changed on the line"
-                                            [items]="serviceItems"
+                                            [items]="serviceChoices"
                                             labelField="label"
                                             valueField="value"
                                             [value]="servicePick"
@@ -564,14 +595,14 @@
                                         <div
                                             class="jr-row jr-line"
                                             [class.is-editing]="serviceEditKey === line.key"
-                                            [title]="isMemberLine(line) ? 'Membership free service : set on Job Card Opening' : canEdit ? 'Double click : load the line above to update it' : ''"
+                                            [title]="isLockedLine(line) ? lockedText(line) : canEdit ? 'Double click : load the line above to update it' : ''"
                                             (dblclick)="editService(line, $event)">
 
                                             <span class="jr-no">{{ i + 1 }}</span>
 
                                             <span class="jr-name">
                                                 <b>{{ line.ItemName }}</b>
-                                                <small>{{ line.ItemCode }}{{ isMemberLine(line) ? '   membership free service' : line.IsFree ? '   free service' : '' }}</small>
+                                                <small>{{ line.ItemCode }}{{ isMemberLine(line) ? '   membership free service' : line.IsFree ? '   free service' : '' }}{{ isOpeningLine(line) ? '   from Job Card Opening' : '' }}</small>
                                             </span>
 
                                             <input
@@ -587,7 +618,7 @@
                                                 inputmode="decimal"
                                                 maxlength="8"
                                                 [value]="line.Quantity"
-                                                [disabled]="!canEdit || isMemberLine(line)"
+                                                [disabled]="!canEdit || isLockedLine(line)"
                                                 (input)="onServiceLine(line, 'Quantity', $event)">
 
                                             <input
@@ -595,14 +626,14 @@
                                                 inputmode="decimal"
                                                 maxlength="12"
                                                 [value]="line.Rate"
-                                                [disabled]="!canEdit || isMemberLine(line)"
+                                                [disabled]="!canEdit || isLockedLine(line)"
                                                 (input)="onServiceLine(line, 'Rate', $event)">
 
                                             <span class="jr-amount"><b>{{ money(serviceAmount(line)) }}</b></span>
 
-                                            @if (canEdit && isMemberLine(line))
+                                            @if (canEdit && isLockedLine(line))
                                             {
-                                                <span class="jr-x" title="Membership free service : set on Job Card Opening">
+                                                <span class="jr-x" [title]="lockedText(line)">
                                                     <i class="fas fa-lock"></i>
                                                 </span>
                                             }

@@ -110,6 +110,15 @@ public class ServicePolicy
     }
 
 
+    // The charge of a General Service of the brand (owner
+    // 2026-12-06) : put on the job by Job Card Opening. 0 : none
+    public decimal GeneralServiceCharge
+    {
+        get;
+        set;
+    }
+
+
     //===========================================================
     // Schedule Summary (counted from the schedule rows)
     //===========================================================

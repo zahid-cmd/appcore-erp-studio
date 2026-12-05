@@ -3,12 +3,15 @@
 //===============================================================
 
 using Microsoft.EntityFrameworkCore;
+using AppCore.Application.EnquiryManagement.EnquiryProfiles;
 using AppCore.Application.ServiceOperations;
 using AppCore.Domain.Entities.EnquiryManagement.EnquiryProfiles;
 using AppCore.Infrastructure.Repositories.HumanResourceManangement.AttendanceManagement;
 
 using ServicePolicyEntity =
     AppCore.Domain.Entities.Settings.ServiceSettings.ServicePolicy;
+using ServicePolicyScheduleEntity =
+    AppCore.Domain.Entities.Settings.ServiceSettings.ServicePolicySchedule;
 
 
 //===============================================================
@@ -32,16 +35,142 @@ namespace AppCore.Infrastructure.Repositories.ServiceOperations;
 //                    + General Service Every (the brand's Service
 //                    Policy, days or months)
 //
-// up to Follow-up Years from the sale date. A missed follow-up
-// stays open (Overdue) until a general service is taken : no new
-// one is made every interval. Nothing is stored : the list is
-// worked out when it is opened, from the policy as it is now.
-// Bikes not sold by us have no sale date : no follow-up.
+// up to Follow-up Years from the sale date. A general service is
+// fully optional : no lapse is counted, a missed follow-up changes
+// nothing and stays open (Overdue) until a general service is
+// taken or the follow-up years end. Nothing is stored : the list
+// is worked out when it is opened, from the policy as it is now.
+//
+// A bike not sold by us (owner 2026-12-05) is kept from its first
+// job card (SaleSource "Outside") and followed the same way : by
+// its purchase date; or, when that is not known, from the last
+// service the customer told (a General Service : that date + the
+// gap, the follow-up years count from that date too).
 //===============================================================
 
 public partial class JobCardsRepository
 {
     private const string GeneralJob = "General Service";
+
+    private const string OutsideSource = "Outside";
+
+
+    //===========================================================
+    // The scheduled services of the Service Policies : the box
+    // Last Service Taken of an outside bike
+    //===========================================================
+
+    private static string LastServiceText(int position, string serviceType)
+    {
+        int tens = position % 100;
+
+        string suffix =
+            tens is >= 11 and <= 13
+                ? "th"
+                : (position % 10) switch { 1 => "st", 2 => "nd", 3 => "rd", _ => "th" };
+
+        string type =
+            string.Equals(serviceType, "Paid", StringComparison.OrdinalIgnoreCase) ? "Paid" : "Free";
+
+        return $"{position}{suffix} service - {type}";
+    }
+
+    private async Task<List<JobCardLastServiceOptionDto>> LastServiceOptionsAsync(long? brandId = null)
+    {
+        var policies =
+            await _context.Set<ServicePolicyEntity>().AsNoTracking()
+                .Where(x => !x.IsDeleted && x.IsActive && (brandId == null || x.BrandManagementId == brandId))
+                .Select(x => new { x.ServicePolicyId, x.BrandManagementId })
+                .ToListAsync();
+
+        // one policy per brand : the newest
+        var live =
+            policies.GroupBy(x => x.BrandManagementId)
+                .Select(g => g.OrderByDescending(x => x.ServicePolicyId).First())
+                .ToList();
+
+        List<long> ids = live.Select(x => x.ServicePolicyId).ToList();
+
+        var positions =
+            await _context.Set<ServicePolicyScheduleEntity>().AsNoTracking()
+                .Where(x => ids.Contains(x.ServicePolicyId))
+                .OrderBy(x => x.SequenceNo)
+                .Select(x => new { x.ServicePolicyId, x.SequenceNo, x.ServiceType })
+                .ToListAsync();
+
+        List<JobCardLastServiceOptionDto> result = new();
+
+        foreach (var policy in live)
+        {
+            int position = 0;
+
+            foreach (var row in positions.Where(x => x.ServicePolicyId == policy.ServicePolicyId))
+            {
+                position++;
+
+                result.Add(
+                    new JobCardLastServiceOptionDto
+                    {
+                        BrandManagementId = policy.BrandManagementId,
+                        No = row.SequenceNo,
+                        Text = LastServiceText(position, row.ServiceType)
+                    });
+            }
+        }
+
+        return result;
+    }
+
+    //===========================================================
+    // An outside bike on the New Job page : the schedule it will
+    // get, for the Scheduled Service box. The rows are not stored
+    // yet : ServiceVehicleScheduleId = -SequenceNo, sent back as
+    // OutsideScheduleNo on save.
+    //===========================================================
+
+    public async Task<List<JobCardScheduleOptionDto>> PreviewOutsideScheduleAsync
+    (
+        long brandId,
+        string? purchaseDate,
+        string? lastServiceDate,
+        int? lastServiceNo,
+        string? jobDate
+    )
+    {
+        DateOnly day = HrCalendar.ParseDay(jobDate) ?? HrCalendar.Today();
+
+        List<OutsideSchedulePreviewDto> rows =
+            await _enquiries.PreviewOutsideScheduleAsync(
+                brandId,
+                HrCalendar.ParseDay(purchaseDate),
+                HrCalendar.ParseDay(lastServiceDate),
+                lastServiceNo);
+
+        return rows
+            .Select(x =>
+            {
+                DateOnly open =
+                    x.ServiceType == "Free" ? x.DueDate.AddDays(-Math.Max(0, x.GraceDays)) : x.DueDate;
+
+                return new JobCardScheduleOptionDto
+                {
+                    ServiceVehicleScheduleId = -x.SequenceNo,
+                    ScheduledServiceId = x.ScheduledServiceId,
+                    ServiceType = x.ServiceType,
+                    ServiceName = x.ServiceName,
+                    DueDate = HrCalendar.Day(x.DueDate),
+                    LastDate = HrCalendar.Day(x.LastDate),
+                    StatusText = day > x.LastDate ? "Missed" : day >= open ? "Due" : "Upcoming"
+                };
+            })
+            .ToList();
+    }
+
+    private async Task<List<(int No, string Text)>> PolicyPositionsAsync(long brandId)
+    {
+        return (await LastServiceOptionsAsync(brandId)).Select(x => (x.No, x.Text)).ToList();
+    }
+
 
     public async Task<List<GeneralServiceFollowUpDto>> GetGeneralFollowUpsAsync()
     {
@@ -77,7 +206,11 @@ public partial class JobCardsRepository
                     x.ChassisNo,
                     x.RegistrationNo,
                     x.BranchName,
-                    x.SaleDate
+                    x.SaleDate,
+                    x.SaleSource,
+                    x.PurchaseDateKnown,
+                    x.OutsideLastServiceNo,
+                    x.OutsideLastServiceDate
                 })
                 .ToListAsync();
 
@@ -123,6 +256,20 @@ public partial class JobCardsRepository
 
             DateOnly from = card?.JobDate ?? end;
 
+            // an outside bike : the general service it took before
+            // it came to us (told by the customer) counts the same
+            DateOnly? told =
+                v.OutsideLastServiceNo == 0 && v.OutsideLastServiceDate.HasValue && v.OutsideLastServiceDate.Value >= end
+                    ? v.OutsideLastServiceDate
+                    : null;
+
+            bool byTold = told.HasValue && told.Value >= from;
+
+            if (byTold)
+            {
+                from = told!.Value;
+            }
+
             DateOnly next =
                 policy.GeneralServiceUnit == "Days"
                     ? from.AddDays(policy.GeneralServiceInterval)
@@ -130,7 +277,9 @@ public partial class JobCardsRepository
 
             DateOnly until = v.SaleDate.AddYears(policy.FollowUpYears);
 
-            if (next > until)
+            // past the follow-up years : off the list (an overdue
+            // one too)
+            if (next > until || today > until)
             {
                 continue;
             }
@@ -145,10 +294,11 @@ public partial class JobCardsRepository
                 ChassisNo = v.ChassisNo,
                 RegistrationNo = v.RegistrationNo,
                 BranchName = v.BranchName,
-                SaleDate = v.SaleDate.ToString("yyyy-MM-dd"),
+                SaleDate = v.PurchaseDateKnown ? v.SaleDate.ToString("yyyy-MM-dd") : string.Empty,
+                Outside = v.SaleSource == OutsideSource,
                 ScheduleEndDate = end.ToString("yyyy-MM-dd"),
-                LastGeneralDate = card == null ? string.Empty : card.JobDate.ToString("yyyy-MM-dd"),
-                LastJobCardNo = card?.JobCardNo ?? string.Empty,
+                LastGeneralDate = byTold ? told!.Value.ToString("yyyy-MM-dd") : card == null ? string.Empty : card.JobDate.ToString("yyyy-MM-dd"),
+                LastJobCardNo = byTold ? "elsewhere" : card?.JobCardNo ?? string.Empty,
                 NextDate = next.ToString("yyyy-MM-dd"),
                 FollowUpUntil = until.ToString("yyyy-MM-dd"),
                 EveryText = $"{policy.GeneralServiceInterval} {policy.GeneralServiceUnit}",

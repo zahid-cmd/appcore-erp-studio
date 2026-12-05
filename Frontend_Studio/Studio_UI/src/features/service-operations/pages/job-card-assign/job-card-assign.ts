@@ -59,6 +59,7 @@ import
     JobCardLookups,
     wsDay,
     wsMinutes,
+    wsModelText,
     wsStatusColor
 }
 from '../../shared/ws.models';
@@ -157,7 +158,8 @@ implements OnInit
         StepTabsStep[] =
     [
         { id:'assign', label:'Job Assignment' },
-        { id:'observations', label:'Observations' }
+        { id:'observations', label:'Observations' },
+        { id:'checklist', label:'Checklist' }
     ];
 
     tab =
@@ -170,6 +172,23 @@ implements OnInit
     get observationRows(): { Observation: string; Note: string }[]
     {
         return (this.card?.Observations ?? []).map(x => ({ Observation:x.Observation ?? '', Note:x.Note ?? '' }));
+    }
+
+    // The check-in checklist of the job card, read only here (owner
+    // 2026-12-05) : it is marked when the job is opened
+    get checklistRows(): { ItemName: string; Result: string; Note: string }[]
+    {
+        return (this.card?.Checklist ?? []).map(x => ({ ItemName:x.ItemName ?? '', Result:x.Result ?? '', Note:x.Note ?? '' }));
+    }
+
+    get checkedCount(): number
+    {
+        return this.checklistRows.filter(x => !!x.Result).length;
+    }
+
+    get notOkCount(): number
+    {
+        return this.checklistRows.filter(x => x.Result === 'Not OK').length;
     }
 
     loading =
@@ -434,7 +453,7 @@ implements OnInit
         this.bayItems =
             (lookups.Bays ?? [])
                 .filter(x => !x.BranchId || x.BranchId === card.BranchId)
-                .map(x => ({ label:busyBay(x.Id) ? `${x.Name}  -  busy : ${busyBay(x.Id)}` : `${x.Name}  -  free`, value:x.Id }));
+                .map(x => ({ label:busyBay(x.Id) ? `${x.Name}  -  busy : ${busyBay(x.Id)}` : x.Id === card.WorkshopBayId ? `${x.Name}  -  this job` : `${x.Name}  -  free`, value:x.Id }));
 
         // the services the card has already (an assignment done again)
         this.services =
@@ -546,7 +565,7 @@ implements OnInit
 
         return !card
             ? ''
-            : [[card.BrandName, card.ModelName].filter(x => !!x).join(' '), card.ColorName].filter(x => !!x).join(' - ');
+            : [wsModelText(card.BrandName, card.ModelName), card.ColorName].filter(x => !!x).join(' - ');
     }
 
     get bikeNoText(): string

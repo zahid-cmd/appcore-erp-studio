@@ -32,6 +32,7 @@ import { PageCanvasComponent, PageCanvasConfig } from '../../../../shared/compon
 import { WorkspaceArtComponent } from '../../../../shared/components/layout/workspace-art/workspace-art';
 import { ControlTab, ControlTabsComponent } from '../../../../shared/components/controls/control-tabs/control-tabs';
 import { SearchDropdownComponent } from '../../../../shared/components/controls/search-dropdown/search-dropdown';
+import { DropdownComponent } from '../../../../shared/components/controls/dropdown/dropdown';
 import { TextboxComponent } from '../../../../shared/components/controls/textbox/textbox';
 import { DatepickerComponent } from '../../../../shared/components/controls/datepicker/datepicker';
 import { PaginationComponent } from '../../../../shared/components/controls/pagination/pagination';
@@ -48,6 +49,7 @@ import { AppProgressService as HrProgressService } from '../../../../shared/comp
 import { textToDate as hrToDate, dateToText as hrToText } from '../../../../shared/utils/date-text';
 import { WsService } from '../../shared/ws.service';
 import { openServiceInvoicePrint } from '../../print/service-invoice.print';
+import { openJobCardPrint } from '../../print/job-card.print';
 import
 {
     ClosingDetail,
@@ -61,9 +63,11 @@ import
     ServiceInvoiceLine,
     wsDateTime,
     wsDay,
+    wsModelText,
     wsMinutes,
     wsMoney,
-    wsStatusColor
+    wsStatusColor,
+    wsJobStatus
 }
 from '../../shared/ws.models';
 
@@ -123,6 +127,7 @@ interface LineGroup
         WorkspaceArtComponent,
         ControlTabsComponent,
         SearchDropdownComponent,
+        DropdownComponent,
         TextboxComponent,
         DatepickerComponent,
         PaginationComponent,
@@ -167,6 +172,9 @@ implements OnInit
     readonly asDate = hrToDate;
 
     readonly statusColor = wsStatusColor;
+
+    // "Invoiced" is shown as "Closed" (owner 2026-12-06)
+    readonly statusShown = wsJobStatus;
 
     // 'list' or 'add' : from the URL
     mode:
@@ -229,11 +237,11 @@ implements OnInit
         { header:'#', field:'serial', type:'serial', width:'50px', align:'center' },
         { header:'Job Card', field:'JobCardNo', width:'250px', align:'left', subField:'DateText', subFigureField:'SerialToken' },
         { header:'Customer', field:'CustomerName', width:'230px', align:'left', subField:'Mobile' },
-        { header:'Model', field:'ModelName', width:'240px', align:'left', subField:'BikeNo' },
+        { header:'Model', field:'ModelText', width:'240px', align:'left', subField:'BikeNo' },
         { header:'Service Type', field:'JobType', width:'160px', align:'left' },
         { header:'Status', field:'Status', width:'150px', align:'left', dotField:'StatusColor' },
         { header:'Not Issued', field:'UnissuedText', width:'130px', align:'right' },
-        { header:'Actions', field:'actions', type:'actions', width:'90px', align:'center' }
+        { header:'Actions', field:'actions', type:'actions', width:'110px', align:'center' }
     ];
 
     readonly closedColumns:
@@ -255,13 +263,109 @@ implements OnInit
     readonly openRowActions:
         ListTableRowAction[] =
     [
-        { key:'close', icon:'fas fa-file-invoice-dollar', title:'Close this job : price it and make the bill', tone:'primary' }
+        { key:'close', icon:'fas fa-file-circle-check', title:'Close Job : price this job and make its bill', tone:'success' },
+        // Reopen Work (owner 2026-12-06) : the job goes back to work
+        // before it is closed - for a user with the permission
+        { key:'reopen', icon:'fas fa-rotate-left', title:'Reopen Work : the job goes back to work (rework)', tone:'primary', visible:() => this.canReopenWork }
     ];
+
+    // the "Job Card Reopen Work" permission of Job Cards
+    canReopenWork =
+        false;
+
+    // the job of the row whose work is reopened
+    reopenJob:
+        ClosingJob | null = null;
+
+    reopenReason =
+        '';
+
+    reopenBusy =
+        false;
+
+    openReopen(row: any):
+        void
+    {
+        this.reopenJob = this.jobs.find(x => x.PublicId === row?.PublicId) ?? null;
+        this.reopenReason = '';
+        this.reopenBusy = false;
+        this.cdr.detectChanges();
+    }
+
+    closeReopen():
+        void
+    {
+        if (!this.reopenBusy)
+        {
+            this.reopenJob = null;
+            this.cdr.detectChanges();
+        }
+    }
+
+    onReopenReason(value: any):
+        void
+    {
+        this.reopenReason = String(value ?? '');
+    }
+
+    saveReopen():
+        void
+    {
+        const job = this.reopenJob;
+
+        const reason = this.reopenReason.trim();
+
+        if (!job?.PublicId)
+        {
+            return;
+        }
+
+        if (!reason)
+        {
+            this.toast.error('Reopen Work', 'Say why the work is reopened.');
+
+            return;
+        }
+
+        this.reopenBusy = true;
+
+        // the progress dialog, like every save (owner 2026-12-06)
+        this.reopenJob = null;
+        this.cdr.detectChanges();
+
+        this.progress.show('Reopen Work', `Reopening the work of ${job.JobCardNo}...`);
+
+        this.ws.reopenWork(job.PublicId, reason).subscribe(
+        {
+            next:saved =>
+                this.progress.finish(() =>
+                {
+                    this.reopenBusy = false;
+
+                    this.toast.success('Reopen Work', `${saved.JobCardNo} is back in work : change its parts and services in Job Card Requirements.`);
+
+                    // the job leaves the list
+                    this.loadList();
+                }),
+            error:error =>
+            {
+                this.progress.fail();
+
+                // the pop-up comes back with the reason typed
+                this.reopenBusy = false;
+                this.reopenJob = job;
+                this.failed(error, 'The work of the job could not be reopened.');
+                this.cdr.detectChanges();
+            }
+        });
+    }
 
     readonly closedRowActions:
         ListTableRowAction[] =
     [
-        { key:'print', icon:'fas fa-print', title:'Print the bill', tone:'primary' }
+        // the completed job card (owner 2026-12-06) : the bill is
+        // printed from the Service Invoices list
+        { key:'print', icon:'fas fa-print', title:'Print the completed job card', tone:'primary' }
     ];
 
     searchText =
@@ -295,6 +399,7 @@ implements OnInit
             this.selectedTab === 'open'
                 ? this.jobs.map(x => ({
                     ...x,
+                    ModelText:wsModelText('', x.ModelName),
                     DateText:wsDay(x.JobDate),
                     StatusColor:wsStatusColor(x.Status),
                     UnissuedText:x.UnissuedParts > 0 ? `${x.UnissuedParts} part(s)` : '-'
@@ -362,7 +467,11 @@ implements OnInit
         'bill';
 
     readonly results =
-        ['Solved', 'Needs Further Work', 'Not Done'];
+        ['Solved', 'Service Provided', 'Needs Further Work', 'Not Done'];
+
+    // the shared dropdown of the Result box (owner 2026-12-06)
+    readonly resultItems: Option[] =
+        this.results.map(x => ({ label:x, value:x }));
 
     // the whole job : its card, parts, issues, returns, findings
     detail:
@@ -445,6 +554,7 @@ implements OnInit
                 {
                     this.loading = false;
                     this.jobs = lookups?.Jobs ?? [];
+                    this.canReopenWork = lookups?.CanReopenWork === true;
                     this.today = (lookups?.Today ?? '').substring(0, 10);
 
                     if (this.mode === 'add')
@@ -563,9 +673,26 @@ implements OnInit
             this.add(event.row?.PublicId);
         }
 
+        if (event.key === 'reopen')
+        {
+            this.openReopen(event.row);
+        }
+
         if (event.key === 'print')
         {
-            this.print(event.row?.PublicId);
+            this.printJobCard(event.row?.JobCardPublicId);
+        }
+    }
+
+    // The completed job card of a closed job
+    printJobCard(jobCardPublicId: string):
+        void
+    {
+        const problem = jobCardPublicId ? openJobCardPrint(this.router, jobCardPublicId) : 'The job card of this bill was not found.';
+
+        if (problem)
+        {
+            this.toast.error('Print', problem);
         }
     }
 
@@ -735,10 +862,10 @@ implements OnInit
         return this.findings.filter(x => !x.Result).length;
     }
 
-    onResult(finding: ClosingFinding, event: Event):
+    onResult(finding: ClosingFinding, value: any):
         void
     {
-        finding.Result = (event.target as HTMLSelectElement | null)?.value ?? '';
+        finding.Result = value ? String(value) : '';
         this.cdr.detectChanges();
     }
 

@@ -211,6 +211,8 @@ export interface JobCardPart
     Rate: number;
     Amount: number;
     Note: string;
+    // issued to the job, less what came back
+    Issued?: number;
 }
 
 export interface JobCardWorkEntry
@@ -284,6 +286,8 @@ export interface JobCard
     JobType: string;
     ServiceVehicleScheduleId: number | null;
     ScheduleName: string;
+    // the Scheduled Service of it : its charge stays on the job
+    ScheduleItemId?: number | null;
     // The membership free service claimed (owner 2026-11-30)
     MembershipClaim?: boolean;
     MembershipConvert?: boolean;
@@ -324,6 +328,9 @@ export interface JobCard
     // yyyy-MM-dd ('' : not known) : bought, serviced last
     PurchaseDate?: string;
     LastServiceDate?: string;
+    // an outside bike : which service the last one was
+    LastServiceTakenNo?: number | null;
+    LastServiceTaken?: string;
 
     // What the opening desk saw on the bike
     Observations?: JobCardObservation[];
@@ -332,6 +339,19 @@ export interface JobCard
     DeliveryTokenNo?: string;
     Technicians?: JobCardTechnician[];
     TechnicianNames?: string;
+
+    // The work of the job (owner 2026-12-05) : started (null : it
+    // waits behind the earlier job of its technician), marked Work
+    // Done, and the minutes it took (to now while it is not done)
+    WorkStartedAt?: string | null;
+    WorkDoneAt?: string | null;
+    WorkMinutes?: number | null;
+    // it can be marked Work Done (started, not done yet)
+    CanWorkDone?: boolean;
+    // Reopen Work : the reworks so far; it can be reopened (Work
+    // Done, not closed yet)
+    ReworkCount?: number;
+    CanReopenWork?: boolean;
 
     // It can be assigned (again); work, parts and outsourcing can
     // go on (assigned, not done)
@@ -364,6 +384,12 @@ export interface SaveJobCard
     // The New Job page sends these (null : not sent)
     PurchaseDate?: string | null;
     LastServiceDate?: string | null;
+    // an outside bike, first time here : 0 General Service, 1.. that
+    // scheduled service of the brand's policy, null not told
+    LastServiceTakenNo?: number | null;
+    // ... and the scheduled service of the preview it takes on this
+    // first card (the policy's SequenceNo; null : none)
+    OutsideScheduleNo?: number | null;
     Observations?: JobCardObservation[] | null;
     JobDate: string;
     BranchId: number;
@@ -458,6 +484,8 @@ export interface JobCardBike
     // yyyy-MM-dd ('' : not known)
     PurchaseDate?: string;
     LastServiceDate?: string;
+    // not sold by us, kept from its first job card
+    Outside?: boolean;
 
     // a customer of Customer Profiles with no bike here yet
     CustomerOnly?: boolean;
@@ -653,6 +681,10 @@ export interface JobCardAccess
     CanEditOpen: boolean;
     CanAssign: boolean;
     CanWork: boolean;
+    // Job Card Work Done
+    CanWorkDone?: boolean;
+    // Job Card Reopen Work
+    CanReopenWork?: boolean;
 }
 
 export interface JobCardLookups
@@ -683,6 +715,9 @@ export interface JobCardLookups
     ServiceMinutes?: { Kind: string; Id: number; Minutes: number }[];
     BusyBays?: { [bayId: number]: string };
     BusyTechnicians?: { [employeeId: number]: string };
+    // the scheduled services of the Service Policies, by brand (the
+    // box Last Service Taken of an outside bike)
+    LastServices?: { BrandManagementId: number; No: number; Text: string }[];
     ServiceItems: WsServiceItem[];
     Employees: WsLookup[];
     Technicians: WsLookup[];
@@ -1005,6 +1040,8 @@ export interface GeneralServiceFollowUp
     ScheduleEndDate: string;
     LastGeneralDate: string;
     LastJobCardNo: string;
+    // a bike not sold by us
+    Outside?: boolean;
     NextDate: string;
     FollowUpUntil: string;
     EveryText: string;
@@ -1092,6 +1129,30 @@ export function wsStatusColor(status: string): string
         default:
             return '#94a3b8';
     }
+}
+
+// The status of a job card as it is shown (owner 2026-12-06) : a
+// job closed on Job Card Closing is kept as "Invoiced" (its bill is
+// made); the screens and the print say "Closed". Shown only : the
+// stored status and every check stay "Invoiced".
+export function wsJobStatus(status: string | null | undefined): string
+{
+    const s = status ?? '';
+
+    return s === 'Invoiced' ? 'Closed' : s;
+}
+
+// The model as it is shown and printed (owner 2026-12-05) :
+// "REVOO - A04", not "REVOO Motor Bikes - REVOO - A04". The product
+// type in front of the name goes; the brand is put in front only
+// when the name does not start with it already.
+export function wsModelText(brand: string | null | undefined, model: string | null | undefined): string
+{
+    const b = (brand ?? '').trim();
+
+    const m = (model ?? '').trim().replace(/^motor\s*bikes?\s*-\s*/i, '');
+
+    return !b || m.toLowerCase().startsWith(b.toLowerCase()) ? m || b : `${b} - ${m}`;
 }
 
 // 12,500.00
@@ -1777,6 +1838,8 @@ export interface ClosingLookups
 {
     Today: string;
     Jobs: ClosingJob[];
+    // Reopen Work on a row : the permission of Job Cards
+    CanReopenWork?: boolean;
 }
 
 // A complaint of the customer or an observation of the opening desk,

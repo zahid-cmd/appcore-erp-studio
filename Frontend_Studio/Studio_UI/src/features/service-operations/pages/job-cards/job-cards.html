@@ -184,7 +184,7 @@
                     <div class="se-state">
                         <span
                             class="se-status jc-state"
-                            [style.background]="statusColor">{{ card ? card.Status : 'New' }}</span>
+                            [style.background]="statusColor">{{ card ? statusShown(card.Status) : 'New' }}</span>
                     </div>
 
                 </div>
@@ -210,6 +210,11 @@
                 command3Icon="fas fa-ticket"
                 (command3Click)="print('', true)"
                 [command3Visible]="hasTokens"
+                [command5Text]="canReopenWork ? 'Reopen Work' : 'Work Done'"
+                [command5Icon]="canReopenWork ? 'fas fa-rotate-left' : 'fas fa-flag-checkered'"
+                [command5Title]="canReopenWork ? 'Rework : the job goes back to work before it is closed' : 'The work is done : the technician and the bay are free'"
+                (command5Click)="canReopenWork ? openReopen() : workDone()"
+                [command5Visible]="canWorkDone || canReopenWork"
                 rightCommandIcon="fas fa-arrow-left"
                 rightCommandTitle="Back to the list"
                 (rightCommandClick)="goToList()">
@@ -556,11 +561,15 @@
 
                                 </div>
 
-                                @if (customerPicked)
+                                <!-- New Job (owner 2026-12-05) : Change keeps its
+                                     place in the toolbar, off until a customer
+                                     is picked, so the search box never moves -->
+                                @if (customerPicked || simple)
                                 {
                                     <button
                                         type="button"
                                         class="se-head-link"
+                                        [disabled]="!customerPicked"
                                         (click)="changeCustomer()">
                                         <i class="fas fa-rotate-left"></i>
                                         Change
@@ -715,6 +724,7 @@
                                         type="button"
                                         class="se-bike"
                                         [class.jc-bike-busy]="!!bike.OpenJobCardNo"
+                                        [title]="bike.OpenJobCardNo ? 'This bike has an open job card' : 'Take this bike'"
                                         (click)="pickBike(bike)">
                                         <span>{{ bikeLine(bike) }}</span>
                                         @if (bike.OpenJobCardNo)
@@ -736,32 +746,8 @@
 
                         <div class="se-fields se-fields-3">
 
-                            <app-textbox
-                                label="Registration No"
-                                [value]="registrationNo"
-                                [maxLength]="50"
-                                [disabled]="!canEdit"
-                                (valueChange)="onText('registrationNo', $event)">
-                            </app-textbox>
-
-                            <app-textbox
-                                label="Chassis No"
-                                textCase="upper"
-                                [value]="chassisNo"
-                                [maxLength]="50"
-                                [disabled]="!canEdit || !!serviceVehicleId"
-                                (valueChange)="onText('chassisNo', $event)"
-                                (focusout)="onChassisDone()">
-                            </app-textbox>
-
-                            <app-textbox
-                                label="Engine No"
-                                textCase="upper"
-                                [value]="engineNo"
-                                [maxLength]="50"
-                                [disabled]="!canEdit || !!serviceVehicleId"
-                                (valueChange)="onText('engineNo', $event)">
-                            </app-textbox>
+                            <!-- (owner 2026-12-05) the motor bike opens the
+                                 section, the purchase date opens its second row -->
 
                             @if (canEdit && !serviceVehicleId && simple)
                             {
@@ -792,9 +778,49 @@
                             {
                                 <app-textbox
                                     label="Model"
-                                    [value]="(brandName + ' ' + modelName).trim()"
+                                    [value]="modelShown"
                                     [disabled]="true">
                                 </app-textbox>
+                            }
+
+                            <app-textbox
+                                label="Registration No"
+                                [value]="registrationNo"
+                                [maxLength]="50"
+                                [disabled]="!canEdit"
+                                (valueChange)="onText('registrationNo', $event)">
+                            </app-textbox>
+
+                            <app-textbox
+                                label="Chassis No"
+                                textCase="upper"
+                                [value]="chassisNo"
+                                [maxLength]="50"
+                                [disabled]="!canEdit || !!serviceVehicleId"
+                                (valueChange)="onText('chassisNo', $event)"
+                                (focusout)="onChassisDone()">
+                            </app-textbox>
+
+                            <app-textbox
+                                label="Engine No"
+                                textCase="upper"
+                                [value]="engineNo"
+                                [maxLength]="50"
+                                [disabled]="!canEdit || !!serviceVehicleId"
+                                (valueChange)="onText('engineNo', $event)">
+                            </app-textbox>
+
+                            @if (simple)
+                            {
+                                <app-datepicker
+                                    label="Purchase Date"
+                                    [disabled]="!canEdit || !!serviceVehicleId"
+                                    [value]="$any(asDate(purchaseDate))"
+                                    (valueChange)="onPurchaseDate($event)">
+                                </app-datepicker>
+
+                                <!-- Last Service Date and Last Service Taken are
+                                     in Service & Check-in (owner 2026-12-05) -->
                             }
 
                             <app-textbox
@@ -835,26 +861,6 @@
                                 (valueChange)="onPick('fuelLevel', $event)">
                             </app-dropdown>
 
-                            @if (simple)
-                            {
-                                <app-datepicker
-                                    label="Purchase Date"
-                                    [disabled]="!canEdit || !!serviceVehicleId"
-                                    [value]="$any(asDate(purchaseDate))"
-                                    (valueChange)="onPurchaseDate($event)">
-                                </app-datepicker>
-
-                                <!-- optional : but the purchase date or the last
-                                     service date is needed (one of the two) -->
-
-                                <app-datepicker
-                                    label="Last Service Date"
-                                    [disabled]="!canEdit || !!serviceVehicleId"
-                                    [value]="$any(asDate(lastServiceDate))"
-                                    (valueChange)="onLastServiceDate($event)">
-                                </app-datepicker>
-                            }
-
                             <!-- New Job (owner 2026-12-05) : the two service
                                  boxes sit after Service Type, Remarks is here -->
                             @if (simple)
@@ -882,7 +888,7 @@
                             </div>
                         }
 
-                        @if (bikeInfo || (canEdit && mode === 'add'))
+                        @if (bikeInfo || (canEdit && mode === 'add' && !bikeChoices.length))
                         {
                             <div class="se-hint">
 
@@ -1003,17 +1009,38 @@
 
             <app-step-tabs
                 pageToolbarLeft
-                [steps]="openSteps"
+                [steps]="stepsShown"
                 [current]="openTab"
                 (currentChange)="openTab = $event">
             </app-step-tabs>
 
             <!-- the customer search : the centre of the toolbar -->
 
+            <!-- (an assigned job has six steps and no customer to search :
+                 the room goes to the steps and the token) -->
             <div
                 pageToolbarRight
-                class="jc-tool-search se-card-header">
+                class="jc-tool-search se-card-header"
+                [class.jc-tool-off]="showWork">
                 <ng-container [ngTemplateOutlet]="customerSearch"></ng-container>
+            </div>
+
+            <!-- the serial token : the right end of the toolbar (owner
+                 2026-12-05 : it was a card beside the check-in) -->
+
+            <div
+                pageToolbarRight
+                class="jc-tool-token"
+                [title]="tokenNote">
+
+                <div class="jc-tool-token-text">
+                    <small><i class="fas fa-ticket"></i> Serial Token{{ !card && tokenBig !== '-' ? ' · next' : '' }}</small>
+                    <span>{{ tokenPrefix || '-' }}</span>
+                </div>
+
+                <!-- the serial : the whole height of the toolbar -->
+                <b>{{ tokenSerial || '-' }}</b>
+
             </div>
 
         </app-page-toolbar>
@@ -1035,7 +1062,25 @@
 
             <div
                 canvasBody
-                class="ws-body appcore-scrollbar">
+                class="ws-body appcore-scrollbar"
+                [class.jc-loading]="loading">
+
+                <!-- while the card and the lists are read : the loader,
+                     not an empty form (owner 2026-12-05) -->
+                @if (loading)
+                {
+                    <div class="se-loading">
+
+                        <app-orbit-loader
+                            [title]="mode === 'add' ? 'Opening New Job' : 'Loading Job Card'"
+                            message="Please wait while the job card is being loaded."
+                            size="medium"
+                            [showMessage]="true"
+                            [overlay]="false">
+                        </app-orbit-loader>
+
+                    </div>
+                }
 
                 <!-- ================= LEFT : the fields ================= -->
 
@@ -1092,6 +1137,13 @@
 
                         </div>
 
+                        <ng-container [ngTemplateOutlet]="customerCard"></ng-container>
+
+                        <ng-container [ngTemplateOutlet]="bikeCard"></ng-container>
+
+                        <!-- (owner 2026-12-05) the bike first, then the check-in
+                             and the token under it -->
+
                         <!-- service center and check-in -->
 
                         <div class="se-card">
@@ -1102,6 +1154,42 @@
                             </div>
 
                             <div class="se-fields jc-open-service">
+
+                                <!-- optional : but the purchase date or the last
+                                     service date is needed (one of the two) -->
+
+                                <app-datepicker
+                                    label="Last Service Date"
+                                    [disabled]="!canEdit || !!serviceVehicleId"
+                                    [value]="$any(asDate(lastServiceDate))"
+                                    (valueChange)="onLastServiceDate($event)">
+                                </app-datepicker>
+
+                                <!-- a bike of another showroom (owner 2026-12-05) :
+                                     which service that last one was; needed when
+                                     the purchase date is not given. Only for a
+                                     brand with a Service Policy. -->
+                                @if (!serviceVehicleId && lastServiceItems.length > 0)
+                                {
+                                    <app-dropdown
+                                        label="Last Service Taken"
+                                        [placeholder]="lastServiceDate ? 'Which service was it?' : 'Date first'"
+                                        [items]="lastServiceItems"
+                                        [value]="lastServiceTakenNo"
+                                        [disabled]="lastServiceTakenOff"
+                                        [required]="!purchaseDate && !!lastServiceDate"
+                                        (valueChange)="onLastServiceTaken($event)">
+                                    </app-dropdown>
+                                }
+                                @else if (lastServiceTakenText)
+                                {
+                                    <!-- a saved card : what was told, read only -->
+                                    <app-textbox
+                                        label="Last Service Taken"
+                                        [value]="lastServiceTakenText"
+                                        [disabled]="true">
+                                    </app-textbox>
+                                }
 
                                 <!-- only a user of several service centers chooses -->
                                 @if (branchItems.length > 1)
@@ -1134,27 +1222,6 @@
                                 <ng-container [ngTemplateOutlet]="serviceBoxes"></ng-container>
 
                             </div>
-
-                        </div>
-
-                        <ng-container [ngTemplateOutlet]="customerCard"></ng-container>
-
-                        <ng-container [ngTemplateOutlet]="bikeCard"></ng-container>
-
-                        <!-- the token : beside the check-in, big -->
-
-                        <div class="se-card jc-token" [title]="tokenNote">
-
-                            <div class="se-card-header">
-                                <i class="fas fa-ticket"></i>
-                                <span>Serial Token</span>
-                                @if (!card && tokenBig !== '-')
-                                {
-                                    <small>next</small>
-                                }
-                            </div>
-
-                            <div class="jc-token-no" [class.is-next]="!card"><span>{{ tokenPrefix }}</span><b>{{ tokenSerial }}</b></div>
 
                         </div>
 
@@ -1198,7 +1265,54 @@
                                         No complaint or problem
                                     </button>
 
+                                    <!-- one that is not in the list (owner
+                                         2026-12-05); page action Add Observation -->
+                                    @if (canAddObservation)
+                                    {
+                                        <button
+                                            type="button"
+                                            class="jc-obs-none-btn jc-obs-new-btn"
+                                            [class.is-on]="newObsOpen"
+                                            title="Not in the list? Add a new observation to the list and to this job"
+                                            (click)="openNewObservation()">
+                                            <i class="fas fa-plus"></i>
+                                            New Observation
+                                        </button>
+                                    }
+
                                 </div>
+
+                                @if (canAddObservation && newObsOpen)
+                                {
+                                    <div class="jc-obs-new">
+
+                                        <app-textbox
+                                            placeholder="Type the new observation, then press Add (or Enter)"
+                                            [maxLength]="150"
+                                            [value]="newObsText"
+                                            (valueChange)="onNewObsText($event)"
+                                            (enterPressed)="addNewObservation()">
+                                        </app-textbox>
+
+                                        <button
+                                            type="button"
+                                            class="jc-obs-none-btn jc-obs-add-btn"
+                                            [disabled]="newObsSaving"
+                                            (click)="addNewObservation()">
+                                            <i class="fas" [class.fa-plus]="!newObsSaving" [class.fa-circle-notch]="newObsSaving" [class.fa-spin]="newObsSaving"></i>
+                                            Add
+                                        </button>
+
+                                        <button
+                                            type="button"
+                                            class="jc-obs-none-btn"
+                                            [disabled]="newObsSaving"
+                                            (click)="openNewObservation()">
+                                            Cancel
+                                        </button>
+
+                                    </div>
+                                }
                             }
 
                             <div class="jc-obs-rows appcore-scrollbar">
@@ -1247,6 +1361,394 @@
 
                     </div>
 
+                    <!-- ---------- step 3 : the check-in checklist ----------
+                         (owner 2026-12-05) the items of Workshop
+                         Configuration : OK / Not OK / N/A and a note -->
+
+                    <div class="ws-step" [class.ws-step-off]="openTab !== 'checklist'">
+
+                        <div class="se-card jc-obs">
+
+                            <div class="se-card-header">
+
+                                <i class="fas fa-list-check"></i>
+                                <span>Check-in Checklist</span>
+
+                                @if (canEdit && checklist.length > 0)
+                                {
+                                    <button
+                                        type="button"
+                                        class="jc-obs-none-btn jc-check-all"
+                                        [title]="allChecked ? 'Take all the marks off' : 'Every item not marked yet becomes OK'"
+                                        [class.is-on]="allChecked"
+                                        (click)="markAllOk()">
+                                        <i class="fas fa-check-double"></i>
+                                        All OK
+                                    </button>
+                                }
+
+                                @if (notOkCount > 0)
+                                {
+                                    <span class="se-count jc-check-bad">{{ notOkCount }} not OK</span>
+                                }
+
+                                <span class="se-count" [class.jc-check-done]="checklist.length > 0 && checkedCount === checklist.length">{{ checkedCount }} of {{ checklist.length }} checked</span>
+
+                            </div>
+
+                            <!-- how far the check has come -->
+                            <div class="jc-check-bar">
+                                <span [style.width.%]="checklist.length ? checkedCount * 100 / checklist.length : 0"></span>
+                            </div>
+
+                            <!-- one tile per item, two in a row : the mark at
+                                 its right; the note opens under it (always for
+                                 a Not OK item) -->
+                            <div class="jc-check-grid appcore-scrollbar">
+
+                                @for (row of checklist; track row.WorkshopChecklistItemId; let i = $index)
+                                {
+                                    <div
+                                        class="jc-check-tile"
+                                        [class.is-ok]="row.Result === 'OK'"
+                                        [class.is-bad]="row.Result === 'Not OK'"
+                                        [class.is-na]="row.Result === 'N/A'">
+
+                                        <div class="jc-check-line">
+
+                                            <span class="jc-check-no">{{ i + 1 }}</span>
+
+                                            <b>{{ row.ItemName }}</b>
+
+                                            <button
+                                                type="button"
+                                                class="jc-check-note-btn"
+                                                title="Note"
+                                                [class.is-on]="checkNoteShown(row)"
+                                                [disabled]="row.Result === 'Not OK' || !!row.Note"
+                                                (click)="toggleCheckNote(row)">
+                                                <i class="far fa-comment-dots"></i>
+                                            </button>
+
+                                            <span class="jc-check-marks">
+                                                <button
+                                                    type="button"
+                                                    class="jc-mark jc-mark-ok"
+                                                    [class.is-on]="row.Result === 'OK'"
+                                                    [disabled]="!canEdit"
+                                                    (click)="onResult(row, 'OK')">
+                                                    <i class="fas fa-check"></i>
+                                                    OK
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    class="jc-mark jc-mark-bad"
+                                                    [class.is-on]="row.Result === 'Not OK'"
+                                                    [disabled]="!canEdit"
+                                                    (click)="onResult(row, 'Not OK')">
+                                                    <i class="fas fa-xmark"></i>
+                                                    Not OK
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    class="jc-mark jc-mark-na"
+                                                    [class.is-on]="row.Result === 'N/A'"
+                                                    [disabled]="!canEdit"
+                                                    (click)="onResult(row, 'N/A')">
+                                                    N/A
+                                                </button>
+                                            </span>
+
+                                        </div>
+
+                                        @if (checkNoteShown(row))
+                                        {
+                                            <input
+                                                type="text"
+                                                class="jc-obs-note jc-check-note"
+                                                maxlength="200"
+                                                [placeholder]="row.Result === 'Not OK' ? 'What is wrong?' : 'Note'"
+                                                [value]="row.Note"
+                                                [disabled]="!canEdit"
+                                                (input)="onCheckNote(row, $event)">
+                                        }
+
+                                    </div>
+                                }
+
+                                @if (checklist.length === 0)
+                                {
+                                    <div class="jc-obs-empty">
+                                        There is no checklist item. Add them in Service Setup &gt; Workshop Configuration.
+                                    </div>
+                                }
+
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                    <!-- ---------- an assigned job : its parts, its service
+                         charges and a summary, read only (owner 2026-12-06 :
+                         seen before Work Done) ---------- -->
+
+                    @if (showWork)
+                    {
+                        <div class="ws-step" [class.ws-step-off]="openTab !== 'parts'">
+
+                            <div class="se-card jc-obs">
+
+                                <div class="se-card-header">
+                                    <i class="fas fa-gears"></i>
+                                    <span>Parts</span>
+                                    @if (notIssuedCount > 0)
+                                    {
+                                        <small class="jcw-warn">{{ notIssuedCount }} not issued</small>
+                                    }
+                                    <small class="jcw-count">{{ workParts.length }} {{ workParts.length === 1 ? 'line' : 'lines' }}  -  {{ money(workPartsTotal) }}</small>
+                                </div>
+
+                                <div class="jcw-row jcw-row-parts jcw-head">
+                                    <span>#</span>
+                                    <span>Part</span>
+                                    <span class="jcw-right">Allocated</span>
+                                    <span class="jcw-right">Issued</span>
+                                    <span class="jcw-right">Not Issued</span>
+                                    <span class="jcw-right">Rate</span>
+                                    <span class="jcw-right">Amount</span>
+                                </div>
+
+                                <div class="jcw-rows appcore-scrollbar">
+
+                                    @for (part of workParts; track $index; let i = $index)
+                                    {
+                                        <div class="jcw-row jcw-row-parts" [class.is-short]="notIssued(part) > 0">
+                                            <span class="jcw-no">{{ i + 1 }}</span>
+                                            <span class="jcw-name">
+                                                <b>{{ part.ItemName }}</b>
+                                                <small>{{ part.ItemCode }}{{ part.Note ? '   ' + part.Note : '' }}</small>
+                                            </span>
+                                            <span class="jcw-right">{{ part.Quantity }}</span>
+                                            <span class="jcw-right">{{ part.ItemId == null ? '-' : (part.Issued || 0) }}</span>
+                                            <span class="jcw-right jcw-short">{{ notIssued(part) > 0 ? notIssued(part) : '-' }}</span>
+                                            <span class="jcw-right">{{ money(part.Rate) }}</span>
+                                            <span class="jcw-right"><b>{{ money(part.Amount) }}</b></span>
+                                        </div>
+                                    }
+
+                                    @if (workParts.length === 0)
+                                    {
+                                        <div class="jc-obs-empty">No part is on the job.</div>
+                                    }
+
+                                </div>
+
+                            </div>
+
+                        </div>
+
+                        <div class="ws-step" [class.ws-step-off]="openTab !== 'services'">
+
+                            <div class="se-card jc-obs">
+
+                                <div class="se-card-header">
+                                    <i class="fas fa-screwdriver-wrench"></i>
+                                    <span>Service Charges</span>
+                                    <small class="jcw-count">{{ workServices.length }} {{ workServices.length === 1 ? 'line' : 'lines' }}  -  {{ money(workServicesTotal) }}</small>
+                                </div>
+
+                                <div class="jcw-row jcw-row-services jcw-head">
+                                    <span>#</span>
+                                    <span>Service</span>
+                                    <span>Note</span>
+                                    <span class="jcw-right">Qty</span>
+                                    <span class="jcw-right">Charge</span>
+                                    <span class="jcw-right">Amount</span>
+                                </div>
+
+                                <div class="jcw-rows appcore-scrollbar">
+
+                                    @for (line of workServices; track $index; let i = $index)
+                                    {
+                                        <div class="jcw-row jcw-row-services">
+                                            <span class="jcw-no">{{ i + 1 }}</span>
+                                            <span class="jcw-name">
+                                                <b>{{ line.ItemName }}</b>
+                                                <small>{{ line.ItemCode }}{{ line.IsFree ? '   free service' : '' }}</small>
+                                            </span>
+                                            <span class="jcw-note">{{ line.Note || '-' }}</span>
+                                            <span class="jcw-right">{{ line.Quantity }}</span>
+                                            <span class="jcw-right">{{ line.IsFree ? 'Free' : money(line.Rate) }}</span>
+                                            <span class="jcw-right"><b>{{ money(line.Amount) }}</b></span>
+                                        </div>
+                                    }
+
+                                    @if (workServices.length === 0)
+                                    {
+                                        <div class="jc-obs-empty">No service charge is on the job : Work Done is refused until one is added (Job Card Requirements).</div>
+                                    }
+
+                                </div>
+
+                            </div>
+
+                        </div>
+
+                        <!-- Outsourcing : read only, entered on Job Outsourcing (owner 2026-12-06) -->
+                        <div class="ws-step" [class.ws-step-off]="openTab !== 'outsourcing'">
+
+                            <div class="se-card jc-obs">
+
+                                <div class="se-card-header">
+                                    <i class="fas fa-truck-ramp-box"></i>
+                                    <span>Outsourcing</span>
+                                    <small class="jcw-count">{{ workOutCount }} {{ workOutCount === 1 ? 'line' : 'lines' }}  -  {{ money(workOutTotal) }}  -  entered on Job Outsourcing</small>
+                                </div>
+
+                                <div class="jcw-row jcw-row-out jcw-head">
+                                    <span>#</span>
+                                    <span>Entry</span>
+                                    <span>Work / Part</span>
+                                    <span>Vendor</span>
+                                    <span class="jcw-right">Qty</span>
+                                    <span class="jcw-right">Billed</span>
+                                </div>
+
+                                <div class="jcw-rows appcore-scrollbar">
+
+                                    <div class="jcw-group">
+                                        <i class="fas fa-screwdriver-wrench"></i>
+                                        <b>Outside Works</b>
+                                        <span>{{ workOutWorksCount }} {{ workOutWorksCount === 1 ? 'line' : 'lines' }}  -  {{ money(workOutWorksTotal) }}</span>
+                                    </div>
+
+                                    @for (row of outWorkRows; track $index; let i = $index)
+                                    {
+                                        <div class="jcw-row jcw-row-out" [class.jcw-off]="row.Status !== 'Posted'">
+                                            <span class="jcw-no">{{ i + 1 }}</span>
+                                            <span class="jcw-name">
+                                                <b>{{ row.PurchaseNo }}</b>
+                                                <small>{{ day(row.PurchaseDate) }}{{ row.BillNo ? '   Bill ' + row.BillNo : '' }}{{ row.Status !== 'Posted' ? '   ' + row.Status : '' }}</small>
+                                            </span>
+                                            <span class="jcw-name">
+                                                <b>{{ row.ItemName }}</b>
+                                                <small>{{ row.ItemCode }}</small>
+                                            </span>
+                                            <span class="jcw-note">{{ row.VendorName || '-' }}</span>
+                                            <span class="jcw-right">{{ row.Quantity }}</span>
+                                            <span class="jcw-right"><b>{{ money(row.SellAmount) }}</b></span>
+                                        </div>
+                                    }
+
+                                    @if (outWorkRows.length === 0)
+                                    {
+                                        <div class="jc-obs-empty">No outside work is on the job.</div>
+                                    }
+
+                                    <div class="jcw-group">
+                                        <i class="fas fa-box-open"></i>
+                                        <b>Outsourced Parts</b>
+                                        <span>{{ workOutPartsCount }} {{ workOutPartsCount === 1 ? 'line' : 'lines' }}  -  {{ money(workOutPartsTotal) }}</span>
+                                    </div>
+
+                                    @for (row of outPartRows; track $index; let i = $index)
+                                    {
+                                        <div class="jcw-row jcw-row-out" [class.jcw-off]="row.Status !== 'Posted'">
+                                            <span class="jcw-no">{{ i + 1 }}</span>
+                                            <span class="jcw-name">
+                                                <b>{{ row.PurchaseNo }}</b>
+                                                <small>{{ day(row.PurchaseDate) }}{{ row.BillNo ? '   Bill ' + row.BillNo : '' }}{{ row.Status !== 'Posted' ? '   ' + row.Status : '' }}</small>
+                                            </span>
+                                            <span class="jcw-name">
+                                                <b>{{ row.ItemName }}</b>
+                                                <small>{{ row.ItemCode }}</small>
+                                            </span>
+                                            <span class="jcw-note">{{ row.VendorName || '-' }}</span>
+                                            <span class="jcw-right">{{ row.Quantity }}</span>
+                                            <span class="jcw-right"><b>{{ money(row.SellAmount) }}</b></span>
+                                        </div>
+                                    }
+
+                                    @if (outPartRows.length === 0)
+                                    {
+                                        <div class="jc-obs-empty">No part was bought outside for the job.</div>
+                                    }
+
+                                </div>
+
+                            </div>
+
+                        </div>
+
+                        <div class="ws-step" [class.ws-step-off]="openTab !== 'summary'">
+
+                            <div class="se-card jc-obs">
+
+                                <div class="se-card-header">
+                                    <i class="fas fa-clipboard-check"></i>
+                                    <span>Summary</span>
+                                    <small class="jcw-count">before discount and VAT : they come at Job Card Closing</small>
+                                </div>
+
+                                <div class="jcw-sum jcw-sum-four">
+
+                                    <div class="jcw-tile">
+                                        <span>Parts</span>
+                                        <b>{{ money(workPartsTotal) }}</b>
+                                        <small>{{ workParts.length }} {{ workParts.length === 1 ? 'line' : 'lines' }}{{ notIssuedCount > 0 ? ', ' + notIssuedCount + ' not issued' : '' }}</small>
+                                    </div>
+
+                                    <div class="jcw-tile">
+                                        <span>Service Charges</span>
+                                        <b>{{ money(workServicesTotal) }}</b>
+                                        <small>{{ workServices.length }} {{ workServices.length === 1 ? 'line' : 'lines' }}</small>
+                                    </div>
+
+                                    <div class="jcw-tile">
+                                        <span>Outsourcing</span>
+                                        <b>{{ money(workOutTotal) }}</b>
+                                        <small>{{ workOutCount }} {{ workOutCount === 1 ? 'line' : 'lines' }} : works {{ money(workOutWorksTotal) }}, parts {{ money(workOutPartsTotal) }}</small>
+                                    </div>
+
+                                    <div class="jcw-tile jcw-tile-total">
+                                        <span>Total</span>
+                                        <b>{{ money(workPartsTotal + workServicesTotal + workOutTotal) }}</b>
+                                        <small>parts + service charges + outsourcing</small>
+                                    </div>
+
+                                </div>
+
+                                <div class="jcw-facts">
+                                    <div><span>Status</span><b>{{ statusShown(card?.Status) || '-' }}</b></div>
+                                    <div><span>Technician</span><b>{{ card?.TechnicianName || '-' }}</b></div>
+                                    <div><span>Bay</span><b>{{ card?.BayName || '-' }}</b></div>
+                                    <div><span>Scheduled Service</span><b>{{ card?.ScheduleName || '-' }}</b></div>
+                                    <div><span>Entry Time</span><b>{{ entryTimeText || '-' }}</b></div>
+                                    <div><span>Start Time</span><b>{{ startTimeText || '-' }}</b></div>
+                                    <div><span>Work Done</span><b>{{ doneTimeText || '-' }}</b></div>
+                                    <div><span>Time Taken</span><b>{{ timeTakenText || '-' }}</b></div>
+                                    @if (card?.ReworkCount)
+                                    {
+                                        <div><span>Reopened (rework)</span><b>{{ card?.ReworkCount }} {{ card?.ReworkCount === 1 ? 'time' : 'times' }}</b></div>
+                                    }
+                                </div>
+
+                                @if (notIssuedCount > 0)
+                                {
+                                    <div class="jcw-alert"><i class="fas fa-triangle-exclamation"></i> {{ notIssuedCount }} part {{ notIssuedCount === 1 ? 'line is' : 'lines are' }} not issued in full : issue them (Parts Issues) or take them off (Job Card Requirements) before Work Done.</div>
+                                }
+
+                                @if (workServices.length === 0)
+                                {
+                                    <div class="jcw-alert"><i class="fas fa-triangle-exclamation"></i> No service charge is on the job : Work Done is refused until one is added (Job Card Requirements).</div>
+                                }
+
+                            </div>
+
+                        </div>
+                    }
+
                 </div>
 
                 <!-- ================= RIGHT : the workspace ================= -->
@@ -1273,7 +1775,7 @@
                                     <span class="ws-chip" data-tone="ok">Serial Token {{ tokenNo }}</span>
                                 }
 
-                                <span class="ws-chip">{{ !card ? 'New' : card.Status === 'Open' ? 'Pending' : card.Status }}</span>
+                                <span class="ws-chip">{{ !card ? 'New' : card.Status === 'Open' ? 'Pending' : statusShown(card.Status) }}</span>
 
                             </div>
 
@@ -1284,13 +1786,30 @@
                             <div><span>Job Type</span><b>{{ jobType || '-' }}</b></div>
                             <div><span>Bike</span><b>{{ registrationNo || chassisNo || '-' }}</b></div>
                             <div><span>Mobile</span><b>{{ mobile || '-' }}</b></div>
+                            <!-- a saved card : its times (owner 2026-12-05) -->
+                            @if (card)
+                            {
+                                <div><span>Entry Time</span><b>{{ entryTimeText || '-' }}</b></div>
+                                <div><span>Start Time</span><b>{{ startTimeText || '-' }}</b></div>
+                                <div><span>Work Done</span><b>{{ doneTimeText || '-' }}</b></div>
+                                <div><span>Time Taken</span><b>{{ timeTakenText || '-' }}</b></div>
+                            }
                         </div>
 
                         <ul class="ws-uses">
-                            <li><i class="fas fa-ticket"></i><span>The serial token is the date and a number from 001 : 1118002 is the second job of 18 November</span></li>
-                            <li><i class="fas fa-hourglass-half"></i><span>After saving, the job waits in the list under Open as Pending</span></li>
-                            <li><i class="fas fa-calendar-check"></i><span>Purchase date or last service date : one of the two is needed. The last service date comes from the previous job of the bike</span></li>
-                            <li><i class="fas fa-user-check"></i><span>Next : the job is assigned to its engineer, bay and technicians</span></li>
+                            <!-- a saved card shows its times above : the notes
+                                 of a new job make room for them -->
+                            @if (!card)
+                            {
+                                <li><i class="fas fa-ticket"></i><span>The serial token is the date and a number from 001 : 1118002 is the second job of 18 November</span></li>
+                                <li><i class="fas fa-hourglass-half"></i><span>After saving, the job waits in the list under Open as Pending</span></li>
+                                <li><i class="fas fa-calendar-check"></i><span>Purchase date or last service date : one of the two is needed. The last service date comes from the previous job of the bike</span></li>
+                                <li><i class="fas fa-user-check"></i><span>Next : the job is assigned to its engineer, bay and technicians</span></li>
+                            }
+                            @else
+                            {
+                                <li><i class="fas fa-flag-checkered"></i><span>Work Done (Job Cards list) frees the technician and the bay; Job Closing comes later</span></li>
+                            }
                         </ul>
 
                     </div>
@@ -1605,7 +2124,7 @@
                                         <b>{{ i + 1 }}</b>{{ stage }}
                                     </span>
                                 }
-                                <span class="jc-stage-status">{{ card.Status }}</span>
+                                <span class="jc-stage-status">{{ statusShown(card.Status) }}</span>
                             </div>
                         }
 
@@ -2400,7 +2919,7 @@
                                             {
                                                 <tr>
                                                     <td class="se-sl">{{ i + 1 }}</td>
-                                                    <td><div class="se-item">{{ row.Status }}</div></td>
+                                                    <td><div class="se-item">{{ statusShown(row.Status) }}</div></td>
                                                     <td>{{ dateTime(row.ChangedAt) }}</td>
                                                     <td>{{ row.Note }}</td>
                                                 </tr>
@@ -2432,6 +2951,54 @@
     }
 
     <app-toast></app-toast>
+    <!-- Reopen Work (owner 2026-12-06) : the reason is asked. The
+         look of the confirm dialog -->
+    @if (reopenOpen)
+    {
+        <div class="rw-pop" (click)="closeReopen()">
+
+            <div class="rw-box" (click)="$event.stopPropagation()">
+
+                <div class="rw-head">
+                    <div class="rw-head-icon"><i class="fas fa-triangle-exclamation"></i></div>
+                    <div class="rw-head-title">Reopen Work</div>
+                </div>
+
+                <div class="rw-body">
+
+                    <div class="rw-card">
+                        <div class="rw-card-icon"><i class="fas fa-rotate-left"></i></div>
+                        <div class="rw-card-text">
+                            <div class="rw-card-title">Reopen Work : {{ jobCardNo }}</div>
+                            <div class="rw-card-note">The job goes back to work (rework). Its parts and services can be changed again in Job Card Requirements, and it leaves Job Card Closing until Work Done is pressed again.</div>
+                        </div>
+                    </div>
+
+                    <app-textbox
+                        label="Reason"
+                        placeholder="Why the work is reopened"
+                        [value]="reopenReason"
+                        [maxLength]="300"
+                        [required]="true"
+                        (valueChange)="onReopenReason($event)">
+                    </app-textbox>
+
+                </div>
+
+                <div class="rw-foot">
+                    <button type="button" class="rw-btn" [disabled]="reopenBusy" (click)="closeReopen()">
+                        <i class="fas fa-xmark"></i> Cancel
+                    </button>
+                    <button type="button" class="rw-btn is-main" [disabled]="reopenBusy" (click)="saveReopen()">
+                        <i class="fas fa-rotate-left"></i> Reopen Work
+                    </button>
+                </div>
+
+            </div>
+
+        </div>
+    }
+
     <!-- New Job : a bike we do not sell -->
 
     @if (bikeAddOpen)
