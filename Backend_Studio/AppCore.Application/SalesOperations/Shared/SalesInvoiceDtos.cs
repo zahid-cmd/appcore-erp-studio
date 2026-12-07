@@ -1649,6 +1649,8 @@ public class SalesInvoiceMembershipCardDto
 
     public decimal SparePartsDiscountPercent { get; set; }
 
+    public decimal LubricantDiscountPercent { get; set; }
+
     public decimal AccessoriesDiscountPercent { get; set; }
 
     public decimal ServiceChargeDiscountPercent { get; set; }

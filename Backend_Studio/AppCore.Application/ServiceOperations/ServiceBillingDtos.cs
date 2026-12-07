@@ -42,6 +42,12 @@ public class ServiceInvoiceLineDto
 
     public decimal Discount { get; set; }
 
+    // The part of Discount that is the membership discount
+    public decimal MemberDiscount { get; set; }
+
+    // A part of the category type Lubricants
+    public bool IsLubricant { get; set; }
+
     public bool IsFree { get; set; }
 
     // A free scheduled service : what the brand pays back
@@ -137,6 +143,16 @@ public class ServiceInvoiceDto
 
     // The discounts of the lines, together
     public decimal LineDiscount { get; set; }
+
+    // The membership discount (a part of LineDiscount) and its card
+    public string MembershipNo { get; set; } = string.Empty;
+
+    public string MembershipCardName { get; set; } = string.Empty;
+
+    public decimal MembershipDiscount { get; set; }
+
+    // The lubricants in PartsTotal (the spare parts are the rest)
+    public decimal LubricantTotal { get; set; }
 
     public decimal GrandTotal { get; set; }
 

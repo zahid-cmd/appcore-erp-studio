@@ -628,10 +628,14 @@ public class BrandManagementRepository : IBrandManagementRepository
         string? brandName
     )
     {
+        // Brand names are kept in ALL CAPITALS (owner 2026-12-06)
         string name =
-            brandName?.Trim()
-            ??
-            string.Empty;
+            (
+                brandName?.Trim()
+                ??
+                string.Empty
+            )
+            .ToUpperInvariant();
 
         if
         (
@@ -779,11 +783,13 @@ public class BrandManagementRepository : IBrandManagementRepository
         string? value
     )
     {
+        // Maker's names are kept in ALL CAPITALS (owner 2026-12-06)
         string name =
             string.Join(
                 " ",
                 (value ?? string.Empty)
-                    .Split(' ', StringSplitOptions.RemoveEmptyEntries));
+                    .Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            .ToUpperInvariant();
 
         if (name.Length == 0)
         {

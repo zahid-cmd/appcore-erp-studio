@@ -362,6 +362,7 @@ public partial class MembershipStatusRepository :
 
                 ValidityMonths = x.ValidityMonths,
                 SparePartsDiscountPercent = x.SparePartsDiscountPercent,
+                LubricantDiscountPercent = x.LubricantDiscountPercent,
                 AccessoriesDiscountPercent = x.AccessoriesDiscountPercent,
                 ServiceChargeDiscountPercent = x.ServiceChargeDiscountPercent,
                 FreeServiceCount = x.FreeServiceCount,
@@ -443,10 +444,12 @@ public partial class MembershipStatusRepository :
                 ValidityMonths = policy.ValidityMonths,
                 EnrollmentFee = policy.EnrollmentFee,
                 SparePartsDiscountPercent = policy.SparePartsDiscountPercent,
+                LubricantDiscountPercent = policy.LubricantDiscountPercent,
                 AccessoriesDiscountPercent = policy.AccessoriesDiscountPercent,
                 ServiceChargeDiscountPercent = policy.ServiceChargeDiscountPercent,
                 OutsideEnrollmentFee = policy.OutsideEnrollmentFee,
                 OutsideSparePartsDiscountPercent = policy.OutsideSparePartsDiscountPercent,
+                OutsideLubricantDiscountPercent = policy.OutsideLubricantDiscountPercent,
                 OutsideAccessoriesDiscountPercent = policy.OutsideAccessoriesDiscountPercent,
                 OutsideServiceChargeDiscountPercent = policy.OutsideServiceChargeDiscountPercent,
                 FreeServiceCount = policy.FreeServiceCount,
@@ -927,6 +930,7 @@ public partial class MembershipStatusRepository :
         m.ValidityMonths = policy.ValidityMonths;
         m.FeeAmount = outside ? policy.OutsideEnrollmentFee : policy.EnrollmentFee;
         m.SparePartsDiscountPercent = outside ? policy.OutsideSparePartsDiscountPercent : policy.SparePartsDiscountPercent;
+        m.LubricantDiscountPercent = outside ? policy.OutsideLubricantDiscountPercent : policy.LubricantDiscountPercent;
         m.AccessoriesDiscountPercent = outside ? policy.OutsideAccessoriesDiscountPercent : policy.AccessoriesDiscountPercent;
         m.ServiceChargeDiscountPercent = outside ? policy.OutsideServiceChargeDiscountPercent : policy.ServiceChargeDiscountPercent;
         m.FreeServiceCount = policy.FreeServiceCount;

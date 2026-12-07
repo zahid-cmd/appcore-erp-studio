@@ -101,6 +101,12 @@ import
 }
 from '../../../../../../shared/components/controls/dropdown/dropdown';
 
+import
+{
+    ToggleSwitchComponent
+}
+from '../../../../../../shared/components/controls/toggle-switch/toggle-switch';
+
 
 //===============================================================
 // Utilities
@@ -150,6 +156,12 @@ import
 }
 from '../../../services/designation.service';
 
+import
+{
+    DepartmentService
+}
+from '../../../services/department.service';
+
 
 //===============================================================
 // Component
@@ -180,6 +192,7 @@ from '../../../services/designation.service';
 
         TextboxComponent,
         DropdownComponent,
+        ToggleSwitchComponent,
 
         //=======================================================
         // Utilities
@@ -214,6 +227,9 @@ implements OnInit
 
     private readonly designationservice =
         inject(DesignationService);
+
+    private readonly departments =
+        inject(DepartmentService);
 
     private readonly confirmDialog =
         inject(ConfirmDialogService);
@@ -348,6 +364,14 @@ implements OnInit
 
         DesignationShortName:'',
 
+        DepartmentId:0,
+
+        IsServiceEngineer:false,
+
+        IsWorkshopSupervisor:false,
+
+        IsTechnician:false,
+
         Remarks:'',
 
         IsActive:true
@@ -375,6 +399,82 @@ implements OnInit
         void
     {
         this.initializeMode();
+
+        this.loadDepartments();
+    }
+
+
+    //===========================================================
+    // Department (owner 2026-12-08) : the designation follows a
+    // department; All Departments = every department can use it
+    //===========================================================
+
+    departmentItems:
+        { label: string; value: number }[]
+    =
+        [{ label:'All Departments', value:0 }];
+
+    private loadDepartments():
+        void
+    {
+        this.departments
+            .getAll()
+            .subscribe
+            ({
+                next:
+                    rows =>
+                    {
+                        const own =
+                            Number(this.entity.DepartmentId) || 0;
+
+                        this.departmentItems =
+                        [
+                            { label:'All Departments', value:0 },
+                            ...(Array.isArray(rows) ? rows : [])
+                                .filter((x: any) => x?.IsActive !== false || Number(x?.DepartmentId) === own)
+                                .map((x: any) => ({ label:String(x?.DepartmentName ?? ''), value:Number(x?.DepartmentId) || 0 }))
+                                .filter(x => x.value > 0)
+                                .sort((a, b) => a.label.localeCompare(b.label))
+                        ];
+
+                        this.cdr.detectChanges();
+                    },
+
+                error:
+                    () =>
+                        this.toast.error('Error', 'The departments could not be loaded.')
+            });
+    }
+
+    // Workshop roles (owner 2026-12-08) : the ticks decide who is
+    // offered in the three boxes of Assign Job Card
+    onRole
+    (
+        role:
+            'IsServiceEngineer' | 'IsWorkshopSupervisor' | 'IsTechnician',
+
+        value:
+            boolean
+    ):
+        void
+    {
+        this.entity[role] =
+            !!value;
+
+        this.onValueChange();
+    }
+
+    onDepartment
+    (
+        value:
+            any
+    ):
+        void
+    {
+        this.entity.DepartmentId =
+            Number(value) || 0;
+
+        this.onValueChange();
     }
 
 
@@ -514,6 +614,14 @@ implements OnInit
             DesignationName:'',
 
             DesignationShortName:'',
+
+            DepartmentId:0,
+
+            IsServiceEngineer:false,
+
+            IsWorkshopSupervisor:false,
+
+            IsTechnician:false,
 
             Remarks:'',
 
@@ -706,6 +814,18 @@ implements OnInit
                             ??
                             '',
 
+                        DepartmentId:
+                            Number(response?.DepartmentId ?? response?.departmentId ?? 0) || 0,
+
+                        IsServiceEngineer:
+                            Boolean(response?.IsServiceEngineer ?? response?.isServiceEngineer ?? false),
+
+                        IsWorkshopSupervisor:
+                            Boolean(response?.IsWorkshopSupervisor ?? response?.isWorkshopSupervisor ?? false),
+
+                        IsTechnician:
+                            Boolean(response?.IsTechnician ?? response?.isTechnician ?? false),
+
                         Remarks:
                             response?.Remarks
                             ??
@@ -884,6 +1004,18 @@ implements OnInit
                 ??
                 '',
 
+            DepartmentId:
+                Number(this.entity.DepartmentId) > 0 ? Number(this.entity.DepartmentId) : null,
+
+            IsServiceEngineer:
+                !!this.entity.IsServiceEngineer,
+
+            IsWorkshopSupervisor:
+                !!this.entity.IsWorkshopSupervisor,
+
+            IsTechnician:
+                !!this.entity.IsTechnician,
+
             Remarks:
                 this.entity.Remarks?.trim()
                 ??
@@ -967,6 +1099,18 @@ implements OnInit
                 this.entity.DesignationShortName?.trim()
                 ??
                 '',
+
+            DepartmentId:
+                Number(this.entity.DepartmentId) > 0 ? Number(this.entity.DepartmentId) : null,
+
+            IsServiceEngineer:
+                !!this.entity.IsServiceEngineer,
+
+            IsWorkshopSupervisor:
+                !!this.entity.IsWorkshopSupervisor,
+
+            IsTechnician:
+                !!this.entity.IsTechnician,
 
             Remarks:
                 this.entity.Remarks?.trim()

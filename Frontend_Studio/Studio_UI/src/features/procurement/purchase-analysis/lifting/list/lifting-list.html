@@ -1,0 +1,332 @@
+<div class="app-list-page">
+
+    <!-- =====================================================
+         PAGE HEADER
+    ====================================================== -->
+
+    <app-page-header
+        [title]="title"
+        [subtitle]="subtitle"
+        [icon]="icon">
+
+        <div pageHeaderCenter>
+
+            @if (tab === 'list')
+            {
+                <app-search-box
+                    [(value)]="searchText"
+                    placeholder="Search lifting no, brand, supplier..."
+                    (valueChange)="onSearch($event)">
+                </app-search-box>
+            }
+
+        </div>
+
+        <div pageHeaderRight>
+
+            <app-command-center
+                command1Text="Add"
+                command1Icon="fas fa-plus"
+                command1Title="Add a target year"
+                (command1Click)="add()"
+                command2Text="Refresh"
+                command2Icon="fas fa-rotate-right"
+                (command2Click)="refresh()"
+                command3Text="Print"
+                command3Icon="fas fa-print"
+                command3Activity="Print"
+                command3Title="Print or Excel the tab on screen (Print Engine)"
+                (command3Click)="print()">
+            </app-command-center>
+
+        </div>
+
+    </app-page-header>
+
+    <!-- =====================================================
+         PAGE TOOLBAR : Liftings | Analysis
+    ====================================================== -->
+
+    <app-page-toolbar>
+
+        <app-control-tabs
+            pageToolbarLeft
+            [tabs]="tabs"
+            [selectedTab]="tab"
+            (selectedTabChange)="onTab($event)">
+        </app-control-tabs>
+
+        <div
+            pageToolbarRight
+            class="lf-filters">
+
+            @if (tab === 'list')
+            {
+                <app-search-dropdown
+                    placeholder="All Status"
+                    [items]="statusItems"
+                    labelField="label"
+                    valueField="value"
+                    [value]="selectedStatus"
+                    (valueChange)="onStatusFilterChange($event)">
+                </app-search-dropdown>
+            }
+            @else
+            {
+                <label class="lf-field">
+                    <span>Month</span>
+                    <app-search-dropdown
+                        class="lf-dd-month"
+                        placeholder="Month"
+                        [items]="monthItems"
+                        labelField="label"
+                        valueField="value"
+                        [value]="$any(monthStart)"
+                        (valueChange)="onMonth($event)">
+                    </app-search-dropdown>
+                </label>
+            }
+
+        </div>
+
+    </app-page-toolbar>
+
+    <!-- =====================================================
+         LIFTINGS
+    ====================================================== -->
+
+    @if (tab === 'list')
+    {
+        <app-page-canvas
+            [config]="canvasConfig">
+
+            <div canvasBody>
+
+                <app-list-table
+                    [columns]="columns"
+                    [rows]="rows"
+                    [serialOffset]="(currentPage - 1) * pageSize"
+                    [loading]="loading"
+                    [error]="loadFailed"
+                    emptyArt="workspace"
+                    emptyTitle="No lifting yet"
+                    emptySubtitle="Add the distributor's target year with its monthly targets."
+                    (view)="view($event)"
+                    (edit)="edit($event)"
+                    (delete)="delete($event)"
+                    (sortChange)="onSort($event)">
+
+                    <ng-template #cellTemplate let-row let-column="column">
+                        <div class="lf-ach">
+                            <b>{{ percentText(row.AchievementPct) }}</b>
+                            <i class="lf-bar"><b [style.width.%]="barOf(row.AchievementPct)"></b></i>
+                        </div>
+                    </ng-template>
+
+                </app-list-table>
+
+            </div>
+
+            <app-pagination
+                canvasFooter
+                [totalRecords]="totalRecords"
+                [currentPage]="currentPage"
+                [pageSize]="pageSize"
+                (pageChange)="onPageChange($event)"
+                (pageSizeChange)="onPageSizeChange($event)">
+            </app-pagination>
+
+        </app-page-canvas>
+
+        @if (summaryItems.length > 0)
+        {
+            <app-summary-line
+                [items]="summaryItems"
+                noun="liftings"
+                art="workspace"
+                note="All target years">
+            </app-summary-line>
+        }
+    }
+
+    <!-- =====================================================
+         ANALYSIS : every lifting running in the month
+    ====================================================== -->
+
+    @else
+    {
+        <app-page-canvas
+            [config]="canvasConfig">
+
+            <div
+                canvasBody
+                class="lf-an-body">
+
+                @if (analysisLoading)
+                {
+                    <div class="lf-state">
+                        <app-orbit-loader></app-orbit-loader>
+                    </div>
+                }
+                @else if (analysisError || sections.length === 0 || (sections.length === 1 && sections[0].blocks.length === 0))
+                {
+                    <div class="lf-state">
+                        <div class="lf-empty-art">
+                            <app-workspace-art
+                                theme="workspace"
+                                size="empty">
+                            </app-workspace-art>
+                            <b>{{ analysisError ? 'Unable to Load Data' : 'No lifting runs in ' + monthText }}</b>
+                            <span>{{ analysisError || 'Choose another month, or add the distributor\'s target year in Liftings.' }}</span>
+                        </div>
+                    </div>
+                }
+                @else
+                {
+                    @for (section of sections; track section.kind)
+                    {
+                        @if (sections.length > 1)
+                        {
+                            <div class="lf-section-title">{{ section.title }}</div>
+                        }
+
+                        <table class="lf-an">
+
+                            <colgroup>
+                                <col class="lf-col-name">
+                                <col><col><col><col class="lf-col-pct">
+                                <col><col><col><col class="lf-col-pct">
+                                <col><col><col class="lf-col-pct">
+                            </colgroup>
+
+                            <thead>
+                                <tr>
+                                    <th rowspan="2" class="lf-name-h">{{ sectionHead(section) }}</th>
+                                    <th colspan="4" class="lf-band-h">{{ monthText }}</th>
+                                    <th colspan="4" class="lf-band-h">Target year to {{ monthText }}</th>
+                                    <th colspan="3" class="lf-band-h lf-band-ly">Last year</th>
+                                </tr>
+                                <tr>
+                                    <th class="lf-num">Target</th>
+                                    <th class="lf-num">Actual</th>
+                                    <th class="lf-num">Deviation</th>
+                                    <th class="lf-num">Achieved</th>
+                                    <th class="lf-num">Target</th>
+                                    <th class="lf-num">Actual</th>
+                                    <th class="lf-num">Deviation</th>
+                                    <th class="lf-num">Achieved</th>
+                                    <th class="lf-num lf-ly">Month</th>
+                                    <th class="lf-num lf-ly">To date</th>
+                                    <th class="lf-num lf-ly">Growth</th>
+                                </tr>
+                            </thead>
+
+                            <tbody>
+                                @for (block of section.blocks; track block.line.key)
+                                {
+                                    <ng-container
+                                        *ngTemplateOutlet="lineRow; context:{ $implicit:block.line, children:block.children.length }">
+                                    </ng-container>
+
+                                    @if (isOpen(block.line.key))
+                                    {
+                                        @for (child of block.children; track child.key)
+                                        {
+                                            <ng-container
+                                                *ngTemplateOutlet="lineRow; context:{ $implicit:child, children:0 }">
+                                            </ng-container>
+                                        }
+                                    }
+                                }
+                            </tbody>
+
+                            <tfoot>
+                                <ng-container
+                                    *ngTemplateOutlet="lineRow; context:{ $implicit:section.total, children:0 }">
+                                </ng-container>
+                            </tfoot>
+
+                        </table>
+                    }
+                }
+
+            </div>
+
+            <div
+                canvasFooter
+                class="lf-an-foot">
+                <i class="fas fa-circle-info"></i>
+                Figures in {{ unitLabel }}. Actual = posted purchases less posted purchase returns{{ units ? ', from the lifting\'s distributor' : '' }}. Each lifting counts from the start of its own target year.
+            </div>
+
+        </app-page-canvas>
+    }
+
+    <app-toast></app-toast>
+
+    <app-confirm-dialog></app-confirm-dialog>
+
+</div>
+
+
+<!-- one analysis line : a lifting, a model / segment, the total -->
+<ng-template #lineRow let-line let-children="children">
+
+    <tr
+        [class.lf-group-row]="line.level === 'group'"
+        [class.lf-child-row]="line.level === 'child'"
+        [class.lf-total-row]="line.level === 'total'">
+
+        @if (line.level === 'group')
+        {
+            <td class="lf-name"><div class="lf-name-in">
+                <button
+                    type="button"
+                    class="lf-toggle"
+                    [class.is-open]="isOpen(line.key)"
+                    [disabled]="!children"
+                    [title]="children ? 'Show / hide the lines' : 'No line figure'"
+                    (click)="toggle(line.key)">
+                    <i class="fas fa-chevron-right"></i>
+                </button>
+                <div class="lf-who">
+                    <strong>
+                        <a class="lf-link" title="Open the lifting" (click)="openLifting(line)">{{ line.name }}</a>
+                    </strong>
+                    <span>{{ line.sub }}</span>
+                    <span class="lf-code">{{ line.code }}</span>
+                </div>
+            </div></td>
+        }
+        @else if (line.level === 'child')
+        {
+            <td class="lf-name lf-child">{{ line.name }}</td>
+        }
+        @else
+        {
+            <td class="lf-name">Total</td>
+        }
+
+        <td class="lf-num">{{ amountText(line.month.target) }}</td>
+        <td class="lf-num lf-actual">{{ amountText(line.month.actual) }}</td>
+        <td class="lf-num" [ngClass]="devClass(line.month)">{{ signedText(line.month.actual - line.month.target) }}</td>
+        <td class="lf-num lf-pct">
+            <span>{{ percentText(pct(line.month)) }}</span>
+            <i class="lf-bar"><b [style.width.%]="barOf(pct(line.month))"></b></i>
+        </td>
+
+        <td class="lf-num">{{ amountText(line.ytd.target) }}</td>
+        <td class="lf-num lf-actual">{{ amountText(line.ytd.actual) }}</td>
+        <td class="lf-num" [ngClass]="devClass(line.ytd)">{{ signedText(line.ytd.actual - line.ytd.target) }}</td>
+        <td class="lf-num lf-pct">
+            <span>{{ percentText(pct(line.ytd)) }}</span>
+            <i class="lf-bar"><b [style.width.%]="barOf(pct(line.ytd))"></b></i>
+        </td>
+
+        <td class="lf-num lf-ly">{{ amountText(line.month.lastYear) }}</td>
+        <td class="lf-num lf-ly">{{ amountText(line.ytd.lastYear) }}</td>
+        <td class="lf-num lf-ly">{{ percentText(growth(line.ytd)) }}</td>
+
+    </tr>
+
+</ng-template>

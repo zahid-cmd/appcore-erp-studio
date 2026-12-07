@@ -887,11 +887,24 @@ export function pricePurchaseOrder
         (value: number): number =>
             poRound(value, 2);
 
+    // Whole taka cost per piece (owner 2026-12-07), as the server
+    // does (PurchaseOrderPricing.UnitCost); a piece below 50 paisa
+    // would round to nothing, so it is kept exact
     const unitCost =
         (amount: number, units: number): number =>
-            units > 0
-                ? poRound(amount / units, 4)
-                : 0;
+        {
+            if (!(units > 0))
+            {
+                return 0;
+            }
+
+            const whole =
+                poRound(amount / units, 0);
+
+            return whole !== 0 || amount === 0
+                ? whole
+                : poRound(amount / units, 4);
+        };
 
     let problem =
         '';

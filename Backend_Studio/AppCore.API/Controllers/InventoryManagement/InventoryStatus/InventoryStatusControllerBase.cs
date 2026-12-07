@@ -305,7 +305,8 @@ public abstract class InventoryStatusControllerBase : ControllerBase
     [HttpGet("bikes")]
     public Task<IActionResult> GetBikes(
         [FromQuery] long branchId,
-        [FromQuery] string? search)
+        [FromQuery] string? search,
+        [FromQuery] string? asOf)
     {
         if (PageType != "MB")
         {
@@ -320,7 +321,8 @@ public abstract class InventoryStatusControllerBase : ControllerBase
                     await _repository.GetBikesAsync(
                         branchId,
                         search,
-                        await CanViewCostAsync());
+                        await CanViewCostAsync(),
+                        DateOf(asOf));
 
                 InventoryBikeEditRulesDto rules =
                     await _repository.GetBikeEditRulesAsync();

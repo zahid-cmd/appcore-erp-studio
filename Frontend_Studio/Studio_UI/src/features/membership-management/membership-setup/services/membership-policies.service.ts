@@ -154,6 +154,9 @@ export class MembershipPoliciesService
             SparePartsDiscountPercent:
                 num('SparePartsDiscountPercent'),
 
+            LubricantDiscountPercent:
+                num('LubricantDiscountPercent'),
+
             AccessoriesDiscountPercent:
                 num('AccessoriesDiscountPercent'),
 
@@ -168,6 +171,9 @@ export class MembershipPoliciesService
 
             OutsideSparePartsDiscountPercent:
                 num('OutsideSparePartsDiscountPercent'),
+
+            OutsideLubricantDiscountPercent:
+                num('OutsideLubricantDiscountPercent'),
 
             OutsideAccessoriesDiscountPercent:
                 num('OutsideAccessoriesDiscountPercent'),

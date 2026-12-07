@@ -119,6 +119,10 @@ public class MembershipStatusConfiguration
                .IsRequired()
                .HasPrecision(5, 2);
 
+        builder.Property(x => x.LubricantDiscountPercent)
+               .IsRequired()
+               .HasPrecision(5, 2);
+
         builder.Property(x => x.AccessoriesDiscountPercent)
                .IsRequired()
                .HasPrecision(5, 2);

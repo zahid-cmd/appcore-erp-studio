@@ -45,6 +45,30 @@ export const procurementRoutes:
 
         pathMatch:'full'
     },
+
+    //===========================================================
+    // Purchase Analysis (hand-written, outside the AUTO blocks;
+    // owner 2026-12-07) : Lifting - Motor Bikes
+    //===========================================================
+
+    {
+        path:'purchase-analysis',
+
+        data:
+        {
+            breadcrumb:'Purchase Analysis'
+        },
+
+        loadChildren:() =>
+            import(
+                '../purchase-analysis/routes/purchase-analysis.routes'
+            )
+            .then(
+                m =>
+                    m.purchaseAnalysisRoutes
+            )
+    },
+
     // AUTO-BEGIN : MNU-007-003
 
     //===========================================================

@@ -14,6 +14,12 @@ export interface WsLookup
     Code: string;
     Name: string;
     BranchId: number;
+    // employees : the designation ('' : not told)
+    Note?: string;
+    // employees : the workshop roles ticked on the designation
+    CanEngineer?: boolean;
+    CanSupervisor?: boolean;
+    CanTechnician?: boolean;
 }
 
 
@@ -503,6 +509,8 @@ export interface JobCardBike
     Mobile: string;
     LastKm: number | null;
     InWarranty: boolean;
+    // the last day of the warranty, yyyy-MM-dd ('' : none)
+    WarrantyUntil?: string;
     SaleDate: string;
     OpenJobCardNo: string;
     Schedules: JobCardScheduleOption[];
@@ -1248,6 +1256,12 @@ export interface ServiceInvoiceLine
     // its amount; VAT is counted on Amount - Discount
     DiscountText?: string;
     Discount?: number;
+
+    // the part of Discount that is the membership discount
+    MemberDiscount?: number;
+
+    // a part of the category type Lubricants
+    IsLubricant?: boolean;
     IsFree: boolean;
     ClaimAmount: number;
     VatRate: number;
@@ -1299,6 +1313,14 @@ export interface ServiceInvoice
     Discount: number;
     // the discounts of the lines, together
     LineDiscount?: number;
+
+    // the membership discount (a part of LineDiscount) and its card
+    MembershipNo?: string;
+    MembershipCardName?: string;
+    MembershipDiscount?: number;
+
+    // the lubricants in PartsTotal (the spare parts are the rest)
+    LubricantTotal?: number;
     GrandTotal: number;
     PaidAmount: number;
     DueAmount: number;

@@ -586,11 +586,13 @@ implements OnInit, OnDestroy
             EnrollmentFee:0,
             RenewalFee:0,
             SparePartsDiscountPercent:0,
+            LubricantDiscountPercent:0,
             AccessoriesDiscountPercent:0,
             ServiceChargeDiscountPercent:0,
             OutsideEnrollmentFee:0,
             OutsideRenewalFee:0,
             OutsideSparePartsDiscountPercent:0,
+            OutsideLubricantDiscountPercent:0,
             OutsideAccessoriesDiscountPercent:0,
             OutsideServiceChargeDiscountPercent:0,
             FreeServiceCount:0,
@@ -612,11 +614,13 @@ implements OnInit, OnDestroy
             EnrollmentFee:'',
             RenewalFee:'',
             SparePartsDiscountPercent:'',
+            LubricantDiscountPercent:'',
             AccessoriesDiscountPercent:'',
             ServiceChargeDiscountPercent:'',
             OutsideEnrollmentFee:'',
             OutsideRenewalFee:'',
             OutsideSparePartsDiscountPercent:'',
+            OutsideLubricantDiscountPercent:'',
             OutsideAccessoriesDiscountPercent:'',
             OutsideServiceChargeDiscountPercent:'',
             FreeServiceCount:'',
@@ -966,11 +970,13 @@ implements OnInit, OnDestroy
         EnrollmentFee:'amount',
         RenewalFee:'amount',
         SparePartsDiscountPercent:'percent',
+        LubricantDiscountPercent:'percent',
         AccessoriesDiscountPercent:'percent',
         ServiceChargeDiscountPercent:'percent',
         OutsideEnrollmentFee:'amount',
         OutsideRenewalFee:'amount',
         OutsideSparePartsDiscountPercent:'percent',
+        OutsideLubricantDiscountPercent:'percent',
         OutsideAccessoriesDiscountPercent:'percent',
         OutsideServiceChargeDiscountPercent:'percent',
         FreeServiceCount:'int',
@@ -1010,6 +1016,9 @@ implements OnInit, OnDestroy
             SparePartsDiscountPercent:
                 amount(this.entity.SparePartsDiscountPercent),
 
+            LubricantDiscountPercent:
+                amount(this.entity.LubricantDiscountPercent),
+
             AccessoriesDiscountPercent:
                 amount(this.entity.AccessoriesDiscountPercent),
 
@@ -1024,6 +1033,9 @@ implements OnInit, OnDestroy
 
             OutsideSparePartsDiscountPercent:
                 amount(this.entity.OutsideSparePartsDiscountPercent),
+
+            OutsideLubricantDiscountPercent:
+                amount(this.entity.OutsideLubricantDiscountPercent),
 
             OutsideAccessoriesDiscountPercent:
                 amount(this.entity.OutsideAccessoriesDiscountPercent),
@@ -1178,6 +1190,7 @@ implements OnInit, OnDestroy
         { label:'Enrollment Fee',          unit:'Tk', inbound:'EnrollmentFee',                outside:'OutsideEnrollmentFee',                hint:'0' },
         { label:'Renewal Fee',             unit:'Tk', inbound:'RenewalFee',                   outside:'OutsideRenewalFee',                   hint:'0' },
         { label:'Spare Parts Discount',    unit:'%',  inbound:'SparePartsDiscountPercent',    outside:'OutsideSparePartsDiscountPercent',    hint:'0 - 100' },
+        { label:'Lubricant Discount',      unit:'%',  inbound:'LubricantDiscountPercent',     outside:'OutsideLubricantDiscountPercent',     hint:'0 - 100' },
         { label:'Accessories Discount',    unit:'%',  inbound:'AccessoriesDiscountPercent',   outside:'OutsideAccessoriesDiscountPercent',   hint:'0 - 100' },
         { label:'Service Charge Discount', unit:'%',  inbound:'ServiceChargeDiscountPercent', outside:'OutsideServiceChargeDiscountPercent', hint:'0 - 100' }
     ];
@@ -1464,11 +1477,15 @@ implements OnInit, OnDestroy
                 failed:
                     !percentOk(e.SparePartsDiscountPercent)
                     ||
+                    !percentOk(e.LubricantDiscountPercent)
+                    ||
                     !percentOk(e.AccessoriesDiscountPercent)
                     ||
                     !percentOk(e.ServiceChargeDiscountPercent)
                     ||
                     !percentOk(e.OutsideSparePartsDiscountPercent)
+                    ||
+                    !percentOk(e.OutsideLubricantDiscountPercent)
                     ||
                     !percentOk(e.OutsideAccessoriesDiscountPercent)
                     ||
@@ -1622,6 +1639,9 @@ implements OnInit, OnDestroy
             SparePartsDiscountPercent:
                 Number(e.SparePartsDiscountPercent),
 
+            LubricantDiscountPercent:
+                Number(e.LubricantDiscountPercent),
+
             AccessoriesDiscountPercent:
                 Number(e.AccessoriesDiscountPercent),
 
@@ -1636,6 +1656,9 @@ implements OnInit, OnDestroy
 
             OutsideSparePartsDiscountPercent:
                 Number(e.OutsideSparePartsDiscountPercent),
+
+            OutsideLubricantDiscountPercent:
+                Number(e.OutsideLubricantDiscountPercent),
 
             OutsideAccessoriesDiscountPercent:
                 Number(e.OutsideAccessoriesDiscountPercent),
@@ -2254,11 +2277,13 @@ type NumberField =
     | 'EnrollmentFee'
     | 'RenewalFee'
     | 'SparePartsDiscountPercent'
+    | 'LubricantDiscountPercent'
     | 'AccessoriesDiscountPercent'
     | 'ServiceChargeDiscountPercent'
     | 'OutsideEnrollmentFee'
     | 'OutsideRenewalFee'
     | 'OutsideSparePartsDiscountPercent'
+    | 'OutsideLubricantDiscountPercent'
     | 'OutsideAccessoriesDiscountPercent'
     | 'OutsideServiceChargeDiscountPercent'
     | 'FreeServiceCount'

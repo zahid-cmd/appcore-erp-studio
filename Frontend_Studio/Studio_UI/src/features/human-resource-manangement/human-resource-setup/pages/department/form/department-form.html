@@ -89,6 +89,7 @@
                         label="Wing"
                         placeholder="Select wing"
                         [items]="wingItems"
+                        [required]="true"
                         [(value)]="entity.WingId"
                         (valueChange)="onValueChange()"
                         [disabled]="isViewMode">
@@ -123,7 +124,8 @@
                 <ul>
                     <li>Each employee belongs to one department (Employee Management &gt; Employee Profiles).</li>
                     <li>Departments filter the Employee Profiles list and the Staff List report.</li>
-                    <li>The wing tells where the department works. The employees of the departments under the Service Center wing can be made technicians (Service Setup &gt; Workshop Configuration).</li>
+                    <li>The wing is required : Head Office, Sales Center, Service Center, Accessory Shop or Resale &amp; Exchange. An operation page offers the employees of the departments of its own wing, with the Head Office ones.</li>
+                    <li>The employees of the departments under the Service Center wing can be made technicians (Service Setup &gt; Workshop Configuration).</li>
                     <li>A transfer to another department is saved on Employee Movements.</li>
                     <li>Make a department that is no longer used Inactive : it then stays on the old records.</li>
                 </ul>

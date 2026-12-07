@@ -1,0 +1,198 @@
+@import '../../../../../shared/styles/app-list-page.css';
+
+.sr-list-count
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    color: #334155;
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.sr-list-count i
+{
+    color: #1e3a8a;
+}
+
+.sr-ok
+{
+    color: #047857;
+}
+
+.sr-bad
+{
+    color: #be123c;
+}
+
+.sr-backdrop
+{
+    position:fixed;
+
+    inset:0;
+
+    z-index:1200;
+
+    display:flex;
+
+    align-items:center;
+
+    justify-content:center;
+
+    padding:16px;
+
+    background:rgba(15, 23, 42, .45);
+}
+
+.sr-modal
+{
+    display:flex;
+
+    flex-direction:column;
+
+    width:100%;
+
+    max-width:560px;
+
+    border-radius:14px;
+
+    background:#ffffff;
+
+    box-shadow:0 30px 60px -20px rgba(15, 23, 42, .45);
+
+    overflow:hidden;
+}
+
+.sr-modal-head
+{
+    display:flex;
+
+    align-items:center;
+
+    gap:12px;
+
+    padding:14px 18px;
+
+    background:linear-gradient(120deg, #fecdd3 0%, #ffe4e6 45%, #f1f5f9 100%);
+
+    color:#9f1239;
+}
+
+.sr-modal-head > div
+{
+    display:flex;
+
+    flex:1 1 auto;
+
+    flex-direction:column;
+
+    color:#0f172a;
+}
+
+.sr-modal-head span
+{
+    color:#475569;
+
+    font-size:12.5px;
+}
+
+.sr-x
+{
+    border:0;
+
+    background:transparent;
+
+    color:#64748b;
+
+    font-size:16px;
+
+    cursor:pointer;
+}
+
+.sr-modal-body
+{
+    padding:16px 18px;
+}
+
+.sr-modal-foot
+{
+    display:flex;
+
+    align-items:center;
+
+    gap:8px;
+
+    padding:12px 18px;
+
+    border-top:1px solid #eef2f7;
+}
+
+.sr-note
+{
+    display:flex;
+
+    flex:1 1 auto;
+
+    align-items:center;
+
+    gap:6px;
+
+    color:#64748b;
+
+    font-size:12.5px;
+}
+
+.sr-btn
+{
+    display:inline-flex;
+
+    align-items:center;
+
+    gap:6px;
+
+    height:34px;
+
+    padding:0 14px;
+
+    border:1px solid transparent;
+
+    border-radius:8px;
+
+    font-size:13px;
+
+    font-weight:600;
+
+    cursor:pointer;
+}
+
+.sr-btn:disabled
+{
+    opacity:.6;
+
+    cursor:not-allowed;
+}
+
+.sr-btn-light
+{
+    border-color:#d6e0ef;
+
+    background:#ffffff;
+
+    color:#334155;
+}
+
+.sr-btn-danger
+{
+    background:#be123c;
+
+    color:#ffffff;
+}
+
+/* The summary line is the shared app-summary-line (2026-11-16) */
+
+/* Status dropdown (owner 2026-12-01) */
+.sl-status-dd
+{
+    width: 210px;
+}

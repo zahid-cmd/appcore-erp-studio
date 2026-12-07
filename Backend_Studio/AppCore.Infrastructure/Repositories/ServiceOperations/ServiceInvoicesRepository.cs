@@ -81,6 +81,11 @@ internal static class Sb
 
     public const string MembershipJob = "Membership Service";
 
+    // Product Category : the Category Type of the lubricants
+    public const string Lubricants = "Lubricants";
+
+    public const string MembershipActive = "Active";
+
     public static void Add(Dictionary<string, decimal> sums, string ledger, decimal amount)
     {
         if (amount != 0m)
@@ -261,6 +266,18 @@ public class ServiceInvoicesRepository
         public decimal Discount { get; set; }
 
         public string DiscountLedger { get; set; } = string.Empty;
+
+        // The membership of the customer on the date : its discount
+        // on the lines goes to the card's Discount ledger
+        public long? MembershipId { get; set; }
+
+        public string MembershipNo { get; set; } = string.Empty;
+
+        public string MembershipCardName { get; set; } = string.Empty;
+
+        public string MemberDiscountLedger { get; set; } = string.Empty;
+
+        public decimal MemberDiscount => Lines.Sum(x => x.Dto.MemberDiscount);
 
         public string OutsideCostLedger { get; set; } = string.Empty;
 
@@ -604,8 +621,14 @@ public class ServiceInvoicesRepository
         List<long> accessoryIds = groups.Where(x => x.ItemKind == Wp.Accessory).Select(x => x.ItemId).ToList();
 
         var spareLedgers =
-            (await _context.Set<SpareParts>().AsNoTracking().Where(x => spareIds.Contains(x.SparePartId)).Select(x => new { x.SparePartId, x.SalesLedgerCode, x.CogsLedgerCode }).ToListAsync())
+            (await _context.Set<SpareParts>().AsNoTracking().Where(x => spareIds.Contains(x.SparePartId)).Select(x => new { x.SparePartId, x.SalesLedgerCode, x.CogsLedgerCode, x.ProductCategoryId }).ToListAsync())
             .ToDictionary(x => x.SparePartId);
+
+        // the categories of the type Lubricants : such a part is a
+        // lubricant (its own section, its own membership rate)
+        HashSet<long> lubricantCategories =
+            (await _context.Set<ProductCategory>().AsNoTracking().Where(x => x.CategoryType == Sb.Lubricants).Select(x => x.ProductCategoryId).ToListAsync())
+            .ToHashSet();
 
         var accessoryLedgers =
             (await _context.Set<Accessories>().AsNoTracking().Where(x => accessoryIds.Contains(x.AccessoryId)).Select(x => new { x.AccessoryId, x.SalesLedgerCode, x.CogsLedgerCode }).ToListAsync())
@@ -656,6 +679,8 @@ public class ServiceInvoicesRepository
             string sales = string.Empty;
             string cogs = string.Empty;
 
+            bool lubricant = !accessory && spareLedgers.TryGetValue(g.ItemId, out var ofCategory) && lubricantCategories.Contains(ofCategory.ProductCategoryId);
+
             if (accessory && accessoryLedgers.TryGetValue(g.ItemId, out var a))
             {
                 sales = (a.SalesLedgerCode ?? string.Empty).Trim();
@@ -682,6 +707,7 @@ public class ServiceInvoicesRepository
                             Rate = rate,
                             Amount = billed ? Ws.Round(g.Quantity * rate) : 0m,
                             Cost = g.Cost,
+                            IsLubricant = lubricant,
                             Note = onCard?.Note ?? string.Empty
                         },
                     IncomeLedger = sales,
@@ -760,7 +786,7 @@ public class ServiceInvoicesRepository
             List<long> boughtAccessoryIds = outsourced.Where(x => x.ItemKind == Wp.Accessory && x.ItemId != null).Select(x => x.ItemId!.Value).Distinct().ToList();
 
             var boughtSpares =
-                (await _context.Set<SpareParts>().AsNoTracking().Where(x => boughtSpareIds.Contains(x.SparePartId)).Select(x => new { x.SparePartId, x.SalesLedgerCode, x.CogsLedgerCode }).ToListAsync())
+                (await _context.Set<SpareParts>().AsNoTracking().Where(x => boughtSpareIds.Contains(x.SparePartId)).Select(x => new { x.SparePartId, x.SalesLedgerCode, x.CogsLedgerCode, x.ProductCategoryId }).ToListAsync())
                 .ToDictionary(x => x.SparePartId);
 
             var boughtAccessories =
@@ -795,6 +821,8 @@ public class ServiceInvoicesRepository
 
                 bool typed = bought.ItemId == null;
 
+                bool boughtLubricant = bought.ItemKind == Wp.SparePart && bought.ItemId != null && boughtSpares.TryGetValue(bought.ItemId.Value, out var boughtCategory) && lubricantCategories.Contains(boughtCategory.ProductCategoryId);
+
                 var line =
                     new PricedLine
                     {
@@ -811,6 +839,7 @@ public class ServiceInvoicesRepository
                                 Amount = billed ? bought.SellAmount : 0m,
                                 Cost = bought.CostAmount,
                                 IsOutsourced = true,
+                                IsLubricant = boughtLubricant,
                                 Note = Wp.Limit($"Outsourced {bought.PurchaseNo} : {bought.VendorName}", 200)
                             },
                         IncomeLedger = sales,
@@ -967,6 +996,87 @@ public class ServiceInvoicesRepository
             priced.Lines[i].Dto.LineNo = i + 1;
         }
 
+        //-------------------------------------------------------
+        // The membership discount (owner 2026-12-06) : the customer's
+        // membership that is active on the date gives its rates,
+        //   service charges    Service Charge %
+        //   spare parts        Spare Parts %
+        //   lubricants         Lubricant %
+        //   accessories        Accessories %
+        // Outside work, a free line and the line a membership free
+        // service pays take none. It comes first : the item discount
+        // below is counted on what is left.
+        //-------------------------------------------------------
+
+        if (billed && card.CustomerId != null
+            && !AppCore.Application.Platform.Tenancy.ModuleSwitch.IsOff(AppCore.Application.Platform.Tenancy.ModuleKeys.Membership))
+        {
+            var members =
+                await _context.Set<MembershipStatus>().AsNoTracking()
+                    .Where(x => x.CustomerId == card.CustomerId && !x.IsDeleted && x.Status == Sb.MembershipActive && x.StartDate <= date && x.ExpiryDate >= date)
+                    .Select(x => new
+                    {
+                        x.MembershipId,
+                        x.MembershipNo,
+                        x.MembershipCardId,
+                        x.ExpiryDate,
+                        Service = x.ServiceChargeDiscountPercent,
+                        Spare = x.SparePartsDiscountPercent,
+                        Lubricant = x.LubricantDiscountPercent,
+                        Accessory = x.AccessoriesDiscountPercent
+                    })
+                    .ToListAsync();
+
+            // (more than one : the one whose rates give this bill the most)
+            decimal Rate(PricedLine l, decimal service, decimal spare, decimal lubricant, decimal accessory) =>
+                l.Dto.Amount <= 0m || l.Dto.IsFree || l.MemberValue > 0m ? 0m
+                : l.Dto.LineType == Sb.Service ? service
+                : l.Dto.LineType != Sb.Part ? 0m
+                : l.Dto.ItemKind == Wp.Accessory ? accessory
+                : l.Dto.IsLubricant ? lubricant
+                : spare;
+
+            decimal Share(PricedLine l, decimal percent) =>
+                percent <= 0m ? 0m : decimal.Round(l.Dto.Amount * Math.Min(percent, 100m) / 100m, 0, MidpointRounding.AwayFromZero);
+
+            var member =
+                members
+                    .Select(m => new { Row = m, Gives = priced.Lines.Sum(l => Share(l, Rate(l, m.Service, m.Spare, m.Lubricant, m.Accessory))) })
+                    .Where(x => x.Gives > 0m)
+                    .OrderByDescending(x => x.Gives)
+                    .ThenByDescending(x => x.Row.ExpiryDate)
+                    .ThenBy(x => x.Row.MembershipId)
+                    .Select(x => x.Row)
+                    .FirstOrDefault();
+
+            if (member != null)
+            {
+                var memberCard =
+                    await _context.Set<AppCore.Domain.Entities.MembershipManagement.MembershipSetup.MembershipCards>().AsNoTracking()
+                        .Where(x => x.MembershipCardId == member.MembershipCardId)
+                        .Select(x => new { x.CardName, x.DiscountLedgerCode })
+                        .FirstOrDefaultAsync();
+
+                priced.MembershipId = member.MembershipId;
+                priced.MembershipNo = member.MembershipNo ?? string.Empty;
+                priced.MembershipCardName = memberCard?.CardName ?? string.Empty;
+                priced.MemberDiscountLedger = (memberCard?.DiscountLedgerCode ?? string.Empty).Trim();
+
+                foreach (PricedLine l in priced.Lines)
+                {
+                    decimal share = Share(l, Rate(l, member.Service, member.Spare, member.Lubricant, member.Accessory));
+
+                    l.Dto.MemberDiscount = share;
+                    l.Dto.Discount = share;
+                }
+
+                if (priced.MemberDiscountLedger.Length == 0)
+                {
+                    priced.Errors.Add($"Membership card '{priced.MembershipCardName}' has no Discount ledger (Membership Cards).");
+                }
+            }
+        }
+
         decimal itemPercent = billed ? dto.ItemDiscountPercent : 0m;
 
         decimal itemAmount = billed ? Ws.Round(dto.ItemDiscountAmount) : 0m;
@@ -983,7 +1093,8 @@ public class ServiceInvoicesRepository
         {
             foreach (ServiceInvoiceLineDto x in charged)
             {
-                x.Discount = decimal.Round(x.Amount * itemPercent / 100m, 0, MidpointRounding.AwayFromZero);
+                // (on what the membership discount leaves)
+                x.Discount += decimal.Round((x.Amount - x.Discount) * itemPercent / 100m, 0, MidpointRounding.AwayFromZero);
                 x.DiscountText = itemPercent.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "%";
             }
         }
@@ -1094,7 +1205,8 @@ public class ServiceInvoicesRepository
             priced.Discount = 0m;
         }
 
-        if (priced.Discount > 0m || priced.LineDiscount > 0m)
+        // (the membership discount has the card's own ledger)
+        if (priced.Discount > 0m || priced.LineDiscount - priced.MemberDiscount > 0m)
         {
             priced.DiscountLedger = PostingLedgerCodes.TryGet(_context, Sb.PurposeDiscount);
 
@@ -1136,6 +1248,8 @@ public class ServiceInvoicesRepository
                 InvoiceDate = HrCalendar.Day(priced.Date),
                 Status = string.Empty,
                 Discount = priced.Discount,
+                MembershipNo = priced.MembershipNo,
+                MembershipCardName = priced.MembershipCardName,
                 Remarks = dto.Remarks ?? string.Empty,
                 Lines = priced.Lines.Select(x => x.Dto).ToList(),
                 Payments = dto.Payments ?? new()
@@ -1164,6 +1278,8 @@ public class ServiceInvoicesRepository
         dto.VatTotal = dto.Lines.Sum(x => x.VatAmount);
         dto.PartsCost = dto.Lines.Where(x => x.LineType == Sb.Part).Sum(x => x.Cost);
         dto.LineDiscount = dto.Lines.Sum(x => x.Discount);
+        dto.MembershipDiscount = dto.Lines.Sum(x => x.MemberDiscount);
+        dto.LubricantTotal = dto.Lines.Where(x => x.LineType == Sb.Part && x.IsLubricant).Sum(x => x.Amount);
         dto.GrandTotal = dto.Lines.Sum(x => x.Total) - dto.Discount;
     }
 
@@ -1519,6 +1635,9 @@ public class ServiceInvoicesRepository
         dto.VatTotal = x.VatTotal;
         dto.Discount = x.Discount;
         dto.LineDiscount = x.LineDiscount;
+        dto.MembershipNo = x.MembershipNo;
+        dto.MembershipCardName = x.MembershipCardName;
+        dto.MembershipDiscount = x.MembershipDiscount;
         dto.GrandTotal = x.GrandTotal;
         dto.PaidAmount = x.PaidAmount;
         dto.DueAmount = x.GrandTotal - x.PaidAmount;
@@ -1758,6 +1877,8 @@ public class ServiceInvoicesRepository
                 LineNo = x.LineNo,
                 DiscountText = x.DiscountText,
                 Discount = x.Discount,
+                MemberDiscount = x.MemberDiscount,
+                IsLubricant = x.IsLubricant,
                 LineType = x.LineType,
                 ItemKind = x.ItemKind,
                 ItemId = x.ItemId,
@@ -1775,6 +1896,8 @@ public class ServiceInvoicesRepository
                 Note = x.Note
             })
             .ToList();
+
+        dto.LubricantTotal = dto.Lines.Where(x => x.LineType == Sb.Part && x.IsLubricant).Sum(x => x.Amount);
 
         dto.Payments =
             (await _context.Set<ServiceInvoicePayments>().AsNoTracking().Where(x => x.ServiceInvoiceId == invoice.ServiceInvoiceId).OrderBy(x => x.LineNo).ToListAsync())
@@ -1963,6 +2086,10 @@ public class ServiceInvoicesRepository
                 VatTotal = priced.Lines.Sum(x => x.Dto.VatAmount),
                 Discount = priced.Discount,
                 LineDiscount = priced.LineDiscount,
+                MembershipId = priced.MemberDiscount > 0m ? priced.MembershipId : null,
+                MembershipNo = priced.MemberDiscount > 0m ? Wp.Limit(priced.MembershipNo, 40) : string.Empty,
+                MembershipCardName = priced.MemberDiscount > 0m ? Wp.Limit(priced.MembershipCardName, 150) : string.Empty,
+                MembershipDiscount = priced.MemberDiscount,
                 GrandTotal = grand,
                 PaidAmount = paid,
                 PartsCost = priced.Lines.Where(x => x.Dto.LineType == Sb.Part).Sum(x => x.Dto.Cost),
@@ -2023,6 +2150,8 @@ public class ServiceInvoicesRepository
                     Amount = x.Amount,
                     DiscountText = Wp.Limit(x.DiscountText, 20),
                     Discount = x.Discount,
+                    MemberDiscount = x.MemberDiscount,
+                    IsLubricant = x.IsLubricant,
                     IsFree = x.IsFree,
                     ClaimAmount = x.ClaimAmount,
                     ClaimLedgerCode = Wp.Limit(line.ClaimLedger, 40),
@@ -2105,9 +2234,17 @@ public class ServiceInvoicesRepository
         }
 
         // the discounts : of the lines, and of the bill (round off)
-        if (priced.Discount + priced.LineDiscount > 0m)
+        // (the membership discount : the Discount ledger of its card)
+        decimal special = priced.Discount + priced.LineDiscount - priced.MemberDiscount;
+
+        if (special > 0m)
         {
-            Sb.Add(debit, priced.DiscountLedger, priced.Discount + priced.LineDiscount);
+            Sb.Add(debit, priced.DiscountLedger, special);
+        }
+
+        if (priced.MemberDiscount > 0m)
+        {
+            Sb.Add(debit, priced.MemberDiscountLedger, priced.MemberDiscount);
         }
 
         await _context.SaveChangesAsync();

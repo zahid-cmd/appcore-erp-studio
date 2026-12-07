@@ -898,10 +898,15 @@
 
                         <div class="jc-totals">
                             <div><span>Service Charges</span><b>{{ money(shown?.LabourTotal ?? 0) }}</b></div>
-                            <div><span>Parts</span><b>{{ money(storePartsBilled) }}</b></div>
+                            <div><span>Spare Parts</span><b>{{ money(storePartsBilled) }}</b></div>
+                            <div><span>Lubricants</span><b>{{ money(lubricantBilled) }}</b></div>
                             <div><span>Outsourced Parts</span><b>{{ money(outsourcedBilled) }}</b></div>
                             <div><span>Outside Works</span><b>{{ money(shown?.OutsideTotal ?? 0) }}</b></div>
-                            <div class="jc-less"><span>Item Discount</span><b>- {{ money(shown?.LineDiscount ?? 0) }}</b></div>
+                            @if (shown?.MembershipNo)
+                            {
+                                <div class="jc-less" [title]="(shown?.MembershipNo || '') + '  -  ' + (shown?.MembershipCardName || '')"><span>Membership Discount</span><b>- {{ money(memberDiscount) }}</b></div>
+                            }
+                            <div class="jc-less"><span>Item Discount</span><b>- {{ money(itemDiscountShown) }}</b></div>
                             <div><span>VAT</span><b>{{ money(shown?.VatTotal ?? 0) }}</b></div>
                             <div><span>Round Off</span><b>- {{ money(shown?.Discount ?? 0) }}</b></div>
                             <div class="jc-grand"><span>Bill Total</span><b>{{ money(shown?.GrandTotal ?? 0) }}</b></div>

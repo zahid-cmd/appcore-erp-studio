@@ -2473,9 +2473,50 @@ implements OnInit
     {
         this.jobDate = date ? hrToText(date) : '';
         this.previewNo();
+
+        // the schedule and the warranty are told on the new date
+        // (owner 2026-12-08)
+        this.onJobDateSchedules();
+
         this.loadMembership();
         this.loadOutsideSchedule();
         this.cdr.detectChanges();
+    }
+
+    // The Job Card date changed : the Scheduled Service list and the
+    // warranty line are told on it. A free service that is not open
+    // on the new date is taken off; with none picked, the one that
+    // is due on the new date comes by itself.
+    private onJobDateSchedules():
+        void
+    {
+        this.putBikeInfo();
+
+        if (this.scheduleRows.length === 0)
+        {
+            return;
+        }
+
+        this.putSchedules(this.scheduleRows);
+
+        const picked =
+            this.schedules.find(x => x.ServiceVehicleScheduleId === this.scheduleId);
+
+        if (picked && picked.ServiceType === 'Free' && ['Upcoming', 'Missed'].includes(picked.StatusText))
+        {
+            this.onSchedule(null);
+        }
+
+        if (!this.scheduleId && this.logicalFree !== 'membership')
+        {
+            const due =
+                this.schedules.find(x => x.StatusText === 'Due' && !!x.ScheduledServiceId);
+
+            if (due)
+            {
+                this.onSchedule(due.ServiceVehicleScheduleId);
+            }
+        }
     }
 
     onPromisedDate(date: Date | null):
@@ -3658,16 +3699,9 @@ implements OnInit
         this.lastServiceTakenNo = null;
         this.bikeKnownHere = !bike.ServiceVehicleId && !bike.CustomerOnly && !!bike.LastServiceDate;
 
-        this.bikeInfo =
-            [
-                bike.Outside
-                    ? (bike.SaleDate ? `Not sold by us, bought ${wsDay(bike.SaleDate)}` : 'Not sold by us')
-                    : bike.SaleDate ? `Sold ${wsDay(bike.SaleDate)}` : 'Not sold by us',
-                bike.SaleDate ? (bike.InWarranty ? 'In warranty' : 'Out of warranty') : '',
-                bike.LastKm ? `Last ${bike.LastKm} km` : ''
-            ]
-            .filter(x => !!x)
-            .join('  |  ');
+        this.bikeFacts = bike;
+
+        this.putBikeInfo();
 
         this.putSchedules(bike.Schedules ?? []);
 
@@ -3686,10 +3720,81 @@ implements OnInit
     }
 
     // The scheduled services of the bike, in the Scheduled Service box
+    // The picked bike : its line under the Bike card is told again
+    // when the Job Card date changes
+    private bikeFacts:
+        JobCardBike | null = null;
+
+    // The schedule rows as the server sent them (their status is
+    // told on today there)
+    private scheduleRows:
+        JobCardScheduleOption[] = [];
+
+    // The line under the Bike card. The warranty goes by the Job
+    // Card date, not by today (owner 2026-12-08 : a back-dated job
+    // said "Out of warranty").
+    private putBikeInfo():
+        void
+    {
+        const bike = this.bikeFacts;
+
+        if (!bike)
+        {
+            return;
+        }
+
+        const until = (bike.WarrantyUntil ?? '').substring(0, 10);
+
+        const inWarranty =
+            until && this.jobDate ? this.jobDate <= until : bike.InWarranty;
+
+        this.bikeInfo =
+            [
+                bike.Outside
+                    ? (bike.SaleDate ? `Not sold by us, bought ${wsDay(bike.SaleDate)}` : 'Not sold by us')
+                    : bike.SaleDate ? `Sold ${wsDay(bike.SaleDate)}` : 'Not sold by us',
+                bike.SaleDate ? (inWarranty ? 'In warranty' : 'Out of warranty') : '',
+                bike.LastKm ? `Last ${bike.LastKm} km` : ''
+            ]
+            .filter(x => !!x)
+            .join('  |  ');
+    }
+
+    // Upcoming / Due / Missed of a FREE scheduled service on the Job
+    // Card date (owner 2026-12-08 : the list read today, so a job
+    // dated in January showed every service as Missed). The other
+    // statuses (Taken, Enquired, Stopped ...) are not about the date
+    // and stay as the server said.
+    private statusOnJobDate(row: JobCardScheduleOption):
+        string
+    {
+        const told = row.StatusText ?? '';
+
+        const last = (row.LastDate || '').slice(0, 10);
+
+        const open = this.openDay(row);
+
+        if (row.ServiceType !== 'Free'
+            || !this.jobDate
+            || !last
+            || !open
+            || !['Upcoming', 'Due', 'Missed'].includes(told))
+        {
+            return told;
+        }
+
+        return this.jobDate < open ? 'Upcoming'
+            : this.jobDate <= last ? 'Due'
+            : 'Missed';
+    }
+
     private putSchedules(rows: JobCardBike['Schedules']):
         void
     {
-        this.schedules = rows ?? [];
+        this.scheduleRows = rows ?? [];
+
+        this.schedules =
+            this.scheduleRows.map(x => ({ ...x, StatusText:this.statusOnJobDate(x) }));
 
         this.scheduleItems =
             this.schedules.map(x => ({
@@ -3747,6 +3852,8 @@ implements OnInit
         }
 
         this.bikeInfo = '';
+        this.bikeFacts = null;
+        this.scheduleRows = [];
         this.schedules = [];
         this.scheduleItems = [];
         this.scheduleId = null;

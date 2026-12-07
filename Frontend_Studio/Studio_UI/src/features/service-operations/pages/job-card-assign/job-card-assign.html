@@ -247,7 +247,7 @@
                                     label="Service Engineer"
                                     placeholder="Select service engineer"
                                     [required]="true"
-                                    [items]="employeeItems"
+                                    [items]="engineerItems"
                                     labelField="label"
                                     valueField="value"
                                     [value]="engineerId"
@@ -256,9 +256,9 @@
                                 </app-search-dropdown>
 
                                 <app-search-dropdown
-                                    label="Foreman / Supervisor"
-                                    placeholder="Select foreman or supervisor"
-                                    [items]="employeeItems"
+                                    label="Foreman"
+                                    placeholder="Select foreman"
+                                    [items]="supervisorItems"
                                     labelField="label"
                                     valueField="value"
                                     [value]="supervisorId"

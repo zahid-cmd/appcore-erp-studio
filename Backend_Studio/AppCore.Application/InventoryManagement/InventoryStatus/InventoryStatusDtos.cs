@@ -310,6 +310,15 @@ public class InventoryBikeListDto
     // asked in the editor
     public bool KeyBatteryOn { get; set; }
 
+    // Back-dated list (owner 2026-12-06) : the date the bikes were
+    // on hand (yyyy-MM-dd); '' = the bikes as they are today
+    public string AsOf { get; set; } = string.Empty;
+
+    // Back-dated : On Hand of the same date by the stock movements
+    // (the model-wise stock), to match the chassis count with;
+    // -1 = not counted (today's list, or a search is on)
+    public int ModelOnHand { get; set; } = -1;
+
     public List<InventoryBikeUnitDto> Rows { get; set; } = new();
 }
 
@@ -351,6 +360,13 @@ public class InventoryBikeUnitDto
 
     // CKD documents of the chassis : Yes / No (2026-11-27)
     public string CkdStatus { get; set; } = "No";
+
+    // Back-dated list : days in stock on that date (null = today's
+    // list) and what happened to the bike after it ('' = nothing,
+    // still in stock)
+    public int? AgeDays { get; set; }
+
+    public string LaterNote { get; set; } = string.Empty;
 
 }
 

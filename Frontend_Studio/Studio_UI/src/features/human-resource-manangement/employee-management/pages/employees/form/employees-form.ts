@@ -311,6 +311,39 @@ implements OnInit
     designationItems:
         { label: string; value: number }[] = [];
 
+    // Designation follows the Department (owner 2026-12-08) : the
+    // department of each designation; 0 = All Departments
+    private designationDepartment =
+        new Map<number, number>();
+
+    // The designations the chosen department can use : its own and
+    // the All Departments ones. The employee's saved one is kept.
+    get designationPickItems():
+        { label: string; value: number }[]
+    {
+        const department =
+            Number(this.entity.DepartmentId) || 0;
+
+        const own =
+            Number(this.entity.DesignationId) || 0;
+
+        if (!department)
+        {
+            return this.designationItems;
+        }
+
+        return this.designationItems.filter
+        (
+            x =>
+            {
+                const of =
+                    this.designationDepartment.get(x.value) ?? 0;
+
+                return of === 0 || of === department || x.value === own;
+            }
+        );
+    }
+
     shiftItems:
         { label: string; value: number }[] = [];
 
@@ -657,6 +690,9 @@ implements OnInit
         this.designationItems =
             items(d.Designations, this.entity.DesignationId, this.entity.DesignationName, l => l.Name);
 
+        this.designationDepartment =
+            new Map(d.Designations.map(l => [l.Id, Number(l.ParentId) || 0] as [number, number]));
+
         this.shiftItems =
             items(d.Shifts, this.entity.ShiftId, this.entity.ShiftName, l => l.Note ? `${l.Name}  (${l.Note})` : l.Name);
 
@@ -742,6 +778,20 @@ implements OnInit
         void
     {
         this.entity[field] = Number(value) || 0;
+
+        // a designation of another department is taken off when the
+        // department changes (owner 2026-12-08)
+        if (field === 'DepartmentId' && this.entity.DesignationId > 0)
+        {
+            const of =
+                this.designationDepartment.get(this.entity.DesignationId) ?? 0;
+
+            if (of !== 0 && of !== this.entity.DepartmentId)
+            {
+                this.entity.DesignationId = 0;
+            }
+        }
+
         this.changed();
     }
 

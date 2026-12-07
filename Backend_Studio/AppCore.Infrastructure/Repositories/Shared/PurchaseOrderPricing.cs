@@ -170,8 +170,21 @@ public static class PurchaseOrderPricing
         decimal units
     )
     {
-        return units > 0
-            ? decimal.Round(amount / units, 4, MidpointRounding.AwayFromZero)
-            : 0m;
+        if (!(units > 0))
+        {
+            return 0m;
+        }
+
+        // Whole taka cost per piece (owner 2026-12-07) : no paisa on
+        // the Net Cost of a purchase order / purchase and on the new
+        // stock batch. The batch keeps the line's exact value, so
+        // the last pieces issued take what is left of it (as before).
+        decimal whole =
+            decimal.Round(amount / units, 0, MidpointRounding.AwayFromZero);
+
+        // A piece below 50 paisa would round to nothing : kept exact
+        return whole != 0m || amount == 0m
+            ? whole
+            : decimal.Round(amount / units, 4, MidpointRounding.AwayFromZero);
     }
 }

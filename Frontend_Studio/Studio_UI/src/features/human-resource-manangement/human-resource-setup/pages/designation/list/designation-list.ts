@@ -302,6 +302,18 @@ implements OnInit
             align:'left'
         },
         {
+            header:'Department',
+            field:'DepartmentName',
+            width:'230px',
+            align:'left'
+        },
+        {
+            header:'Workshop Role',
+            field:'WorkshopRoles',
+            width:'250px',
+            align:'left'
+        },
+        {
             header:'Status',
             field:'IsActive',
             width:'130px',
@@ -380,6 +392,23 @@ implements OnInit
                 item?.designationShortName
                 ??
                 '',
+            DepartmentId:
+                Number(item?.DepartmentId ?? item?.departmentId ?? 0) || 0,
+            DepartmentName:
+                item?.DepartmentName
+                ??
+                item?.departmentName
+                ??
+                'All Departments',
+            // the workshop roles ticked on it (owner 2026-12-08)
+            WorkshopRoles:
+                [
+                    (item?.IsServiceEngineer ?? item?.isServiceEngineer) ? 'Service Engineer' : '',
+                    (item?.IsWorkshopSupervisor ?? item?.isWorkshopSupervisor) ? 'Foreman' : '',
+                    (item?.IsTechnician ?? item?.isTechnician) ? 'Technician' : ''
+                ]
+                .filter(x => !!x)
+                .join(', '),
             Remarks:
                 item?.Remarks
                 ??

@@ -230,7 +230,8 @@ internal static class DataResetGroups
                 Name = "Procurement",
                 Icon = "fa-solid fa-cart-flatbed",
                 Description = "Purchase orders, purchases, purchase returns and adjustments of the three types, with their lines.",
-                Pattern = new Regex("^(purchaseorders|purchases|purchasereturns|purchaseadjustments)(sp|ac|mb)", RegexOptions.CultureInvariant)
+                // + the shared Purchase Returns tables (PurchaseReturns / PurchaseReturnLines)
+                Pattern = new Regex("^((purchaseorders|purchases|purchasereturns|purchaseadjustments)(sp|ac|mb)|purchasereturns$|purchasereturnlines$)", RegexOptions.CultureInvariant)
             },
             new()
             {

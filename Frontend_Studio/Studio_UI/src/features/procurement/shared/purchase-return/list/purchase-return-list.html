@@ -1,0 +1,271 @@
+<div class="app-list-page sr-page">
+
+    <app-page-header
+
+        [title]="page.title"
+
+        subtitle="Returns : one posted purchase per return, the supplier's due comes down, stock goes out"
+
+        icon="fas fa-arrow-rotate-left"
+
+        art="bike">
+
+        <div pageHeaderCenter>
+
+            <app-search-box
+
+                [value]="searchText"
+
+                placeholder="Search return no, purchase no, supplier, credit note, reason..."
+
+                (valueChange)="onSearch($event)">
+
+            </app-search-box>
+
+        </div>
+
+        <div pageHeaderRight>
+
+            <app-command-center
+
+                command1Text="Add"
+
+                command1Icon="fas fa-plus"
+
+                command1Permission="add"
+
+                command1Title="New return : find the purchase first"
+
+                (command1Click)="add()"
+
+                command2Text="Refresh"
+
+                command2Icon="fas fa-rotate-right"
+
+                (command2Click)="refresh()"
+
+                [command3Visible]="false">
+
+            </app-command-center>
+
+        </div>
+
+    </app-page-header>
+
+
+    <app-page-toolbar>
+
+        <app-control-tabs
+
+            pageToolbarLeft
+
+            [tabs]="pageTabs"
+
+            selectedTab="list">
+
+        </app-control-tabs>
+
+        <app-date-range
+            pageToolbarLeft
+            [from]="dateFrom"
+            [to]="dateTo"
+            [searching]="!!searchText.trim()"
+            (rangeChange)="onRangeChange($event)">
+        </app-date-range>
+
+        <!-- Status : a dropdown on the right (owner 2026-12-01); one tab on the left -->
+        <app-search-dropdown
+            pageToolbarRight
+            class="sl-status-dd"
+            placeholder="All Statuses"
+            [items]="statusFilterItems"
+            labelField="label"
+            valueField="value"
+            [value]="statusFilter"
+            (valueChange)="onTabChange($event || 'all')">
+        </app-search-dropdown>
+
+        <span
+
+            pageToolbarRight
+
+            class="sr-list-count">
+
+            <i class="fa-regular fa-file-lines"></i>
+
+            {{ totalRecords }} return{{ totalRecords === 1 ? '' : 's' }}
+
+        </span>
+
+    </app-page-toolbar>
+
+
+    <app-page-canvas
+
+        [config]="canvasConfig">
+
+        <div canvasBody>
+
+            <app-list-table
+
+                [columns]="columns"
+
+                emptyArt="bike"
+
+                emptyTitle="No purchase returns yet"
+
+                emptySubtitle="Goods sent back to suppliers will appear here"
+
+                [rows]="pagedRows"
+
+                [serialOffset]="(currentPage - 1) * pageSize"
+
+                [loading]="loading"
+
+                [error]="loadFailed"
+
+                [actions]="tableActions"
+
+                [rowActions]="rowActions"
+
+                (rowAction)="onRowAction($event)"
+
+                (view)="view($event)"
+
+                (sortChange)="onSort($event)">
+
+            </app-list-table>
+
+        </div>
+
+        <app-pagination
+
+            canvasFooter
+
+            [totalRecords]="totalRecords"
+
+            [currentPage]="currentPage"
+
+            [pageSize]="pageSize"
+
+            (pageChange)="onPageChange($event)"
+
+            (pageSizeChange)="onPageSizeChange($event)">
+
+        </app-pagination>
+
+    </app-page-canvas>
+
+
+    <app-summary-line
+
+        [items]="summaryItems"
+
+        noun="returns"
+
+        art="bike"
+
+        note="Only reduces the supplier's due; a refund from the supplier is a Receipt Voucher at Head Office">
+
+    </app-summary-line>
+
+
+    @if (cancelRow)
+    {
+        <div class="sr-backdrop">
+
+            <div
+
+                class="sr-modal"
+
+                role="dialog"
+
+                aria-modal="true">
+
+                <div class="sr-modal-head">
+
+                    <i class="fas fa-ban"></i>
+
+                    <div>
+
+                        <strong>Cancel {{ cancelRow.ReturnNo }}</strong>
+
+                        <span>{{ cancelRow.SupplierName }} · {{ money(cancelRow.TotalAmount) }}</span>
+
+                    </div>
+
+                    <button type="button" class="sr-x" title="Close" aria-label="Close" (click)="closeCancel()">
+
+                        <i class="fas fa-xmark"></i>
+
+                    </button>
+
+                </div>
+
+                <div class="sr-modal-body">
+
+                    <app-textbox
+
+                        label="Reason"
+
+                        placeholder="Why is the return cancelled? (5+ characters)"
+
+                        textCase="none"
+
+                        [required]="true"
+
+                        [value]="cancelReason"
+
+                        (valueChange)="onCancelReason($event)">
+
+                    </app-textbox>
+
+                </div>
+
+                <div class="sr-modal-foot">
+
+                    <span class="sr-note" [class.sr-bad]="!!cancelError">
+
+                        <i [class]="cancelError ? 'fas fa-circle-exclamation' : 'fas fa-circle-info'"></i>
+
+                        {{ cancelError || 'Nothing was posted; the return stays on the list as Cancelled.' }}
+
+                    </span>
+
+                    <button type="button" class="sr-btn sr-btn-light" [disabled]="progress.busy" (click)="closeCancel()">Close</button>
+
+                    <button type="button" class="sr-btn sr-btn-danger" [disabled]="progress.busy" (click)="confirmCancel()">
+
+                        <i class="fas fa-ban"></i>
+
+                        Cancel Return
+
+                    </button>
+
+                </div>
+
+            </div>
+
+        </div>
+    }
+
+
+    <app-history-drawer
+
+        [opened]="historyOpened"
+
+        [title]="historyTitle"
+
+        [items]="historyItems"
+
+        (closed)="closeHistory()">
+
+    </app-history-drawer>
+
+    <app-toast></app-toast>
+
+    <app-confirm-dialog></app-confirm-dialog>
+
+    <app-progress-dialog></app-progress-dialog>
+
+</div>

@@ -359,7 +359,7 @@
                                     label="Designation"
                                     [required]="true"
                                     placeholder="Select designation"
-                                    [items]="designationItems"
+                                    [items]="designationPickItems"
                                     [value]="entity.DesignationId || null"
                                     [disabled]="isViewMode"
                                     (valueChange)="onLookup('DesignationId', $event)">

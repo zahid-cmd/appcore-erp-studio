@@ -285,6 +285,13 @@ public class MembershipStatus
     }
 
 
+    public decimal LubricantDiscountPercent
+    {
+        get;
+        set;
+    }
+
+
     public decimal AccessoriesDiscountPercent
     {
         get;

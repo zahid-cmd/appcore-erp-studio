@@ -123,6 +123,12 @@ export interface SalesInvoicePrintData
     serviceSchedules?:
         SalesInvoiceServiceSchedule[];
 
+    // MB, posted : the memberships given with the bikes of this
+    // invoice (owner 2026-12-07 : their certificate prints from
+    // the invoice's Print too); [] = no card
+    memberships?:
+        import('../../../../membership-management/membership-assignment/models/membership-status.model').Membership[];
+
     // Set on a per bike paper (sales-invoice-per-bike.ts) : bike no
     // of how many; the chassis and motor number print under the bike
     perBike?:

@@ -84,15 +84,6 @@
                     (sortChange)="onSort($event)">
                 </app-list-table>
 
-                @if (collectTarget)
-                {
-                    <app-due-collection-dialog
-                        [target]="collectTarget"
-                        (collect)="onCollectDue($event)"
-                        (closed)="closeCollect()">
-                    </app-due-collection-dialog>
-                }
-
             </div>
 
             <app-pagination
@@ -112,6 +103,17 @@
             [items]="historyItems"
             (closed)="closeHistory()">
         </app-history-drawer>
+
+        <!-- Receive Payment of a row : outside the canvas, so the
+             pagination bar stays under its pop-ups (owner 2026-12-06) -->
+        @if (collectTarget)
+        {
+            <app-due-collection-dialog
+                [target]="collectTarget"
+                (collect)="onCollectDue($event)"
+                (closed)="closeCollect()">
+            </app-due-collection-dialog>
+        }
     }
     @else
     {
@@ -273,9 +275,14 @@
                         <!-- the totals -->
 
                         <div class="si-sum">
-                            <span>Labour</span><b>{{ money(doc.LabourTotal) }}</b>
-                            <span>Parts</span><b>{{ money(doc.PartsTotal) }}</b>
-                            <span>Outside work</span><b>{{ money(doc.OutsideTotal) }}</b>
+                            <span>Service Charges</span><b>{{ money(doc.LabourTotal) }}</b>
+                            <span>Spare Parts</span><b>{{ money(doc.PartsTotal - lubricantTotal) }}</b>
+                            <span>Lubricants</span><b>{{ money(lubricantTotal) }}</b>
+                            <span>Outside Works</span><b>{{ money(doc.OutsideTotal) }}</b>
+                            @if (memberDiscount > 0)
+                            {
+                                <span [title]="(doc.MembershipNo || '') + '  -  ' + (doc.MembershipCardName || '')">Membership Discount</span><b>{{ money(memberDiscount) }}</b>
+                            }
                             <span>VAT{{ pricing ? '  (calculating...)' : '' }}</span><b>{{ money(doc.VatTotal) }}</b>
                             <span>Discount</span><b>{{ money(doc.Discount) }}</b>
                             <span class="si-grand">Invoice total</span><b class="si-grand">{{ money(grandTotal) }}</b>
@@ -482,7 +489,7 @@
                             <span class="jc-right">Total</span>
                         </div>
 
-                        <div class="si-group">Labour</div>
+                        <div class="si-group">Service Charges</div>
 
                         @for (line of serviceLines; track $index; let i = $index)
                         {
@@ -504,7 +511,7 @@
                             <div class="pfx-empty si-none">No labour on the job card.</div>
                         }
 
-                        <div class="si-group">Parts issued to the job</div>
+                        <div class="si-group">Spare Parts issued to the job</div>
 
                         @for (line of partLines; track $index; let i = $index)
                         {
@@ -524,6 +531,27 @@
                         @empty
                         {
                             <div class="pfx-empty si-none">No parts were issued to the job card.</div>
+                        }
+
+                        @if (lubricantLines.length > 0)
+                        {
+                            <div class="si-group">Lubricants</div>
+
+                            @for (line of lubricantLines; track $index; let i = $index)
+                            {
+                                <div class="si-row jc-item">
+                                    <span class="jc-no">{{ i + 1 }}</span>
+                                    <span class="jc-name">
+                                        <b>{{ line.ItemName }}</b>
+                                        <small>{{ line.ItemCode }}</small>
+                                    </span>
+                                    <span class="jc-amount">{{ line.Quantity }}</span>
+                                    <span class="jc-amount">{{ money(line.Rate) }}</span>
+                                    <span class="jc-amount">{{ money(line.Amount) }}</span>
+                                    <span class="jc-amount">{{ line.VatAmount ? money(line.VatAmount) : '' }}</span>
+                                    <span class="jc-amount">{{ money(line.Total) }}</span>
+                                </div>
+                            }
                         }
 
                         <div class="si-group">Outside work</div>

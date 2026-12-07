@@ -274,7 +274,13 @@ table.mc-sched { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .mc-notes { margin: calc(var(--mc-gap, 4mm) * 0.8) 0 0; padding: 0 0 0 5mm;
             font-size: var(--mc-note, 7.4pt); line-height: 1.5; color: #475569; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .mc-notes li { margin: 0; }
-.mc-foot { display: grid; grid-template-columns: minmax(0, 1fr) 62mm; align-items: end; gap: 0 8mm; margin-top: var(--mc-foot, 9mm); }
+/* Office Copy (owner 2026-12-08) : the customer signs here that the
+   certificate was received; the company keeps this paper */
+.mc-accept { margin-top: calc(var(--mc-gap, 4mm) * 0.9); padding: 2mm 3mm; border: 1px solid #dbe4f0; border-radius: 2mm;
+             background: #f8fafc; font-size: 7.6pt; line-height: 1.45; color: #334155;
+             -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.mc-accept b { color: #0b2a5b; }
+.mc-foot { display: grid; grid-template-columns: 62mm minmax(0, 1fr) 62mm; align-items: end; gap: 0 8mm; margin-top: calc(var(--mc-foot, 9mm) + 6mm); }
 .mc-thanks { font-size: 9pt; color: #475569; }
 .mc-thanks b { display: block; font-size: 10.5pt; color: #0b2a5b; }
 .mc-sign { padding-top: 1.6mm; border-top: 1px solid #0f172a; font-size: 8pt; font-weight: 700; text-align: center; color: #334155; }
@@ -670,6 +676,7 @@ function benefitTiles
         { value:services > 0 ? String(services) : '', label:'Free services', note:services > 0 && every ? `every ${every}` : '' },
         { value:off(m.ServiceChargeDiscountPercent), label:'Service charge', note:'' },
         { value:off(m.SparePartsDiscountPercent), label:'Spare parts', note:'' },
+        { value:off(m.LubricantDiscountPercent), label:'Lubricants', note:'' },
         { value:off(m.AccessoriesDiscountPercent), label:'Accessories', note:'' }
     ];
 
@@ -964,8 +971,11 @@ ${schedule(m, kit)}
 
 ${notes(m)}
 
+<div class="mc-accept"><b>Office Copy - Customer Acceptance.</b> I have received the Membership Certificate of the card above and I accept its benefits and conditions.</div>
+
 <div class="mc-foot">
-  <div class="mc-thanks"><b>Thank you for being our member.</b>${e(company?.CompanyName ?? '')}</div>
+  <div class="mc-sign">Customer Acceptance Signature<span>${e(plainCustomerName(m.CustomerName, m.CustomerPhone) || 'Name')} &nbsp;&middot;&nbsp; Date : ____________</span></div>
+  <div></div>
   <div class="mc-sign">Authorised Signature<span>${e(company?.CompanyName ?? '')}</span></div>
 </div>
 
@@ -1189,7 +1199,7 @@ export const MEMBERSHIP_CERTIFICATE_PRINT:
         {
             key:MEMBERSHIP_FORM_DOC_KEY,
 
-            title:'Form Type',
+            title:'Office Copy',
 
             icon:'fas fa-id-card',
 
@@ -1203,7 +1213,7 @@ export const MEMBERSHIP_CERTIFICATE_PRINT:
         {
             key:MEMBERSHIP_CERTIFICATE_DOC_KEY,
 
-            title:'Certificate',
+            title:'Certificate - Customer Copy',
 
             icon:'fas fa-award',
 
@@ -1216,3 +1226,24 @@ export const MEMBERSHIP_CERTIFICATE_PRINT:
         }
     ]
 };
+
+
+//===============================================================
+// Shared with the Sales Invoice - MB print (owner 2026-12-07) :
+// the card given with a bike prints from the invoice's Print too.
+// The page padding is tied to this paper there, so the invoice's
+// own pages keep theirs.
+//===============================================================
+
+export const membershipFormHtml =
+    formHtml;
+
+export const membershipAwardHtml =
+    awardHtml;
+
+export const MEMBERSHIP_FORM_SHARED_CSS =
+    MEMBERSHIP_FORM_CSS.replace('.pv-page-inner { padding:', '.pv-page-inner:has(.mc-hero) { padding:')
+    + MEMBERSHIP_CARD_CSS;
+
+export const MEMBERSHIP_AWARD_SHARED_CSS =
+    MEMBERSHIP_AWARD_CSS + MEMBERSHIP_CARD_CSS;

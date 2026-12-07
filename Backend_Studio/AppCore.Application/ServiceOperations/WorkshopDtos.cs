@@ -27,6 +27,19 @@ public class WsLookupDto
     public string Name { get; set; } = string.Empty;
 
     public long BranchId { get; set; }
+
+    // Employees of the workshop lists : the designation, shown with
+    // the name on Assign Job Card (owner 2026-12-08); '' otherwise
+    public string Note { get; set; } = string.Empty;
+
+    // Employees : the workshop roles ticked on the employee's
+    // designation (owner 2026-12-08). Assign Job Card fills its
+    // three boxes by them.
+    public bool CanEngineer { get; set; }
+
+    public bool CanSupervisor { get; set; }
+
+    public bool CanTechnician { get; set; }
 }
 
 public class WsReasonDto
@@ -938,6 +951,11 @@ public class JobCardBikeDto
     public int? LastKm { get; set; }
 
     public bool InWarranty { get; set; }
+
+    // The last day of the warranty, yyyy-MM-dd ('' : none, or the
+    // warranty km is passed). The New Job page tells the warranty
+    // on the Job Card date by it, not on today (owner 2026-12-08).
+    public string WarrantyUntil { get; set; } = string.Empty;
 
     // yyyy-MM-dd ('' : not sold by us)
     public string SaleDate { get; set; } = string.Empty;

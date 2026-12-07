@@ -118,4 +118,64 @@ public interface IPurchaseRepository
     // Public Id -> internal id (live rows; null = not found)
     Task<long?> GetIdByPublicIdAsync(
         Guid publicId);
+
+
+    //===========================================================
+    // Purchase Returns of the page's type (the engine is
+    // PurchaseRepositoryBase.Returns.cs; owner 2026-12-07)
+    //===========================================================
+
+    Task<PurchaseReturnSwitchesDto> GetReturnSwitchesAsync(
+        long branchId);
+
+    // Posted purchases of the branch with something left
+    Task<List<PurchaseReturnSourceDto>> FindReturnPurchasesAsync(
+        string? search,
+        long branchId);
+
+    // One purchase, what is left on each line (the lines of the
+    // return being edited are not counted as pending)
+    Task<PurchaseReturnSourceDetailDto> GetReturnPurchaseAsync(
+        Guid purchasePublicId,
+        Guid? exceptReturn);
+
+    Task<List<PurchaseReturnDto>> GetReturnsAsync(
+        long branchId,
+        string? from,
+        string? to,
+        string? search);
+
+    Task<PurchaseReturnDto?> GetReturnAsync(
+        Guid publicId);
+
+    Task<PurchaseReturnSavedDto> CreateReturnAsync(
+        SavePurchaseReturnDto dto,
+        long branchId,
+        long userId);
+
+    Task<PurchaseReturnSavedDto> UpdateReturnAsync(
+        Guid publicId,
+        SavePurchaseReturnDto dto,
+        long userId);
+
+    Task<PurchaseReturnSavedDto> ApproveReturnAsync(
+        Guid publicId,
+        long userId);
+
+    Task ReturnToDraftReturnAsync(
+        Guid publicId,
+        long userId);
+
+    Task<PurchaseReturnSavedDto> PostReturnAsync(
+        Guid publicId,
+        long userId);
+
+    Task CancelReturnAsync(
+        Guid publicId,
+        CancelPurchaseReturnDto dto,
+        long userId);
+
+    Task DeleteReturnAsync(
+        Guid publicId,
+        long userId);
 }

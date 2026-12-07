@@ -399,7 +399,7 @@ ${work.length > 0 ? `<div class="jcp-title">Technician Time</div>
 </table>` : ''}
 ${card.Remarks ? `<div class="jcp-fine">Remarks : ${e(card.Remarks)}</div>` : ''}
 ${card.Status === 'Cancelled' && card.CancelReason ? `<div class="jcp-fine">Cancelled : ${e(card.CancelReason)}</div>` : ''}
-<div class="jcp-hand">${hand('Bay', card.BayName)}${hand('Foreman / Supervisor', card.SupervisorName)}${hand('Start Time', startAt ? wsDateTime(startAt) : '')}${hand('Expected Delivery', card.PromisedAt ? wsDateTime(card.PromisedAt) : '')}</div>
+<div class="jcp-hand">${hand('Bay', card.BayName)}${hand('Foreman', card.SupervisorName)}${hand('Start Time', startAt ? wsDateTime(startAt) : '')}${hand('Expected Delivery', card.PromisedAt ? wsDateTime(card.PromisedAt) : '')}</div>
 ${doneAt || allowedTime ? `<div class="jcp-hand jcp-hand-done">${doneAt ? hand('Work Done', wsDateTime(doneAt)) : ''}${allowedTime ? hand('Allowed Time', allowedTime) : ''}${doneAt ? hand('Time Taken', timeTaken) : ''}${deviation ? hand(deviation.label, deviation.text) : ''}</div>` : ''}
 <div class="jcp-sign"><div class="pv-signs" style="grid-template-columns:repeat(3, 1fr)">${sign('Technician', technicianName)}${sign('Service Engineer', card.ServiceEngineerName)}${sign('Service Advisor', card.AdvisorName)}</div></div>
 </div>

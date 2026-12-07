@@ -240,7 +240,12 @@ implements OnInit
     // People
     //-----------------------------------------------------------
 
-    employeeItems:
+    // one list for each box : the people whose designation has the
+    // tick of that box (owner 2026-12-08)
+    engineerItems:
+        Option[] = [];
+
+    supervisorItems:
         Option[] = [];
 
     technicianItems:
@@ -444,11 +449,51 @@ implements OnInit
             return no && no !== card.JobCardNo ? no : '';
         };
 
-        this.employeeItems =
-            (lookups.Employees ?? []).map(x => ({ label:x.Name, value:x.Id }));
+        // The manpower of the job : the employees posted to the job's
+        // own service center only (owner 2026-12-08; no name or
+        // designation is matched). The ones saved on the card stay.
+        // No employee posted to this service center yet : all of
+        // them, as before.
+        const kept =
+            [card.ServiceEngineerEmployeeId, card.SupervisorEmployeeId, card.TechnicianEmployeeId];
+
+        const ofCenter =
+            (lookups.Employees ?? []).filter(x => Number(x.BranchId) === Number(card.BranchId));
+
+        const people =
+            ofCenter.length === 0
+                ? (lookups.Employees ?? [])
+                : (lookups.Employees ?? []).filter(x => Number(x.BranchId) === Number(card.BranchId) || kept.includes(x.Id));
+
+        // the name with the designation (owner 2026-12-08)
+        const who =
+            (x: { Name: string; Note?: string }): string =>
+                x.Note ? `${x.Name}  -  ${x.Note}` : x.Name;
+
+        // Each box offers the people whose designation has its tick
+        // (Designation page > Workshop Role; owner 2026-12-08 : the
+        // tick decides, no name is matched). The one saved on the
+        // card stays. Nobody of this service center has the tick
+        // yet : the box shows all its people, as before.
+        const able =
+            (can: (x: typeof people[number]) => boolean, saved: number | null | undefined) =>
+                people.some(can)
+                    ? people.filter(x => can(x) || x.Id === saved)
+                    : people;
+
+        this.engineerItems =
+            able(x => !!x.CanEngineer, card.ServiceEngineerEmployeeId)
+                .map(x => ({ label:who(x), value:x.Id }));
+
+        // Foreman (owner 2026-12-08 : "load only here foreman") : the
+        // ticked ones only, never everybody; the box is optional
+        this.supervisorItems =
+            people
+                .filter(x => !!x.CanSupervisor || x.Id === card.SupervisorEmployeeId)
+                .map(x => ({ label:who(x), value:x.Id }));
 
         this.technicianItems =
-            (lookups.Employees ?? []).map(x => ({ label:busyTechnician(x.Id) ? `${x.Name}  -  has ${busyTechnician(x.Id)} : will wait` : x.Name, value:x.Id }));
+            able(x => !!x.CanTechnician, card.TechnicianEmployeeId).map(x => ({ label:busyTechnician(x.Id) ? `${who(x)}  -  has ${busyTechnician(x.Id)} : will wait` : who(x), value:x.Id }));
 
         this.bayItems =
             (lookups.Bays ?? [])
@@ -482,13 +527,19 @@ implements OnInit
         this.standardText = standard > 0 ? wsMinutes(standard) : this.sumText;
         this.allowedText = allowed > 0 ? wsMinutes(allowed) : this.standardText;
 
-        // the delivery date : the one given before, else today
+        // the delivery date : the one given before, else today. A
+        // back-dated job starts on its own Job Card date (owner
+        // 2026-12-08).
         const promised = card.PromisedAt ? new Date(card.PromisedAt) : null;
+
+        const today = (lookups.Today ?? '').substring(0, 10) || hrToText(new Date());
+
+        const jobDay = (card.JobDate ?? '').substring(0, 10);
 
         this.deliveryDate =
             allowed > 0 && promised && !isNaN(promised.getTime())
                 ? hrToText(promised)
-                : (lookups.Today ?? '').substring(0, 10) || hrToText(new Date());
+                : jobDay && jobDay < today ? jobDay : today;
     }
 
     private minutesOf(kind: string, id: number):
@@ -847,9 +898,14 @@ implements OnInit
             return;
         }
 
-        if (this.deliveryDate < (this.lookups?.Today ?? '').substring(0, 10))
+        // not before the Job Card date (owner 2026-12-08 : it was
+        // checked on today, so a back-dated job could not be given
+        // its own date)
+        const jobDay = (this.card?.JobDate ?? '').substring(0, 10);
+
+        if (jobDay && this.deliveryDate < jobDay)
         {
-            this.toast.error('Assignment', 'The delivery date cannot be before today.');
+            this.toast.error('Assignment', `The delivery date cannot be before the job card date (${wsDay(jobDay)}).`);
             return;
         }
 

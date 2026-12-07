@@ -213,6 +213,7 @@ export class MembershipCardPickComponent
             { icon:'fas fa-screwdriver-wrench', label:'Free services', value:card.FreeServiceCount > 0 ? `${card.FreeServiceCount}` : '', note:every },
             { icon:'fas fa-percent', label:'Service charge', value:off(card.ServiceChargeDiscountPercent), note:'' },
             { icon:'fas fa-percent', label:'Spare parts', value:off(card.SparePartsDiscountPercent), note:'' },
+            { icon:'fas fa-percent', label:'Lubricants', value:off(card.LubricantDiscountPercent), note:'' },
             { icon:'fas fa-percent', label:'Accessories', value:off(card.AccessoriesDiscountPercent), note:'' },
             { icon:'fas fa-rotate', label:'Renewal fee', value:!this.isFree(card) && card.RenewalFee > 0 ? this.amountText(card.RenewalFee) : '', note:'' }
         ];

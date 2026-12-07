@@ -465,6 +465,9 @@
 {
     position: fixed;
     inset: var(--topbar-height, 64px) 0 0 0;
+    /* the pop-up sits in the centre of the page canvas (right of
+       the side menu), not of the window (owner 2026-12-08) */
+    padding-left: var(--sidebar-current-width, 0px);
     z-index: 950;
     display: flex;
     align-items: center;

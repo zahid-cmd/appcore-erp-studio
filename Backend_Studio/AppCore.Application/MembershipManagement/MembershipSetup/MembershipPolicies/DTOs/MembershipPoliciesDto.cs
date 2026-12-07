@@ -120,6 +120,14 @@ public class MembershipPoliciesDto
 
 
     // 0 - 100
+    public decimal LubricantDiscountPercent
+    {
+        get;
+        set;
+    }
+
+
+    // 0 - 100
     public decimal AccessoriesDiscountPercent
     {
         get;
@@ -155,6 +163,13 @@ public class MembershipPoliciesDto
 
 
     public decimal OutsideSparePartsDiscountPercent
+    {
+        get;
+        set;
+    }
+
+
+    public decimal OutsideLubricantDiscountPercent
     {
         get;
         set;

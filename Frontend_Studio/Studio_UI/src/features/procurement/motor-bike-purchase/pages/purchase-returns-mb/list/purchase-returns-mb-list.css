@@ -1,3 +1,6 @@
-@import '../../../../../../shared/styles/app-list-page.css';
+/* The shared page lays itself out; this wrapper adds no box */
 
-/* The summary line is the shared app-summary-line (2026-11-16) */
+:host
+{
+    display: contents;
+}

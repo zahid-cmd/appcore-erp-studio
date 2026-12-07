@@ -267,6 +267,9 @@ public class MembershipPoliciesRepository :
                         SparePartsDiscountPercent =
                             x.SparePartsDiscountPercent,
 
+                        LubricantDiscountPercent =
+                            x.LubricantDiscountPercent,
+
                         AccessoriesDiscountPercent =
                             x.AccessoriesDiscountPercent,
 
@@ -281,6 +284,9 @@ public class MembershipPoliciesRepository :
 
                         OutsideSparePartsDiscountPercent =
                             x.OutsideSparePartsDiscountPercent,
+
+                        OutsideLubricantDiscountPercent =
+                            x.OutsideLubricantDiscountPercent,
 
                         OutsideAccessoriesDiscountPercent =
                             x.OutsideAccessoriesDiscountPercent,
@@ -482,6 +488,8 @@ public class MembershipPoliciesRepository :
 
         public decimal SparePartsDiscountPercent { get; set; }
 
+        public decimal LubricantDiscountPercent { get; set; }
+
         public decimal AccessoriesDiscountPercent { get; set; }
 
         public decimal ServiceChargeDiscountPercent { get; set; }
@@ -491,6 +499,8 @@ public class MembershipPoliciesRepository :
         public decimal OutsideRenewalFee { get; set; }
 
         public decimal OutsideSparePartsDiscountPercent { get; set; }
+
+        public decimal OutsideLubricantDiscountPercent { get; set; }
 
         public decimal OutsideAccessoriesDiscountPercent { get; set; }
 
@@ -606,6 +616,9 @@ public class MembershipPoliciesRepository :
                 SparePartsDiscountPercent =
                     Percent(dto.SparePartsDiscountPercent, "Spare Parts Discount %"),
 
+                LubricantDiscountPercent =
+                    Percent(dto.LubricantDiscountPercent, "Lubricant Discount %"),
+
                 AccessoriesDiscountPercent =
                     Percent(dto.AccessoriesDiscountPercent, "Accessories Discount %"),
 
@@ -620,6 +633,9 @@ public class MembershipPoliciesRepository :
 
                 OutsideSparePartsDiscountPercent =
                     Percent(dto.OutsideSparePartsDiscountPercent, "Outside Spare Parts Discount %"),
+
+                OutsideLubricantDiscountPercent =
+                    Percent(dto.OutsideLubricantDiscountPercent, "Outside Lubricant Discount %"),
 
                 OutsideAccessoriesDiscountPercent =
                     Percent(dto.OutsideAccessoriesDiscountPercent, "Outside Accessories Discount %"),
@@ -794,6 +810,9 @@ public class MembershipPoliciesRepository :
             SparePartsDiscountPercent =
                 dto.SparePartsDiscountPercent,
 
+            LubricantDiscountPercent =
+                dto.LubricantDiscountPercent,
+
             AccessoriesDiscountPercent =
                 dto.AccessoriesDiscountPercent,
 
@@ -808,6 +827,9 @@ public class MembershipPoliciesRepository :
 
             OutsideSparePartsDiscountPercent =
                 dto.OutsideSparePartsDiscountPercent,
+
+            OutsideLubricantDiscountPercent =
+                dto.OutsideLubricantDiscountPercent,
 
             OutsideAccessoriesDiscountPercent =
                 dto.OutsideAccessoriesDiscountPercent,
@@ -860,6 +882,9 @@ public class MembershipPoliciesRepository :
         entity.SparePartsDiscountPercent =
             values.SparePartsDiscountPercent;
 
+        entity.LubricantDiscountPercent =
+            values.LubricantDiscountPercent;
+
         entity.AccessoriesDiscountPercent =
             values.AccessoriesDiscountPercent;
 
@@ -874,6 +899,9 @@ public class MembershipPoliciesRepository :
 
         entity.OutsideSparePartsDiscountPercent =
             values.OutsideSparePartsDiscountPercent;
+
+        entity.OutsideLubricantDiscountPercent =
+            values.OutsideLubricantDiscountPercent;
 
         entity.OutsideAccessoriesDiscountPercent =
             values.OutsideAccessoriesDiscountPercent;

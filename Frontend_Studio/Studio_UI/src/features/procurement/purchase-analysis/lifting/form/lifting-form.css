@@ -1,0 +1,535 @@
+@import '../../../../../shared/styles/app-workspace-form.css';
+@import '../lifting-shared.css';
+
+/* Lifting form (owner 2026-12-08) : the fields left, the workspace
+   panel right; blue, deep grey and white only */
+
+.ws-notes > app-note-pad
+{
+    flex:1 1 auto;
+}
+
+.lf-unsaved
+{
+    padding:3px 12px;
+    border:1px solid #bfdbfe;
+    border-radius:999px;
+    background:#eff6ff;
+    color:#1d4ed8;
+    font-size:12px;
+    font-weight:600;
+}
+
+.lf-unsaved i
+{
+    margin-right:4px;
+    font-size:11px;
+}
+
+/* a card head with a switch on the right */
+.lf-card-head
+{
+    display:flex;
+    align-items:center;
+    gap:8px;
+}
+
+.lf-head-tabs
+{
+    margin-left:auto;
+}
+
+/* ---------------- the monthly table ---------------- */
+
+.lf-months
+{
+    font-size:13px;
+}
+
+.lf-col-month
+{
+    width:150px;
+}
+
+.lf-col-model
+{
+    width:180px;
+}
+
+.lf-col-year
+{
+    width:90px;
+}
+
+.lf-months thead th
+{
+    position:static;
+}
+
+.lf-months tfoot td
+{
+    position:static;
+}
+
+.lf-month
+{
+    line-height:1.2;
+}
+
+.lf-month b
+{
+    display:block;
+    color:#1e293b;
+    font-weight:600;
+}
+
+.lf-month span
+{
+    color:#94a3b8;
+    font-size:11px;
+}
+
+.lf-model
+{
+    overflow:hidden;
+    color:#334155;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+}
+
+.lf-year
+{
+    color:#1e293b !important;
+    font-weight:600;
+}
+
+.lf-fill
+{
+    margin-left:6px;
+    padding:0 4px;
+    border:0;
+    background:none;
+    color:#3b82f6;
+    font-size:11px;
+    cursor:pointer;
+}
+
+.lf-fill:hover
+{
+    color:#1d4ed8;
+}
+
+.lf-in-cell
+{
+    padding:3px 4px !important;
+}
+
+.lf-in
+{
+    width:100%;
+    height:30px;
+    padding:0 8px;
+    border:1px solid #e2e8f0;
+    border-radius:7px;
+    background:#f8fafc;
+    color:#1e293b;
+    font:inherit;
+    font-variant-numeric:tabular-nums;
+    text-align:right;
+    outline:0;
+}
+
+.lf-in::placeholder
+{
+    color:#94a3b8;
+}
+
+.lf-in:focus
+{
+    border-color:#3b82f6;
+    background:#ffffff;
+    box-shadow:0 0 0 3px rgba(59, 130, 246, .12);
+}
+
+.lf-in[readonly]
+{
+    border-color:transparent;
+    background:transparent;
+    cursor:default;
+}
+
+.lf-in[readonly]:focus
+{
+    box-shadow:none;
+}
+
+/* the brand's own figure and its models differ (a note) */
+.lf-in.is-differs
+{
+    border-style:dashed;
+    border-color:#93c5fd;
+}
+
+.lf-differs
+{
+    text-decoration:underline dotted #3b82f6;
+}
+
+/* the split : 12 months across, its own scroll */
+.lf-split
+{
+    overflow-x:auto;
+}
+
+.lf-split-table
+{
+    min-width:1100px;
+}
+
+/* a month still to come */
+.lf-later td
+{
+    color:#94a3b8 !important;
+}
+
+.lf-note
+{
+    margin:8px 2px 0;
+    color:#64748b;
+    font-size:12px;
+}
+
+.lf-note i
+{
+    margin-right:4px;
+    color:#3b82f6;
+}
+
+.lf-facts b
+{
+    color:#1e293b;
+}
+
+/* ---------------- fit the screen (owner 2026-12-08) ---------------- */
+
+/* the Target fields in one line */
+.ws-grid.lf-cols-4
+{
+    grid-template-columns:repeat(4, minmax(0, 1fr));
+}
+
+.ws-grid.lf-cols-4.lf-cols-5
+{
+    grid-template-columns:repeat(5, minmax(0, 1fr));
+}
+
+/* the monthly target : the 12 months across */
+.lf-col-what
+{
+    width:130px;
+}
+
+.lf-across th,
+.lf-across td
+{
+    padding-left:4px !important;
+    padding-right:4px !important;
+}
+
+.lf-month-h
+{
+    line-height:1.15;
+    text-transform:none !important;
+    letter-spacing:0 !important;
+}
+
+.lf-month-h b
+{
+    display:block;
+    color:#1e293b;
+    font-size:12px;
+    font-weight:600;
+}
+
+.lf-month-h span
+{
+    color:#94a3b8;
+    font-size:10.5px;
+    font-weight:500;
+}
+
+.lf-what
+{
+    color:#334155;
+    font-size:12.5px;
+    font-weight:600;
+    white-space:nowrap;
+}
+
+.lf-across .lf-in
+{
+    height:32px;
+    padding:0 6px;
+}
+
+.lf-across .lf-year
+{
+    background:#f8fafc;
+}
+
+/* the Remarks pad : a short one */
+.ws-notes app-note-pad
+{
+    min-height:110px;
+}
+
+/* the Analysis rows : 12 months in one screen */
+.lf-months td
+{
+    padding-top:4px;
+    padding-bottom:4px;
+}
+
+/* loading / error : in the middle of the whole canvas */
+.lf-form-state
+{
+    display:flex;
+    grid-column:1 / -1;
+    flex:1 1 auto;
+    align-items:center;
+    justify-content:center;
+    width:100%;
+    height:100%;
+    min-height:0;
+}
+
+/* loading / error : the canvas holds only the state, no scroll */
+.ws-body.lf-busy
+{
+    display:flex !important;
+    overflow:hidden !important;
+}
+
+/* ---------------- month tiles (owner 2026-12-08) ---------------- */
+
+.lf-copy
+{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    margin-left:auto;
+    height:30px;
+    padding:0 12px;
+    border:1px solid #bfdbfe;
+    border-radius:8px;
+    background:#eff6ff;
+    color:#1d4ed8;
+    font-size:12px;
+    font-weight:600;
+    cursor:pointer;
+    transition:background .15s ease;
+}
+
+.lf-copy:hover
+{
+    background:#dbeafe;
+}
+
+.lf-head-unit
+{
+    margin-left:auto;
+    padding:3px 12px;
+    border-radius:999px;
+    background:#eff6ff;
+    color:#1d4ed8;
+    font-size:12px;
+    font-weight:600;
+}
+
+.lf-row-title
+{
+    margin:4px 2px 8px;
+    color:#1e3a8a;
+    font-size:12.5px;
+    font-weight:700;
+    letter-spacing:.02em;
+    text-transform:uppercase;
+}
+
+.lf-row-title ~ .lf-row-title
+{
+    margin-top:14px;
+}
+
+.lf-tiles
+{
+    display:grid;
+    grid-template-columns:repeat(13, minmax(0, 1fr));
+    gap:8px;
+}
+
+.lf-tile
+{
+    display:flex;
+    flex-direction:column;
+    gap:1px;
+    min-width:0;
+    margin:0;
+    padding:9px 8px 8px;
+    border:1px solid #e2e8f0;
+    border-radius:12px;
+    background:#ffffff;
+    cursor:text;
+    transition:border-color .15s ease, background .15s ease, box-shadow .15s ease;
+}
+
+.lf-tile:hover
+{
+    border-color:#bfdbfe;
+}
+
+.lf-tile:focus-within
+{
+    border-color:#3b82f6;
+    box-shadow:0 0 0 3px rgba(59, 130, 246, .12);
+}
+
+.lf-tile.is-set
+{
+    border-color:#bfdbfe;
+    background:linear-gradient(180deg, #f5f9ff 0%, #ffffff 100%);
+}
+
+.lf-tile.is-differs
+{
+    border-style:dashed;
+    border-color:#93c5fd;
+}
+
+.lf-tile-month
+{
+    overflow:hidden;
+    color:#1e293b;
+    font-size:12.5px;
+    font-weight:600;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+}
+
+.lf-tile-no
+{
+    color:#94a3b8;
+    font-size:10.5px;
+}
+
+.lf-tile-in
+{
+    width:100%;
+    min-width:0;
+    height:34px;
+    margin-top:6px;
+    padding:0 4px;
+    border:0;
+    border-top:1px solid #eef2f7;
+    background:transparent;
+    color:#1e3a8a;
+    font:inherit;
+    font-size:17px;
+    font-weight:700;
+    font-variant-numeric:tabular-nums;
+    text-align:center;
+    outline:0;
+}
+
+.lf-tile-in::placeholder
+{
+    color:#cbd5e1;
+    font-weight:500;
+}
+
+.lf-tile-in[readonly]
+{
+    cursor:default;
+}
+
+/* the year : the total, in navy */
+.lf-tile-year
+{
+    justify-content:space-between;
+    border-color:#1e3a8a;
+    background:linear-gradient(160deg, #1e3a8a 0%, #2563eb 100%);
+    cursor:default;
+}
+
+.lf-tile-year .lf-tile-month
+{
+    color:#ffffff;
+}
+
+.lf-tile-year .lf-tile-no
+{
+    color:#bfdbfe;
+}
+
+.lf-tile-year b
+{
+    margin-top:6px;
+    padding-top:7px;
+    border-top:1px solid rgba(255, 255, 255, .25);
+    color:#ffffff;
+    font-size:18px;
+    font-weight:800;
+    font-variant-numeric:tabular-nums;
+    text-align:center;
+}
+
+/* the tiles : everything centred (owner 2026-12-08) */
+.lf-tile
+{
+    align-items:center;
+    text-align:center;
+}
+
+.lf-tile-month,
+.lf-tile-no
+{
+    width:100%;
+    text-align:center;
+}
+
+.lf-tile-year b
+{
+    width:100%;
+}
+
+/* the shared empty state (as the lists') */
+.lf-empty-art
+{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:6px;
+    padding:18px 16px;
+    text-align:center;
+}
+
+.lf-empty-art > app-workspace-art
+{
+    margin-bottom:8px;
+    opacity:.92;
+}
+
+.lf-empty-art > b
+{
+    color:#1e293b;
+    font-size:16px;
+    font-weight:700;
+}
+
+.lf-empty-art > span
+{
+    max-width:420px;
+    color:#64748b;
+    font-size:13.5px;
+    line-height:1.45;
+}

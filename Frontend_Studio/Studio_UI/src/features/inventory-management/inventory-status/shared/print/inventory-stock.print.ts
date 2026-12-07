@@ -90,6 +90,8 @@ export interface StockPrintRequest
     filterLabel:string;
     category:string;
     search:string;
+    // Technical Records, back-dated : the date (yyyy-MM-dd); '' = today
+    asOf?:string;
     // The period of the list (yyyy-MM-dd)
     from?:string;
     to?:string;
@@ -223,7 +225,7 @@ export function inventoryStockPrintSource
             {
                 const bikes =
                     await firstValueFrom(
-                        service.getBikes(page.apiPath, request.branchId, '')
+                        service.getBikes(page.apiPath, request.branchId, '', request.asOf ?? '')
                     );
 
                 const text =
@@ -233,7 +235,8 @@ export function inventoryStockPrintSource
                     page,
                     request,
                     canViewCost:bikes.CanViewCost,
-                    asOf:'',
+                    // back-dated : the bikes on hand on that date
+                    asOf:bikes.AsOf,
                     rows:[],
                     bikes:bikes.Rows.filter
                     (
@@ -778,6 +781,15 @@ function bikeUnitsHtml
     const colCount =
         (landscape ? 8 : 5) + (branchCol ? 1 : 0) + (cost ? 1 : 0);
 
+    // Back-dated list : Age in place of Status, value per model
+    // and in total
+    const past =
+        !!data.asOf;
+
+    const valueOf =
+        (list:InventoryBikeUnit[]) =>
+            list.reduce((sum, x) => sum + (x.UnitCost || 0), 0);
+
     const groups =
         new Map<string, InventoryBikeUnit[]>();
 
@@ -803,7 +815,7 @@ function bikeUnitsHtml
                     const [name, code] =
                         key.split('|');
 
-                    return `<tr class="sp-group"><td colspan="${colCount}"><b>${e(name)}</b><span>${e(code)} · ${list.length} bike${list.length === 1 ? '' : 's'}</span></td></tr>
+                    return `<tr class="sp-group"><td colspan="${colCount}"><b>${e(name)}</b><span>${e(code)} · ${list.length} bike${list.length === 1 ? '' : 's'}${past && cost ? ` · ${kit.money(valueOf(list))}` : ''}</span></td></tr>
 ${list.map
 (
     bike =>
@@ -811,7 +823,9 @@ ${list.map
         serial++;
 
         const status =
-            `<td><span class="sp-st sp-${statusKey(bike.Status)}"><i></i>${e(bike.Status)}</span></td>`;
+            past
+                ? `<td class="vd-c">${bike.AgeDays ?? 0} d</td>`
+                : `<td><span class="sp-st sp-${statusKey(bike.Status)}"><i></i>${e(bike.Status)}</span></td>`;
 
         const unitCost =
             cost
@@ -854,9 +868,9 @@ ${list.map
     const head =
         landscape
             ? `<colgroup><col style="width:8mm"><col style="width:45mm"><col style="width:30mm"><col style="width:14mm"><col style="width:34mm">${branchCol ? '<col style="width:30mm">' : ''}<col><col style="width:20mm">${cost ? '<col style="width:22mm">' : ''}<col style="width:20mm"></colgroup>
-  <thead><tr><th class="vd-c">SL</th><th>Chassis No</th><th>${bikesNoWord(data.bikes.map(x => x.ProductId))} No</th><th>Key No</th><th>Battery No</th>${branchCol ? '<th>Branch</th>' : ''}<th>Purchase No</th><th class="vd-c">Stock In</th>${cost ? '<th class="vd-r">Unit Cost</th>' : ''}<th>Status</th></tr></thead>`
+  <thead><tr><th class="vd-c">SL</th><th>Chassis No</th><th>${bikesNoWord(data.bikes.map(x => x.ProductId))} No</th><th>Key No</th><th>Battery No</th>${branchCol ? '<th>Branch</th>' : ''}<th>Purchase No</th><th class="vd-c">Stock In</th>${cost ? '<th class="vd-r">Unit Cost</th>' : ''}${past ? '<th class="vd-c">Age</th>' : '<th>Status</th>'}</tr></thead>`
             : `<colgroup><col style="width:8mm"><col style="width:46mm"><col style="width:36mm"><col>${cost ? '<col style="width:22mm">' : ''}<col style="width:22mm"></colgroup>
-  <thead><tr><th class="vd-c">SL</th><th>Chassis No<span class="sp-th-sub">${bikesNoWord(data.bikes.map(x => x.ProductId))} No</span></th><th>Key No<span class="sp-th-sub">Battery No</span></th><th>Purchase No<span class="sp-th-sub">Stock In</span></th>${cost ? '<th class="vd-r">Unit Cost</th>' : ''}<th>Status</th></tr></thead>`;
+  <thead><tr><th class="vd-c">SL</th><th>Chassis No<span class="sp-th-sub">${bikesNoWord(data.bikes.map(x => x.ProductId))} No</span></th><th>Key No<span class="sp-th-sub">Battery No</span></th><th>Purchase No<span class="sp-th-sub">Stock In</span></th>${cost ? '<th class="vd-r">Unit Cost</th>' : ''}${past ? '<th class="vd-c">Age</th>' : '<th>Status</th>'}</tr></thead>`;
 
     const inStock =
         bikes.filter(x => x.Status === 'In Stock').length;
@@ -873,11 +887,13 @@ ${stockHead(data, kit, 'Bike Units', `${bikes.length} bikes`)}
   <div><span>Models</span><b>${groups.size}</b></div>
   <div><span>Bikes</span><b>${bikes.length}</b></div>
   <div><span>In Stock</span><b>${inStock}</b></div>
-  <div><span>In Transit</span><b>${transit}</b></div>
+  ${past
+      ? `<div><span>Stock Value</span><b>${cost ? kit.money(valueOf(bikes)) : '–'}</b></div>`
+      : `<div><span>In Transit</span><b>${transit}</b></div>`}
 </div>
 <table class="pv-split vd-lines sp-lines${landscape ? ' sp-wide' : ''}">
   ${head}
-  <tbody>${body || `<tr><td colspan="${colCount}" class="vd-c sp-none">No bike matches.</td></tr>`}</tbody>
+  <tbody>${body || `<tr><td colspan="${colCount}" class="vd-c sp-none">No bike matches.</td></tr>`}${past && body ? `<tr class="sp-group"><td colspan="${colCount}"><b>Total on hand</b><span>${bikes.length} bike${bikes.length === 1 ? '' : 's'}${cost ? ` · ${kit.money(valueOf(bikes))}` : ''}</span></td></tr>` : ''}</tbody>
 </table>
 </div>
 <div class="pv-end">

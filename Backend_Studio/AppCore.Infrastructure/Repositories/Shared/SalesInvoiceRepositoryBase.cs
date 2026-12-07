@@ -2424,6 +2424,38 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
     }
 
 
+    // Sales Invoices - MB : the memberships given with the bikes of
+    // the invoice (owner 2026-12-07 : their certificate prints from
+    // the invoice's Print). A cancelled one is left out.
+    public async Task<List<string>>
+        GetMembershipIdsAsync
+        (
+            long invoiceId
+        )
+    {
+        if (Page.PageType != "MB" || invoiceId <= 0)
+        {
+            return new List<string>();
+        }
+
+        return
+            (
+                await _context
+                    .Set<MembershipStatusEntity>()
+                    .AsNoTracking()
+                    .Where(x => !x.IsDeleted
+                             && x.SalesInvoiceId == invoiceId
+                             && x.Status != "Cancelled")
+                    .OrderBy(x => x.SalesInvoiceLineId)
+                    .ThenBy(x => x.MembershipId)
+                    .Select(x => x.PublicId)
+                    .ToListAsync()
+            )
+            .Select(x => x.ToString())
+            .ToList();
+    }
+
+
     // Every active bike (model and colour) with today's price card
     // MRP : the Motor Bike Shelf shows the ones with no stock as
     // "Out of stock" (owner 2026-12-02)
@@ -7485,8 +7517,14 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             ?? result.Warehouses.FirstOrDefault()?.WarehouseId;
 
         //=======================================================
-        // Sales persons : active user profiles
+        // Sales persons : active user profiles of the wing of the
+        // branch, with the Head Office ones (owner 2026-12-08 : a
+        // showroom does not load Service Center people; WingPeople
+        // says when everybody is offered)
         //=======================================================
+
+        var salesPeople =
+            await global::AppCore.Infrastructure.Repositories.Settings.GeneralSettings.WingPeople.ForBranchAsync(_context, branchId);
 
         result.SalesPersons =
             (
@@ -7499,6 +7537,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                         .Select(x => new { x.UserProfileId, x.DisplayName, x.FullName, x.UserName })
                         .ToListAsync())
             )
+            .Where(x => salesPeople.AllowsUser(x.UserProfileId))
             .Select
             (
                 x =>
@@ -7932,6 +7971,13 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
     private const int CustomerSearchLimit =
         10;
 
+    // what the Find pop-up sends for "the latest customers"
+    private const string CustomerLatestKey =
+        "~latest";
+
+    private const int CustomerLatestEach =
+        10;
+
     public async Task<List<SalesInvoiceCustomerSearchItemDto>>
         SearchCustomersAsync
         (
@@ -7943,6 +7989,46 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
 
         string term =
             (text ?? string.Empty).Trim();
+
+        // Find pop-up, nothing typed yet (owner 2026-12-07) : the
+        // latest added customers, 10 Inbound then 10 Outside
+        if (term == CustomerLatestKey)
+        {
+            List<CustomerProfilesEntity> latest =
+                new();
+
+            foreach (string type in new[] { CustomerInbound, CustomerOutside })
+            {
+                latest.AddRange(
+                    await _context
+                        .Set<CustomerProfilesEntity>()
+                        .AsNoTracking()
+                        .Where(x => !x.IsDeleted && x.IsActive && !x.IsWalkIn && x.CustomerType == type)
+                        .OrderByDescending(x => x.CustomerId)
+                        .Take(CustomerLatestEach)
+                        .ToListAsync());
+            }
+
+            return latest
+                .Select
+                (
+                    x =>
+                        new SalesInvoiceCustomerSearchItemDto
+                        {
+                            CustomerId = x.CustomerId,
+                            CustomerCode = x.CustomerCode ?? string.Empty,
+                            CustomerName = x.CustomerName ?? string.Empty,
+                            DisplayName = x.DisplayName ?? string.Empty,
+                            Phone1 = x.Phone1 ?? string.Empty,
+                            Phone2 = x.Phone2 ?? string.Empty,
+                            CustomerType = x.CustomerType ?? string.Empty,
+                            IsWalkIn = x.IsWalkIn,
+                            IsCorporate = x.IsCorporate && x.CustomerType == CustomerInbound,
+                            MatchedOn = "Latest"
+                        }
+                )
+                .ToList();
+        }
 
         if (term.Length < 3)
         {

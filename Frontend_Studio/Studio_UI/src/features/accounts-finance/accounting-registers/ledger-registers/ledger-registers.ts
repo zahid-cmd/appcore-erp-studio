@@ -1498,6 +1498,36 @@ export class LedgerRegisters
         return this.leadCols + 4;
     }
 
+    // A customer / supplier ledger is named "<name> - <phone>" : the
+    // head shows the name and the phone apart (owner 2026-12-07)
+    private static readonly phoneTail =
+        /\s+-\s+(\+?\d[\d ]{8,15}\d)\s*$/;
+
+    get statementTitle():
+        string
+    {
+        const name =
+            this.statement?.LedgerName ?? '';
+
+        const found =
+            name.match(LedgerRegisters.phoneTail);
+
+        return found
+            ? name.slice(0, found.index).trim()
+            : name;
+    }
+
+    get statementPhone():
+        string
+    {
+        const found =
+            (this.statement?.LedgerName ?? '').match(LedgerRegisters.phoneTail);
+
+        return found
+            ? found[1]
+            : '';
+    }
+
     get statementPath():
         string
     {

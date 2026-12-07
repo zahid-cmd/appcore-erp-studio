@@ -421,9 +421,26 @@ implements OnInit
         return (this.doc?.Lines ?? []).filter(x => x.LineType === 'Service');
     }
 
+    // the spare parts (the lubricants have their own section,
+    // owner 2026-12-06)
     get partLines(): ServiceInvoiceLine[]
     {
-        return (this.doc?.Lines ?? []).filter(x => x.LineType === 'Part');
+        return (this.doc?.Lines ?? []).filter(x => x.LineType === 'Part' && !x.IsLubricant);
+    }
+
+    get lubricantLines(): ServiceInvoiceLine[]
+    {
+        return (this.doc?.Lines ?? []).filter(x => x.LineType === 'Part' && !!x.IsLubricant);
+    }
+
+    get lubricantTotal(): number
+    {
+        return this.lubricantLines.reduce((sum, x) => sum + (Number(x.Amount) || 0), 0);
+    }
+
+    get memberDiscount(): number
+    {
+        return (this.doc?.Lines ?? []).reduce((sum, x) => sum + (Number(x.MemberDiscount) || 0), 0);
     }
 
     get outsideSaved(): ServiceInvoiceLine[]

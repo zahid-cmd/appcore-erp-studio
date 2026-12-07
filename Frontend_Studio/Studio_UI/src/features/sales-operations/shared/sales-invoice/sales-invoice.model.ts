@@ -1899,6 +1899,8 @@ export interface SalesInvoiceMembershipCard
         string;
     SparePartsDiscountPercent:
         number;
+    LubricantDiscountPercent:
+        number;
     AccessoriesDiscountPercent:
         number;
     ServiceChargeDiscountPercent:

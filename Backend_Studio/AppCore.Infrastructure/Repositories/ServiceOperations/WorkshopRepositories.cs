@@ -312,12 +312,34 @@ internal static class Ws
             : 0;
     }
 
-    public static async Task<List<WsLookupDto>> EmployeesAsync(AppDbContext context) =>
-        await context.Set<HrEmployees>().AsNoTracking()
-            .Where(x => !x.IsDeleted && x.IsActive)
-            .OrderBy(x => x.Code)
-            .Select(x => new WsLookupDto { Id = x.EmployeeId, Code = x.Code, Name = x.FullName, BranchId = x.BranchId })
-            .ToListAsync();
+    // Note : the designation, shown with the name on Assign Job Card
+    // (owner 2026-12-08)
+    public static async Task<List<WsLookupDto>> EmployeesAsync(AppDbContext context)
+    {
+        var designations =
+            await context.Set<global::AppCore.Domain.Entities.HumanResourceManangement.HumanResourceSetup.Designation>().AsNoTracking()
+                .Select(x => new { x.DesignationId, x.DesignationName, x.IsServiceEngineer, x.IsWorkshopSupervisor, x.IsTechnician })
+                .ToDictionaryAsync(x => x.DesignationId);
+
+        return
+            (await context.Set<HrEmployees>().AsNoTracking()
+                .Where(x => !x.IsDeleted && x.IsActive)
+                .OrderBy(x => x.Code)
+                .Select(x => new { x.EmployeeId, x.Code, x.FullName, x.BranchId, x.DesignationId })
+                .ToListAsync())
+            .Select(x => new WsLookupDto
+            {
+                Id = x.EmployeeId,
+                Code = x.Code,
+                Name = x.FullName,
+                BranchId = x.BranchId,
+                Note = designations.GetValueOrDefault(x.DesignationId)?.DesignationName ?? string.Empty,
+                CanEngineer = designations.GetValueOrDefault(x.DesignationId)?.IsServiceEngineer == true,
+                CanSupervisor = designations.GetValueOrDefault(x.DesignationId)?.IsWorkshopSupervisor == true,
+                CanTechnician = designations.GetValueOrDefault(x.DesignationId)?.IsTechnician == true
+            })
+            .ToList();
+    }
 
     // The employees who can be technicians : active employees of the
     // departments under the Service Center wing (Department page >
@@ -343,11 +365,30 @@ internal static class Ws
                 .Select(x => x.EmployeeId)
                 .ToListAsync();
 
-        return await context.Set<HrEmployees>().AsNoTracking()
-            .Where(x => !x.IsDeleted && x.IsActive && (departmentIds.Contains(x.DepartmentId) || technicianIds.Contains(x.EmployeeId)))
-            .OrderBy(x => x.Code)
-            .Select(x => new WsLookupDto { Id = x.EmployeeId, Code = x.Code, Name = x.FullName, BranchId = x.BranchId })
-            .ToListAsync();
+        // the designation goes with the name (owner 2026-12-08)
+        var designations =
+            await context.Set<global::AppCore.Domain.Entities.HumanResourceManangement.HumanResourceSetup.Designation>().AsNoTracking()
+                .Select(x => new { x.DesignationId, x.DesignationName, x.IsServiceEngineer, x.IsWorkshopSupervisor, x.IsTechnician })
+                .ToDictionaryAsync(x => x.DesignationId);
+
+        return
+            (await context.Set<HrEmployees>().AsNoTracking()
+                .Where(x => !x.IsDeleted && x.IsActive && (departmentIds.Contains(x.DepartmentId) || technicianIds.Contains(x.EmployeeId)))
+                .OrderBy(x => x.Code)
+                .Select(x => new { x.EmployeeId, x.Code, x.FullName, x.BranchId, x.DesignationId })
+                .ToListAsync())
+            .Select(x => new WsLookupDto
+            {
+                Id = x.EmployeeId,
+                Code = x.Code,
+                Name = x.FullName,
+                BranchId = x.BranchId,
+                Note = designations.GetValueOrDefault(x.DesignationId)?.DesignationName ?? string.Empty,
+                CanEngineer = designations.GetValueOrDefault(x.DesignationId)?.IsServiceEngineer == true,
+                CanSupervisor = designations.GetValueOrDefault(x.DesignationId)?.IsWorkshopSupervisor == true,
+                CanTechnician = designations.GetValueOrDefault(x.DesignationId)?.IsTechnician == true
+            })
+            .ToList();
     }
 
     // The business line a part belongs to (Business Configuration)
@@ -1075,6 +1116,9 @@ public partial class JobCardsRepository
                 .Select(x => new WsLookupDto { Id = x.ColorManagementId, Name = x.ColorName })
                 .ToListAsync();
 
+        var advisorPeople =
+            await global::AppCore.Infrastructure.Repositories.Settings.GeneralSettings.WingPeople.ForWingNoAsync(_context, global::AppCore.Infrastructure.Repositories.Settings.GeneralSettings.WingPeople.ServiceCenterWingNo);
+
         return new JobCardLookupsDto
         {
             Today = HrCalendar.Day(today),
@@ -1093,7 +1137,9 @@ public partial class JobCardsRepository
             // the membership service is never picked by hand : the
             // claim on Job Card Opening puts it on (owner 2026-11-30)
             ServiceItems = defaults.ServiceItems.Where(x => x.Kind != MembershipKind).ToList(),
-            Employees = await Ws.EmployeesAsync(_context),
+            // Service Advisor : the Service Center people, with the
+            // Head Office ones (owner 2026-12-08; WingPeople)
+            Employees = (await Ws.EmployeesAsync(_context)).Where(x => advisorPeople.AllowsEmployee(x.Id)).ToList(),
             Technicians =
                 (await _context.Set<WorkshopTechnicians>().AsNoTracking()
                     .Where(x => !x.IsDeleted && x.IsActive)
@@ -1405,6 +1451,11 @@ public partial class JobCardsRepository
                         v.WarrantyUntil.HasValue
                         && today <= v.WarrantyUntil.Value
                         && !(v.WarrantyKm > 0 && v.LastKm.HasValue && v.LastKm.Value > v.WarrantyKm),
+                    WarrantyUntil =
+                        v.WarrantyUntil.HasValue
+                        && !(v.WarrantyKm > 0 && v.LastKm.HasValue && v.LastKm.Value > v.WarrantyKm)
+                            ? HrCalendar.Day(v.WarrantyUntil.Value)
+                            : string.Empty,
                     // an outside bike whose purchase date was not given :
                     // SaleDate is only counted back, not shown
                     SaleDate = v.PurchaseDateKnown ? HrCalendar.Day(v.SaleDate) : string.Empty,

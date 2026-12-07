@@ -78,6 +78,12 @@ import
 }
 from '../../../../../../shared/components/controls/control-tabs/control-tabs';
 
+import
+{
+    DropdownComponent
+}
+from '../../../../../../shared/components/controls/dropdown/dropdown';
+
 
 import
 {
@@ -179,6 +185,8 @@ from '../../../services/department.service';
         PageToolbarComponent,
 
         ControlTabsComponent,
+
+        DropdownComponent,
 
         SearchBoxComponent,
 
@@ -287,6 +295,58 @@ implements OnInit
     searchText:
         string =
         '';
+
+
+    // The wing filter (owner 2026-12-08) : 0 = all wings,
+    // -1 = the departments with no wing yet
+    wingFilter:
+        number = 0;
+
+    get wingFilterItems():
+        { label: string; value: number }[]
+    {
+        const seen =
+            new Map<number, string>();
+
+        let blank =
+            false;
+
+        for (const item of this.departments)
+        {
+            const id =
+                Number((item as any).WingId) || 0;
+
+            if (id > 0)
+            {
+                seen.set(id, String((item as any).WingName ?? '') || 'Wing');
+            }
+            else
+            {
+                blank = true;
+            }
+        }
+
+        return [
+            { label:'All Wings', value:0 },
+            ...[...seen.entries()]
+                .map(([value, label]) => ({ label, value }))
+                .sort((a, b) => a.label.localeCompare(b.label)),
+            ...(blank ? [{ label:'No Wing Yet', value:-1 }] : [])
+        ];
+    }
+
+    onWingFilter
+    (
+        value:
+            any
+    ):
+        void
+    {
+        this.wingFilter =
+            Number(value) || 0;
+
+        this.applyFilters();
+    }
 
 
     loading:
@@ -762,7 +822,15 @@ implements OnInit
                             .includes(keyword);
 
 
-                    return searchMatch;
+                    const wingId =
+                        Number((item as any).WingId) || 0;
+
+                    const wingMatch =
+                        this.wingFilter === 0
+                        ||
+                        (this.wingFilter === -1 ? wingId <= 0 : wingId === this.wingFilter);
+
+                    return searchMatch && wingMatch;
                 }
             );
 

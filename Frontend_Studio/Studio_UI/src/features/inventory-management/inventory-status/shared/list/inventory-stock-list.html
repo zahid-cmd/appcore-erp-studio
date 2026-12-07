@@ -84,6 +84,23 @@
                 </div>
             }
 
+            <!-- Technical Records : a past date lists the bikes on
+                 hand on that date (owner 2026-12-06) -->
+            @if (isBikesTab)
+            {
+                <div class="is-range">
+
+                    <span class="is-range-to">As of</span>
+
+                    <app-datepicker
+                        class="is-date"
+                        [value]="toDate"
+                        (valueChange)="onToChange($event)">
+                    </app-datepicker>
+
+                </div>
+            }
+
             @if (!isBikesTab)
             {
                 <app-search-dropdown
@@ -209,9 +226,31 @@
 
                 <span class="is-cell-label">Technical Records</span>
 
-                <span class="is-cell-note is-plain">
-                    Bikes of posted purchases. Search finds a chassis, engine, key or battery number.
-                </span>
+                @if (bikesAsOf)
+                {
+                    <b class="is-cell-value is-date">On hand on {{ bikesAsOfText }}</b>
+
+                    <span class="is-cell-note is-plain">
+                        @if (bikesModelOnHand < 0)
+                        {
+                            Bikes that were in stock on this date.
+                        }
+                        @else if (bikesDifference === 0)
+                        {
+                            Matches the model-wise stock.
+                        }
+                        @else
+                        {
+                            Model-wise stock shows {{ bikesModelOnHand }} : difference {{ bikesDifference }}.
+                        }
+                    </span>
+                }
+                @else
+                {
+                    <span class="is-cell-note is-plain">
+                        Bikes of posted purchases. Search finds a chassis, engine, key or battery number. A past "As of" date lists the bikes on hand on that date.
+                    </span>
+                }
 
             </div>
         }

@@ -69,7 +69,7 @@ const list =
 
 const lookups =
     (x: any, name: string): EmployeeLookup[] =>
-        list(x, name).map(l => ({ Id:num(l, 'Id'), Name:text(l, 'Name'), Note:text(l, 'Note'), Hours:num(l, 'Hours') }));
+        list(x, name).map(l => ({ Id:num(l, 'Id'), Name:text(l, 'Name'), Note:text(l, 'Note'), Hours:num(l, 'Hours'), ParentId:num(l, 'ParentId') }));
 
 function normalizeEmployee
 (

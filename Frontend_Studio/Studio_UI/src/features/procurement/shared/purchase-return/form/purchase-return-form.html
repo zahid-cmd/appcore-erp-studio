@@ -1,0 +1,564 @@
+<div class="pr-page">
+
+    <app-page-header
+        [title]="headerTitle"
+        [subtitle]="headerSubtitle"
+        icon="fas fa-arrow-rotate-left">
+
+        <div pageHeaderRight>
+
+            @if (isView)
+            {
+                <app-command-center
+                    [command1Text]="saved?.Status === 'Draft' ? 'Approve' : 'Post'"
+                    command1Icon="fas fa-circle-check"
+                    [command1Activity]="saved?.Status === 'Draft' ? 'Approve' : 'Post'"
+                    [command1Visible]="saved?.Status === 'Draft' || saved?.Status === 'Approved'"
+                    [command1Title]="saved?.Status === 'Draft' ? 'Approve the return' : 'Post : the due to the supplier comes down, the stock goes out'"
+                    (command1Click)="step(saved?.Status === 'Draft' ? 'approve' : 'post')"
+                    [command2Text]="saved?.Status === 'Draft' ? 'Edit' : 'To Draft'"
+                    [command2Icon]="saved?.Status === 'Draft' ? 'fas fa-pen' : 'fas fa-rotate-left'"
+                    [command2Permission]="saved?.Status === 'Draft' ? 'update' : ''"
+                    [command2Activity]="saved?.Status === 'Draft' ? '' : 'Return'"
+                    [command2Visible]="saved?.Status === 'Draft' || saved?.Status === 'Approved'"
+                    (command2Click)="saved?.Status === 'Draft' ? edit() : step('draft')"
+                    command3Text="Cancel"
+                    command3Icon="fas fa-ban"
+                    command3Activity="Cancel"
+                    [command3Visible]="saved?.Status === 'Draft' || saved?.Status === 'Approved'"
+                    command3Title="Cancel the return (with a reason)"
+                    (command3Click)="openCancel()"
+                    command4Text="Back"
+                    command4Icon="fas fa-arrow-left"
+                    (command4Click)="goToList()"
+                    [command5Visible]="false">
+                </app-command-center>
+            }
+            @else
+            {
+                <app-command-center
+                    command1Text="Save"
+                    command1Icon="fas fa-floppy-disk"
+                    [command1Permission]="mode === 'edit' ? 'update' : 'add'"
+                    [command1Visible]="!!purchase"
+                    command1Title="Save as Draft (approve and post from the view page)"
+                    (command1Click)="save()"
+                    command2Text="Back"
+                    command2Icon="fas fa-arrow-left"
+                    (command2Click)="goToList()"
+                    [command3Visible]="false"
+                    [command4Visible]="false"
+                    [command5Visible]="false">
+                </app-command-center>
+            }
+
+        </div>
+
+    </app-page-header>
+
+
+    <div class="pr-body">
+
+        @if (loading)
+        {
+            <div class="pr-loading">
+                <app-orbit-loader
+                    title="Loading Purchase Return"
+                    message="Please wait while the purchase return is being loaded."
+                    size="medium"
+                    [showMessage]="true"
+                    [overlay]="false">
+                </app-orbit-loader>
+            </div>
+        }
+
+        @if (!loading && switches?.BranchProblem && !isView)
+        {
+            <div class="pr-banner pr-banner-bad">
+                <i class="fas fa-ban"></i>
+                {{ switches?.BranchProblem }}
+            </div>
+        }
+
+
+        <!-- ===================================================
+             Add : find the ONE purchase
+        ==================================================== -->
+        @if (!loading && mode === 'add' && !purchase)
+        {
+            <div class="pr-finder">
+
+                <div class="pr-finder-head">
+                    <span class="pr-finder-icon"><i class="fas fa-magnifying-glass"></i></span>
+                    <div>
+                        <strong>Which purchase is going back?</strong>
+                        <span>Posted purchases of this branch with stock still on hand. One return takes one purchase.</span>
+                    </div>
+                    <div class="pr-finder-search">
+                        <app-search-box
+                            [value]="searchText"
+                            placeholder="Purchase no, supplier or supplier invoice no..."
+                            [autofocus]="true"
+                            (valueChange)="onSearch($event)">
+                        </app-search-box>
+                    </div>
+                </div>
+
+                <div class="pr-hits appcore-scrollbar">
+
+                    @if (searching)
+                    {
+                        <div class="pr-hint"><i class="fas fa-circle-notch fa-spin"></i> Searching...</div>
+                    }
+                    @else
+                    {
+                        @for (row of purchases; track row.PublicId)
+                        {
+                            <button type="button" class="pr-hit" title="Return from this purchase" (click)="pickPurchase(row.PublicId)">
+                                <span class="pr-hit-top">
+                                    <b class="pr-hit-no"><i class="fas fa-file-invoice"></i> {{ row.PurchaseNo }}</b>
+                                    <i>{{ dateText(row.PurchaseDate) }}</i>
+                                </span>
+                                <span class="pr-hit-name">{{ row.SupplierName }}</span>
+                                <span class="pr-hit-mid">
+                                    <span class="pr-hit-mushak">
+                                        <em>{{ docLabel(row) }}</em>
+                                        <b>{{ docText(row) }}</b>
+                                    </span>
+                                    <span class="pr-hit-value">
+                                        <em>Purchase Value</em>
+                                        <b>Tk {{ money(row.TotalPayable) }}</b>
+                                    </span>
+                                </span>
+                                <span class="pr-hit-foot">
+                                    <span class="pr-hit-can"><i class="fas fa-arrow-rotate-left"></i> {{ qtyText(row.Returnable) }} can be returned</span>
+                                </span>
+                            </button>
+                        }
+                        @empty
+                        {
+                            <div class="pr-hint">
+                                <i class="fas fa-circle-info"></i>
+                                {{ searchText.trim() ? 'No posted purchase matches "' + searchText + '" (or nothing of it is on hand).' : 'No posted purchase of this branch has stock on hand to return.' }}
+                            </div>
+                        }
+                    }
+
+                </div>
+
+            </div>
+        }
+
+
+        @if (!loading && ((purchase && !isView) || (isView && saved)))
+        {
+            <!-- ===============================================
+                 The purchase returned from
+            ================================================ -->
+            <div class="pr-hero">
+
+                <span class="pr-hero-mark">{{ supplierInitial }}</span>
+
+                <div class="pr-hero-main">
+                    <span class="pr-hero-over">Returning to supplier</span>
+                    <strong>{{ head.supplier }}</strong>
+                    <div class="pr-hero-chips">
+                        <span class="pr-pill pr-pill-strong"><i class="fas fa-file-invoice"></i> {{ head.purchaseNo }}</span>
+                        <span class="pr-pill"><i class="fa-regular fa-calendar"></i> {{ dateText(head.date) }}</span>
+                        <span class="pr-pill"><i class="fas fa-receipt"></i> Invoice {{ head.invoice || '-' }}</span>
+                        @if (head.mushak)
+                        {
+                            <span class="pr-pill"><i class="fas fa-stamp"></i> Mushak {{ head.mushak }}</span>
+                        }
+                        <span class="pr-pill"><i class="fas fa-store"></i> {{ head.branch || '-' }}</span>
+                    </div>
+                </div>
+
+                <div class="pr-hero-side">
+                    @if (isView && saved)
+                    {
+                        <b [class]="'pr-chip pr-status-' + saved.Status.toLowerCase()">{{ saved.Status }}</b>
+                        <span class="pr-hero-no">{{ saved.ReturnNo }}</span>
+                    }
+                    @else if (purchase)
+                    {
+                        <span class="pr-hero-over">Purchase payable</span>
+                        <span class="pr-hero-amount">Tk {{ money(purchase.TotalPayable) }}</span>
+                        @if (mode === 'add')
+                        {
+                            <button type="button" class="pr-link" title="Remove this purchase and find another" (click)="changePurchase()">
+                                <i class="fas fa-rotate"></i> Change purchase
+                            </button>
+                        }
+                    }
+                </div>
+
+            </div>
+
+
+            <div class="pr-main">
+
+                <!-- ===========================================
+                     The lines
+                ============================================ -->
+                <section class="pr-lines">
+
+                    <div class="pr-lines-head">
+                        <i [class]="isMb ? 'fas fa-motorcycle' : 'fas fa-boxes-stacked'"></i>
+                        <strong>{{ isMb ? 'Bikes going back' : 'What is going back' }}</strong>
+                        @if (!isView)
+                        {
+                            <span class="pr-count">{{ pickedLines }} of {{ entries.length }} line{{ entries.length === 1 ? '' : 's' }}</span>
+                            <span class="pr-legend">
+                                <i class="pr-dot pr-dot-gone"></i> returned before
+                                <i class="pr-dot pr-dot-pick"></i> this return
+                                <i class="pr-dot pr-dot-hand"></i> stays
+                            </span>
+                        }
+                        @else if (saved)
+                        {
+                            <span class="pr-count">{{ saved.Lines.length }} line{{ saved.Lines.length === 1 ? '' : 's' }}</span>
+                        }
+                    </div>
+
+                    <div class="pr-list appcore-scrollbar">
+
+                        <!-- Add / Edit -->
+                        @if (!isView)
+                        {
+                            @for (entry of entries; track entry.line.PurchaseLineId; let i = $index)
+                            {
+                                <div class="pr-item" [class.pr-item-on]="entry.qty > 0" [class.pr-item-off]="isLocked(entry)">
+
+                                    <div class="pr-item-row">
+
+                                        <span class="pr-no">{{ i + 1 }}</span>
+
+                                        <div class="pr-name">
+                                            <b>{{ entry.line.ProductName }}</b>
+                                            <span>{{ entry.line.ProductCode }}{{ entry.line.Unit ? ' · ' + entry.line.Unit : '' }} · Tk {{ money(entry.line.UnitCost) }} / pc</span>
+                                            @if (entry.line.Note)
+                                            {
+                                                <span class="pr-bad"><i class="fas fa-ban"></i> {{ entry.line.Note }}</span>
+                                            }
+                                            @else if (entry.line.Pending > 0)
+                                            {
+                                                <span class="pr-warn">{{ qtyText(entry.line.Pending) }} on another return not posted yet</span>
+                                            }
+                                            @else if (entry.line.InTransit > 0)
+                                            {
+                                                <span class="pr-warn">{{ qtyText(entry.line.InTransit) }} still in transit (not received)</span>
+                                            }
+                                        </div>
+
+                                        <div class="pr-meter" [title]="'Purchased ' + qtyText(entry.line.Purchased) + ' · returned before ' + qtyText(entry.line.Returned) + ' · on hand ' + qtyText(entry.line.OnHand)">
+                                            <div class="pr-bar">
+                                                <i class="pr-bar-gone" [style.width.%]="pct(entry.line.Returned, entry.line.Purchased)"></i>
+                                                <i class="pr-bar-pick" [style.width.%]="pct(entry.qty, entry.line.Purchased)"></i>
+                                            </div>
+                                            <div class="pr-meter-text">
+                                                <span>Bought <b>{{ qtyText(entry.line.Purchased) }}</b></span>
+                                                <span>Returned <b>{{ qtyText(entry.line.Returned) }}</b></span>
+                                                <span>On hand <b>{{ qtyText(entry.line.OnHand) }}</b></span>
+                                            </div>
+                                        </div>
+
+                                        <div class="pr-pick">
+                                            @if (isMb)
+                                            {
+                                                <span class="pr-pick-count"><b>{{ entry.qty }}</b> of {{ qtyText(entry.line.Returnable) }}</span>
+                                            }
+                                            @else
+                                            {
+                                                <div class="pr-stepper">
+                                                    <button type="button" title="One less" [disabled]="isLocked(entry) || entry.qty <= 0" (click)="bump(entry, -1)"><i class="fas fa-minus"></i></button>
+                                                    <input
+                                                        type="number"
+                                                        min="0"
+                                                        step="any"
+                                                        [max]="entry.line.Returnable"
+                                                        [value]="entry.qty || ''"
+                                                        placeholder="0"
+                                                        [disabled]="isLocked(entry)"
+                                                        (change)="onQty(entry, $any($event.target).value)">
+                                                    <button type="button" title="One more" [disabled]="isLocked(entry) || entry.qty >= entry.line.Returnable" (click)="bump(entry, 1)"><i class="fas fa-plus"></i></button>
+                                                </div>
+                                                <button
+                                                    type="button"
+                                                    class="pr-all"
+                                                    title="Return all that can be returned"
+                                                    [disabled]="isLocked(entry)"
+                                                    (click)="returnAll(entry)">
+                                                    All {{ qtyText(entry.line.Returnable) }}
+                                                </button>
+                                            }
+                                        </div>
+
+                                        <div class="pr-amount">
+                                            @if (entry.qty > 0)
+                                            {
+                                                <b>{{ money(lineTotal(entry)) }}</b>
+                                                <span>{{ money(lineCost(entry)) }}{{ lineVat(entry) > 0 ? ' + VAT ' + money(lineVat(entry)) : '' }}</span>
+                                            }
+                                            @else
+                                            {
+                                                <b class="pr-nil">-</b>
+                                            }
+                                        </div>
+
+                                    </div>
+
+                                    @if (isMb && entry.line.Units.length > 0)
+                                    {
+                                        <div class="pr-units">
+                                            @for (unit of entry.line.Units; track unit.MotorBikeUnitId)
+                                            {
+                                                <label class="pr-unit" [class.pr-unit-on]="isTicked(entry, unit)" [class.pr-unit-off]="!unit.Returnable" [title]="unit.Note || 'Tick to return this bike'">
+                                                    <input
+                                                        type="checkbox"
+                                                        [checked]="isTicked(entry, unit)"
+                                                        [disabled]="!unit.Returnable"
+                                                        (change)="onUnit(entry, unit, $any($event.target).checked)">
+                                                    <span>
+                                                        <b>{{ unit.ChassisNo || 'No chassis no' }}</b>
+                                                        <i>{{ unit.EngineNo ? 'Engine ' + unit.EngineNo : '' }}{{ unit.Returnable ? '' : ' · ' + (unit.Note || unit.Status) }}</i>
+                                                    </span>
+                                                </label>
+                                            }
+                                        </div>
+                                    }
+
+                                    @if (entry.qty > 0)
+                                    {
+                                        <div class="pr-item-note">
+                                            <i class="fa-regular fa-note-sticky"></i>
+                                            <input
+                                                type="text"
+                                                maxlength="200"
+                                                placeholder="Line note (optional)"
+                                                [value]="entry.note"
+                                                (input)="onNote(entry, $any($event.target).value)">
+                                        </div>
+                                    }
+
+                                </div>
+                            }
+                        }
+
+                        <!-- View -->
+                        @if (isView && saved)
+                        {
+                            @for (line of saved.Lines; track line.PurchaseReturnLineId; let i = $index)
+                            {
+                                <div class="pr-item pr-item-on">
+
+                                    <div class="pr-item-row">
+
+                                        <span class="pr-no">{{ i + 1 }}</span>
+
+                                        <div class="pr-name">
+                                            <b>{{ line.ProductName }}</b>
+                                            <span>{{ line.ProductCode }}{{ line.Unit ? ' · ' + line.Unit : '' }} · Tk {{ money(line.UnitCost) }} / pc</span>
+                                            @if (line.ChassisNos)
+                                            {
+                                                <span>Chassis : {{ line.ChassisNos }}</span>
+                                            }
+                                            @if (line.ShortNotes)
+                                            {
+                                                <span><i class="fa-regular fa-note-sticky"></i> {{ line.ShortNotes }}</span>
+                                            }
+                                        </div>
+
+                                        <div class="pr-meter">
+                                            <div class="pr-bar">
+                                                <i class="pr-bar-pick" [style.width.%]="pct(line.Quantity, line.PurchasedQuantity)"></i>
+                                            </div>
+                                            <div class="pr-meter-text">
+                                                <span>Bought <b>{{ qtyText(line.PurchasedQuantity) }}</b></span>
+                                                <span>This return <b>{{ qtyText(line.Quantity) }}</b></span>
+                                            </div>
+                                        </div>
+
+                                        <div class="pr-pick">
+                                            <span class="pr-pick-count"><b>{{ qtyText(line.Quantity) }}</b> {{ line.Unit || 'pcs' }}</span>
+                                        </div>
+
+                                        <div class="pr-amount">
+                                            <b>{{ money(line.LineTotal) }}</b>
+                                            <span>{{ money(line.CostAmount) }}{{ line.VatClaimed > 0 ? ' + VAT ' + money(line.VatClaimed) : '' }}{{ line.CampaignAmount > 0 ? ' · campaign ' + money(line.CampaignAmount) : '' }}</span>
+                                        </div>
+
+                                    </div>
+
+                                </div>
+                            }
+                        }
+
+                    </div>
+
+                </section>
+
+
+                <!-- ===========================================
+                     The return slip
+                ============================================ -->
+                <aside class="pr-slip">
+
+                    <div class="pr-slip-paper appcore-scrollbar">
+
+                        <div class="pr-slip-title">
+                            <i class="fas fa-arrow-rotate-left"></i>
+                            <strong>Return Slip</strong>
+                            <span>{{ saved?.ReturnNo || page.prefix + ' · new' }}</span>
+                        </div>
+
+                        @if (!isView)
+                        {
+                            <div class="pr-fields">
+                                <app-datepicker
+                                    label="Return Date"
+                                    [required]="true"
+                                    [value]="$any(returnDate)"
+                                    [minDate]="minReturnDate"
+                                    [maxDate]="today"
+                                    (valueChange)="onReturnDate($event)">
+                                </app-datepicker>
+                                <app-textbox
+                                    label="Reason"
+                                    placeholder="Why is it returned?"
+                                    textCase="none"
+                                    [required]="true"
+                                    [maxLength]="500"
+                                    [value]="reason"
+                                    (valueChange)="onReason($event)">
+                                </app-textbox>
+                                <div class="pr-fields-2">
+                                    <app-textbox
+                                        label="Credit Note No"
+                                        placeholder="Optional"
+                                        textCase="none"
+                                        [maxLength]="100"
+                                        [value]="creditNoteNo"
+                                        (valueChange)="onCreditNoteNo($event)">
+                                    </app-textbox>
+                                    <app-datepicker
+                                        label="Credit Note Date"
+                                        placeholder="Optional"
+                                        [allowEmpty]="true"
+                                        [value]="$any(creditNoteDate)"
+                                        [maxDate]="today"
+                                        (valueChange)="onCreditNoteDate($event)">
+                                    </app-datepicker>
+                                </div>
+                            </div>
+                        }
+                        @else if (saved)
+                        {
+                            <div class="pr-facts">
+                                <div><span>Return Date</span><b>{{ dateText(saved.ReturnDate) }}</b></div>
+                                <div><span>Reason</span><b>{{ saved.Reason || '-' }}</b></div>
+                                <div><span>Credit Note</span><b>{{ saved.CreditNoteNo || '-' }}{{ saved.CreditNoteDate ? ' · ' + dateText(saved.CreditNoteDate) : '' }}</b></div>
+                                <div><span>Entered by</span><b>{{ saved.CreatedByName || '-' }}</b></div>
+                                @if (saved.PostedByName)
+                                {
+                                    <div><span>Posted by</span><b>{{ saved.PostedByName }}</b></div>
+                                }
+                                @if (saved.VoucherNo)
+                                {
+                                    <div><span>Journal</span><b>{{ saved.VoucherNo }}</b></div>
+                                }
+                                @if (saved.Status === 'Cancelled')
+                                {
+                                    <div><span>Cancel reason</span><b>{{ saved.CancelReason || '-' }}</b></div>
+                                }
+                            </div>
+                        }
+
+                        <div class="pr-tear"></div>
+
+                        <div class="pr-sum">
+                            <div><span>{{ isMb ? 'Bikes returned' : 'Units returned' }}</span><b>{{ qtyText(totalQty) }}</b></div>
+                            <div><span>Stock value out</span><b>{{ money(totalCost) }}</b></div>
+                            <div><span>VAT reversed</span><b>{{ money(totalVat) }}</b></div>
+                            @if (isMb && isView && saved && saved.TotalCampaign > 0)
+                            {
+                                <div><span>Campaign given back</span><b>{{ money(saved.TotalCampaign) }}</b></div>
+                            }
+                        </div>
+
+                        <div class="pr-slip-foot">
+
+                            <div class="pr-grand">
+                                <span>Due to the supplier comes down by</span>
+                                <b>Tk {{ money(totalAmount) }}</b>
+                            </div>
+
+                            <div class="pr-note" [class.pr-bad]="!!formError">
+                                <i [class]="formError ? 'fas fa-circle-exclamation' : 'fas fa-circle-info'"></i>
+                                <span>{{ formError || noteText }}</span>
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                </aside>
+
+            </div>
+        }
+
+    </div>
+
+
+    @if (cancelOpen && saved)
+    {
+        <div class="pr-backdrop">
+
+            <div class="pr-modal" role="dialog" aria-modal="true">
+
+                <div class="pr-modal-head">
+                    <i class="fas fa-ban"></i>
+                    <div>
+                        <strong>Cancel {{ saved.ReturnNo }}</strong>
+                        <span>{{ saved.SupplierName }} · {{ money(saved.TotalAmount) }}</span>
+                    </div>
+                    <button type="button" class="pr-x" title="Close" aria-label="Close" (click)="closeCancel()">
+                        <i class="fas fa-xmark"></i>
+                    </button>
+                </div>
+
+                <div class="pr-modal-body">
+                    <app-textbox
+                        label="Reason"
+                        placeholder="Why is the return cancelled? (5+ characters)"
+                        textCase="none"
+                        [required]="true"
+                        [value]="cancelReason"
+                        (valueChange)="onCancelReason($event)">
+                    </app-textbox>
+                </div>
+
+                <div class="pr-modal-foot">
+                    <span class="pr-note" [class.pr-bad]="!!cancelError">
+                        <i [class]="cancelError ? 'fas fa-circle-exclamation' : 'fas fa-circle-info'"></i>
+                        <span>{{ cancelError || 'Nothing was posted; the return stays on the list as Cancelled.' }}</span>
+                    </span>
+                    <button type="button" class="pr-btn pr-btn-light" [disabled]="progress.busy" (click)="closeCancel()">Close</button>
+                    <button type="button" class="pr-btn pr-btn-danger" [disabled]="progress.busy" (click)="confirmCancel()">
+                        <i class="fas fa-ban"></i>
+                        Cancel Return
+                    </button>
+                </div>
+
+            </div>
+
+        </div>
+    }
+
+    <app-toast></app-toast>
+
+    <app-confirm-dialog></app-confirm-dialog>
+
+    <app-progress-dialog></app-progress-dialog>
+
+</div>

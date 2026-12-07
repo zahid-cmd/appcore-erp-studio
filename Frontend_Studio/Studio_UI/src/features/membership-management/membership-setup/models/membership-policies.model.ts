@@ -69,6 +69,9 @@ export interface MembershipPolicy
     SparePartsDiscountPercent:
         number;
 
+    LubricantDiscountPercent:
+        number;
+
     AccessoriesDiscountPercent:
         number;
 
@@ -81,6 +84,8 @@ export interface MembershipPolicy
     OutsideRenewalFee:
         number;
     OutsideSparePartsDiscountPercent:
+        number;
+    OutsideLubricantDiscountPercent:
         number;
     OutsideAccessoriesDiscountPercent:
         number;
@@ -133,6 +138,9 @@ export interface CreateMembershipPolicy
     SparePartsDiscountPercent:
         number;
 
+    LubricantDiscountPercent:
+        number;
+
     AccessoriesDiscountPercent:
         number;
 
@@ -145,6 +153,8 @@ export interface CreateMembershipPolicy
     OutsideRenewalFee:
         number;
     OutsideSparePartsDiscountPercent:
+        number;
+    OutsideLubricantDiscountPercent:
         number;
     OutsideAccessoriesDiscountPercent:
         number;

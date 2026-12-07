@@ -372,6 +372,9 @@ export class MembershipStatusService
             SparePartsDiscountPercent:
                 this.num(item, 'SparePartsDiscountPercent'),
 
+            LubricantDiscountPercent:
+                this.num(item, 'LubricantDiscountPercent'),
+
             AccessoriesDiscountPercent:
                 this.num(item, 'AccessoriesDiscountPercent'),
 
@@ -500,6 +503,9 @@ export class MembershipStatusService
                                         SparePartsDiscountPercent:
                                             this.num(item, 'SparePartsDiscountPercent'),
 
+                                        LubricantDiscountPercent:
+                                            this.num(item, 'LubricantDiscountPercent'),
+
                                         AccessoriesDiscountPercent:
                                             this.num(item, 'AccessoriesDiscountPercent'),
 
@@ -511,6 +517,9 @@ export class MembershipStatusService
 
                                         OutsideSparePartsDiscountPercent:
                                             this.num(item, 'OutsideSparePartsDiscountPercent'),
+
+                                        OutsideLubricantDiscountPercent:
+                                            this.num(item, 'OutsideLubricantDiscountPercent'),
 
                                         OutsideAccessoriesDiscountPercent:
                                             this.num(item, 'OutsideAccessoriesDiscountPercent'),

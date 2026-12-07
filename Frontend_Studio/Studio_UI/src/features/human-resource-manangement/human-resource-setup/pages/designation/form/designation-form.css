@@ -1,5 +1,24 @@
 @import '../../hr-setup/form/hr-setup-form.css';
 
+/* Workshop Role : the small heading above the three ticks */
+.dsg-roles-head
+{
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 4px;
+    padding-top: 12px;
+    border-top: 1px dashed #dbe3f0;
+    color: #475569;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.dsg-roles-head > i
+{
+    color: #1e3a8a;
+}
+
 /* Designation form : the look of the other Human Resource Setup forms
    (pages/hr-setup/form) : a card with the fields in three columns
    and the "How it is used" card */

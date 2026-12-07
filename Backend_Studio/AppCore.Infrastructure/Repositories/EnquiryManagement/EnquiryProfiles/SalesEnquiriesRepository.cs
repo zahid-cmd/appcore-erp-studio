@@ -695,6 +695,9 @@ public partial class SalesEnquiriesRepository
         bool callNoteRequired =
             await EnquirySwitches.OnAsync(_context, EnquirySwitches.SalesCallNoteRequired, true);
 
+        var wingPeople =
+            await global::AppCore.Infrastructure.Repositories.Settings.GeneralSettings.WingPeople.ForBranchAsync(_context, branchId);
+
         return new SalesEnquiriesDefaultsDto
         {
             BranchIssue =
@@ -745,23 +748,29 @@ public partial class SalesEnquiriesRepository
                             })
                     .ToList(),
 
+            // the people of the wing of the branch, with the Head
+            // Office ones (owner 2026-12-08; WingPeople)
             Executives =
-                await _context.Set<UserProfileEntity>()
-                    .AsNoTracking()
-                    .Where(x => !x.IsDeleted && x.IsActive)
-                    .OrderBy(x => x.DisplayName)
-                    .Select(
-                        x =>
-                            new EnquiryOptionDto
-                            {
-                                Id = x.UserProfileId,
-                                Code = x.ProfileCode,
-                                Name =
-                                    x.DisplayName != ""
-                                        ? x.DisplayName
-                                        : (x.FullName != "" ? x.FullName : x.UserName)
-                            })
-                    .ToListAsync(),
+                (
+                    await _context.Set<UserProfileEntity>()
+                        .AsNoTracking()
+                        .Where(x => !x.IsDeleted && x.IsActive)
+                        .OrderBy(x => x.DisplayName)
+                        .Select(
+                            x =>
+                                new EnquiryOptionDto
+                                {
+                                    Id = x.UserProfileId,
+                                    Code = x.ProfileCode,
+                                    Name =
+                                        x.DisplayName != ""
+                                            ? x.DisplayName
+                                            : (x.FullName != "" ? x.FullName : x.UserName)
+                                })
+                        .ToListAsync()
+                )
+                .Where(x => wingPeople.AllowsUser(x.Id))
+                .ToList(),
 
             Locations =
                 await _context.Set<LocationsEntity>()

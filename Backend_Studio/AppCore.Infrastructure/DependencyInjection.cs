@@ -3071,6 +3071,18 @@ public static class DependencyInjection
 
 
         //=======================================================
+        // Lifting (Procurement > Purchase Analysis; plain SQL,
+        // no entity). Hand-written, outside Code Sync.
+        //=======================================================
+
+        services.AddScoped
+        <
+            AppCore.Application.Procurement.PurchaseAnalysis.ILiftingRepository,
+            AppCore.Infrastructure.Repositories.Procurement.PurchaseAnalysis.LiftingRepository
+        >();
+
+
+        //=======================================================
         // Return Services
         //=======================================================
 

@@ -1087,7 +1087,11 @@ implements OnInit
                 // VAT inside the price : the total of the line is its amount
                 const inside = x.VatAmount > 0 && Math.abs(x.Total - (x.Amount - (x.Discount ?? 0))) < 0.005;
 
-                return { ...x, inside, Discount:x.Amount > 0 ? round2(x.Amount * percent / 100) : 0 };
+                // (the membership discount comes first : the percent
+                // is counted on what it leaves)
+                const member = x.Amount > 0 ? Number(x.MemberDiscount) || 0 : 0;
+
+                return { ...x, inside, Discount:x.Amount > 0 ? round2(member + (x.Amount - member) * percent / 100) : 0 };
             });
 
         const charged = lines.filter(x => x.Amount > 0 && x.Amount - x.Discount > 0);
@@ -1144,16 +1148,18 @@ implements OnInit
 
         // outside : true = the parts bought outside, false = the
         // parts of the store, null = every line of the type
-        const of = (type: string, title: string, icon: string, outside: boolean | null = null): LineGroup =>
+        // lubricant : true = the lubricants, false = the spare parts
+        const of = (type: string, title: string, icon: string, outside: boolean | null = null, lubricant: boolean | null = null): LineGroup =>
         {
-            const own = lines.filter(x => x.LineType === type && (outside === null || !!x.IsOutsourced === outside));
+            const own = lines.filter(x => x.LineType === type && (outside === null || !!x.IsOutsourced === outside) && (lubricant === null || !!x.IsLubricant === lubricant));
 
             return { title, icon, lines:own, total:own.reduce((sum, x) => sum + (Number(x.Total) || 0), 0) };
         };
 
         return [
             of('Service', 'Service Charges', 'fas fa-screwdriver-wrench'),
-            of('Part', 'Parts', 'fas fa-gears', false),
+            of('Part', 'Spare Parts', 'fas fa-gears', false, false),
+            of('Part', 'Lubricants', 'fas fa-oil-can', false, true),
             of('Part', 'Outsourced Parts', 'fas fa-cart-flatbed', true),
             of('Outside', 'Outside Works', 'fas fa-truck-ramp-box')
         ].filter(x => x.lines.length > 0);
@@ -1168,9 +1174,29 @@ implements OnInit
             .reduce((sum, x) => sum + (Number(x.Amount) || 0), 0));
     }
 
+    // the lubricants of the store, as billed (owner 2026-12-06 :
+    // their own line, apart from the spare parts)
+    get lubricantBilled(): number
+    {
+        return round2((this.shown?.Lines ?? [])
+            .filter(x => x.LineType === 'Part' && !x.IsOutsourced && !!x.IsLubricant)
+            .reduce((sum, x) => sum + (Number(x.Amount) || 0), 0));
+    }
+
     get storePartsBilled(): number
     {
-        return round2((Number(this.shown?.PartsTotal) || 0) - this.outsourcedBilled);
+        return round2((Number(this.shown?.PartsTotal) || 0) - this.outsourcedBilled - this.lubricantBilled);
+    }
+
+    // the membership discount of the bill (it is in LineDiscount)
+    get memberDiscount(): number
+    {
+        return round2((this.shown?.Lines ?? []).reduce((sum, x) => sum + (Number(x.MemberDiscount) || 0), 0));
+    }
+
+    get itemDiscountShown(): number
+    {
+        return round2((Number(this.shown?.LineDiscount) || 0) - this.memberDiscount);
     }
 
     get lineCount(): number

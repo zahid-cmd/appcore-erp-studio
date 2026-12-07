@@ -1716,6 +1716,64 @@ implements OnInit, OnDestroy
 
     onLocName(value: string | number): void { this.locName = String(value ?? ''); }
 
+    // Saved locations that look like what is being typed (owner
+    // 2026-12-07) : one is picked here instead of saving the same
+    // area a second time with a small change
+    get locMatches():
+        any[]
+    {
+        const flat =
+            (text: unknown): string =>
+                String(text ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+
+        const typed =
+            flat(this.locName);
+
+        if (typed.length < 2)
+        {
+            return [];
+        }
+
+        const words =
+            this.locName.toLowerCase().split(/[^a-z0-9]+/).filter(x => x.length >= 2);
+
+        const start =
+            typed.length >= 4 ? typed.substring(0, 4) : '';
+
+        return (this.locationItems as any[])
+            .filter
+            (
+                x =>
+                {
+                    const label =
+                        flat(x.label);
+
+                    return label.includes(typed)
+                        || (words.length > 0 && words.every(w => label.includes(w)))
+                        || (!!start && label.includes(start));
+                }
+            )
+            .slice(0, 8);
+    }
+
+
+    // an area that is saved already : picked, the pop-up closes
+    pickLocMatch(item: any): void
+    {
+        if (this.locBusy)
+        {
+            return;
+        }
+
+        this.locOpen = false;
+
+        this.onLocationChange(item?.value);
+
+        this.locTyped = '';
+
+        this.cdr.detectChanges();
+    }
+
     onLocPostal(value: string | number): void { this.locPostal = String(value ?? '').replace(/\D/g, ''); }
 
     onLocDistrict(value: any): void

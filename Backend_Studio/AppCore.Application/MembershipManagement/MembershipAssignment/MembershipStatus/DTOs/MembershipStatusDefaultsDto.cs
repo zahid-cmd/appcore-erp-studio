@@ -151,6 +151,13 @@ public class MembershipStatusCardOptionDto
     }
 
 
+    public decimal LubricantDiscountPercent
+    {
+        get;
+        set;
+    }
+
+
     public decimal AccessoriesDiscountPercent
     {
         get;
@@ -174,6 +181,13 @@ public class MembershipStatusCardOptionDto
 
 
     public decimal OutsideSparePartsDiscountPercent
+    {
+        get;
+        set;
+    }
+
+
+    public decimal OutsideLubricantDiscountPercent
     {
         get;
         set;

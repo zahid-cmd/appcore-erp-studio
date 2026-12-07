@@ -91,6 +91,14 @@ public class MembershipPolicies
     }
 
 
+    // 0 - 100 (lubricants; owner 2026-12-06)
+    public decimal LubricantDiscountPercent
+    {
+        get;
+        set;
+    }
+
+
     // 0 - 100
     public decimal AccessoriesDiscountPercent
     {
@@ -127,6 +135,13 @@ public class MembershipPolicies
 
 
     public decimal OutsideSparePartsDiscountPercent
+    {
+        get;
+        set;
+    }
+
+
+    public decimal OutsideLubricantDiscountPercent
     {
         get;
         set;

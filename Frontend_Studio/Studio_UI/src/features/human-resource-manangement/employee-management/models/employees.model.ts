@@ -112,6 +112,8 @@ export interface Employee
 
 export interface EmployeeLookup
 {
+    // Designations : its department; 0 = All Departments
+    ParentId?: number;
     Id: number;
     Name: string;
     // Shifts : the hours. Logins : the employee already linked.

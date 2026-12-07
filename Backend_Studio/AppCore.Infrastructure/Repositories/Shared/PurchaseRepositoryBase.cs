@@ -137,7 +137,7 @@ namespace AppCore.Infrastructure.Repositories.Procurement.Shared;
 // in the unit cost divisor.
 //===============================================================
 
-public abstract class PurchaseRepositoryBase<THeader, TLine, TPoHeader, TPoLine>
+public abstract partial class PurchaseRepositoryBase<THeader, TLine, TPoHeader, TPoLine>
     : IPurchaseRepository
     where THeader : PurchaseHeader, new()
     where TLine : PurchaseLine, new()
@@ -2859,7 +2859,7 @@ public abstract class PurchaseRepositoryBase<THeader, TLine, TPoHeader, TPoLine>
                 if (!cardPrices.TryGetValue(product.ProductId, out card))
                 {
                     throw new InvalidOperationException(
-                        $"{label} : '{product.ProductName}' has no price card from {supplier.DisplayName} on {input.PurchaseDate:dd-MMM-yyyy}. Post the supplier's price card first (Pricing & Labels › Product Pricing - Motor Bikes).");
+                        $"{label} : '{product.ProductName}' has no price card from {supplier.DisplayName} on {input.PurchaseDate:dd-MMM-yyyy}. Post the supplier's price card first (Inventory Management › Product Pricing › Product Pricing - Motor Bikes).");
                 }
 
                 campaignDiscount =

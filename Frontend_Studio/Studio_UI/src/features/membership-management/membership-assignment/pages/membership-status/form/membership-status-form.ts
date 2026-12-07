@@ -772,6 +772,7 @@ implements OnInit, OnDestroy
             FeeCollected:false,
             ValidityMonths:0,
             SparePartsDiscountPercent:0,
+            LubricantDiscountPercent:0,
             AccessoriesDiscountPercent:0,
             ServiceChargeDiscountPercent:0,
             FreeServiceCount:0,
@@ -1677,6 +1678,7 @@ implements OnInit, OnDestroy
 
         this.entity.FeeAmount = outside ? card.OutsideEnrollmentFee : card.EnrollmentFee;
         this.entity.SparePartsDiscountPercent = outside ? card.OutsideSparePartsDiscountPercent : card.SparePartsDiscountPercent;
+        this.entity.LubricantDiscountPercent = outside ? card.OutsideLubricantDiscountPercent : card.LubricantDiscountPercent;
         this.entity.AccessoriesDiscountPercent = outside ? card.OutsideAccessoriesDiscountPercent : card.AccessoriesDiscountPercent;
         this.entity.ServiceChargeDiscountPercent = outside ? card.OutsideServiceChargeDiscountPercent : card.ServiceChargeDiscountPercent;
         this.entity.FreeServiceCount = card.FreeServiceCount;
@@ -1952,7 +1954,7 @@ implements OnInit, OnDestroy
         const e =
             this.entity;
 
-        return `Parts ${Number(e.SparePartsDiscountPercent)}% / Accessories ${Number(e.AccessoriesDiscountPercent)}% / Service ${Number(e.ServiceChargeDiscountPercent)}%`;
+        return `Parts ${Number(e.SparePartsDiscountPercent)}% / Lubricants ${Number(e.LubricantDiscountPercent)}% / Accessories ${Number(e.AccessoriesDiscountPercent)}% / Service ${Number(e.ServiceChargeDiscountPercent)}%`;
     }
 
 
@@ -3156,6 +3158,7 @@ type NumberField =
     | 'EnrollmentFee'
     | 'RenewalFee'
     | 'SparePartsDiscountPercent'
+    | 'LubricantDiscountPercent'
     | 'AccessoriesDiscountPercent'
     | 'ServiceChargeDiscountPercent'
     | 'FreeServiceCount'

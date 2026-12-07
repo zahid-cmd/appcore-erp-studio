@@ -208,7 +208,11 @@ export class InventoryStockService
         branchId:
             number,
         search:
-            string
+            string,
+        // a past date (yyyy-MM-dd) : the bikes on hand on that date
+        asOf:
+            string =
+            ''
     ):
         Observable<InventoryBikeList>
     {
@@ -219,7 +223,8 @@ export class InventoryStockService
                     params:
                     {
                         branchId:String(branchId || 0),
-                        search:search ?? ''
+                        search:search ?? '',
+                        asOf:asOf ?? ''
                     }
                 }
             )
@@ -232,6 +237,8 @@ export class InventoryStockService
                         CanEditNumbers:!!pick(x, 'CanEditNumbers'),
                         CanEditSold:!!pick(x, 'CanEditSold'),
                         KeyBatteryOn:pick(x, 'KeyBatteryOn') !== false,
+                        AsOf:text(pick(x, 'AsOf')),
+                        ModelOnHand:pick(x, 'ModelOnHand') == null ? -1 : num(pick(x, 'ModelOnHand')),
                         Rows:list(pick(x, 'Rows')).map(toBike)
                     })
                 )
@@ -502,7 +509,9 @@ function toBike
         UnitCost:num(pick(x, 'UnitCost')),
         IsSold:!!pick(x, 'IsSold'),
         ColorName:text(pick(x, 'ColorName')),
-        CkdStatus:text(pick(x, 'CkdStatus')) === 'Yes' ? 'Yes' : 'No'
+        CkdStatus:text(pick(x, 'CkdStatus')) === 'Yes' ? 'Yes' : 'No',
+        AgeDays:pick(x, 'AgeDays') == null ? null : num(pick(x, 'AgeDays')),
+        LaterNote:text(pick(x, 'LaterNote'))
     };
 
 }

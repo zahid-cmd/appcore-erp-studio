@@ -1,0 +1,546 @@
+<div class="app-form-page">
+
+    <!-- =====================================================
+         PAGE HEADER
+    ====================================================== -->
+
+    <app-page-header
+        [icon]="icon"
+        [title]="pageTitle"
+        subtitle="One target year of the distributor : 12 months from its first month">
+
+        <app-command-center
+            pageHeaderRight
+            [command1Text]="isViewMode ? 'Edit' : saveButtonText"
+            [command1Icon]="isViewMode ? 'fas fa-pen' : 'fas fa-floppy-disk'"
+            [command1Permission]="$any(mode === 'add' ? 'add' : 'update')"
+            [command1Disabled]="saving"
+            (command1Click)="isViewMode ? onEdit() : onSave()"
+            command2Text="Clear"
+            command2Icon="fas fa-broom"
+            [command2Visible]="!isViewMode"
+            (command2Click)="onClear()"
+            command3Text="Print"
+            command3Icon="fas fa-print"
+            command3Activity="Print"
+            command3Title="Print or Excel this target year (Print Engine)"
+            [command3Visible]="!!lifting"
+            (command3Click)="onPrint()"
+            rightCommandIcon="fas fa-arrow-left"
+            rightCommandTitle="Back to the list"
+            (rightCommandClick)="onBackToList()">
+        </app-command-center>
+
+    </app-page-header>
+
+    <!-- =====================================================
+         PAGE TOOLBAR : the steps
+    ====================================================== -->
+
+    <app-page-toolbar>
+
+        <app-step-tabs
+            pageToolbarLeft
+            [steps]="steps"
+            [current]="step"
+            (currentChange)="onStep($event)">
+        </app-step-tabs>
+
+        @if (hasChanges && !isViewMode)
+        {
+            <span
+                pageToolbarRight
+                class="lf-unsaved"><i class="fas fa-pen"></i> Not saved</span>
+        }
+
+    </app-page-toolbar>
+
+    <!-- =====================================================
+         PAGE CANVAS : the fields left, the workspace right
+    ====================================================== -->
+
+    <app-page-canvas
+        [config]="formConfig">
+
+        <div
+            canvasBody
+            class="ws-body appcore-scrollbar"
+            [class.lf-busy]="loading || !!error">
+
+            @if (loading)
+            {
+                <!-- the whole canvas, the loader in its middle -->
+                <div class="lf-form-state">
+                    <app-orbit-loader></app-orbit-loader>
+                </div>
+            }
+            @else if (error)
+            {
+                <!-- the whole canvas : the shared empty state -->
+                <div class="lf-form-state">
+                    <div class="lf-empty-art">
+                        <app-workspace-art
+                            theme="workspace"
+                            size="empty">
+                        </app-workspace-art>
+                        <b>Unable to Load Data</b>
+                        <span>{{ error }}</span>
+                    </div>
+                </div>
+            }
+            @else
+            {
+
+            <!-- ================= LEFT ================= -->
+
+            <div class="ws-steps">
+
+                <!-- ============ TARGET YEAR ============ -->
+
+                @if (step === 'target')
+                {
+                    <div class="ws-step">
+
+                        <section class="ws-card">
+
+                            <header class="ws-card-head">
+                                <i class="fas fa-bullseye"></i>
+                                <span>Target</span>
+                            </header>
+
+                            <div
+                                class="ws-grid lf-cols-4"
+                                [class.lf-cols-5]="pageType === 'SP'">
+
+                                <app-textbox
+                                    label="Lifting No"
+                                    placeholder="Choose the brand and the year"
+                                    [value]="numberText"
+                                    [readonly]="true">
+                                </app-textbox>
+
+                                @if (pageType === 'SP')
+                                {
+                                    <app-search-dropdown
+                                        label="Target For"
+                                        [items]="kindItems"
+                                        labelField="label"
+                                        valueField="value"
+                                        [value]="kind"
+                                        [disabled]="locked"
+                                        [required]="true"
+                                        (valueChange)="onKind($event)">
+                                    </app-search-dropdown>
+                                }
+
+                                @if (kind === 'CENTRE')
+                                {
+                                    <app-search-dropdown
+                                        label="Service Centre"
+                                        placeholder="Choose the service centre"
+                                        [items]="centreItems"
+                                        labelField="label"
+                                        valueField="value"
+                                        [value]="branchId"
+                                        [disabled]="locked"
+                                        [required]="true"
+                                        (valueChange)="onCentre($event)">
+                                    </app-search-dropdown>
+                                }
+                                @else
+                                {
+                                    <app-search-dropdown
+                                        label="Brand"
+                                        placeholder="Choose the brand"
+                                        [items]="brandItems"
+                                        labelField="label"
+                                        valueField="value"
+                                        codeField="code"
+                                        [value]="brandId"
+                                        [disabled]="locked"
+                                        [required]="true"
+                                        (valueChange)="onBrand($event)">
+                                    </app-search-dropdown>
+
+                                    @if (units)
+                                    {
+                                        <app-textbox
+                                            label="Distributor"
+                                            placeholder="Brand Management > Motor Bikes Supplier"
+                                            [value]="distributorText"
+                                            [readonly]="true">
+                                        </app-textbox>
+                                    }
+                                    @else
+                                    {
+                                        <app-search-dropdown
+                                            label="Supplier"
+                                            placeholder="Choose the supplier"
+                                            [items]="supplierItems"
+                                            labelField="label"
+                                            valueField="value"
+                                            codeField="code"
+                                            [value]="supplierCode"
+                                            [disabled]="locked"
+                                            [required]="true"
+                                            (valueChange)="onSupplier($event)">
+                                        </app-search-dropdown>
+                                    }
+                                }
+
+                                <app-search-dropdown
+                                    label="Target Year (first month)"
+                                    placeholder="Choose the first month"
+                                    [items]="startItems"
+                                    labelField="label"
+                                    valueField="value"
+                                    [value]="startMonth"
+                                    [disabled]="locked"
+                                    [required]="true"
+                                    (valueChange)="onStart($event)">
+                                </app-search-dropdown>
+
+                            </div>
+
+                        </section>
+
+                        <section class="ws-card">
+
+                            <header class="ws-card-head lf-card-head">
+                                <i class="fas fa-calendar-days"></i>
+                                <span>Monthly Target · {{ yearText }}</span>
+                                @if (!locked)
+                                {
+                                    <button
+                                        type="button"
+                                        class="lf-copy"
+                                        title="Copy the first month to every month"
+                                        (click)="fillEvery()">
+                                        <i class="fas fa-angles-right"></i>
+                                        Month 1 to all
+                                    </button>
+                                }
+                            </header>
+
+                            @for (c of columns; track c.key)
+                            {
+                                @if (columns.length > 1)
+                                {
+                                    <div class="lf-row-title">{{ c.label }}</div>
+                                }
+
+                                <!-- 12 month tiles and the year -->
+                                <div class="lf-tiles">
+
+                                    @for (m of months; track m; let i = $index)
+                                    {
+                                        <label
+                                            class="lf-tile"
+                                            [class.is-set]="isSet(c, m)"
+                                            [class.is-differs]="differs(m, c.measure) && c.segment === ''"
+                                            [title]="differs(m, c.measure) && c.segment === '' ? 'The models add up to ' + amountText(modelSum(m, c.measure)) : ''">
+                                            <span class="lf-tile-month">{{ monthLabel(m) }}</span>
+                                            <span class="lf-tile-no">Month {{ i + 1 }}</span>
+                                            <input
+                                                #cellInput
+                                                type="text"
+                                                inputmode="decimal"
+                                                class="lf-tile-in"
+                                                [placeholder]="placeholderOf(c, m)"
+                                                [value]="text(0, c.segment, m, c.measure)"
+                                                [readOnly]="locked"
+                                                (focus)="onFocus(cellInput)"
+                                                (change)="onCell(0, c.segment, m, c.measure, cellInput)"
+                                                (keydown.enter)="cellInput.blur()">
+                                        </label>
+                                    }
+
+                                    <div class="lf-tile lf-tile-year">
+                                        <span class="lf-tile-month">Year</span>
+                                        <span class="lf-tile-no">{{ c.label }}</span>
+                                        <b>{{ amountText(columnTotal(c)) }}</b>
+                                    </div>
+
+                                </div>
+                            }
+
+                            @if (units && brandModels.length > 0)
+                            {
+                                <p class="lf-note">
+                                    <i class="fas fa-circle-info"></i>
+                                    Split by bike model (optional) in Model Split. A month left empty here takes the models' total.
+                                </p>
+                            }
+
+                        </section>
+
+                        <section class="ws-card ws-notes">
+
+                            <header class="ws-card-head">
+                                <i class="fas fa-note-sticky"></i>
+                                <span>Remarks</span>
+                            </header>
+
+                            <app-note-pad
+                                placeholder="e.g. the distributor's letter, the incentive slab"
+                                note="Only for your team"
+                                [maxLength]="500"
+                                [value]="remarks"
+                                (valueChange)="onRemarks($event)"
+                                [disabled]="locked">
+                            </app-note-pad>
+
+                        </section>
+
+                    </div>
+                }
+
+                <!-- ============ MODEL SPLIT (MB) ============ -->
+
+                @else if (step === 'split')
+                {
+                    <div class="ws-step">
+
+                        <section class="ws-card">
+
+                            <header class="ws-card-head lf-card-head">
+                                <i class="fas fa-motorcycle"></i>
+                                <span>Model Split · {{ yearText }}</span>
+                                <span class="lf-head-unit">Units</span>
+                            </header>
+
+                            <div class="lf-split appcore-scrollbar">
+
+                                <table class="lf-months lf-split-table">
+
+                                    <colgroup>
+                                        <col class="lf-col-model">
+                                        @for (m of months; track m)
+                                        {
+                                            <col>
+                                        }
+                                        <col class="lf-col-year">
+                                    </colgroup>
+
+                                    <thead>
+                                        <tr>
+                                            <th>Model</th>
+                                            @for (m of months; track m)
+                                            {
+                                                <th class="lf-num">{{ monthLabel(m) }}</th>
+                                            }
+                                            <th class="lf-num">Year</th>
+                                        </tr>
+                                    </thead>
+
+                                    <tbody>
+                                        @for (model of brandModels; track model.ModelId)
+                                        {
+                                            <tr>
+                                                <td class="lf-model">{{ model.ModelName }}</td>
+                                                @for (m of months; track m)
+                                                {
+                                                    <td class="lf-in-cell">
+                                                        <input
+                                                            #splitInput
+                                                            type="text"
+                                                            inputmode="decimal"
+                                                            class="lf-in"
+                                                            placeholder="-"
+                                                            [value]="text(model.ModelId, '', m, splitMeasure)"
+                                                            [readOnly]="locked"
+                                                            (focus)="onFocus(splitInput)"
+                                                            (change)="onCell(model.ModelId, '', m, splitMeasure, splitInput)"
+                                                            (keydown.enter)="splitInput.blur()">
+                                                    </td>
+                                                }
+                                                <td class="lf-num lf-year">{{ amountText(modelTotal(model.ModelId)) }}</td>
+                                            </tr>
+                                        }
+                                    </tbody>
+
+                                    <tfoot>
+                                        <tr>
+                                            <td>Models</td>
+                                            @for (m of months; track m)
+                                            {
+                                                <td class="lf-num" [class.lf-differs]="differs(m, splitMeasure)">{{ amountText(splitMonthTotal(m)) }}</td>
+                                            }
+                                            <td class="lf-num">{{ amountText(splitTotal) }}</td>
+                                        </tr>
+                                    </tfoot>
+
+                                </table>
+
+                            </div>
+
+                            <p class="lf-note">
+                                <i class="fas fa-circle-info"></i>
+                                A month whose models' total differs from the brand's own figure is underlined; the brand's own figure counts.
+                            </p>
+
+                        </section>
+
+                    </div>
+                }
+
+                <!-- ============ TARGET VS ACTUAL ============ -->
+
+                @else
+                {
+                    <div class="ws-step">
+
+                        <section class="ws-card">
+
+                            <header class="ws-card-head lf-card-head">
+                                <i class="fas fa-chart-column"></i>
+                                <span>Target vs Actual · {{ yearText }}</span>
+                                <span class="lf-head-unit">{{ analysisUnit === 'Tk' ? 'Value (Tk)' : 'Units' }}</span>
+                            </header>
+
+                            @if (!analysis)
+                            {
+                                <div class="lf-empty"><i class="fas fa-spinner fa-spin"></i> Reading the purchases...</div>
+                            }
+                            @else
+                            {
+                                <table class="lf-months">
+
+                                    <colgroup>
+                                        <col class="lf-col-month">
+                                        <col><col><col><col class="lf-col-pct"><col><col class="lf-col-pct">
+                                    </colgroup>
+
+                                    <thead>
+                                        <tr>
+                                            <th>Month</th>
+                                            <th class="lf-num">Target</th>
+                                            <th class="lf-num">Actual</th>
+                                            <th class="lf-num">Deviation</th>
+                                            <th class="lf-num">Achieved</th>
+                                            <th class="lf-num">Last Year</th>
+                                            <th class="lf-num">Growth</th>
+                                        </tr>
+                                    </thead>
+
+                                    <tbody>
+                                        @for (r of analysisMonths; track r.month)
+                                        {
+                                            <tr [class.lf-later]="!r.reached">
+                                                <td class="lf-month"><b>{{ r.label }}</b></td>
+                                                <td class="lf-num">{{ amountText(r.target) }}</td>
+                                                <td class="lf-num lf-actual">{{ r.reached ? amountText(r.actual) : '-' }}</td>
+                                                <td class="lf-num" [ngClass]="r.reached ? devClass(r.target, r.actual) : ''">{{ r.reached ? signedText(r.actual - r.target) : '-' }}</td>
+                                                <td class="lf-num lf-pct">
+                                                    <span>{{ r.reached ? percentText(pct(r.target, r.actual)) : '-' }}</span>
+                                                    <i class="lf-bar"><b [style.width.%]="r.reached ? barOf(pct(r.target, r.actual)) : 0"></b></i>
+                                                </td>
+                                                <td class="lf-num lf-ly">{{ amountText(r.lastYear) }}</td>
+                                                <td class="lf-num lf-ly">{{ r.reached ? percentText(growth(r.actual, r.lastYear)) : '-' }}</td>
+                                            </tr>
+                                        }
+                                    </tbody>
+
+                                    <tfoot>
+                                        <tr>
+                                            <td>To date</td>
+                                            <td class="lf-num">{{ amountText(analysisTotal('target', true)) }}</td>
+                                            <td class="lf-num">{{ amountText(analysisTotal('actual', true)) }}</td>
+                                            <td class="lf-num">{{ signedText(analysisTotal('actual', true) - analysisTotal('target', true)) }}</td>
+                                            <td class="lf-num">{{ percentText(pct(analysisTotal('target', true), analysisTotal('actual', true))) }}</td>
+                                            <td class="lf-num">{{ amountText(analysisTotal('lastYear', true)) }}</td>
+                                            <td class="lf-num">{{ percentText(growth(analysisTotal('actual', true), analysisTotal('lastYear', true))) }}</td>
+                                        </tr>
+                                    </tfoot>
+
+                                </table>
+
+                                <p class="lf-note">
+                                    <i class="fas fa-circle-info"></i>
+                                    Figures in {{ analysisUnit }}. Actual = posted purchases less posted purchase returns{{ units ? ' from ' + distributorText : '' }}.
+                                    @if (units && (analysis.OtherSupplierQty || 0) > 0)
+                                    {
+                                        {{ amountText(analysis.OtherSupplierQty) }} bikes of the brand came from other suppliers in the year and are not counted.
+                                    }
+                                </p>
+                            }
+
+                        </section>
+
+                    </div>
+                }
+
+            </div>
+
+            <!-- ================= RIGHT : the workspace ================= -->
+
+            <aside class="ws-panel">
+
+                <div class="ws-hero">
+
+                    <app-workspace-art theme="workspace"></app-workspace-art>
+
+                    <div class="ws-identity">
+
+                        <b [class.ws-new]="!whoText">{{ whoText || (kind === 'CENTRE' ? 'New service centre target' : 'New lifting') }}</b>
+
+                        <div class="ws-chips">
+
+                            @if (numberText)
+                            {
+                                <span
+                                    class="ws-chip"
+                                    data-tone="info">{{ numberText }}</span>
+                            }
+
+                            @if (yearText)
+                            {
+                                <span class="ws-chip">{{ yearText }}</span>
+                            }
+
+                            @if (statusText)
+                            {
+                                <span class="ws-chip">{{ statusText }}</span>
+                            }
+
+                        </div>
+
+                    </div>
+
+                    <ul class="ws-uses lf-facts">
+                        @if (whoSub)
+                        {
+                            <li><i class="fas fa-truck-field"></i><span>{{ whoSub }}</span></li>
+                        }
+                        @for (c of columns; track c.key)
+                        {
+                            <li><i class="fas fa-bullseye"></i><span>Year target {{ c.label.toLowerCase() }} : <b>{{ amountText(columnTotal(c)) }}</b></span></li>
+                        }
+                        @if (toDatePct !== null)
+                        {
+                            <li><i class="fas fa-chart-simple"></i><span>Achieved to date : <b>{{ percentText(toDatePct) }}</b></span></li>
+                        }
+                        <li><i class="fas fa-circle-info"></i><span>The target year is the distributor's, not the company's financial year</span></li>
+                    </ul>
+
+                </div>
+
+            </aside>
+
+            }
+
+        </div>
+
+    </app-page-canvas>
+
+</div>
+
+<!-- =====================================================
+     UTILITIES
+====================================================== -->
+
+<app-toast></app-toast>
+
+<app-confirm-dialog></app-confirm-dialog>
+
+<app-progress-dialog></app-progress-dialog>

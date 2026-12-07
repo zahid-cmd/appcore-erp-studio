@@ -136,6 +136,25 @@ export class DesignationService
                                     ??
                                     '',
 
+                                DepartmentId:
+                                    Number(designation.DepartmentId ?? designation.departmentId ?? 0) || 0,
+
+                                DepartmentName:
+                                    designation.DepartmentName
+                                    ??
+                                    designation.departmentName
+                                    ??
+                                    '',
+
+                                IsServiceEngineer:
+                                    Boolean(designation.IsServiceEngineer ?? designation.isServiceEngineer ?? false),
+
+                                IsWorkshopSupervisor:
+                                    Boolean(designation.IsWorkshopSupervisor ?? designation.isWorkshopSupervisor ?? false),
+
+                                IsTechnician:
+                                    Boolean(designation.IsTechnician ?? designation.isTechnician ?? false),
+
                                 Remarks:
                                     designation.Remarks
                                     ??

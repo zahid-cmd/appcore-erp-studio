@@ -127,6 +127,7 @@ public partial class MembershipStatusRepository
                     policy.ServiceInterval,
                     policy.ServiceIntervalUnit,
                     policy.SparePartsDiscountPercent,
+                    policy.LubricantDiscountPercent,
                     policy.AccessoriesDiscountPercent,
                     policy.ServiceChargeDiscountPercent
                 }
@@ -153,6 +154,7 @@ public partial class MembershipStatusRepository
                     ServiceInterval = x.ServiceInterval,
                     ServiceIntervalUnit = x.ServiceIntervalUnit,
                     SparePartsDiscountPercent = x.SparePartsDiscountPercent,
+                    LubricantDiscountPercent = x.LubricantDiscountPercent,
                     AccessoriesDiscountPercent = x.AccessoriesDiscountPercent,
                     ServiceChargeDiscountPercent = x.ServiceChargeDiscountPercent
                 }

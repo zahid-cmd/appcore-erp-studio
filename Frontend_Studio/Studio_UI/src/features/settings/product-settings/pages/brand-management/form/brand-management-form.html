@@ -90,7 +90,8 @@
 
                             <app-textbox
                                 label="Brand Name"
-                                placeholder="e.g. Yadea"
+                                placeholder="e.g. YADEA"
+                                textCase="upper"
                                 [(value)]="entity.BrandName"
                                 (valueChange)="onValueChange()"
                                 [disabled]="isViewMode"
@@ -104,8 +105,8 @@
 
                             <app-textbox
                                 label="Maker's Name"
-                                placeholder="e.g. Yadea Technology Group Co., Ltd."
-                                textCase="none"
+                                placeholder="e.g. YADEA TECHNOLOGY GROUP CO., LTD."
+                                textCase="upper"
                                 [value]="entity.MakerName ?? ''"
                                 [maxLength]="150"
                                 (valueChange)="entity.MakerName = '' + $event; onValueChange()"

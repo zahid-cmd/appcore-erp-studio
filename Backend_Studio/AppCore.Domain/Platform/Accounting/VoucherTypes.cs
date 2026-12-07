@@ -52,6 +52,14 @@ public static class VoucherTypes
 
     public const string PurchaseAccessories = "PIAC";
 
+    // Purchase Returns (posted under the return number; also the
+    // DocumentType of their stock movements and VAT register rows)
+    public const string PurchaseReturnMotorBikes = "PRMB";
+
+    public const string PurchaseReturnSpareParts = "PRSP";
+
+    public const string PurchaseReturnAccessories = "PRAC";
+
     // Product Receiving (no journal; numbers only)
     public const string ReceivingMotorBikes = "RCMB";
 
@@ -220,6 +228,9 @@ public static class VoucherTypes
         PurchaseMotorBikes,
         PurchaseSpareParts,
         PurchaseAccessories,
+        PurchaseReturnMotorBikes,
+        PurchaseReturnSpareParts,
+        PurchaseReturnAccessories,
         ReceivingMotorBikes,
         ReceivingSpareParts,
         ReceivingAccessories,

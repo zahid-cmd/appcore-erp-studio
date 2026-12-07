@@ -2706,6 +2706,19 @@ export class ProductPricingForm
             this.basis = data.SupplierBasis === 'Margin' ? 'Margin' : 'Cost';
 
             this.basisPercent = data.SupplierPercent > 0 ? String(data.SupplierPercent) : '';
+
+            // Effective Date : the purchase date of the picked
+            // invoice (owner 2026-12-07); it can still be changed
+            const purchaseDay =
+                fromPricingIso(data.Invoice.PurchaseDate);
+
+            if
+            (
+                purchaseDay
+            )
+            {
+                this.pricingDate = purchaseDay;
+            }
         }
 
         const percent =

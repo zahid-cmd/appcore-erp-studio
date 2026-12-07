@@ -33,32 +33,6 @@ Routes =
 
             // SUBMENU ROUTE PLACEHOLDER
 
-            // AUTO-BEGIN : SUB-007-003-004
-
-                //===========================================================
-                // Purchase Adjustments - AC
-                //===========================================================
-
-                {
-                    path:'purchase-adjustments-ac',
-
-                    data:
-                    {
-                        breadcrumb:'Purchase Adjustments - AC'
-                    },
-
-                    loadChildren:() =>
-                        import(
-                            './purchase-adjustments-ac.routes'
-                        )
-                        .then(
-                            m =>
-                                m.PurchaseAdjustmentsAcRoutes
-                        )
-                },
-
-                // AUTO-END : SUB-007-003-004
-
             // AUTO-BEGIN : SUB-007-003-001
 
                 //===========================================================

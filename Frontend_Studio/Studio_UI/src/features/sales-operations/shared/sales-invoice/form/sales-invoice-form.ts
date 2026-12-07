@@ -4038,12 +4038,15 @@ implements OnInit, OnDestroy
             ??
             null;
 
+        // MB : a bike takes no member discount, so no membership is
+        // looked up; the card given with this sale is named instead
+        // (owner 2026-12-07 : it said "No active card")
         if
         (
             !membership
         )
         {
-            return '';
+            return this.saleCardNames;
         }
 
         const percent =
@@ -4052,6 +4055,21 @@ implements OnInit, OnDestroy
                 : '';
 
         return `${membership.CardName || 'Member'}${percent}`;
+    }
+
+    // MB : the Membership Cards picked on the bike lines
+    private get saleCardNames():
+        string
+    {
+        if (!this.isBikes)
+        {
+            return '';
+        }
+
+        return this.lines
+            .map(x => this.membershipName(x))
+            .filter((x, i, all) => !!x && all.indexOf(x) === i)
+            .join(', ');
     }
 
     get membershipSub():
@@ -4069,7 +4087,7 @@ implements OnInit, OnDestroy
             !membership
         )
         {
-            return '';
+            return this.saleCardNames ? 'Given with this sale' : '';
         }
 
         return [
@@ -5787,18 +5805,58 @@ implements OnInit, OnDestroy
         this.finderCustomers =
             [];
 
+        // Nothing typed : the latest added customers, 10 Inbound
+        // and 10 Outside (owner 2026-12-07)
         if (!term)
         {
-            this.finderLoading =
-                false;
-
             this.finderSearched =
                 '';
 
             this.finderError =
                 '';
 
+            this.finderLoading =
+                true;
+
             this.refresh();
+
+            this.salesInvoiceService
+                .searchCustomers('~latest')
+                .pipe(takeUntilDestroyed(this.destroyRef))
+                .subscribe
+                ({
+                    next:
+                        items =>
+                        {
+                            if (seq !== this.finderSeq)
+                            {
+                                return;
+                            }
+
+                            this.finderLoading =
+                                false;
+
+                            this.finderCustomers =
+                                items ?? [];
+
+                            this.refresh();
+                        },
+
+                    // no list is no fault : the search box still works
+                    error:
+                        () =>
+                        {
+                            if (seq !== this.finderSeq)
+                            {
+                                return;
+                            }
+
+                            this.finderLoading =
+                                false;
+
+                            this.refresh();
+                        }
+                });
 
             return;
         }
@@ -5883,7 +5941,21 @@ implements OnInit, OnDestroy
     }
 
 
-    // Open enquiries : all of them, or those that match the
+    // how many open enquiries the pop-up shows before a search
+    readonly finderEnqFirst =
+        20;
+
+    // open enquiries the pop-up is not showing (no search yet)
+    get finderEnqHidden():
+        number
+    {
+        return this.finderEnqSearched.trim()
+            ? 0
+            : Math.max(this.enquiryList.length - this.finderEnquiries.length, 0);
+    }
+
+
+    // Open enquiries : the latest 20, or those that match the
     // enquiry search box (the one picked always stays)
     get finderEnquiries():
         import('../sales-invoice.model').SalesInvoiceEnquiry[]
@@ -5891,9 +5963,19 @@ implements OnInit, OnDestroy
         const term =
             this.finderEnqSearched.trim().toLowerCase();
 
+        // No search : the latest 20 only (owner 2026-12-07), the
+        // rest come by the search box
         if (!term)
         {
-            return this.enquiryList;
+            return this.enquiryList.filter
+            (
+                (x, index) =>
+                    index < this.finderEnqFirst
+                    ||
+                    x.SalesEnquiryId === this.enquiryId
+                    ||
+                    x.SalesEnquiryId === this.finderEnquiryId
+            );
         }
 
         return this.enquiryList.filter

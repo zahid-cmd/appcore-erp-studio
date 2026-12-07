@@ -28,6 +28,28 @@ export interface Designation
     // Configuration
     //===========================================================
 
+    // The department it belongs to; null / 0 = All Departments
+    DepartmentId?:
+        number | null;
+
+    DepartmentName?:
+        string;
+
+    // Workshop roles (owner 2026-12-08) : the Assign Job Card boxes
+    // that offer the employees of this designation
+    IsServiceEngineer?:
+        boolean;
+
+    IsWorkshopSupervisor?:
+        boolean;
+
+    IsTechnician?:
+        boolean;
+
+    // the ticked workshop roles as text (Designation list only)
+    WorkshopRoles?:
+        string;
+
     Remarks:
         string;
 
@@ -63,6 +85,24 @@ export interface CreateDesignation
     //===========================================================
     // Configuration
     //===========================================================
+
+    // The department it belongs to; null / 0 = All Departments
+    DepartmentId?:
+        number | null;
+
+    DepartmentName?:
+        string;
+
+    // Workshop roles (owner 2026-12-08) : the Assign Job Card boxes
+    // that offer the employees of this designation
+    IsServiceEngineer?:
+        boolean;
+
+    IsWorkshopSupervisor?:
+        boolean;
+
+    IsTechnician?:
+        boolean;
 
     Remarks:
         string;
@@ -103,6 +143,24 @@ export interface UpdateDesignation
     //===========================================================
     // Configuration
     //===========================================================
+
+    // The department it belongs to; null / 0 = All Departments
+    DepartmentId?:
+        number | null;
+
+    DepartmentName?:
+        string;
+
+    // Workshop roles (owner 2026-12-08) : the Assign Job Card boxes
+    // that offer the employees of this designation
+    IsServiceEngineer?:
+        boolean;
+
+    IsWorkshopSupervisor?:
+        boolean;
+
+    IsTechnician?:
+        boolean;
 
     Remarks:
         string;

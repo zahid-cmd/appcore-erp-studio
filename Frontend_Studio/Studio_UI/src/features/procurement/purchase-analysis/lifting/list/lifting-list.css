@@ -1,0 +1,103 @@
+/* Lifting list (Procurement > Purchase Analysis) : blue, deep grey
+   and white only (owner 2026-12-08) */
+
+@import '../../../../../shared/styles/app-list-page.css';
+@import '../lifting-shared.css';
+
+/* the Achieved cell of the list */
+.lf-ach
+{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:4px;
+    line-height:1.1;
+}
+
+.lf-ach > b
+{
+    color:#1e293b;
+    font-size:13px;
+    font-weight:600;
+}
+
+.lf-ach .lf-bar
+{
+    margin:0;
+    width:84px;
+}
+
+/* ---------------- Analysis : in the same page canvas as the list ---------------- */
+
+.lf-an-body
+{
+    display:flex;
+    flex-direction:column;
+    min-height:100%;
+}
+
+/* loading / empty : centred like the list's */
+.lf-state
+{
+    display:flex;
+    flex:1 1 auto;
+    align-items:center;
+    justify-content:center;
+    min-height:420px;
+}
+
+.lf-empty-art
+{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:6px;
+    padding:18px 16px;
+    text-align:center;
+}
+
+.lf-empty-art > app-workspace-art
+{
+    margin-bottom:8px;
+    opacity:.92;
+}
+
+.lf-empty-art > b
+{
+    color:#1e293b;
+    font-size:16px;
+    font-weight:700;
+}
+
+.lf-empty-art > span
+{
+    max-width:420px;
+    color:#64748b;
+    font-size:13.5px;
+    line-height:1.45;
+}
+
+.lf-section-title
+{
+    padding:12px 10px 6px;
+    color:#1e3a8a;
+    font-size:13px;
+    font-weight:700;
+}
+
+.lf-an-foot
+{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    width:100%;
+    box-sizing:border-box;
+    padding:0 22px;
+    color:#64748b;
+    font-size:12.5px;
+}
+
+.lf-an-foot i
+{
+    color:#3b82f6;
+}

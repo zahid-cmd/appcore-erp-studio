@@ -442,6 +442,8 @@ implements OnInit
             this.toDate = date;
         }
 
+        this.reloadBikesForDate();
+
         this.load();
     }
 
@@ -459,7 +461,50 @@ implements OnInit
             this.fromDate = date;
         }
 
+        this.reloadBikesForDate();
+
         this.load();
+    }
+
+    // Technical Records follows the "to" date : a past date lists
+    // the bikes on hand on that date (owner 2026-12-06)
+    private reloadBikesForDate():
+        void
+    {
+        this.bikesLoaded =
+            false;
+
+        if
+        (
+            this.isBikesTab
+        )
+        {
+            this.loadBikes();
+        }
+    }
+
+    // Back-dated chassis list : the date ('' = today's list) and the
+    // model-wise On Hand of the same date (-1 = not counted)
+    bikesAsOf:
+        string =
+        '';
+
+    bikesModelOnHand:
+        number =
+        -1;
+
+    get bikesAsOfText():
+        string
+    {
+        return formatStockDate(this.bikesAsOf);
+    }
+
+    get bikesDifference():
+        number
+    {
+        return this.bikesModelOnHand < 0
+            ? 0
+            : this.bikesModelOnHand - this.bikes.length;
     }
 
 
@@ -1097,7 +1142,8 @@ implements OnInit
                 .getBikes(
                     this.page.apiPath,
                     this.branchId,
-                    ''
+                    '',
+                    isoDate(this.toDate)
                 )
                 .pipe(takeUntilDestroyed(this.destroyRef))
                 .subscribe
@@ -1124,6 +1170,12 @@ implements OnInit
                             this.keyBatteryOn =
                                 result.KeyBatteryOn;
 
+                            this.bikesAsOf =
+                                result.AsOf;
+
+                            this.bikesModelOnHand =
+                                result.ModelOnHand;
+
                             this.bikeRowActions =
                                 this.canEditNumbers
                                     ? [{
@@ -1145,6 +1197,7 @@ implements OnInit
                                         ProductName:modelName(x.ProductName),
                                         ColorHex:colorHex(x.ColorName),
                                         StockInDateText:formatStockDate(x.StockInDate),
+                                        AgeText:x.AgeDays == null ? '' : `${x.AgeDays} d`,
                                         UnitCostText:this.canViewCost ? formatMoney(x.UnitCost) : ''
                                     })
                                 );
@@ -1945,8 +1998,17 @@ implements OnInit
             { header:'Stock In', field:'StockInDateText', width:'105px', align:'center', sortable:true },
             { header:'Chassis No', field:'ChassisNo', width:'150px', align:'left', sortable:true },
             { header:`${this.power.wordFor((this.bikes ?? []).map(x => x.ProductId))} No`, field:'EngineNo', width:'170px', align:'left', sortable:true },
-            { header:'Key No', field:'KeyNo', width:'85px', align:'left', sortable:true },
-            { header:'Battery No', field:'BatteryNo', width:'105px', align:'left', sortable:true },
+            // Back-dated : days in stock on that date and what came
+            // after it, in place of Key / Battery No
+            ...(this.bikesAsOf
+                ? [
+                    { header:'Age', field:'AgeText', width:'60px', align:'center' } as ListTableColumn,
+                    { header:'After That Date', field:'LaterNote', width:'230px', align:'left', sortable:true } as ListTableColumn
+                ]
+                : [
+                    { header:'Key No', field:'KeyNo', width:'85px', align:'left', sortable:true } as ListTableColumn,
+                    { header:'Battery No', field:'BatteryNo', width:'105px', align:'left', sortable:true } as ListTableColumn
+                ]),
             // CKD documents : a click opens the CKD status pop-up
             { header:'CKD', field:'CkdStatus', width:'60px', align:'center', sortable:true, link:true, linkTitle:'Change the CKD documents status' },
 
@@ -2500,7 +2562,8 @@ implements OnInit
                     filter:this.filter,
                     filterLabel:this.cards.find(x => x.id === this.filter)?.label ?? '',
                     category:this.selectedCategory,
-                    search:this.searchText
+                    search:this.searchText,
+                    asOf:this.isBikesTab ? this.bikesAsOf : ''
                 }
             );
 

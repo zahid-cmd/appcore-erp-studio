@@ -377,7 +377,7 @@ public class EmployeesRepository
             await _context.Set<Designation>().AsNoTracking()
                 .Where(x => !x.IsDeleted && x.IsActive)
                 .OrderBy(x => x.DesignationName)
-                .Select(x => new EmployeeLookupDto { Id = x.DesignationId, Name = x.DesignationName })
+                .Select(x => new EmployeeLookupDto { Id = x.DesignationId, Name = x.DesignationName, ParentId = x.DepartmentId ?? 0 })
                 .ToListAsync();
 
         defaults.Shifts =

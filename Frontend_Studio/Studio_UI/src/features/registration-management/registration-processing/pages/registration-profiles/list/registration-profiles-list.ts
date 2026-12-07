@@ -131,6 +131,12 @@ from '../../../../../../shared/components/utilities/confirm-dialog/confirm-dialo
 
 import
 {
+    AppProgressService
+}
+from '../../../../../../shared/components/utilities/progress-dialog/progress-bar.service';
+
+import
+{
     ToastService
 }
 from '../../../../../../shared/components/utilities/toast/toast.service';
@@ -259,6 +265,9 @@ export class RegistrationProfilesList
 
     private readonly confirmDialog =
         inject(ConfirmDialogService);
+
+    private readonly progress =
+        inject(AppProgressService);
 
     private readonly cdr =
         inject(ChangeDetectorRef);
@@ -700,6 +709,9 @@ export class RegistrationProfilesList
         this.stepSaving =
             true;
 
+        // progress bar while it saves (owner 2026-12-08)
+        this.progress.show('Saving', 'Saving the delivery...', false);
+
         this.deliveries
             .create(
             {
@@ -714,15 +726,22 @@ export class RegistrationProfilesList
             ({
                 next:
                     saved =>
-                    {
-                        this.giveRow =
-                            null;
+                        this.progress.finish(
+                            () =>
+                            {
+                                this.giveRow =
+                                    null;
 
-                        this.stepDone(`${row.ProfileNo} : Delivered (${saved.Code}). Print it from the profile's view (the eye).`);
-                    },
+                                this.stepDone(`${row.ProfileNo} : Delivered (${saved.Code}). Print it from the profile's view (the eye).`);
+                            }),
 
                 error:
-                    error => this.stepFailed(error, 'The delivery could not be saved.')
+                    error =>
+                    {
+                        this.progress.fail();
+
+                        this.stepFailed(error, 'The delivery could not be saved.');
+                    }
             });
     }
 
@@ -1257,15 +1276,25 @@ export class RegistrationProfilesList
         this.stepSaving =
             true;
 
+        // progress bar while it saves (owner 2026-12-08)
+        this.progress.show('Saving', 'Saving the Registration No...', false);
+
         this.service
             .complete(row.PublicId, { RegistrationNo:this.doneNo.trim(), RegistrationDate:this.doneDate, Remarks:'' })
             .subscribe
             ({
                 next:
-                    () => this.stepDone(`${row.ProfileNo} : Registration Completed (${this.doneNo.trim()}).`),
+                    () =>
+                        this.progress.finish(
+                            () => this.stepDone(`${row.ProfileNo} : Registration Completed (${this.doneNo.trim()}).`)),
 
                 error:
-                    error => this.stepFailed(error, 'The registration could not be marked completed.')
+                    error =>
+                    {
+                        this.progress.fail();
+
+                        this.stepFailed(error, 'The registration could not be marked completed.');
+                    }
             });
     }
 

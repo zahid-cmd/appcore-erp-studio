@@ -186,6 +186,9 @@ export interface Membership
     SparePartsDiscountPercent:
         number;
 
+    LubricantDiscountPercent:
+        number;
+
     AccessoriesDiscountPercent:
         number;
 
@@ -361,6 +364,9 @@ export interface MembershipCardOption
     SparePartsDiscountPercent:
         number;
 
+    LubricantDiscountPercent:
+        number;
+
     AccessoriesDiscountPercent:
         number;
 
@@ -371,6 +377,8 @@ export interface MembershipCardOption
     OutsideEnrollmentFee:
         number;
     OutsideSparePartsDiscountPercent:
+        number;
+    OutsideLubricantDiscountPercent:
         number;
     OutsideAccessoriesDiscountPercent:
         number;

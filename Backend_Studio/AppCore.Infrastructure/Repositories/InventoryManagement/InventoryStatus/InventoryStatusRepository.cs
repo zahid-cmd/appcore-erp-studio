@@ -886,23 +886,228 @@ public class InventoryStatusRepository
         (
             long branchId,
             string? search,
-            bool canViewCost
+            bool canViewCost,
+            DateOnly? asOf = null
         )
     {
         Labels labels =
             await LabelsAsync();
 
-        return new InventoryBikeListDto
+        // Back-dated only for a past date : today (or later) is the
+        // list as it is
+        DateOnly? past =
+            asOf.HasValue && asOf.Value < Today()
+                ? asOf
+                : null;
+
+        long branch =
+            Math.Max(0, branchId);
+
+        InventoryBikeListDto result =
+            new InventoryBikeListDto
+            {
+                CanViewCost = canViewCost,
+                AsOf = DateText(past),
+                Rows =
+                    await BikeRowsAsync(
+                        branch,
+                        search,
+                        null,
+                        canViewCost,
+                        labels,
+                        past)
+            };
+
+        // The model-wise On Hand of the same date, to match with
+        if (past.HasValue && string.IsNullOrWhiteSpace(search))
         {
-            CanViewCost = canViewCost,
-            Rows =
-                await BikeRowsAsync(
-                    Math.Max(0, branchId),
-                    search,
-                    null,
-                    canViewCost,
-                    labels)
-        };
+            DateOnly last = past.Value;
+
+            result.ModelOnHand =
+                (int)
+                (
+                    await MovementsQuery(PageMotorBikes, null, branch, 0)
+                        .Where(x => x.Bucket == BucketOnHand && x.DocumentDate <= last)
+                        .SumAsync(x => (decimal?)(x.QuantityIn - x.QuantityOut))
+                    ?? 0m
+                );
+        }
+
+        return result;
+    }
+
+
+    //===========================================================
+    // Back-dated chassis list (owner 2026-12-06)
+    //
+    // Which bikes were on hand on a past date, and in which branch.
+    // The stock movements carry no chassis, so the date is read
+    // from the documents of each bike :
+    //   in      : its Stock In date
+    //   out     : a posted Sales Invoice - MB (invoice date)
+    //   back    : a posted Sales Return (return date); a bike taken
+    //             back as a used bike does not come back
+    //   branch  : inter-branch Product Transfers (sent on the
+    //             transfer date : in transit; received on the
+    //             receive date : on hand in the To branch)
+    // A cancelled invoice or transfer counts as never made.
+    //===========================================================
+
+    private sealed class BikeAt
+    {
+        public long BranchId { get; set; }
+
+        public string Later { get; set; } = string.Empty;
+    }
+
+
+    private async Task<Dictionary<long, BikeAt>>
+        BikesOnHandAtAsync
+        (
+            List<MotorBikeUnitsEntity> units,
+            DateOnly at,
+            long branchId
+        )
+    {
+        var sales =
+            (
+                await
+                (
+                    from line in _context.Set<AppCore.Domain.Entities.SalesOperations.MotorBikeSales.SalesInvoicesMbLines>().AsNoTracking()
+                    join head in _context.Set<AppCore.Domain.Entities.SalesOperations.MotorBikeSales.SalesInvoicesMb>().AsNoTracking()
+                        on line.SalesInvoiceId equals head.SalesInvoiceId
+                    where line.MotorBikeUnitId != null && !head.IsDeleted && head.Status == "Posted"
+                    select new { UnitId = line.MotorBikeUnitId!.Value, Date = head.InvoiceDate, No = head.InvoiceNo }
+                )
+                .ToListAsync()
+            )
+            .ToLookup(x => x.UnitId);
+
+        var returns =
+            (
+                await
+                (
+                    from line in _context.Set<AppCore.Domain.Entities.SalesOperations.Shared.SalesReturnLines>().AsNoTracking()
+                    join head in _context.Set<AppCore.Domain.Entities.SalesOperations.Shared.SalesReturns>().AsNoTracking()
+                        on line.SalesReturnId equals head.SalesReturnId
+                    where line.MotorBikeUnitId != null && !head.IsDeleted && head.Status == "Posted"
+                    select new { UnitId = line.MotorBikeUnitId!.Value, Date = head.ReturnDate }
+                )
+                .ToListAsync()
+            )
+            .ToLookup(x => x.UnitId);
+
+        var transfers =
+            (
+                await
+                (
+                    from row in _context.Set<ProductTransferUnitsEntity>().AsNoTracking()
+                    join head in _context.Set<AppCore.Domain.Entities.InventoryManagement.StockMovement.ProductTransfer>().AsNoTracking()
+                        on row.ProductTransferId equals head.ProductTransferId
+                    where head.IsInterBranch && (head.Status == "In Transit" || head.Status == "Received")
+                    select new
+                    {
+                        UnitId = row.MotorBikeUnitId,
+                        head.ProductTransferId,
+                        head.TransferDate,
+                        head.ReceiveDate,
+                        head.Status,
+                        head.FromBranchId,
+                        head.ToBranchId,
+                        No = head.TransferNo
+                    }
+                )
+                .ToListAsync()
+            )
+            .ToLookup(x => x.UnitId);
+
+        Dictionary<long, BikeAt> result = new();
+
+        foreach (MotorBikeUnitsEntity unit in units)
+        {
+            long id = unit.MotorBikeUnitId;
+
+            var mySales = sales[id].ToList();
+
+            var myReturns = returns[id].ToList();
+
+            var myMoves =
+                transfers[id]
+                    .OrderBy(x => x.TransferDate)
+                    .ThenBy(x => x.ProductTransferId)
+                    .ToList();
+
+            // Sold on that date (every return puts one sale back)
+            if (mySales.Count(x => x.Date <= at) > myReturns.Count(x => x.Date <= at))
+            {
+                continue;
+            }
+
+            // Taken back as a used bike by then : out for good
+            if (unit.Status == "TakenBack"
+                && myReturns.Count > 0
+                && myReturns.Max(x => x.Date) <= at)
+            {
+                continue;
+            }
+
+            // The branch on that date
+            long branch = unit.BranchId;
+
+            var last = myMoves.LastOrDefault(x => x.TransferDate <= at);
+
+            if (last != null)
+            {
+                DateOnly? received =
+                    last.Status == "Received"
+                        ? last.ReceiveDate ?? last.TransferDate
+                        : null;
+
+                // sent, not received yet on that date : in transit
+                if (!received.HasValue || received.Value > at)
+                {
+                    continue;
+                }
+
+                branch = last.ToBranchId;
+            }
+            else if (myMoves.Count > 0)
+            {
+                branch = myMoves[0].FromBranchId;
+            }
+
+            if (branchId > 0 && branch != branchId)
+            {
+                continue;
+            }
+
+            // What came next
+            var sale =
+                mySales
+                    .Where(x => x.Date > at)
+                    .OrderBy(x => x.Date)
+                    .FirstOrDefault();
+
+            var move = myMoves.FirstOrDefault(x => x.TransferDate > at);
+
+            string later =
+                sale != null && (move == null || sale.Date <= move.TransferDate)
+                    ? $"Sold {sale.Date:dd-MMM-yyyy} : {sale.No}"
+                    : move != null
+                        ? $"Transferred {move.TransferDate:dd-MMM-yyyy} : {move.No}"
+                        : unit.Status == "InStock" || unit.Status == "In Stock"
+                            ? string.Empty
+                            : unit.Status;
+
+            result[id] =
+                new BikeAt
+                {
+                    BranchId = branch,
+                    Later = later
+                };
+        }
+
+        return result;
     }
 
 
@@ -913,7 +1118,8 @@ public class InventoryStatusRepository
             string? search,
             long? productId,
             bool canViewCost,
-            Labels labels
+            Labels labels,
+            DateOnly? asOf = null
         )
     {
         string text =
@@ -925,9 +1131,17 @@ public class InventoryStatusRepository
                 .AsNoTracking()
                 .Where(x => !x.IsDeleted && x.Status != UnitPending);
 
-        if (branchId > 0)
+        // Back-dated : the branch of that date is worked out below
+        if (branchId > 0 && !asOf.HasValue)
         {
             query = query.Where(x => x.BranchId == branchId);
+        }
+
+        if (asOf.HasValue)
+        {
+            DateOnly last = asOf.Value;
+
+            query = query.Where(x => x.StockInDate != null && x.StockInDate <= last);
         }
 
         if (productId.HasValue)
@@ -958,10 +1172,28 @@ public class InventoryStatusRepository
         }
 
         List<MotorBikeUnitsEntity> units =
-            await query
-                .OrderByDescending(x => x.MotorBikeUnitId)
-                .Take(MaxBikes)
-                .ToListAsync();
+            asOf.HasValue
+                ? await query
+                    .OrderByDescending(x => x.MotorBikeUnitId)
+                    .ToListAsync()
+                : await query
+                    .OrderByDescending(x => x.MotorBikeUnitId)
+                    .Take(MaxBikes)
+                    .ToListAsync();
+
+        // Back-dated : only the bikes on hand on that date
+        Dictionary<long, BikeAt> past = new();
+
+        if (asOf.HasValue)
+        {
+            past = await BikesOnHandAtAsync(units, asOf.Value, branchId);
+
+            units =
+                units
+                    .Where(x => past.ContainsKey(x.MotorBikeUnitId))
+                    .Take(MaxBikes)
+                    .ToList();
+        }
 
         // Colour of each bike's model
         List<long> bikeProductIds =
@@ -1028,6 +1260,14 @@ public class InventoryStatusRepository
                         status = "In Stock";
                     }
 
+                    BikeAt? at = past.GetValueOrDefault(unit.MotorBikeUnitId);
+
+                    // on hand on that date, whatever it is today
+                    if (at != null)
+                    {
+                        status = "In Stock";
+                    }
+
                     return new InventoryBikeUnitDto
                     {
                         MotorBikeUnitId = unit.MotorBikeUnitId,
@@ -1040,8 +1280,13 @@ public class InventoryStatusRepository
                         BatteryNo = unit.BatteryNo,
                         PurchaseNo = unit.PurchaseNo,
                         StockInDate = DateText(unit.StockInDate),
-                        BranchName = labels.Branches.GetValueOrDefault(unit.BranchId, string.Empty),
+                        BranchName = labels.Branches.GetValueOrDefault(at?.BranchId ?? unit.BranchId, string.Empty),
                         Status = status,
+                        AgeDays =
+                            at != null && asOf.HasValue && unit.StockInDate.HasValue
+                                ? asOf.Value.DayNumber - unit.StockInDate.Value.DayNumber
+                                : null,
+                        LaterNote = at?.Later ?? string.Empty,
                         UnitCost =
                             canViewCost
                                 ? Money(unit.UnitCost
@@ -1180,12 +1425,23 @@ public class InventoryStatusRepository
             return new Dictionary<long, decimal>();
         }
 
+        // The batch's value over its quantity : the stored cost per
+        // piece is whole taka since 2026-12-07, so quantity x that
+        // cost would be a few taka off the batch's real value
         Dictionary<long, decimal> costs =
-            await _context
-                .Set<StockBatchesEntity>()
-                .AsNoTracking()
-                .Where(x => ids.Contains(x.StockBatchId))
-                .ToDictionaryAsync(x => x.StockBatchId, x => x.UnitCost);
+            (
+                await _context
+                    .Set<StockBatchesEntity>()
+                    .AsNoTracking()
+                    .Where(x => ids.Contains(x.StockBatchId))
+                    .Select(x => new { x.StockBatchId, x.UnitCost, x.TotalValue, x.Quantity })
+                    .ToListAsync()
+            )
+            .ToDictionary(
+                x => x.StockBatchId,
+                x => x.Quantity > 0m && x.TotalValue > 0m
+                    ? x.TotalValue / x.Quantity
+                    : x.UnitCost);
 
         // Cost on the stock pages is always incl. VAT : + the input
         // VAT claimed at purchase (owner, 2026-11-06)

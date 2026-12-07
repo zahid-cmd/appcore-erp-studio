@@ -36,6 +36,27 @@ from '../sales-invoice.model';
 
 import
 {
+    Membership
+}
+from '../../../../membership-management/membership-assignment/models/membership-status.model';
+
+import
+{
+    MembershipStatusService
+}
+from '../../../../membership-management/membership-assignment/services/membership-status.service';
+
+import
+{
+    membershipAwardHtml,
+    membershipFormHtml,
+    MEMBERSHIP_AWARD_SHARED_CSS,
+    MEMBERSHIP_FORM_SHARED_CSS
+}
+from '../../../../membership-management/membership-assignment/print/membership-certificate.print';
+
+import
+{
     Injector,
     Type
 }
@@ -702,6 +723,60 @@ async function loadServiceSchedules
 }
 
 
+// MB, posted : the memberships given with the bikes of the invoice
+// (owner 2026-12-07 : the certificate prints from the invoice too)
+async function loadMemberships
+(
+    injector:
+        Injector,
+    page:
+        SalesInvoicePageConfig,
+    service:
+        Type<SalesInvoiceService>,
+    invoice:
+        any
+):
+    Promise<Membership[]>
+{
+    if
+    (
+        page.pageType !== 'MB'
+        ||
+        String(invoice?.Status ?? '') !== 'Posted'
+    )
+    {
+        return [];
+    }
+
+    try
+    {
+        const ids =
+            await firstValueFrom(
+                injector
+                    .get(service)
+                    .getMembershipIds(Number(invoice.SalesInvoiceId) || 0));
+
+        const memberships:
+            Membership[] = [];
+
+        for (const id of ids)
+        {
+            memberships.push(
+                await firstValueFrom(
+                    injector
+                        .get(MembershipStatusService)
+                        .getById(id)));
+        }
+
+        return memberships.filter(m => !!m && m.Status !== 'Cancelled');
+    }
+    catch
+    {
+        return [];
+    }
+}
+
+
 //===============================================================
 // Source
 //===============================================================
@@ -794,7 +869,9 @@ export function salesInvoicePrintSource
                 deliveries:
                     await loadDeliveries(injector, invoice),
                 serviceSchedules:
-                    await loadServiceSchedules(injector, page, service, invoice)
+                    await loadServiceSchedules(injector, page, service, invoice),
+                memberships:
+                    await loadMemberships(injector, page, service, invoice)
             };
         },
 
@@ -1006,6 +1083,58 @@ export function salesInvoicePrintSource
 
                 css:
                     SALES_INVOICE_DOCUMENT_CSS() + SERVICE_SCHEDULE_CSS()
+            },
+
+            // Membership (owner 2026-12-07) : the papers of the card
+            // given with each bike of this invoice, the same as on
+            // Membership Status. Only when the invoice has a card.
+            {
+                key:'membership-form',
+
+                title:'Membership - Office Copy',
+
+                icon:'fas fa-id-card',
+
+                available:
+                    data =>
+                        !data.draftCopy
+                        &&
+                        (data.memberships ?? []).length > 0
+                        &&
+                        pdiBlock(data).length === 0,
+
+                render:
+                    (data, kit) =>
+                        (data.memberships ?? [])
+                            .map(m => membershipFormHtml(m, kit))
+                            .join(''),
+
+                css:
+                    MEMBERSHIP_FORM_SHARED_CSS
+            },
+            {
+                key:'membership-certificate',
+
+                title:'Membership Certificate - Customer Copy',
+
+                icon:'fas fa-award',
+
+                available:
+                    data =>
+                        !data.draftCopy
+                        &&
+                        (data.memberships ?? []).length > 0
+                        &&
+                        pdiBlock(data).length === 0,
+
+                render:
+                    (data, kit) =>
+                        (data.memberships ?? [])
+                            .map(m => membershipAwardHtml(m, kit))
+                            .join(''),
+
+                css:
+                    MEMBERSHIP_AWARD_SHARED_CSS
             },
 
             // Corporate (several bikes; owner 2026-12-01) : each bike's

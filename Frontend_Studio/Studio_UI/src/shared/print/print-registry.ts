@@ -618,6 +618,13 @@ export const PRINT_SOURCES:
             import('../../features/enquiry-management/enquiry-profiles/print/reference-sales.print')
                 .then(module => module.REFERENCE_SALES_PRINT),
 
+    // Procurement : Lifting (Purchase Analysis) analysis and
+    // targets of a year (the id is the page's token)
+    'lifting':
+        () =>
+            import('../../features/procurement/purchase-analysis/lifting/lifting.print')
+                .then(module => module.LIFTING_PRINT),
+
     // Membership Management : the Membership Status list as on
     // screen (tab, card, search; the id is the page's token)
     'membership-list':

@@ -553,8 +553,23 @@ implements OnInit
     {
         const type = MODE_LEDGER_TYPES[this.deskMode] ?? '';
 
+        // The money goes out of the payment's own branch (owner
+        // 2026-12-08 : Head Office petty cash showed at a showroom) :
+        // cash of this branch only; a bank / MFS account of another
+        // branch only when it is not kept for that branch alone
+        const branch = (this.branchName ?? '').trim().toUpperCase();
+
         return this.ledgers
             .filter(x => x.LedgerType === type && x.IsActive && x.PaymentAccount)
+            .filter
+            (
+                x =>
+                {
+                    const own = (x.Branch ?? '').trim().toUpperCase() === branch;
+
+                    return type === 'Cash' ? own : !x.BranchExclusive || own;
+                }
+            )
             .map(x => ({ label:x.LedgerName, value:x.LedgerCode }));
     }
 

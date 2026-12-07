@@ -1,0 +1,312 @@
+/* Lifting : the styles the list's Analysis and the form share
+   (owner 2026-12-08) : blue, deep grey and white only */
+
+.lf-filters
+{
+    display:flex;
+    align-items:center;
+    justify-content:flex-end;
+    gap:14px;
+    min-width:0;
+}
+
+.lf-field
+{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    margin:0;
+    color:#475569;
+    font-size:12.5px;
+    font-weight:600;
+}
+
+.lf-dd-month
+{
+    display:block;
+    width:150px;
+}
+
+.lf-body
+{
+    min-height:0;
+    padding:4px 2px 0;
+}
+
+.lf-empty
+{
+    padding:36px 12px;
+    border:1px dashed #dbe3ee;
+    border-radius:12px;
+    background:#f8fafc;
+    color:#64748b;
+    font-size:13.5px;
+    text-align:center;
+}
+
+.lf-canvas
+{
+    min-height:260px;
+    overflow:auto;
+    border:1px solid #dbe7f5;
+    border-radius:14px;
+    background:#ffffff;
+}
+
+/* ---------------- tables ---------------- */
+
+.lf-an,
+.lf-months
+{
+    width:100%;
+    border-collapse:separate;
+    border-spacing:0;
+    table-layout:fixed;
+    font-size:13px;
+}
+
+.lf-col-name
+{
+    width:260px;
+}
+
+.lf-col-pct
+{
+    width:92px;
+}
+
+.lf-an thead th,
+.lf-months thead th
+{
+    position:sticky;
+    top:0;
+    z-index:2;
+    padding:9px 8px;
+    border-bottom:1px solid #dbe3ee;
+    background:#f5f9ff;
+    color:#475569;
+    font-size:11.5px;
+    font-weight:600;
+    letter-spacing:.03em;
+    text-align:left;
+    text-transform:uppercase;
+    white-space:nowrap;
+}
+
+.lf-an thead tr + tr th
+{
+    top:35px;
+}
+
+.lf-an .lf-band-h
+{
+    border-left:1px solid #dbe3ee;
+    color:#1e3a8a;
+    text-align:center;
+    text-transform:none;
+    letter-spacing:0;
+    font-size:12.5px;
+}
+
+.lf-an .lf-name-h
+{
+    vertical-align:bottom;
+}
+
+.lf-an td,
+.lf-months td
+{
+    padding:6px 8px;
+    border-bottom:1px solid #f1f5f9;
+    color:#334155;
+}
+
+.lf-num
+{
+    text-align:right !important;
+    font-variant-numeric:tabular-nums;
+    white-space:nowrap;
+}
+
+.lf-name-in
+{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    min-width:0;
+}
+
+.lf-who
+{
+    display:flex;
+    flex:1 1 auto;
+    flex-direction:column;
+    min-width:0;
+    line-height:1.25;
+}
+
+.lf-who strong
+{
+    overflow:hidden;
+    color:#1e293b;
+    font-size:13.5px;
+    font-weight:600;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+}
+
+.lf-who span
+{
+    overflow:hidden;
+    color:#64748b;
+    font-size:11.5px;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+}
+
+.lf-who .lf-code
+{
+    color:#94a3b8;
+    font-size:11px;
+}
+
+.lf-link
+{
+    color:inherit;
+    cursor:pointer;
+    text-decoration:none;
+}
+
+.lf-link:hover
+{
+    color:#1d4ed8;
+    text-decoration:underline;
+}
+
+.lf-toggle
+{
+    display:flex;
+    flex:0 0 auto;
+    align-items:center;
+    justify-content:center;
+    width:24px;
+    height:24px;
+    padding:0;
+    border:1px solid #dbe3ee;
+    border-radius:7px;
+    background:#ffffff;
+    color:#1d4ed8;
+    font-size:10px;
+    cursor:pointer;
+}
+
+.lf-toggle:hover:not(:disabled)
+{
+    background:#eff6ff;
+}
+
+.lf-toggle:disabled
+{
+    color:#cbd5e1;
+    cursor:default;
+}
+
+.lf-toggle.is-open i
+{
+    transform:rotate(90deg);
+}
+
+.lf-group-row td
+{
+    border-top:1px solid #e8eef6;
+}
+
+.lf-child-row td
+{
+    background:#fafcff;
+}
+
+.lf-name.lf-child
+{
+    padding-left:42px !important;
+    overflow:hidden;
+    color:#475569;
+    font-size:12.5px;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+}
+
+.lf-an tfoot td,
+.lf-months tfoot td
+{
+    position:sticky;
+    bottom:0;
+    z-index:1;
+    border-top:2px solid #1e3a8a;
+    border-bottom:0;
+    background:#eef3fb;
+    color:#0f172a;
+    font-weight:700;
+}
+
+.lf-an td.lf-actual,
+.lf-months td.lf-actual
+{
+    color:#1e293b;
+    font-weight:600;
+}
+
+.lf-up
+{
+    color:#1d4ed8 !important;
+    font-weight:600;
+}
+
+.lf-down
+{
+    color:#475569 !important;
+    font-style:italic;
+}
+
+.lf-ly
+{
+    color:#64748b;
+    background:#fbfcfe;
+}
+
+.lf-an thead .lf-ly,
+.lf-an .lf-band-ly
+{
+    background:#f1f5f9 !important;
+}
+
+.lf-pct
+{
+    line-height:1.2;
+}
+
+.lf-pct span
+{
+    display:block;
+    color:#1e293b;
+    font-weight:600;
+}
+
+.lf-bar
+{
+    display:block;
+    height:4px;
+    margin:3px 0 0 auto;
+    width:64px;
+    overflow:hidden;
+    border-radius:4px;
+    background:#e2e8f0;
+}
+
+.lf-bar b
+{
+    display:block;
+    height:100%;
+    border-radius:4px;
+    background:linear-gradient(90deg, #60a5fa, #1d4ed8);
+}

@@ -87,6 +87,29 @@ public class DesignationRepository : IDesignationRepository
                         DesignationShortName =
                             x.DesignationShortName,
 
+                        // empty = All Departments (owner 2026-12-08)
+                        DepartmentId =
+                            x.DepartmentId,
+
+                        // workshop roles (owner 2026-12-08)
+                        IsServiceEngineer =
+                            x.IsServiceEngineer,
+
+                        IsWorkshopSupervisor =
+                            x.IsWorkshopSupervisor,
+
+                        IsTechnician =
+                            x.IsTechnician,
+
+                        DepartmentName =
+                            x.DepartmentId == null
+                                ? "All Departments"
+                                : _context
+                                    .Set<global::AppCore.Domain.Entities.HumanResourceManangement.HumanResourceSetup.Department>()
+                                    .Where(d => d.DepartmentId == x.DepartmentId)
+                                    .Select(d => d.DepartmentName)
+                                    .FirstOrDefault() ?? string.Empty,
+
 
                         //===================================================
                         // Configuration
@@ -300,6 +323,18 @@ public class DesignationRepository : IDesignationRepository
                 // Configuration
                 //=======================================================
 
+                DepartmentId =
+                    dto.DepartmentId > 0 ? dto.DepartmentId : null,
+
+                IsServiceEngineer =
+                    dto.IsServiceEngineer,
+
+                IsWorkshopSupervisor =
+                    dto.IsWorkshopSupervisor,
+
+                IsTechnician =
+                    dto.IsTechnician,
+
                 Remarks =
                     dto.Remarks?.Trim()
                     ??
@@ -442,6 +477,18 @@ public class DesignationRepository : IDesignationRepository
         //===========================================================
         // Configuration
         //===========================================================
+
+        entity.DepartmentId =
+            dto.DepartmentId > 0 ? dto.DepartmentId : null;
+
+        entity.IsServiceEngineer =
+            dto.IsServiceEngineer;
+
+        entity.IsWorkshopSupervisor =
+            dto.IsWorkshopSupervisor;
+
+        entity.IsTechnician =
+            dto.IsTechnician;
 
         entity.Remarks =
             dto.Remarks?.Trim()

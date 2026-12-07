@@ -61,6 +61,17 @@ public class ServiceInvoices
     // The discounts given on the lines, together
     public decimal LineDiscount { get; set; }
 
+    // The membership of the customer on the date of the bill (owner
+    // 2026-12-06) : its discount is a part of LineDiscount, kept
+    // apart here; it is posted to the card's Discount ledger
+    public long? MembershipId { get; set; }
+
+    public string MembershipNo { get; set; } = string.Empty;
+
+    public string MembershipCardName { get; set; } = string.Empty;
+
+    public decimal MembershipDiscount { get; set; }
+
     public decimal GrandTotal { get; set; }
 
     public decimal PaidAmount { get; set; }
@@ -124,6 +135,13 @@ public class ServiceInvoiceLines
     public string DiscountText { get; set; } = string.Empty;
 
     public decimal Discount { get; set; }
+
+    // The part of Discount that is the membership discount
+    public decimal MemberDiscount { get; set; }
+
+    // A part of the category type Lubricants (its own section on the
+    // bill, its own membership rate)
+    public bool IsLubricant { get; set; }
 
     public bool IsFree { get; set; }
 

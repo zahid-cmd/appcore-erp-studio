@@ -22,6 +22,9 @@ ROLLBACK;
                          Service Returns, Free Service Claims
     Accounts             the postings of all documents above,
                          their VAT lines, print logs and history
+    Outside bikes        the bikes not sold by us that a job card
+                         kept (New Job), with their service schedule
+                         (2026-12-06)
 
   PUTS BACK :
     Stock : the parts issued to job cards are on hand again in the
@@ -33,8 +36,8 @@ ROLLBACK;
   KEPT :
     All workshop setup (bays, technicians, checklist, workshop
     configuration, observations, diagnoses, outside works list,
-    service bikes), customers, service vehicles, products, stock
-    documents.
+    service bikes), customers, the service vehicles of bikes sold
+    by us or added by hand, products, stock documents.
     The Receipt Vouchers of the invoices and estimate charges are
     NOT deleted here : run TestClear_SalesMb_Resale_Vouchers.sql
     after this script, it removes them with their reconciliation
@@ -203,6 +206,39 @@ BEGIN
         DELETE FROM public."MembershipServiceUses"
         WHERE  "JobCardId" IS NOT NULL OR "JobCardNo" = ANY (v_docs);
         GET DIAGNOSTICS n = ROW_COUNT; RAISE NOTICE 'Membership free services free again : %', n;
+    END IF;
+
+    -- An outside bike (not sold by us) that a job card kept goes
+    -- with its job card, its service schedule too (2026-12-06).
+    -- A service enquiry made on one of its services stays, without
+    -- the link to the schedule.
+    IF to_regclass('public."ServiceVehicles"') IS NOT NULL
+       AND EXISTS (SELECT 1 FROM information_schema.columns
+                   WHERE  table_schema = 'public' AND table_name = 'ServiceVehicles' AND column_name = 'SaleDocNo')
+    THEN
+        DROP TABLE IF EXISTS tmp_tc_ws_bikes;
+
+        CREATE TEMP TABLE tmp_tc_ws_bikes ON COMMIT DROP AS
+        SELECT v."ServiceVehicleId" AS id
+        FROM   public."ServiceVehicles" v
+        WHERE  v."SaleDocType" = 'Job Card'
+        AND    v."SaleDocNo" = ANY (v_docs);
+
+        IF to_regclass('public."ServiceEnquiries"') IS NOT NULL THEN
+            UPDATE public."ServiceEnquiries" e
+            SET    "ServiceVehicleScheduleId" = NULL
+            WHERE  e."ServiceVehicleScheduleId" IN
+                   (SELECT s."ServiceVehicleScheduleId"
+                    FROM   public."ServiceVehicleSchedules" s
+                    WHERE  s."ServiceVehicleId" IN (SELECT id FROM tmp_tc_ws_bikes));
+        END IF;
+
+        DELETE FROM public."ServiceVehicleSchedules"
+        WHERE  "ServiceVehicleId" IN (SELECT id FROM tmp_tc_ws_bikes);
+
+        DELETE FROM public."ServiceVehicles"
+        WHERE  "ServiceVehicleId" IN (SELECT id FROM tmp_tc_ws_bikes);
+        GET DIAGNOSTICS n = ROW_COUNT; RAISE NOTICE 'Outside bikes kept by job cards : %', n;
     END IF;
 
     -- ===========================================================

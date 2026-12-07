@@ -85,6 +85,19 @@
                         [disabled]="isViewMode">
                     </app-textbox>
 
+                    <!-- the department the designation belongs to
+                         (owner 2026-12-08); All Departments = every
+                         department can use it -->
+                    <app-dropdown
+                        label="Department"
+                        placeholder="All Departments"
+                        [items]="departmentItems"
+                        [value]="entity.DepartmentId || 0"
+                        (valueChange)="onDepartment($event)"
+                        [disabled]="isViewMode"
+                        [required]="true">
+                    </app-dropdown>
+
                     <div class="hrf-cell hrf-span-2">
                         <app-textbox
                             label="Remarks"
@@ -95,6 +108,35 @@
                             [disabled]="isViewMode">
                         </app-textbox>
                     </div>
+
+                    <!-- Workshop roles (owner 2026-12-08) : the
+                         ticks decide who is offered in the three
+                         boxes of Assign Job Card, never the name -->
+                    <div class="hrf-wide dsg-roles-head">
+                        <i class="fas fa-screwdriver-wrench"></i>
+                        <span>Workshop Role  -  Assign Job Card offers the employees of this designation as</span>
+                    </div>
+
+                    <app-toggle-switch
+                        label="Service Engineer"
+                        [value]="!!entity.IsServiceEngineer"
+                        (valueChange)="onRole('IsServiceEngineer', $event)"
+                        [disabled]="isViewMode">
+                    </app-toggle-switch>
+
+                    <app-toggle-switch
+                        label="Foreman"
+                        [value]="!!entity.IsWorkshopSupervisor"
+                        (valueChange)="onRole('IsWorkshopSupervisor', $event)"
+                        [disabled]="isViewMode">
+                    </app-toggle-switch>
+
+                    <app-toggle-switch
+                        label="Technician"
+                        [value]="!!entity.IsTechnician"
+                        (valueChange)="onRole('IsTechnician', $event)"
+                        [disabled]="isViewMode">
+                    </app-toggle-switch>
 
                 </div>
 
@@ -115,6 +157,7 @@
                     <li>Each employee has one designation (Employee Management &gt; Employee Profiles); user profiles use it too.</li>
                     <li>It is shown on the attendance sheets, the salary sheets and the payslips.</li>
                     <li>A promotion to another designation is saved on Employee Movements.</li>
+                    <li>Workshop Role : Assign Job Card offers a person in the Service Engineer, Foreman or Technician box when his designation has that tick. One designation can have more than one tick. The Foreman box shows the ticked people only; the other two show all the people of the service center while nobody has the tick.</li>
                     <li>Make a designation that is no longer used Inactive : it then stays on the old records.</li>
                 </ul>
 

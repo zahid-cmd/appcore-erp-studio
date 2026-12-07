@@ -3962,6 +3962,14 @@
                                 }
                                 @else
                                 {
+                                    @if (!finderSearched && finderCustomers.length > 0)
+                                    {
+                                        <div class="si-find-empty">
+                                            <i class="fas fa-circle-info"></i>
+                                            Latest customers. Search by phone, name or code for the rest.
+                                        </div>
+                                    }
+
                                     @for (item of finderCustomers; track item.CustomerId)
                                     {
                                         <button
@@ -4093,6 +4101,14 @@
                                         </span>
 
                                     </button>
+                                }
+
+                                @if (finderEnqHidden > 0)
+                                {
+                                    <div class="si-find-empty">
+                                        <i class="fas fa-circle-info"></i>
+                                        Latest {{ finderEnquiries.length }} shown, {{ finderEnqHidden }} more open. Search by enquiry no, name, phone or model.
+                                    </div>
                                 }
 
                                 @if (finderEnquiries.length === 0)

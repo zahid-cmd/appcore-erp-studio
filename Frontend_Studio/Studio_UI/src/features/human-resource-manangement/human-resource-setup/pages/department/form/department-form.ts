@@ -881,6 +881,21 @@ implements OnInit
         }
 
 
+        // Wing is required (owner 2026-12-08)
+        if
+        (
+            !(Number(this.entity.WingId) > 0)
+        )
+        {
+            this.toast.error(
+                'Validation',
+                'Wing is required.'
+            );
+
+            return;
+        }
+
+
         //=======================================================
         // Add
         //=======================================================

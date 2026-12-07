@@ -50,6 +50,7 @@ import { ConfirmDialogService } from '../../../../../shared/components/utilities
 import { ProgressDialogComponent } from '../../../../../shared/components/utilities/progress-dialog/progress-dialog';
 import { PaymentDeskComponent } from '../../../../../shared/components/accounting/payment-desk/payment-desk';
 import { AccountingLookupService } from '../../../../../shared/components/accounting/accounting-lookup.service';
+import { AuthenticationStorageService } from '../../../../../core/authentication/authentication-storage.service';
 
 import
 {
@@ -175,6 +176,12 @@ implements OnInit
     private readonly service = inject(HrPaymentsService);
 
     private readonly lookup = inject(AccountingLookupService);
+
+    // The branch of the login : the money accounts offered are the
+    // ones of this branch (owner 2026-12-08 : Head Office petty cash
+    // showed at a showroom)
+    private readonly moneyBranch =
+        String(inject(AuthenticationStorageService).getUser()?.branchName ?? '').trim().toUpperCase();
 
     private readonly router = inject(Router);
 
@@ -482,6 +489,22 @@ implements OnInit
 
         return this.ledgers
             .filter(x => x.LedgerType === type && x.IsActive && x.PaymentAccount)
+            .filter
+            (
+                x =>
+                {
+                    // cash : this branch only; bank / MFS of another
+                    // branch only when not kept for that branch alone
+                    if (!this.moneyBranch)
+                    {
+                        return true;
+                    }
+
+                    const own = (x.Branch ?? '').trim().toUpperCase() === this.moneyBranch;
+
+                    return type === 'Cash' ? own : !x.BranchExclusive || own;
+                }
+            )
             .map(x => ({ label:x.LedgerName, value:x.LedgerCode }));
     }
 

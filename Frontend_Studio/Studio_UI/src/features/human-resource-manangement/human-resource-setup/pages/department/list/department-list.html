@@ -81,6 +81,20 @@
 
         </app-control-tabs>
 
+        <!-- the wing the departments go by (owner 2026-12-08) -->
+        <div
+            pageToolbarRight
+            class="dept-wing-filter">
+
+            <app-dropdown
+                placeholder="All Wings"
+                [items]="wingFilterItems"
+                [value]="wingFilter"
+                (valueChange)="onWingFilter($event)">
+            </app-dropdown>
+
+        </div>
+
     </app-page-toolbar>
 
 

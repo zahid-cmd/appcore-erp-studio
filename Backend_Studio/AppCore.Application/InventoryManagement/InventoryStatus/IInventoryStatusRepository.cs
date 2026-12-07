@@ -61,10 +61,12 @@ public interface IInventoryStatusRepository
 
     // Motor bikes of posted purchases; search on chassis /
     // engine / key / battery / model
+    // asOf (a past date) : the bikes on hand on that date
     Task<InventoryBikeListDto> GetBikesAsync(
         long branchId,
         string? search,
-        bool canViewCost);
+        bool canViewCost,
+        DateOnly? asOf = null);
 
 
     //===========================================================

@@ -146,6 +146,15 @@ public class DepartmentController : ControllerBase
     public async Task<ActionResult<long>> Create(
         CreateDepartmentDto dto)
     {
+        // Wing is required (owner 2026-12-08) : the departments go
+        // by Head Office, Sales Center, Service Center, Accessory
+        // Shop and Resale & Exchange, and the operation pages offer
+        // the employees by it
+        if (!(dto.WingId > 0))
+        {
+            return BadRequest("Wing is required.");
+        }
+
            long userId = this.CurrentUserId();
 
         long id =
@@ -169,6 +178,15 @@ public class DepartmentController : ControllerBase
         Guid publicId,
         UpdateDepartmentDto dto)
     {
+        // Wing is required (owner 2026-12-08) : the departments go
+        // by Head Office, Sales Center, Service Center, Accessory
+        // Shop and Resale & Exchange, and the operation pages offer
+        // the employees by it
+        if (!(dto.WingId > 0))
+        {
+            return BadRequest("Wing is required.");
+        }
+
         long? foundId =
             await _repository.GetIdByPublicIdAsync(publicId);
 

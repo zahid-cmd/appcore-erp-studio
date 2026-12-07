@@ -361,6 +361,14 @@ export interface InventoryBikeUnit
     // CKD documents of the chassis : Yes / No
     CkdStatus:
         string;
+
+    // Back-dated list : days in stock on that date (null = today's
+    // list) and what happened to the bike after it
+    AgeDays:
+        number | null;
+
+    LaterNote:
+        string;
 }
 
 
@@ -380,6 +388,16 @@ export interface InventoryBikeList
     // Key & Battery Required : Key / Battery No in the editor
     KeyBatteryOn:
         boolean;
+
+    // Back-dated list (owner 2026-12-06) : the date (yyyy-MM-dd);
+    // '' = the bikes as they are today
+    AsOf:
+        string;
+
+    // On Hand of the same date by the model-wise stock; -1 = not
+    // counted
+    ModelOnHand:
+        number;
 
     Rows:
         InventoryBikeUnit[];

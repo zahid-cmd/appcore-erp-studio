@@ -1230,6 +1230,28 @@ export abstract class SalesInvoiceService
             );
     }
 
+    // Sales Invoices - MB : the memberships given with the bikes of
+    // the invoice (their public ids), for the certificate print
+    getMembershipIds
+    (
+        invoiceId:
+            number
+    ):
+        Observable<string[]>
+    {
+        return this.http
+            .get<any[]>(`${this.apiUrl}/memberships`, { params:{ invoiceId:String(invoiceId || 0) } })
+            .pipe(
+                map
+                (
+                    response =>
+                        (Array.isArray(response) ? response : [])
+                            .map(x => String(x ?? '').trim())
+                            .filter(x => !!x)
+                )
+            );
+    }
+
     getMembershipCards():
         Observable<import('./sales-invoice.model').SalesInvoiceMembershipCards>
     {
@@ -1259,6 +1281,7 @@ export abstract class SalesInvoiceService
                                     ServiceInterval:this.num(x, 'ServiceInterval'),
                                     ServiceIntervalUnit:this.text(x, 'ServiceIntervalUnit'),
                                     SparePartsDiscountPercent:this.num(x, 'SparePartsDiscountPercent'),
+                                    LubricantDiscountPercent:this.num(x, 'LubricantDiscountPercent'),
                                     AccessoriesDiscountPercent:this.num(x, 'AccessoriesDiscountPercent'),
                                     ServiceChargeDiscountPercent:this.num(x, 'ServiceChargeDiscountPercent')
                                 })

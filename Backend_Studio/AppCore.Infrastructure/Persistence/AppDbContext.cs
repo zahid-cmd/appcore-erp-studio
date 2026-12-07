@@ -2679,6 +2679,23 @@ public class AppDbContext
     set;
     } = null!;
 
+    // Purchase Returns - MB / SP / AC and their lines (MANUAL :
+    // PurchaseReturns_Engine.sql, hand-written pages)
+
+    public DbSet<AppCore.Domain.Entities.Procurement.Shared.PurchaseReturns>
+    PurchaseReturnRows
+    {
+    get;
+    set;
+    } = null!;
+
+    public DbSet<AppCore.Domain.Entities.Procurement.Shared.PurchaseReturnLines>
+    PurchaseReturnLineRows
+    {
+    get;
+    set;
+    } = null!;
+
     // Registration Profiles : one per chassis the dealer registers
     // (MANUAL : RegistrationOnSale_Engine.sql, hand-written page)
 

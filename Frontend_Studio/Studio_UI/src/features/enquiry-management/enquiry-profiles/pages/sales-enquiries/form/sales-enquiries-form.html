@@ -1121,6 +1121,48 @@
 
             </app-textbox>
 
+            @if (locMatches.length > 0)
+
+            {
+
+                <div class="se-loc-match">
+
+                    <div class="se-loc-match-head">
+
+                        <i class="fas fa-circle-info"></i>
+
+                        Already saved : click the area to pick it. Save a new one only when it is not here.
+
+                    </div>
+
+                    @for (item of locMatches; track item.value)
+
+                    {
+
+                        <button
+
+                            type="button"
+
+                            class="se-loc-match-row"
+
+                            [disabled]="locBusy"
+
+                            (click)="pickLocMatch(item)">
+
+                            <i class="fas fa-location-dot"></i>
+
+                            <span>{{ item.label }}</span>
+
+                            <b>Pick</b>
+
+                        </button>
+
+                    }
+
+                </div>
+
+            }
+
             <app-search-dropdown
 
                 label="District"

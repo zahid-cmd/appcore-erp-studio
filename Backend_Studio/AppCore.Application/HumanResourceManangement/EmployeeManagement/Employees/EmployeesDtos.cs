@@ -177,6 +177,10 @@ public class EmployeeDto
 
 public class EmployeeLookupDto
 {
+    // Designations : the department it belongs to; 0 = All
+    // Departments (owner 2026-12-08)
+    public long ParentId { get; set; }
+
     public long Id { get; set; }
 
     public string Name { get; set; } = string.Empty;

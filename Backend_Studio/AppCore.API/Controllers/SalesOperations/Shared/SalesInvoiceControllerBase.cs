@@ -412,6 +412,19 @@ public abstract class SalesInvoiceControllerBase : ControllerBase
     }
 
 
+    // Sales Invoices - MB : the memberships given with the bikes of
+    // the invoice, for the certificate print
+    //   GET memberships?invoiceId=12
+    [HttpGet("memberships")]
+    public Task<IActionResult> GetMemberships(
+        [FromQuery] long invoiceId = 0)
+    {
+        return Run(
+            async () => Ok(await _repository.GetMembershipIdsAsync(invoiceId)),
+            "Failed to load the memberships.");
+    }
+
+
     [HttpGet("membership-cards")]
     public Task<IActionResult> GetMembershipCards()
     {

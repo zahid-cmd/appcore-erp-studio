@@ -321,9 +321,15 @@
                     <div class="lr-card lr-head">
 
                         <div class="lr-head-info">
+                            <!-- Owner 2026-12-07 : a customer / supplier ledger's
+                                 phone is taken off the name and shown apart -->
                             <div class="lr-head-title">
-                                <b [title]="statement.LedgerName">{{ statement.LedgerName }}</b>
+                                <b [title]="statement.LedgerName">{{ statementTitle }}</b>
                                 <span class="lr-pill">Normal {{ statement.Mode }}</span>
+                                @if (statementPhone)
+                                {
+                                    <span class="lr-phone" title="Phone"><i class="fas fa-phone"></i>{{ statementPhone }}</span>
+                                }
                                 @if (statement.ShowCancelled)
                                 {
                                     <span class="lr-pill lr-pill-warn">Cancelled shown</span>
@@ -335,6 +341,16 @@
                                     <span class="lr-code">{{ statement.LedgerCode }}</span>
                                 }
                                 <span class="lr-clip" [title]="statementPath">{{ statementPath }}</span>
+                                <span class="lr-head-when">
+                                    <b>{{ date(statement.From) }} – {{ date(statement.To) }}</b>
+                                    <span>{{ statement.BranchName }}</span>
+                                    <button
+                                        type="button"
+                                        class="lr-link"
+                                        (click)="backToSummary()">
+                                        Summary
+                                    </button>
+                                </span>
                             </div>
                         </div>
 
@@ -355,19 +371,6 @@
                                 <span>Closing</span>
                                 <b>{{ balance(statement.Closing) }}</b>
                             </div>
-                        </div>
-
-                        <div class="lr-head-period">
-                            <b>{{ date(statement.From) }} – {{ date(statement.To) }}</b>
-                            <span>
-                                {{ statement.BranchName }} ·
-                                <button
-                                    type="button"
-                                    class="lr-link"
-                                    (click)="backToSummary()">
-                                    Summary
-                                </button>
-                            </span>
                         </div>
 
                     </div>
@@ -682,6 +685,10 @@
                             <div class="lr-head-sub">
                                 <span class="lr-pill">Summary · {{ summaryRows.length }} {{ page.itemWord }}{{ summaryRows.length === 1 ? '' : 's' }}</span>
                                 <span class="lr-clip">Click a {{ page.itemWord }} to open its statement</span>
+                                <span class="lr-head-when">
+                                    <b>{{ date(summary.From) }} – {{ date(summary.To) }}</b>
+                                    <span>{{ summary.BranchName }}</span>
+                                </span>
                             </div>
                         </div>
 
@@ -702,11 +709,6 @@
                                 <span>Closing</span>
                                 <b>{{ balance(sumTotals.Closing) }}</b>
                             </div>
-                        </div>
-
-                        <div class="lr-head-period">
-                            <b>{{ date(summary.From) }} – {{ date(summary.To) }}</b>
-                            <span>{{ summary.BranchName }}</span>
                         </div>
 
                     </div>

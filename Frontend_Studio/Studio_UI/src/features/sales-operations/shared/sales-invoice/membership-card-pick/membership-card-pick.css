@@ -547,14 +547,16 @@
     font-weight: 600;
 }
 
-/* the facilities of the card : six mini cards in one row, the
-   same on every card, as tall as the panel (owner 2026-12-04) */
+/* the facilities of the card : mini cards in ONE row however
+   many there are, the same on every card, as tall as the panel
+   (owner 2026-12-04; one line always, owner 2026-12-07) */
 .mcp-facts
 {
     flex: 1 1 auto;
     display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: 8px;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 6px;
 }
 
 .mcp-fact
@@ -565,7 +567,8 @@
     justify-content: center;
     gap: 2px;
     min-width: 0;
-    padding: 8px 4px 6px;
+    padding: 8px 2px 6px;
+    overflow: hidden;
     border: 1px solid #dbe5f3;
     border-radius: 12px;
     background: linear-gradient(180deg, #ffffff 0%, #f3f7fd 100%);
@@ -591,7 +594,7 @@
 .mcp-fact b
 {
     color: #0f172a;
-    font-size: 15.5px;
+    font-size: 14.5px;
     font-weight: 700;
     white-space: nowrap;
 }
@@ -599,7 +602,7 @@
 .mcp-fact small
 {
     color: #64748b;
-    font-size: 12.5px;
+    font-size: 11.5px;
     white-space: nowrap;
 }
 
@@ -692,6 +695,7 @@
 {
     .mcp-facts
     {
+        grid-auto-flow: row;
         grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 

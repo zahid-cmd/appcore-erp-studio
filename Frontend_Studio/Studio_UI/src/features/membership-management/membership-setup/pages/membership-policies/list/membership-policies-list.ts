@@ -794,6 +794,7 @@ implements OnInit, OnDestroy
                                 DiscountDisplay:
                                     [
                                         item.SparePartsDiscountPercent,
+                                        item.LubricantDiscountPercent,
                                         item.AccessoriesDiscountPercent,
                                         item.ServiceChargeDiscountPercent
                                     ]
@@ -807,6 +808,7 @@ implements OnInit, OnDestroy
                                     +
                                     [
                                         item.OutsideSparePartsDiscountPercent,
+                                        item.OutsideLubricantDiscountPercent,
                                         item.OutsideAccessoriesDiscountPercent,
                                         item.OutsideServiceChargeDiscountPercent
                                     ]
