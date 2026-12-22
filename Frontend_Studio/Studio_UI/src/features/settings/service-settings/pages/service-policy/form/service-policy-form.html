@@ -150,17 +150,20 @@
                                 (valueChange)="onGeneralValueChange('FollowUpYears', $event)">
                             </app-textbox>
 
-                            <!-- the charge of a General Service (owner 2026-12-06) :
-                                 Job Card Opening puts it on the job -->
-                            <app-textbox
-                                label="General Service Charge"
-                                placeholder="e.g. 500"
-                                inputMode="numeric"
-                                [value]="entity.GeneralServiceCharge ? '' + entity.GeneralServiceCharge : ''"
-                                [maxLength]="7"
+                            <!-- the General Service (owner 2026-12-10) : one
+                                 Customized Service; Job Card Opening puts it on
+                                 the job at its Service Charge. It replaced the
+                                 typed General Service Charge (2026-12-06) -->
+                            <app-search-dropdown
+                                label="General Service"
+                                placeholder="Select"
+                                [items]="generalServiceItems"
+                                [value]="entity.GeneralCustomizedServiceId || 0"
                                 [disabled]="isViewMode || isSaving"
-                                (valueChange)="onGeneralValueChange('GeneralServiceCharge', $event)">
-                            </app-textbox>
+                                [attr.title]="generalServiceHint"
+                                [panelMinWidth]="340"
+                                (valueChange)="onGeneralServiceChange($event)">
+                            </app-search-dropdown>
 
                         </div>
 
@@ -198,6 +201,23 @@
                                 [(value)]="entity.AssociatedLedgerName"
                                 [readonly]="true">
                             </app-textbox>
+
+                        </div>
+
+                        <!-- Claim Cut Account (owner 2026-12-11) : what the
+                             brand cuts off a free service claim goes here -->
+                        <div class="ws-grid ws-cols-3">
+
+                            <app-search-dropdown
+                                label="Claim Cut Account"
+                                placeholder="The account that takes what the brand cuts off a claim"
+                                [items]="cutLedgerItems"
+                                labelField="label"
+                                valueField="value"
+                                [value]="entity.ClaimCutLedgerCode || null"
+                                (valueChange)="onCutLedger($event)"
+                                [disabled]="isSaving">
+                            </app-search-dropdown>
 
                         </div>
 

@@ -101,7 +101,6 @@ from '../../../../../shared/components/utilities/orbit-loader/orbit-loader';
 
 import
 {
-    ControlTabsComponent,
     ControlTab
 }
 from '../../../../../shared/components/controls/control-tabs/control-tabs';
@@ -238,6 +237,8 @@ interface MonthColumn
     // the line : model 0 ; segment '' or SP / LUB
     segment:string;
     measure:LiftingMeasure;
+    // Spare Parts : lubricant of an electric brand (shown, locked)
+    disabled?:boolean;
 }
 
 // one month of the Analysis step
@@ -296,7 +297,6 @@ function cellKey
         StepTabsComponent,
         WorkspaceArtComponent,
         OrbitLoaderComponent,
-        ControlTabsComponent,
         SearchDropdownComponent,
         TextboxComponent,
         NotePadComponent,
@@ -460,6 +460,12 @@ export class LiftingForm
 
     supplierItems:
         Option[] =
+        [];
+
+    // every supplier of the page's supply type, with its brand
+    // (0 : no brand) ; the dropdown shows the chosen brand's
+    private supplierPool:
+        { option:Option; brandId:number }[] =
         [];
 
     centreItems:
@@ -719,14 +725,14 @@ export class LiftingForm
                 ({
                     label:b.BrandName,
                     value:Number(b.BrandId),
-                    code:this.units ? (b.SupplierName || 'No distributor') : b.BrandCode
+                    code:b.BrandCode
                 })
             );
 
         const supplyType =
             LIFTING_SUPPLY_TYPES[this.pageType].toLowerCase();
 
-        this.supplierItems =
+        this.supplierPool =
             (setup?.Suppliers ?? [])
                 .filter
                 (
@@ -734,7 +740,9 @@ export class LiftingForm
                         s.IsActive
                         && ['', 'general', supplyType].includes(String(s.SupplyType ?? '').trim().toLowerCase())
                 )
-                .map(s => ({ label:s.SupplierName, value:s.SupplierCode, code:s.SupplierCode }));
+                .map(s => ({ option:{ label:s.SupplierName, value:s.SupplierCode, code:s.SupplierCode }, brandId:Number(s.BrandId) || 0 }));
+
+        this.filterSuppliers();
 
         this.centreItems =
             (setup?.Centres ?? []).map(c => ({ label:c.BranchName, value:Number(c.BranchId) }));
@@ -758,10 +766,65 @@ export class LiftingForm
             keys.sort();
         }
 
+        // a year sharing a month with one already added for the same
+        // brand + supplier / centre is not offered (owner 2026-12-11)
+        const free =
+            keys.filter(k => !this.takenBy(k));
+
+        if (this.startMonth && this.takenBy(this.startMonth) && !this.locked)
+        {
+            const next =
+                free.find(k => k >= this.startMonth)
+                ?? [...free].reverse()[0];
+
+            if (next)
+            {
+                this.onStart(next);
+            }
+        }
+
         this.startItems =
-            keys
+            free
                 .reverse()
                 .map(k => ({ label:`${monthLabel(k)}  →  ${monthLabel(addMonths(k, 11))}`, value:k }));
+    }
+
+
+    // the lifting already added whose year shares a month with a
+    // year starting at this month (same brand + supplier / centre)
+    takenBy
+    (
+        start:
+            string
+    ):
+        { LiftingNo:string } | null
+    {
+        const centre =
+            this.kind === 'CENTRE';
+
+        if (centre ? !this.branchId : (!this.brandId || !this.supplierCode))
+        {
+            return null;
+        }
+
+        const index =
+            (key:string) =>
+                Number(key.substring(0, 4)) * 12 + Number(key.substring(5, 7));
+
+        const at =
+            index(toMonthKey(start));
+
+        return (this.setup?.Taken ?? []).find
+        (
+            t =>
+                t.PublicId !== this.lifting?.PublicId
+                && (t.Kind === 'CENTRE') === centre
+                && (centre
+                    ? Number(t.BranchId) === Number(this.branchId)
+                    : Number(t.BrandId) === Number(this.brandId)
+                        && String(t.SupplierCode).toUpperCase() === String(this.supplierCode).toUpperCase())
+                && Math.abs(index(toMonthKey(t.StartMonth)) - at) < 12
+        ) ?? null;
     }
 
 
@@ -783,6 +846,8 @@ export class LiftingForm
 
         this.supplierCode =
             lifting.SupplierCode || null;
+
+        this.filterSuppliers();
 
         this.branchId =
             Number(lifting.BranchId) || null;
@@ -816,9 +881,12 @@ export class LiftingForm
 
         for (const l of lifting.Lines ?? [])
         {
+            const segment =
+                this.pageType === 'SP' && !l.Segment ? 'SP' : l.Segment;
+
             this.cells.set
             (
-                cellKey(l.ModelId, l.Segment, l.MonthStart),
+                cellKey(l.ModelId, segment, l.MonthStart),
                 {
                     qty:Number(l.Qty) || 0,
                     amount:Number(l.Amount) || 0
@@ -954,6 +1022,16 @@ export class LiftingForm
     }
 
 
+    // the lubricant is open to every brand (owner 2026-12-12) : a
+    // brand can have electric and petrol bikes alike ; the
+    // lubricant row is optional, left empty it is no target
+    get isElectric():
+        boolean
+    {
+        return false;
+    }
+
+
     get brandModels():
         { ModelId:number; ModelName:string }[]
     {
@@ -1002,9 +1080,7 @@ export class LiftingForm
             return 'Service centre';
         }
 
-        return this.units
-            ? this.distributorText
-            : (this.supplierItems.find(s => String(s.value).toUpperCase() === String(this.supplierCode ?? '').toUpperCase())?.label ?? '');
+        return (this.supplierItems.find(s => String(s.value).toUpperCase() === String(this.supplierCode ?? '').toUpperCase())?.label ?? '');
     }
 
 
@@ -1120,20 +1196,67 @@ export class LiftingForm
             }
         }
 
-        // a supplier tied to the brand comes first to mind
-        if (!this.units && !this.supplierCode)
+        // an electric brand takes no lubricant
+        if (this.pageType === 'SP' && this.isElectric)
         {
-            const tied =
-                (this.setup?.Suppliers ?? []).find(s => Number(s.BrandId) === id && s.IsActive);
-
-            if (tied)
+            for (const key of [...this.cells.keys()])
             {
-                this.supplierCode =
-                    tied.SupplierCode;
+                if (key.split('|')[1] === 'LUB')
+                {
+                    this.cells.delete(key);
+                }
             }
         }
 
+        // the suppliers of the new brand ; one of another brand goes
+        this.filterSuppliers();
+
+        if (this.supplierCode && !this.supplierItems.some(s => String(s.value).toUpperCase() === String(this.supplierCode).toUpperCase()))
+        {
+            this.supplierCode =
+                null;
+        }
+
+        // the brand's distributor (MB) or a supplier tied to the
+        // brand comes first to mind
+        if (!this.supplierCode)
+        {
+            const own =
+                this.units ? String(this.brand?.SupplierCode ?? '').trim() : '';
+
+            const tied =
+                own
+                    ? null
+                    : (this.setup?.Suppliers ?? []).find(s => Number(s.BrandId) === id && s.IsActive);
+
+            const code =
+                own || tied?.SupplierCode || '';
+
+            if (code && this.supplierItems.some(s => String(s.value).toUpperCase() === code.toUpperCase()))
+            {
+                this.supplierCode =
+                    code;
+            }
+        }
+
+        this.buildStartItems();
+
         this.check();
+    }
+
+
+    // the dropdown : the chosen brand's suppliers and those with
+    // no brand (local vendors) ; no brand chosen : every one
+    private filterSuppliers():
+        void
+    {
+        const id =
+            Number(this.brandId) || 0;
+
+        this.supplierItems =
+            this.supplierPool
+                .filter(s => !id || s.brandId === 0 || s.brandId === id)
+                .map(s => s.option);
     }
 
 
@@ -1146,6 +1269,8 @@ export class LiftingForm
     {
         this.supplierCode =
             value ? String(value) : null;
+
+        this.buildStartItems();
 
         this.check();
     }
@@ -1160,6 +1285,8 @@ export class LiftingForm
     {
         this.branchId =
             Number(value) || null;
+
+        this.buildStartItems();
 
         this.check();
     }
@@ -1282,9 +1409,25 @@ export class LiftingForm
     get columns():
         MonthColumn[]
     {
-        if (this.kind === 'CENTRE')
+        // Spare Parts (a brand + supplier or a service centre) :
+        // spare parts and lubricant apart ; an electric brand's
+        // lubricant stays on screen, locked
+        if (this.kind === 'CENTRE' || this.pageType === 'SP')
         {
-            return LIFTING_SEGMENTS.map(s => ({ key:s.id, label:`${s.label} (Tk)`, segment:s.id, measure:'amount' as LiftingMeasure }));
+            const noLubricant =
+                this.kind === 'BRAND' && this.isElectric;
+
+            return LIFTING_SEGMENTS.map
+            (
+                s =>
+                ({
+                    key:s.id,
+                    label:`${s.label} (Tk)`,
+                    segment:s.id,
+                    measure:'amount' as LiftingMeasure,
+                    disabled:s.id === 'LUB' && noLubricant
+                })
+            );
         }
 
         // motor bikes : units only (owner 2026-12-08)
@@ -1532,18 +1675,20 @@ export class LiftingForm
     fillEvery():
         void
     {
-        for (const c of this.columns)
-        {
-            if (this.value(0, c.segment, this.months[0], c.measure))
-            {
-                this.fillAll(c);
-            }
-            else
-            {
-                this.toast.info('Fill Months', `Enter ${monthLabel(this.months[0])} first : it goes to every month.`);
+        // every row whose first month is set ; none : a hint
+        const rows =
+            this.columns.filter(c => !c.disabled && this.value(0, c.segment, this.months[0], c.measure));
 
-                return;
-            }
+        if (rows.length === 0)
+        {
+            this.toast.info('Fill Months', `Enter ${monthLabel(this.months[0])} first : it goes to every month.`);
+
+            return;
+        }
+
+        for (const c of rows)
+        {
+            this.fillAll(c);
         }
     }
 
@@ -1649,11 +1794,21 @@ export class LiftingForm
                 ? (!this.branchId ? 'Choose the service centre.' : '')
                 : !this.brandId
                     ? 'Choose the brand.'
-                    : (!this.units && !this.supplierCode ? 'Choose the supplier.' : '');
+                    : (!this.supplierCode ? 'Choose the supplier.' : '');
 
         if (problem || !this.startMonth)
         {
             this.toast.warning('Check The Form', problem || 'Choose the first month of the target year.');
+
+            return;
+        }
+
+        const taken =
+            this.takenBy(this.startMonth);
+
+        if (taken)
+        {
+            this.toast.warning('Already Added', `${taken.LiftingNo} already covers some of these months. Choose another target year.`);
 
             return;
         }
@@ -1670,6 +1825,11 @@ export class LiftingForm
                 key.split('|');
 
             if (!months.has(month) || (c.qty === 0 && c.amount === 0))
+            {
+                continue;
+            }
+
+            if (segment === 'LUB' && this.kind === 'BRAND' && this.pageType === 'SP' && this.isElectric)
             {
                 continue;
             }
@@ -1696,7 +1856,7 @@ export class LiftingForm
         {
             TargetKind:this.kind,
             BrandId:this.kind === 'BRAND' ? Number(this.brandId) || 0 : 0,
-            SupplierCode:this.kind === 'BRAND' && !this.units ? String(this.supplierCode ?? '') : '',
+            SupplierCode:this.kind === 'BRAND' ? String(this.supplierCode ?? '') : '',
             BranchId:this.kind === 'CENTRE' ? Number(this.branchId) || 0 : 0,
             StartMonth:this.startMonth,
             Remarks:this.remarks.trim(),
@@ -1804,10 +1964,25 @@ export class LiftingForm
     }
 
 
+    // back to the list of the same page : the url's own path, the
+    // add / edit / view part becomes list (owner 2026-12-12)
     onBackToList():
         void
     {
-        void this.router.navigate(['list'], { relativeTo:this.route.parent });
+        const path =
+            this.router.url.split(/[?#]/)[0];
+
+        const list =
+            path.replace(/\/(add|edit\/[^/]+|view\/[^/]+)\/?$/i, '/list');
+
+        if (list === path)
+        {
+            void this.router.navigate(['list'], { relativeTo:this.route.parent });
+
+            return;
+        }
+
+        void this.router.navigateByUrl(list, { replaceUrl:true });
     }
 
 

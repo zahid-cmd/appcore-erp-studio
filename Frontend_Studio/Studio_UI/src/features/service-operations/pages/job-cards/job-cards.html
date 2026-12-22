@@ -24,6 +24,7 @@
                     [command1Title]="desk === 'assignment' ? 'Assign a job : pick it, then its time and people' : ''"
                     [command1Permission]="desk === 'assignment' ? '' : 'add'"
                     [command1Visible]="desk !== 'assignment' || access.CanAssign"
+                    [command1Disabled]="!!cashBlock"
                     (command1Click)="desk === 'assignment' ? goToStage('assignment') : add()"
                     command2Text="Refresh"
                     command2Icon="fas fa-rotate-right"
@@ -59,12 +60,14 @@
 
             <!-- the stages after the opening : each on its own page -->
 
-            @if (!desk)
+            @if (!desk || desk === 'assignment')
             {
                 <div
                     pageToolbarRight
                     class="jc-stage-btns">
 
+                    @if (!desk)
+                    {
                     <button
                         type="button"
                         class="jc-stage-btn"
@@ -83,6 +86,22 @@
                         <i class="fas fa-file-invoice-dollar"></i>
                         Job Closing
                     </button>
+                    }
+
+                    <!-- Waiting to Start (owner 2026-12-08) : the bays
+                         and the jobs that wait for their start -->
+                    <button
+                        type="button"
+                        class="jc-stage-btn jc-stage-wait"
+                        title="The jobs that wait for their start, and the bays"
+                        (click)="openStartQueue()">
+                        <i class="fas fa-hourglass-half"></i>
+                        Waiting to Start
+                        @if (waitingStartCount > 0)
+                        {
+                            <b>{{ waitingStartCount }}</b>
+                        }
+                    </button>
 
                 </div>
             }
@@ -100,6 +119,12 @@
             </app-search-dropdown>
 
         </app-page-toolbar>
+
+        <!-- Daily Cash Remittance : why the work is stopped now -->
+        @if (cashBlock)
+        {
+            <div class="ws-cash-stop"><i class="fas fa-circle-xmark"></i><span>Blocked : {{ cashBlock }}</span></div>
+        }
 
         <app-page-canvas
             [config]="listConfig">
@@ -694,6 +719,27 @@
                             <i class="fas fa-motorcycle"></i>
                             <span>Bike</span>
 
+                            <!-- the customer has several bikes : one is
+                                 chosen here (owner 2026-12-09 : the small
+                                 chips under the header went unseen) -->
+                            @if (showBikePick)
+                            {
+                                <div
+                                    class="jc-bike-pick"
+                                    [class.jc-bike-pick-wait]="bikePickWaiting"
+                                    [title]="bikePickWaiting ? 'The customer has several bikes : select one' : 'The bike of this job card'">
+                                    <app-search-dropdown
+                                        [placeholder]="'Select bike (' + customerBikes.length + ')'"
+                                        [items]="bikePickItems"
+                                        labelField="label"
+                                        valueField="value"
+                                        [value]="bikePickValue"
+                                        [panelMinWidth]="430"
+                                        (valueChange)="onBikePick($event)">
+                                    </app-search-dropdown>
+                                </div>
+                            }
+
                             <!-- the New Job page : a bike we do not sell
                                  (another brand, model or colour) -->
                             @if (simple && mode === 'add')
@@ -701,6 +747,7 @@
                                 <button
                                     type="button"
                                     class="jc-cust-add"
+                                    [class.jc-cust-add-next]="showBikePick"
                                     [disabled]="!canOpenBikeAdd"
                                     [title]="canOpenBikeAdd ? 'A bike not in the list : add its brand, model and colour' : 'Opens for a picked customer who has no saved bike, after Bike not found is picked in the Motor Bike list'"
                                     (click)="openBikeAdd()">
@@ -709,40 +756,6 @@
                                 </button>
                             }
                         </div>
-
-                        <!-- the customer has several bikes : one is chosen -->
-
-                        @if (mode === 'add' && bikeChoices.length)
-                        {
-                            <div class="se-found appcore-scrollbar">
-
-                                <span class="se-found-none">The bikes of the customer : choose one.</span>
-
-                                @for (bike of bikeChoices; track $index)
-                                {
-                                    <button
-                                        type="button"
-                                        class="se-bike"
-                                        [class.jc-bike-busy]="!!bike.OpenJobCardNo"
-                                        [title]="bike.OpenJobCardNo ? 'This bike has an open job card' : 'Take this bike'"
-                                        (click)="pickBike(bike)">
-                                        <span>{{ bikeLine(bike) }}</span>
-                                        @if (bike.OpenJobCardNo)
-                                        {
-                                            <small>Open : {{ bike.OpenJobCardNo }}</small>
-                                        }
-                                    </button>
-                                }
-
-                                <button
-                                    type="button"
-                                    class="se-bike se-bike-new"
-                                    (click)="otherBike()">
-                                    <span><i class="fas fa-plus"></i> Another bike : type it</span>
-                                </button>
-
-                            </div>
-                        }
 
                         <div class="se-fields se-fields-3">
 
@@ -929,6 +942,25 @@
                                  side (owner 2026-12-05) : always shown, the one
                                  that does not apply is blocked, and only the
                                  free service to use first can be picked -->
+                            <!-- Special Service (owner 2026-12-11) : the job is
+                                 opened for one Customized Service; the two
+                                 other boxes do not apply -->
+                            @if (isSpecial)
+                            {
+                                <app-search-dropdown
+                                    label="Special Service"
+                                    placeholder="Which service?"
+                                    [items]="specialItems"
+                                    labelField="label"
+                                    valueField="value"
+                                    [value]="specialId"
+                                    [required]="true"
+                                    [disabled]="!canEdit"
+                                    (valueChange)="onSpecial($event)">
+                                </app-search-dropdown>
+                            }
+                            @else
+                            {
                             @if (canEdit && (scheduleItems.length > 0 || !scheduleName))
                             {
                                 <app-search-dropdown
@@ -987,6 +1019,7 @@
                                     [value]="card?.MembershipText ?? ''"
                                     [disabled]="true">
                                 </app-textbox>
+                            }
                             }
                     </ng-template>
 
@@ -1248,7 +1281,7 @@
                                     <app-search-dropdown
                                         label="Observation"
                                         placeholder="Pick what the customer says or what is seen on the bike"
-                                        [items]="observationItems"
+                                        [items]="observationChoices"
                                         labelField="label"
                                         valueField="value"
                                         [value]="observationPick"
@@ -1312,6 +1345,31 @@
                                         </button>
 
                                     </div>
+
+                                    <!-- the observations of the list that match what
+                                         is typed (owner 2026-12-12) -->
+                                    @if (newObsMatches.length > 0)
+                                    {
+                                        <div class="jc-obs-match">
+
+                                            <span class="jc-obs-match-title"><i class="fas fa-circle-info"></i> Already in the list :</span>
+
+                                            @for (match of newObsMatches; track match.id)
+                                            {
+                                                <button
+                                                    type="button"
+                                                    class="jc-obs-match-chip"
+                                                    [class.is-on]="match.onJob"
+                                                    [disabled]="match.onJob"
+                                                    [title]="match.onJob ? 'On this job already' : 'Use this one : it goes onto the job'"
+                                                    (click)="pickNewObsMatch(match.id)">
+                                                    <i class="fas" [class.fa-check]="match.onJob" [class.fa-plus]="!match.onJob"></i>
+                                                    {{ match.label }}
+                                                </button>
+                                            }
+
+                                        </div>
+                                    }
                                 }
                             }
 
@@ -1506,17 +1564,21 @@
                                     {
                                         <small class="jcw-warn">{{ notIssuedCount }} not issued</small>
                                     }
-                                    <small class="jcw-count">{{ workParts.length }} {{ workParts.length === 1 ? 'line' : 'lines' }}  -  {{ money(workPartsTotal) }}</small>
+                                    <small class="jcw-count">{{ workParts.length }} {{ workParts.length === 1 ? 'line' : 'lines' }}  -  {{ money(workPartsTotal) }}{{ workPartsDiscount > 0 ? '  -  discount ' + money(workPartsDiscount) : '' }}</small>
                                 </div>
 
                                 <div class="jcw-row jcw-row-parts jcw-head">
                                     <span>#</span>
                                     <span>Part</span>
                                     <span class="jcw-right">Allocated</span>
-                                    <span class="jcw-right">Issued</span>
-                                    <span class="jcw-right">Not Issued</span>
+                                    <span class="jcw-right" title="All that went out to the job">Issued</span>
+                                    <span class="jcw-right" title="Came back by Parts Returns">Returned</span>
+                                    <span class="jcw-right" title="Issued less returned : what the job holds">With Job</span>
+                                    <span class="jcw-right" title="Allocated, not with the job">Not Issued</span>
                                     <span class="jcw-right">Rate</span>
                                     <span class="jcw-right">Amount</span>
+                                    <span class="jcw-right" title="Expected on the bill : the better of the campaign and the membership card">Discount</span>
+                                    <span class="jcw-right">Net</span>
                                 </div>
 
                                 <div class="jcw-rows appcore-scrollbar">
@@ -1530,10 +1592,24 @@
                                                 <small>{{ part.ItemCode }}{{ part.Note ? '   ' + part.Note : '' }}</small>
                                             </span>
                                             <span class="jcw-right">{{ part.Quantity }}</span>
+                                            <span class="jcw-right">{{ part.ItemId == null ? '-' : ((part.Issued || 0) + (part.Returned || 0)) }}</span>
+                                            <span class="jcw-right jcw-back">{{ (part.Returned || 0) > 0 ? part.Returned : '-' }}</span>
                                             <span class="jcw-right">{{ part.ItemId == null ? '-' : (part.Issued || 0) }}</span>
                                             <span class="jcw-right jcw-short">{{ notIssued(part) > 0 ? notIssued(part) : '-' }}</span>
                                             <span class="jcw-right">{{ money(part.Rate) }}</span>
                                             <span class="jcw-right"><b>{{ money(part.Amount) }}</b></span>
+                                            <span class="jcw-right jcw-disc" [attr.data-source]="workDiscountSource('parts', i)">
+                                                @if (workDiscount('parts', i) > 0)
+                                                {
+                                                    <b>{{ money(workDiscount('parts', i)) }}</b>
+                                                    <small>{{ workDiscountNote('parts', i) }}</small>
+                                                }
+                                                @else
+                                                {
+                                                    <i>-</i>
+                                                }
+                                            </span>
+                                            <span class="jcw-right jcw-net"><b>{{ money((part.Amount || 0) - workDiscount('parts', i)) }}</b></span>
                                         </div>
                                     }
 
@@ -1555,7 +1631,7 @@
                                 <div class="se-card-header">
                                     <i class="fas fa-screwdriver-wrench"></i>
                                     <span>Service Charges</span>
-                                    <small class="jcw-count">{{ workServices.length }} {{ workServices.length === 1 ? 'line' : 'lines' }}  -  {{ money(workServicesTotal) }}</small>
+                                    <small class="jcw-count">{{ workServices.length }} {{ workServices.length === 1 ? 'line' : 'lines' }}  -  {{ money(workServicesTotal) }}{{ workServicesDiscount > 0 ? '  -  discount ' + money(workServicesDiscount) : '' }}</small>
                                 </div>
 
                                 <div class="jcw-row jcw-row-services jcw-head">
@@ -1565,6 +1641,8 @@
                                     <span class="jcw-right">Qty</span>
                                     <span class="jcw-right">Charge</span>
                                     <span class="jcw-right">Amount</span>
+                                    <span class="jcw-right" title="Expected on the bill : the better of the campaign and the membership card">Discount</span>
+                                    <span class="jcw-right">Net</span>
                                 </div>
 
                                 <div class="jcw-rows appcore-scrollbar">
@@ -1581,6 +1659,18 @@
                                             <span class="jcw-right">{{ line.Quantity }}</span>
                                             <span class="jcw-right">{{ line.IsFree ? 'Free' : money(line.Rate) }}</span>
                                             <span class="jcw-right"><b>{{ money(line.Amount) }}</b></span>
+                                            <span class="jcw-right jcw-disc" [attr.data-source]="workDiscountSource('services', i)">
+                                                @if (workDiscount('services', i) > 0)
+                                                {
+                                                    <b>{{ money(workDiscount('services', i)) }}</b>
+                                                    <small>{{ workDiscountNote('services', i) }}</small>
+                                                }
+                                                @else
+                                                {
+                                                    <i>-</i>
+                                                }
+                                            </span>
+                                            <span class="jcw-right jcw-net"><b>{{ money((line.Amount || 0) - workDiscount('services', i)) }}</b></span>
                                         </div>
                                     }
 
@@ -1713,11 +1803,26 @@
 
                                     <div class="jcw-tile jcw-tile-total">
                                         <span>Total</span>
-                                        <b>{{ money(workPartsTotal + workServicesTotal + workOutTotal) }}</b>
-                                        <small>parts + service charges + outsourcing</small>
+                                        <b>{{ money(workPartsTotal + workServicesTotal + workOutTotal - workCampaignDiscount - workMemberDiscount) }}</b>
+                                        <small>parts + service charges + outsourcing{{ workCampaignDiscount + workMemberDiscount > 0 ? ' - discount' : '' }}</small>
                                     </div>
 
                                 </div>
+
+                                @if (workCampaignDiscount > 0 || workMemberDiscount > 0)
+                                {
+                                    <div class="jcw-less">
+                                        @if (workCampaignDiscount > 0)
+                                        {
+                                            <span data-source="Campaign">Campaign Discount <b>- {{ money(workCampaignDiscount) }}</b></span>
+                                        }
+                                        @if (workMemberDiscount > 0)
+                                        {
+                                            <span data-source="Member">Member Discount <b>- {{ money(workMemberDiscount) }}</b>{{ workMemberText ? '  (' + workMemberText + ')' : '' }}</span>
+                                        }
+                                        <small>Expected on the bill : a line takes the better of the two, never both.</small>
+                                    </div>
+                                }
 
                                 <div class="jcw-facts">
                                     <div><span>Status</span><b>{{ statusShown(card?.Status) || '-' }}</b></div>
@@ -1755,7 +1860,9 @@
 
                 <aside class="ws-panel">
 
-                    <div class="ws-hero">
+                    <!-- with the campaign box the drawing gets smaller,
+                         so the section does not scroll (owner 2026-12-12) -->
+                    <div class="ws-hero" [class.jc-with-campaign]="!!campaignHint">
 
                         <app-workspace-art theme="bike"></app-workspace-art>
 
@@ -1796,10 +1903,39 @@
                             }
                         </div>
 
+                        <!-- The Service Campaign of the bike : a floating
+                             box of the right section, with a bell (owner
+                             2026-12-12) -->
+                        @if (campaignHint)
+                        {
+                            <div class="jc-campaign" [title]="campaignHint">
+                                <div class="jc-campaign-head">
+                                    <span class="jc-campaign-bell"><i class="fas fa-bell"></i></span>
+                                    <div>
+                                        <b>Service Campaign</b>
+                                        <span class="jc-campaign-no">{{ campaign?.OfferNo }}</span>
+                                    </div>
+                                </div>
+                                <div class="jc-campaign-name">{{ campaign?.Name }}</div>
+                                <div class="jc-campaign-period">{{ campaign?.Period }}</div>
+                                <div class="jc-campaign-gives">
+                                    @for (give of campaignGives; track give)
+                                    {
+                                        <span class="jc-campaign-chip">{{ give }}</span>
+                                    }
+                                </div>
+                                <div class="jc-campaign-note">{{ campaignNote }}</div>
+                            </div>
+                        }
+
                         <ul class="ws-uses">
                             <!-- a saved card shows its times above : the notes
-                                 of a new job make room for them -->
-                            @if (!card)
+                                 of a new job make room for them; so does the
+                                 campaign box -->
+                            @if (campaignHint)
+                            {
+                            }
+                            @else if (!card)
                             {
                                 <li><i class="fas fa-ticket"></i><span>The serial token is the date and a number from 001 : 1118002 is the second job of 18 November</span></li>
                                 <li><i class="fas fa-hourglass-half"></i><span>After saving, the job waits in the list under Open as Pending</span></li>
@@ -2920,7 +3056,7 @@
                                                 <tr>
                                                     <td class="se-sl">{{ i + 1 }}</td>
                                                     <td><div class="se-item">{{ statusShown(row.Status) }}</div></td>
-                                                    <td>{{ dateTime(row.ChangedAt) }}</td>
+                                                    <td>{{ row.DocumentDay || '-' }}</td>
                                                     <td>{{ row.Note }}</td>
                                                 </tr>
                                             }
@@ -2951,6 +3087,10 @@
     }
 
     <app-toast></app-toast>
+
+    <!-- Waiting to Start (owner 2026-12-08) : the pop-up after Work
+         Done, and the Start of a list row -->
+    <ws-start-queue #startQueue (started)="loadList()"></ws-start-queue>
     <!-- Reopen Work (owner 2026-12-06) : the reason is asked. The
          look of the confirm dialog -->
     @if (reopenOpen)
@@ -2991,6 +3131,61 @@
                     </button>
                     <button type="button" class="rw-btn is-main" [disabled]="reopenBusy" (click)="saveReopen()">
                         <i class="fas fa-rotate-left"></i> Reopen Work
+                    </button>
+                </div>
+
+            </div>
+
+        </div>
+    }
+
+    <!-- Work Done (owner 2026-12-11) : the date and the time the
+         work was done are asked. The look of the confirm dialog -->
+    @if (doneOpen)
+    {
+        <div class="rw-pop" (click)="closeDone()">
+
+            <div class="rw-box" (click)="$event.stopPropagation()">
+
+                <div class="rw-head">
+                    <div class="rw-head-icon"><i class="fas fa-flag-checkered"></i></div>
+                    <div class="rw-head-title">Work Done</div>
+                </div>
+
+                <div class="rw-body">
+
+                    <div class="rw-card">
+                        <div class="rw-card-icon"><i class="fas fa-flag-checkered"></i></div>
+                        <div class="rw-card-text">
+                            <div class="rw-card-title">Work Done : {{ jobCardNo }}</div>
+                            <div class="rw-card-note">{{ card?.TechnicianName ? card?.TechnicianName + ' and the bay are' : 'The technician and the bay are' }} free after it. The job then waits for Job Card Closing.</div>
+                        </div>
+                    </div>
+
+                    <div class="wd-when">
+
+                        <app-datepicker
+                            label="Work Done Date"
+                            [required]="true"
+                            [value]="$any(asDate(doneDate))"
+                            (valueChange)="onDoneDate($event)">
+                        </app-datepicker>
+
+                        <label class="wd-time">
+                            <span>Time <em>*</em></span>
+                            <input type="time" [value]="doneTime" (input)="onDoneTime($any($event.target).value)">
+                        </label>
+
+                    </div>
+
+                </div>
+
+                <div class="rw-foot">
+                    <button type="button" class="rw-btn" [disabled]="isSaving" (click)="closeDone()">
+                        <i class="fas fa-xmark"></i> Not Yet
+                    </button>
+                    <button type="button" class="rw-btn is-main" [disabled]="isSaving" (click)="saveDone()">
+                        <i class="fas fa-flag-checkered"></i> Work Done
                     </button>
                 </div>
 

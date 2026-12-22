@@ -198,6 +198,7 @@ type OfferRow =
     &
     {
         PeriodText:string;
+        TypeSubText:string;
         StatusText:string;
     };
 
@@ -340,15 +341,14 @@ export class PromotionalOfferList
     readonly columns: ListTableColumn[] =
     [
         { header:'#', field:'serial', type:'serial', width:'50px', align:'center' },
-        { header:'Offer No', field:'OfferNo', width:'110px', align:'left', sortable:true },
-        { header:'Offer Name', field:'OfferName', width:'220px', align:'left', sortable:true },
-        { header:'Offer Type', field:'OfferType', width:'130px', align:'left', sortable:true },
-        { header:'Brand', field:'BrandName', width:'120px', align:'left', sortable:true, priority:2 },
-        { header:'Funded By', field:'FundedBy', width:'100px', align:'center', sortable:true, priority:3 },
-        { header:'Period', field:'PeriodText', width:'200px', align:'center', sortable:true },
-        { header:'Benefit', field:'BenefitText', width:'150px', align:'left' },
-        { header:'Covers', field:'TargetsText', width:'220px', align:'left', priority:2 },
-        { header:'Status', field:'StatusText', type:'status', width:'140px', align:'center', sortable:true },
+        // two-line rows (owner 2026-12-12) : the number under the
+        // name, brand and funding under the type, what is covered
+        // under the benefit; nothing is cut
+        { header:'Offer', field:'OfferName', subField:'OfferNo', width:'300px', align:'left', sortable:true },
+        { header:'Offer Type', field:'OfferType', subField:'TypeSubText', width:'200px', align:'left', sortable:true },
+        { header:'Period', field:'PeriodText', width:'230px', align:'center', sortable:true },
+        { header:'Benefit / Covers', field:'BenefitText', subField:'TargetsText', width:'420px', align:'left' },
+        { header:'Status', field:'StatusText', type:'status', width:'150px', align:'center', sortable:true },
         { header:'Actions', field:'actions', type:'actions', width:'180px', align:'center' }
     ];
 
@@ -521,6 +521,7 @@ export class PromotionalOfferList
                                 ({
                                     ...x,
                                     PeriodText:`${this.dateText(x.StartDate)} to ${this.dateText(x.EndDate)}`,
+                                    TypeSubText:[x.BrandName || 'All Brands', x.FundedBy ? `${x.FundedBy} funded` : ''].filter(v => !!v).join('  ||  '),
                                     StatusText:x.Status === 'Active' && x.Phase ? `Active · ${x.Phase}` : x.Status
                                 })
                             );

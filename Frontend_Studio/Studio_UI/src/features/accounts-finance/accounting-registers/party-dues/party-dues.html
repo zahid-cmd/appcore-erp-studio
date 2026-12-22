@@ -1,0 +1,163 @@
+<div class="app-list-page">
+
+    <app-page-header
+        [title]="words.title"
+        [subtitle]="words.subtitle"
+        [icon]="words.icon">
+
+        <div pageHeaderCenter>
+            <app-search-box
+                [value]="searchText"
+                [placeholder]="words.search"
+                (valueChange)="onSearch($event)">
+            </app-search-box>
+        </div>
+
+        <div pageHeaderRight>
+            <app-command-center
+                command1Text="Refresh"
+                command1Icon="fas fa-rotate-right"
+                (command1Click)="load()"
+                command2Text="Print"
+                command2Icon="fas fa-print"
+                command2Title="Print what the page shows"
+                [command2Visible]="canPrint"
+                (command2Click)="print()"
+                [command3Visible]="false">
+            </app-command-center>
+        </div>
+
+    </app-page-header>
+
+    <app-page-toolbar>
+
+        <app-control-tabs
+            pageToolbarLeft
+            [tabs]="tabItems"
+            [selectedTab]="view"
+            (selectedTabChange)="onTab($event)">
+        </app-control-tabs>
+
+        <div
+            pageToolbarRight
+            class="pd-filters">
+
+            <span class="pd-label">As On</span>
+
+            <app-datepicker
+                class="pd-date"
+                [value]="$any(asDate(asOn))"
+                (valueChange)="onAsOn($event)">
+            </app-datepicker>
+
+            <app-search-dropdown
+                class="pd-branch"
+                [class.pd-locked]="branchLocked"
+                placeholder="All branches"
+                [items]="branchItems"
+                labelField="label"
+                valueField="value"
+                [value]="branchId"
+                (valueChange)="onBranch($event)">
+            </app-search-dropdown>
+
+            @if (tab.typed)
+            {
+                <app-search-dropdown
+                    class="pd-type"
+                    placeholder="All types"
+                    [items]="typeItems"
+                    labelField="label"
+                    valueField="value"
+                    [value]="type || null"
+                    (valueChange)="onType($event)">
+                </app-search-dropdown>
+            }
+
+        </div>
+
+    </app-page-toolbar>
+
+    <!-- The list; the totals of the business lines are the summary line below it -->
+    <div class="pd-body">
+
+        <app-page-canvas
+            [config]="listConfig">
+
+            <div canvasBody>
+                <app-list-table
+                    [columns]="columns"
+                    [rows]="rows"
+                    [serialOffset]="(currentPage - 1) * pageSize"
+                    [loading]="loading"
+                    [error]="loadFailed"
+                    [actions]="listActions"
+                    emptyTitle="Nothing to show"
+                    [emptySubtitle]="tab.empty"
+                    detailKey="_id"
+                    [detailValue]="openId"
+                    [detailContext]="detailData"
+                    (rowClick)="onRow($event)"
+                    (cellClick)="onRow($event.row)">
+
+                    <!-- Party tabs : the bills of the row -->
+                    <ng-template
+                        #rowDetail
+                        let-row
+                        let-data="data">
+
+                        <div class="pd-bills">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th class="pd-bill-no">#</th>
+                                        @for (column of detailColumns; track column.Header)
+                                        {
+                                            <th
+                                                [style.width]="column.Width === 'auto' ? null : column.Width"
+                                                [style.text-align]="column.Align">
+                                                {{ column.Header }}
+                                            </th>
+                                        }
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @for (bill of data.rows; track $index)
+                                    {
+                                        <tr>
+                                            <td class="pd-bill-no">{{ $index + 1 }}</td>
+                                            @for (column of detailColumns; track column.Header; let i = $index)
+                                            {
+                                                <td [style.text-align]="column.Align">{{ bill[i] }}</td>
+                                            }
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+
+                    </ng-template>
+
+                </app-list-table>
+            </div>
+
+            <app-pagination
+                canvasFooter
+                [totalRecords]="totalRecords"
+                [currentPage]="currentPage"
+                [pageSize]="pageSize"
+                (pageChange)="onPageChange($event)"
+                (pageSizeChange)="onPageSizeChange($event)">
+            </app-pagination>
+
+        </app-page-canvas>
+
+    </div>
+
+    <app-summary-line
+        [items]="summaryItems">
+    </app-summary-line>
+
+    <app-toast></app-toast>
+
+</div>

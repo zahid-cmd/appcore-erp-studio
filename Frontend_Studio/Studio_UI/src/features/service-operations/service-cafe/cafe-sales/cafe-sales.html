@@ -1,0 +1,806 @@
+@if (mode === 'list')
+{
+    <div class="app-list-page">
+
+        <app-page-header
+            title="Cafe Sale"
+            subtitle="Counter sale of the cafe : posted at once, paid in full"
+            icon="fas fa-mug-hot">
+
+            <div pageHeaderCenter>
+                <app-search-box
+                    [value]="searchText"
+                    placeholder="Search sale no, customer, phone, receipt..."
+                    (valueChange)="onSearch($event)">
+                </app-search-box>
+            </div>
+
+            <div pageHeaderRight>
+                <app-command-center
+                    command1Text="New Sale"
+                    command1Icon="fas fa-plus"
+                    command1Permission="add"
+                    (command1Click)="add()"
+                    command2Text="Refresh"
+                    command2Icon="fas fa-rotate-right"
+                    (command2Click)="loadList()"
+                    [command3Visible]="false"
+                    rightCommandIcon="fas fa-clock-rotate-left"
+                    rightCommandTitle="Activity history"
+                    (rightCommandClick)="openHistory()">
+                </app-command-center>
+            </div>
+
+        </app-page-header>
+
+        <app-page-toolbar>
+
+            <app-control-tabs
+                pageToolbarLeft
+                [tabs]="tabs"
+                [selectedTab]="selectedTab"
+                (selectedTabChange)="onTab($event)">
+            </app-control-tabs>
+
+            <app-date-range
+                pageToolbarRight
+                [from]="range.from"
+                [to]="range.to"
+                [searching]="!!searchText.trim()"
+                (rangeChange)="onRange($event)">
+            </app-date-range>
+
+        </app-page-toolbar>
+
+        <app-page-canvas
+            [config]="listConfig">
+
+            <div canvasBody>
+                <app-list-table
+                    [columns]="columns"
+                    [rows]="rows"
+                    [serialOffset]="(currentPage - 1) * pageSize"
+                    [loading]="loading"
+                    [error]="loadFailed"
+                    [actions]="rowActions"
+                    emptyTitle="No cafe sale"
+                    emptySubtitle="Press New Sale to sell at the counter."
+                    (view)="view($event)">
+                </app-list-table>
+            </div>
+
+            <app-pagination
+                canvasFooter
+                [totalRecords]="totalRecords"
+                [currentPage]="currentPage"
+                [pageSize]="pageSize"
+                (pageChange)="onPageChange($event)"
+                (pageSizeChange)="onPageSizeChange($event)">
+            </app-pagination>
+
+        </app-page-canvas>
+
+        <app-summary-line
+            [items]="summaryItems"
+            noun="slips">
+        </app-summary-line>
+
+        <app-history-drawer
+            [opened]="historyOpened"
+            title="Cafe Sale History"
+            [items]="historyItems"
+            (closed)="closeHistory()">
+        </app-history-drawer>
+
+        <app-toast></app-toast>
+
+    </div>
+}
+@else
+{
+    <div class="app-form-page">
+
+        <app-page-header
+            [title]="pageTitle"
+            [subtitle]="mode === 'add' ? 'Pick the items, press Checkout; Save &amp; Post posts the sale at once' : 'The posted slip : print it, or cancel it with a reason'"
+            icon="fas fa-mug-hot">
+
+            <app-command-center
+                pageHeaderRight
+                [command1Visible]="mode === 'add' || sale?.Status === 'Posted'"
+                [command1Text]="mode === 'add' ? 'Checkout' : 'Print Slip'"
+                [command1Icon]="mode === 'add' ? 'fas fa-cash-register' : 'fas fa-print'"
+                [command1Permission]="$any(mode === 'add' ? 'add' : 'view')"
+                [command1Disabled]="isSaving || loading || loadFailed"
+                (command1Click)="mode === 'add' ? openPay() : printSlip()"
+                [command2Visible]="mode === 'add'"
+                command2Text="Clear"
+                command2Icon="fas fa-eraser"
+                command2Title="Start the slip again"
+                (command2Click)="clear()"
+                [command3Visible]="canCancel"
+                command3Text="Cancel Sale"
+                command3Icon="fas fa-ban"
+                command3Title="Cancel the receipt, reverse the journal and put the stock back"
+                (command3Click)="openCancel()"
+                rightCommandIcon="fas fa-arrow-left"
+                rightCommandTitle="Back to the list"
+                (rightCommandClick)="back()">
+            </app-command-center>
+
+        </app-page-header>
+
+        <app-page-toolbar>
+            <app-step-tabs
+                pageToolbarLeft
+                [steps]="steps"
+                current="form">
+            </app-step-tabs>
+        </app-page-toolbar>
+
+        <app-page-canvas
+            [config]="formConfig">
+
+            <div
+                canvasBody
+                class="ws-body st-fill appcore-scrollbar"
+                [class.st-busy]="loading || loadFailed">
+
+                @if (loading)
+                {
+                    <div class="cp-state">
+                        <app-orbit-loader></app-orbit-loader>
+                    </div>
+                }
+                @else if (loadFailed)
+                {
+                    <div class="cp-state">The cafe sale could not be loaded.</div>
+                }
+                @else
+                {
+
+                <!-- ================= LEFT ================= -->
+
+                <div class="ws-steps">
+                <div class="ws-step">
+
+                    @if (block)
+                    {
+                        <p class="cp-block">
+                            <i class="fas fa-circle-info"></i>
+                            {{ block }}
+                        </p>
+                    }
+
+                    @if (sale?.Status === 'Cancelled')
+                    {
+                        <p class="cp-block">
+                            <i class="fas fa-ban"></i>
+                            Cancelled : {{ sale?.CancelReason }}
+                        </p>
+                    }
+
+                    <!-- ============ THE SALE ============ -->
+
+                    <section class="ws-card">
+
+                        <header class="ws-card-head">
+                            <i class="fas fa-file-invoice"></i>
+                            <span>Sale</span>
+                            @if (!locked)
+                            {
+                                <button
+                                    type="button"
+                                    class="st-link-btn"
+                                    title="Add a new walk-in customer : name and phone"
+                                    (click)="openWalkIn()">
+                                    <i class="fas fa-user-plus"></i> New Customer
+                                </button>
+                            }
+                        </header>
+
+                        <div class="ws-grid st-cols-4">
+
+                            <app-textbox
+                                label="Sale No"
+                                [value]="saleNoText"
+                                [disabled]="true">
+                            </app-textbox>
+
+                            <app-textbox
+                                label="Date"
+                                [value]="dateText"
+                                [disabled]="true">
+                            </app-textbox>
+
+                            <app-textbox
+                                label="Service Center"
+                                [value]="centerName"
+                                [disabled]="true">
+                            </app-textbox>
+
+                            <app-textbox
+                                label="Goes Out Of"
+                                value="Cafe Stock"
+                                [disabled]="true">
+                            </app-textbox>
+
+                            @if (locked)
+                            {
+                                <app-textbox
+                                    label="Customer"
+                                    [value]="customerText"
+                                    [disabled]="true">
+                                </app-textbox>
+
+                                <app-textbox
+                                    label="Discount %"
+                                    [value]="discount > 0 ? '' + sale?.DiscountPercent : ''"
+                                    [disabled]="true">
+                                </app-textbox>
+
+                                <app-textbox
+                                    label="Discount (Tk)"
+                                    [value]="discount > 0 ? money(discount) : ''"
+                                    [disabled]="true">
+                                </app-textbox>
+
+                                <app-textbox
+                                    label="Remarks"
+                                    [value]="sale?.Remarks ?? ''"
+                                    [disabled]="true">
+                                </app-textbox>
+                            }
+                            @else
+                            {
+                                <app-search-dropdown
+                                    label="Customer"
+                                    placeholder="Search name, phone or code"
+                                    [required]="true"
+                                    [items]="customerItems"
+                                    labelField="label"
+                                    valueField="value"
+                                    [value]="customerId"
+                                    (valueChange)="onCustomer($event)">
+                                </app-search-dropdown>
+
+                                <app-textbox
+                                    label="Discount %"
+                                    [placeholder]="discountHint"
+                                    inputMode="decimal"
+                                    [maxLength]="6"
+                                    [value]="discountPercent"
+                                    [disabled]="!canDiscount"
+                                    (valueChange)="onDiscountPercent($event)">
+                                </app-textbox>
+
+                                <app-textbox
+                                    label="Discount (Tk)"
+                                    placeholder="Whole taka"
+                                    inputMode="numeric"
+                                    [maxLength]="8"
+                                    [value]="discountAmount"
+                                    [disabled]="!canDiscount"
+                                    (valueChange)="onDiscountAmount($event)">
+                                </app-textbox>
+
+                                <app-textbox
+                                    label="Remarks"
+                                    placeholder="Optional"
+                                    [maxLength]="300"
+                                    [value]="remarks"
+                                    (valueChange)="onRemarks($event)">
+                                </app-textbox>
+                            }
+
+                        </div>
+
+                    </section>
+
+                    <!-- ============ THE ITEMS ============ -->
+
+                    <section class="ws-card st-cart">
+
+                        <header class="ws-card-head st-card-head">
+                            <i class="fas fa-mug-saucer"></i>
+                            <span>Cafe Items{{ (sale ? sale.Lines.length : lines.length) ? ' · ' + (sale ? sale.Lines.length : lines.length) : '' }}</span>
+                            @if (!locked)
+                            {
+                                <button
+                                    type="button"
+                                    class="st-link-btn"
+                                    title="Product Shelf : pick what the customer takes"
+                                    (click)="openShelf()">
+                                    <i class="fas fa-store"></i> Shelf
+                                </button>
+                            }
+                        </header>
+
+                        @if (!locked && lines.length === 0)
+                        {
+                            <p class="st-empty">No item yet : open the Shelf and pick what the customer takes.</p>
+                        }
+                        @else
+                        {
+                            <div class="st-table-wrap">
+                                <table class="st-lines">
+
+                                    <colgroup>
+                                        <col class="st-c-no">
+                                        <col>
+                                        <col class="cp-c-unit">
+                                        @if (!locked)
+                                        {
+                                            <col class="cp-c-unit">
+                                        }
+                                        <col class="st-c-cost">
+                                        <col class="st-c-cost">
+                                        <col class="st-c-amt">
+                                        @if (!locked)
+                                        {
+                                            <col class="st-c-x">
+                                        }
+                                    </colgroup>
+
+                                    <thead>
+                                        <tr>
+                                            <th class="st-num">#</th>
+                                            <th>Item</th>
+                                            <th class="st-num">Unit</th>
+                                            @if (!locked)
+                                            {
+                                                <th class="st-num">In Stock</th>
+                                            }
+                                            <th class="st-num">Qty</th>
+                                            <th class="st-num">Price</th>
+                                            <th class="st-num">Amount</th>
+                                            @if (!locked)
+                                            {
+                                                <th></th>
+                                            }
+                                        </tr>
+                                    </thead>
+
+                                    <tbody>
+                                        @if (sale)
+                                        {
+                                            @for (line of sale.Lines; track line.CafeItemId; let i = $index)
+                                            {
+                                                <tr>
+                                                    <td class="st-num">{{ i + 1 }}</td>
+                                                    <td>
+                                                        <b>{{ line.ItemName }}</b>
+                                                        <span>{{ line.ItemCode }}</span>
+                                                    </td>
+                                                    <td class="st-num">{{ line.UnitName }}</td>
+                                                    <td class="st-num">{{ line.Quantity }}</td>
+                                                    <td class="st-num">{{ money(line.UnitPrice) }}</td>
+                                                    <td class="st-num st-amt">{{ money(line.Amount) }}</td>
+                                                </tr>
+                                            }
+                                        }
+                                        @else
+                                        {
+                                            @for (line of lines; track line.CafeItemId; let i = $index)
+                                            {
+                                                <tr>
+                                                    <td class="st-num">{{ i + 1 }}</td>
+                                                    <td>
+                                                        <b>{{ line.ItemName }}</b>
+                                                        <span>{{ line.ItemCode }}</span>
+                                                    </td>
+                                                    <td class="st-num">{{ line.UnitName }}</td>
+                                                    <td class="st-num">{{ stockOf(line) }}</td>
+                                                    <td class="st-num">
+                                                        <input
+                                                            class="st-in"
+                                                            type="text"
+                                                            inputmode="decimal"
+                                                            maxlength="9"
+                                                            placeholder="0"
+                                                            [value]="line.qty"
+                                                            (input)="onQty(line, $event)">
+                                                    </td>
+                                                    <td class="st-num">{{ money(line.price) }}</td>
+                                                    <td class="st-num st-amt">{{ money(amountOf(line)) }}</td>
+                                                    <td class="st-num">
+                                                        <button
+                                                            type="button"
+                                                            class="st-x"
+                                                            title="Take the item off"
+                                                            (click)="removeLine(i)">
+                                                            <i class="fas fa-xmark"></i>
+                                                        </button>
+                                                    </td>
+                                                </tr>
+                                            }
+                                        }
+                                    </tbody>
+
+                                    <tfoot>
+                                        <tr>
+                                            <td></td>
+                                            <td>Total</td>
+                                            <td></td>
+                                            @if (!locked)
+                                            {
+                                                <td></td>
+                                            }
+                                            <td class="st-num">{{ totalQty }}</td>
+                                            <td></td>
+                                            <td class="st-num">{{ money(gross) }}</td>
+                                            @if (!locked)
+                                            {
+                                                <td></td>
+                                            }
+                                        </tr>
+                                    </tfoot>
+
+                                </table>
+                            </div>
+                        }
+
+                    </section>
+
+                </div>
+                </div>
+
+                <!-- ================= RIGHT ================= -->
+
+                <aside class="ws-panel">
+
+                    <div class="ws-hero">
+                        <app-workspace-art
+                            theme="workspace"
+                            size="panel">
+                        </app-workspace-art>
+                    </div>
+
+                    <div class="ws-identity">
+                        <b>{{ saleNoText }}</b>
+                        <div class="ws-chips">
+                            <span
+                                class="ws-chip"
+                                [attr.data-tone]="statusTone">
+                                {{ status }}
+                            </span>
+                            <span class="ws-chip">{{ customerName }}</span>
+                        </div>
+                    </div>
+
+                    <div class="cf-bill">
+                        <div><span>Amount</span><b>{{ money(gross) }}</b></div>
+                        <div><span>Discount</span><b>{{ discount > 0 ? '- ' + money(discount) : '–' }}</b></div>
+                        <div class="cf-bill-pay"><span>{{ sale ? 'Paid' : 'To Pay' }}</span><b>Tk {{ money(net) }}</b></div>
+                    </div>
+
+                    <ul class="ws-uses">
+                        @if (sale)
+                        {
+                            <li><i class="fas fa-money-bill-wave"></i><span>{{ sale.PaymentText }}</span></li>
+                            <li><i class="fas fa-receipt"></i><span>Receipt Voucher <b>{{ sale.ReceiptVoucherNo }}</b></span></li>
+                        }
+                        @else
+                        {
+                            <li><i class="fas fa-user"></i><span>The sale goes to the customer's ledger. A discount (up to <b>{{ maxPercent }}%</b>) is not for a walk-in customer</span></li>
+                            <li><i class="fas fa-layer-group"></i><span>Stock goes out oldest batch first</span></li>
+                            <li><i class="fas fa-circle-info"></i><span>Paid in full : Cash, Bank, Check, MFS or POS</span></li>
+                        }
+                    </ul>
+
+                </aside>
+
+                }
+
+            </div>
+
+        </app-page-canvas>
+
+        <!-- CHECKOUT : the Payment Desk, as on the sales invoices -->
+        @if (payOpen)
+        {
+            <div class="cf-backdrop">
+
+                <div
+                    class="cf-modal"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="cf-desk-title">
+
+                    <div class="cf-head">
+
+                        <span class="cf-head-icon">
+                            <i class="fas fa-cash-register"></i>
+                        </span>
+
+                        <div class="cf-head-title">
+                            <strong id="cf-desk-title">Payment Desk</strong>
+                            <span>
+                                Slip Total <b>{{ money(net) }}</b>
+                                · Paid <b class="cf-emerald">{{ money(deskTotal) }}</b>
+                                · Balance <b [class.cf-rose]="deskRemaining > 0">{{ money(deskRemaining) }}</b>
+                            </span>
+                        </div>
+
+                        @if (deskRowCount > 0)
+                        {
+                            <div
+                                class="cf-progress"
+                                [class.cf-progress-done]="deskAllVerified">
+                                <span class="cf-progress-text">
+                                    <i [class]="deskAllVerified ? 'fa-regular fa-circle-check' : 'fas fa-list-check'"></i>
+                                    {{ deskVerifiedCount }} / {{ deskRowCount }} verified
+                                </span>
+                                <span class="cf-progress-track">
+                                    <span
+                                        class="cf-progress-bar"
+                                        [style.width.%]="deskProgress">
+                                    </span>
+                                </span>
+                            </div>
+                        }
+
+                        <button
+                            type="button"
+                            class="cf-x"
+                            title="Close"
+                            aria-label="Close"
+                            (click)="closePay()">
+                            <i class="fas fa-xmark"></i>
+                        </button>
+
+                    </div>
+
+                    <div class="cf-body">
+
+                        <div class="cf-entry">
+
+                            <app-dropdown
+                                label="Receipt Mode"
+                                placeholder="Select mode"
+                                [items]="deskModeItems"
+                                labelField="label"
+                                valueField="value"
+                                [value]="deskMode"
+                                (valueChange)="onDeskMode($event)">
+                            </app-dropdown>
+
+                            <app-search-dropdown
+                                label="Account"
+                                [placeholder]="deskLedgerPlaceholder"
+                                [items]="deskLedgerItems"
+                                labelField="label"
+                                valueField="value"
+                                [value]="deskLedgerCode || null"
+                                [disabled]="!deskMode || deskLedgerItems.length === 0"
+                                (valueChange)="onDeskLedger($event)">
+                            </app-search-dropdown>
+
+                            <app-textbox
+                                label="Amount"
+                                placeholder="0"
+                                inputMode="decimal"
+                                textCase="none"
+                                [value]="deskAmountText"
+                                (valueChange)="onDeskAmount($event)"
+                                (enterPressed)="addDeskRow()">
+                            </app-textbox>
+
+                            <button
+                                type="button"
+                                class="cf-add"
+                                [disabled]="deskRemaining <= 0 || isSaving"
+                                (click)="addDeskRow()">
+                                <i class="fas fa-plus"></i>
+                                Add
+                            </button>
+
+                        </div>
+
+                        <!-- head + three rows; more rows scroll inside -->
+                        <div class="cf-rows appcore-scrollbar">
+
+                            <table class="cf-table">
+
+                                <thead>
+                                    <tr>
+                                        <th class="cf-c cf-w-sl">SL</th>
+                                        <th class="cf-w-mode">Mode</th>
+                                        <th>Account</th>
+                                        <th class="cf-r cf-w-money">Amount</th>
+                                        <th class="cf-r cf-w-money">Charge</th>
+                                        <th class="cf-w-state">State</th>
+                                        <th class="cf-c cf-w-sl"></th>
+                                    </tr>
+                                </thead>
+
+                                <tbody>
+                                    @for (row of deskRows; track $index; let i = $index)
+                                    {
+                                        <tr>
+                                            <td class="cf-c cf-faint">{{ i + 1 }}</td>
+                                            <td>{{ row.Mode }}</td>
+                                            <td>
+                                                <div class="cf-part">{{ row.LedgerName }}</div>
+                                                <div class="cf-sub">{{ row.LedgerCode }}</div>
+                                            </td>
+                                            <td class="cf-r">{{ money(row.Amount) }}</td>
+                                            <td class="cf-r">
+                                                @if (row.ChargeAmount > 0)
+                                                {
+                                                    {{ money(row.ChargeAmount) }}
+                                                    <div class="cf-sub">{{ row.ChargeBorneBy }}</div>
+                                                }
+                                                @else
+                                                {
+                                                    <span class="cf-faint">-</span>
+                                                }
+                                            </td>
+                                            <td>
+                                                <span
+                                                    [class.cf-emerald]="deskRowReady(row)"
+                                                    [class.cf-amber]="!deskRowReady(row)">
+                                                    <i [class]="deskRowReady(row) ? 'fa-regular fa-circle-check' : 'fas fa-pen'"></i>
+                                                    {{ deskRowState(row) }}
+                                                </span>
+                                            </td>
+                                            <td class="cf-c">
+                                                <button
+                                                    type="button"
+                                                    class="cf-remove"
+                                                    title="Remove payment"
+                                                    aria-label="Remove payment"
+                                                    [disabled]="isSaving"
+                                                    (click)="removeDeskRow(i)">
+                                                    <i class="fa-regular fa-trash-can"></i>
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    }
+                                    @if (deskRows.length === 0)
+                                    {
+                                        <tr>
+                                            <td
+                                                class="cf-none"
+                                                colspan="7">
+                                                No payment yet.
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+
+                            </table>
+
+                        </div>
+
+                        @if (deskNeedsDetails)
+                        {
+                            <div class="cf-details appcore-scrollbar">
+                                <app-payment-desk
+                                    kind="receipt"
+                                    [readonly]="isSaving"
+                                    [lines]="deskInput"
+                                    (linesChange)="onDeskChange($event)">
+                                </app-payment-desk>
+                            </div>
+                        }
+
+                    </div>
+
+                    <div class="cf-foot">
+
+                        <span
+                            class="cf-foot-note"
+                            [class.cf-rose]="!!deskError"
+                            [class.cf-emerald]="!deskError && canSave">
+                            <i [class]="deskError ? 'fas fa-circle-exclamation' : 'fas fa-circle-info'"></i>
+                            {{ deskError || deskNote }}
+                        </span>
+
+                        <button
+                            type="button"
+                            class="cf-btn cf-btn-light"
+                            [disabled]="isSaving"
+                            (click)="closePay()">
+                            <i class="fas fa-xmark"></i>
+                            Close
+                        </button>
+
+                        <button
+                            type="button"
+                            class="cf-btn cf-btn-primary"
+                            [disabled]="!canSave"
+                            (click)="save()">
+                            <i class="fas fa-check"></i>
+                            Save &amp; Post
+                        </button>
+
+                    </div>
+
+                </div>
+
+            </div>
+        }
+
+        <!-- a new walk-in customer -->
+        <app-form-modal
+            [opened]="walkInOpen"
+            title="New Customer"
+            subtitle="A walk-in customer : cash only, no discount"
+            icon="fas fa-user-plus"
+            width="520px"
+            saveText="Add"
+            saveIcon="fas fa-plus"
+            cancelText="Back"
+            [busy]="isSaving"
+            (save)="saveWalkIn()"
+            (closed)="closeWalkIn()">
+
+            <app-textbox
+                label="Phone"
+                placeholder="01XXXXXXXXX"
+                inputMode="numeric"
+                [maxLength]="11"
+                [required]="true"
+                [value]="walkInPhone"
+                (valueChange)="onWalkInPhone($event)">
+            </app-textbox>
+
+            <app-textbox
+                label="Name"
+                placeholder="Customer name"
+                [maxLength]="150"
+                [required]="true"
+                [value]="walkInName"
+                (valueChange)="onWalkInName($event)"
+                (enterPressed)="saveWalkIn()">
+            </app-textbox>
+
+        </app-form-modal>
+
+        <!-- the reason of the cancel -->
+        <app-form-modal
+            [opened]="cancelOpened"
+            title="Cancel Sale"
+            [subtitle]="sale ? sale.SaleNo + ' : Tk ' + money(sale.NetAmount) : ''"
+            icon="fas fa-ban"
+            width="520px"
+            saveText="Cancel Sale"
+            saveIcon="fas fa-ban"
+            cancelText="Keep"
+            [busy]="isSaving"
+            (save)="confirmCancel()"
+            (closed)="closeCancel()">
+
+            <p class="cp-note">The Receipt Voucher is cancelled, the journal is reversed and the stock goes back. The money is returned to the customer at the counter.</p>
+
+            <app-textbox
+                label="Reason"
+                placeholder="Why is it cancelled?"
+                [maxLength]="300"
+                [required]="true"
+                [value]="cancelReason"
+                (valueChange)="onCancelReason($event)">
+            </app-textbox>
+
+        </app-form-modal>
+
+        <!-- the product shelf : what the cafe sells -->
+        <app-product-shelf
+            [open]="shelfOpen"
+            title="Product Shelf · Cafe Items"
+            [subtitle]="shelfSubtitle"
+            [products]="shelfProducts"
+            [options]="shelfOptions"
+            [lineCount]="lines.length"
+            [error]="shelfError"
+            (add)="onShelfAdd($event)"
+            (closed)="closeShelf()">
+        </app-product-shelf>
+
+        <app-toast></app-toast>
+        <app-confirm-dialog></app-confirm-dialog>
+        <app-progress-dialog></app-progress-dialog>
+
+    </div>
+}

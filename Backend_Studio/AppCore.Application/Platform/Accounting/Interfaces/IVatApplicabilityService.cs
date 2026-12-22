@@ -13,6 +13,7 @@ namespace AppCore.Application.Platform.Accounting;
 //   CFG-MOD-013-0002  Sales VAT Applicable    : Spare Parts & Lubricants
 //   CFG-MOD-013-0003  Purchase VAT Applicable : Accessories
 //   CFG-MOD-013-0004  Sales VAT Applicable    : Accessories
+//   CFG-MOD-013-0005  Sales VAT Applicable    : Service Charges (line SV, sales only)
 // The switch Value = Effective From (yyyy-MM-dd). Every change is
 // kept in VatApplicabilityHistory; a document follows the state
 // in force on ITS OWN date (before the first change : applicable).
@@ -21,7 +22,7 @@ namespace AppCore.Application.Platform.Accounting;
 
 public interface IVatApplicabilityService
 {
-    // productLine : SP / AC (anything else : always applicable)
+    // productLine : SP / AC / SV (anything else : always applicable)
     Task<VatApplicabilityDto> GetAsync(
         string productLine,
         DateOnly date);

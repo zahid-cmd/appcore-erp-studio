@@ -73,6 +73,9 @@ public class FaCategoryDto
 
     public int LifeYears { get; set; }
 
+    // useful life in months (above 0 : the life, years ignored)
+    public int LifeMonths { get; set; }
+
     public decimal ResidualPercent { get; set; }
 
     // Made with the asset group : "PPE - <name>" / "ACD - <name>"
@@ -293,6 +296,9 @@ public class FaAssetDto
 
     public int LifeYears { get; set; }
 
+    // useful life in months (above 0 : the life, years ignored)
+    public int LifeMonths { get; set; }
+
     // An opening asset : the Journal Voucher that put it in the
     // ledgers ('' : none)
     public string JournalVoucherNo { get; set; } = string.Empty;
@@ -375,6 +381,9 @@ public class SaveFaAssetDto
     public decimal RatePercent { get; set; }
 
     public int LifeYears { get; set; }
+
+    // useful life in months (above 0 : the life, years ignored)
+    public int LifeMonths { get; set; }
 
     // Opening assets : the depreciation to date, and the last month
     // it covers (yyyymm; 0 with no depreciation yet)
@@ -633,6 +642,19 @@ public class FaDisposalDto
 
     // Price less book value (a loss is negative)
     public decimal GainLoss { get; set; }
+
+    // A group card : the quantity that leaves (0 / not sent = the
+    // whole card). CardQuantity : what the card had before. IsPart :
+    // the card stays with the rest
+    public decimal Quantity { get; set; }
+
+    public decimal CardQuantity { get; set; }
+
+    public bool IsPart { get; set; }
+
+    // made by Service Tools ("tool count TCN-000003" / "tool disposal
+    // TDS-000001") : undone there, its delete is greyed here ; "" : not
+    public string MadeBy { get; set; } = string.Empty;
 
     public string JournalVoucherNo { get; set; } = string.Empty;
 

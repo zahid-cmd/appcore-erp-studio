@@ -457,52 +457,52 @@ implements OnInit, OnDestroy
         {
             header:'Sub Category Code',
             field:'SubCategoryCode',
-            width:'140px',
+            width:'170px',
             align:'center'
         },
         {
             header:'Sub Category Name',
             field:'SubCategoryName',
-            width:'220px',
+            width:'230px',
             align:'left'
         },
         {
             header:'Sub Category Type',
             field:'SubCategoryType',
-            width:'160px',
+            width:'190px',
             align:'left'
         },
         {
             header:'Service Category',
             field:'CategoryDisplay',
-            width:'240px',
+            width:'260px',
             align:'left'
         },
         {
             header:'Income Sub Group',
             field:'IncomeSubGroupCode',
-            width:'150px',
+            width:'180px',
             align:'center'
         },
         {
             header:'Item Creation',
             field:'ItemCreationAllowed',
             type:'boolean',
-            width:'120px',
+            width:'170px',
             align:'center'
         },
         {
             header:'Status',
             field:'IsActive',
             type:'status',
-            width:'120px',
+            width:'150px',
             align:'center'
         },
         {
             header:'Actions',
             field:'actions',
             type:'actions',
-            width:'130px',
+            width:'150px',
             align:'center'
         }
     ];

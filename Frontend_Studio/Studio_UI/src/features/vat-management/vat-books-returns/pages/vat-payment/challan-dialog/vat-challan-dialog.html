@@ -1,0 +1,157 @@
+<!-- VAT Challan pop-up : the number, the date and the copy, with a
+     large viewer of the copy (owner 2026-12-15) -->
+
+@if (row)
+{
+    <div class="vcd-backdrop">
+
+        <div
+            class="vcd-modal"
+            [class.vcd-modal-small]="!copy"
+            role="dialog"
+            aria-modal="true">
+
+            <div class="vcd-head">
+
+                <span class="vcd-head-icon">
+                    <i class="fas fa-receipt"></i>
+                </span>
+
+                <div class="vcd-head-text">
+                    <strong>VAT Challan · {{ row.PaymentNo }}</strong>
+                    <span>{{ info }}</span>
+                </div>
+
+                <button type="button" class="vcd-x" title="Close" aria-label="Close" (click)="close()">
+                    <i class="fas fa-xmark"></i>
+                </button>
+
+            </div>
+
+            <div class="vcd-body">
+
+                <!-- The copy, large -->
+                <div class="vcd-view" [hidden]="!copy">
+
+                    <div class="vcd-view-bar">
+
+                        <span class="vcd-view-name" [title]="fileName">
+                            <i class="fas fa-file-image"></i>
+                            {{ fileName || 'Challan Copy' }}
+                            @if (picked)
+                            {
+                                <em>not saved yet</em>
+                            }
+                        </span>
+
+                        @if (copyLocked)
+                        {
+                            <span class="vcd-locked" title="Printed in a document set. An admin opens it with the switch Allow VAT Challan Re-upload After Print.">
+                                <i class="fas fa-lock"></i>
+                                Printed · locked
+                            </span>
+                        }
+
+                        @if (pages.length > 0 && !readOnly && !copyLocked)
+                        {
+                            <button type="button" class="vcd-remove" title="Remove the copy" [disabled]="progress.busy" (click)="removeCopy()">
+                                <i class="fa-regular fa-trash-can"></i>
+                                Remove
+                            </button>
+                        }
+
+                    </div>
+
+                    <div class="vcd-stage appcore-scrollbar" [class.vcd-stage-empty]="pages.length === 0">
+
+                        @if (pages.length > 0)
+                        {
+                            @for (src of pages; track $index)
+                            {
+                                <img
+                                    class="vcd-img"
+                                    alt="Challan copy"
+                                    [src]="src">
+                            }
+                        }
+                        @else
+                        {
+                            <div class="vcd-empty">
+
+                                <i [class]="loadingCopy ? 'fas fa-spinner fa-spin' : 'fa-regular fa-image'"></i>
+
+                                <strong>{{ loadingCopy ? 'Opening the copy...' : copyFailed ? 'The copy could not be opened' : 'No challan copy yet' }}</strong>
+
+                                @if (!loadingCopy && !readOnly)
+                                {
+                                    <span>Upload the scanned challan or its photo (PDF up to 2 MB, or JPG / PNG : a picture is made smaller by itself).</span>
+
+                                    <button type="button" class="vcd-btn vcd-btn-primary" [disabled]="progress.busy" (click)="pick()">
+                                        <i class="fas fa-file-arrow-up"></i>
+                                        Upload Copy
+                                    </button>
+                                }
+
+                            </div>
+                        }
+
+                    </div>
+
+                </div>
+
+                <!-- The number, the date, the upload -->
+                <div class="vcd-side">
+
+                    <app-textbox
+                        label="Challan No"
+                        placeholder="Treasury / online challan no."
+                        textCase="upper"
+                        [maxLength]="60"
+                        [disabled]="readOnly"
+                        [value]="entryNo"
+                        (valueChange)="onNo($event)"
+                        (enterPressed)="save()">
+                    </app-textbox>
+
+                    <app-datepicker
+                        label="Challan Date"
+                        [disabled]="readOnly"
+                        [value]="entryDate"
+                        [maxDate]="today"
+                        (valueChange)="onDate($event)">
+                    </app-datepicker>
+
+                    <p class="vcd-hint" [class.vcd-bad]="!!error">
+                        <i [class]="error ? 'fas fa-circle-exclamation' : 'fas fa-circle-info'"></i>
+                        {{ error || (readOnly ? 'This payment is cancelled : view only.' : copyLocked ? 'The copy is printed in a document set : it cannot be replaced or removed. An admin opens it with the switch Allow VAT Challan Re-upload After Print. The number and the date can still be saved.' : copy ? (removed && !picked ? 'The copy is removed when you press Save.' : 'The copy is saved together with the number when you press Save.') : 'Enter the challan no and its date after the VAT is paid.') }}
+                    </p>
+
+                </div>
+
+            </div>
+
+            <div class="vcd-foot">
+
+                <button type="button" class="vcd-btn vcd-btn-light" [disabled]="progress.busy" (click)="close()">Close</button>
+
+                @if (!readOnly)
+                {
+                    <button type="button" class="vcd-btn vcd-btn-primary" [disabled]="progress.busy" (click)="save()">
+                        <i class="fas fa-check"></i>
+                        Save
+                    </button>
+                }
+
+            </div>
+
+            <input
+                #fileInput
+                type="file"
+                class="vcd-hidden"
+                accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+                (change)="onPicked($event)">
+
+        </div>
+
+    </div>
+}

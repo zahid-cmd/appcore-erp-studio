@@ -112,6 +112,13 @@ export interface ServicePolicy
     GeneralServiceCharge:
         number;
 
+    // The General Service of the brand (owner 2026-12-10) : one
+    // Customized Service, put on a General Service job by Job Card
+    // Opening at its Service Charge. It replaces the typed charge
+    // above. 0 / null : none
+    GeneralCustomizedServiceId?:
+        number | null;
+
     //===========================================================
     // Schedule (+ counts taken from it)
     //===========================================================
@@ -143,6 +150,14 @@ export interface ServicePolicy
         string;
 
     AssociatedLedgerName:
+        string;
+
+    // Claim Cut Account (owner 2026-12-11) : what the brand cuts off
+    // a free service claim is posted to it
+    ClaimCutLedgerCode?:
+        string;
+
+    ClaimCutLedgerName?:
         string;
 
     //===========================================================
@@ -192,6 +207,13 @@ export interface CreateServicePolicy
     GeneralServiceCharge:
         number;
 
+    // The General Service of the brand (owner 2026-12-10) : one
+    // Customized Service, put on a General Service job by Job Card
+    // Opening at its Service Charge. It replaces the typed charge
+    // above. 0 / null : none
+    GeneralCustomizedServiceId?:
+        number | null;
+
     FreeServiceCount:
         number;
 
@@ -208,6 +230,14 @@ export interface CreateServicePolicy
         string;
 
     AssociatedLedgerName:
+        string;
+
+    // Claim Cut Account (owner 2026-12-11) : what the brand cuts off
+    // a free service claim is posted to it
+    ClaimCutLedgerCode?:
+        string;
+
+    ClaimCutLedgerName?:
         string;
 
     Remarks:
@@ -288,4 +318,33 @@ export interface ServicePolicyDefaults
 
     Brands:
         ServicePolicyBrandOption[];
+
+    // The Customized Services the General Service is picked from
+    GeneralServices?:
+        ServicePolicyGeneralServiceOption[];
+}
+
+export interface ServicePolicyGeneralServiceOption
+{
+    // The brand of the service; null : a row made before brands
+    BrandManagementId?:
+        number | null;
+
+    CustomizedServiceId:
+        number;
+
+    ServiceCode:
+        string;
+
+    ServiceName:
+        string;
+
+    ServiceCharge:
+        number;
+
+    StandardMinutes:
+        number;
+
+    IsActive:
+        boolean;
 }

@@ -1,0 +1,444 @@
+/* VAT Challan pop-up : large viewer on the left, the number / date /
+   upload on the right (owner 2026-12-15) */
+
+:host
+{
+    display: contents;
+}
+
+.vcd-backdrop
+{
+    position: fixed;
+    inset: var(--topbar-height, 64px) 0 0 0;
+    z-index: 900;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    /* centred on the page canvas, not on the window */
+    padding: 16px 16px 16px calc(var(--sidebar-current-width, 0px) + 16px);
+    background: rgba(15, 23, 42, .4);
+    backdrop-filter: blur(2px);
+}
+
+.vcd-modal
+{
+    display: flex;
+    flex-direction: column;
+    width: min(1180px, 100%);
+    height: min(760px, 100%);
+    border-radius: 14px;
+    background: #ffffff;
+    box-shadow: 0 30px 60px -20px rgba(15, 23, 42, .45);
+    overflow: hidden;
+}
+
+.vcd-head
+{
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 18px;
+    background: linear-gradient(120deg, #e0e9ff 0%, #eef3ff 50%, #f1f5f9 100%);
+}
+
+.vcd-head-icon
+{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: #1e3a8a;
+    color: #ffffff;
+}
+
+.vcd-head-text
+{
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+    color: #0f172a;
+}
+
+.vcd-head-text span
+{
+    color: #475569;
+    font-size: 12.5px;
+}
+
+.vcd-x
+{
+    border: 0;
+    background: transparent;
+    color: #64748b;
+    font-size: 16px;
+    cursor: pointer;
+}
+
+.vcd-body
+{
+    display: flex;
+    flex: 1 1 auto;
+    gap: 14px;
+    min-height: 0;
+    padding: 14px 18px;
+}
+
+.vcd-view
+{
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+    border: 1px solid #dbe4f3;
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+.vcd-view-bar
+{
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 6px;
+    height: 38px;
+    padding: 0 10px;
+    border-bottom: 1px solid #e5ebf5;
+    background: #f6f8fd;
+    color: #334155;
+    font-size: 12.5px;
+}
+
+.vcd-view-name
+{
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.vcd-view-name i
+{
+    margin-right: 4px;
+    color: #1e3a8a;
+}
+
+.vcd-view-name em
+{
+    margin-left: 6px;
+    color: #b45309;
+    font-style: normal;
+    font-weight: 600;
+}
+
+.vcd-tool
+{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border: 1px solid #d5def0;
+    border-radius: 7px;
+    background: #ffffff;
+    color: #1e3a8a;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.vcd-tool:hover
+{
+    background: #e8efff;
+}
+
+.vcd-zoom
+{
+    min-width: 42px;
+    color: #475569;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+}
+
+.vcd-stage
+{
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+    background: #eef2f8;
+    text-align: center;
+}
+
+.vcd-stage-fit
+{
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+
+.vcd-img
+{
+    display: block;
+    margin: 0 auto;
+    background: #ffffff;
+}
+
+.vcd-stage-fit .vcd-img
+{
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+}
+
+.vcd-pdf
+{
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    background: #ffffff;
+}
+
+.vcd-empty
+{
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 100%;
+    padding: 20px;
+    color: #64748b;
+    font-size: 13px;
+}
+
+.vcd-empty > i
+{
+    color: #b6c3dc;
+    font-size: 54px;
+}
+
+.vcd-empty strong
+{
+    color: #1e293b;
+    font-size: 15px;
+}
+
+.vcd-side
+{
+    display: flex;
+    flex: 0 0 300px;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.vcd-copy
+{
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.vcd-label
+{
+    color: #334155;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.vcd-copy-box
+{
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 38px;
+    padding: 0 12px;
+    border: 1px solid #f3d3d8;
+    border-radius: 10px;
+    background: #fff5f6;
+    color: #be123c;
+    font-size: 13px;
+}
+
+.vcd-copy-box span
+{
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.vcd-copy-on
+{
+    border-color: #cfe9da;
+    background: #f3fbf6;
+    color: #047857;
+}
+
+.vcd-hint
+{
+    margin: auto 0 0;
+    color: #64748b;
+    font-size: 12.5px;
+    line-height: 1.5;
+}
+
+.vcd-bad
+{
+    color: #be123c;
+}
+
+.vcd-foot
+{
+    display: flex;
+    flex: 0 0 auto;
+    justify-content: flex-end;
+    gap: 10px;
+    padding: 12px 18px;
+    border-top: 1px solid #e5ebf5;
+    background: #f8fafc;
+}
+
+.vcd-btn
+{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 36px;
+    padding: 0 16px;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.vcd-btn:disabled
+{
+    opacity: .55;
+    cursor: not-allowed;
+}
+
+.vcd-btn-light
+{
+    border-color: #d5def0;
+    background: #ffffff;
+    color: #1e293b;
+}
+
+.vcd-btn-primary
+{
+    background: #1e3a8a;
+    color: #ffffff;
+}
+
+.vcd-btn-wide
+{
+    width: 100%;
+}
+
+.vcd-hidden
+{
+    display: none;
+}
+
+
+/* no copy on this page : only the number and the date */
+.vcd-modal-small
+{
+    width: min(460px, 100%);
+    height: auto;
+}
+
+.vcd-modal-small .vcd-side
+{
+    flex: 1 1 auto;
+}
+
+.vcd-modal-small .vcd-hint
+{
+    margin-top: 4px;
+}
+
+.vcd-view[hidden],
+.vcd-copy[hidden]
+{
+    display: none;
+}
+
+
+/* Remove on the preview bar */
+.vcd-remove
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+    padding: 0 10px;
+    border: 1px solid #f3c5cc;
+    border-radius: 7px;
+    background: #fff5f6;
+    color: #be123c;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.vcd-remove:hover
+{
+    background: #ffe4e6;
+}
+
+
+/* One preview for a PDF and an image : the pages as pictures, fitted
+   to the width, one under the other */
+.vcd-stage
+{
+    padding: 12px;
+    background: #eef2f8;
+    text-align: center;
+}
+
+.vcd-stage-empty
+{
+    padding: 0;
+}
+
+.vcd-stage .vcd-img
+{
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    margin: 0 auto 12px;
+    border: 1px solid #d5def0;
+    border-radius: 6px;
+    background: #ffffff;
+    box-shadow: 0 2px 8px -4px rgba(15, 23, 42, .25);
+}
+
+.vcd-stage .vcd-img:last-child
+{
+    margin-bottom: 0;
+}
+
+/* the copy is printed in a document set : locked */
+.vcd-locked
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border: 1px solid #f3dfb8;
+    border-radius: 999px;
+    background: #fff8e9;
+    color: #8a5208;
+    font-size: 12px;
+    font-weight: 600;
+}

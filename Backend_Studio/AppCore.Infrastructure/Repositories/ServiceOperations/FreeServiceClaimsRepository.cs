@@ -40,6 +40,9 @@ public class FreeServiceClaimsRepository
 
     private const string Settled = "Settled";
 
+    // a part received or cut, a balance still due (owner 2026-12-11)
+    private const string PartlySettled = "Partly Settled";
+
     private const string Cancelled = "Cancelled";
 
     private readonly AppDbContext _context;
@@ -48,8 +51,11 @@ public class FreeServiceClaimsRepository
 
     private readonly IVoucherPostingService _postingService;
 
-    public FreeServiceClaimsRepository(AppDbContext context, IVoucherNumberService numberService, IVoucherPostingService postingService)
+    private readonly IVoucherLedgerRepository _ledgers;
+
+    public FreeServiceClaimsRepository(AppDbContext context, IVoucherNumberService numberService, IVoucherPostingService postingService, IVoucherLedgerRepository ledgers)
     {
+        _ledgers = ledgers;
         _context = context;
         _numberService = numberService;
         _postingService = postingService;
@@ -90,6 +96,7 @@ public class FreeServiceClaimsRepository
                     LineId = x.ServiceInvoiceLineId,
                     InvoiceNo = invoice?.InvoiceNo ?? string.Empty,
                     InvoiceDate = invoice == null ? string.Empty : HrCalendar.Day(invoice.InvoiceDate),
+                    JobDate = card == null ? string.Empty : HrCalendar.Day(card.JobDate),
                     JobCardNo = card?.JobCardNo ?? string.Empty,
                     CustomerName = invoice?.CustomerName ?? string.Empty,
                     ChassisNo = card?.ChassisNo ?? string.Empty,
@@ -98,8 +105,48 @@ public class FreeServiceClaimsRepository
                     Amount = x.ClaimAmount
                 };
             })
-            .OrderBy(x => x.InvoiceDate).ThenBy(x => x.InvoiceNo)
+            .OrderBy(x => x.JobDate).ThenBy(x => x.InvoiceNo)
             .ToList();
+    }
+
+    //-----------------------------------------------------------
+    // The number of a claim (owner 2026-12-11) :
+    // FSC-Brand-MM-YYYY-001 - the brand, the month and the year of
+    // the claim date, a serial of the brand in that month.
+    //-----------------------------------------------------------
+
+    private async Task<string> NextNoAsync(string brandName, DateOnly date)
+    {
+        // the brand : its letters and digits, capital, 12 at most
+        string brand = new string((brandName ?? string.Empty).ToUpperInvariant().Where(char.IsLetterOrDigit).Take(12).ToArray());
+
+        string prefix = $"FSC-{(brand.Length > 0 ? brand : "BRAND")}-{date:MM}-{date:yyyy}-";
+
+        List<string> taken =
+            await Claims.AsNoTracking()
+                .Where(x => x.ClaimNo.StartsWith(prefix))
+                .Select(x => x.ClaimNo)
+                .ToListAsync();
+
+        int highest =
+            taken.Select(x => int.TryParse(x.Substring(prefix.Length), out int serial) ? serial : 0)
+                .DefaultIfEmpty(0)
+                .Max();
+
+        return prefix + (highest + 1).ToString("000");
+    }
+
+    public async Task<string> NextClaimNoAsync(long brandManagementId, string? claimDate)
+    {
+        string? brandName =
+            await _context.Set<AppCore.Domain.Entities.Settings.ProductSettings.BrandManagement>().AsNoTracking()
+                .Where(x => x.BrandManagementId == brandManagementId)
+                .Select(x => x.BrandName)
+                .FirstOrDefaultAsync();
+
+        return brandName == null
+            ? string.Empty
+            : await NextNoAsync(brandName, HrCalendar.ParseDay(claimDate) ?? HrCalendar.Today());
     }
 
     public async Task<FreeServiceClaimLookupsDto> GetLookupsAsync()
@@ -123,7 +170,7 @@ public class FreeServiceClaimsRepository
         return new FreeServiceClaimLookupsDto
         {
             Today = HrCalendar.Day(HrCalendar.Today()),
-            NextClaimNo = "Given when it is saved",
+            NextClaimNo = "Pick the brand",
             Brands =
                 open.Select(x => new FreeServiceBrandDto
                 {
@@ -159,6 +206,9 @@ public class FreeServiceClaimsRepository
             SettledLedgerName = x.SettledLedgerName,
             SettlementNo = x.SettlementNo,
             SettlementRef = x.SettlementRef,
+            ReceivedAmount = x.ReceivedAmount,
+            CutAmount = x.CutAmount,
+            DueAmount = x.Status == Cancelled ? 0m : Math.Max(0m, x.TotalAmount - x.ReceivedAmount - x.CutAmount),
             Remarks = x.Remarks
         };
 
@@ -181,7 +231,101 @@ public class FreeServiceClaimsRepository
 
         dto.Lines = await LineDtosAsync(lines);
 
+        dto.Receipts =
+            (await _context.Set<FreeServiceClaimReceipts>().AsNoTracking()
+                .Where(x => x.FreeServiceClaimId == claim.FreeServiceClaimId)
+                .OrderBy(x => x.FreeServiceClaimReceiptId)
+                .ToListAsync())
+            .Select(x => new FreeServiceClaimReceiptDto
+            {
+                ReceiptDate = HrCalendar.Day(x.ReceiptDate),
+                Mode = x.Mode,
+                LedgerCode = x.LedgerCode,
+                LedgerName = x.LedgerName,
+                Amount = x.Amount,
+                CutAmount = x.CutAmount,
+                CutReason = x.CutReason,
+                VoucherNo = x.VoucherNo,
+                Reference = x.Reference
+            })
+            .ToList();
+
+        dto.SettlementMode =
+            dto.Receipts.LastOrDefault(x => x.Mode == ModeMoney || x.Mode == ModeJournal)?.Mode ?? string.Empty;
+
+        if (claim.Status == Open || claim.Status == PartlySettled)
+        {
+            dto.MoneyAccounts = await MoneyAccountsAsync();
+            dto.SupplierAccounts = await SupplierAccountsAsync(claim.BrandManagementId);
+
+            (dto.CutLedgerCode, dto.CutLedgerName) = await CutLedgerAsync(claim.BrandManagementId);
+        }
+
         return dto;
+    }
+
+    //-----------------------------------------------------------
+    // The accounts a claim is settled with (owner 2026-12-11) - by
+    // the kind of the account, not by its name :
+    //   Money   : the cash and bank collection accounts
+    //   Journal : the payable accounts of the suppliers of the brand
+    //-----------------------------------------------------------
+
+    // The account a cut goes to : Claim Cut Account of the Service
+    // Policy of the brand (by the setting, not by a name)
+    private async Task<(string Code, string Name)> CutLedgerAsync(long brandManagementId)
+    {
+        var policy =
+            await _context.Set<AppCore.Domain.Entities.Settings.ServiceSettings.ServicePolicy>().AsNoTracking()
+                .Where(x => x.BrandManagementId == brandManagementId && !x.IsDeleted)
+                .OrderByDescending(x => x.IsActive)
+                .Select(x => new { x.ClaimCutLedgerCode, x.ClaimCutLedgerName })
+                .FirstOrDefaultAsync();
+
+        return ((policy?.ClaimCutLedgerCode ?? string.Empty).Trim(), (policy?.ClaimCutLedgerName ?? string.Empty).Trim());
+    }
+
+    private const string ModeCut = "Cut";
+
+    private const string ModeMoney = "Money";
+
+    private const string ModeJournal = "Journal";
+
+    private static readonly string[] MoneyTypes = { "Cash", "Bank" };
+
+    private async Task<List<FreeServiceClaimAccountDto>> MoneyAccountsAsync() =>
+        (await _ledgers.GetAllAsync(true))
+            .Where(x => x.IsMoneyLedger && x.CollectionAccount && MoneyTypes.Contains(x.LedgerType, StringComparer.OrdinalIgnoreCase))
+            .OrderBy(x => x.LedgerType)
+            .ThenBy(x => x.LedgerName)
+            .Select(x => new FreeServiceClaimAccountDto { LedgerCode = x.LedgerCode, LedgerName = x.LedgerName, LedgerType = x.LedgerType })
+            .ToList();
+
+    private async Task<List<FreeServiceClaimAccountDto>> SupplierAccountsAsync(long brandManagementId)
+    {
+        string brandSupplier =
+            ((await _context.Set<AppCore.Domain.Entities.Settings.ProductSettings.BrandManagement>().AsNoTracking()
+                .Where(x => x.BrandManagementId == brandManagementId)
+                .Select(x => x.MotorBikesSupplierCode)
+                .FirstOrDefaultAsync()) ?? string.Empty).Trim();
+
+        var suppliers =
+            await _context.Set<AppCore.Domain.Entities.Settings.ClientSettings.SupplierProfiles>().AsNoTracking()
+                .Where(x => !x.IsDeleted && x.IsActive && x.PayableLedgerCode != ""
+                    && (x.BrandManagementId == brandManagementId || (brandSupplier != "" && x.SupplierCode == brandSupplier)))
+                .OrderBy(x => x.SupplierName)
+                .Select(x => new { x.PayableLedgerCode, x.PayableLedgerName, x.SupplierName })
+                .ToListAsync();
+
+        return suppliers
+            .GroupBy(x => x.PayableLedgerCode.Trim())
+            .Select(g => new FreeServiceClaimAccountDto
+            {
+                LedgerCode = g.Key,
+                LedgerName = string.IsNullOrWhiteSpace(g.First().PayableLedgerName) ? g.First().SupplierName : g.First().PayableLedgerName,
+                LedgerType = "Supplier"
+            })
+            .ToList();
     }
 
     public async Task<FreeServiceClaimDto> GetAsync(Guid publicId) =>
@@ -240,7 +384,7 @@ public class FreeServiceClaimsRepository
         var claim =
             new FreeServiceClaims
             {
-                ClaimNo = (await _numberService.NextAsync(VoucherTypes.FreeServiceClaimNo, claimBranchId, date)).VoucherNo,
+                ClaimNo = await NextNoAsync(brandName, date),
                 ClaimDate = date,
                 BrandManagementId = dto.BrandManagementId,
                 BrandName = Wp.Limit(brandName, 100),
@@ -275,6 +419,11 @@ public class FreeServiceClaimsRepository
             await Claims.FirstOrDefaultAsync(x => x.PublicId == publicId)
             ?? throw new KeyNotFoundException("The claim was not found.");
 
+        if (claim.Status == PartlySettled)
+        {
+            throw new InvalidOperationException($"{claim.ClaimNo} has receipts already : it cannot be cancelled.");
+        }
+
         if (claim.Status != Open)
         {
             throw new InvalidOperationException($"{claim.ClaimNo} is {claim.Status} already.");
@@ -305,6 +454,19 @@ public class FreeServiceClaimsRepository
     }
 
     // The brand paid (or adjusted) the claim
+    //-----------------------------------------------------------
+    // Settle (owner 2026-12-11) : of the balance of the claim, the
+    // brand agrees to an amount (Settled); the rest is cut, with a
+    // reason, to the Claim Cut Account of the Service Policy. What
+    // comes now (Received) is posted; what is settled but not yet
+    // received stays due, and the claim is Partly Settled until
+    // nothing is due.
+    //   Group 1 : Dr cash / bank or the supplier of the brand
+    //             Cr the claim receivable            (received)
+    //   Group 2 : Dr Claim Cut Account
+    //             Cr the claim receivable            (cut)
+    //-----------------------------------------------------------
+
     public async Task<FreeServiceClaimDto> SettleAsync(Guid publicId, SettleFreeServiceClaimDto dto, long userId)
     {
         DateOnly date =
@@ -316,16 +478,16 @@ public class FreeServiceClaimsRepository
             throw new InvalidOperationException("The settlement date cannot be in the future.");
         }
 
-        string ledger = (dto.LedgerCode ?? string.Empty).Trim();
-
-        if (ledger.Length == 0)
-        {
-            throw new InvalidOperationException("Pick the account the money of the brand went to.");
-        }
-
         await using var transaction = await _context.Database.BeginTransactionAsync();
 
-        FreeServiceClaims claim = await OpenClaimAsync(publicId);
+        FreeServiceClaims claim =
+            await Claims.FirstOrDefaultAsync(x => x.PublicId == publicId)
+            ?? throw new KeyNotFoundException("The claim was not found.");
+
+        if (claim.Status != Open && claim.Status != PartlySettled)
+        {
+            throw new InvalidOperationException($"{claim.ClaimNo} is {claim.Status} already.");
+        }
 
         if (date < claim.ClaimDate)
         {
@@ -346,6 +508,95 @@ public class FreeServiceClaimsRepository
             throw new InvalidOperationException($"{claim.ClaimNo} has no free services.");
         }
 
+        decimal balance = Ws.Round(total - claim.ReceivedAmount - claim.CutAmount);
+
+        if (balance <= 0m)
+        {
+            throw new InvalidOperationException($"{claim.ClaimNo} has nothing due.");
+        }
+
+        decimal settled = Ws.Round(dto.SettledAmount ?? balance);
+
+        if (settled < 0m || settled > balance)
+        {
+            throw new InvalidOperationException($"The settled amount must be between 0 and the balance of the claim ({balance:N2}).");
+        }
+
+        decimal cut = Ws.Round(balance - settled);
+
+        decimal received = Ws.Round(dto.ReceivedAmount ?? settled);
+
+        if (received < 0m || received > settled)
+        {
+            throw new InvalidOperationException($"The received amount must be between 0 and the settled amount ({settled:N2}).");
+        }
+
+        if (received <= 0m && cut <= 0m)
+        {
+            throw new InvalidOperationException("Give the amount received, or the amount the brand cut.");
+        }
+
+        // the money, or the supplier account : only an account of the kind
+        string mode = ModeCut;
+
+        string ledger = string.Empty;
+
+        string ledgerName = string.Empty;
+
+        if (received > 0m)
+        {
+            mode = (dto.Mode ?? string.Empty).Trim();
+
+            if (mode != ModeMoney && mode != ModeJournal)
+            {
+                throw new InvalidOperationException("Say how the claim is settled : by cash / bank, or by journal with the supplier account of the brand.");
+            }
+
+            ledger = (dto.LedgerCode ?? string.Empty).Trim();
+
+            if (ledger.Length == 0)
+            {
+                throw new InvalidOperationException(
+                    mode == ModeMoney
+                        ? "Pick the cash or bank account the money of the brand came into."
+                        : "Pick the supplier account of the brand the claim is adjusted with.");
+            }
+
+            FreeServiceClaimAccountDto account =
+                (mode == ModeMoney ? await MoneyAccountsAsync() : await SupplierAccountsAsync(claim.BrandManagementId))
+                    .FirstOrDefault(x => x.LedgerCode == ledger)
+                ?? throw new InvalidOperationException(
+                    mode == ModeMoney
+                        ? "The account is not a cash or bank collection account : pick again."
+                        : $"The account is not a supplier account of {claim.BrandName} : pick again.");
+
+            ledgerName = account.LedgerName;
+        }
+
+        // the cut : a reason, and the account of the Service Policy
+        string cutReason = string.Empty;
+
+        string cutLedger = string.Empty;
+
+        string cutLedgerName = string.Empty;
+
+        if (cut > 0m)
+        {
+            cutReason = Ws.Clean(dto.CutReason, 300, "Cut Reason");
+
+            if (cutReason.Length == 0)
+            {
+                throw new InvalidOperationException($"The brand cut {cut:N2} : write the reason of the cut.");
+            }
+
+            (cutLedger, cutLedgerName) = await CutLedgerAsync(claim.BrandManagementId);
+
+            if (cutLedger.Length == 0)
+            {
+                throw new InvalidOperationException($"The Service Policy of {claim.BrandName} has no Claim Cut Account : pick it there first (Settings > Service Settings > Service Policy).");
+            }
+        }
+
         // The branch with the most of the claim carries the voucher
         long branchId = lines.GroupBy(x => x.BranchId).OrderByDescending(g => g.Sum(x => x.ClaimAmount)).First().Key;
 
@@ -353,19 +604,97 @@ public class FreeServiceClaimsRepository
 
         string voucherNo = (await _numberService.NextAsync(VoucherTypes.FreeServiceClaim, branchId, date)).VoucherNo;
 
-        string narration = Wp.Limit($"Free service claim {claim.ClaimNo} settled by {claim.BrandName}", 300);
+        var receipt =
+            new FreeServiceClaimReceipts
+            {
+                FreeServiceClaimId = claim.FreeServiceClaimId,
+                ReceiptDate = date,
+                Mode = mode,
+                LedgerCode = Wp.Limit(ledger, 40),
+                LedgerName = Wp.Limit(ledgerName, 250),
+                Amount = received,
+                CutAmount = cut,
+                CutReason = cutReason,
+                CutLedgerCode = Wp.Limit(cutLedger, 40),
+                CutLedgerName = Wp.Limit(cutLedgerName, 250),
+                VoucherNo = voucherNo,
+                Reference = Ws.Clean(dto.Reference, 100, "Reference"),
+                BranchId = branchId,
+                CreatedBy = userId,
+                CreatedDate = DateTime.UtcNow
+            };
 
-        var postingLines = new List<VoucherPostingLine> { new() { GroupNo = 1, LedgerCode = ledger, Debit = total, Narration = narration } };
+        _context.Set<FreeServiceClaimReceipts>().Add(receipt);
 
-        postingLines.AddRange(
+        await _context.SaveChangesAsync();
+
+        // the claim receivable of each ledger, by its share of the claim
+        var ledgerShares =
             lines.GroupBy(x => x.ClaimLedgerCode.Trim())
-                .Select(g => new VoucherPostingLine { GroupNo = 1, LedgerCode = g.Key, Credit = g.Sum(x => x.ClaimAmount), Narration = narration }));
+                .Select(g => new { Code = g.Key, Amount = g.Sum(x => x.ClaimAmount) })
+                .Where(x => x.Amount > 0m)
+                .ToList();
+
+        List<(string Code, decimal Amount)> Share(decimal amount)
+        {
+            var result = new List<(string Code, decimal Amount)>();
+
+            decimal left = amount;
+
+            for (int i = 0; i < ledgerShares.Count; i++)
+            {
+                decimal part = i == ledgerShares.Count - 1 ? left : Ws.Round(amount * ledgerShares[i].Amount / total);
+
+                left -= part;
+
+                if (part > 0m)
+                {
+                    result.Add((ledgerShares[i].Code, part));
+                }
+            }
+
+            return result;
+        }
+
+        var postingLines = new List<VoucherPostingLine>();
+
+        string narration = string.Empty;
+
+        if (received > 0m)
+        {
+            narration =
+                Wp.Limit(
+                    mode == ModeJournal
+                        ? $"Free service claim {claim.ClaimNo} adjusted with the supplier account of {claim.BrandName}"
+                        : $"Free service claim {claim.ClaimNo} received from {claim.BrandName}",
+                    300);
+
+            postingLines.Add(new VoucherPostingLine { GroupNo = 1, LedgerCode = ledger, Debit = received, Narration = narration });
+
+            postingLines.AddRange(Share(received).Select(x => new VoucherPostingLine { GroupNo = 1, LedgerCode = x.Code, Credit = x.Amount, Narration = narration }));
+        }
+
+        if (cut > 0m)
+        {
+            string cutNarration = Wp.Limit($"Free service claim {claim.ClaimNo} cut by {claim.BrandName} : {cutReason}", 300);
+
+            int group = received > 0m ? 2 : 1;
+
+            postingLines.Add(new VoucherPostingLine { GroupNo = group, LedgerCode = cutLedger, Debit = cut, Narration = cutNarration });
+
+            postingLines.AddRange(Share(cut).Select(x => new VoucherPostingLine { GroupNo = group, LedgerCode = x.Code, Credit = x.Amount, Narration = cutNarration }));
+
+            if (narration.Length == 0)
+            {
+                narration = cutNarration;
+            }
+        }
 
         await _postingService.PostAsync(
             new VoucherPostingRequest
             {
                 VoucherType = VoucherTypes.FreeServiceClaim,
-                VoucherId = claim.FreeServiceClaimId,
+                VoucherId = receipt.FreeServiceClaimReceiptId,
                 VoucherNo = voucherNo,
                 VoucherDate = date,
                 BranchId = branchId,
@@ -375,17 +704,37 @@ public class FreeServiceClaimsRepository
             },
             userId);
 
-        claim.Status = Settled;
         claim.TotalAmount = total;
+        claim.ReceivedAmount = Ws.Round(claim.ReceivedAmount + received);
+        claim.CutAmount = Ws.Round(claim.CutAmount + cut);
+
+        decimal due = Ws.Round(total - claim.ReceivedAmount - claim.CutAmount);
+
+        claim.Status = due <= 0m ? Settled : PartlySettled;
         claim.SettledDate = date;
-        claim.SettledLedgerCode = Wp.Limit(ledger, 40);
-        claim.SettledLedgerName = Ws.Clean(dto.LedgerName, 250, "Account");
+
+        if (received > 0m)
+        {
+            claim.SettledLedgerCode = Wp.Limit(ledger, 40);
+            claim.SettledLedgerName = Wp.Limit(ledgerName, 250);
+        }
+
         claim.SettlementNo = voucherNo;
-        claim.SettlementRef = Ws.Clean(dto.Reference, 100, "Reference");
+        claim.SettlementRef = receipt.Reference;
         claim.ModifiedBy = userId;
         claim.ModifiedDate = DateTime.UtcNow;
 
-        Ws.AddHistory(_context, Entity, claim.FreeServiceClaimId, "Status", "Free Service Claim Settled", $"{claim.ClaimNo} ({claim.BrandName}) : {total:N2} received in {claim.SettledLedgerName} {ledger}, voucher {voucherNo}.", userId);
+        Ws.AddHistory(
+            _context,
+            Entity,
+            claim.FreeServiceClaimId,
+            "Status",
+            due <= 0m ? "Free Service Claim Settled" : "Free Service Claim Partly Settled",
+            $"{claim.ClaimNo} ({claim.BrandName}) : "
+            + (received > 0m ? $"{received:N2} {(mode == ModeJournal ? "adjusted with" : "received in")} {ledgerName} {ledger}" : "nothing received")
+            + (cut > 0m ? $", {cut:N2} cut ({cutReason})" : string.Empty)
+            + $", due {due:N2}, voucher {voucherNo}.",
+            userId);
 
         await _context.SaveChangesAsync();
 

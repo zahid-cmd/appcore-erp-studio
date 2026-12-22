@@ -77,14 +77,27 @@ export interface WorkshopSwitches
     // Bulk Parts Issue Per Job : a picked job brings all its parts
     IssueBulkPerJob?: boolean;
     AllowCreditInvoice: boolean;
+    // an item discount on top of a membership discount (2026-12-09)
+    ItemDiscountForMembers?: boolean;
+    // the service invoice print shows VAT (2026-12-10); print only
+    ShowVatOnInvoicePrint?: boolean;
 
     // The customized service that is the Estimate Charge (null :
     // estimates are free)
     EstimateChargeServiceId: number | null;
 
+    // The Estimate Charge set on the page (owner 2026-12-18) : name,
+    // amount (0 : estimates are free) and income ledger
+    // Switch "Estimate Charges Required in Estimate"
+    EstimateChargeRequired?: boolean;
+    EstimateChargeName?: string;
+    EstimateChargeAmount?: number;
+    EstimateChargeIncomeLedgerCode?: string;
+
     // Picking a diagnosis on an estimate puts its labour and parts
     // on the estimate
     DiagnosisSuggests?: boolean;
+    CafeMaxDiscountPercent?: number | null;
 }
 
 // A problem seen on a bike or told by the customer
@@ -173,6 +186,8 @@ export interface WorkshopSetup
 
     // Customized services (Service Setup) : one is the Estimate Charge
     ChargeServices: WsLookup[];
+    // The income ledgers : one is picked for the Estimate Charge
+    ChargeLedgers?: WsLookup[];
     Branches: WsLookup[];
     Employees: WsLookup[];
     NextBayCode: string;
@@ -219,6 +234,8 @@ export interface JobCardPart
     Note: string;
     // issued to the job, less what came back
     Issued?: number;
+    // came back by Parts Returns (Issued is already less this)
+    Returned?: number;
 }
 
 export interface JobCardWorkEntry
@@ -247,7 +264,10 @@ export interface JobCardStatusLine
 {
     Status: string;
     Note: string;
+    // the moment the step was entered in the system
     ChangedAt: string;
+    // the date of the document behind the step ('' : none)
+    DocumentDay?: string;
 }
 
 // An observation of the opening desk (null id : not of the list)
@@ -291,6 +311,8 @@ export interface JobCard
     FuelLevel: string;
     JobType: string;
     ServiceVehicleScheduleId: number | null;
+    // Special Service : the Customized Service of the job (2026-12-11)
+    SpecialCustomizedServiceId?: number | null;
     ScheduleName: string;
     // the Scheduled Service of it : its charge stays on the job
     ScheduleItemId?: number | null;
@@ -298,6 +320,11 @@ export interface JobCard
     MembershipClaim?: boolean;
     MembershipConvert?: boolean;
     MembershipText?: string;
+    // the Service Campaign of the bike on the job date, and the
+    // checklist of the job's own Customized Service (2026-12-11)
+    Campaign?: JobCardCampaign | null;
+    ServiceChecklistName?: string;
+    ServiceWorks?: JobCardCampaignWork[];
     ServiceEnquiryId: number | null;
     EnquiryNo: string;
     AdvisorEmployeeId: number | null;
@@ -351,9 +378,22 @@ export interface JobCard
     // Done, and the minutes it took (to now while it is not done)
     WorkStartedAt?: string | null;
     WorkDoneAt?: string | null;
+    // the dates of the steps (2026-12-11) : yyyy-MM-dd
+    AssignDate?: string;
+    RequirementDate?: string;
+    // the date and time the work was done, as given on Work Done
+    WorkDoneOn?: string | null;
     WorkMinutes?: number | null;
     // it can be marked Work Done (started, not done yet)
     CanWorkDone?: boolean;
+    // The Start (owner 2026-12-08). WaitingToStart : assigned, not
+    // started yet. StartBlock : why it cannot start now ('' : it
+    // can). StartNote : told once after an assignment whose start
+    // was refused.
+    WaitingToStart?: boolean;
+    StartBlock?: string;
+    StartNote?: string;
+    NoPartsRequired?: boolean;
     // Reopen Work : the reworks so far; it can be reopened (Work
     // Done, not closed yet)
     ReworkCount?: number;
@@ -414,6 +454,8 @@ export interface SaveJobCard
     FuelLevel: string;
     JobType: string;
     ServiceVehicleScheduleId: number | null;
+    // Special Service : the Customized Service of the job (2026-12-11)
+    SpecialCustomizedServiceId?: number | null;
     // Take the bike's membership free service; Convert : it pays the
     // paid scheduled service picked
     MembershipClaim: boolean;
@@ -431,6 +473,31 @@ export interface SaveJobCard
     Services: JobCardService[];
     Parts: JobCardPart[];
     Checklist: JobCardChecklistLine[];
+}
+
+// The Service Campaign a bike falls under on the job date (owner
+// 2026-12-11); OfferNo missing : none
+export interface JobCardCampaign
+{
+    OfferNo: string;
+    Name: string;
+    Period: string;
+    FundedBy: string;
+    // '' : a parts / lubricant discount campaign only
+    FreeServiceName: string;
+    FreeServiceCharge: number;
+    PartsText: string;
+    Works: JobCardCampaignWork[];
+}
+
+export interface JobCardCampaignWork
+{
+    LaborChartId: number;
+    LaborCode: string;
+    Name: string;
+    Section: string;
+    Minutes: number;
+    Charge: number;
 }
 
 // The bike's membership on Job Card Opening (owner 2026-11-30)
@@ -546,9 +613,18 @@ export interface AssignJobCardSimple
     AllowedMinutes: number;
     // the delivery date, the time of the assignment + the allowed time
     ExpectedAt: string;
+    // Assign Date (yyyy-MM-dd) : it follows the job card date
+    AssignDate?: string;
     // null : the services of the card stay as they are
     Services: { ItemKind: string; ItemId: number }[] | null;
     Note: string;
+    // (owner 2026-12-08) the bay is required; Outside Bay : no bay
+    OutsideBay: boolean;
+    // Start on Assignment : starts when the technician and the bay
+    // are free, else the job waits
+    StartNow: boolean;
+    // No Parts Required : the Start takes the job to In Progress
+    NoPartsRequired: boolean;
 }
 
 export interface WsModelOption
@@ -721,6 +797,8 @@ export interface JobCardLookups
     // The Assignment page : the standard time of the services, and
     // who is busy (bay id / employee id : the job card that has it)
     ServiceMinutes?: { Kind: string; Id: number; Minutes: number }[];
+    // the Customized Services that are a General Service (2026-12-11)
+    GeneralServiceIds?: number[];
     BusyBays?: { [bayId: number]: string };
     BusyTechnicians?: { [employeeId: number]: string };
     // the scheduled services of the Service Policies, by brand (the
@@ -757,6 +835,39 @@ export interface ServiceEstimateLine
     Amount: number;
     IsFree: boolean;
     Note: string;
+    // The line the Service Type puts on by itself (owner
+    // 2026-12-18) : made by the API, locked on the page
+    IsOpening?: boolean;
+    // As the job bill will count the line (owner 2026-12-17) : the
+    // discount it is expected to take (Campaign / Member), the VAT
+    // and what the customer pays for it
+    Discount?: number;
+    DiscountSource?: string;
+    DiscountPercent?: number;
+    VatRate?: number;
+    VatAmount?: number;
+    Total?: number;
+}
+
+// The estimate counted as the job bill will count it, before it is
+// saved : the lines come back in the order they were sent
+export interface ServiceEstimatePricing
+{
+    // Why the Service Type put no line on
+    OpeningNote?: string;
+    Services: ServiceEstimateLine[];
+    Parts: ServiceEstimateLine[];
+    LabourTotal: number;
+    PartsTotal: number;
+    GrandTotal: number;
+    DiscountTotal: number;
+    VatTotal: number;
+    PayableTotal: number;
+    CampaignNo: string;
+    CampaignName: string;
+    MembershipNo: string;
+    MembershipCardName: string;
+    Campaign: JobCardCampaign | null;
 }
 
 // An estimate is made for a customer and a bike; a job card can be
@@ -789,6 +900,12 @@ export interface ServiceEstimate
     EngineNo: string;
     RegistrationNo: string;
     KmReading: number | null;
+    // The boxes of Job Card Opening (owner 2026-12-17; yyyy-MM-dd)
+    PurchaseDate?: string;
+    FuelLevel?: string;
+    JobType?: string;
+    LastServiceDate?: string;
+    LastServiceTakenNo?: number | null;
     BasicRequirement: string;
 
     // The job card made from it (null : not converted)
@@ -804,6 +921,14 @@ export interface ServiceEstimate
     LabourTotal: number;
     PartsTotal: number;
     GrandTotal: number;
+    DiscountTotal?: number;
+    VatTotal?: number;
+    PayableTotal?: number;
+    CampaignNo?: string;
+    CampaignName?: string;
+    MembershipNo?: string;
+    MembershipCardName?: string;
+    Campaign?: JobCardCampaign | null;
     Remarks: string;
 
     // The Estimate Charge (Workshop Configuration). ChargeTotal is
@@ -827,6 +952,8 @@ export interface ServiceEstimate
 
     // Only when the charge was collected or a job card was made
     CanPrint: boolean;
+    // Workshop Configuration, "Show VAT on Prints"
+    ShowVatOnPrint?: boolean;
     CanConvert: boolean;
     Services: ServiceEstimateLine[];
     Parts: ServiceEstimateLine[];
@@ -850,6 +977,12 @@ export interface SaveServiceEstimate
     BrandName: string;
     ColorName: string;
     KmReading: number | null;
+    // The boxes of Job Card Opening (owner 2026-12-17; yyyy-MM-dd)
+    PurchaseDate: string;
+    FuelLevel: string;
+    JobType: string;
+    LastServiceDate: string;
+    LastServiceTakenNo: number | null;
     BasicRequirement: string;
     Remarks: string;
     Services: ServiceEstimateLine[];
@@ -883,6 +1016,10 @@ export interface ServiceEstimateLookups
     Models: WsModelOption[];
     ServiceItems: WsServiceItem[];
     Charge: EstimateCharge;
+    // The lists of Job Card Opening (owner 2026-12-17)
+    JobTypes?: string[];
+    FuelLevels?: string[];
+    LastServices?: { BrandManagementId: number; No: number; Text: string }[];
 }
 
 // A customer of the customer profiles (the estimate picks one)
@@ -991,6 +1128,8 @@ export interface PostPartsIssue
     WarehouseId: number;
     IssueDate: string;
     WorkshopTechnicianId: number | null;
+    // Issued To : the employee (2026-12-09)
+    IssuedToEmployeeId?: number | null;
     Remarks: string;
     Lines: PartsLine[];
 }
@@ -1115,6 +1254,7 @@ export function wsStatusColor(status: string): string
             return '#dc2626';
 
         case 'In Progress':
+        case 'Partly Settled':
         case 'Partly Issued':
             return '#d97706';
 
@@ -1259,9 +1399,15 @@ export interface ServiceInvoiceLine
 
     // the part of Discount that is the membership discount
     MemberDiscount?: number;
+    // the part of Discount that is the Service Campaign's
+    CampaignDiscount?: number;
 
     // a part of the category type Lubricants
     IsLubricant?: boolean;
+
+    // the category and the sub category of a part (read only)
+    CategoryName?: string;
+    SubCategoryName?: string;
     IsFree: boolean;
     ClaimAmount: number;
     VatRate: number;
@@ -1294,6 +1440,12 @@ export interface ServiceInvoice
     BranchName: string;
     JobCardPublicId: string;
     JobCardNo: string;
+    // the Bike Delivery Token as printed : 0708 001 1882
+    DeliveryToken?: string;
+    // Credit Allowed and what of it is still owed (owner
+    // 2026-12-08); DueAmount is what must be collected now
+    CreditAmount?: number;
+    CreditLeft?: number;
     JobCardStatus: string;
     JobType: string;
     CustomerCode: string;
@@ -1317,7 +1469,17 @@ export interface ServiceInvoice
     // the membership discount (a part of LineDiscount) and its card
     MembershipNo?: string;
     MembershipCardName?: string;
+    // Workshop Configuration : the print shows VAT (2026-12-10)
+    ShowVatOnPrint?: boolean;
     MembershipDiscount?: number;
+    // the Service Campaign of the job and what it took off the bill
+    // (a part of LineDiscount) (2026-12-11)
+    CampaignNo?: string;
+    CampaignName?: string;
+    CampaignFreeService?: string;
+    CampaignDiscount?: number;
+    // membership discount given, the item discount is not taken
+    ItemDiscountLocked?: boolean;
 
     // the lubricants in PartsTotal (the spare parts are the rest)
     LubricantTotal?: number;
@@ -1403,6 +1565,8 @@ export interface FreeServiceClaimLine
     LineId: number;
     InvoiceNo: string;
     InvoiceDate: string;
+    // the date of the job card : the date a claim row shows
+    JobDate?: string;
     JobCardNo: string;
     CustomerName: string;
     ChassisNo: string;
@@ -1429,6 +1593,41 @@ export interface FreeServiceClaim
     SettlementRef: string;
     Remarks: string;
     Lines: FreeServiceClaimLine[];
+    // an open claim : the accounts it can be settled with
+    MoneyAccounts?: FreeServiceClaimAccount[];
+    SupplierAccounts?: FreeServiceClaimAccount[];
+    // how it was settled : Money, Journal
+    SettlementMode?: string;
+    // part receipts (owner 2026-12-11) : received and cut so far,
+    // what is still due, and the account a cut goes to
+    ReceivedAmount?: number;
+    CutAmount?: number;
+    DueAmount?: number;
+    CutLedgerCode?: string;
+    CutLedgerName?: string;
+    Receipts?: FreeServiceClaimReceipt[];
+}
+
+export interface FreeServiceClaimReceipt
+{
+    ReceiptDate: string;
+    // Money, Journal, Cut
+    Mode: string;
+    LedgerCode: string;
+    LedgerName: string;
+    Amount: number;
+    CutAmount: number;
+    CutReason: string;
+    VoucherNo: string;
+    Reference: string;
+}
+
+export interface FreeServiceClaimAccount
+{
+    LedgerCode: string;
+    LedgerName: string;
+    // Cash, Bank, Supplier
+    LedgerType: string;
 }
 
 export interface FreeServiceBrand
@@ -1498,6 +1697,36 @@ export interface WsTile
     Value: string;
     Hint: string;
     Tone: string;
+}
+
+// A job that waits for its start (owner 2026-12-08)
+export interface JobCardStart
+{
+    PublicId: string;
+    JobCardNo: string;
+    TokenNo?: string;
+    CustomerName?: string;
+    ModelName?: string;
+    Status: string;
+    TechnicianName?: string;
+    BayName?: string;
+    AssignedAt?: string | null;
+    // '' : it can start now
+    Block?: string;
+    // Change Bay (2026-12-11) : its service center and its bay
+    BranchId?: number;
+    WorkshopBayId?: number | null;
+    // the Assign Date of the job (yyyy-MM-dd)
+    AssignDate?: string;
+}
+
+export interface JobCardStartQueue
+{
+    Jobs: JobCardStart[];
+    Bays: WsTile[];
+    // the bays a waiting job can move to (Code : the job that runs
+    // in it, '' : free)
+    BayOptions?: WsLookup[];
 }
 
 export interface WorkshopDashboardJob
@@ -1663,6 +1892,8 @@ export interface PostMis
     IssueDate: string;
     WarehouseId: number;
     WorkshopTechnicianId: number | null;
+    // Issued To : the employee (2026-12-09)
+    IssuedToEmployeeId?: number | null;
     Remarks: string;
     Jobs: { JobCardPublicId: string; Lines: PartsLine[] }[];
 }
@@ -1752,12 +1983,41 @@ export interface LocationChart
     MisNo?: string;
 }
 
+// The discount a requirement line is expected to take on the job
+// bill (owner 2026-12-15) : the better of the campaign and the
+// membership card, never both
+export interface JobRequirementDiscount
+{
+    Discount: number;
+    // Campaign / Member ('' : none)
+    Source: string;
+    Percent: number;
+    IsFree: boolean;
+}
+
+export interface JobRequirementProjection
+{
+    CampaignNo: string;
+    CampaignName: string;
+    MembershipNo: string;
+    MembershipCardName: string;
+    Parts: JobRequirementDiscount[];
+    Services: JobRequirementDiscount[];
+    // The Estimate Charge paid on the estimate of the job : it comes
+    // off the bill when the job is on the day of the estimate
+    EstimateChargeLess?: number;
+    EstimateChargeText?: string;
+}
+
 export interface SaveJobRequirement
 {
     EstimatePublicId: string | null;
     Services: JobCardService[];
     Parts: JobCardPart[];
     Note: string;
+    // the date of the requirement (yyyy-MM-dd) : it follows the
+    // Assign Date
+    RequirementDate?: string;
 }
 
 
@@ -1958,4 +2218,45 @@ export interface ClosingDetail
     Returns: ClosingMove[];
     Findings: ClosingFinding[];
     Outsourced?: ClosingOutsourced[];
+}
+
+// Whose discount a bill line carries (owner 2026-12-14) : the card
+// or the campaign (the better of the two, never both), and the Item
+// Discount given on top.
+export function wsDiscountWord(line: { Discount?: number; MemberDiscount?: number; CampaignDiscount?: number } | null | undefined): string
+{
+    const member = Number(line?.MemberDiscount) || 0;
+    const campaign = Number(line?.CampaignDiscount) || 0;
+    const item = Math.round(((Number(line?.Discount) || 0) - member - campaign) * 100) / 100;
+
+    return [
+        member > 0 ? 'Membership' : '',
+        campaign > 0 ? 'Campaign' : '',
+        item > 0 ? 'Item' : ''
+    ]
+    .filter(x => !!x)
+    .join(' + ');
+}
+
+// The journal a Service Return posts (owner 2026-12-14) : the
+// journal of the invoice turned round, debit lines first
+export interface ServiceReturnJournalLine
+{
+    Source: string;
+    VoucherNo: string;
+    Entry: number;
+    LedgerCode: string;
+    LedgerName: string;
+    Debit: number;
+    Credit: number;
+}
+
+export interface ServiceReturnJournal
+{
+    InvoiceNo: string;
+    Posted: boolean;
+    ReceiptVoucherNo: string;
+    Lines: ServiceReturnJournalLine[];
+    Debit: number;
+    Credit: number;
 }

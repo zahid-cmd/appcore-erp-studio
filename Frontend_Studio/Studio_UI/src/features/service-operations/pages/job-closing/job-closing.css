@@ -12,7 +12,7 @@
 .jc-row
 {
     display: grid;
-    grid-template-columns: 30px minmax(0, 2fr) 70px 100px 110px 110px 90px 120px;
+    grid-template-columns: 30px minmax(0, 2fr) minmax(0, 1.1fr) 70px 100px 110px 110px 90px 120px;
     gap: 10px;
     align-items: center;
     padding: 6px 16px;
@@ -61,6 +61,13 @@
     background: #fef2f2;
     color: #b91c1c;
     font-weight: 700;
+}
+
+/* the cash block line of the list, under the toolbar */
+.jc-list-stop
+{
+    flex: 0 0 auto;
+    margin: 0 0 8px;
 }
 
 /* the totals of the bill */
@@ -130,13 +137,13 @@
 /* the parts : # | part | allocated | issued | returned | on job | remaining | rate */
 .jc-row.jc-row-parts
 {
-    grid-template-columns: 30px minmax(0, 2fr) 90px 80px 90px 80px 100px 100px;
+    grid-template-columns: 30px minmax(0, 2fr) 80px 64px 76px 70px 88px 96px 100px 100px 100px;
 }
 
 /* an issue / a return : # | document | date | part | qty | returned / against | cost */
 .jc-row.jc-row-move
 {
-    grid-template-columns: 30px minmax(0, 1.3fr) 110px minmax(0, 1.6fr) 80px minmax(0, 1fr) 110px;
+    grid-template-columns: 30px minmax(0, 1.3fr) 110px minmax(0, 1.6fr) 80px minmax(0, 1fr);
 }
 
 /* a finding : # | what | result | note */
@@ -148,7 +155,7 @@
 /* the services : # | service | qty | rate | amount */
 .jc-row.jc-row-serv
 {
-    grid-template-columns: 30px minmax(0, 2fr) 80px 110px 120px;
+    grid-template-columns: 30px minmax(0, 2fr) 80px 110px 120px 110px 120px;
 }
 
 /* the work : # | technician | bay | start | end | time | note */
@@ -160,7 +167,7 @@
 /* the checklist, the statuses : # | what | result / when | note */
 .jc-row.jc-row-three
 {
-    grid-template-columns: 30px minmax(0, 1.4fr) 170px minmax(0, 1.6fr);
+    grid-template-columns: 30px minmax(0, 1.4fr) 200px minmax(0, 1.6fr);
 }
 
 /* a quantity that is left out of the bill */
@@ -313,7 +320,7 @@
 /* outsourcing : # | entry | date | work / part | vendor | qty | cost | billed */
 .jc-row.jc-row-out
 {
-    grid-template-columns: 30px minmax(0, 1.1fr) 100px minmax(0, 1.6fr) minmax(0, 1.2fr) 70px 100px 110px 30px;
+    grid-template-columns: 30px minmax(0, 1.1fr) 100px minmax(0, 1.6fr) minmax(0, 1.2fr) 70px 110px 30px;
 }
 
 
@@ -922,4 +929,239 @@
 {
     opacity: 0.6;
     cursor: not-allowed;
+}
+
+
+/* ==============================================================
+   The right section stays balanced with the membership / campaign
+   lines (owner 2026-12-12) : no drawing, tighter lines, the Bill
+   Total always on screen
+============================================================== */
+
+.ws-hero.jc-many > app-workspace-art
+{
+    display: none;
+}
+
+.ws-hero.jc-many > .jc-totals
+{
+    padding: 10px 14px;
+    font-size: 13.5px;
+    gap: 2px;
+}
+
+.ws-hero.jc-many .jc-totals b
+{
+    font-size: 14.5px;
+}
+
+.ws-hero.jc-many .jc-totals > div > span
+{
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.ws-hero.jc-many .jc-totals > div > b
+{
+    flex: 0 0 auto;
+    white-space: nowrap;
+}
+
+.ws-hero.jc-many .jc-totals > .jc-grand
+{
+    padding-top: 8px;
+    font-size: 15px;
+}
+
+.ws-hero.jc-many .jc-totals > .jc-grand b
+{
+    font-size: 24px;
+}
+
+.jc-totals small
+{
+    margin-left: 4px;
+    padding: 0 7px;
+    border-radius: 999px;
+    background: #ffedd5;
+    color: #9a3412;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+/* whose discount the line carries : Membership / Campaign / Item
+   (owner 2026-12-14) */
+.jc-disc
+{
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: center;
+    line-height: 1.15;
+}
+
+.jc-net b
+{
+    color: #15803d;
+}
+
+.jc-disc small
+{
+    font-size: 9.5px;
+    font-weight: 600;
+    letter-spacing: 0.2px;
+    color: #92400e;
+    opacity: 0.85;
+    white-space: nowrap;
+}
+
+/* the category column of the bill (owner 2026-12-14) : the sub
+   category, its category under it */
+.jc-cat b
+{
+    font-weight: 500;
+    color: #334155;
+}
+
+/* ---- the checklist : tiles with a result pill (owner 2026-12-15) ---- */
+
+.jc-checks
+{
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 12px;
+    padding: 12px 16px;
+}
+
+.jc-check
+{
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    padding: 8px 12px;
+    border: 1px solid #e6ecf5;
+    border-left: 3px solid #cbd5e1;
+    border-radius: 10px;
+    background: #ffffff;
+}
+
+.jc-check[data-result="OK"]
+{
+    border-left-color: #22c55e;
+}
+
+.jc-check[data-result="Not OK"]
+{
+    border-left-color: #ef4444;
+    background: #fff7f7;
+}
+
+.jc-check[data-result="None"]
+{
+    border-left-color: #f59e0b;
+    background: #fffbeb;
+}
+
+.jc-check-no
+{
+    flex: 0 0 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: #eef2ff;
+    color: #4338ca;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 24px;
+    text-align: center;
+}
+
+.jc-check-text
+{
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.jc-check-text b
+{
+    font-size: 13px;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.jc-check-text small
+{
+    font-size: 11px;
+    color: var(--app-text-muted, #64748b);
+    overflow-wrap: anywhere;
+}
+
+.jc-check-pill
+{
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 12px;
+    border-radius: 999px;
+    background: #f1f5f9;
+    color: #475569;
+    font-size: 11.5px;
+    font-weight: 700;
+}
+
+.jc-check[data-result="OK"] .jc-check-pill
+{
+    background: #dcfce7;
+    color: #15803d;
+}
+
+.jc-check[data-result="Not OK"] .jc-check-pill
+{
+    background: #fee2e2;
+    color: #b91c1c;
+}
+
+.jc-check[data-result="None"] .jc-check-pill
+{
+    background: #fef3c7;
+    color: #92400e;
+}
+
+.se-card-header > .jc-check-chip
+{
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-weight: 700;
+}
+
+.se-card-header > .jc-check-chip.is-ok
+{
+    background: #dcfce7;
+    color: #15803d;
+}
+
+.se-card-header > .jc-check-chip.is-bad
+{
+    background: #fee2e2;
+    color: #b91c1c;
+}
+
+.se-card-header > .jc-check-chip.is-none
+{
+    background: #fef3c7;
+    color: #92400e;
+}
+
+@media (max-width: 1100px)
+{
+    .jc-checks
+    {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }

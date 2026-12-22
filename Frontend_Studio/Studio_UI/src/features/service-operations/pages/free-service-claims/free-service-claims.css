@@ -1,0 +1,395 @@
+/* ==============================================================
+   Free Service Claim (owner 2026-12-11) : the master in one row on
+   top; under it the cart - the free services at the left, the
+   summary of the claim at the right.
+   ============================================================== */
+
+/* (owner 2026-12-11) the summary runs the full height, from under
+   the page header : the master and the cart share the left column */
+.fc-page
+{
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 360px;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 16px;
+    min-height: 0;
+    height: 100%;
+    overflow-y: auto;
+    box-sizing: border-box;
+}
+
+.fc-page .pf-card
+{
+    gap: 14px;
+    padding: 18px 20px 20px;
+    border-color: #e6ecf7;
+    border-radius: 18px;
+}
+
+.fc-page .pf-card > .pf-card-head
+{
+    font-size: 17px;
+}
+
+.fc-master
+{
+    grid-column: 1;
+    grid-row: 1;
+}
+
+.fc-master-row
+{
+    display: grid;
+    grid-template-columns: 220px 160px minmax(200px, 1.2fr) minmax(160px, 1fr);
+    gap: 14px;
+    align-items: end;
+}
+
+/* its two cards sit straight on the grid of the page */
+.fc-cart
+{
+    display: contents;
+}
+
+.fc-items
+{
+    grid-column: 1;
+    grid-row: 2;
+    min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+/* the summary : the whole right side */
+.fc-summary
+{
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: stretch;
+    min-height: 0;
+    overflow-y: auto;
+    background: linear-gradient(180deg, #f8faff 0%, #ffffff 60%);
+}
+
+/* its total and its button stay at the foot */
+.fc-summary > .fc-sum-total
+{
+    margin-top: auto;
+}
+
+.fc-sum-row,
+.fc-sum-line,
+.fc-sum-total
+{
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+}
+
+.fc-sum-row > span
+{
+    flex: 1 1 auto;
+    color: #64748b;
+    font-size: 13.5px;
+}
+
+.fc-sum-row > b
+{
+    color: #0f172a;
+    font-size: 14px;
+    text-align: right;
+}
+
+.fc-sum-group
+{
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px 14px;
+    border: 1px dashed #d7def0;
+    border-radius: 12px;
+    background: #ffffff;
+}
+
+.fc-sum-line > span
+{
+    flex: 1 1 auto;
+    min-width: 0;
+    color: #334155;
+    font-size: 13.5px;
+}
+
+.fc-sum-line > em
+{
+    color: #94a3b8;
+    font-size: 12.5px;
+    font-style: normal;
+}
+
+.fc-sum-line > b
+{
+    min-width: 84px;
+    color: #0f172a;
+    font-size: 13.5px;
+    text-align: right;
+}
+
+.fc-sum-total
+{
+    padding-top: 12px;
+    border-top: 2px solid #1e3a8a;
+}
+
+.fc-sum-total > span
+{
+    flex: 1 1 auto;
+    color: #1e3a8a;
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.fc-sum-total > b
+{
+    color: #15803d;
+    font-size: 24px;
+}
+
+.fc-sum-save
+{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    height: 46px;
+    border: 0;
+    border-radius: 12px;
+    background: #1e3a8a;
+    color: #ffffff;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.fc-sum-save:disabled
+{
+    opacity: .5;
+    cursor: default;
+}
+
+@media (max-width: 1100px)
+{
+    .fc-master-row
+    {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+
+    .fc-page
+    {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: none;
+    }
+
+    .fc-master,
+    .fc-items,
+    .fc-summary
+    {
+        grid-column: 1;
+        grid-row: auto;
+    }
+}
+
+/* the columns of the cart, balanced (owner 2026-12-11) : the invoice
+   and the job card stay on one line, the rest share what is left */
+.fc-items .si-claim
+{
+    grid-template-columns: 26px 172px 92px 172px minmax(150px, 1.1fr) minmax(150px, 1fr) 100px;
+    gap: 10px;
+    font-size: 13px;
+}
+
+.fc-items .si-claim > span:nth-child(2),
+.fc-items .si-claim > span:nth-child(3),
+.fc-items .si-claim > span:nth-child(4)
+{
+    white-space: nowrap;
+}
+
+/* Settlement : the two ways (as on the EMI claim collections) */
+.fc-seg
+{
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    padding: 4px;
+    border: 1px solid #dbe4f3;
+    border-radius: 999px;
+    background: linear-gradient(180deg, #f6f9fe 0%, #edf2fb 100%);
+}
+
+.fc-seg > button
+{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    height: 34px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: #475569;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.fc-seg > button.is-on
+{
+    background: #1e3a8a;
+    color: #ffffff;
+    box-shadow: 0 2px 6px rgba(30, 58, 138, .25);
+}
+
+.fc-seg > button:disabled
+{
+    opacity: .45;
+    cursor: default;
+}
+
+/* the journal, before it is posted */
+.fc-jv
+{
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 12px;
+    border: 1px dashed #d7def0;
+    border-radius: 12px;
+    background: #ffffff;
+}
+
+.fc-jv-head
+{
+    color: #1e3a8a;
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+}
+
+.fc-jv-line
+{
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    color: #0f172a;
+    font-size: 13px;
+}
+
+.fc-jv-line > span
+{
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.fc-jv-line em
+{
+    color: #94a3b8;
+    font-size: 11.5px;
+    font-style: normal;
+}
+
+.fc-jv-cr > span
+{
+    padding-left: 14px;
+}
+
+/* The settlement page : the look of the EMI Claim Collections;
+   Brand and Claim Amount side by side, the money row without Add */
+.ecc-three.fc-two
+{
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+}
+
+.hp-mode.fc-mode
+{
+    grid-template-columns: minmax(140px, .7fr) minmax(220px, 1.6fr) minmax(140px, .8fr);
+}
+
+/* the summary of an open claim : Settlement and Cancel side by
+   side, soft colours as on the other pages (owner 2026-12-11) */
+.fc-sum-actions
+{
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+.fc-sum-actions > .ecc-btn
+{
+    height: 40px;
+    padding: 0 10px;
+}
+
+.ecc-btn.fc-soft-go
+{
+    border-color: #c7d5f5;
+    background: #eef3ff;
+    color: #1e3a8a;
+}
+
+.ecc-btn.fc-soft-go:hover:not(:disabled)
+{
+    background: #e2eaff;
+}
+
+.fc-sum-actions > .ecc-btn.ecc-danger
+{
+    background: #fff5f5;
+}
+
+.fc-sum-actions > .ecc-btn.ecc-danger:hover:not(:disabled)
+{
+    background: #ffe9ea;
+}
+
+/* Part receipts (owner 2026-12-11) : the receipts so far, then the
+   voucher of the next one; the card scrolls when they grow */
+.fc-pay-body
+{
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.fc-pay-body > .ecc-jv
+{
+    flex: 0 0 auto;
+    overflow: visible;
+}
+
+.fc-receipts td > small
+{
+    display: block;
+    color: #64748b;
+    font-size: 11px;
+}
+
+.ecc-hint.fc-warn
+{
+    color: #b45309;
+}
+
+/* the claim number on the head of the Settlement card */
+.ecc-split .ecc-card-head > small.fc-head-claim
+{
+    display: block;
+    margin-left: auto;
+    color: #1e3a8a;
+    font-size: 12.5px;
+    font-weight: 700;
+    white-space: nowrap;
+}

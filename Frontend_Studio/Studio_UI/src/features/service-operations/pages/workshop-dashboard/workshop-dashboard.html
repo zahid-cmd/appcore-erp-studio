@@ -132,6 +132,14 @@
                     <span class="wd-chip"><i style="background:#d97706"></i>Jobs waiting for a ramp <b>{{ rampsWaiting }}</b></span>
                 </div>
 
+                <!-- Waiting to Start (owner 2026-12-08) : the assigned
+                     jobs whose work has not started, with Start Now -->
+                <ws-start-queue
+                    [inline]="true"
+                    [branchId]="branchId"
+                    (started)="load()">
+                </ws-start-queue>
+
                 <div class="wd-ramps">
 
                     @for (ramp of ramps; track ramp.Name + ramp.BranchName)
@@ -458,5 +466,9 @@
     }
 
     <app-toast></app-toast>
+
+    <app-confirm-dialog></app-confirm-dialog>
+
+    <app-progress-dialog></app-progress-dialog>
 
 </div>

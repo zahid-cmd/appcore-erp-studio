@@ -51,6 +51,24 @@ export interface VatChallanRow
     Status: string;
     CancelReason: string;
     Narration: string;
+    // SP / AC : the branches the challan paid for
+    BranchText: string;
+
+    // SP / AC : what the challan cleared for each branch (View)
+    BranchLines: VatChallanBranchLine[];
+}
+
+export interface VatChallanBranchLine
+{
+    BranchId: number;
+
+    BranchName: string;
+
+    VatPayable: number;
+
+    Adjustment: number;
+
+    PaidAmount: number;
 }
 
 export interface VatPaymentPage
@@ -64,6 +82,7 @@ export interface VatPaymentPage
     ReimbursementLedgerName: string;
     ReimbursementBalance: number;
     SetupNote: string;
+    PayNote: string;
     Chassis: VatChassisRow[];
     Challans: VatChallanRow[];
 }
@@ -100,4 +119,92 @@ export interface VatPaymentResult
     PaidAmount: number;
     PaymentVoucherNo: string;
     JournalVoucherNo: string;
+}
+
+
+//===============================================================
+// Spare Parts & Lubricants (SP) / Accessories (AC), owner
+// 2026-12-15 : paid by the VAT Payable balance of each branch
+//===============================================================
+
+export type VatPartsType = 'SP' | 'AC';
+
+export interface VatPartsBranch
+{
+    BranchId: number;
+
+    BranchName: string;
+
+    Payable: number;
+
+    Reimbursement: number;
+
+    CanPay: boolean;
+}
+
+export interface VatPartsEntry
+{
+    VoucherDate: string;
+
+    VoucherNo: string;
+
+    BranchName: string;
+
+    Ledger: string;
+
+    Narration: string;
+
+    Debit: number;
+
+    Credit: number;
+}
+
+export interface VatPartsPage
+{
+    ProductType: string;
+
+    ProductName: string;
+
+    Today: string;
+
+    BranchId: number;
+
+    BranchName: string;
+
+    HeadOfficeExists: boolean;
+
+    IsHeadOffice: boolean;
+
+    PayNote: string;
+
+    PayableLedgerCode: string;
+
+    PayableLedgerName: string;
+
+    ReimbursementLedgerCode: string;
+
+    ReimbursementLedgerName: string;
+
+    SetupNote: string;
+
+    Branches: VatPartsBranch[];
+
+    Entries: VatPartsEntry[];
+
+    Challans: VatChallanRow[];
+}
+
+export interface PayPartsVat
+{
+    ProductType: VatPartsType;
+
+    ChallanNo: string;
+
+    ChallanDate: string;
+
+    Narration: string;
+
+    Rows: { BranchId: number; Pay: number; Adjust: number }[];
+
+    Credits: VatPaymentCredit[];
 }

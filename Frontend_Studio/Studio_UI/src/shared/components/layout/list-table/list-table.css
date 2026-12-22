@@ -1927,3 +1927,21 @@ td.lt-tone-danger
 
     color: #6a3fa8;
 }
+
+
+/* A row action shown disabled (rowActions[].disabled) : greyed,
+   its tooltip still shows */
+.action-btn.row-action-off
+{
+    opacity: .38;
+    filter: grayscale(1);
+    cursor: not-allowed;
+}
+
+
+/* the second line under a link cell (column.linkSub) */
+.list-table-link-sub
+{
+    display:block;
+    margin-top:2px;
+}

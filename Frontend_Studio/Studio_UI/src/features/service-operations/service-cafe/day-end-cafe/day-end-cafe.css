@@ -1,0 +1,98 @@
+/* Day End - Cafe (owner 2026-12-19, built 2026-12-22) : the look
+   of Purchase - Cafe (the head on top, the items fill the rest) */
+
+@import '../cafe-purchases/cafe-purchases.css';
+
+.de-c-qty
+{
+    width: 120px;
+}
+
+.de-c-to
+{
+    width: 220px;
+}
+
+/* One Day Validity */
+.de-tag
+{
+    margin-left: 8px;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: #fef3c7;
+    color: #92400e;
+    font-size: 11.5px;
+    font-style: normal;
+    font-weight: 600;
+}
+
+/* more typed than the stock holds */
+.de-over
+{
+    color: #b91c1c !important;
+}
+
+/* the totals on the right panel */
+.de-bill
+{
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 4px 0 12px;
+    padding: 12px 14px;
+    border: 1px solid #dbe3ee;
+    border-radius: 12px;
+    background: #ffffff;
+}
+
+.de-bill > div
+{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: #475569;
+    font-size: 13.5px;
+}
+
+.de-bill b
+{
+    color: #1e3a8a;
+    font-size: 15px;
+    font-weight: 700;
+}
+
+/* the three header switches (owner 2026-12-22) */
+.de-switch
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 22px;
+    margin-left: auto;
+}
+
+/* the columns keep their place with or without the scroll bar */
+.st-table-wrap
+{
+    scrollbar-gutter: stable;
+}
+
+/* one fixed layout for both views (owner 2026-12-22) : the card
+   head never shrinks, the table fills the card, Total stays at the
+   bottom */
+.st-cart .st-card-head
+{
+    flex: 0 0 auto;
+    min-height: 58px;
+}
+
+.st-cart .st-lines
+{
+    height: 100%;
+}
+
+.st-cart .st-lines tr.de-fill td
+{
+    height: auto;
+    padding: 0;
+    border-bottom: 0;
+}

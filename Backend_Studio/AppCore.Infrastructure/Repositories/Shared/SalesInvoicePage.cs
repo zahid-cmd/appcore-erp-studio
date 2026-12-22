@@ -67,6 +67,19 @@ public sealed class SalesInvoicePage
 
     public string PurposeVat { get; init; } = string.Empty;
 
+    // VAT payable on the value addition (owner 2026-12-15) : the VAT
+    // inside the selling price above the VAT paid at source is owed
+    // to the government, not income. SP / AC; '' (MB) : its own
+    // VAT Payable - MB / VAT Reimbursement lines.
+    public string PurposeVatPayable { get; init; } = string.Empty;
+
+    // The other way (owner 2026-12-15 : "same as motor bikes") : the
+    // VAT paid at source above the VAT inside the price is not an
+    // expense, it waits on VAT Reimbursement and is adjusted against
+    // the VAT payable when the VAT is paid. SP / AC; '' (MB) : its
+    // own VAT Reimbursement - MB.
+    public string PurposeVatReimbursement { get; init; } = string.Empty;
+
     public string PurposeCampaignDiscount { get; init; } = string.Empty;
 
     public string PurposeSpecialDiscount { get; init; } = string.Empty;
@@ -101,6 +114,22 @@ public sealed class SalesInvoicePage
     public string? SwitchPrintAfterPosting { get; init; }
 
     public string? SwitchAllowWalkIn { get; init; }
+
+    // Stop Sale While Customer Owes (owner 2026-12-09) : ON = a
+    // customer who owes cannot buy on the page at all, cash too
+    public string? SwitchStopSaleOnDue { get; init; }
+
+    // Allow Campaign Discount On Counter Sale (owner 2026-12-14) :
+    // a Service Campaign is a workshop promotion; OFF (default) = it
+    // gives nothing on Sales Invoices - SP. SP only.
+    public string? SwitchCampaignOnCounterSale { get; init; }
+
+    // VAT On Net Price - Motor Bikes (owner 2026-12-17) : ON = the
+    // VAT inside a bike's price is worked on what the customer pays
+    // (after campaign / membership / special discount); OFF
+    // (default) = on the full MRP. MB only : SP / AC always work
+    // on the net.
+    public string? SwitchVatOnNetPrice { get; init; }
 
     public string? SwitchSellAtBatchMrp { get; init; }
 
@@ -140,6 +169,8 @@ public static class SalesInvoicePages
             MembershipDiscountOf = MembershipSpareParts,
             PurposeSales = PostingPurposes.SalesSpareParts,
             PurposeVat = PostingPurposes.VatSpareParts,
+            PurposeVatPayable = "VAT-PAYABLE-SP",
+            PurposeVatReimbursement = "VAT-REIMB-SP",
             PurposeCampaignDiscount = PostingPurposes.CampaignDiscountSpareParts,
             PurposeSpecialDiscount = PostingPurposes.SpecialDiscountSpareParts,
             PurposeFractionalDiscount = PostingPurposes.FractionalDiscountSpareParts,
@@ -155,6 +186,8 @@ public static class SalesInvoicePages
             SwitchAllowCancelPosted = "CFG-MOD-008-0029",
             SwitchPrintAfterPosting = "CFG-MOD-008-0030",
             SwitchAllowWalkIn = "CFG-MOD-008-0031",
+            SwitchStopSaleOnDue = "CFG-MOD-008-0124",
+            SwitchCampaignOnCounterSale = "CFG-MOD-008-0126",
             SwitchSellAtBatchMrp = "CFG-MOD-008-0032",
             SwitchRoundDownWholeTaka = "CFG-MOD-008-0033",
             SwitchCreditCardEmi = "CFG-MOD-008-0111"
@@ -173,6 +206,8 @@ public static class SalesInvoicePages
             MembershipDiscountOf = MembershipAccessories,
             PurposeSales = PostingPurposes.SalesAccessories,
             PurposeVat = PostingPurposes.VatAccessories,
+            PurposeVatPayable = "VAT-PAYABLE-AC",
+            PurposeVatReimbursement = "VAT-REIMB-AC",
             PurposeCampaignDiscount = PostingPurposes.CampaignDiscountAccessories,
             PurposeSpecialDiscount = PostingPurposes.SpecialDiscountAccessories,
             PurposeFractionalDiscount = PostingPurposes.FractionalDiscountAccessories,
@@ -188,6 +223,7 @@ public static class SalesInvoicePages
             SwitchAllowCancelPosted = "CFG-MOD-008-0049",
             SwitchPrintAfterPosting = "CFG-MOD-008-0050",
             SwitchAllowWalkIn = "CFG-MOD-008-0051",
+            SwitchStopSaleOnDue = "CFG-MOD-008-0125",
             SwitchSellAtBatchMrp = "CFG-MOD-008-0052",
             SwitchRoundDownWholeTaka = "CFG-MOD-008-0053",
             SwitchAllowGiftAccessorySale = "CFG-MOD-008-0110",
@@ -223,6 +259,8 @@ public static class SalesInvoicePages
             SwitchAllowCancelPosted = "CFG-MOD-008-0009",
             SwitchPrintAfterPosting = "CFG-MOD-008-0010",
             SwitchAllowWalkIn = null,
+            SwitchStopSaleOnDue = "CFG-MOD-008-0123",
+            SwitchVatOnNetPrice = "CFG-MOD-008-0127",
             SwitchSellAtBatchMrp = "CFG-MOD-008-0017",
             SwitchRoundDownWholeTaka = "CFG-MOD-008-0018"
         };

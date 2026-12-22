@@ -37,6 +37,8 @@ export interface FaCategory
     RatePercent: number;
     // Straight line : the useful life (0 = use the rate)
     LifeYears: number;
+    // useful life in months (above 0 : the life, years ignored)
+    LifeMonths?: number;
     ResidualPercent: number;
     // Made with the asset group : "PPE - <name>" / "ACD - <name>"
     CostLedgerCode: string;
@@ -177,6 +179,8 @@ export interface FaAsset
     Method: string;
     RatePercent: number;
     LifeYears: number;
+    // useful life in months (above 0 : the life, years ignored)
+    LifeMonths?: number;
     // An opening asset : its Journal Voucher ('' : none)
     JournalVoucherNo: string;
     OpeningAccumulated: number;
@@ -232,6 +236,8 @@ export interface SaveFaAsset
     Method: string;
     RatePercent: number;
     LifeYears: number;
+    // useful life in months (above 0 : the life, years ignored)
+    LifeMonths?: number;
     // Opening : the depreciation to date and the last month it
     // covers (yyyymm; 0 with none)
     OpeningAccumulated: number;
@@ -393,6 +399,14 @@ export interface FaDisposal
     BookValue: number;
     // Price less book value (a loss is negative)
     GainLoss: number;
+    // A group card : the quantity that left, what the card had
+    // before, and whether the card stays with the rest. Cost /
+    // Accumulated / BookValue are then of the part only
+    Quantity?: number;
+    CardQuantity?: number;
+    IsPart?: boolean;
+    // made by Service Tools : undone there (its delete is greyed)
+    MadeBy?: string;
     JournalVoucherNo: string;
     Remarks: string;
 }
@@ -476,6 +490,14 @@ export const FA_METHODS =
 ];
 
 // With "No depreciation" (land ...) : Depreciation of Fixed Assets
+// the useful life in years, or in months (short-lived workshop
+// tools; owner 2026-12-14)
+export const FA_LIFE_UNITS =
+[
+    { label:'Years', value:'years' },
+    { label:'Months', value:'months' }
+];
+
 export const FA_METHODS_ALL =
 [
     { label:'Straight line', value:'StraightLine' },
@@ -524,11 +546,12 @@ export function faPeriodText(period: number): string
 }
 
 // "Straight line over 5 year(s)" / "Reducing balance 20 %"
-export function faRuleText(method: string, ratePercent: number, lifeYears: number): string
+export function faRuleText(method: string, ratePercent: number, lifeYears: number, lifeMonths: number = 0): string
 {
     return method === 'None' ? 'No depreciation'
         : method === 'ReducingBalance' ? `Reducing balance ${faNumber(ratePercent)} %`
         : method !== 'StraightLine' ? 'Not declared'
+        : lifeMonths > 0 ? `Straight line over ${lifeMonths} month(s)`
         : lifeYears > 0 ? `Straight line over ${lifeYears} year(s)`
         : `Straight line ${faNumber(ratePercent)} %`;
 }

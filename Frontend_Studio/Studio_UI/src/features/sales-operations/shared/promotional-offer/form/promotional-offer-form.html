@@ -177,7 +177,7 @@
                 </div>
             }
 
-            <div class="po-grid">
+            <div class="po-grid" [class.po-sc]="isServiceCampaign">
 
                 <!-- =================================================
                      LEFT : the offer (static data)
@@ -186,15 +186,26 @@
                 <div class="po-col po-col-left">
 
                     <!-- 1. OFFER INFORMATION (name, type, brand, who pays,
-                         period, branches) -->
+                         period, branches). Service Campaign : the master
+                         details, laid across the top (owner 2026-12-11) -->
 
-                    <div class="po-card">
+                    <div class="po-card po-master">
 
                         <div class="po-card-header">
 
                             <i class="fas fa-tags"></i>
 
                             <span>Offer Information</span>
+
+                            <!-- Service Campaign : the ledger note sits in the
+                                 title bar (owner 2026-12-12) -->
+                            @if (isServiceCampaign)
+                            {
+                                <span class="po-head-note">
+                                    <i class="fas fa-circle-exclamation"></i>
+                                    A ledger is created in this name when the offer is saved. Type the Offer Name carefully.
+                                </span>
+                            }
 
                             <span class="po-count">Only {{ lineText }} branches</span>
 
@@ -239,6 +250,22 @@
                                 [readonly]="true">
 
                             </app-textbox>
+
+                            <!-- Service Campaign (owner 2026-12-12) : the terms
+                                 sit in the master section -->
+                            @if (isServiceCampaign)
+                            {
+                                <app-textbox
+                                    class="po-span-all po-master-terms"
+                                    label="Terms &amp; Conditions"
+                                    placeholder="e.g. Within the campaign dates; while stocks last."
+                                    textCase="none"
+                                    [maxLength]="1000"
+                                    [value]="terms"
+                                    (valueChange)="onTerms($any($event))"
+                                    [disabled]="!canEditBasic">
+                                </app-textbox>
+                            }
 
                             <div class="po-span-all po-ledger-note">
 
@@ -390,6 +417,48 @@
                         }
 
                     </div>
+
+                    <!-- Service Campaign : the steps, under the master
+                         details (each step takes the full width) -->
+                    @if (isServiceCampaign)
+                    {
+                        <div class="po-card po-sc-steps">
+
+                            @for (step of scSteps; track step.no; let i = $index)
+                            {
+                                <button
+                                    type="button"
+                                    class="po-step"
+                                    [class.po-step-on]="scStep === step.no"
+                                    (click)="onScStep(step.no)">
+                                    <span class="po-step-no">{{ i + 1 }}</span>
+                                    {{ step.label }}
+                                    <small>{{ stepNote(step.no) }}</small>
+                                </button>
+                            }
+
+                            <span class="po-sc-steps-gap"></span>
+
+                            <button
+                                type="button"
+                                class="po-step po-step-nav"
+                                [disabled]="scIndex <= 0"
+                                (click)="onScMove(-1)">
+                                <i class="fas fa-arrow-left"></i>
+                                Back
+                            </button>
+
+                            <button
+                                type="button"
+                                class="po-add"
+                                [disabled]="scIndex >= scSteps.length - 1"
+                                (click)="onScMove(1)">
+                                Next
+                                <i class="fas fa-arrow-right"></i>
+                            </button>
+
+                        </div>
+                    }
 
 
                     <!-- 2. BENEFIT : Free Service / prizes only (discounts
@@ -592,10 +661,79 @@
                     }
 
 
-                    <!-- SCREEN 1 BIKES (Service Campaign) : free service +
-                         eligible models (no model = every customer; All
-                         Models = one row per model) -->
-                    @if (isServiceCampaign && scStep === 1)
+                    <!-- STEP 2 FREE SERVICE (Service Campaign, 2026-12-11) :
+                         ONE Customized Service of the brand, or none. The
+                         works on its checklist are what the campaign waives -->
+                    @if (isServiceCampaign && scStep === 2)
+                    {
+                        <div
+
+                            class="po-card po-card-fill"
+
+                            [class.po-locked]="!canEditAll">
+
+                            <div class="po-card-header po-header-line">
+
+                                <i class="fas fa-screwdriver-wrench"></i>
+
+                                <span>Free Service</span>
+
+                                <span class="po-count">{{ freeServiceChip }}</span>
+
+                            </div>
+
+                            <div class="po-fields">
+
+                                <app-search-dropdown
+
+                                    class="po-span-all"
+
+                                    label="Free Service"
+
+                                    placeholder="Pick the brand first (step 1)"
+
+                                    [items]="freeServiceItems"
+
+                                    [value]="$any(freeServiceId ?? (brandId ? 0 : null))"
+
+                                    [largeOptions]="true"
+
+                                    (valueChange)="onFreeService($event)"
+
+                                    [disabled]="!canEditAll || !brandId">
+
+                                </app-search-dropdown>
+
+                            </div>
+
+                            @if (freeService; as fs)
+                            {
+                                <div class="po-facts">
+                                    <div><small>Service Type</small><b>{{ fs.Group }}</b></div>
+                                    <div><small>Service Code</small><b>{{ fs.Code }}</b></div>
+                                    <div><small>Service Charge</small><b>{{ money(fs.Charge) }}</b></div>
+                                    <div><small>Standard Time</small><b>{{ fs.Minutes }} min</b></div>
+                                    <div><small>Checklist</small><b>{{ freeWorks.length }} works</b></div>
+                                    <div><small>Labor Chart Value</small><b>{{ money(freeWorksCharge) }}</b></div>
+                                </div>
+                            }
+
+                            <div class="po-hint po-hint-line" title="The campaign waives the works on this service's checklist (set on Customized Services > Checklist), on every visit inside the campaign dates. Any other work is charged. A due scheduled or membership service is still counted as itself.">
+
+                                <i class="fas fa-circle-info"></i>
+
+                                <span>The works on its checklist are free on every visit in the campaign dates · any other work is charged</span>
+
+                            </div>
+
+                        </div>
+                    }
+
+
+                    <!-- STEP 3 BIKES (Service Campaign) : eligible models
+                         (no model = every customer; All Models = one row
+                         per model) -->
+                    @if (isServiceCampaign && scStep === 3)
                     {
                         <div
 
@@ -651,11 +789,11 @@
 
                             </div>
 
-                            <div class="po-hint po-hint-line" title="One free service per bike (labour / service charge only), taken only within the offer dates; it never uses a membership or scheduled free service. No model = every customer.">
+                            <div class="po-hint po-hint-line" title="The free service and the parts / lubricant discount go to bikes of these models only. No model = every customer.">
 
                                 <i class="fas fa-circle-info"></i>
 
-                                <span>1 free service per bike, within the offer dates · no model = every customer</span>
+                                <span>The campaign is for bikes of these models · no model = every customer</span>
 
                             </div>
 
@@ -666,7 +804,7 @@
                     <!-- ADD COVERAGE (Add / Update in the header) : Model +
                          Motor Bike (the bikes of the model); Service Campaign
                          screen 2 : Category + Sub Category + Part -->
-                    @if (!isServiceCampaign || scStep === 2)
+                    @if (!isServiceCampaign || scStep === 4)
                     {
 
                     <div
@@ -928,7 +1066,7 @@
                     <!-- TERMS & CONDITIONS : one line on top of the right
                          section, all three pages (owner 2026-11-13 02:56);
                          Service Campaign : on both screens (03:07) -->
-                    @if (true)
+                    @if (!isServiceCampaign)
                     {
                         <div class="po-card po-terms-line">
 
@@ -969,7 +1107,7 @@
 
                             <div class="po-card-header">
 
-                                <i [class]="isServiceCampaign ? (scStep === 1 ? 'fas fa-motorcycle' : 'fas fa-gears') : 'fas fa-list-check'"></i>
+                                <i [class]="tableIcon"></i>
 
                                 <span>{{ tableTitle }}</span>
 
@@ -992,52 +1130,67 @@
                                     </button>
                                 }
 
-                                <!-- Service Campaign : 1 Bikes -> Next -> 2 Parts -->
-                                @if (isServiceCampaign)
-                                {
-                                    <div class="po-steps">
-
-                                        <button
-                                            type="button"
-                                            class="po-step"
-                                            [class.po-step-on]="scStep === 1"
-                                            (click)="onScStep(1)">
-                                            <span class="po-step-no">1</span>
-                                            Bikes
-                                        </button>
-
-                                        <button
-                                            type="button"
-                                            class="po-step"
-                                            [class.po-step-on]="scStep === 2"
-                                            (click)="onScStep(2)">
-                                            <span class="po-step-no">2</span>
-                                            Parts
-                                        </button>
-
-                                        <button
-                                            type="button"
-                                            class="po-add"
-                                            (click)="onScStep(scStep === 1 ? 2 : 1)">
-                                            @if (scStep === 1)
-                                            {
-                                                Next
-                                                <i class="fas fa-arrow-right"></i>
-                                            }
-                                            @else
-                                            {
-                                                <i class="fas fa-arrow-left"></i>
-                                                Back
-                                            }
-                                        </button>
-
-                                    </div>
-                                }
-
                             </div>
 
                             <div class="po-table-scroll appcore-scrollbar">
 
+                                <!-- step 2 : the works the campaign waives (the
+                                     checklist of the free service) -->
+                                @if (isServiceCampaign && scStep === 2)
+                                {
+                                    <table class="po-table po-works">
+
+                                        <thead>
+                                            <tr>
+                                                <th class="po-sl">SL</th>
+                                                <th>Work</th>
+                                                <th>Section</th>
+                                                <th>Labor Code</th>
+                                                <th class="po-num">Minutes</th>
+                                                <th class="po-num">Labor Charge</th>
+                                            </tr>
+                                        </thead>
+
+                                        <tbody>
+                                            @for (work of freeWorks; track work.Code; let i = $index)
+                                            {
+                                                <tr>
+                                                    <td class="po-sl">{{ i + 1 }}</td>
+                                                    <td>{{ work.Name }}</td>
+                                                    <td>{{ work.Section }}</td>
+                                                    <td>{{ work.Code }}</td>
+                                                    <td class="po-num">{{ work.Minutes }}</td>
+                                                    <td class="po-num">{{ money(work.Charge) }}</td>
+                                                </tr>
+                                            }
+                                            @empty
+                                            {
+                                                <tr>
+                                                    <td class="po-empty" colspan="6">
+                                                        {{ freeService
+                                                            ? 'This service has no checklist yet : the campaign would waive nothing. Add its works on Customized Services > Checklist.'
+                                                            : 'No free service picked : a parts / lubricant discount campaign. Pick one (left) to see the works it waives.' }}
+                                                    </td>
+                                                </tr>
+                                            }
+                                        </tbody>
+
+                                        @if (freeWorks.length)
+                                        {
+                                            <tfoot>
+                                                <tr>
+                                                    <td class="po-num" colspan="4">Total</td>
+                                                    <td class="po-num">{{ freeWorksMinutes }}</td>
+                                                    <td class="po-num">{{ money(freeWorksCharge) }}</td>
+                                                </tr>
+                                            </tfoot>
+                                        }
+
+                                    </table>
+                                }
+
+                                @if (!isServiceCampaign || scStep >= 3)
+                                {
                                 <table class="po-table">
 
                                     <colgroup>
@@ -1187,6 +1340,7 @@
                                     </tbody>
 
                                 </table>
+                                }
 
                             </div>
 

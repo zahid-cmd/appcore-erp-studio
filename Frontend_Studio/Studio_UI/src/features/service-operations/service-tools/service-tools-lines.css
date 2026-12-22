@@ -1,0 +1,223 @@
+/* Service Tools : the editable line tables (counts, purchases;
+   owner 2026-12-14) : blue, deep grey and white only */
+
+.st-note-row
+{
+    grid-template-columns:minmax(0, 1fr);
+}
+
+.st-card-head
+{
+    display:flex;
+    align-items:center;
+}
+
+.st-link-btn
+{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    height:30px;
+    margin-left:auto;
+    padding:0 12px;
+    border:1px solid #bfdbfe;
+    border-radius:8px;
+    background:#eff6ff;
+    color:#1d4ed8;
+    font-size:12.5px;
+    font-weight:600;
+    cursor:pointer;
+}
+
+.st-link-btn:disabled
+{
+    cursor:default;
+    opacity:.6;
+}
+
+.st-lines-state
+{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    min-height:180px;
+}
+
+.st-empty
+{
+    margin:0;
+    padding:30px 12px;
+    border:1px dashed #dbe3ee;
+    border-radius:12px;
+    background:#f8fafc;
+    color:#64748b;
+    font-size:13.5px;
+    text-align:center;
+}
+
+.st-table-wrap
+{
+    overflow:auto;
+    border:1px solid #dbe7f5;
+    border-radius:12px;
+}
+
+.st-lines
+{
+    width:100%;
+    border-collapse:collapse;
+    table-layout:fixed;
+    font-size:13.5px;
+}
+
+.st-lines thead th
+{
+    position:sticky;
+    top:0;
+    z-index:1;
+    height:38px;
+    padding:0 12px;
+    border-bottom:2px solid #1e3a8a;
+    background:#f5f8fd;
+    color:#475569;
+    font-size:11.5px;
+    font-weight:600;
+    letter-spacing:.04em;
+    text-align:left;
+    text-transform:uppercase;
+}
+
+.st-lines td
+{
+    height:44px;
+    padding:4px 12px;
+    border-bottom:1px solid #eef2f7;
+    color:#334155;
+    vertical-align:middle;
+}
+
+.st-lines td b
+{
+    display:block;
+    color:#0f172a;
+    font-weight:700;
+}
+
+.st-lines td span
+{
+    display:block;
+    color:#64748b;
+    font-size:12px;
+}
+
+.st-lines .st-num
+{
+    text-align:center;
+}
+
+.st-lines .st-holder-row td
+{
+    height:32px;
+    background:#f8fbff;
+    color:#1e3a8a;
+    font-size:12.5px;
+    font-weight:700;
+}
+
+.st-lines .st-holder-row i
+{
+    margin-right:6px;
+}
+
+.st-lines tr.is-short td
+{
+    background:#f1f5fb;
+}
+
+.st-lines .st-short
+{
+    color:#1e3a8a;
+    font-weight:800;
+}
+
+.st-lines tfoot td
+{
+    height:44px;
+    border-top:2px solid #1e3a8a;
+    background:#eef3fb;
+    color:#0f172a;
+    font-weight:800;
+}
+
+.st-in
+{
+    width:76px;
+    height:32px;
+    box-sizing:border-box;
+    padding:0 8px;
+    border:1px solid #cbd5e1;
+    border-radius:8px;
+    background:#ffffff;
+    color:#0f172a;
+    font-size:14px;
+    font-weight:600;
+    text-align:center;
+    outline:none;
+}
+
+.st-in:focus
+{
+    border-color:#3b82f6;
+    box-shadow:0 0 0 3px rgba(59, 130, 246, .15);
+}
+
+.st-in:disabled
+{
+    background:#f8fafc;
+    color:#94a3b8;
+}
+
+.st-in.st-in-note
+{
+    width:100%;
+    font-size:13px;
+    font-weight:500;
+    text-align:left;
+}
+
+.st-in.st-in-text
+{
+    width:100%;
+    font-size:13.5px;
+    font-weight:500;
+    text-align:left;
+}
+
+.st-in.st-in-small
+{
+    height:28px;
+    font-size:12.5px;
+}
+
+.st-in.st-in-money
+{
+    width:104px;
+    text-align:right;
+}
+
+.st-in.st-sel
+{
+    width:100%;
+    padding:0 6px;
+    font-size:13px;
+    font-weight:500;
+    text-align:left;
+    cursor:pointer;
+}
+
+.st-in.st-sel-small
+{
+    height:28px;
+    margin-top:6px;
+    font-size:12px;
+}

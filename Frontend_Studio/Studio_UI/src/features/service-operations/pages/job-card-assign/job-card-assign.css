@@ -304,9 +304,55 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
-.ja-people > :nth-child(5)
+/* the note : a row of its own (the two switches sit beside the bay) */
+.ja-people > app-textbox
 {
-    grid-column: span 2;
+    grid-column: 1 / -1;
+}
+
+/* the two switches (owner 2026-12-08) : their label as big as the
+   labels of the boxes beside them, easy to notice */
+.ja-people app-toggle-switch
+{
+    align-self: end;
+}
+
+.ja-people ::ng-deep app-toggle-switch .ts
+{
+    min-height: 58px;
+    border-color: #c7d7f5;
+    background: #f8fbff;
+}
+
+.ja-people ::ng-deep app-toggle-switch .ts-label
+{
+    color: #0f172a;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+.ja-people ::ng-deep app-toggle-switch .ts-state
+{
+    font-size: 12.5px;
+    font-weight: 600;
+}
+
+/* the toolbar button : Waiting to Start */
+.ja-queue
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 12px;
+    border: 1px solid #fde68a;
+    border-radius: 999px;
+    background: #fffbeb;
+    color: #92400e;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
 }
 
 /* the panel */
@@ -321,6 +367,38 @@
 }
 
 /* a low screen : tighter, so that nothing scrolls */
+/* ==============================================================
+   No scroll on Assign Job Card (owner 2026-12-12) :
+   Service & Time on one row (Expected Delivery beside the dates);
+   the manpower in two rows : engineer | foreman | technician | bay,
+   then the two switches and the note; a smaller drawing
+============================================================== */
+
+.ja-times
+{
+    grid-template-columns: minmax(0, 1.5fr) repeat(4, minmax(0, 1fr)) minmax(0, 1.35fr);
+}
+
+.ja-people
+{
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.ja-people > app-textbox
+{
+    grid-column: span 2;
+}
+
+.ja-body .ws-hero > app-workspace-art
+{
+    max-width: 150px;
+}
+
+.ja-body .ws-hero
+{
+    gap: 9px;
+}
+
 @media (max-height: 860px)
 {
     .ja-grid
@@ -375,7 +453,7 @@
         grid-template-columns: minmax(0, 1fr);
     }
 
-    .ja-people > :nth-child(5)
+    .ja-people > app-textbox
     {
         grid-column: auto;
     }

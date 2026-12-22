@@ -124,6 +124,19 @@ public class DocumentsPortalRepository
 
     private const long MaxBytes = 10L * 1024 * 1024;
 
+    // a PDF cannot be made smaller by the page (owner 2026-12-16);
+    // pictures are shrunk by the page before they come here
+    private const long MaxPdfBytes = 2L * 1024 * 1024;
+
+    // Registration Management > Documents Portal, critical, default OFF
+    // (DocumentCopies_ReuploadAfterPrint.sql) : ON = the supplier
+    // Mushak 6.3 copy may be replaced after a document set that
+    // holds it was printed
+    private const string SwitchMushakReupload = "CFG-MOD-007-0098";
+
+    // the name the print log keeps for this document
+    private const string MushakPrintTitle = "Supplier Mushak 6.3";
+
     private static readonly Dictionary<string, string> FileTypes =
         new(StringComparer.OrdinalIgnoreCase)
         {
@@ -783,6 +796,11 @@ public class DocumentsPortalRepository
         if (!FileTypes.TryGetValue(Path.GetExtension(name), out string? type))
         {
             throw new InvalidOperationException("The file must be a PDF, JPG or PNG.");
+        }
+
+        if (type == "application/pdf" && content.Length > MaxPdfBytes)
+        {
+            throw new InvalidOperationException("A PDF can be at most 2 MB. Scan it smaller, or upload a picture (JPG / PNG) instead.");
         }
 
         return (name.Length > 255 ? name.Substring(name.Length - 255) : name, type);
@@ -1496,6 +1514,17 @@ public class DocumentsPortalRepository
 
                 bool replaced = file != null;
 
+                // Printed already (owner 2026-12-16) : one 6.3 serves
+                // every chassis of the purchase, so once a set with it
+                // is printed the copy is replaced only while the
+                // critical switch is ON
+                if (replaced && await MushakPrintLockedAsync(purchase.PurchaseId))
+                {
+                    throw new InvalidOperationException(
+                        $"{purchase.PurchaseNo} : a document set with this Mushak 6.3 is already printed, so the copy cannot be replaced. "
+                        + "An admin must turn ON the switch \"Allow Mushak 6.3 Re-upload After Print\" (Registration Management > Documents Portal) first.");
+                }
+
                 if (file == null)
                 {
                     file = new PurchaseMushakFiles { PurchaseId = purchase.PurchaseId };
@@ -1528,8 +1557,72 @@ public class DocumentsPortalRepository
 
 
     //===========================================================
+    // Purchases - MB with a supplier Mushak 6.3 copy
+    //===========================================================
+    public async Task<Dictionary<Guid, string>> GetMushakCopyNamesAsync()
+    {
+        var rows =
+            await (
+                from f in _context.Set<PurchaseMushakFiles>().AsNoTracking()
+                join p in _context.Set<PurchasesMbEntity>().AsNoTracking() on f.PurchaseId equals p.PurchaseId
+                where !p.IsDeleted
+                select new { p.PublicId, f.FileName })
+            .ToListAsync();
+
+        return rows
+            .GroupBy(x => x.PublicId)
+            .ToDictionary(g => g.Key, g => g.First().FileName);
+    }
+
+    //===========================================================
     // Download
     //===========================================================
+
+    // a set that holds the purchase's 6.3 was printed and the
+    // critical switch is OFF
+    private async Task<bool> MushakPrintLockedAsync(long purchaseId)
+    {
+        List<long> unitIds =
+            await _context.Set<MotorBikeUnitsEntity>()
+                .AsNoTracking()
+                .Where(x => x.PurchaseId == purchaseId)
+                .Select(x => x.MotorBikeUnitId)
+                .ToListAsync();
+
+        if (unitIds.Count == 0)
+        {
+            return false;
+        }
+
+        bool printed =
+            await _context.Set<DocumentPrintLogs>()
+                .AsNoTracking()
+                .AnyAsync(x => unitIds.Contains(x.MotorBikeUnitId) && x.Documents.Contains(MushakPrintTitle));
+
+        return printed
+            && !await _context.Set<SystemConfigEntity>()
+                .AsNoTracking()
+                .AnyAsync(x => x.ConfigurationCode == SwitchMushakReupload && !x.IsDeleted && x.IsEnabled);
+    }
+
+    // The uploader shows the lock before a file is chosen : true =
+    // the purchase has a 6.3 copy, it is printed, the switch is OFF
+    public async Task<bool> IsMushakCopyLockedAsync(Guid publicId)
+    {
+        long id =
+            await _context.Set<PurchasesMbEntity>()
+                .AsNoTracking()
+                .Where(x => x.PublicId == publicId && !x.IsDeleted)
+                .Select(x => x.PurchaseId)
+                .FirstOrDefaultAsync();
+
+        if (id == 0 || !await _context.Set<PurchaseMushakFiles>().AsNoTracking().AnyAsync(x => x.PurchaseId == id))
+        {
+            return false;
+        }
+
+        return await MushakPrintLockedAsync(id);
+    }
 
     public async Task<PortalFileContentDto?> GetFileAsync(string kind, Guid publicId)
     {

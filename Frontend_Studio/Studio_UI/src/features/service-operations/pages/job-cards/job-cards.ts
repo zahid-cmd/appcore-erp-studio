@@ -6,8 +6,10 @@ import
 {
     Component,
     OnInit,
+    DoCheck,
     ChangeDetectorRef,
     DestroyRef,
+    ViewChild,
     inject
 }
 from '@angular/core';
@@ -60,6 +62,7 @@ import { ListTableColumn, ListTableComponent, ListTableRowAction, ListTableRowAc
 import { PaginationComponent } from '../../../../shared/components/controls/pagination/pagination';
 import { HistoryDrawerComponent } from '../../../../shared/components/utilities/history-drawer/history-drawer';
 import { ToastComponent } from '../../../../shared/components/utilities/toast/toast';
+import { WsStartQueueComponent, WsStartQueueSignal } from '../../shared/start-queue/ws-start-queue';
 import { ToastService } from '../../../../shared/components/utilities/toast/toast.service';
 import { ConfirmDialogComponent } from '../../../../shared/components/utilities/confirm-dialog/confirm-dialog';
 import { ConfirmDialogService } from '../../../../shared/components/utilities/confirm-dialog/confirm-dialog.service';
@@ -75,6 +78,8 @@ import { openJobCardPrint, openJobCardTokensPrint } from '../../print/job-card.p
 import
 {
     JobCard,
+    JobRequirementDiscount,
+    SaveJobRequirement,
     JobCardBike,
     JobCardMotorBike,
     JobCardLookups,
@@ -82,6 +87,7 @@ import
     JobCardService,
     JobCardScheduleOption,
     JobCardMembership,
+    JobCardCampaign,
     JobCardAccess,
     JobCardStatusLine,
     JobCardWorkEntry,
@@ -192,6 +198,7 @@ interface CustomerHit
         PaginationComponent,
         HistoryDrawerComponent,
         ToastComponent,
+        WsStartQueueComponent,
         ConfirmDialogComponent,
         ProgressDialogComponent
     ],
@@ -199,9 +206,16 @@ interface CustomerHit
     styleUrl:'./job-cards.css'
 })
 export class JobCardsPage
-implements OnInit
+implements OnInit, DoCheck
 {
     private readonly ws = inject(WsService);
+
+    // Waiting to Start (owner 2026-12-08) : the pop-up, and the
+    // word that Work Done was pressed (the list opens it)
+    private readonly startSignal = inject(WsStartQueueSignal);
+
+    @ViewChild('startQueue')
+    private startQueue?: WsStartQueueComponent;
 
     private readonly router = inject(Router);
 
@@ -453,6 +467,127 @@ implements OnInit
         return this.card?.Services ?? [];
     }
 
+    //===========================================================
+    // View Job : the discount each line is expected to take on the
+    // job bill (owner 2026-12-15), as Job Card Requirements shows it :
+    // the better of the Service Campaign and the membership card,
+    // never both. Counted by the API; shown only.
+    //===========================================================
+
+    private workDiscountCard: JobCard | null =
+        null;
+
+    private workDiscountCall =
+        0;
+
+    private workPartDiscounts: (JobRequirementDiscount | null)[] =
+        [];
+
+    private workServiceDiscounts: (JobRequirementDiscount | null)[] =
+        [];
+
+    workMemberText =
+        '';
+
+    ngDoCheck():
+        void
+    {
+        const card = this.mode === 'add' ? null : this.card;
+
+        if (card === this.workDiscountCard)
+        {
+            return;
+        }
+
+        this.workDiscountCard = card;
+        this.workPartDiscounts = [];
+        this.workServiceDiscounts = [];
+        this.workMemberText = '';
+
+        const call = ++this.workDiscountCall;
+
+        if (!card?.PublicId || ((card.Parts ?? []).length === 0 && (card.Services ?? []).length === 0))
+        {
+            return;
+        }
+
+        this.ws
+            .getJobRequirementProjection(
+                card.PublicId,
+                {
+                    EstimatePublicId:null,
+                    Parts:card.Parts ?? [],
+                    Services:card.Services ?? [],
+                    Note:''
+                } as SaveJobRequirement)
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe(
+            {
+                next:result =>
+                {
+                    if (call !== this.workDiscountCall)
+                    {
+                        return;
+                    }
+
+                    this.workPartDiscounts = (result?.Parts ?? []).map(x => x && x.Discount > 0 ? x : null);
+                    this.workServiceDiscounts = (result?.Services ?? []).map(x => x && x.Discount > 0 ? x : null);
+                    this.workMemberText = result?.MembershipNo ? `${result.MembershipCardName || 'Membership'} - ${result.MembershipNo}` : '';
+                    this.cdr.detectChanges();
+                },
+                // (the projection only : the page works without it)
+                error:() => undefined
+            });
+    }
+
+    workDiscount(kind: 'parts' | 'services', index: number): number
+    {
+        return (kind === 'parts' ? this.workPartDiscounts : this.workServiceDiscounts)[index]?.Discount ?? 0;
+    }
+
+    workDiscountSource(kind: 'parts' | 'services', index: number): string
+    {
+        return (kind === 'parts' ? this.workPartDiscounts : this.workServiceDiscounts)[index]?.Source ?? '';
+    }
+
+    // "Campaign 2%" / "Member 5%" / "Campaign Free"
+    workDiscountNote(kind: 'parts' | 'services', index: number): string
+    {
+        const d = (kind === 'parts' ? this.workPartDiscounts : this.workServiceDiscounts)[index];
+
+        return d ? `${d.Source} ${d.IsFree ? 'Free' : d.Percent + '%'}` : '';
+    }
+
+    private workDiscountSum(kind: 'parts' | 'services' | 'all', source: string): number
+    {
+        const rows =
+            kind === 'parts' ? this.workPartDiscounts
+            : kind === 'services' ? this.workServiceDiscounts
+            : [...this.workPartDiscounts, ...this.workServiceDiscounts];
+
+        return Math.round(rows.reduce((sum, x) => sum + (x && (!source || x.Source === source) ? x.Discount : 0), 0) * 100) / 100;
+    }
+
+    get workPartsDiscount(): number
+    {
+        return this.workDiscountSum('parts', '');
+    }
+
+    get workServicesDiscount(): number
+    {
+        return this.workDiscountSum('services', '');
+    }
+
+    get workCampaignDiscount(): number
+    {
+        return this.workDiscountSum('all', 'Campaign');
+    }
+
+    get workMemberDiscount(): number
+    {
+        return this.workDiscountSum('all', 'Member');
+    }
+
     // of a part : what is still not issued (a typed part is not issued)
     notIssued(part: JobCardPart):
         number
@@ -655,6 +790,31 @@ implements OnInit
     observationPick:
         number | null = null;
 
+    // The Observation list (owner 2026-12-11) : one that is on the
+    // job already is not offered again. Kept until the list or the
+    // observations of the job change.
+    private observationChoicesKey =
+        '';
+
+    private observationChoicesList:
+        { label: string; value: number }[] = [];
+
+    get observationChoices():
+        { label: string; value: number }[]
+    {
+        const onJob = this.openObs.map(x => x.WorkshopObservationId).filter(x => x != null);
+
+        const key = `${this.observationItems.length}|${onJob.join(',')}`;
+
+        if (key !== this.observationChoicesKey)
+        {
+            this.observationChoicesKey = key;
+            this.observationChoicesList = this.observationItems.filter(x => !onJob.includes(x.value));
+        }
+
+        return this.observationChoicesList;
+    }
+
     get noComplaint(): boolean
     {
         return this.openObs.some(x => x.WorkshopObservationId === null && x.Observation === JobCardsPage.NO_COMPLAINT);
@@ -752,6 +912,50 @@ implements OnInit
         void
     {
         this.newObsText = String(value ?? '');
+
+        this.cdr.detectChanges();
+    }
+
+    // While a new observation is typed (owner 2026-12-12) : the ones
+    // in the list already that match it are shown under the box, so
+    // the same observation is not added twice. A click puts the
+    // one of the list onto the job. Every typed word must be in the
+    // name; the ones that start with the text come first.
+    get newObsMatches():
+        { id: number; label: string; onJob: boolean }[]
+    {
+        const text = this.newObsText.trim().toLowerCase();
+
+        if (text.length < 2)
+        {
+            return [];
+        }
+
+        const words = text.split(/\s+/).filter(x => !!x);
+
+        return this.observationItems
+            .filter(x => words.every(w => String(x.label ?? '').toLowerCase().includes(w)))
+            .sort((a, b) =>
+                Number(String(b.label).toLowerCase().startsWith(text)) - Number(String(a.label).toLowerCase().startsWith(text))
+                || String(a.label).localeCompare(String(b.label)))
+            .slice(0, 12)
+            .map(x => (
+                {
+                    id:Number(x.value),
+                    label:String(x.label),
+                    onJob:this.openObs.some(o => o.WorkshopObservationId === Number(x.value))
+                }));
+    }
+
+    pickNewObsMatch(id: number):
+        void
+    {
+        this.onObservationPick(id);
+
+        this.newObsOpen = false;
+        this.newObsText = '';
+
+        this.cdr.detectChanges();
     }
 
     addNewObservation():
@@ -767,6 +971,18 @@ implements OnInit
         if (!name)
         {
             this.toast.error('Observation', 'Type the new observation, then press Add.');
+            return;
+        }
+
+        // in the list already (same name) : that one goes onto the
+        // job, no second one is made
+        const same =
+            this.observationItems.find(x => String(x.label ?? '').trim().toLowerCase() === name.toLowerCase());
+
+        if (same)
+        {
+            this.pickNewObsMatch(Number(same.value));
+
             return;
         }
 
@@ -1150,13 +1366,54 @@ implements OnInit
         // date || the serial token under the job card no, the mobile
         // under the customer, the bike no under the model
         { header:'Job Card', field:'JobCardNo', width:'250px', align:'left', subField:'DateText', subFigureField:'TokenText' },
-        { header:'Customer', field:'CustomerName', width:'230px', align:'left', subField:'Mobile' },
-        { header:'Model', field:'ModelText', width:'240px', align:'left', subField:'BikeText' },
+        { header:'Customer', field:'CustomerName', width:'200px', align:'left', subField:'Mobile' },
+        { header:'Model', field:'ModelText', width:'210px', align:'left', subField:'BikeText' },
         { header:'Job Type', field:'JobType', width:'160px', align:'left' },
+        // the technician the job was assigned to, his bay under the
+        // name (owner 2026-12-11)
+        { header:'Technician / Bay', field:'TechnicianText', width:'190px', align:'left', subField:'BayText' },
         { header:'Working Now', field:'WorkingNow', width:'150px', align:'left' },
         { header:'Status', field:'StatusText', width:'175px', align:'left', dotField:'StatusColor' },
-        { header:'Actions', field:'actions', type:'actions', width:'215px', align:'center' }
+        { header:'Actions', field:'actions', type:'actions', width:'250px', align:'center' }
     ];
+
+    //===========================================================
+    // Daily Cash Remittance (owner 2026-12-13 : "same rule for all
+    // job list pages, control on the list page only") : while the
+    // cash of an earlier day is not remitted (switch ON) the list
+    // shows the message, its command and its working icons are
+    // greyed. '' = not blocked.
+    //===========================================================
+
+    cashBlock = '';
+
+    private loadCashBlock():
+        void
+    {
+        this.ws.getCashBlock().subscribe(text =>
+        {
+            this.cashBlock = text;
+
+            // a new list : the table reads the icons again
+            this.rowActions = [...this.rowActions];
+
+            this.cdr.detectChanges();
+        });
+    }
+
+    // true : stopped, the message was shown
+    private cashStopped():
+        boolean
+    {
+        if (!this.cashBlock)
+        {
+            return false;
+        }
+
+        this.toast.error('Blocked : Cash Not Remitted', this.cashBlock);
+
+        return true;
+    }
 
     rowActions:
         ListTableRowAction[] =
@@ -1167,7 +1424,10 @@ implements OnInit
         // ... but Work Done (owner 2026-12-05) : the foreman takes the
         // bike back from the technician. The icon opens the job card,
         // so the job is seen first; Work Done is pressed there.
-        { key:'workDone', icon:'fas fa-flag-checkered', title:'Work Done : open the job card to mark its work done', tone:'success', visible:row => !!row?.CanWorkDone },
+        // Start (owner 2026-12-08) : an assigned job that has not
+        // started, its technician and its bay free
+        { key:'start', icon:'fas fa-play', title:'Start Now : the work of the job starts', tone:'success', visible:row => !!row?.WaitingToStart && !row?.StartBlock, disabled:() => !!this.cashBlock, disabledTitle:'Blocked : the cash of an earlier day is not remitted' },
+        { key:'workDone', icon:'fas fa-flag-checkered', title:'Work Done : open the job card to mark its work done', tone:'success', visible:row => !!row?.CanWorkDone, disabled:() => !!this.cashBlock, disabledTitle:'Blocked : the cash of an earlier day is not remitted' },
         { key:'tokens', icon:'fas fa-ticket', title:'Print the tokens', tone:'primary' },
         { key:'print', icon:'fas fa-print', title:'Print the job card', tone:'primary' }
     ];
@@ -1253,6 +1513,124 @@ implements OnInit
     membership:
         JobCardMembership | null = null;
 
+    // The Service Campaign the bike falls under on the job date
+    // (owner 2026-12-11) : told under the bike. The job bill gives
+    // it by itself (Job Card Closing)
+    campaign:
+        JobCardCampaign | null = null;
+
+    private campaignKey =
+        '';
+
+    loadCampaign():
+        void
+    {
+        if (!this.branchId || !this.jobDate || this.jobType === 'Internal')
+        {
+            this.campaign = null;
+            this.campaignKey = '';
+
+            return;
+        }
+
+        const key =
+            `${this.branchId}|${this.modelId ?? ''}|${this.jobDate}`;
+
+        if (key === this.campaignKey)
+        {
+            return;
+        }
+
+        this.campaignKey = key;
+
+        this.ws.getJobCardCampaign(this.branchId, this.modelId, this.jobDate, null).subscribe(
+        {
+            next:found =>
+            {
+                if (key !== this.campaignKey)
+                {
+                    return;
+                }
+
+                this.campaign = found && found.OfferNo ? found : null;
+
+                this.cdr.detectChanges();
+            },
+            error:() =>
+            {
+                if (key === this.campaignKey)
+                {
+                    this.campaign = null;
+                    this.campaignKey = '';
+                }
+            }
+        });
+    }
+
+    // The line under the bike : the campaign, what it gives, and the
+    // choice a card holder has (owner : offer both, the user picks)
+    // The notice block of the campaign (owner 2026-12-12) : what it
+    // gives, one chip each
+    get campaignGives():
+        string[]
+    {
+        const c = this.campaign;
+
+        if (!c)
+        {
+            return [];
+        }
+
+        const works = (c.Works ?? []).length;
+
+        const gives =
+            [
+                c.FreeServiceName ? `Free ${c.FreeServiceName} (${works} ${works === 1 ? 'work' : 'works'})` : '',
+                ...(c.PartsText ?? '').split('|').map(x => x.trim())
+            ]
+            .filter(x => !!x);
+
+        return gives.length > 0 ? gives : ['No benefit set'];
+    }
+
+    get campaignNote():
+        string
+    {
+        const c = this.campaign;
+
+        return c?.FreeServiceName && this.membership?.Available && !this.membershipClaim
+            ? 'Given on the bill by itself. The membership free service is also open : take it in the Membership Service box, or leave it and the campaign applies.'
+            : 'Given on the bill by itself.';
+    }
+
+    get campaignHint():
+        string
+    {
+        const c = this.campaign;
+
+        if (!c || this.jobType === 'Internal')
+        {
+            return '';
+        }
+
+        const works = (c.Works ?? []).length;
+
+        const gives =
+            [
+                c.FreeServiceName ? `${c.FreeServiceName} free (${works} ${works === 1 ? 'work' : 'works'})` : '',
+                c.PartsText ? `parts : ${c.PartsText}` : ''
+            ]
+            .filter(x => !!x)
+            .join(' · ');
+
+        const both =
+            c.FreeServiceName && this.membership?.Available && !this.membershipClaim
+                ? ' The membership free service is also open : take it in the Membership Service box, or leave it and the campaign waives its works.'
+                : '';
+
+        return `Campaign ${c.OfferNo} · ${c.Name} · ${c.Period} : ${gives || 'no benefit set'}. Given on the bill by itself.${both}`;
+    }
+
     membershipClaim =
         false;
 
@@ -1328,6 +1706,38 @@ implements OnInit
 
     scheduleId:
         number | null = null;
+
+    // Special Service (owner 2026-12-11) : the job is opened for one
+    // Customized Service of the brand of the bike (a Master Service
+    // ...), with no scheduled and no General Service. The services
+    // that are a General Service of a Service Policy are not offered.
+    specialId:
+        number | null = null;
+
+    get isSpecial():
+        boolean
+    {
+        return this.jobType === 'Special Service';
+    }
+
+    get specialItems():
+        { label: string; value: number }[]
+    {
+        const brand = this.brandManagementId;
+        const general = this.lookups?.GeneralServiceIds ?? [];
+
+        return (this.lookups?.ServiceItems ?? [])
+            .filter(x => x.Kind === 'Customized' && !general.includes(x.Id))
+            .filter(x => !brand || !x.BrandManagementId || x.BrandManagementId === brand)
+            .map(x => ({ label:`${x.Name}  -  ${wsMoney(x.Rate)}`, value:x.Id }));
+    }
+
+    onSpecial(value: any):
+        void
+    {
+        this.specialId = Number(value) || null;
+        this.cdr.detectChanges();
+    }
 
     scheduleName =
         '';
@@ -1632,6 +2042,8 @@ implements OnInit
     loadList():
         void
     {
+        this.loadCashBlock();
+
         this.loading = true;
         this.loadFailed = false;
         this.cdr.detectChanges();
@@ -1650,14 +2062,27 @@ implements OnInit
                             DateText:wsDay(x.JobDate),
                             TokenText:jobToken(x.WelcomeTokenNo, x.JobDate),
                             // a later job of a busy technician : it waits
-                            StatusText:x.WaitingBehind ? `${x.Status} - Waiting` : x.Status === 'Open' ? 'Pending' : wsJobStatus(x.Status),
+                            // (owner 2026-12-08) a job that has not started waits
+                            StatusText:x.WaitingBehind || x.WaitingToStart ? `${x.Status} - Waiting` : x.Status === 'Open' ? 'Pending' : wsJobStatus(x.Status),
                             BikeText:x.RegistrationNo || x.ChassisNo || x.EngineNo,
-                            StatusColor:x.WaitingBehind ? '#d97706' : wsStatusColor(x.Status),
-                            WorkingNow:x.WorkingNow || (x.WaitingBehind ? `After ${x.WaitingBehind.slice(-5)}` : '')
+                            TechnicianText:x.TechnicianName ?? '',
+                            // assigned with no bay : the job is done outside the bays
+                            BayText:x.BayName || (x.TechnicianName ? 'Outside Bay' : ''),
+                            StatusColor:x.WaitingBehind || x.WaitingToStart ? '#d97706' : wsStatusColor(x.Status),
+                            WorkingNow:x.WorkingNow || (x.WaitingBehind ? `After ${x.WaitingBehind.slice(-5)}` : x.WaitingToStart ? (x.StartBlock ? 'Waits for the bay' : 'Not started') : '')
                         }));
 
                     this.loading = false;
                     this.apply();
+
+                    // Work Done was pressed : the bays and the jobs
+                    // that can start now (owner 2026-12-08)
+                    const center = this.startSignal.take();
+
+                    if (center !== undefined)
+                    {
+                        setTimeout(() => this.startQueue?.show(center, true));
+                    }
                 },
                 error:error =>
                 {
@@ -1772,6 +2197,11 @@ implements OnInit
     add():
         void
     {
+        if (this.cashStopped())
+        {
+            return;
+        }
+
         void this.router.navigate(['../add'], { relativeTo:this.route });
     }
 
@@ -1784,6 +2214,11 @@ implements OnInit
     edit(row: any):
         void
     {
+        if (this.cashStopped())
+        {
+            return;
+        }
+
         // An assigned job : its assignment is what is changed (the
         // Job Cards list; the assignment desk has it on edit/:id)
         if (this.desk === '' && row?.Status === 'Assigned')
@@ -1808,15 +2243,42 @@ implements OnInit
             return;
         }
 
+        // opened from Job Card Closing, tab Closed (owner 2026-12-11) :
+        // Back returns to it
+        if (this.mode !== 'add' && this.route.snapshot.queryParamMap.get('from') === 'closing')
+        {
+            void this.router.navigate(['/service-operations/workshop-management/job-closing/list'], { queryParams:{ tab:'closed' } });
+            return;
+        }
+
         void this.router.navigate([this.mode === 'add' ? '../list' : '../../list'], { relativeTo:this.route });
     }
 
     // The toolbar of the list : Job Assignment opens the page of
     // the jobs waiting to be assigned; Job Closing its own page
     // (built after the work stage)
+    // Waiting to Start (owner 2026-12-08) : the toolbar button
+    // opens the pop-up of the bays and the waiting jobs
+    get waitingStartCount():
+        number
+    {
+        return (this.all ?? []).filter((x: any) => x.WaitingToStart).length;
+    }
+
+    openStartQueue():
+        void
+    {
+        this.startQueue?.show(null);
+    }
+
     goToStage(stage: 'assignment' | 'closing'):
         void
     {
+        if (this.cashStopped())
+        {
+            return;
+        }
+
         if (stage === 'assignment')
         {
             // the form at once : the job is picked on it
@@ -1839,6 +2301,12 @@ implements OnInit
         if (event.key === 'tokens')
         {
             this.print(event.row?.PublicId, true);
+        }
+
+        // Start Now (asked first); the list is read again after it
+        if (event.key === 'start' && event.row?.PublicId)
+        {
+            this.startQueue?.start(event.row);
         }
 
         // the job card opens; Work Done is on its command center
@@ -1961,34 +2429,110 @@ implements OnInit
             return;
         }
 
-        this.confirmDialog.open(
-            'Work Done',
-            `Mark the work of ${row.JobCardNo} done? ${row.TechnicianName ? row.TechnicianName + ' and the bay are' : 'The technician and the bay are'} free after it; the job waits for Job Closing.`,
-            () =>
-            {
-                // the progress dialog, like every save (owner 2026-12-06)
-                this.progress.show('Work Done', `Marking the work of ${row.JobCardNo} done...`);
+        // the date and the time are asked (owner 2026-12-11)
+        const today = (this.lookups?.Today ?? '').substring(0, 10) || hrToText(new Date());
 
-                this.ws.workDone(row.PublicId).subscribe(
+        const base = (row.RequirementDate || row.AssignDate || row.JobDate || '').substring(0, 10);
+
+        const now = new Date();
+
+        this.doneDate = base && base < today ? base : today;
+        this.doneTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+        this.doneOpen = true;
+        this.cdr.detectChanges();
+    }
+
+    doneOpen =
+        false;
+
+    // yyyy-MM-dd, HH:mm
+    doneDate =
+        '';
+
+    doneTime =
+        '';
+
+    onDoneDate(date: any):
+        void
+    {
+        this.doneDate = date ? hrToText(date) : '';
+        this.cdr.detectChanges();
+    }
+
+    onDoneTime(value: string):
+        void
+    {
+        this.doneTime = (value ?? '').substring(0, 5);
+    }
+
+    closeDone():
+        void
+    {
+        if (this.isSaving)
+        {
+            return;
+        }
+
+        this.doneOpen = false;
+        this.cdr.detectChanges();
+    }
+
+    saveDone():
+        void
+    {
+        const row = this.card;
+
+        if (!row?.PublicId || this.isSaving)
+        {
+            return;
+        }
+
+        const when = this.doneDate && /^\d{2}:\d{2}$/.test(this.doneTime) ? new Date(`${this.doneDate}T${this.doneTime}:00`) : null;
+
+        if (!when || isNaN(when.getTime()))
+        {
+            this.toast.error('Work Done', 'Give the date and the time the work was done.');
+            return;
+        }
+
+        if (when.getTime() > Date.now() + 5 * 60000)
+        {
+            this.toast.error('Work Done', 'The date and time of Work Done cannot be in the future.');
+            return;
+        }
+
+        this.doneOpen = false;
+
+        this.runWorkDone(row, when.toISOString());
+    }
+
+    private runWorkDone(row: JobCard, doneAt: string):
+        void
+    {
+        // the progress dialog, like every save (owner 2026-12-06)
+        this.progress.show('Work Done', `Marking the work of ${row.JobCardNo} done...`);
+
+        this.ws.workDone(row.PublicId, doneAt).subscribe(
+        {
+            next:card =>
+                this.progress.finish(() =>
                 {
-                    next:card =>
-                        this.progress.finish(() =>
-                        {
-                            this.toast.success('Work Done', `${card.JobCardNo} : the work is done${card.WorkMinutes != null ? ' in ' + wsMinutes(card.WorkMinutes) : ''}.`);
+                    this.toast.success('Work Done', `${card.JobCardNo} : the work is done.`);
 
-                            // back to the list (owner 2026-12-06) : the job
-                            // waits there for Job Card Closing
-                            this.goToList();
-                        }),
-                    error:error =>
-                    {
-                        this.progress.fail();
-                        this.failed(error, 'The job could not be marked Work Done.');
-                    }
-                });
-            },
-            'Work Done',
-            'Not Yet');
+                    // the technician and the bay are free : the
+                    // list shows the jobs that can start now
+                    this.startSignal.ask(card.BranchId ? Number(card.BranchId) : null);
+
+                    // back to the list (owner 2026-12-06) : the job
+                    // waits there for Job Card Closing
+                    this.goToList();
+                }),
+            error:error =>
+            {
+                this.progress.fail();
+                this.failed(error, 'The job could not be marked Work Done.');
+            }
+        });
     }
 
     // The times of the job on the panel : entry, start, work done
@@ -2013,7 +2557,9 @@ implements OnInit
     get doneTimeText():
         string
     {
-        return this.card?.WorkDoneAt ? wsDateTime(this.card.WorkDoneAt) : '';
+        const done = this.card?.WorkDoneOn || this.card?.WorkDoneAt;
+
+        return done ? wsDateTime(done) : '';
     }
 
     get timeTakenText():
@@ -2228,6 +2774,25 @@ implements OnInit
                 this.kmReading = draft.KmReading === null || draft.KmReading === undefined ? '' : String(draft.KmReading);
                 this.basicRequirement = draft.BasicRequirement ?? '';
 
+                // the boxes of Job Card Opening the estimate carries
+                // (owner 2026-12-17 : the job is a copy of the estimate)
+                if (draft.FuelLevel)
+                {
+                    this.fuelLevel = draft.FuelLevel;
+                }
+
+                if (draft.JobType)
+                {
+                    this.setJobType(draft.JobType);
+                }
+
+                if (!this.serviceVehicleId)
+                {
+                    this.purchaseDate = (draft.PurchaseDate ?? '').substring(0, 10);
+                    this.lastServiceDate = (draft.LastServiceDate ?? '').substring(0, 10);
+                    this.lastServiceTakenNo = this.lastServiceDate ? (draft.LastServiceTakenNo ?? null) : null;
+                }
+
                 this.services =
                     (draft.Services ?? []).map(x => ({
                         key:this.nextKey++,
@@ -2256,6 +2821,9 @@ implements OnInit
 
                 this.buildServiceItems();
                 this.buildWorkItems();
+
+                // an outside bike : the schedule its dates give
+                this.loadOutsideSchedule();
                 this.cdr.detectChanges();
             },
             error:error => this.failed(error, 'The estimate could not be read.')
@@ -2317,6 +2885,7 @@ implements OnInit
         this.fuelLevel = card.FuelLevel ?? '';
         this.jobType = card.JobType ?? '';
         this.scheduleId = card.ServiceVehicleScheduleId ?? null;
+        this.specialId = card.SpecialCustomizedServiceId ?? null;
         this.scheduleName = card.ScheduleName ?? '';
         this.loadCardSchedules(card);
         this.membershipClaim = !!card.MembershipClaim;
@@ -2530,6 +3099,7 @@ implements OnInit
         void
     {
         this.branchId = Number(value) || 0;
+        this.loadCampaign();
         this.previewNo();
         this.buildWorkItems();
 
@@ -2781,6 +3351,8 @@ implements OnInit
     {
         this.modelId = Number(value) || null;
 
+        this.loadCampaign();
+
         const model =
             (this.lookups?.Models ?? []).find(x => x.Id === this.modelId);
 
@@ -2814,6 +3386,7 @@ implements OnInit
                 this.jobType === 'Schedule Free Service' && picked !== 'Free' ? 'Pick the free service of the bike in the Scheduled Service box : the Service Type is set from it.'
                 : this.jobType === 'Schedule Paid Service' && picked !== 'Paid' ? 'Pick the paid service of the bike in the Scheduled Service box : the Service Type is set from it.'
                 : this.jobType === 'Membership Service' && !this.membershipClaim ? 'Use the membership free service in the Membership Service box : the Service Type is set from it.'
+                : (this.jobType === 'Special Service' || this.jobType === 'Quick Service') && this.membershipClaim ? 'The membership free service is picked on this job : clear the Membership Service box first.'
                 : '';
 
             if (refuse)
@@ -2825,6 +3398,43 @@ implements OnInit
                 this.cdr.detectChanges();
 
                 this.jobType = before;
+            }
+            else if (this.jobType === 'Special Service')
+            {
+                // a Special Service takes no scheduled service : the
+                // one picked goes, with its line
+                if (this.scheduleId)
+                {
+                    this.onSchedule(null);
+                }
+
+                this.services = this.services.filter(x => x.ItemKind !== 'Scheduled');
+                this.jobType = 'Special Service';
+            }
+
+            else if (this.jobType === 'Quick Service')
+            {
+                // Quick Service (owner 2026-12-12) : a small job, no
+                // scheduled service and no General Service charge;
+                // its works are picked from the Labor Chart
+                if (this.scheduleId)
+                {
+                    this.onSchedule(null);
+                }
+
+                this.services = this.services.filter(x => x.ItemKind !== 'Scheduled');
+
+                this.jobType = 'Quick Service';
+
+                if (before !== 'Quick Service')
+                {
+                    this.toast.info('Quick Service', 'No General Service charge : add its works (one or more, Labor Chart) on Job Card Requirements.');
+                }
+            }
+
+            if (this.jobType !== 'Special Service')
+            {
+                this.specialId = null;
             }
         }
 
@@ -3130,6 +3740,8 @@ implements OnInit
     loadMembership(force: boolean = false):
         void
     {
+        this.loadCampaign();
+
         const chassis =
             (this.chassisNo ?? '').trim().toUpperCase();
 
@@ -3592,6 +4204,8 @@ implements OnInit
         this.customerPicked = true;
         this.customerBikes = hit.bikes;
 
+        this.buildBikePick();
+
         this.resetSearch();
 
         if (hit.bikes.length === 1 && !hit.bikes[0].OpenJobCardNo)
@@ -3620,6 +4234,8 @@ implements OnInit
         this.mobile = '';
         this.customerBikes = [];
         this.bikeChoices = [];
+        this.bikePickItems = [];
+        this.bikePickValue = null;
 
         this.resetSearch();
         this.buildServiceItems();
@@ -3644,11 +4260,92 @@ implements OnInit
         this.bikeNotFound = false;
     }
 
+    // ---- the bike dropdown of the Bike header (owner 2026-12-09) ----
+    // The customer has several bikes (or his only bike has an open
+    // job card) : one is chosen from the header, the last line is
+    // a bike typed by hand.
+    bikePickItems:
+        { label: string; value: number }[] = [];
+
+    bikePickValue:
+        number | null = null;
+
+    get showBikePick(): boolean
+    {
+        return this.mode === 'add'
+            && this.customerPicked
+            && (this.customerBikes.length > 1 || (this.customerBikes.length === 1 && !!this.customerBikes[0].OpenJobCardNo));
+    }
+
+    // Nothing chosen yet : the box is marked, the save waits
+    get bikePickWaiting(): boolean
+    {
+        return this.showBikePick && this.bikeChoices.length > 0;
+    }
+
+    private buildBikePick():
+        void
+    {
+        this.bikePickItems =
+            [
+                ...this.customerBikes.map((bike, index) => ({
+                    label:this.bikeLine(bike) + (bike.OpenJobCardNo ? `  -  open job card ${bike.OpenJobCardNo}` : ''),
+                    value:index
+                })),
+                { label:'Another bike : type it', value:-1 }
+            ];
+
+        this.bikePickValue = null;
+    }
+
+    onBikePick(value: any):
+        void
+    {
+        if (value === null || value === undefined || value === '')
+        {
+            return;
+        }
+
+        const index = Number(value);
+
+        if (index === -1)
+        {
+            this.bikePickValue = -1;
+            this.otherBike();
+            return;
+        }
+
+        const bike = this.customerBikes[index];
+
+        if (!bike)
+        {
+            return;
+        }
+
+        if (bike.OpenJobCardNo)
+        {
+            // (the toast is told by pickBike) the box keeps its old pick
+            const old = this.bikePickValue;
+
+            this.bikePickValue = index;
+            this.cdr.detectChanges();
+
+            this.bikePickValue = old;
+            this.pickBike(bike);
+            this.cdr.detectChanges();
+            return;
+        }
+
+        this.bikePickValue = index;
+        this.pickBike(bike);
+    }
+
     // The list of the customer's bikes again
     chooseBike():
         void
     {
         this.bikeChoices = this.customerBikes;
+        this.bikePickValue = null;
         this.cdr.detectChanges();
     }
 
@@ -4712,6 +5409,18 @@ implements OnInit
             return null;
         }
 
+        if (this.bikePickWaiting)
+        {
+            this.toast.error('Validation', "Select the customer's bike first : the box on the Bike header.");
+            return null;
+        }
+
+        if (this.isSpecial && !this.specialId)
+        {
+            this.toast.error('Validation', 'Pick the Special Service of the job.');
+            return null;
+        }
+
         if (!this.serviceVehicleId && !this.chassisNo.trim() && !this.registrationNo.trim() && !this.engineNo.trim())
         {
             this.toast.error('Validation', 'Find the bike, or type its chassis, engine or registration no.');
@@ -4879,8 +5588,9 @@ implements OnInit
             FuelLevel:this.fuelLevel,
             JobType:this.jobType,
             // below zero : a service of an outside bike's preview
-            ServiceVehicleScheduleId:this.scheduleId && this.scheduleId > 0 ? this.scheduleId : null,
-            OutsideScheduleNo:this.scheduleId && this.scheduleId < 0 ? -this.scheduleId : null,
+            ServiceVehicleScheduleId:!this.isSpecial && this.jobType !== 'Quick Service' && this.scheduleId && this.scheduleId > 0 ? this.scheduleId : null,
+            OutsideScheduleNo:!this.isSpecial && this.jobType !== 'Quick Service' && this.scheduleId && this.scheduleId < 0 ? -this.scheduleId : null,
+            SpecialCustomizedServiceId:this.isSpecial ? this.specialId : null,
             MembershipClaim:this.membershipClaim,
             MembershipConvert:this.membershipClaim && this.membershipConvert,
             ServiceEnquiryId:this.enquiryId,
@@ -4913,23 +5623,26 @@ implements OnInit
         }
 
         // A new job with the default observation alone : the user is
-        // asked before the save. Yes - back to the observations; No -
-        // the job is saved as it is (owner 2026-11-18)
+        // asked before the save. Save - the job is saved as it is;
+        // Add Observation - back to the observations (owner
+        // 2026-11-18; buttons reworded 2026-12-16)
         if (this.simple && this.mode === 'add' && this.defaultObservationId != null
             && this.openObs.length > 0 && this.openObs.every(x => x.WorkshopObservationId === this.defaultObservationId))
         {
             this.confirmDialog.open(
                 'Only The Default Observation',
-                'Only the default observation is added to this job. Do you want to add other observations before saving?',
+                'Only the default observation is on this job. Save it as it is, or add other observations first.',
+                () => this.saveBody(body),
+                'Save',
+                'Add Observation',
+                'primary',
                 () =>
                 {
                     this.openTab = 'observations';
                     this.cdr.detectChanges();
-                },
-                'Yes, Add',
-                'No, Save',
-                'primary',
-                () => this.saveBody(body));
+                });
+
+            this.confirmDialog.plain.set(true);
 
             return;
         }

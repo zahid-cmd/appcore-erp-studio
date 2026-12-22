@@ -1,0 +1,607 @@
+<div class="app-form-page">
+
+    <!-- =====================================================
+         PAGE HEADER
+    ====================================================== -->
+
+    <app-page-header
+        [icon]="icon"
+        [title]="pageTitle"
+        [subtitle]="handover ? 'A bay goes from its technician to another : both count it and sign the sheet' : 'What the register says is there against what is found'">
+
+        <app-command-center
+            pageHeaderRight
+            [command1Text]="isViewMode ? 'Print' : 'Save'"
+            [command1Icon]="isViewMode ? 'fas fa-print' : 'fas fa-floppy-disk'"
+            [command1Permission]="$any(isViewMode ? '' : 'add')"
+            [command1Activity]="isViewMode ? 'Print' : ''"
+            [command1Disabled]="saving"
+            (command1Click)="isViewMode ? onPrint() : onSave()"
+            [command2Text]="!isViewMode ? 'Clear' : count?.IsSigned ? 'Unsign' : 'Mark Signed'"
+            [command2Icon]="!isViewMode ? 'fas fa-broom' : count?.IsSigned ? 'fas fa-rotate-left' : 'fas fa-signature'"
+            [command2Visible]="!isViewMode || !!count"
+            [command2Permission]="$any(isViewMode ? 'update' : '')"
+            (command2Click)="!isViewMode ? onClear() : count?.IsSigned ? onUnsign() : onSigned()"
+            rightCommandIcon="fas fa-arrow-left"
+            rightCommandTitle="Back to the list"
+            (rightCommandClick)="onBackToList()">
+        </app-command-center>
+
+    </app-page-header>
+
+    <!-- =====================================================
+         PAGE TOOLBAR
+    ====================================================== -->
+
+    <app-page-toolbar>
+
+        <app-step-tabs
+            pageToolbarLeft
+            [steps]="steps"
+            [current]="step"
+            (currentChange)="onStep($event)">
+        </app-step-tabs>
+
+        @if (count)
+        {
+            <span
+                pageToolbarRight
+                class="st-unsaved">
+                <i [class]="count.IsSigned ? 'fas fa-signature' : 'fas fa-hourglass-half'"></i>
+                {{ count.IsSigned ? 'Signed ' + dateText(count.SignedDate) : 'Sheet not signed yet' }}
+            </span>
+        }
+
+    </app-page-toolbar>
+
+    <!-- =====================================================
+         PAGE CANVAS
+    ====================================================== -->
+
+    <app-page-canvas
+        [config]="formConfig">
+
+        <div
+            canvasBody
+            class="ws-body appcore-scrollbar"
+            [class.st-busy]="loading || !!error">
+
+            @if (loading)
+            {
+                <div class="st-form-state">
+                    <app-orbit-loader></app-orbit-loader>
+                </div>
+            }
+            @else if (error)
+            {
+                <div class="st-form-state">
+                    <div class="st-empty-art">
+                        <app-workspace-art
+                            theme="workspace"
+                            size="empty">
+                        </app-workspace-art>
+                        <b>Unable to Load Data</b>
+                        <span>{{ error }}</span>
+                    </div>
+                </div>
+            }
+            @else
+            {
+
+            <!-- ================= LEFT ================= -->
+
+            <div class="ws-steps st-steps">
+
+                <!-- step 1 : what is counted (owner 2026-12-19 : two
+                     steps, the page never scrolls) -->
+
+                <div
+                    class="ws-step"
+                    [class.st-step-hide]="step !== 'count'">
+
+                    <!-- ============ WHAT IS COUNTED ============ -->
+
+                    <section class="ws-card">
+
+                        <header class="ws-card-head">
+                            <i [class]="handover ? 'fas fa-people-arrows' : 'fas fa-clipboard-check'"></i>
+                            <span>{{ handover ? 'Handover' : 'Count' }}</span>
+                        </header>
+
+                        <div
+                            class="ws-grid st-cols-4"
+                            [class.st-cols-5]="handover">
+
+                            @if (isViewMode)
+                            {
+                                <app-textbox
+                                    label="Count No"
+                                    [value]="count?.CountNo ?? ''"
+                                    [readonly]="true">
+                                </app-textbox>
+                            }
+                            @else
+                            {
+                                <app-search-dropdown
+                                    label="Type"
+                                    [items]="typeItems"
+                                    labelField="label"
+                                    valueField="value"
+                                    [value]="countType"
+                                    [disabled]="locked"
+                                    [required]="true"
+                                    (valueChange)="onType($event)">
+                                </app-search-dropdown>
+                            }
+
+                            <app-search-dropdown
+                                label="Service Centre"
+                                placeholder="Choose the service centre"
+                                [items]="centreItems"
+                                labelField="label"
+                                valueField="value"
+                                [value]="branchId"
+                                [disabled]="locked"
+                                [required]="true"
+                                (valueChange)="onCentre($event)">
+                            </app-search-dropdown>
+
+                            @if (isViewMode)
+                            {
+                                <app-textbox
+                                    [label]="handover ? 'Bay Toolbox' : 'Counted'"
+                                    [value]="whatText"
+                                    [readonly]="true">
+                                </app-textbox>
+                            }
+                            @else
+                            {
+                                <app-search-dropdown
+                                    [label]="handover ? 'Bay Toolbox' : 'Counted'"
+                                    [placeholder]="handover ? 'The bay handed over' : 'A holder or the whole centre'"
+                                    [items]="holderItems"
+                                    labelField="label"
+                                    valueField="value"
+                                    codeField="code"
+                                    [value]="holderId"
+                                    [disabled]="locked || !branchId"
+                                    [required]="true"
+                                    (valueChange)="onHolder($event)">
+                                </app-search-dropdown>
+                            }
+
+                            @if (handover)
+                            {
+                                @if (isViewMode)
+                                {
+                                    <app-textbox
+                                        label="Giver → Receiver"
+                                        [value]="giverText + ' → ' + receiverText"
+                                        [readonly]="true">
+                                    </app-textbox>
+                                }
+                                @else
+                                {
+                                    <app-search-dropdown
+                                        label="Receiver"
+                                        [placeholder]="holder?.TechnicianName ? 'Who takes the bay from ' + holder?.TechnicianName : 'Who takes the bay'"
+                                        [items]="receiverItems"
+                                        labelField="label"
+                                        valueField="value"
+                                        codeField="code"
+                                        [value]="receiverId"
+                                        [disabled]="locked || !holderId"
+                                        [required]="true"
+                                        (valueChange)="onReceiver($event)">
+                                    </app-search-dropdown>
+                                }
+                            }
+
+                            <app-datepicker
+                                label="Count Date"
+                                [value]="countDate"
+                                [maxDate]="today"
+                                [disabled]="locked"
+                                [required]="true"
+                                (valueChange)="onDate($event)">
+                            </app-datepicker>
+
+                        </div>
+
+                        @if (!isViewMode || remarks)
+                        {
+                            <div class="ws-grid st-note-row">
+                                <app-textbox
+                                    label="Remarks"
+                                    placeholder="Optional"
+                                    [value]="remarks"
+                                    [disabled]="locked"
+                                    [readonly]="isViewMode"
+                                    [maxLength]="500"
+                                    (valueChange)="onRemarks($event)">
+                                </app-textbox>
+                            </div>
+                        }
+
+                        @if (isViewMode && count?.IsSigned)
+                        {
+                            <div class="ws-grid st-note-row">
+                                <app-textbox
+                                    label="Why Unsign"
+                                    placeholder="Needed to unsign : the asset disposals of the shorts are deleted"
+                                    [value]="unsignReason"
+                                    [maxLength]="300"
+                                    (valueChange)="unsignReason = $any($event) ?? ''">
+                                </app-textbox>
+                            </div>
+                        }
+
+                        @if (handover && !isViewMode && holder && !holder.WorkshopTechnicianId)
+                        {
+                            <p class="st-note">
+                                <i class="fas fa-circle-info"></i>
+                                {{ holder.Name }} has no technician yet : set the first one in Tool Register > Holders.
+                            </p>
+                        }
+
+                    </section>
+
+                </div>
+
+                <!-- step 2 : the tools, the full height ; only the
+                     table scrolls (header and total stay) -->
+
+                <div
+                    class="ws-step st-tools-step"
+                    [class.st-step-hide]="step !== 'tools'">
+
+                    <!-- ============ THE TOOLS ============ -->
+
+                    <section class="ws-card st-lines-card">
+
+                        <header class="ws-card-head st-card-head">
+                            <i class="fas fa-screwdriver-wrench"></i>
+                            <span>Tools{{ lines.length ? ' · ' + lines.length : '' }}</span>
+                            @if (!isViewMode && lines.length > 0)
+                            {
+                                <button
+                                    type="button"
+                                    class="st-link-btn"
+                                    [disabled]="locked"
+                                    (click)="allFound()">
+                                    <i class="fas fa-check-double"></i> All found
+                                </button>
+                            }
+                        </header>
+
+                        @if (linesLoading)
+                        {
+                            <div class="st-lines-state">
+                                <app-orbit-loader></app-orbit-loader>
+                            </div>
+                        }
+                        @else if (linesError)
+                        {
+                            <p class="st-empty">{{ linesError }}</p>
+                        }
+                        @else if (lines.length === 0)
+                        {
+                            <p class="st-empty">
+                                {{ isViewMode ? 'No tool in this count.' : (holderId === null ? 'Choose what is counted : the register\'s tools load here.' : 'There is no tool here to count.') }}
+                            </p>
+                        }
+                        @else
+                        {
+                            <div class="st-table-wrap">
+                                <table class="st-lines">
+                                    <colgroup>
+                                        <col>
+                                        <col class="st-c-num">
+                                        <col class="st-c-in">
+                                        <col class="st-c-num">
+                                        <col class="st-c-in">
+                                        <col class="st-c-note">
+                                    </colgroup>
+                                    <thead>
+                                        <tr>
+                                            <th>Tool</th>
+                                            <th class="st-num">Expected</th>
+                                            <th class="st-num">Found</th>
+                                            <th class="st-num">Short</th>
+                                            <th class="st-num">Damaged</th>
+                                            <th>Note</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @for (l of lines; track l.ServiceToolId; let i = $index)
+                                        {
+                                            @if (isNewHolder(i))
+                                            {
+                                                <tr class="st-holder-row">
+                                                    <td colspan="6"><i class="fas fa-location-dot"></i> {{ l.HolderName }}</td>
+                                                </tr>
+                                            }
+                                            <tr [class.is-short]="shortOf(l) > 0">
+                                                <td>
+                                                    <b>{{ l.Name }}</b>
+                                                    <span>{{ l.ToolNo }}{{ l.SerialNo ? ' · ' + l.SerialNo : '' }}{{ l.TrackMode === 'COUNT' ? ' · counted' : '' }}</span>
+                                                </td>
+                                                <td class="st-num">{{ l.ExpectedQty }}</td>
+                                                <td class="st-num">
+                                                    @if (isViewMode)
+                                                    {
+                                                        {{ l.FoundQty }}
+                                                    }
+                                                    @else
+                                                    {
+                                                        <input
+                                                            class="st-in"
+                                                            type="number"
+                                                            min="0"
+                                                            [max]="l.TrackMode === 'SINGLE' ? 1 : null"
+                                                            [value]="l.FoundQty"
+                                                            [disabled]="locked"
+                                                            (change)="onFound(l, $any($event.target).value)">
+                                                    }
+                                                </td>
+                                                <td class="st-num st-short">{{ shortOf(l) || '-' }}</td>
+                                                <td class="st-num">
+                                                    @if (isViewMode)
+                                                    {
+                                                        {{ l.DamagedQty || '-' }}
+                                                    }
+                                                    @else
+                                                    {
+                                                        <input
+                                                            class="st-in"
+                                                            type="number"
+                                                            min="0"
+                                                            [max]="l.FoundQty"
+                                                            [value]="l.DamagedQty"
+                                                            [disabled]="locked || !l.FoundQty"
+                                                            (change)="onDamaged(l, $any($event.target).value)">
+                                                    }
+                                                </td>
+                                                <td>
+                                                    @if (isViewMode)
+                                                    {
+                                                        {{ l.Note }}
+                                                    }
+                                                    @else
+                                                    {
+                                                        <input
+                                                            class="st-in st-in-note"
+                                                            type="text"
+                                                            maxlength="300"
+                                                            placeholder="Optional"
+                                                            [value]="l.Note"
+                                                            [disabled]="locked"
+                                                            (change)="onNote(l, $any($event.target).value)">
+                                                    }
+                                                </td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                    <tfoot>
+                                        <tr>
+                                            <td>Total</td>
+                                            <td class="st-num">{{ expectedTotal }}</td>
+                                            <td class="st-num">{{ foundTotal }}</td>
+                                            <td class="st-num">{{ shortTotal || '-' }}</td>
+                                            <td class="st-num">{{ damagedTotal || '-' }}</td>
+                                            <td></td>
+                                        </tr>
+                                    </tfoot>
+                                </table>
+                            </div>
+                        }
+
+                    </section>
+
+                </div>
+
+                <!-- step 3 : the journal the shorts make (owner
+                     2026-12-19) -->
+
+                <div
+                    class="ws-step st-tools-step"
+                    [class.st-step-hide]="step !== 'journal'">
+
+                    <section class="ws-card st-lines-card">
+
+                        <header class="ws-card-head st-card-head">
+                            <i class="fas fa-book"></i>
+                            <span>Journal</span>
+                            @if (journal && journal.Entries.length > 0)
+                            {
+                                <span class="st-j-state">
+                                    {{ journal.Posted ? 'Posted when the sheet was marked signed' : 'Posts when the sheet is marked signed' }}
+                                </span>
+                            }
+                        </header>
+
+                        @if (journalLoading)
+                        {
+                            <div class="st-lines-state">
+                                <app-orbit-loader></app-orbit-loader>
+                            </div>
+                        }
+                        @else if (journalError)
+                        {
+                            <p class="st-empty">{{ journalError }}</p>
+                        }
+                        @else if (!journal)
+                        {
+                            <p class="st-empty">Choose what is counted : the journal is worked out from the tools found.</p>
+                        }
+                        @else if (journal.ShortQty === 0)
+                        {
+                            <p class="st-empty"><i class="fas fa-circle-check"></i> Nothing is short : no journal.</p>
+                        }
+                        @else
+                        {
+                            <div class="st-table-wrap st-j-wrap">
+
+                                @for (e of journal.Entries; track e.FaAssetId)
+                                {
+                                    <div class="st-j-entry">
+
+                                        <div class="st-j-head">
+                                            <b>{{ e.AssetNo }} · {{ e.AssetName }}</b>
+                                            <span>
+                                                {{ e.ShortQty }} of {{ e.CardQty }} lost{{ e.IsPart ? ' : part of the card' : ' : the whole card' }} · {{ e.ToolNos }}
+                                                · cost Tk {{ amountText(e.Cost) }} · depreciation Tk {{ amountText(e.Accumulated) }} · book value Tk {{ amountText(e.BookValue) }}
+                                            </span>
+                                            @if (e.FaDisposalCode)
+                                            {
+                                                <span class="st-j-posted">
+                                                    <i class="fas fa-check"></i> Asset disposal {{ e.FaDisposalCode }}{{ e.JournalVoucherNo ? ' · Journal Voucher ' + e.JournalVoucherNo : '' }}
+                                                </span>
+                                            }
+                                        </div>
+
+                                        <table class="st-lines st-j-table">
+                                            <colgroup>
+                                                <col class="st-c-side">
+                                                <col>
+                                                <col class="st-c-amt">
+                                                <col class="st-c-amt">
+                                            </colgroup>
+                                            <thead>
+                                                <tr>
+                                                    <th>Dr / Cr</th>
+                                                    <th>Ledger</th>
+                                                    <th class="st-num">Debit</th>
+                                                    <th class="st-num">Credit</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                @for (l of e.Lines; track $index)
+                                                {
+                                                    <tr>
+                                                        <td>{{ l.Side === 'Debit' ? 'Dr' : 'Cr' }}</td>
+                                                        <td [class.st-j-cr]="l.Side !== 'Debit'">
+                                                            <b>{{ l.LedgerName }}</b>
+                                                            <span>{{ l.LedgerCode }}</span>
+                                                        </td>
+                                                        <td class="st-num">{{ l.Side === 'Debit' ? amountText(l.Amount) : '' }}</td>
+                                                        <td class="st-num">{{ l.Side !== 'Debit' ? amountText(l.Amount) : '' }}</td>
+                                                    </tr>
+                                                }
+                                            </tbody>
+                                            <tfoot>
+                                                <tr>
+                                                    <td></td>
+                                                    <td>Total</td>
+                                                    <td class="st-num">{{ amountText(journalDebit(e)) }}</td>
+                                                    <td class="st-num">{{ amountText(journalDebit(e)) }}</td>
+                                                </tr>
+                                            </tfoot>
+                                        </table>
+
+                                    </div>
+                                }
+
+                                @if (journal.Expensed.length > 0)
+                                {
+                                    <div class="st-j-none">
+                                        <b><i class="fas fa-circle-info"></i> No journal for :</b>
+                                        <span>
+                                            {{ journal.FixedAssetsInUse ? 'not on a Fixed Assets card' : 'Fixed Assets is not in use' }} : the cost went to Service Tools - Workshop Tools when bought ; the register shows the short.
+                                        </span>
+                                        <ul>
+                                            @for (x of journal.Expensed; track $index)
+                                            {
+                                                <li>{{ x }}</li>
+                                            }
+                                        </ul>
+                                    </div>
+                                }
+
+                            </div>
+
+                            @if (journal.Entries.length > 0)
+                            {
+                                <p class="st-note">
+                                    <i class="fas fa-circle-info"></i>
+                                    Loss Tk {{ amountText(journal.TotalLoss) }}. Fixed Assets writes the cards off itself (an Asset Disposal, kind Lost) : the depreciation of the months before must be charged first. Damaged tools make no journal.
+                                </p>
+                            }
+                        }
+
+                    </section>
+
+                </div>
+
+            </div>
+
+            <!-- ================= RIGHT : the workspace ================= -->
+
+            <aside class="ws-panel">
+
+                <div class="ws-hero">
+
+                    <app-workspace-art theme="workspace"></app-workspace-art>
+
+                    <div class="ws-identity">
+
+                        <b [class.ws-new]="!whatText">{{ whatText || (handover ? 'New handover' : 'New count') }}</b>
+
+                        <div class="ws-chips">
+
+                            @if (count?.CountNo)
+                            {
+                                <span
+                                    class="ws-chip"
+                                    data-tone="info">{{ count?.CountNo }}</span>
+                            }
+
+                            <span class="ws-chip">{{ handover ? 'Handover' : 'Periodic' }}</span>
+
+                            @if (count)
+                            {
+                                <span class="ws-chip">{{ count.IsSigned ? 'Signed' : 'Not signed' }}</span>
+                            }
+
+                        </div>
+
+                    </div>
+
+                    <ul class="ws-uses">
+                        @if (handover && giverText)
+                        {
+                            <li><i class="fas fa-user-minus"></i><span>Giver : <b>{{ giverText }}</b></span></li>
+                        }
+                        @if (handover && receiverText)
+                        {
+                            <li><i class="fas fa-user-plus"></i><span>Receiver : <b>{{ receiverText }}</b></span></li>
+                        }
+                        <li><i class="fas fa-list-check"></i><span>{{ lines.length }} tool(s) · expected {{ expectedTotal }} · found {{ foundTotal }}</span></li>
+                        @if (shortTotal > 0)
+                        {
+                            <li><i class="fas fa-triangle-exclamation"></i><span><b>{{ shortTotal }}</b> short{{ handover ? ' : on the giver' : '' }}</span></li>
+                        }
+                        @if (damagedTotal > 0)
+                        {
+                            <li><i class="fas fa-screwdriver"></i><span><b>{{ damagedTotal }}</b> damaged</span></li>
+                        }
+                        <li><i class="fas fa-circle-info"></i><span>Saving updates the register ; print the sheet for the signatures</span></li>
+                    </ul>
+
+                </div>
+
+            </aside>
+
+            }
+
+        </div>
+
+    </app-page-canvas>
+
+</div>
+
+<app-toast></app-toast>
+
+<app-confirm-dialog></app-confirm-dialog>
+
+<app-progress-dialog></app-progress-dialog>

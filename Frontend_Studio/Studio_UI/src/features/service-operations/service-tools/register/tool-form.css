@@ -1,0 +1,57 @@
+@import '../../../../shared/styles/app-workspace-form.css';
+@import '../service-tools-form.css';
+
+/* Tool form (Service Operations > Service Tools; owner 2026-12-13) :
+   blue, deep grey and white only */
+
+.ws-notes > app-note-pad
+{
+    flex:1 1 auto;
+    min-height:64px;
+}
+
+.st-note-row
+{
+    margin-top:12px;
+    grid-template-columns:minmax(0, 1fr);
+}
+
+/* no page scroll (owner 2026-12-19) : 9 tool fields in two rows,
+   where it is kept in one row, a long history scrolls in the panel */
+.ws-grid.st-cols-5
+{
+    grid-template-columns:repeat(5, minmax(0, 1fr));
+}
+
+.st-history
+{
+    max-height:150px;
+    overflow-y:auto;
+    padding-right:4px;
+}
+
+/* where it is kept | remarks : one row, as on the Branch form
+   (owner 2026-12-20) */
+.st-pair-row
+{
+    display:grid;
+    grid-template-columns:repeat(2, minmax(0, 1fr));
+    gap:16px;
+    flex:1 1 auto;
+    min-height:0;
+}
+
+.st-pair-row > .ws-card
+{
+    min-width:0;
+}
+
+.ws-grid.st-cols-2
+{
+    grid-template-columns:repeat(2, minmax(0, 1fr));
+}
+
+.st-span-2
+{
+    grid-column:span 2;
+}

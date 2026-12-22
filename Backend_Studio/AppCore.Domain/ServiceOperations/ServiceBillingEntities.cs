@@ -72,9 +72,27 @@ public class ServiceInvoices
 
     public decimal MembershipDiscount { get; set; }
 
+    // The Service Campaign of the job (owner 2026-12-11;
+    // ServiceInvoices_Campaign.sql) : its waiver of the free service
+    // works and its parts / lubricant discount are a part of
+    // LineDiscount, kept apart here; posted to the campaign's own ledger
+    public long? PromotionalOfferId { get; set; }
+
+    public string PromotionalOfferNo { get; set; } = string.Empty;
+
+    public string CampaignName { get; set; } = string.Empty;
+
+    public decimal CampaignDiscount { get; set; }
+
     public decimal GrandTotal { get; set; }
 
     public decimal PaidAmount { get; set; }
+
+    // Credit Allowed (owner 2026-12-08; ServiceInvoices_CreditAllowed.sql) :
+    // the part of the bill a user with the page action Credit Sale
+    // left on credit. The rest is collected before the delivery.
+    // 0 = no credit : the whole bill is collected first.
+    public decimal CreditAmount { get; set; }
 
     public decimal PartsCost { get; set; }
 
@@ -138,6 +156,10 @@ public class ServiceInvoiceLines
 
     // The part of Discount that is the membership discount
     public decimal MemberDiscount { get; set; }
+
+    // The part of Discount that is the Service Campaign's (a line
+    // takes the membership discount or the campaign's, never both)
+    public decimal CampaignDiscount { get; set; }
 
     // A part of the category type Lubricants (its own section on the
     // bill, its own membership rate)
@@ -250,6 +272,13 @@ public class FreeServiceClaims
 
     public string SettlementRef { get; set; } = string.Empty;
 
+    // Part receipts (owner 2026-12-11) : what the brand paid / was
+    // adjusted so far, and what it cut off the claim. The balance
+    // (TotalAmount - ReceivedAmount - CutAmount) stays due
+    public decimal ReceivedAmount { get; set; }
+
+    public decimal CutAmount { get; set; }
+
     public string Remarks { get; set; } = string.Empty;
 
     public long CreatedBy { get; set; }
@@ -259,4 +288,49 @@ public class FreeServiceClaims
     public long? ModifiedBy { get; set; }
 
     public DateTime? ModifiedDate { get; set; }
+}
+
+
+//===============================================================
+// One receipt of a free service claim (owner 2026-12-11) : money
+// from the brand, an adjustment with its supplier account, and /
+// or a cut with a reason. Each has its own voucher.
+//===============================================================
+
+public class FreeServiceClaimReceipts
+{
+    public long FreeServiceClaimReceiptId { get; set; }
+
+    public Guid PublicId { get; set; } = Guid.CreateVersion7();
+
+    public long FreeServiceClaimId { get; set; }
+
+    public DateOnly ReceiptDate { get; set; }
+
+    // Money, Journal, Cut
+    public string Mode { get; set; } = string.Empty;
+
+    public string LedgerCode { get; set; } = string.Empty;
+
+    public string LedgerName { get; set; } = string.Empty;
+
+    public decimal Amount { get; set; }
+
+    public decimal CutAmount { get; set; }
+
+    public string CutReason { get; set; } = string.Empty;
+
+    public string CutLedgerCode { get; set; } = string.Empty;
+
+    public string CutLedgerName { get; set; } = string.Empty;
+
+    public string VoucherNo { get; set; } = string.Empty;
+
+    public string Reference { get; set; } = string.Empty;
+
+    public long BranchId { get; set; }
+
+    public long CreatedBy { get; set; }
+
+    public DateTime CreatedDate { get; set; }
 }

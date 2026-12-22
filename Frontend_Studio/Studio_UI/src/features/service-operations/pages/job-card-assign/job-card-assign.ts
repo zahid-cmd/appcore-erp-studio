@@ -51,7 +51,10 @@ import { ToastService } from '../../../../shared/components/utilities/toast/toas
 import { ProgressDialogComponent } from '../../../../shared/components/utilities/progress-dialog/progress-dialog';
 import { AppProgressService as HrProgressService } from '../../../../shared/components/utilities/progress-dialog/progress-bar.service';
 import { textToDate as hrToDate, dateToText as hrToText } from '../../../../shared/utils/date-text';
+import { ToggleSwitchComponent } from '../../../../shared/components/controls/toggle-switch/toggle-switch';
+import { ConfirmDialogComponent } from '../../../../shared/components/utilities/confirm-dialog/confirm-dialog';
 import { WsService } from '../../shared/ws.service';
+import { WsStartQueueComponent } from '../../shared/start-queue/ws-start-queue';
 
 import
 {
@@ -120,6 +123,9 @@ interface PickedService
         DatepickerComponent,
         CommandCenterComponent,
         ToastComponent,
+        ToggleSwitchComponent,
+        ConfirmDialogComponent,
+        WsStartQueueComponent,
         ProgressDialogComponent
     ],
     templateUrl:'./job-card-assign.html',
@@ -236,6 +242,18 @@ implements OnInit
     deliveryDate =
         '';
 
+    // Assign Date (owner 2026-12-11) : it follows the job card date,
+    // changeable
+    assignDate =
+        '';
+
+    onAssignDate(date: any):
+        void
+    {
+        this.assignDate = date ? hrToText(date) : '';
+        this.cdr.detectChanges();
+    }
+
     //-----------------------------------------------------------
     // People
     //-----------------------------------------------------------
@@ -263,8 +281,46 @@ implements OnInit
     technicianId:
         number | null = null;
 
+    // OUTSIDE_BAY : the job is done outside the bays
     bayId:
         number | null = null;
+
+    // Start on Assignment (owner 2026-12-08) : the work starts with
+    // the save when the technician and the bay are free
+    startNow =
+        true;
+
+    // No Parts Required : the Start takes the job straight to In
+    // Progress. On by itself for a free service.
+    noParts =
+        false;
+
+    // the work of the picked job runs already
+    get started():
+        boolean
+    {
+        return !!this.card?.WorkStartedAt;
+    }
+
+    get queueBranch():
+        number | null
+    {
+        return this.card?.BranchId ? Number(this.card.BranchId) : null;
+    }
+
+    onStartNow(value: boolean):
+        void
+    {
+        this.startNow = !!value;
+        this.cdr.detectChanges();
+    }
+
+    onNoParts(value: boolean):
+        void
+    {
+        this.noParts = !!value;
+        this.cdr.detectChanges();
+    }
 
     note =
         '';
@@ -416,6 +472,14 @@ implements OnInit
                         this.note = '';
                         this.fill();
                     }
+                    else if (this.lookups)
+                    {
+                        // the head of the list has no service lines :
+                        // the General Service time comes with the
+                        // whole card
+                        this.readGeneral(card);
+                        this.afterServices();
+                    }
 
                     this.cdr.detectChanges();
                 },
@@ -495,10 +559,15 @@ implements OnInit
         this.technicianItems =
             able(x => !!x.CanTechnician, card.TechnicianEmployeeId).map(x => ({ label:busyTechnician(x.Id) ? `${who(x)}  -  has ${busyTechnician(x.Id)} : will wait` : who(x), value:x.Id }));
 
+        // Outside Bay (owner 2026-12-08) : the bay is required; a job
+        // done outside the bays takes this item
         this.bayItems =
-            (lookups.Bays ?? [])
+        [
+            { label:'Outside Bay  -  the job is not done in a bay', value:OUTSIDE_BAY },
+            ...(lookups.Bays ?? [])
                 .filter(x => !x.BranchId || x.BranchId === card.BranchId)
-                .map(x => ({ label:busyBay(x.Id) ? `${x.Name}  -  busy : ${busyBay(x.Id)}` : x.Id === card.WorkshopBayId ? `${x.Name}  -  this job` : `${x.Name}  -  free`, value:x.Id }));
+                .map(x => ({ label:busyBay(x.Id) ? `${x.Name}  -  busy : ${busyBay(x.Id)}` : x.Id === card.WorkshopBayId ? `${x.Name}  -  this job` : `${x.Name}  -  free`, value:x.Id }))
+        ];
 
         // the services the card has already (an assignment done again)
         this.services =
@@ -512,12 +581,26 @@ implements OnInit
                     minutes:this.minutesOf(x.ItemKind, Number(x.ItemId))
                 }));
 
+        // General Service (owner 2026-12-10) : its line is the
+        // Customized Service picked on the brand's Service Policy;
+        // the Std Time of that service counts in the standard time
+        this.readGeneral(card);
+
         this.buildServiceItems();
 
         this.engineerId = card.ServiceEngineerEmployeeId ?? null;
         this.supervisorId = card.SupervisorEmployeeId ?? null;
         this.technicianId = card.TechnicianEmployeeId ?? null;
-        this.bayId = card.WorkshopBayId ?? null;
+        // assigned before with no bay : it is Outside Bay
+        this.bayId = card.WorkshopBayId ?? (card.TechnicianEmployeeId ? OUTSIDE_BAY : null);
+
+        this.startNow = true;
+
+        // No Parts Required : as saved; a job not assigned yet : on
+        // for a free service (its service type, a fixed value of the
+        // system)
+        this.noParts =
+            card.TechnicianEmployeeId ? !!card.NoPartsRequired : card.JobType === 'Schedule Free Service';
 
         const standard = Number(card.StandardMinutes) || 0;
         const allowed = Number(card.AllowedMinutes) || 0;
@@ -536,10 +619,22 @@ implements OnInit
 
         const jobDay = (card.JobDate ?? '').substring(0, 10);
 
+        this.assignDate = (card.AssignDate ?? '').substring(0, 10) || jobDay || today;
+
         this.deliveryDate =
             allowed > 0 && promised && !isNaN(promised.getTime())
                 ? hrToText(promised)
                 : jobDay && jobDay < today ? jobDay : today;
+    }
+
+    private readGeneral(card: JobCard):
+        void
+    {
+        const general =
+            (card.Services ?? []).find(x => (x.ItemCode === 'GENERAL-SERVICE' || x.ItemCode === 'SPECIAL-SERVICE') && x.ItemId != null);
+
+        this.generalName = general?.ItemName ?? '';
+        this.generalMinutes = general ? this.minutesOf('Customized', Number(general.ItemId)) : 0;
     }
 
     private minutesOf(kind: string, id: number):
@@ -652,9 +747,16 @@ implements OnInit
     // Services
     //-----------------------------------------------------------
 
+    // the General Service line of the job (not a picked service)
+    generalName =
+        '';
+
+    generalMinutes =
+        0;
+
     private get sumMinutes(): number
     {
-        return this.services.reduce((sum, x) => sum + x.minutes, 0);
+        return this.generalMinutes + this.services.reduce((sum, x) => sum + x.minutes, 0);
     }
 
     private get sumText(): string
@@ -664,9 +766,15 @@ implements OnInit
 
     get sumNote(): string
     {
-        return this.services.length === 0
-            ? 'No service picked'
-            : `${this.services.length} service${this.services.length === 1 ? '' : 's'} : ${wsMinutes(this.sumMinutes)}`;
+        const general =
+            this.generalMinutes > 0 ? `${this.generalName} : ${wsMinutes(this.generalMinutes)}` : '';
+
+        if (this.services.length === 0)
+        {
+            return general || 'No service picked';
+        }
+
+        return `${general ? general + '  +  ' : ''}${this.services.length} service${this.services.length === 1 ? '' : 's'} : ${wsMinutes(this.sumMinutes)}`;
     }
 
     minutesText(minutes: number):
@@ -909,6 +1017,25 @@ implements OnInit
             return;
         }
 
+        // Assign Date (owner 2026-12-11)
+        if (!this.assignDate)
+        {
+            this.toast.error('Assignment', 'Give the Assign Date.');
+            return;
+        }
+
+        if (jobDay && this.assignDate < jobDay)
+        {
+            this.toast.error('Assignment', `The Assign Date cannot be before the job card date (${wsDay(jobDay)}).`);
+            return;
+        }
+
+        if (this.deliveryDate < this.assignDate)
+        {
+            this.toast.error('Assignment', `The delivery date cannot be before the Assign Date (${wsDay(this.assignDate)}).`);
+            return;
+        }
+
         if (!this.engineerId)
         {
             this.toast.error('Assignment', 'Pick the service engineer.');
@@ -918,6 +1045,13 @@ implements OnInit
         if (!this.technicianId)
         {
             this.toast.error('Assignment', 'Pick the technician.');
+            return;
+        }
+
+        // the bay is required (owner 2026-12-08)
+        if (!this.bayId)
+        {
+            this.toast.error('Assignment', 'Pick the bay (Outside Bay : the job is not done in a bay).');
             return;
         }
 
@@ -931,10 +1065,14 @@ implements OnInit
                     ServiceEngineerEmployeeId:this.engineerId ?? 0,
                     SupervisorEmployeeId:this.supervisorId,
                     TechnicianEmployeeId:this.technicianId ?? 0,
-                    WorkshopBayId:this.bayId,
+                    WorkshopBayId:this.bayId > 0 ? this.bayId : null,
+                    OutsideBay:this.bayId === OUTSIDE_BAY,
+                    StartNow:this.startNow,
+                    NoPartsRequired:this.noParts,
                     StandardMinutes:standard,
                     AllowedMinutes:allowed,
                     ExpectedAt:expected.toISOString(),
+                    AssignDate:this.assignDate,
                     // the services of the card stay as they are
                     Services:null,
                     Note:this.note.trim()
@@ -945,7 +1083,16 @@ implements OnInit
                 {
                     this.progress.finish(() =>
                     {
-                        this.toast.success('Assignment', `${card.JobCardNo} is assigned to ${card.TechnicianName || 'the technician'}.`);
+                        // the start was refused : the job waits (told)
+                        if (card.StartNote)
+                        {
+                            this.toast.warning('Assignment', card.StartNote);
+                        }
+                        else
+                        {
+                            this.toast.success('Assignment', `${card.JobCardNo} is assigned to ${card.TechnicianName || 'the technician'}. ${card.WorkStartedAt ? 'The work has started.' : 'It waits for its Start.'}`);
+                        }
+
                         this.back();
                     });
                 },
@@ -964,6 +1111,9 @@ implements OnInit
         void this.router.navigate([this.routeId ? '../../list' : '../list'], { relativeTo:this.route });
     }
 }
+
+// the item Outside Bay of the Bay box
+const OUTSIDE_BAY = -1;
 
 // 1118001 : the month and the day of the job, then its serial
 function jobToken(card: JobCard): string

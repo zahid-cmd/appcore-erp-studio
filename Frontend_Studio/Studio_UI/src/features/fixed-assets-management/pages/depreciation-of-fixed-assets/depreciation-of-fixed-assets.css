@@ -32,3 +32,10 @@
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 12px;
 }
+
+/* life, its unit (years / months), rate (owner 2026-12-14) */
+
+.dfa-three
+{
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 1fr);
+}

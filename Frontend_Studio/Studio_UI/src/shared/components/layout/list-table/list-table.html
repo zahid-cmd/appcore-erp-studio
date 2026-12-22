@@ -34,7 +34,13 @@
                         (click)="sort(column)"
                     >
 
-                        {{ column.header }}
+                        <!-- a 'template' column can draw its own heading
+                             (e.g. a tick for all the rows) -->
+                        <ng-container *ngIf="column.type==='template' && headTemplate; else plainHead">
+                            <ng-container *ngTemplateOutlet="headTemplate; context:{ $implicit:column }"></ng-container>
+                        </ng-container>
+
+                        <ng-template #plainHead>{{ column.header }}</ng-template>
 
                     </th>
 
@@ -537,7 +543,9 @@
                                         type="button"
                                         class="action-btn"
                                         [ngClass]="'row-' + (action.tone || 'default')"
-                                        [title]="action.title"
+                                        [class.row-action-off]="isRowActionDisabled(action, row)"
+                                        [attr.aria-disabled]="isRowActionDisabled(action, row) ? 'true' : null"
+                                        [title]="isRowActionDisabled(action, row) && action.disabledTitle ? action.disabledTitle : action.title"
                                         (click)="
                                             onRowActionClick(
                                                 action,
@@ -638,7 +646,9 @@
                                     *ngIf="canDeleteRow()"
                                     type="button"
                                     class="action-btn delete"
-                                    title="Delete"
+                                    [class.row-action-off]="isDeleteDisabled(row)"
+                                    [attr.aria-disabled]="isDeleteDisabled(row) ? 'true' : null"
+                                    [title]="isDeleteDisabled(row) && deleteDisabledTitle ? deleteDisabledTitle : 'Delete'"
                                     (click)="
                                         onDeleteClick(
                                             row,
@@ -685,6 +695,11 @@
                                 }}
 
                             </button>
+
+                            <!-- linkSub : the small second line (subField) under the link -->
+                            <small
+                                *ngIf="column.linkSub && getSubValue(row, column)"
+                                class="list-table-stack-sub list-table-link-sub">{{ getSubValue(row, column) }}</small>
 
                         </ng-container>
 

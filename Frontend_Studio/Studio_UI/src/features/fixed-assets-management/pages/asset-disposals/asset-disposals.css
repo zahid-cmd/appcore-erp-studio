@@ -438,3 +438,47 @@
 {
     grid-column: 1 / -1;
 }
+
+/* the totals under the list (owner 2026-12-19) : one balanced strip,
+   blue, deep grey and white */
+.pay-summary
+{
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    gap:10px 28px;
+    margin-top:12px;
+    padding:12px 20px;
+    border:1px solid #e3e9f3;
+    border-radius:14px;
+    background:#ffffff;
+    box-shadow:0 1px 2px rgba(15, 23, 42, .04);
+    font-size:13px;
+}
+
+.pay-summary-item
+{
+    display:inline-flex;
+    align-items:baseline;
+    gap:8px;
+}
+
+.pay-summary-label
+{
+    color:#64748b;
+    font-weight:500;
+}
+
+.pay-summary-value
+{
+    color:#0f172a;
+    font-size:14.5px;
+    font-weight:700;
+}
+
+.pay-summary-note
+{
+    margin-left:auto;
+    color:#64748b;
+    font-size:12.5px;
+}

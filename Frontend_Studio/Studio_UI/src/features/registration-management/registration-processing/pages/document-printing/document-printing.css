@@ -664,3 +664,24 @@
         max-height: none;
     }
 }
+
+
+/* the CKD chip is a button : it opens the CKD status pop-up */
+.dprn-tag-btn
+{
+    cursor: pointer;
+    font-family: inherit;
+}
+
+.dprn-tag-btn:hover
+{
+    filter: brightness(.96);
+    box-shadow: 0 1px 4px rgba(15, 23, 42, .18);
+}
+
+.dprn-tag-btn i
+{
+    margin-left: 4px;
+    font-size: 10px;
+    opacity: .7;
+}

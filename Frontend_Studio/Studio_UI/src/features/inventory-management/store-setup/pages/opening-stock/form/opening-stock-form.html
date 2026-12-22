@@ -615,6 +615,33 @@
                                 [readonly]="true">
                             </app-textbox>
 
+                            <app-textbox
+                                class="rc-num"
+                                label="Profit on MRP"
+                                placeholder="—"
+                                [value]="pickProfitOnMrp === null ? '' : pct(pickProfitOnMrp)"
+                                [readonly]="true">
+                            </app-textbox>
+
+                            <app-textbox
+                                class="rc-num"
+                                [label]="profitOnSale ? 'Profit on Cost' : 'Profit on Net Sale'"
+                                placeholder="—"
+                                [value]="pickProfitOther === null ? '' : pct(pickProfitOther)"
+                                [readonly]="true">
+                            </app-textbox>
+
+                            <!-- Beside the profit boxes -->
+                            <app-textbox
+                                label="Short Notes"
+                                placeholder="Condition, carton, count note …"
+                                [maxLength]="200"
+                                [disabled]="!pick"
+                                [value]="pickNotes"
+                                (valueChange)="pickNotes = '' + $event"
+                                (enterPressed)="onAddLine()">
+                            </app-textbox>
+
                             @if (info.hasShelves)
                             {
                                 <app-search-dropdown
@@ -657,18 +684,6 @@
                                     </app-checkbox>
                                 </div>
                             }
-
-                            <!-- With a place : the notes share the row with the switch -->
-                            <app-textbox
-                                [class]="info.hasShelves ? 'pof-span-two' : 'pof-span-all'"
-                                label="Short Notes"
-                                placeholder="Condition, carton, count note …"
-                                [maxLength]="200"
-                                [disabled]="!pick"
-                                [value]="pickNotes"
-                                (valueChange)="pickNotes = '' + $event"
-                                (enterPressed)="onAddLine()">
-                            </app-textbox>
 
                         </div>
 

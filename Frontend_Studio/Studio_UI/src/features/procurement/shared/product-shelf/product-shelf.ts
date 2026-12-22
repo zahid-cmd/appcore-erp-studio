@@ -300,6 +300,16 @@ export class ProductShelfComponent
         this.prefillPending =
             false;
 
+        // The filters of this opening, by the options of this opening :
+        // "open" is set before "options", so the setter above can still
+        // hold the options of the last opening (a parts shelf that hides
+        // zero stock hid every service of the next one)
+        this.hideZero =
+            !!this.options.zeroStockFilter && !!this.options.hideZeroStock;
+
+        this.noAccessories =
+            !!this.options.accessoryFilter && !!this.options.excludeAccessories;
+
         this.tray =
             (this.products ?? [])
                 .filter(item => item.inOrderQty > 0)

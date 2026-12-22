@@ -107,6 +107,7 @@ export function salesInvoiceThermalHtml
         // Switch "Show Discount on Print" (default ON) : OFF = full
         // MRP, no discount rows
         showDiscount?:boolean;
+        showVat?:boolean;
         // MB : switch "Show Registration on Print" (default ON)
         showRegistration?:boolean;
     }
@@ -246,7 +247,7 @@ ${totals}
 <div class="sit-rule"></div>
 ${paid}
 ${invoice.ReceiptVoucherNo ? `<div class="sit-small sit-center">Receipt ${e(invoice.ReceiptVoucherNo)}</div>` : ''}
-${invoice.VatApplicable ? '<div class="sit-small sit-center">Prices include VAT</div>' : ''}
+${invoice.VatApplicable && options.showVat !== false ? '<div class="sit-small sit-center">Prices include VAT</div>' : ''}
 <div class="sit-rule"></div>
 <div class="sit-thanks">Thank you for shopping with us!</div>
 ${options.stamp ? `<div class="sit-small sit-center">Printed ${e(kit.now())}</div>` : ''}

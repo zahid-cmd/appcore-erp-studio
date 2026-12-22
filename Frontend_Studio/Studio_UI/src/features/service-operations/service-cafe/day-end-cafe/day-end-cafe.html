@@ -1,0 +1,501 @@
+@if (mode === 'list')
+{
+    <div class="app-list-page">
+
+        <app-page-header
+            title="Day End - Cafe"
+            subtitle="Unsold cafe stock at closing : disposed, or returned to its supplier"
+            icon="fas fa-moon">
+
+            <div pageHeaderCenter>
+                <app-search-box
+                    [value]="searchText"
+                    placeholder="Search day end no, remarks..."
+                    (valueChange)="onSearch($event)">
+                </app-search-box>
+            </div>
+
+            <div pageHeaderRight>
+                <app-command-center
+                    command1Text="New Day End"
+                    command1Icon="fas fa-plus"
+                    command1Permission="add"
+                    (command1Click)="add()"
+                    command2Text="Refresh"
+                    command2Icon="fas fa-rotate-right"
+                    (command2Click)="loadList()"
+                    [command3Visible]="false"
+                    rightCommandIcon="fas fa-clock-rotate-left"
+                    rightCommandTitle="Activity history"
+                    (rightCommandClick)="openHistory()">
+                </app-command-center>
+            </div>
+
+        </app-page-header>
+
+        <app-page-toolbar>
+
+            <app-control-tabs
+                pageToolbarLeft
+                [tabs]="tabs"
+                [selectedTab]="selectedTab"
+                (selectedTabChange)="onTab($event)">
+            </app-control-tabs>
+
+            <app-date-range
+                pageToolbarRight
+                [from]="range.from"
+                [to]="range.to"
+                [searching]="!!searchText.trim()"
+                (rangeChange)="onRange($event)">
+            </app-date-range>
+
+        </app-page-toolbar>
+
+        <app-page-canvas
+            [config]="listConfig">
+
+            <div canvasBody>
+                <app-list-table
+                    [columns]="columns"
+                    [rows]="rows"
+                    [serialOffset]="(currentPage - 1) * pageSize"
+                    [loading]="loading"
+                    [error]="loadFailed"
+                    [actions]="rowActions"
+                    emptyTitle="No day end"
+                    emptySubtitle="Press New Day End at closing time."
+                    (view)="view($event)">
+                </app-list-table>
+            </div>
+
+            <app-pagination
+                canvasFooter
+                [totalRecords]="totalRecords"
+                [currentPage]="currentPage"
+                [pageSize]="pageSize"
+                (pageChange)="onPageChange($event)"
+                (pageSizeChange)="onPageSizeChange($event)">
+            </app-pagination>
+
+        </app-page-canvas>
+
+        <app-summary-line
+            [items]="summaryItems"
+            noun="day ends">
+        </app-summary-line>
+
+        <app-history-drawer
+            [opened]="historyOpened"
+            title="Day End - Cafe History"
+            [items]="historyItems"
+            (closed)="closeHistory()">
+        </app-history-drawer>
+
+        <app-toast></app-toast>
+
+    </div>
+}
+@else
+{
+    <div class="app-form-page">
+
+        <app-page-header
+            [title]="pageTitle"
+            [subtitle]="mode === 'add' ? 'Type what is thrown away and what goes back to the supplier; the rest stays in stock' : 'The posted day end : cancel it with a reason'"
+            icon="fas fa-moon">
+
+            <app-command-center
+                pageHeaderRight
+                [command1Visible]="mode === 'add'"
+                command1Text="Post Day End"
+                command1Icon="fas fa-check"
+                command1Permission="add"
+                [command1Disabled]="isSaving || loading || loadFailed"
+                (command1Click)="post()"
+                [command2Visible]="mode === 'add'"
+                command2Text="Clear"
+                command2Icon="fas fa-eraser"
+                command2Title="Empty every box"
+                (command2Click)="clear()"
+                [command3Visible]="canCancel"
+                command3Text="Cancel Day End"
+                command3Icon="fas fa-ban"
+                command3Title="Reverse the journal and put the stock back"
+                (command3Click)="openCancel()"
+                rightCommandIcon="fas fa-arrow-left"
+                rightCommandTitle="Back to the list"
+                (rightCommandClick)="back()">
+            </app-command-center>
+
+        </app-page-header>
+
+        <app-page-toolbar>
+            <app-step-tabs
+                pageToolbarLeft
+                [steps]="steps"
+                current="form">
+            </app-step-tabs>
+        </app-page-toolbar>
+
+        <app-page-canvas
+            [config]="formConfig">
+
+            <div
+                canvasBody
+                class="ws-body st-fill appcore-scrollbar"
+                [class.st-busy]="loading || loadFailed">
+
+                @if (loading)
+                {
+                    <div class="cp-state">
+                        <app-orbit-loader></app-orbit-loader>
+                    </div>
+                }
+                @else if (loadFailed)
+                {
+                    <div class="cp-state">The day end could not be loaded.</div>
+                }
+                @else
+                {
+
+                <!-- ================= LEFT ================= -->
+
+                <div class="ws-steps">
+                <div class="ws-step">
+
+                    @if (block)
+                    {
+                        <p class="cp-block">
+                            <i class="fas fa-circle-info"></i>
+                            {{ block }}
+                        </p>
+                    }
+
+                    @if (dayEnd?.Status === 'Cancelled')
+                    {
+                        <p class="cp-block">
+                            <i class="fas fa-ban"></i>
+                            Cancelled : {{ dayEnd?.CancelReason }}
+                        </p>
+                    }
+
+                    <section class="ws-card">
+
+                        <header class="ws-card-head">
+                            <i class="fas fa-file-lines"></i>
+                            <span>Day End</span>
+                        </header>
+
+                        <div class="ws-grid st-cols-4">
+
+                            <app-textbox
+                                label="Day End No"
+                                [value]="noText"
+                                [disabled]="true">
+                            </app-textbox>
+
+                            <app-textbox
+                                label="Date"
+                                [value]="dateText"
+                                [disabled]="true">
+                            </app-textbox>
+
+                            <app-textbox
+                                label="Service Center"
+                                [value]="centerName"
+                                [disabled]="true">
+                            </app-textbox>
+
+                            <app-textbox
+                                label="Remarks"
+                                placeholder="Optional"
+                                [maxLength]="300"
+                                [value]="locked ? (dayEnd?.Remarks ?? '') : remarks"
+                                [disabled]="locked"
+                                (valueChange)="onRemarks($event)">
+                            </app-textbox>
+
+                        </div>
+
+                    </section>
+
+                    <section class="ws-card st-cart">
+
+                        <header class="ws-card-head st-card-head">
+                            <i class="fas fa-boxes-stacked"></i>
+                            <span>{{ locked ? 'Items' : 'Stock In Hand' }} · {{ dayEnd ? dayEnd.Lines.length : shown.length }}</span>
+                            @if (!locked)
+                            {
+                                <div class="de-switch">
+                                    <app-toggle-switch
+                                        label="Day End Products"
+                                        onText=""
+                                        offText=""
+                                        [value]="show === 'day'"
+                                        (valueChange)="onShow($event ? 'day' : 'all')">
+                                    </app-toggle-switch>
+                                    <app-toggle-switch
+                                        label="All Products"
+                                        onText=""
+                                        offText=""
+                                        [value]="show === 'all'"
+                                        (valueChange)="onShow($event ? 'all' : 'day')">
+                                    </app-toggle-switch>
+                                    <app-toggle-switch
+                                        label="Dispose One Day Items"
+                                        onText=""
+                                        offText=""
+                                        [value]="disposeOn"
+                                        [disabled]="!hasOneDay"
+                                        (valueChange)="onDisposeOneDay($event)">
+                                    </app-toggle-switch>
+                                </div>
+                            }
+                        </header>
+
+                        @if (!locked && shown.length === 0)
+                        {
+                            <p class="st-empty">{{ lines.length === 0 ? 'No cafe stock in hand : nothing to dispose or return.' : 'No One Day Validity item in stock. Choose All Products to see the rest.' }}</p>
+                        }
+                        @else
+                        {
+                            <div class="st-table-wrap">
+                                <table class="st-lines">
+
+                                    <colgroup>
+                                        <col class="st-c-no">
+                                        <col>
+                                        <col class="cp-c-unit">
+                                        @if (!locked)
+                                        {
+                                            <col class="de-c-qty">
+                                        }
+                                        <col class="de-c-qty">
+                                        <col class="de-c-qty">
+                                        @if (locked)
+                                        {
+                                            <col class="st-c-amt">
+                                            <col class="st-c-amt">
+                                            <col class="de-c-to">
+                                        }
+                                        @else
+                                        {
+                                            <col class="de-c-qty">
+                                        }
+                                    </colgroup>
+
+                                    <thead>
+                                        <tr>
+                                            <th class="st-num">#</th>
+                                            <th>Item</th>
+                                            <th class="st-num">Unit</th>
+                                            @if (!locked)
+                                            {
+                                                <th class="st-num">In Stock</th>
+                                            }
+                                            <th class="st-num">Dispose</th>
+                                            <th class="st-num">Return</th>
+                                            @if (locked)
+                                            {
+                                                <th class="st-num">Disposed (Tk)</th>
+                                                <th class="st-num">Returned (Tk)</th>
+                                                <th>Returned To</th>
+                                            }
+                                            @else
+                                            {
+                                                <th class="st-num">Stays</th>
+                                            }
+                                        </tr>
+                                    </thead>
+
+                                    <tbody>
+                                        @if (dayEnd)
+                                        {
+                                            @for (line of dayEnd.Lines; track line.CafeItemId; let i = $index)
+                                            {
+                                                <tr>
+                                                    <td class="st-num">{{ i + 1 }}</td>
+                                                    <td>
+                                                        <b>{{ line.ItemName }}</b>
+                                                        <span>{{ line.ItemCode }}</span>
+                                                    </td>
+                                                    <td class="st-num">{{ line.UnitName }}</td>
+                                                    <td class="st-num">{{ qty(line.DisposeQuantity) }}</td>
+                                                    <td class="st-num">{{ qty(line.ReturnQuantity) }}</td>
+                                                    <td class="st-num st-amt">{{ money(line.DisposeAmount) }}</td>
+                                                    <td class="st-num st-amt">{{ money(line.ReturnAmount) }}</td>
+                                                    <td>{{ line.ReturnedTo || '–' }}</td>
+                                                </tr>
+                                            }
+                                        }
+                                        @else
+                                        {
+                                            @for (line of shown; track line.CafeItemId; let i = $index)
+                                            {
+                                                <tr>
+                                                    <td class="st-num">{{ i + 1 }}</td>
+                                                    <td>
+                                                        <b>
+                                                            {{ line.Name }}
+                                                            @if (line.IsOneDayValidity)
+                                                            {
+                                                                <em class="de-tag">One Day</em>
+                                                            }
+                                                        </b>
+                                                        <span>{{ line.Code }} · {{ line.CategoryName }}</span>
+                                                    </td>
+                                                    <td class="st-num">{{ line.UnitName }}</td>
+                                                    <td class="st-num">{{ line.stock }}</td>
+                                                    <td class="st-num">
+                                                        <input
+                                                            class="st-in"
+                                                            type="text"
+                                                            inputmode="decimal"
+                                                            maxlength="9"
+                                                            placeholder="0"
+                                                            [value]="line.dispose"
+                                                            (input)="onQty(line, 'dispose', $event)">
+                                                    </td>
+                                                    <td class="st-num">
+                                                        <input
+                                                            class="st-in"
+                                                            type="text"
+                                                            inputmode="decimal"
+                                                            maxlength="9"
+                                                            placeholder="0"
+                                                            [title]="line.returnable > 0 ? 'Up to ' + line.returnable + ' can go back to the supplier' : 'This stock did not come from a purchase'"
+                                                            [disabled]="line.returnable <= 0"
+                                                            [value]="line.back"
+                                                            (input)="onQty(line, 'back', $event)">
+                                                    </td>
+                                                    <td
+                                                        class="st-num st-amt"
+                                                        [class.de-over]="over(line)">
+                                                        {{ stays(line) }}
+                                                    </td>
+                                                </tr>
+                                            }
+                                        }
+                                        <!-- takes the empty height : Total stays at the bottom -->
+                                        <tr class="de-fill">
+                                            <td [attr.colspan]="locked ? 8 : 7"></td>
+                                        </tr>
+                                    </tbody>
+
+                                    <tfoot>
+                                        <tr>
+                                            <td></td>
+                                            <td>Total</td>
+                                            <td></td>
+                                            @if (!locked)
+                                            {
+                                                <td></td>
+                                            }
+                                            <td class="st-num">{{ disposeQty }}</td>
+                                            <td class="st-num">{{ returnQty }}</td>
+                                            @if (dayEnd)
+                                            {
+                                                <td class="st-num">{{ money(dayEnd.DisposeAmount) }}</td>
+                                                <td class="st-num">{{ money(dayEnd.ReturnAmount) }}</td>
+                                                <td></td>
+                                            }
+                                            @else
+                                            {
+                                                <td></td>
+                                            }
+                                        </tr>
+                                    </tfoot>
+
+                                </table>
+                            </div>
+                        }
+
+                    </section>
+
+                </div>
+                </div>
+
+                <!-- ================= RIGHT ================= -->
+
+                <aside class="ws-panel">
+
+                    <div class="ws-hero">
+                        <app-workspace-art
+                            theme="workspace"
+                            size="panel">
+                        </app-workspace-art>
+                    </div>
+
+                    <div class="ws-identity">
+                        <b>{{ noText }}</b>
+                        <div class="ws-chips">
+                            <span
+                                class="ws-chip"
+                                [attr.data-tone]="statusTone">
+                                {{ status }}
+                            </span>
+                            <span class="ws-chip">{{ dateText }}</span>
+                        </div>
+                    </div>
+
+                    <div class="de-bill">
+                        @if (dayEnd)
+                        {
+                            <div><span>Disposed</span><b>Tk {{ money(dayEnd.DisposeAmount) }}</b></div>
+                            <div><span>Returned</span><b>Tk {{ money(dayEnd.ReturnAmount) }}</b></div>
+                        }
+                        @else
+                        {
+                            <div><span>To Dispose</span><b>{{ disposeQty }}</b></div>
+                            <div><span>To Return</span><b>{{ returnQty }}</b></div>
+                        }
+                    </div>
+
+                    <ul class="ws-uses">
+                        <li><i class="fas fa-trash-can"></i><span><b>Dispose</b> : thrown away, its cost goes to Cafe Wastage</span></li>
+                        <li><i class="fas fa-truck-ramp-box"></i><span><b>Return</b> : back to the supplier it was bought from, at the purchase cost</span></li>
+                        <li><i class="fas fa-layer-group"></i><span>Stock goes out oldest batch first; the rest stays for tomorrow</span></li>
+                    </ul>
+
+                </aside>
+
+                }
+
+            </div>
+
+        </app-page-canvas>
+
+        <!-- the reason of the cancel -->
+        <app-form-modal
+            [opened]="cancelOpened"
+            title="Cancel Day End"
+            [subtitle]="dayEnd ? dayEnd.DayEndNo : ''"
+            icon="fas fa-ban"
+            width="520px"
+            saveText="Cancel Day End"
+            saveIcon="fas fa-ban"
+            cancelText="Keep"
+            [busy]="isSaving"
+            (save)="confirmCancel()"
+            (closed)="closeCancel()">
+
+            <p class="cp-note">The journal is reversed and the stock goes back into Cafe Stock.</p>
+
+            <app-textbox
+                label="Reason"
+                placeholder="Why is it cancelled?"
+                [maxLength]="300"
+                [required]="true"
+                [value]="cancelReason"
+                (valueChange)="onCancelReason($event)">
+            </app-textbox>
+
+        </app-form-modal>
+
+        <app-toast></app-toast>
+        <app-confirm-dialog></app-confirm-dialog>
+        <app-progress-dialog></app-progress-dialog>
+
+    </div>
+}

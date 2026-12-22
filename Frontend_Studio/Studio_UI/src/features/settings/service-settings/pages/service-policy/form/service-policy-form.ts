@@ -211,6 +211,7 @@ import
     UpdateServicePolicy,
     ServicePolicyDefaults,
     ServicePolicyBrandOption,
+    ServicePolicyGeneralServiceOption,
     ServicePolicySubGroupOption,
     ServicePolicySchedule,
     DAYS_PER_YEAR
@@ -324,6 +325,38 @@ implements OnInit, OnDestroy
 
     private readonly progressDialog =
         inject(ProgressDialogService);
+
+    // Claim Cut Account (owner 2026-12-11) : the accounts to pick from
+    cutLedgerItems:
+        { label: string; value: string }[] = [];
+
+    private loadCutLedgers():
+        void
+    {
+        this.servicePolicyService
+            .getCutLedgers()
+            .subscribe(
+            {
+                next:rows =>
+                {
+                    // the claim receivable of a policy is never the cut account
+                    this.cutLedgerItems =
+                        rows
+                            .filter(x => x.LedgerCode !== this.entity?.AssociatedLedgerCode)
+                            .map(x => ({ label:`${x.LedgerName}  (${x.LedgerCode})${x.SubGroupName ? '  |  ' + x.SubGroupName : ''}`, value:x.LedgerCode }));
+                },
+                error:() =>
+                {
+                    this.cutLedgerItems = [];
+                }
+            });
+    }
+
+    onCutLedger(value: unknown):
+        void
+    {
+        this.entity.ClaimCutLedgerCode = value ? String(value) : '';
+    }
 
     private readonly cdr =
         inject(ChangeDetectorRef);
@@ -496,6 +529,18 @@ implements OnInit, OnDestroy
         =
         [];
 
+    // The General Service (owner 2026-12-10) : the Customized
+    // Services, active ones plus the policy's own
+    generalServiceItems:
+        any[]
+        =
+        [];
+
+    private generalServices:
+        ServicePolicyGeneralServiceOption[]
+        =
+        [];
+
     private subGroups:
         ServicePolicySubGroupOption[]
         =
@@ -598,6 +643,7 @@ implements OnInit, OnDestroy
             GeneralServiceUnit:'Months',
             FollowUpYears:0,
             GeneralServiceCharge:0,
+            GeneralCustomizedServiceId:0,
             FreeServiceCount:0,
             PaidServiceCount:0,
             Schedules:[],
@@ -706,6 +752,8 @@ implements OnInit, OnDestroy
     private loadDefaults():
         void
     {
+        this.loadCutLedgers();
+
         this.servicePolicyService
             .getDefaults()
             .subscribe
@@ -719,6 +767,9 @@ implements OnInit, OnDestroy
                 {
                     this.brands =
                         response.Brands ?? [];
+
+                    this.generalServices =
+                        response.GeneralServices ?? [];
 
                     this.subGroups =
                         response.SubGroups ?? [];
@@ -805,12 +856,82 @@ implements OnInit, OnDestroy
     }
 
     //===========================================================
+    // Build General Service Items (owner 2026-12-10)
+    //===========================================================
+
+    private buildGeneralServiceItems():
+        void
+    {
+        const currentId =
+            Number(this.entity.GeneralCustomizedServiceId ?? 0);
+
+        this.generalServiceItems =
+            [
+                { label:'None', value:0 },
+                ...this.generalServices
+                    // of the policy's brand (a service with no brand : any)
+                    .filter(x => !x.BrandManagementId || Number(x.BrandManagementId) === Number(this.entity.BrandManagementId ?? 0) || Number(x.CustomizedServiceId) === currentId)
+                    .filter(x => x.IsActive || Number(x.CustomizedServiceId) === currentId)
+                    .map(x =>
+                    ({
+                        label:
+                            `${x.ServiceName} - ${this.takaText(x.ServiceCharge)}`
+                            + (x.IsActive ? '' : ' (Inactive)'),
+
+                        value:
+                            Number(x.CustomizedServiceId)
+                    }))
+            ];
+    }
+
+    private takaText(value: number):
+        string
+    {
+        return Number(value || 0).toLocaleString('en-US', { maximumFractionDigits:2 });
+    }
+
+    // The picked General Service : its charge and standard time
+    get generalServiceHint():
+        string
+    {
+        const id =
+            Number(this.entity.GeneralCustomizedServiceId ?? 0);
+
+        const row =
+            this.generalServices.find(x => Number(x.CustomizedServiceId) === id);
+
+        if (!row)
+        {
+            return 'No General Service line on the job card';
+        }
+
+        return `Charge ${this.takaText(row.ServiceCharge)}`
+            + (row.StandardMinutes ? `, ${row.StandardMinutes} min` : '')
+            + ' (Customized Services)';
+    }
+
+    onGeneralServiceChange
+    (
+        value:
+            any
+    ):
+        void
+    {
+        this.entity.GeneralCustomizedServiceId =
+            Number(value ?? 0) || 0;
+
+        this.onValueChange();
+    }
+
+    //===========================================================
     // Build Brand Items
     //===========================================================
 
     private buildBrandItems():
         void
     {
+        this.buildGeneralServiceItems();
+
         const currentId =
             Number(this.entity.BrandManagementId ?? 0);
 
@@ -985,6 +1106,18 @@ implements OnInit, OnDestroy
             this.entity.BrandManagementId =
                 Number(this.unwrapValue(value) ?? 0);
         }
+
+        // The General Service is a service of the brand : another
+        // brand's does not stay (owner 2026-12-10)
+        const picked =
+            this.generalServices.find(x => Number(x.CustomizedServiceId) === Number(this.entity.GeneralCustomizedServiceId ?? 0));
+
+        if (picked?.BrandManagementId && Number(picked.BrandManagementId) !== Number(this.entity.BrandManagementId ?? 0))
+        {
+            this.entity.GeneralCustomizedServiceId = 0;
+        }
+
+        this.buildGeneralServiceItems();
 
         this.syncDisplayValues();
 
@@ -1559,6 +1692,9 @@ implements OnInit, OnDestroy
             GeneralServiceCharge:
                 this.entity.GeneralServiceCharge || 0,
 
+            GeneralCustomizedServiceId:
+                Number(this.entity.GeneralCustomizedServiceId ?? 0) || null,
+
             FreeServiceCount:
                 this.entity.FreeServiceCount,
 
@@ -1581,6 +1717,9 @@ implements OnInit, OnDestroy
 
             AssociatedLedgerName:
                 this.entity.AssociatedLedgerName,
+
+            ClaimCutLedgerCode:
+                this.entity.ClaimCutLedgerCode ?? '',
 
             Remarks:
                 this.entity.Remarks?.trim()

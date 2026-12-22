@@ -23,6 +23,8 @@ from '@angular/common';
 import { DropdownComponent } from '../../../../../shared/components/controls/dropdown/dropdown';
 import { SearchDropdownComponent } from '../../../../../shared/components/controls/search-dropdown/search-dropdown';
 import { TextboxComponent } from '../../../../../shared/components/controls/textbox/textbox';
+import { DatepickerComponent } from '../../../../../shared/components/controls/datepicker/datepicker';
+import { textToDate, dateToText } from '../../../../../shared/utils/date-text';
 import { PaymentDeskComponent } from '../../../../../shared/components/accounting/payment-desk/payment-desk';
 import { AccountingLookupService } from '../../../../../shared/components/accounting/accounting-lookup.service';
 
@@ -61,6 +63,21 @@ export interface DueCollectionTarget
     CustomerText: string;
     BranchName: string;
     Due: number;
+
+    // The date of the invoice, yyyy-MM-dd (owner 2026-12-10) : the
+    // Receipt Date cannot be before it
+    InvoiceDate?: string;
+
+    // Credit Allowed (owner 2026-12-08; service invoices) : with it
+    // Due above is ALL that is owed, the credit included. The box
+    // shows the credit that is left; a user who can approve may
+    // change it. The pop-up then tells it with (credit).
+    CreditBox?:
+    {
+        Approved: number;
+        CanApprove: boolean;
+        Note: string;
+    };
 }
 
 
@@ -112,6 +129,7 @@ function whole
         DropdownComponent,
         SearchDropdownComponent,
         TextboxComponent,
+        DatepickerComponent,
         PaymentDeskComponent
     ],
 
@@ -133,9 +151,48 @@ implements OnInit
     readonly collect =
         new EventEmitter<DueCollectionDebit[]>();
 
+    // Credit Allowed was changed : the new amount, told right
+    // before (collect)
+    @Output()
+    readonly credit =
+        new EventEmitter<number>();
+
     @Output()
     readonly closed =
         new EventEmitter<void>();
+
+    // The Receipt Date (owner 2026-12-10), yyyy-MM-dd : told right
+    // before (collect). Today until another day is picked.
+    @Output()
+    readonly date =
+        new EventEmitter<string>();
+
+    readonly today =
+        new Date();
+
+    dateText =
+        dateToText(new Date());
+
+    get dateValue():
+        Date
+    {
+        return textToDate(this.dateText) ?? this.today;
+    }
+
+    get minDate():
+        Date | null
+    {
+        return textToDate(this.target?.InvoiceDate ?? '');
+    }
+
+    onDate(value: Date | null):
+        void
+    {
+        this.dateText = value ? dateToText(value) : dateToText(new Date());
+    }
+
+    creditText =
+        '';
 
     private ledgers:
         VoucherLedger[] = [];
@@ -181,8 +238,11 @@ implements OnInit
     ngOnInit():
         void
     {
+        this.creditText =
+            this.target.CreditBox ? String(whole(this.target.CreditBox.Approved)) : '';
+
         this.amountText =
-            String(whole(this.target.Due));
+            this.due > 0 ? String(this.due) : '';
 
         this.lookup
             .getLedgers(true)
@@ -270,10 +330,92 @@ implements OnInit
     // Figures
     //===========================================================
 
-    get due():
+    // all that is owed on the invoice
+    get owed():
         number
     {
         return whole(this.target.Due);
+    }
+
+    get hasCredit():
+        boolean
+    {
+        return !!this.target.CreditBox;
+    }
+
+    get creditApproved():
+        number
+    {
+        return whole(this.target.CreditBox?.Approved ?? 0);
+    }
+
+    // Credit Allowed as typed (never more than what is owed)
+    get creditNow():
+        number
+    {
+        if (!this.hasCredit)
+        {
+            return 0;
+        }
+
+        const typed =
+            Number(String(this.creditText ?? '').replace(/,/g, ''));
+
+        return Math.min(this.owed, Math.max(0, whole(typed)));
+    }
+
+    get creditChanged():
+        boolean
+    {
+        return this.hasCredit && this.creditNow !== this.creditApproved;
+    }
+
+    // What is collected now : what is owed less the credit. With
+    // nothing but the credit left (and the box untouched) it is the
+    // credit itself that is collected.
+    get due():
+        number
+    {
+        if (!this.hasCredit)
+        {
+            return this.owed;
+        }
+
+        const now =
+            this.owed - this.creditNow;
+
+        return now > 0 ? now : (this.creditChanged ? 0 : this.owed);
+    }
+
+    get collectingCredit():
+        boolean
+    {
+        return this.hasCredit && !this.creditChanged && this.creditNow > 0 && this.owed - this.creditNow <= 0;
+    }
+
+    onCredit
+    (
+        value:
+            any
+    ):
+        void
+    {
+        this.creditText = String(value ?? '');
+        this.error = '';
+
+        // the amounts were typed against the old due
+        this.rows = [];
+        this.deskInput = [];
+        this.amountText = this.due > 0 ? String(this.due) : '';
+
+        this.cdr.detectChanges();
+    }
+
+    // Credit only : nothing is received, the credit is saved
+    get creditOnly():
+        boolean
+    {
+        return this.creditChanged && this.rows.length === 0;
     }
 
     get total():
@@ -297,12 +439,20 @@ implements OnInit
     get canCollect():
         boolean
     {
-        return this.rows.length > 0 && this.total > 0 && this.total <= this.due && this.allReady;
+        return this.creditOnly
+            || (this.rows.length > 0 && this.total > 0 && this.total <= this.due && this.allReady);
     }
 
     get footNote():
         string
     {
+        if (this.creditOnly)
+        {
+            return this.due > 0
+                ? `Credit Allowed Tk ${this.money(this.creditNow)} : Tk ${this.money(this.due)} is still to be received.`
+                : `Credit Allowed Tk ${this.money(this.creditNow)} : nothing more is received now.`;
+        }
+
         if (this.rows.length === 0)
         {
             return 'Add how the money is received.';
@@ -564,6 +714,13 @@ implements OnInit
             this.error = this.footNote;
             return;
         }
+
+        if (this.creditChanged)
+        {
+            this.credit.emit(this.creditNow);
+        }
+
+        this.date.emit(this.dateText);
 
         // the rows as the Payment Desk left them (every detail)
         this.collect.emit(

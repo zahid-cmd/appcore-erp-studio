@@ -35,6 +35,10 @@ public class CustomizedServicesConfiguration
 
         builder.ToTable("CustomizedServices");
 
+        // The brand of the service (owner 2026-12-10,
+        // CustomizedServices_Brand.sql)
+        builder.Property(x => x.BrandManagementId);
+
 
         //===========================================================
         // Primary Key

@@ -128,8 +128,16 @@ internal static class Fa
     // never below the residual value.
     //-----------------------------------------------------------
 
-    public static decimal Charge(string method, decimal ratePercent, int lifeYears, decimal cost, decimal residual, decimal accumulated)
+    // the months a straight line runs over : the months, else the
+    // years x 12 (0 : by the rate)
+    public static int LifeInMonths(int lifeYears, int lifeMonths) =>
+        lifeMonths > 0 ? lifeMonths : Math.Max(0, lifeYears) * 12;
+
+    public static decimal Charge(string method, decimal ratePercent, int lifeYears, decimal cost, decimal residual, decimal accumulated, int lifeMonths = 0)
     {
+        int months =
+            LifeInMonths(lifeYears, lifeMonths);
+
         decimal left = cost - residual - accumulated;
 
         if (left <= 0 || method == NoDepreciation || method.Length == 0)
@@ -140,8 +148,8 @@ internal static class Fa
         decimal charge =
             method == ReducingBalance
                 ? (cost - accumulated) * ratePercent / 100m / 12m
-                : lifeYears > 0
-                    ? (cost - residual) / (lifeYears * 12m)
+                : months > 0
+                    ? (cost - residual) / months
                     : cost * ratePercent / 100m / 12m;
 
         // whole taka (owner 2026-11-28); the last month takes what is left
@@ -151,7 +159,7 @@ internal static class Fa
     }
 
     public static decimal Charge(FaAssets a) =>
-        Charge(a.Method, a.RatePercent, a.LifeYears, a.Cost + a.ImprovementCost, a.ResidualValue, a.AccumulatedDepreciation);
+        Charge(a.Method, a.RatePercent, a.LifeYears, a.Cost + a.ImprovementCost, a.ResidualValue, a.AccumulatedDepreciation, a.LifeMonths);
 
     //-----------------------------------------------------------
     // Journal Voucher lines
@@ -190,12 +198,15 @@ internal static class Fa
     public static bool Declared(FaCategories c) =>
         c.Method == NoDepreciation
         || (c.Method == ReducingBalance ? c.RatePercent > 0
-            : c.Method == StraightLine && (c.LifeYears > 0 || c.RatePercent > 0));
+            : c.Method == StraightLine && (c.LifeYears > 0 || c.LifeMonths > 0 || c.RatePercent > 0));
 
-    public static string RuleText(string method, decimal ratePercent, int lifeYears) =>
+    public static string RuleText(string method, decimal ratePercent, int lifeYears, int lifeMonths = 0) =>
         method == NoDepreciation ? "No depreciation"
         : method == ReducingBalance ? $"Reducing balance {ratePercent:0.###} %"
-        : method == StraightLine ? (lifeYears > 0 ? $"Straight line over {lifeYears} year(s)" : $"Straight line {ratePercent:0.###} %")
+        : method == StraightLine
+            ? (lifeMonths > 0 ? $"Straight line over {lifeMonths} month(s)"
+               : lifeYears > 0 ? $"Straight line over {lifeYears} year(s)"
+               : $"Straight line {ratePercent:0.###} %")
         : "Not declared";
 
     public static void NeedDeclared(FaCategories c)
@@ -275,6 +286,7 @@ internal static class Fa
             Method = a.Method,
             RatePercent = a.RatePercent,
             LifeYears = a.LifeYears,
+            LifeMonths = a.LifeMonths,
             OpeningAccumulated = a.OpeningAccumulated,
             AccumulatedDepreciation = a.AccumulatedDepreciation,
             BookValue = total - a.AccumulatedDepreciation,
@@ -347,6 +359,14 @@ public class FaSetupRepository
             ((await _context.Set<FaConfiguration>().AsNoTracking().OrderBy(x => x.FaConfigurationId).FirstOrDefaultAsync())?.PayableSubGroupCode
              ?? string.Empty).Trim();
 
+        HashSet<string> supplierLedgers =
+            (await _context.Set<AppCore.Domain.Entities.Settings.ClientSettings.SupplierProfiles>().AsNoTracking()
+                .Where(x => !x.IsDeleted && x.IsActive && x.PayableLedgerCode != null && x.PayableLedgerCode != "")
+                .Select(x => x.PayableLedgerCode)
+                .ToListAsync())
+            .Select(x => x.Trim())
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
         AccountSubGroup? payableSubGroup =
             payableCode.Length == 0
                 ? null
@@ -355,10 +375,13 @@ public class FaSetupRepository
         return new FaLookupsDto
         {
             PayableSubGroup = payableSubGroup == null ? payableCode : SubGroupText(payableSubGroup),
+            // the capital assets sub group's ledgers and the suppliers'
+            // own ledgers (owner 2026-12-18)
             PayableLedgers =
                 ledgers
                     .Where(x => x.IsActive && !x.IsMoneyLedger && payableCode.Length > 0
-                             && string.Equals((x.SubGroupCode ?? string.Empty).Trim(), payableCode, StringComparison.OrdinalIgnoreCase))
+                             && (string.Equals((x.SubGroupCode ?? string.Empty).Trim(), payableCode, StringComparison.OrdinalIgnoreCase)
+                                 || supplierLedgers.Contains(x.LedgerCode)))
                     .OrderBy(x => x.LedgerName)
                     .Select(x => new FaLedgerDto { LedgerCode = x.LedgerCode, LedgerName = x.LedgerName, LedgerType = x.LedgerType })
                     .ToList(),
@@ -437,6 +460,7 @@ public class FaSetupRepository
                 Method = c.Method,
                 RatePercent = c.RatePercent,
                 LifeYears = c.LifeYears,
+                LifeMonths = c.LifeMonths,
                 ResidualPercent = c.ResidualPercent,
                 CostLedgerCode = c.CostLedgerCode,
                 CostLedgerName = NameOf(c.CostLedgerCode),
@@ -448,7 +472,7 @@ public class FaSetupRepository
                     : c.Method.Length > 0 && c.Method != Fa.NoDepreciation ? "Posting Setup ledger"
                     : string.Empty,
                 IsDeclared = Fa.Declared(c),
-                RuleText = Fa.RuleText(c.Method, c.RatePercent, c.LifeYears),
+                RuleText = Fa.RuleText(c.Method, c.RatePercent, c.LifeYears, c.LifeMonths),
                 GainLedgerCode = c.GainLedgerCode,
                 LossLedgerCode = c.LossLedgerCode,
                 CapitalThreshold = c.CapitalThreshold,
@@ -726,6 +750,10 @@ public class FaSetupRepository
 
         int life = dto.LifeYears;
 
+        // a short life in months (workshop tools) ; it replaces the
+        // years
+        int months = Math.Max(0, dto.LifeMonths);
+
         string[] codes =
             new[] { dto.ExpenseLedgerCode, dto.GainLedgerCode, dto.LossLedgerCode }
                 .Select(x => (x ?? string.Empty).Trim())
@@ -735,6 +763,7 @@ public class FaSetupRepository
         {
             rate = 0;
             life = 0;
+            months = 0;
             residual = 0;
             codes[0] = string.Empty;
         }
@@ -750,19 +779,30 @@ public class FaSetupRepository
                 throw new InvalidOperationException("Useful life must be 0 to 100 years.");
             }
 
+            if (months > 1200)
+            {
+                throw new InvalidOperationException("Useful life in months must be 1 to 1200.");
+            }
+
+            if (months > 0)
+            {
+                life = 0;
+            }
+
             if (method == Fa.ReducingBalance && rate <= 0)
             {
                 throw new InvalidOperationException("Reducing balance needs a rate (% a year).");
             }
 
-            if (method == Fa.StraightLine && life <= 0 && rate <= 0)
+            if (method == Fa.StraightLine && life <= 0 && months <= 0 && rate <= 0)
             {
-                throw new InvalidOperationException("Straight line needs a useful life (years) or a rate (% a year).");
+                throw new InvalidOperationException("Straight line needs a useful life (years or months) or a rate (% a year).");
             }
 
             if (method == Fa.ReducingBalance)
             {
                 life = 0;
+                months = 0;
             }
         }
 
@@ -779,6 +819,7 @@ public class FaSetupRepository
         entity.Method = method;
         entity.RatePercent = rate;
         entity.LifeYears = life;
+        entity.LifeMonths = months;
         entity.ResidualPercent = residual;
         entity.ExpenseLedgerCode = codes[0];
         entity.GainLedgerCode = codes[1];
@@ -815,12 +856,13 @@ public class FaSetupRepository
             card.Method = method;
             card.RatePercent = rate;
             card.LifeYears = life;
+            card.LifeMonths = months;
             card.ResidualValue = cardResidual;
 
             changed++;
         }
 
-        string rule = Fa.RuleText(method, rate, life);
+        string rule = Fa.RuleText(method, rate, life, months);
 
         Fa.AddHistory(_context, "FaDepreciationRules", entity.FaCategoryId, "Update", "Depreciation Declared", $"{entity.Code} {entity.Name} : {rule}{(method == Fa.NoDepreciation ? string.Empty : $", residual {residual:0.###} %, expense ledger {(entity.ExpenseLedgerCode.Length > 0 ? entity.ExpenseLedgerCode : "Posting Setup")}")}. {changed} asset card(s) not yet depreciated took the rule.", userId);
 

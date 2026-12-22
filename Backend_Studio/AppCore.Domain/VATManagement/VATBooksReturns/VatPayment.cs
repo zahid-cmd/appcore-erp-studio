@@ -125,6 +125,39 @@ public class VatChallanLines
 
 
 //===============================================================
+// The branches of a challan of Spare Parts & Lubricants (SP) or
+// Accessories (AC) (owner 2026-12-15) : these are paid by the
+// balance of the VAT Payable ledger of each branch, a part payment
+// is allowed. VatPayable = what the row settles (paid + adjusted).
+// The adjustment has a Journal Voucher of its own, in the branch.
+// (table made by VatPayment_Parts.sql)
+//===============================================================
+
+public class VatChallanBranches
+{
+    public long VatChallanBranchId { get; set; }
+
+    public long VatChallanId { get; set; }
+
+    public int LineNo { get; set; }
+
+    public long BranchId { get; set; }
+
+    public string BranchName { get; set; } = string.Empty;
+
+    public decimal VatPayable { get; set; }
+
+    public decimal Adjustment { get; set; }
+
+    public decimal PaidAmount { get; set; }
+
+    public long? JournalVoucherId { get; set; }
+
+    public string JournalVoucherNo { get; set; } = string.Empty;
+}
+
+
+//===============================================================
 // The challan copy (one per challan; a new upload replaces it)
 //===============================================================
 

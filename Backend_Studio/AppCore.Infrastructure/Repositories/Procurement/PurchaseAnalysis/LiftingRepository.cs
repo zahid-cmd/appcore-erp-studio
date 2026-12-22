@@ -37,8 +37,8 @@ namespace AppCore.Infrastructure.Repositories.Procurement.PurchaseAnalysis;
 //
 // Actual = POSTED purchases less POSTED purchase returns of the
 // page type, by the purchase / return date; value = line total.
-//   MB  units = quantity + free quantity ; only what came from
-//       the lifting's distributor counts (none : all suppliers).
+//   MB  units = quantity + free quantity ; per brand : every
+//       supplier counts (the distributor is for reference).
 //       Brand : MotorBikes -> ProductSubCategories.BikeModelId ->
 //       BikeModels.BrandManagementId (else the category's)
 //   SP  brand + supplier, or the service centre (branch) with
@@ -371,12 +371,18 @@ public class LiftingRepository
                     .OrderBy(x => x.BrandName)
                     .ToListAsync();
 
+            // the lubricant is open to every brand (owner 2026-12-12) :
+            // a brand can have electric and petrol bikes alike
+            HashSet<long> electric =
+                new();
+
             return rows
                 .Select(b => new LiftingBrandDto
                 {
                     BrandId = b.BrandId,
                     BrandCode = b.BrandCode,
-                    BrandName = b.BrandName
+                    BrandName = b.BrandName,
+                    IsElectric = electric.Contains(b.BrandId)
                 })
                 .ToList();
         }
@@ -407,12 +413,17 @@ public class LiftingRepository
         List<ModelRow> models =
             await ReadModelsAsync();
 
+        // the lubricant is open to every brand (owner 2026-12-12)
+        HashSet<long> electricBrands =
+            new();
+
         return brands
             .Select(b => new LiftingBrandDto
             {
                 BrandId = b.BrandId,
                 BrandCode = b.BrandCode,
                 BrandName = b.BrandName,
+                IsElectric = electricBrands.Contains(b.BrandId),
                 SupplierCode = b.SupplierCode.Trim(),
                 SupplierName = b.SupplierName,
                 Models = models
@@ -425,6 +436,32 @@ public class LiftingRepository
                     .ToList()
             })
             .ToList();
+    }
+
+    // brands whose every bike model is electric : Bike Type
+    // Electric, or its specification's Fuel Type Electric
+    private async Task<HashSet<long>> ReadElectricBrandsAsync()
+    {
+        List<NumberRow> rows =
+            await _context.Database
+                .SqlQuery<NumberRow>($@"
+                    SELECT m.""BrandManagementId"" AS ""Value""
+                    FROM   public.""BikeModels"" m
+                    LEFT   JOIN LATERAL
+                           (
+                               SELECT s.""FuelType""
+                               FROM   public.""MotorBikeSpecifications"" s
+                               WHERE  s.""BikeModelId"" = m.""BikeModelId""
+                               ORDER  BY s.""MotorBikeSpecificationId"" DESC
+                               LIMIT  1
+                           ) s ON true
+                    WHERE  m.""IsDeleted"" = false
+                    GROUP  BY m.""BrandManagementId""
+                    HAVING bool_and(   lower(COALESCE(m.""BikeType"", '')) = 'electric'
+                                    OR lower(COALESCE(s.""FuelType"", '')) = 'electric')")
+                .ToListAsync();
+
+        return rows.Select(x => x.Value).ToHashSet();
     }
 
     private async Task<List<ModelRow>> ReadModelsAsync()
@@ -594,11 +631,23 @@ public class LiftingRepository
                 UnitsAllowed = page == PageMotorBikes
             };
 
-        if (page != PageMotorBikes)
-        {
-            setup.Suppliers =
-                await ReadSuppliersAsync();
-        }
+        // brand + supplier on every page (owner 2026-12-11)
+        setup.Suppliers =
+            await ReadSuppliersAsync();
+
+        setup.Taken =
+            (await ReadHeadsAsync(page))
+                .Select(h => new LiftingTakenDto
+                {
+                    PublicId = h.PublicId,
+                    LiftingNo = h.LiftingNo,
+                    Kind = h.TargetKind,
+                    BrandId = h.BrandId,
+                    SupplierCode = h.SupplierCode.Trim(),
+                    BranchId = h.BranchId,
+                    StartMonth = h.StartMonth
+                })
+                .ToList();
 
         if (page == PageSpareParts)
         {
@@ -872,13 +921,16 @@ public class LiftingRepository
                 supplier.Length == 0
                 || string.Equals(aSupplier, supplier, StringComparison.OrdinalIgnoreCase);
 
+            // MB : brand + supplier, as SP / AC (owner 2026-12-11) ;
+            // bikes of the brand from other suppliers are told apart
             if (page == PageMotorBikes)
             {
                 rows.Add((new LineKey(a.ModelId, string.Empty, a.MonthStart), a.Qty, a.Amount, !fromSupplier));
             }
             else if (fromSupplier)
             {
-                rows.Add((new LineKey(0, string.Empty, a.MonthStart), a.Qty, a.Amount, false));
+                // SP : spare parts and lubricant apart ; AC : one line
+                rows.Add((new LineKey(0, page == PageSpareParts ? (a.Segment ?? string.Empty).Trim().ToUpperInvariant() : string.Empty, a.MonthStart), a.Qty, a.Amount, false));
             }
         }
 
@@ -1331,6 +1383,9 @@ public class LiftingRepository
         List<LiftingModelDto> models =
             new();
 
+        // SP : an electric brand takes no lubricant target
+        bool electric = false;
+
         if (kind == LiftingKinds.Centre)
         {
             branchId =
@@ -1360,16 +1415,16 @@ public class LiftingRepository
             brandId =
                 brand.BrandId;
 
+            electric =
+                brand.IsElectric;
+
             if (page == PageMotorBikes)
             {
-                // the brand's distributor (none set : every supplier)
-                supplier =
-                    brand.SupplierCode;
-
                 models =
                     brand.Models;
             }
-            else
+
+            // brand + supplier on every page (owner 2026-12-11)
             {
                 supplier =
                     (input.SupplierCode ?? string.Empty).Trim();
@@ -1449,6 +1504,24 @@ public class LiftingRepository
                 if (segment != SegmentParts && segment != SegmentLubricant)
                 {
                     throw new InvalidOperationException("A service centre target is Spare Parts or Lubricant.");
+                }
+
+                model = 0;
+
+                qty = 0m;
+            }
+            else if (page == PageSpareParts)
+            {
+                // a brand + supplier : spare parts and lubricant apart
+                // (an old line without a segment is spare parts)
+                if (segment.Length == 0)
+                {
+                    segment = SegmentParts;
+                }
+
+                if (segment != SegmentParts && segment != SegmentLubricant)
+                {
+                    throw new InvalidOperationException("A spare parts target is Spare Parts or Lubricant.");
                 }
 
                 model = 0;
@@ -1946,7 +2019,7 @@ public class LiftingRepository
             }
 
             bool split =
-                page == PageMotorBikes || h.TargetKind == LiftingKinds.Centre;
+                page == PageMotorBikes || page == PageSpareParts || h.TargetKind == LiftingKinds.Centre;
 
             foreach (DateOnly m in months)
             {

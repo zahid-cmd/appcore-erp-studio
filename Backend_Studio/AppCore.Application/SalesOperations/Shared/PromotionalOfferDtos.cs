@@ -87,6 +87,10 @@ public class SavePromotionalOfferDto
 
     public int FreeServiceCount { get; set; }
 
+    // Service Campaign (owner 2026-12-11) : the one Customized
+    // Service that is free; null = no free service
+    public long? FreeCustomizedServiceId { get; set; }
+
     public int ClaimDays { get; set; }
 
     public string Terms { get; set; } = string.Empty;
@@ -148,6 +152,9 @@ public class PromotionalOfferDto : SavePromotionalOfferDto
     public string OfferNo { get; set; } = string.Empty;
 
     public string BrandName { get; set; } = string.Empty;
+
+    // Service Campaign : the free service as saved
+    public string FreeServiceName { get; set; } = string.Empty;
 
     public string Status { get; set; } = string.Empty;
 
@@ -212,6 +219,47 @@ public class PromotionalOfferDefaultsDto
     public List<PromotionalOfferOptionDto> Products { get; set; } = new();
 
     public List<PromotionalOfferOptionDto> BikeModels { get; set; } = new();
+
+    // Service Center : the Customized Services a campaign can make
+    // free, each with its checklist (owner 2026-12-11)
+    public List<PromotionalOfferServiceDto> FreeServices { get; set; } = new();
+}
+
+
+// A Customized Service a Service Campaign can make free
+public class PromotionalOfferServiceDto
+{
+    public long Id { get; set; }
+
+    public string Name { get; set; } = string.Empty;
+
+    public string Code { get; set; } = string.Empty;
+
+    public long? BrandId { get; set; }
+
+    // "General Services" / "Master Services" : its sub category
+    public string Group { get; set; } = string.Empty;
+
+    public decimal Charge { get; set; }
+
+    public int Minutes { get; set; }
+
+    // The Labor Chart works on its checklist : what the campaign waives
+    public List<PromotionalOfferWorkDto> Works { get; set; } = new();
+}
+
+
+public class PromotionalOfferWorkDto
+{
+    public string Code { get; set; } = string.Empty;
+
+    public string Name { get; set; } = string.Empty;
+
+    public string Section { get; set; } = string.Empty;
+
+    public int Minutes { get; set; }
+
+    public decimal Charge { get; set; }
 }
 
 

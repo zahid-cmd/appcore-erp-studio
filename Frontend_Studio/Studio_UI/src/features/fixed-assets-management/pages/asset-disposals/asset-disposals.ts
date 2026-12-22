@@ -98,6 +98,12 @@ type ListRow =
         GainLossText: string;
         GainLossColor: string;
         JournalText: string;
+        // the second lines (owner 2026-12-19 : two-line rows)
+        AssetLine: string;
+        GroupLine: string;
+        KindLine: string;
+        DepLine: string;
+        PriceLine: string;
     };
 
 const GAIN_COLOR =
@@ -143,6 +149,18 @@ interface DisposalBlock
     steps: string[];
     // the page that fixes it ('' : none)
     action: 'charge' | '';
+}
+
+// A quantity without useless decimals : 3, 2.5
+function faQty(value: number): string
+{
+    return String(Math.round((Number(value) || 0) * 100) / 100);
+}
+
+// " (3 of 20)" for a part of a group card, '' for a whole card
+function partText(d: { IsPart?: boolean; Quantity?: number; CardQuantity?: number }): string
+{
+    return d.IsPart ? ` (${faQty(d.Quantity ?? 0)} of ${faQty(d.CardQuantity ?? 0)})` : '';
 }
 
 // "Gain 1,200.00" / "Loss 300.00"
@@ -335,18 +353,17 @@ implements OnInit
     readonly columns:
         ListTableColumn[] =
     [
+        // two-line rows (owner 2026-12-19) : the main value, and under
+        // it what goes with it
         { header:'#', field:'serial', type:'serial', width:'50px', align:'center' },
-        { header:'Code', field:'Code', width:'110px', align:'center' },
-        { header:'Date', field:'DateText', width:'110px', align:'center' },
-        { header:'Asset', field:'AssetText', width:'230px', align:'left' },
-        { header:'Asset Group', field:'CategoryName', width:'150px', align:'left' },
-        { header:'Kind', field:'Kind', width:'95px', align:'center' },
-        { header:'Cost', field:'CostText', width:'120px', align:'right' },
-        { header:'Depreciation', field:'AccumulatedText', width:'120px', align:'right' },
-        { header:'Book Value', field:'BookValueText', width:'120px', align:'right' },
-        { header:'Price', field:'PriceText', width:'120px', align:'right' },
-        { header:'Gain / Loss', field:'GainLossText', width:'150px', align:'left', dotField:'GainLossColor' },
-        { header:'Journal', field:'JournalText', width:'170px', align:'center' },
+        { header:'Disposal', field:'Code', subField:'DateText', width:'140px', align:'left' },
+        { header:'Asset', field:'AssetNo', subField:'AssetLine', align:'left' },
+        { header:'Asset Group', field:'CategoryName', subField:'GroupLine', width:'190px', align:'left' },
+        { header:'Kind', field:'Kind', subField:'KindLine', width:'120px', align:'left' },
+        { header:'Cost', field:'CostText', subField:'DepLine', width:'170px', align:'right' },
+        { header:'Book Value', field:'BookValueText', subField:'PriceLine', width:'160px', align:'right' },
+        { header:'Gain / Loss', field:'GainLossText', width:'160px', align:'left', dotField:'GainLossColor' },
+        { header:'Journal', field:'JournalText', width:'220px', align:'left' },
         { header:'Actions', field:'actions', type:'actions', width:'100px', align:'center' }
     ];
 
@@ -409,10 +426,111 @@ implements OnInit
         return this.hasBuyer ? toAmount(this.priceText) : 0;
     }
 
+    //-----------------------------------------------------------
+    // Part of a group card (owner 2026-12-15) : a card with a
+    // quantity can lose a part of it. The cost and the depreciation
+    // leave in the share of the quantity, in whole taka (the same
+    // sums as the API); the card stays with the rest.
+    //-----------------------------------------------------------
+
+    qtyText =
+        '';
+
+    get cardQty(): number
+    {
+        const q = Number(this.asset?.Quantity ?? 1);
+
+        return q > 0 ? q : 1;
+    }
+
+    get isGroupCard(): boolean
+    {
+        return !!this.asset && this.cardQty > 1;
+    }
+
+    // empty = the whole card
+    get qty(): number
+    {
+        if (!this.isGroupCard || !this.qtyText.trim())
+        {
+            return this.cardQty;
+        }
+
+        const typed = Math.round(Number(this.qtyText.replace(/,/g, '').trim()) * 100) / 100;
+
+        return Number.isFinite(typed) ? typed : 0;
+    }
+
+    get isPart(): boolean
+    {
+        return this.isGroupCard && this.qty > 0 && this.qty < this.cardQty;
+    }
+
+    private share(amount: number): number
+    {
+        const value = Number(amount) || 0;
+
+        if (!this.isPart)
+        {
+            return value;
+        }
+
+        const part = value * this.qty / this.cardQty;
+
+        // whole taka, half away from zero (as the API)
+        return Math.sign(part) * Math.round(Math.abs(part));
+    }
+
+    get outCost(): number
+    {
+        const a = this.asset;
+
+        return a ? this.share(a.Cost) + this.share(a.ImprovementCost) : 0;
+    }
+
+    get outAccumulated(): number
+    {
+        const a = this.asset;
+
+        return a ? Math.min(this.share(a.AccumulatedDepreciation), this.outCost) : 0;
+    }
+
+    get outBookValue(): number
+    {
+        return Math.round((this.outCost - this.outAccumulated) * 100) / 100;
+    }
+
+    get qtyWord(): string
+    {
+        return faQty(this.qty);
+    }
+
+    get cardQtyWord(): string
+    {
+        return faQty(this.cardQty);
+    }
+
+    get leftQtyWord(): string
+    {
+        return faQty(this.cardQty - this.qty);
+    }
+
+    qtyOf(value: number | undefined): string
+    {
+        return faQty(Number(value) || 0);
+    }
+
+    onQty(value: any):
+        void
+    {
+        this.qtyText = String(value ?? '');
+        this.cdr.detectChanges();
+    }
+
     // Price less book value (a loss is negative)
     get liveGainLoss(): number
     {
-        return Math.round((this.price - (this.asset?.BookValue ?? 0)) * 100) / 100;
+        return Math.round((this.price - this.outBookValue) * 100) / 100;
     }
 
     // The Journal Voucher of the disposal, in words
@@ -475,14 +593,14 @@ implements OnInit
 
         const lines: string[] = [];
 
-        if (a.AccumulatedDepreciation > 0)
+        if (this.outAccumulated > 0)
         {
-            lines.push(`Accumulated Depreciation Dr / Asset Cost Cr : Tk ${faMoney(a.AccumulatedDepreciation)}`);
+            lines.push(`Accumulated Depreciation Dr / Asset Cost Cr : Tk ${faMoney(this.outAccumulated)}`);
         }
 
         if (this.price > 0)
         {
-            lines.push(`${receivable} Dr / Asset Cost Cr : Tk ${faMoney(Math.min(this.price, a.BookValue))}`);
+            lines.push(`${receivable} Dr / Asset Cost Cr : Tk ${faMoney(Math.min(this.price, this.outBookValue))}`);
         }
 
         if (gain > 0)
@@ -618,14 +736,19 @@ implements OnInit
                         (rows ?? []).map(x => ({
                             ...x,
                             DateText:faDay(x.DisposalDate),
-                            AssetText:`${x.AssetNo}  ${x.AssetName}`,
+                            AssetText:`${x.AssetNo}  ${x.AssetName}${partText(x)}`,
                             CostText:faMoney(x.Cost),
                             AccumulatedText:faMoney(x.Accumulated),
                             BookValueText:faMoney(x.BookValue),
                             PriceText:faMoney(x.SalePrice),
                             GainLossText:gainLossText(x.GainLoss),
                             GainLossColor:x.GainLoss >= 0 ? GAIN_COLOR : LOSS_COLOR,
-                            JournalText:x.JournalVoucherNo || '-'
+                            JournalText:x.JournalVoucherNo || '-',
+                            AssetLine:`${x.AssetName}${partText(x)}`,
+                            GroupLine:x.BranchName || '',
+                            KindLine:x.BuyerName ? `to ${x.BuyerName}` : '',
+                            DepLine:`Depreciation ${faMoney(x.Accumulated)}`,
+                            PriceLine:`Price ${faMoney(x.SalePrice)}`
                         }));
 
                     this.branchItems =
@@ -761,18 +884,32 @@ implements OnInit
         void this.router.navigate([this.mode === 'view' ? '../../list' : '../list'], { relativeTo:this.route });
     }
 
+    // made by Service Tools (a tool count / disposal) : undone there,
+    // the delete is greyed (owner 2026-12-19)
+    readonly madeByServiceTools =
+        (row: FaDisposal): boolean => !!row?.MadeBy;
+
     delete(row: FaDisposal):
         void
     {
+        if (row?.MadeBy)
+        {
+            this.toast.warning('Not Here', `${row.Code} was made by ${row.MadeBy} (Service Tools) : undo it there.`);
+
+            return;
+        }
+
         this.confirmDialog.open(
             'Delete Asset Disposal',
-            `Delete ${row.Code} : ${row.Kind} of ${row.AssetNo} ${row.AssetName}? Its Journal Voucher is cancelled and the asset is put back in use.`,
+            row.IsPart
+                ? `Delete ${row.Code} : ${row.Kind} of ${row.AssetNo} ${row.AssetName}${partText(row)}? Its Journal Voucher is cancelled and the quantity goes back onto the card.`
+                : `Delete ${row.Code} : ${row.Kind} of ${row.AssetNo} ${row.AssetName}? Its Journal Voucher is cancelled and the asset is put back in use.`,
             () =>
                 this.service.deleteDisposal(row.PublicId).subscribe(
                 {
                     next:() =>
                     {
-                        this.toast.success('Deleted', `${row.Code} was deleted : ${row.AssetNo} is back in use.`);
+                        this.toast.success('Deleted', row.IsPart ? `${row.Code} was deleted : the quantity is back on ${row.AssetNo}.` : `${row.Code} was deleted : ${row.AssetNo} is back in use.`);
 
                         if (this.mode === 'list')
                         {
@@ -830,6 +967,7 @@ implements OnInit
         void
     {
         this.assetId = Number(value) || 0;
+        this.qtyText = '';
         this.cdr.detectChanges();
     }
 
@@ -953,6 +1091,24 @@ implements OnInit
             return 'Pick the asset.';
         }
 
+        if (this.isGroupCard)
+        {
+            if (!(this.qty > 0))
+            {
+                return 'Quantity must be a number of more than 0. Leave it empty for the whole card.';
+            }
+
+            if (this.qty > this.cardQty)
+            {
+                return `${a.AssetNo} has a quantity of ${this.cardQtyWord} : ${this.qtyWord} cannot leave.`;
+            }
+
+            if (this.isPart && !(this.outCost > 0 && this.outCost < a.TotalCost))
+            {
+                return `${this.qtyWord} of ${this.cardQtyWord} is too small or too big a part to take its cost. Dispose of the whole card instead.`;
+            }
+        }
+
 
         if (this.hasBuyer)
         {
@@ -1011,6 +1167,8 @@ implements OnInit
             {
                 DisposalDate:this.disposalDate,
                 FaAssetId:this.assetId,
+                // 0 : the whole card
+                Quantity:this.isGroupCard ? this.qty : 0,
                 Kind:this.kind,
                 BuyerName:this.hasBuyer ? this.buyerName.trim() : '',
                 SalePrice:this.price,
@@ -1024,7 +1182,7 @@ implements OnInit
                     this.progressDialog.finish(() =>
                     {
                         this.isSaving = false;
-                        this.toast.success('Saved', `${saved?.Code || 'The disposal'} : ${this.asset?.AssetNo ?? 'the asset'} was disposed. ${gainLossText(saved?.GainLoss ?? gain)}.`);
+                        this.toast.success('Saved', `${saved?.Code || 'The disposal'} : ${saved?.IsPart ? `${faQty(saved.Quantity ?? 0)} of ${faQty(saved.CardQuantity ?? 0)} left ${this.asset?.AssetNo ?? 'the card'}` : `${this.asset?.AssetNo ?? 'the asset'} was disposed`}. ${gainLossText(saved?.GainLoss ?? gain)}.`);
                         this.goToList();
                     }),
                 error:error =>
@@ -1155,7 +1313,7 @@ implements OnInit
             saveFaReport(
             {
                 title:'Asset Disposal',
-                subtitle:`${e.AssetNo} ${e.AssetName} · ${e.BranchName}`,
+                subtitle:`${e.AssetNo} ${e.AssetName}${partText(e)} · ${e.BranchName}`,
                 meta:
                 [
                     { label:'Disposal', value:e.Code },
@@ -1179,7 +1337,7 @@ implements OnInit
                 ],
                 rows:
                 [
-                    ['Cost of the asset', faMoney(e.Cost)],
+                    [e.IsPart ? `Cost of the part (${faQty(e.Quantity ?? 0)} of ${faQty(e.CardQuantity ?? 0)})` : 'Cost of the asset', faMoney(e.Cost)],
                     ['Accumulated depreciation', faMoney(e.Accumulated)],
                     ['Book value', faMoney(e.BookValue)],
                     ['Price', faMoney(e.SalePrice)]

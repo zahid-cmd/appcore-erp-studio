@@ -52,6 +52,7 @@ import { FaService } from '../../shared/fa.service';
 
 import
 {
+    FA_LIFE_UNITS,
     FA_METHODS_ALL,
     FaCategory,
     faMoney,
@@ -275,6 +276,14 @@ implements OnInit
     life =
         '';
 
+    // the life above is in years or months (owner 2026-12-14)
+    lifeUnit:
+        'years' | 'months' =
+        'years';
+
+    readonly lifeUnitItems =
+        FA_LIFE_UNITS;
+
     residual =
         '0';
 
@@ -344,7 +353,12 @@ implements OnInit
     {
         const rate = this.num(this.rate) || 0;
 
-        const life = this.isStraightLine ? (this.num(this.life) || 0) : 0;
+        const lifeGiven = this.isStraightLine ? (this.num(this.life) || 0) : 0;
+
+        // the life in years for the example (months / 12)
+        const life = this.lifeUnit === 'months' ? lifeGiven / 12 : lifeGiven;
+
+        const months = this.lifeUnit === 'months' ? lifeGiven : lifeGiven * 12;
 
         const residual = this.isNone ? 0 : (this.num(this.residual) || 0);
 
@@ -371,7 +385,9 @@ implements OnInit
             {
                 const yearly = (cost - residualValue) / life;
 
-                lines.push(`${faRuleText(this.method, rate, life)} : an asset of Tk ${faMoney(cost)} is charged Tk ${faMoney(yearly)} a year, Tk ${faMoney(yearly / 12)} a month ((cost - residual value) / (${life} x 12)).`);
+                lines.push(this.lifeUnit === 'months'
+                    ? `${faRuleText(this.method, rate, 0, months)} : an asset of Tk ${faMoney(cost)} is charged Tk ${faMoney((cost - residualValue) / months)} a month ((cost - residual value) / ${months}).`
+                    : `${faRuleText(this.method, rate, life)} : an asset of Tk ${faMoney(cost)} is charged Tk ${faMoney(yearly)} a year, Tk ${faMoney(yearly / 12)} a month ((cost - residual value) / (${life} x 12)).`);
             }
             else if (rate > 0)
             {
@@ -478,7 +494,10 @@ implements OnInit
                         c.Method === 'None' || c.Method === 'ReducingBalance' ? c.Method : 'StraightLine';
 
                     this.rate = Number(c.RatePercent) > 0 ? String(c.RatePercent) : '';
-                    this.life = Number(c.LifeYears) > 0 ? String(c.LifeYears) : '';
+                    this.lifeUnit = Number(c.LifeMonths) > 0 ? 'months' : 'years';
+                    this.life =
+                        Number(c.LifeMonths) > 0 ? String(c.LifeMonths)
+                        : Number(c.LifeYears) > 0 ? String(c.LifeYears) : '';
                     this.residual = String(Number(c.ResidualPercent) || 0);
                     this.costLedgerText = [c.CostLedgerCode, c.CostLedgerName].filter(x => x).join('  ');
                     this.accumLedgerText = [c.AccumLedgerCode, c.AccumLedgerName].filter(x => x).join('  ');
@@ -523,7 +542,7 @@ implements OnInit
                     this.all =
                         (Array.isArray(rows) ? rows : []).map(x => ({
                             ...x,
-                            RuleShown:x.IsDeclared ? (x.RuleText || faRuleText(x.Method, x.RatePercent, x.LifeYears)) : 'Not declared',
+                            RuleShown:x.IsDeclared ? (x.RuleText || faRuleText(x.Method, x.RatePercent, x.LifeYears, Number(x.LifeMonths) || 0)) : 'Not declared',
                             ResidualText:x.IsDeclared && x.Method !== 'None' ? faNumber(x.ResidualPercent) : '',
                             StatusText:x.IsDeclared ? 'Declared' : 'Not declared',
                             StatusColor:x.IsDeclared ? GREEN : AMBER
@@ -655,6 +674,13 @@ implements OnInit
         this.cdr.detectChanges();
     }
 
+    onLifeUnit(value: any):
+        void
+    {
+        this.lifeUnit = value === 'months' ? 'months' : 'years';
+        this.cdr.detectChanges();
+    }
+
     onMethod(value: any):
         void
     {
@@ -697,7 +723,14 @@ implements OnInit
         {
             const life = this.life.trim() === '' ? 0 : this.num(this.life);
 
-            if (Number.isNaN(life) || !Number.isInteger(life) || life < 0 || life > 100)
+            if (this.lifeUnit === 'months')
+            {
+                if (Number.isNaN(life) || !Number.isInteger(life) || life < 0 || life > 1200)
+                {
+                    return 'The useful life must be a whole number of months, 0 to 1200.';
+                }
+            }
+            else if (Number.isNaN(life) || !Number.isInteger(life) || life < 0 || life > 100)
             {
                 return 'The useful life must be a whole number of years, 0 to 100.';
             }
@@ -743,7 +776,8 @@ implements OnInit
         {
             Method:this.method,
             RatePercent:this.isNone ? 0 : (this.num(this.rate) || 0),
-            LifeYears:this.isStraightLine ? (this.num(this.life) || 0) : 0,
+            LifeYears:this.isStraightLine && this.lifeUnit === 'years' ? (this.num(this.life) || 0) : 0,
+            LifeMonths:this.isStraightLine && this.lifeUnit === 'months' ? (this.num(this.life) || 0) : 0,
             ResidualPercent:this.isNone ? 0 : (this.num(this.residual) || 0),
             ExpenseLedgerCode:this.isNone ? '' : this.expenseLedger,
             GainLedgerCode:this.gainLedger,

@@ -1,0 +1,223 @@
+<div class="app-list-page">
+
+    <app-page-header
+        title="Token Serve"
+        subtitle="The free welcome drink of a job card token : one drink, served once"
+        icon="fas fa-ticket">
+
+        <div pageHeaderCenter>
+            <app-search-box
+                [value]="searchText"
+                placeholder="Search token, job card, customer, phone, bike..."
+                (valueChange)="onSearch($event)">
+            </app-search-box>
+        </div>
+
+        <div pageHeaderRight>
+            <app-command-center
+                command1Text="Refresh"
+                command1Icon="fas fa-rotate-right"
+                (command1Click)="load()"
+                [command2Visible]="false"
+                [command3Visible]="false"
+                rightCommandIcon="fas fa-clock-rotate-left"
+                rightCommandTitle="Activity history"
+                (rightCommandClick)="openHistory()">
+            </app-command-center>
+        </div>
+
+    </app-page-header>
+
+    <app-page-toolbar>
+
+        <app-control-tabs
+            pageToolbarLeft
+            [tabs]="tabs"
+            [selectedTab]="selectedTab"
+            (selectedTabChange)="onTab($event)">
+        </app-control-tabs>
+
+        <app-date-range
+            pageToolbarRight
+            [from]="range.from"
+            [to]="range.to"
+            [searching]="!!searchText.trim()"
+            (rangeChange)="onRange($event)">
+        </app-date-range>
+
+    </app-page-toolbar>
+
+    <app-page-canvas
+        [config]="listConfig">
+
+        <div
+            canvasBody
+            class="tk-body appcore-scrollbar">
+
+            @if (loading)
+            {
+                <div class="tk-state">
+                    <app-orbit-loader></app-orbit-loader>
+                </div>
+            }
+            @else if (loadFailed)
+            {
+                <div class="tk-state">The tokens could not be loaded.</div>
+            }
+            @else if (block)
+            {
+                <div class="tk-state">{{ block }}</div>
+            }
+            @else if (rows.length === 0)
+            {
+                <div class="tk-state">
+                    <b>{{ selectedTab === 'Waiting' ? 'No token is waiting' : 'No token' }}</b>
+                    <span>{{ selectedTab === 'Waiting' ? 'A job card opened today brings its Welcome Drink token here.' : 'Nothing in this date range.' }}</span>
+                </div>
+            }
+            @else
+            {
+                <table class="tk-table">
+
+                    <thead>
+                        <tr>
+                            <th class="tk-c tk-w-sl">#</th>
+                            <th class="tk-c tk-w-token">Token</th>
+                            <th class="tk-c tk-w-date">Date</th>
+                            <th class="tk-w-job">Job Card</th>
+                            <th>Customer</th>
+                            <th>Bike</th>
+                            <th>Drink</th>
+                            <th class="tk-r tk-w-cost">Cost</th>
+                            <th class="tk-c tk-w-status">Status</th>
+                            <th class="tk-c tk-w-act">Action</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        @for (row of rows; track row.JobCardId; let i = $index)
+                        {
+                            <tr>
+                                <td class="tk-c tk-faint">{{ serialOffset + i + 1 }}</td>
+                                <td class="tk-c"><span class="tk-token">{{ row.TokenNo }}</span></td>
+                                <td class="tk-c">{{ dayText(row.JobDate) }}</td>
+                                <td>{{ row.JobCardNo }}</td>
+                                <td>
+                                    <div class="tk-main">{{ row.CustomerName }}</div>
+                                    <div class="tk-sub">{{ row.Mobile }}</div>
+                                </td>
+                                <td>
+                                    <div class="tk-main">{{ row.RegistrationNo || '–' }}</div>
+                                    <div class="tk-sub">{{ row.ModelName }}</div>
+                                </td>
+                                <td>
+                                    @if (row.ItemName)
+                                    {
+                                        <div class="tk-main">{{ row.ItemName }}</div>
+                                        <div class="tk-sub">{{ row.ServeNo }}</div>
+                                    }
+                                    @else
+                                    {
+                                        <span class="tk-faint">–</span>
+                                    }
+                                </td>
+                                <td class="tk-r">{{ money(row.CostAmount) }}</td>
+                                <td class="tk-c">
+                                    <span
+                                        class="tk-chip"
+                                        [attr.data-tone]="row.Status">
+                                        {{ row.Status }}
+                                    </span>
+                                </td>
+                                <td class="tk-c">
+                                    @if (row.Status === 'Waiting')
+                                    {
+                                        <button
+                                            type="button"
+                                            class="tk-serve"
+                                            title="Serve the welcome drink"
+                                            [disabled]="isSaving"
+                                            (click)="openServe(row)">
+                                            <i class="fas fa-mug-hot"></i>
+                                            Serve
+                                        </button>
+                                    }
+                                    @else if (row.Status === 'Served')
+                                    {
+                                        <button
+                                            type="button"
+                                            class="tk-undo"
+                                            title="Cancel a wrong serve : the stock goes back, the token waits again"
+                                            aria-label="Cancel serve"
+                                            [disabled]="isSaving"
+                                            (click)="cancelServe(row)">
+                                            <i class="fas fa-rotate-left"></i>
+                                        </button>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+
+                </table>
+            }
+
+        </div>
+
+        <app-pagination
+            canvasFooter
+            [totalRecords]="totalRecords"
+            [currentPage]="currentPage"
+            [pageSize]="pageSize"
+            (pageChange)="onPageChange($event)"
+            (pageSizeChange)="onPageSizeChange($event)">
+        </app-pagination>
+
+    </app-page-canvas>
+
+    <app-summary-line
+        [items]="summaryItems"
+        noun="tokens">
+    </app-summary-line>
+
+    <!-- the drink of the token -->
+    <app-form-modal
+        [opened]="!!serveRow"
+        title="Serve Welcome Drink"
+        [subtitle]="serveRow ? 'Token ' + serveRow.TokenNo + ' · ' + serveRow.JobCardNo + ' · ' + serveRow.CustomerName : ''"
+        icon="fas fa-mug-hot"
+        width="520px"
+        saveText="Serve"
+        saveIcon="fas fa-check"
+        cancelText="Back"
+        [busy]="isSaving"
+        (save)="serve()"
+        (closed)="closeServe()">
+
+        <p class="tk-note">One drink, free. One piece goes out of Cafe Stock, oldest batch first.</p>
+
+        <app-dropdown
+            label="Drink"
+            placeholder="Pick the drink"
+            [items]="drinkItems"
+            labelField="label"
+            valueField="value"
+            [required]="true"
+            [value]="drinkId"
+            (valueChange)="onDrink($event)">
+        </app-dropdown>
+
+    </app-form-modal>
+
+    <app-history-drawer
+        [opened]="historyOpened"
+        title="Token Serve History"
+        [items]="historyItems"
+        (closed)="closeHistory()">
+    </app-history-drawer>
+
+    <app-toast></app-toast>
+    <app-confirm-dialog></app-confirm-dialog>
+    <app-progress-dialog></app-progress-dialog>
+
+</div>

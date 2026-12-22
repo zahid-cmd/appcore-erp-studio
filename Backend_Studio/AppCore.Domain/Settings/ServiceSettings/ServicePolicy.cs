@@ -119,6 +119,18 @@ public class ServicePolicy
     }
 
 
+    // The General Service of the brand (owner 2026-12-10) : one
+    // Customized Service. Job Card Opening puts it on a General
+    // Service job; its rate, standard time and income ledger are
+    // the service's. It replaces the typed charge above (kept for
+    // the old rows, not used). null : none
+    public long? GeneralCustomizedServiceId
+    {
+        get;
+        set;
+    }
+
+
     //===========================================================
     // Schedule Summary (counted from the schedule rows)
     //===========================================================
@@ -161,6 +173,22 @@ public class ServicePolicy
 
     // "<Sub Group Name> - <Brand Name>" (built live from the current names)
     public string AssociatedLedgerName
+    {
+        get;
+        set;
+    } = string.Empty;
+
+
+    // Claim Cut Account (owner 2026-12-11) : the account that takes
+    // what the brand cuts off a free service claim. Picked here, so
+    // the posting goes by the setting, not by a name. '' : not set
+    public string ClaimCutLedgerCode
+    {
+        get;
+        set;
+    } = string.Empty;
+
+    public string ClaimCutLedgerName
     {
         get;
         set;

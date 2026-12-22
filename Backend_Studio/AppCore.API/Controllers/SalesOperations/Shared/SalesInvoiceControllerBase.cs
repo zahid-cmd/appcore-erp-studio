@@ -328,7 +328,8 @@ public abstract class SalesInvoiceControllerBase : ControllerBase
                 defaults.CanCreditSale = await HasAsync(ActivityCredit);
                 defaults.CanEditCreditLimit = await HasAsync(ActivityEditCreditLimit);
                 defaults.CanEmiSale = await HasAsync(ActivityEmi);
-                defaults.CanReverseRegistration = PageType == "MB" && await HasAsync(ActivityReverseRegistration);
+                // Owner 2026-12-09 : not reversed from the invoice any more
+                defaults.CanReverseRegistration = false;
 
                 return Ok(defaults);
             },

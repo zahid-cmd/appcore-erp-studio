@@ -936,6 +936,46 @@ export abstract class PurchaseService
     }
 
 
+    //===========================================================
+    // Supplier Mushak 6.3 copy (Purchases - MB, owner 2026-12-16) :
+    // the same one file per purchase the Documents Portal keeps
+    //===========================================================
+
+    mushakCopyInfo(publicId: string): Observable<{ HasFile:boolean; FileName:string; Locked:boolean }>
+    {
+        return this.http
+            .get<any>(`${this.apiUrl}/${publicId}/mushak-copy/info`)
+            .pipe(map(x => ({ HasFile:!!(x?.HasFile ?? x?.hasFile), FileName:String(x?.FileName ?? x?.fileName ?? ''), Locked:!!(x?.Locked ?? x?.locked) })));
+    }
+
+    // purchase PublicId (lower case) -> file name, for every purchase with a copy
+    mushakCopies(): Observable<Map<string, string>>
+    {
+        return this.http
+            .get<any[]>(`${this.apiUrl}/mushak-copies`)
+            .pipe(
+                map(
+                    list =>
+                        new Map<string, string>(
+                            (list ?? []).map(
+                                x => [String(x?.PublicId ?? x?.publicId ?? '').toLowerCase(), String(x?.FileName ?? x?.fileName ?? '')] as [string, string]))));
+    }
+
+    mushakCopy(publicId: string): Observable<Blob>
+    {
+        return this.http.get(`${this.apiUrl}/${publicId}/mushak-copy`, { responseType:'blob' });
+    }
+
+    uploadMushakCopy(publicId: string, file: File): Observable<any>
+    {
+        const form = new FormData();
+
+        form.append('file', file, file.name);
+
+        return this.http.post<any>(`${this.apiUrl}/${publicId}/mushak-copy`, form);
+    }
+
+
     post(publicId: string): Observable<void>
     {
         return this.http.put<void>(`${this.apiUrl}/${publicId}/post`, {});

@@ -518,7 +518,7 @@
 
         art="terms"
 
-        note="Files are kept in the database : PDF, JPG or PNG up to 10 MB; a new upload replaces the old one">
+        note="Files are kept in the database : PDF up to 2 MB, JPG or PNG made smaller by itself; a new upload replaces the old one">
 
     </app-summary-line>
 
@@ -576,6 +576,10 @@
         [subtitle]="uploadSubtitle"
 
         [current]="uploadCurrent"
+
+        [saved]="uploadSaved"
+
+        [locked]="letterMode ? '' : uploadLocked"
 
         [busy]="progress.busy"
 

@@ -1,0 +1,301 @@
+<div class="app-form-page">
+
+    <!-- =====================================================
+         PAGE HEADER
+    ====================================================== -->
+
+    <app-page-header
+        [icon]="icon"
+        [title]="pageTitle"
+        subtitle="A tool sold, scrapped, written off or lost : an asset card is disposed by Fixed Assets">
+
+        <app-command-center
+            pageHeaderRight
+            [command1Text]="isViewMode ? 'Reverse' : 'Save'"
+            [command1Icon]="isViewMode ? 'fas fa-rotate-left' : 'fas fa-floppy-disk'"
+            [command1Permission]="$any(isViewMode ? '' : 'add')"
+            [command1Activity]="isViewMode ? 'Delete' : ''"
+            [command1Disabled]="saving"
+            (command1Click)="isViewMode ? onReverse() : onSave()"
+            command2Text="Clear"
+            command2Icon="fas fa-broom"
+            [command2Visible]="!isViewMode"
+            (command2Click)="onClear()"
+            rightCommandIcon="fas fa-arrow-left"
+            rightCommandTitle="Back to the list"
+            (rightCommandClick)="onBackToList()">
+        </app-command-center>
+
+    </app-page-header>
+
+    <!-- =====================================================
+         PAGE TOOLBAR
+    ====================================================== -->
+
+    <app-page-toolbar>
+
+        <app-step-tabs
+            pageToolbarLeft
+            [steps]="steps"
+            current="disposal">
+        </app-step-tabs>
+
+    </app-page-toolbar>
+
+    <!-- =====================================================
+         PAGE CANVAS
+    ====================================================== -->
+
+    <app-page-canvas
+        [config]="formConfig">
+
+        <div
+            canvasBody
+            class="ws-body appcore-scrollbar"
+            [class.st-busy]="loading || !!error">
+
+            @if (loading)
+            {
+                <div class="st-form-state">
+                    <app-orbit-loader></app-orbit-loader>
+                </div>
+            }
+            @else if (error)
+            {
+                <div class="st-form-state">
+                    <div class="st-empty-art">
+                        <app-workspace-art
+                            theme="workspace"
+                            size="empty">
+                        </app-workspace-art>
+                        <b>Unable to Load Data</b>
+                        <span>{{ error }}</span>
+                    </div>
+                </div>
+            }
+            @else
+            {
+
+            <!-- ================= LEFT ================= -->
+
+            <div class="ws-steps">
+
+                <div class="ws-step">
+
+                    <section class="ws-card">
+
+                        <header class="ws-card-head">
+                            <i class="fas fa-trash-arrow-up"></i>
+                            <span>Disposal</span>
+                        </header>
+
+                        <div class="ws-grid st-cols-3">
+
+                            @if (isViewMode)
+                            {
+                                <app-textbox
+                                    label="Disposal No"
+                                    [value]="disposal?.DisposalNo ?? ''"
+                                    [readonly]="true">
+                                </app-textbox>
+
+                                <app-textbox
+                                    label="Tool"
+                                    [value]="(disposal?.ToolNo ?? '') + ' · ' + (disposal?.ToolName ?? '')"
+                                    [readonly]="true">
+                                </app-textbox>
+                            }
+                            @else
+                            {
+                                <app-search-dropdown
+                                    label="Service Centre"
+                                    placeholder="Choose the service centre"
+                                    [items]="centreItems"
+                                    labelField="label"
+                                    valueField="value"
+                                    [value]="branchId"
+                                    [disabled]="locked"
+                                    [required]="true"
+                                    (valueChange)="onCentre($event)">
+                                </app-search-dropdown>
+
+                                <app-search-dropdown
+                                    label="Tool"
+                                    placeholder="A tool of the register"
+                                    [items]="toolItems"
+                                    labelField="label"
+                                    valueField="value"
+                                    codeField="code"
+                                    [value]="toolId"
+                                    [disabled]="locked || !branchId"
+                                    [required]="true"
+                                    (valueChange)="onTool($event)">
+                                </app-search-dropdown>
+                            }
+
+                            <app-datepicker
+                                label="Date"
+                                [value]="disposalDate"
+                                [maxDate]="today"
+                                [disabled]="locked"
+                                [required]="true"
+                                (valueChange)="onDate($event)">
+                            </app-datepicker>
+
+                            <app-search-dropdown
+                                label="Kind"
+                                [items]="kindItems"
+                                labelField="label"
+                                valueField="value"
+                                [value]="kind"
+                                [disabled]="locked"
+                                [required]="true"
+                                (valueChange)="onKind($event)">
+                            </app-search-dropdown>
+
+                            @if (counted || (isViewMode && quantity > 1))
+                            {
+                                <app-textbox
+                                    label="Quantity"
+                                    type="number"
+                                    inputMode="numeric"
+                                    [value]="quantity"
+                                    [disabled]="locked || isAsset"
+                                    (valueChange)="onQuantity($event)">
+                                </app-textbox>
+                            }
+
+                            @if (priced)
+                            {
+                                <app-textbox
+                                    label="Price (Tk)"
+                                    type="number"
+                                    inputMode="decimal"
+                                    [value]="salePrice || ''"
+                                    [disabled]="locked"
+                                    [required]="kind === 'Sale'"
+                                    (valueChange)="onPrice($event)">
+                                </app-textbox>
+
+                                <app-textbox
+                                    label="Buyer"
+                                    placeholder="Who bought it (optional)"
+                                    [value]="buyerName"
+                                    [disabled]="locked"
+                                    [maxLength]="150"
+                                    (valueChange)="onBuyer($event)">
+                                </app-textbox>
+                            }
+
+                        </div>
+
+                    </section>
+
+                    <section class="ws-card">
+                        <div class="ws-grid st-note-row">
+                            @if (isViewMode)
+                            {
+                                <app-textbox
+                                    label="Why Reverse"
+                                    placeholder="Needed to reverse : e.g. the tool was found"
+                                    [value]="reverseReason"
+                                    [disabled]="saving"
+                                    [maxLength]="300"
+                                    (valueChange)="onReason($event)">
+                                </app-textbox>
+                            }
+                            @else
+                            {
+                                <app-textbox
+                                    label="Remarks"
+                                    placeholder="Optional"
+                                    [value]="remarks"
+                                    [disabled]="locked"
+                                    [maxLength]="500"
+                                    (valueChange)="onRemarks($event)">
+                                </app-textbox>
+                            }
+                        </div>
+                    </section>
+
+                </div>
+
+            </div>
+
+            <!-- ================= RIGHT : the workspace ================= -->
+
+            <aside class="ws-panel">
+
+                <div class="ws-hero">
+
+                    <app-workspace-art theme="workspace"></app-workspace-art>
+
+                    <div class="ws-identity">
+
+                        <b [class.ws-new]="!tool && !disposal">{{ disposal ? disposal.ToolName : (tool?.Name || 'Choose the tool') }}</b>
+
+                        <div class="ws-chips">
+
+                            @if (disposal?.DisposalNo)
+                            {
+                                <span
+                                    class="ws-chip"
+                                    data-tone="info">{{ disposal?.DisposalNo }}</span>
+                            }
+
+                            <span class="ws-chip">{{ kind }}</span>
+
+                        </div>
+
+                    </div>
+
+                    <ul class="ws-uses">
+                        @if (disposal)
+                        {
+                            @if (disposal.FaDisposalCode)
+                            {
+                                <li><i class="fas fa-building-columns"></i><span>Asset disposal <b>{{ disposal.FaDisposalCode }}</b> (Fixed Assets)</span></li>
+                            }
+                            @if (disposal.JournalVoucherNo)
+                            {
+                                <li><i class="fas fa-book"></i><span>Voucher <b>{{ disposal.JournalVoucherNo }}</b></span></li>
+                            }
+                            @if (disposal.Remarks)
+                            {
+                                <li><i class="fas fa-note-sticky"></i><span>{{ disposal.Remarks }}</span></li>
+                            }
+                        }
+                        @else if (tool)
+                        {
+                            <li><i class="fas fa-location-dot"></i><span>{{ tool.HolderName }}</span></li>
+                            <li><i class="fas fa-tag"></i><span>{{ tool.Status }}{{ tool.TrackMode === 'COUNT' ? ' · ' + tool.Quantity + ' in hand' : '' }}</span></li>
+                            @if (tool.UnitCost)
+                            {
+                                <li><i class="fas fa-receipt"></i><span>Bought at Tk {{ amountText(tool.UnitCost) }} each</span></li>
+                            }
+                            @if (isAsset)
+                            {
+                                <li><i class="fas fa-building-columns"></i><span>Asset <b>{{ tool.AssetNo }}</b> · book value <b>Tk {{ amountText(tool.BookValue) }}</b></span></li>
+                                <li><i class="fas fa-scale-balanced"></i><span>{{ gainLoss >= 0 ? 'Gain' : 'Loss' }} : <b>Tk {{ amountText(gainLoss >= 0 ? gainLoss : -gainLoss) }}</b></span></li>
+                            }
+                        }
+                        <li><i class="fas fa-circle-info"></i><span>An asset card is disposed by Fixed Assets (its depreciation charged up to the month before) ; any other tool changes in the register only, no voucher</span></li>
+                    </ul>
+
+                </div>
+
+            </aside>
+
+            }
+
+        </div>
+
+    </app-page-canvas>
+
+</div>
+
+<app-toast></app-toast>
+
+<app-confirm-dialog></app-confirm-dialog>
+
+<app-progress-dialog></app-progress-dialog>

@@ -1,0 +1,526 @@
+<div class="app-form-page">
+
+    <!-- =====================================================
+         PAGE HEADER
+    ====================================================== -->
+
+    <app-page-header
+        [icon]="icon"
+        [title]="pageTitle"
+        [subtitle]="kind === 'category' ? 'A tool category : its tools are depreciated over its life in months' : 'A tool of the Tools Master : purchases pick it from the product shelf'">
+
+        <app-command-center
+            pageHeaderRight
+            [command1Text]="mode === 'edit' ? 'Update' : 'Save'"
+            command1Icon="fas fa-floppy-disk"
+            [command1Permission]="$any(mode === 'add' ? 'add' : 'update')"
+            [command1Disabled]="saving"
+            (command1Click)="onSave()"
+            command2Text="Clear"
+            command2Icon="fas fa-broom"
+            (command2Click)="onClear()"
+            rightCommandIcon="fas fa-arrow-left"
+            rightCommandTitle="Back to the list"
+            (rightCommandClick)="onBackToList()">
+        </app-command-center>
+
+    </app-page-header>
+
+    <!-- =====================================================
+         PAGE TOOLBAR
+    ====================================================== -->
+
+    <app-page-toolbar>
+
+        <app-step-tabs
+            pageToolbarLeft
+            [steps]="steps"
+            current="setup">
+        </app-step-tabs>
+
+        @if (hasChanges)
+        {
+            <span
+                pageToolbarRight
+                class="st-unsaved"><i class="fas fa-pen"></i> Not saved</span>
+        }
+
+    </app-page-toolbar>
+
+    <!-- =====================================================
+         PAGE CANVAS
+    ====================================================== -->
+
+    <app-page-canvas
+        [config]="formConfig">
+
+        <div
+            canvasBody
+            class="ws-body appcore-scrollbar"
+            [class.st-busy]="loading || !!error">
+
+            @if (loading)
+            {
+                <div class="st-form-state">
+                    <app-orbit-loader></app-orbit-loader>
+                </div>
+            }
+            @else if (error)
+            {
+                <div class="st-form-state">
+                    <div class="st-empty-art">
+                        <app-workspace-art
+                            theme="workspace"
+                            size="empty">
+                        </app-workspace-art>
+                        <b>Unable to Load Data</b>
+                        <span>{{ error }}</span>
+                    </div>
+                </div>
+            }
+            @else
+            {
+
+            <!-- ================= LEFT ================= -->
+
+            <div class="ws-steps">
+
+                <div class="ws-step">
+
+                    @if (kind === 'category')
+                    {
+                        <section class="ws-card">
+
+                            <header class="ws-card-head">
+                                <i class="fas fa-layer-group"></i>
+                                <span>Tool Category</span>
+                            </header>
+
+                            <div class="ws-grid st-cols-3">
+
+                                <app-textbox
+                                    label="Code"
+                                    [value]="codeText"
+                                    [readonly]="true">
+                                </app-textbox>
+
+                                @if (faInUse && mode === 'add' && groupItems.length > 1)
+                                {
+                                    <app-search-dropdown
+                                        label="Asset Group"
+                                        [items]="groupItems"
+                                        labelField="label"
+                                        valueField="value"
+                                        codeField="code"
+                                        [value]="linkGroupId"
+                                        [disabled]="locked"
+                                        (valueChange)="onGroup($event)">
+                                    </app-search-dropdown>
+                                }
+
+                                <app-textbox
+                                    label="Name"
+                                    placeholder="e.g. Hand Tools"
+                                    [value]="name"
+                                    [disabled]="locked"
+                                    [required]="true"
+                                    [maxLength]="90"
+                                    (valueChange)="onName($event)">
+                                </app-textbox>
+
+                                @if (mode === 'edit')
+                                {
+                                    <app-search-dropdown
+                                        label="Status"
+                                        [items]="activeItems"
+                                        labelField="label"
+                                        valueField="value"
+                                        [value]="isActive"
+                                        [disabled]="locked"
+                                        (valueChange)="onActive($event)">
+                                    </app-search-dropdown>
+                                }
+
+                                <app-textbox
+                                    label="Remarks"
+                                    placeholder="Optional"
+                                    [value]="remarks"
+                                    [disabled]="locked"
+                                    [maxLength]="500"
+                                    (valueChange)="onRemarks($event)">
+                                </app-textbox>
+
+                            </div>
+
+                            @if (!faInUse)
+                            {
+                                <p class="st-note">
+                                    <i class="fas fa-circle-info"></i>
+                                    Fixed Assets is not in use : a plain category ; tools bought are booked on one voucher, not depreciated.
+                                </p>
+                            }
+
+                        </section>
+
+                        @if (faInUse)
+                        {
+                            <section class="ws-card">
+
+                                <header class="ws-card-head">
+                                    <i class="fas fa-building-columns"></i>
+                                    <span>Accounts &amp; Depreciation (kept by Fixed Assets)</span>
+                                </header>
+
+                                <div class="ws-grid st-cols-3">
+
+                                    <app-textbox
+                                        label="Asset Group"
+                                        [value]="assetGroupText"
+                                        [readonly]="true">
+                                    </app-textbox>
+
+                                    <app-textbox
+                                        label="Cost Ledger"
+                                        [value]="costLedgerText"
+                                        [readonly]="true">
+                                    </app-textbox>
+
+                                    <app-textbox
+                                        label="Accumulated Depreciation Ledger"
+                                        [value]="accumLedgerText"
+                                        [readonly]="true">
+                                    </app-textbox>
+
+                                    <app-search-dropdown
+                                        label="Method"
+                                        [items]="methodItems"
+                                        labelField="label"
+                                        valueField="value"
+                                        [value]="method"
+                                        [disabled]="locked"
+                                        [required]="true"
+                                        (valueChange)="onMethod($event)">
+                                    </app-search-dropdown>
+
+                                    @if (method === 'ReducingBalance')
+                                    {
+                                        <app-textbox
+                                            label="Rate (% a year)"
+                                            type="number"
+                                            inputMode="decimal"
+                                            placeholder="e.g. 25"
+                                            [value]="ratePercent || ''"
+                                            [disabled]="locked"
+                                            [required]="true"
+                                            (valueChange)="onRate($event)">
+                                        </app-textbox>
+                                    }
+                                    @else if (method === 'None')
+                                    {
+                                        <app-textbox
+                                            label="Useful Life"
+                                            value="Not depreciated"
+                                            [readonly]="true">
+                                        </app-textbox>
+                                    }
+                                    @else
+                                    {
+                                        <app-textbox
+                                            label="Useful Life (months)"
+                                            type="number"
+                                            inputMode="numeric"
+                                            placeholder="e.g. 2"
+                                            [value]="lifeMonths ?? ''"
+                                            [disabled]="locked"
+                                            [required]="true"
+                                            (valueChange)="onNumber('lifeMonths', $event)">
+                                        </app-textbox>
+                                    }
+
+                                    <app-textbox
+                                        label="Residual Value (%)"
+                                        type="number"
+                                        inputMode="decimal"
+                                        placeholder="0"
+                                        [value]="method === 'None' ? 0 : residualPercent"
+                                        [disabled]="locked || method === 'None'"
+                                        (valueChange)="onResidual($event)">
+                                    </app-textbox>
+
+                                    <app-search-dropdown
+                                        label="Depreciation Expense Ledger"
+                                        [items]="expenseItems"
+                                        labelField="label"
+                                        valueField="value"
+                                        codeField="code"
+                                        [value]="expenseLedger"
+                                        [disabled]="locked || method === 'None'"
+                                        (valueChange)="onLedger('expenseLedger', $event)">
+                                    </app-search-dropdown>
+
+                                    <app-search-dropdown
+                                        label="Gain On Disposal Ledger"
+                                        [items]="gainItems"
+                                        labelField="label"
+                                        valueField="value"
+                                        codeField="code"
+                                        [value]="gainLedger"
+                                        [disabled]="locked"
+                                        (valueChange)="onLedger('gainLedger', $event)">
+                                    </app-search-dropdown>
+
+                                    <app-search-dropdown
+                                        label="Loss On Disposal Ledger"
+                                        [items]="lossItems"
+                                        labelField="label"
+                                        valueField="value"
+                                        codeField="code"
+                                        [value]="lossLedger"
+                                        [disabled]="locked"
+                                        (valueChange)="onLedger('lossLedger', $event)">
+                                    </app-search-dropdown>
+
+                                </div>
+
+                                <p class="st-note">
+                                    <i class="fas fa-circle-info"></i>
+                                    @if (!category?.CostLedgerCode && !linkedGroup)
+                                    {
+                                        New ledgers go under {{ setup?.PpeSubGroup || 'Property, Plant & Equipment' }} and {{ setup?.AcdSubGroup || 'Accumulated Depreciation' }}.
+                                    }
+                                    @if (renaming)
+                                    {
+                                        On save the asset group and its two ledgers are renamed to {{ name.trim() }}.
+                                    }
+                                    {{ monthlyExample }}
+                                    @if (cardsTakingRule > 0)
+                                    {
+                                        Its {{ cardsTakingRule }} asset card(s) not yet depreciated take this rule.
+                                    }
+                                </p>
+
+                            </section>
+                        }
+                    }
+                    @else
+                    {
+                        <div class="st-tool-row">
+
+                        <section class="ws-card">
+
+                            <header class="ws-card-head">
+                                <i class="fas fa-screwdriver-wrench"></i>
+                                <span>Tool</span>
+                            </header>
+
+                            <div
+                                class="ws-grid"
+                                [class.st-cols-3]="mode !== 'edit'"
+                                [class.st-cols-4]="mode === 'edit'">
+
+                                <app-textbox
+                                    label="Code"
+                                    [value]="codeText"
+                                    [readonly]="true">
+                                </app-textbox>
+
+                                <app-textbox
+                                    label="Part Number"
+                                    placeholder="The maker's (optional)"
+                                    [value]="partNumber"
+                                    [disabled]="locked"
+                                    [maxLength]="60"
+                                    (valueChange)="onPartNumber($event)">
+                                </app-textbox>
+
+                                <app-textbox
+                                    label="Tool Name"
+                                    placeholder="e.g. Torque Wrench 10-60 Nm"
+                                    [value]="name"
+                                    [disabled]="locked"
+                                    [required]="true"
+                                    [maxLength]="150"
+                                    (valueChange)="onName($event)">
+                                </app-textbox>
+
+                                <app-search-dropdown
+                                    label="Tool Category"
+                                    placeholder="Choose the category"
+                                    [items]="categoryItems"
+                                    labelField="label"
+                                    valueField="value"
+                                    codeField="code"
+                                    [value]="categoryId"
+                                    [disabled]="locked"
+                                    [required]="true"
+                                    (valueChange)="onCategory($event)">
+                                </app-search-dropdown>
+
+                                <app-search-dropdown
+                                    label="Brand"
+                                    [items]="brandItems"
+                                    labelField="label"
+                                    valueField="value"
+                                    codeField="code"
+                                    [value]="brandId"
+                                    [disabled]="locked"
+                                    (valueChange)="onBrand($event)">
+                                </app-search-dropdown>
+
+                                <app-search-dropdown
+                                    label="Unit"
+                                    [items]="unitItems"
+                                    labelField="label"
+                                    valueField="value"
+                                    [value]="unit"
+                                    [disabled]="locked"
+                                    (valueChange)="onUnit($event)">
+                                </app-search-dropdown>
+
+                                <div class="st-switch-field">
+                                <span class="st-switch-label">Tracked One By One</span>
+                                <app-toggle-switch
+                                    class="st-switch"
+                                    onText="Yes : each one is a tool"
+                                    offText="No : a quantity"
+                                    [value]="trackMode === 'SINGLE'"
+                                    [disabled]="locked"
+                                    (valueChange)="onMode($event ? 'SINGLE' : 'COUNT')">
+                                </app-toggle-switch>
+                                </div>
+
+                                <div class="st-switch-field">
+                                <span class="st-switch-label">Allocatable</span>
+                                <app-toggle-switch
+                                    class="st-switch"
+                                    onText="Yes : can be given out"
+                                    offText="No : stays in the store"
+                                    [value]="isAllocatable"
+                                    [disabled]="locked"
+                                    (valueChange)="onAllocatable($event)">
+                                </app-toggle-switch>
+                                </div>
+
+                                @if (mode === 'edit')
+                                {
+                                    <app-search-dropdown
+                                        label="Status"
+                                        [items]="activeItems"
+                                        labelField="label"
+                                        valueField="value"
+                                        [value]="isActive"
+                                        [disabled]="locked"
+                                        (valueChange)="onActive($event)">
+                                    </app-search-dropdown>
+                                }
+
+                                <app-textbox
+                                    label="Remarks"
+                                    placeholder="Optional"
+                                    [value]="remarks"
+                                    [disabled]="locked"
+                                    [maxLength]="500"
+                                    (valueChange)="onRemarks($event)">
+                                </app-textbox>
+
+                            </div>
+
+                        </section>
+
+                        <section class="ws-card st-photo">
+
+                            <header class="ws-card-head">
+                                <i class="fas fa-image"></i>
+                                <span>Photo</span>
+                            </header>
+
+                            <app-logo-studio
+                                badge="TOOL PHOTO"
+                                noun="image"
+                                [imageUrl]="imagePreview"
+                                [name]="name"
+                                [disabled]="locked"
+                                [busy]="saving"
+                                (imageChange)="onImageChange($event)">
+                            </app-logo-studio>
+
+                        </section>
+
+                        </div>
+                    }
+
+                </div>
+
+            </div>
+
+            <!-- ================= RIGHT : the workspace ================= -->
+
+            <aside class="ws-panel">
+
+                <div class="ws-hero">
+
+                    <app-workspace-art theme="workspace"></app-workspace-art>
+
+                    <div class="ws-identity">
+
+                        <b [class.ws-new]="!name">{{ name || (kind === 'type' ? 'New tool' : 'New tool category') }}</b>
+
+                        <div class="ws-chips">
+                            @if (codeText)
+                            {
+                                <span
+                                    class="ws-chip"
+                                    data-tone="info">{{ codeText }}</span>
+                            }
+                            <span class="ws-chip">{{ isActive ? 'Active' : 'Inactive' }}</span>
+                        </div>
+
+                    </div>
+
+                    <ul class="ws-uses">
+                        @if (kind === 'category')
+                        {
+                            @if (faInUse)
+                            {
+                                <li><i class="fas fa-building-columns"></i><span>Saved in Fixed Assets as an asset group, the same as Asset Groups and Depreciation of Fixed Assets</span></li>
+                            }
+                            @if (faInUse && category?.AssetGroupCode)
+                            {
+                                <li><i class="fas fa-chart-line"></i><span>{{ category?.RuleText }}</span></li>
+                            }
+                            @if (category)
+                            {
+                                <li><i class="fas fa-screwdriver-wrench"></i><span>{{ category.ToolTypeCount }} tool(s) in the Tools Master</span></li>
+                            }
+                            <li><i class="fas fa-circle-info"></i><span>e.g. Workshop Machinery 60, Diagnostic 36, Special Tools 12, Hand Tools 2, Consumable Tools 1 (months)</span></li>
+                        }
+                        @else
+                        {
+                            @if (chosenCategory)
+                            {
+                                <li><i class="fas fa-layer-group"></i><span>{{ chosenCategory.Name }}{{ faInUse && chosenCategory.LifeMonths ? ' · depreciated over ' + chosenCategory.LifeMonths + ' month(s)' : '' }}</span></li>
+                            }
+                            @if (toolType)
+                            {
+                                <li><i class="fas fa-toolbox"></i><span>{{ toolType.ToolCount }} in the register</span></li>
+                            }
+                            <li><i class="fas fa-circle-info"></i><span>Tracked one by one Yes : each one is a tool (lifts, torque wrenches). No : a quantity (spanners, sockets)</span></li>
+                            <li><i class="fas fa-store"></i><span>Tool Purchases pick it from the product shelf</span></li>
+                        }
+                    </ul>
+
+                </div>
+
+            </aside>
+
+            }
+
+        </div>
+
+    </app-page-canvas>
+
+</div>
+
+<app-toast></app-toast>
+
+<app-progress-dialog></app-progress-dialog>

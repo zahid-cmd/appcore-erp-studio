@@ -34,6 +34,9 @@ using AccountSubGroupEntity =
 using GeneralLedgerEntity =
     AppCore.Domain.Entities.Settings.AccountSettings.GeneralLedgers;
 
+using CustomizedServicesEntity =
+    AppCore.Domain.Entities.Settings.ServiceSettings.CustomizedServices;
+
 using AppCore.Infrastructure.Persistence;
 using AppCore.Infrastructure.CodeMaster;
 using AppCore.Domain.Common;
@@ -160,6 +163,78 @@ public class ServicePolicyRepository :
     }
 
 
+    // Claim Cut Account (owner 2026-12-11) : a live general ledger,
+    // never a claim receivable of a policy itself. '' : not set
+    private async Task<(string Code, string Name)> ClaimCutLedgerAsync(string? code)
+    {
+        string picked = (code ?? string.Empty).Trim();
+
+        if (picked.Length == 0)
+        {
+            return (string.Empty, string.Empty);
+        }
+
+        GeneralLedgerEntity ledger =
+            await _context.Set<GeneralLedgerEntity>().AsNoTracking()
+                .FirstOrDefaultAsync(x => !x.IsDeleted && x.IsActive && x.LedgerCode == picked)
+            ?? throw new InvalidOperationException("The Claim Cut Account was not found, or it is not active : pick it again.");
+
+        if (await _context.Set<ServicePolicyEntity>().AsNoTracking().AnyAsync(x => !x.IsDeleted && x.AssociatedLedgerCode == picked))
+        {
+            throw new InvalidOperationException("The Claim Cut Account cannot be a free service claim receivable : pick another account.");
+        }
+
+        return (ledger.LedgerCode, ledger.LedgerName);
+    }
+
+    // The General Service of the policy (owner 2026-12-10) : a live
+    // Customized Service. An inactive one stays only when it is the
+    // one the policy already had.
+    private async Task<long?> GeneralServiceIdAsync(long? id, long? current, long policyBrandId)
+    {
+        if (id == null || id <= 0)
+        {
+            return null;
+        }
+
+        var row =
+            await _context
+                .Set<CustomizedServicesEntity>()
+                .AsNoTracking()
+                .Where(x => x.CustomizedServiceId == id && !x.IsDeleted)
+                .Select(x => new { x.IsActive, x.ServiceName, x.ServiceCharge, x.BrandManagementId })
+                .FirstOrDefaultAsync();
+
+        if (row == null)
+        {
+            throw new InvalidOperationException(
+                "General Service : the selected Customized Service was not found.");
+        }
+
+        // a service of another brand (owner 2026-12-10 : every
+        // Customized Service has its brand)
+        if (row.BrandManagementId != null && row.BrandManagementId != policyBrandId)
+        {
+            throw new InvalidOperationException(
+                $"General Service : {row.ServiceName} is a service of another brand.");
+        }
+
+        if (!row.IsActive && id != current)
+        {
+            throw new InvalidOperationException(
+                $"General Service : {row.ServiceName} is inactive (Customized Services).");
+        }
+
+        if (row.ServiceCharge <= 0m)
+        {
+            throw new InvalidOperationException(
+                $"General Service : {row.ServiceName} has no Service Charge (Customized Services).");
+        }
+
+        return id;
+    }
+
+
     private static (int Every, string Unit, int Years) GeneralRule(int every, string? unit, int years)
     {
         string u =
@@ -279,6 +354,9 @@ public class ServicePolicyRepository :
                         GeneralServiceCharge =
                             x.GeneralServiceCharge,
 
+                        GeneralCustomizedServiceId =
+                            x.GeneralCustomizedServiceId,
+
                         FreeServiceCount =
                             x.FreeServiceCount,
 
@@ -311,6 +389,12 @@ public class ServicePolicyRepository :
 
                         AssociatedLedgerName =
                             x.AssociatedLedgerName,
+
+                        ClaimCutLedgerCode =
+                            x.ClaimCutLedgerCode,
+
+                        ClaimCutLedgerName =
+                            x.ClaimCutLedgerName,
 
                         Remarks =
                             x.Remarks,
@@ -1226,7 +1310,27 @@ public class ServicePolicyRepository :
                 subGroups,
 
             Brands =
-                brands
+                brands,
+
+            GeneralServices =
+                await _context
+                    .Set<CustomizedServicesEntity>()
+                    .AsNoTracking()
+                    .Where(x => !x.IsDeleted)
+                    .OrderBy(x => x.ServiceName)
+                    .Select(
+                        x =>
+                            new ServicePolicyGeneralServiceOptionDto
+                            {
+                                CustomizedServiceId = x.CustomizedServiceId,
+                                BrandManagementId = x.BrandManagementId,
+                                ServiceCode = x.ServiceCode,
+                                ServiceName = x.ServiceName,
+                                ServiceCharge = x.ServiceCharge,
+                                StandardMinutes = x.StandardMinutes,
+                                IsActive = x.IsActive
+                            })
+                    .ToListAsync()
         };
     }
 
@@ -2017,6 +2121,9 @@ public class ServicePolicyRepository :
                 fixedSubGroupId ?? dto.AssociatedSubGroupId,
                 !fixedSubGroupId.HasValue);
 
+        (string Code, string Name) cutLedger =
+            await ClaimCutLedgerAsync(dto.ClaimCutLedgerCode);
+
         ServicePolicyEntity entity =
             new ServicePolicyEntity
             {
@@ -2044,6 +2151,9 @@ public class ServicePolicyRepository :
                 GeneralServiceCharge =
                     GeneralCharge(dto.GeneralServiceCharge),
 
+                GeneralCustomizedServiceId =
+                    await GeneralServiceIdAsync(dto.GeneralCustomizedServiceId, null, brand.BrandManagementId),
+
                 FreeServiceCount =
                     schedule.Count(x => x.ServiceType == FreeType),
 
@@ -2061,6 +2171,12 @@ public class ServicePolicyRepository :
                     AssociatedLedgerName(
                         parent,
                         brand),
+
+                ClaimCutLedgerCode =
+                    cutLedger.Code,
+
+                ClaimCutLedgerName =
+                    cutLedger.Name,
 
                 Remarks =
                     dto.Remarks?.Trim()
@@ -2231,6 +2347,9 @@ public class ServicePolicyRepository :
         entity.GeneralServiceCharge =
             GeneralCharge(dto.GeneralServiceCharge);
 
+        entity.GeneralCustomizedServiceId =
+            await GeneralServiceIdAsync(dto.GeneralCustomizedServiceId, entity.GeneralCustomizedServiceId, entity.BrandManagementId);
+
         entity.FreeServiceCount =
             schedule.Count(x => x.ServiceType == FreeType);
 
@@ -2241,6 +2360,9 @@ public class ServicePolicyRepository :
             AssociatedLedgerName(
                 parent,
                 brand);
+
+        (entity.ClaimCutLedgerCode, entity.ClaimCutLedgerName) =
+            await ClaimCutLedgerAsync(dto.ClaimCutLedgerCode);
 
         entity.Remarks =
             dto.Remarks?.Trim()

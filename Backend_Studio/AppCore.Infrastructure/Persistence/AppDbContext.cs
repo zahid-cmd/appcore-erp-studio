@@ -1639,6 +1639,15 @@ public class AppDbContext
     // block OUTSIDE the AUTO-BEGIN / AUTO-END markers.
     //===========================================================
 
+    // VAT Payment : the branches of a Spare Parts / Accessories
+    // challan (MANUAL : VatPayment_Parts.sql; NO Code Sync)
+    public DbSet<AppCore.Domain.Entities.VATManagement.VATBooksReturns.VatChallanBranches>
+    VatChallanBranchRows
+    {
+    get;
+    set;
+    } = null!;
+
     // Resale & Exchange Shop : Used Bikes, the module's own stock
     // (MANUAL : UsedBikes_Engine.sql, hand-written page; NO Code Sync)
     public DbSet<AppCore.Domain.Entities.ResaleExchangeShop.UsedBikes>
@@ -3338,6 +3347,128 @@ public class AppDbContext
     set;
     } = null!;
 
+    // Service Operations > Service Cafe : the cafe items (MANUAL :
+    // ServiceCafe_Engine.sql, hand-written)
+
+    public DbSet<AppCore.Domain.Entities.ServiceOperations.CafeItems>
+    CafeItemRows
+    {
+    get;
+    set;
+    } = null!;
+
+    public DbSet<AppCore.Domain.Entities.ServiceOperations.CafeCategories>
+    CafeCategoryRows
+    {
+    get;
+    set;
+    } = null!;
+
+    public DbSet<AppCore.Domain.Entities.ServiceOperations.CafeSubCategories>
+    CafeSubCategoryRows
+    {
+    get;
+    set;
+    } = null!;
+
+    public DbSet<AppCore.Domain.Entities.ServiceOperations.CafePurchases>
+    CafePurchaseRows
+    {
+    get;
+    set;
+    } = null!;
+
+    public DbSet<AppCore.Domain.Entities.ServiceOperations.CafePurchaseLines>
+    CafePurchaseLineRows
+    {
+    get;
+    set;
+    } = null!;
+
+    public DbSet<AppCore.Domain.Entities.ServiceOperations.CafeStockBatches>
+    CafeStockBatchRows
+    {
+    get;
+    set;
+    } = null!;
+
+    public DbSet<AppCore.Domain.Entities.ServiceOperations.CafeSales>
+    CafeSaleRows
+    {
+    get;
+    set;
+    } = null!;
+
+    public DbSet<AppCore.Domain.Entities.ServiceOperations.CafeSaleLines>
+    CafeSaleLineRows
+    {
+    get;
+    set;
+    } = null!;
+
+    public DbSet<AppCore.Domain.Entities.ServiceOperations.CafeSaleBatches>
+    CafeSaleBatchRows
+    {
+    get;
+    set;
+    } = null!;
+
+    public DbSet<AppCore.Domain.Entities.ServiceOperations.CafeTokenServes>
+    CafeTokenServeRows
+    {
+    get;
+    set;
+    } = null!;
+
+    public DbSet<AppCore.Domain.Entities.ServiceOperations.CafeTokenServeBatches>
+    CafeTokenServeBatchRows
+    {
+    get;
+    set;
+    } = null!;
+
+    public DbSet<AppCore.Domain.Entities.ServiceOperations.CafeDayEnds>
+    CafeDayEndRows
+    {
+    get;
+    set;
+    } = null!;
+
+    public DbSet<AppCore.Domain.Entities.ServiceOperations.CafeDayEndLines>
+    CafeDayEndLineRows
+    {
+    get;
+    set;
+    } = null!;
+
+    public DbSet<AppCore.Domain.Entities.ServiceOperations.CafeDayEndBatches>
+    CafeDayEndBatchRows
+    {
+    get;
+    set;
+    } = null!;
+
+    public DbSet<AppCore.Domain.Entities.ServiceOperations.CafePurchaseReturns>
+    CafePurchaseReturnRows
+    {
+    get;
+    set;
+    } = null!;
+
+    public DbSet<AppCore.Domain.Entities.ServiceOperations.CafePurchaseReturnLines>
+    CafePurchaseReturnLineRows
+    {
+    get;
+    set;
+    } = null!;
+
+    public DbSet<AppCore.Domain.Entities.ServiceOperations.CafePurchaseReturnBatches>
+    CafePurchaseReturnBatchRows
+    {
+    get;
+    set;
+    } = null!;
+
     // Service Operations : parts requisitions, issues, returns
     // (MANUAL : ServiceOperations_Parts_Engine.sql, hand-written pages)
 
@@ -3420,6 +3551,22 @@ public class AppDbContext
 
     public DbSet<AppCore.Domain.Entities.ServiceOperations.FreeServiceClaims>
     FreeServiceClaimRows
+    {
+    get;
+    set;
+    } = null!;
+
+    public DbSet<AppCore.Domain.Entities.ServiceOperations.FreeServiceClaimReceipts>
+    FreeServiceClaimReceiptRows
+    {
+    get;
+    set;
+    } = null!;
+
+    // Customized Service checklist : the Labor Chart works a service
+    // covers (MANUAL : CustomizedServices_Checklist.sql; NO Code Sync)
+    public DbSet<AppCore.Domain.Entities.Settings.ServiceSettings.CustomizedServiceChecklists>
+    CustomizedServiceChecklistRows
     {
     get;
     set;

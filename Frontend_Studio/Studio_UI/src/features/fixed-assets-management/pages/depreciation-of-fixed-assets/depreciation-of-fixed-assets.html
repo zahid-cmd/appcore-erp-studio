@@ -140,17 +140,25 @@
                     {
                         @if (isStraightLine)
                         {
-                            <div class="dfa-two">
+                            <div class="dfa-two dfa-three">
 
                                 <app-textbox
-                                    label="Useful Life (years)"
+                                    [label]="lifeUnit === 'months' ? 'Useful Life (months)' : 'Useful Life (years)'"
                                     placeholder="0"
                                     inputMode="numeric"
                                     [value]="life"
-                                    [maxLength]="3"
+                                    [maxLength]="4"
                                     [disabled]="isViewMode"
                                     (valueChange)="onText('life', $event)">
                                 </app-textbox>
+
+                                <app-dropdown
+                                    label="Life In"
+                                    [items]="lifeUnitItems"
+                                    [value]="lifeUnit"
+                                    (valueChange)="onLifeUnit($event)"
+                                    [disabled]="isViewMode">
+                                </app-dropdown>
 
                                 <app-textbox
                                     label="or Rate % a Year"

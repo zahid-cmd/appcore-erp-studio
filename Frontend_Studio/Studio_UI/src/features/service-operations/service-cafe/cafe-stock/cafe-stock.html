@@ -1,0 +1,193 @@
+<div class="app-list-page">
+
+    <app-page-header
+        title="Cafe Stock"
+        [subtitle]="branchName ? 'Stock of every cafe item on hand in ' + branchName : 'Stock of every cafe item on hand in the service center'"
+        icon="fas fa-boxes-stacked">
+
+        <div pageHeaderCenter>
+            <app-search-box
+                [value]="searchText"
+                placeholder="Search item code, item, category..."
+                (valueChange)="onSearch($event)">
+            </app-search-box>
+        </div>
+
+        <div pageHeaderRight>
+            <app-command-center
+                command1Text="Refresh"
+                command1Icon="fas fa-rotate-right"
+                (command1Click)="load()"
+                [command2Visible]="false"
+                [command3Visible]="false"
+                [rightCommandVisible]="false">
+            </app-command-center>
+        </div>
+
+    </app-page-header>
+
+    <app-page-toolbar>
+
+        <app-control-tabs
+            pageToolbarLeft
+            [tabs]="tabs"
+            [selectedTab]="selectedTab"
+            (selectedTabChange)="onTab($event)">
+        </app-control-tabs>
+
+        <div
+            pageToolbarRight
+            class="is-filters">
+            <app-search-dropdown
+                class="is-filter"
+                placeholder="All Categories"
+                [items]="categoryItems"
+                labelField="label"
+                valueField="value"
+                [value]="selectedCategory || null"
+                (valueChange)="onCategory($event)">
+            </app-search-dropdown>
+        </div>
+
+    </app-page-toolbar>
+
+    <!-- the summary strip : a cell filters the table; a click on
+         the chosen cell clears the filter -->
+    <div class="is-strip">
+
+        @for (cell of cells; track cell.id)
+        {
+            <button
+                type="button"
+                [class]="'is-cell is-' + cell.tone"
+                [class.is-on]="filter === cell.id"
+                [attr.aria-pressed]="filter === cell.id"
+                [title]="filter === cell.id && cell.id !== 'all' ? 'Clear the filter' : 'Show ' + cell.label"
+                (click)="onCell(cell.id)">
+                <span class="is-cell-label">
+                    <span class="is-dot"></span>
+                    {{ cell.label }}
+                </span>
+                <b class="is-cell-value">{{ cell.value }}</b>
+                <span class="is-cell-note">{{ cell.note }}</span>
+                <span class="is-meter">
+                    <span
+                        class="is-meter-fill"
+                        [style.width.%]="cell.share * 100">
+                    </span>
+                </span>
+            </button>
+        }
+
+        <div class="is-cell is-info">
+            <span class="is-cell-label">Stock</span>
+            <span class="is-cell-note is-plain">{{ block || 'Comes in on a posted Purchase - Cafe; goes out oldest batch first' }}</span>
+        </div>
+
+    </div>
+
+    <app-page-canvas
+        [config]="listConfig">
+
+        <div canvasBody>
+
+            <app-list-table
+                [columns]="columns"
+                [rows]="rows"
+                [footerRows]="footerRows"
+                [serialOffset]="(currentPage - 1) * pageSize"
+                [loading]="loading"
+                [error]="loadFailed"
+                [actions]="rowActions"
+                emptyTitle="No stock item"
+                emptySubtitle="Stock comes in when a Purchase - Cafe is posted."
+                (view)="openBatches($event)">
+            </app-list-table>
+
+        </div>
+
+        <app-pagination
+            canvasFooter
+            [totalRecords]="totalRecords"
+            [currentPage]="currentPage"
+            [pageSize]="pageSize"
+            (pageChange)="onPageChange($event)"
+            (pageSizeChange)="onPageSizeChange($event)">
+        </app-pagination>
+
+    </app-page-canvas>
+
+    <!-- the batches of one item -->
+    <app-form-modal
+        [opened]="batchOpened"
+        title="Stock Batches"
+        [subtitle]="batchSubtitle"
+        icon="fas fa-layer-group"
+        width="860px"
+        [showSave]="false"
+        cancelText="Close"
+        (closed)="closeBatches()">
+
+        @if (batchLoading)
+        {
+            <div class="cs-state">
+                <app-orbit-loader></app-orbit-loader>
+            </div>
+        }
+        @else if (batches.length === 0)
+        {
+            <p class="cs-empty">No batch yet : this item was not bought for this service center.</p>
+        }
+        @else
+        {
+            <table class="cs-batches">
+
+                <thead>
+                    <tr>
+                        <th class="cs-num">#</th>
+                        <th>Batch No</th>
+                        <th>Source</th>
+                        <th>Date</th>
+                        <th class="cs-right">In</th>
+                        <th class="cs-right">Out</th>
+                        <th class="cs-right">Balance</th>
+                        <th class="cs-right">Cost</th>
+                        <th class="cs-right">Value (Tk)</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    @for (batch of batches; track batch.BatchNo; let i = $index)
+                    {
+                        <tr [class.cs-closed]="batch.Balance <= 0">
+                            <td class="cs-num">{{ i + 1 }}</td>
+                            <td>{{ batch.BatchNo }}</td>
+                            <td>{{ batch.SourceType }}</td>
+                            <td>{{ dayText(batch.ReceivedDate) }}</td>
+                            <td class="cs-right">{{ qty(batch.QuantityIn) }}</td>
+                            <td class="cs-right">{{ qty(batch.QuantityOut) }}</td>
+                            <td class="cs-right"><b>{{ qty(batch.Balance) }}</b></td>
+                            <td class="cs-right">{{ money(batch.UnitCost) }}</td>
+                            <td class="cs-right">{{ money(batch.Value) }}</td>
+                        </tr>
+                    }
+                </tbody>
+
+                <tfoot>
+                    <tr>
+                        <td></td>
+                        <td colspan="5">Total</td>
+                        <td class="cs-right">{{ qty(batchBalance) }} {{ batchItem?.UnitName }}</td>
+                        <td></td>
+                        <td class="cs-right">{{ money(batchValue) }}</td>
+                    </tr>
+                </tfoot>
+
+            </table>
+        }
+
+    </app-form-modal>
+
+    <app-toast></app-toast>
+
+</div>

@@ -671,7 +671,7 @@ export class LiftingList
             NameText:centre ? x.BranchName : x.BrandName,
             NameNote:centre
                 ? 'Service centre'
-                : (x.SupplierName || x.SupplierCode || (this.units ? 'No distributor : every supplier' : '')),
+                : (x.SupplierName || x.SupplierCode || ''),
             TargetText:this.units
                 ? `${amountText(x.TargetQty)} units`
                 : `Tk ${amountText(x.TargetAmount)}`,

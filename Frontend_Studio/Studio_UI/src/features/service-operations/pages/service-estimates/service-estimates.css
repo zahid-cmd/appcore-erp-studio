@@ -1380,3 +1380,869 @@
 {
     width:210px;
 }
+
+/* New observation : the ones of the list that match what is typed
+   (owner 2026-12-12) */
+.se-obs-match
+{
+    flex: 0 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+    padding: 8px 14px 10px;
+    border-bottom: 1px solid #e6ecf5;
+    background: #fffbeb;
+}
+
+.se-obs-match-title
+{
+    color: #92400e;
+    font-size: 12.5px;
+    font-weight: 600;
+}
+
+.se-obs-match-chip
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+    padding: 0 12px;
+    border: 1px solid #fcd34d;
+    border-radius: 999px;
+    background: #ffffff;
+    color: #78350f;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.se-obs-match-chip:hover:not(:disabled)
+{
+    background: #fef3c7;
+}
+
+.se-obs-match-chip.is-on
+{
+    border-color: #bbf7d0;
+    background: #f0fdf4;
+    color: #166534;
+    cursor: default;
+}
+
+.se-obs-match-chip > i
+{
+    font-size: 10.5px;
+}
+
+
+/*---------------------------------------------------------------
+  The estimate as a full job card (owner 2026-12-17) : the steps of
+  the job card, its workspace on the right. The layout classes
+  (ws-*, jc-open-facts, jc-campaign, jc-tool-token) are the job
+  card's own.
+---------------------------------------------------------------*/
+
+.est-open-col
+{
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+}
+
+/* Row 1 : Estimate | Customer. Row 2 : the bike. Row 3 : the service */
+.est-open
+{
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 14px;
+    align-items: start;
+}
+
+.est-open > :nth-child(1),
+.est-open > :nth-child(2)
+{
+    align-self: stretch;
+}
+
+.est-open > :nth-child(n + 3)
+{
+    grid-column: 1 / -1;
+}
+
+/* every card of the step : the header of the one with the search */
+.est-open .se-card-header
+{
+    box-sizing: border-box;
+    height: 42px;
+    min-height: 42px;
+}
+
+.est-fields-4
+{
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+/* What the customer asks for | Remarks */
+.est-fields-notes
+{
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    padding-top: 0;
+}
+
+@media (max-width: 1100px)
+{
+    .est-open
+    {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .est-fields-4,
+    .est-fields-notes
+    {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+/* a step with a table or a pane : one card, the whole step */
+.est-pane
+{
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    min-height: 430px;
+    overflow: hidden;
+}
+
+.est-pane > .se-card-header > .se-count
+{
+    margin-left: auto;
+}
+
+.est-table
+{
+    min-width: 860px;
+}
+
+.est-col-note
+{
+    width: 15%;
+}
+
+.est-col-vat
+{
+    width: 84px;
+}
+
+/* the discount of a line : what gave it */
+.est-disc
+{
+    display: inline-block;
+    margin-top: 2px;
+    padding: 0 7px;
+    border-radius: 999px;
+    background: #dcfce7;
+    color: #166534;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.est-disc[data-source='Campaign']
+{
+    background: #ffedd5;
+    color: #9a3412;
+}
+
+.est-none
+{
+    color: #cbd5e1;
+}
+
+.est-total
+{
+    font-weight: 700;
+    color: #0f2a44;
+}
+
+/* Outsourcing : its two tables */
+.est-sub-head
+{
+    padding: 8px 20px 6px;
+    background: #f8fafc;
+    border-bottom: 1px solid #e6ecf5;
+    color: #334155;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.est-sub-head:not(:first-child)
+{
+    border-top: 1px solid #e6ecf5;
+}
+
+.est-sub-head i
+{
+    margin-right: 6px;
+    color: #2563eb;
+}
+
+/* Summary : the totals | the status */
+.est-sum-grid
+{
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 14px;
+    align-items: stretch;
+}
+
+@media (max-width: 1100px)
+{
+    .est-sum-grid
+    {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.se-sum .est-line
+{
+    margin-top: 4px;
+    padding-top: 6px;
+    border-top: 1px solid #d6e4fb;
+    font-weight: 700;
+}
+
+/* the toolbar : what the customer pays, where the job card has its
+   serial token */
+.est-tool-total > b
+{
+    min-width: 150px;
+    font-size: 30px;
+    letter-spacing: 0.5px;
+}
+
+/* The customer search of the step Estimate Opening (owner 2026-12-17 :
+   the list was as narrow as the box, the name and the bike ran into
+   each other). The list is wider than the box and opens to the left;
+   the name and the mobile keep one line each, the bike text is cut. */
+.est-open .se-cust-results
+{
+    left: auto;
+    right: 0;
+    width: min(640px, 70vw);
+    max-height: 300px;
+}
+
+.est-open .se-cust-row
+{
+    align-items: flex-start;
+}
+
+.est-open .se-cust-main
+{
+    flex: 0 0 auto;
+    max-width: 55%;
+}
+
+.est-open .se-cust-main strong,
+.est-open .se-cust-main span
+{
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.est-open .se-cust-side
+{
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.est-open .se-cust-match
+{
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* a discount of the estimate holds only while it is in force */
+.est-holds
+{
+    display: block;
+    margin-top: 8px;
+    padding: 8px 10px;
+    border: 1px solid #fed7aa;
+    border-radius: 8px;
+    background: #fff7ed;
+    color: #9a3412;
+    font-weight: 600;
+}
+
+/* Parts step : Exclude Accessories / Hide Zero Stock Item, the
+   buttons of Job Card Requirements */
+.est-part-bar
+{
+    grid-template-columns: minmax(0, 560px) auto;
+    justify-content: start;
+}
+
+.se-obs-bar.est-part-bar > app-search-dropdown:only-child
+{
+    grid-column: auto;
+}
+
+.est-part-tools
+{
+    display: flex;
+    gap: 6px;
+}
+
+.est-zero
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 34px;
+    padding: 0 12px;
+    border: 1px solid #bfdbfe;
+    border-radius: 6px;
+    background: #ffffff;
+    color: #1d4ed8;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.est-zero:hover
+{
+    background: #eff6ff;
+}
+
+.est-zero.is-on
+{
+    border-color: #93c5fd;
+    background: #dbeafe;
+}
+
+/* Services step : the Estimate Charge, loaded by itself and locked.
+   A payment of its own, so it sits above the lines of the work */
+.est-charge-line
+{
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin: 8px 14px 0;
+    padding: 8px 14px;
+    border: 1px solid #fde68a;
+    border-radius: 10px;
+    background: #fffbeb;
+}
+
+.est-charge-line > i
+{
+    color: #b45309;
+}
+
+.est-charge-name
+{
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.est-charge-name b
+{
+    color: #0f172a;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.est-charge-name span
+{
+    color: #92400e;
+    font-size: 12px;
+}
+
+.est-charge-num
+{
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    min-width: 84px;
+}
+
+.est-charge-num span
+{
+    color: #64748b;
+    font-size: 11.5px;
+}
+
+.est-charge-num b
+{
+    color: #0f172a;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.est-charge-total b
+{
+    color: #9a3412;
+    font-weight: 700;
+}
+
+/* Summary : the charge, apart from the work */
+.est-charge-sum
+{
+    margin-top: 12px;
+    padding: 8px 12px;
+    border: 1px solid #fde68a;
+    border-radius: 8px;
+    background: #fffbeb;
+    font-weight: 600;
+}
+
+/* Summary of a new estimate : no Status card, one card over the
+   whole width. The figures on the left, the Estimate Charge and the
+   notes on the right */
+.est-sum-grid.est-sum-one
+{
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.est-sum-side
+{
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+.est-sum-side > .est-charge-sum
+{
+    margin-top: 0;
+}
+
+.est-sum-one .est-sum-body
+{
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+}
+
+/* with the Status card beside it : the side under the figures */
+.est-sum-grid:not(.est-sum-one) .est-sum-side
+{
+    margin-top: 12px;
+}
+
+@media (max-width: 1100px)
+{
+    .est-sum-one .est-sum-body
+    {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* Summary step : room to read (owner 2026-12-18 : it looked too
+   compact). Every figure on its own ruled line, the total in a band,
+   the notes as a list with space between them */
+.est-sum-body
+{
+    padding: 22px 24px;
+}
+
+.est-sum-one .est-sum-body
+{
+    gap: 28px;
+}
+
+.est-sum-body > .se-sum
+{
+    gap: 0 16px;
+    padding: 8px 22px 14px;
+    border-radius: 14px;
+    background: #ffffff;
+    box-shadow: 0 1px 2px rgba(15, 42, 68, 0.05);
+    font-size: 15.5px;
+}
+
+.est-sum-body > .se-sum > span,
+.est-sum-body > .se-sum > b
+{
+    padding: 12px 0;
+    border-bottom: 1px solid #eef2f8;
+}
+
+.est-sum-body > .se-sum > .est-line
+{
+    margin-top: 0;
+    padding-top: 12px;
+    border-top: 0;
+    color: #0f2a44;
+}
+
+.est-sum-body > .se-sum > .se-grand
+{
+    margin: 10px -12px 0;
+    padding: 14px 12px;
+    border: 0;
+    background: #eff6ff;
+    color: #1d4ed8;
+    font-size: 19px;
+}
+
+.est-sum-body > .se-sum > span.se-grand
+{
+    margin-right: -16px;
+    border-radius: 10px 0 0 10px;
+}
+
+.est-sum-body > .se-sum > b.se-grand
+{
+    border-radius: 0 10px 10px 0;
+}
+
+.est-sum-body > .se-sum > :nth-last-child(-n + 2)
+{
+    border-bottom: 0;
+    padding-bottom: 4px;
+    color: #64748b;
+}
+
+.est-sum-side
+{
+    gap: 14px;
+}
+
+.est-sum-side > .est-charge-sum
+{
+    padding: 16px 20px;
+    border-radius: 14px;
+    font-size: 16.5px;
+}
+
+.est-sum-side > .est-charge-sum b
+{
+    color: #9a3412;
+    font-size: 19px;
+}
+
+.est-sum-side > .hp-note
+{
+    display: block;
+    padding: 12px 16px;
+    border: 1px solid #e6ecf5;
+    border-radius: 12px;
+    background: #f8fafc;
+    color: #475569;
+    font-size: 13.5px;
+    line-height: 1.55;
+}
+
+.est-sum-side > .hp-note i
+{
+    margin-right: 6px;
+    color: #2563eb;
+}
+
+.est-sum-side > .hp-note.est-holds
+{
+    border-color: #fed7aa;
+    background: #fff7ed;
+    color: #9a3412;
+}
+
+.est-sum-side > .hp-note.est-holds i
+{
+    color: #c2410c;
+}
+
+/* Discount cell : the chip (Campaign 5%, Member 10%) on its own line
+   under the amount, as the rate is under the VAT. Beside the amount
+   it did not fit and the cell cut it to "..." (owner 2026-12-18) */
+.est-disc
+{
+    display: block;
+    width: fit-content;
+    margin: 2px 0 0 auto;
+}
+
+td.se-num:has(> .est-disc)
+{
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+}
+
+/* the line the Service Type puts on by itself */
+.est-lock
+{
+    margin-right: 6px;
+    color: #b45309;
+    font-size: 11.5px;
+}
+
+.est-opening-note
+{
+    flex: 0 0 auto;
+    display: block;
+    margin: 8px 14px 0;
+    color: #9a3412;
+}
+
+/* No page scroll (owner 2026-12-18). The steps lie on one another
+   in one cell, so the tallest one - the Summary of a saved
+   estimate, with its Status card - made every step as tall as
+   itself and the whole page scrolled. The cell is the height of
+   the page now; a step that is longer scrolls inside its own card. */
+.ws-body
+{
+    grid-template-rows: minmax(0, 1fr);
+    overflow: hidden;
+}
+
+.ws-body > .ws-steps
+{
+    grid-template-rows: minmax(0, 1fr);
+    min-height: 0;
+}
+
+.ws-body > .ws-steps > .ws-step,
+.ws-body > .ws-panel
+{
+    min-height: 0;
+}
+
+.ws-body > .ws-panel
+{
+    overflow: hidden;
+}
+
+.est-sum-grid
+{
+    min-height: 0;
+    height: 100%;
+}
+
+.est-sum-grid > .est-pane
+{
+    min-height: 0;
+}
+
+/* Summary beside the Status card (a saved estimate) : tighter
+   lines, so it fits without a scroll of its own */
+.est-sum-grid:not(.est-sum-one) .est-sum-body
+{
+    padding: 14px 16px;
+}
+
+.est-sum-grid:not(.est-sum-one) .est-sum-body > .se-sum > span,
+.est-sum-grid:not(.est-sum-one) .est-sum-body > .se-sum > b
+{
+    padding: 6px 0;
+}
+
+.est-sum-grid:not(.est-sum-one) .est-sum-body > .se-sum > .se-grand
+{
+    margin-top: 6px;
+    padding: 9px 12px;
+    font-size: 17px;
+}
+
+.est-sum-grid:not(.est-sum-one) .est-sum-side
+{
+    gap: 8px;
+}
+
+.est-sum-grid:not(.est-sum-one) .est-sum-side > .est-charge-sum
+{
+    padding: 10px 14px;
+}
+
+.est-sum-grid:not(.est-sum-one) .est-sum-side > .hp-note
+{
+    padding: 8px 12px;
+    font-size: 12.5px;
+    line-height: 1.45;
+}
+
+/* Status card : what each button is for, then the notes of the
+   figures (moved here from the summary : owner 2026-12-18) */
+.est-guide
+{
+    display: flex;
+    flex-direction: column;
+    margin-top: 12px;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    background: #ffffff;
+    overflow: hidden;
+}
+
+.est-guide-head
+{
+    padding: 8px 14px;
+    border-bottom: 1px solid #e2e8f0;
+    background: #f8fafc;
+    color: #475569;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.est-guide-row
+{
+    display: grid;
+    grid-template-columns: 150px minmax(0, 1fr);
+    gap: 12px;
+    align-items: start;
+    padding: 9px 14px;
+    border-bottom: 1px solid #f1f5f9;
+}
+
+.est-guide-row:last-child
+{
+    border-bottom: 0;
+}
+
+.est-guide-name
+{
+    color: #1d4ed8;
+    font-size: 13.5px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.est-guide-name i
+{
+    width: 16px;
+    margin-right: 4px;
+    text-align: center;
+}
+
+.est-guide-name[data-tone='danger']
+{
+    color: #b91c1c;
+}
+
+.est-guide-name[data-tone='light']
+{
+    color: #0f172a;
+}
+
+.est-guide-text
+{
+    color: #475569;
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+.est-notes
+{
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.est-notes > .hp-note
+{
+    display: block;
+    padding: 8px 12px;
+    border: 1px solid #e6ecf5;
+    border-radius: 10px;
+    background: #f8fafc;
+    color: #475569;
+    font-size: 12.5px;
+    line-height: 1.45;
+}
+
+.est-notes > .hp-note.est-holds
+{
+    border-color: #fed7aa;
+    background: #fff7ed;
+    color: #9a3412;
+}
+
+.est-notes > .hp-note.est-holds i
+{
+    margin-right: 6px;
+    color: #c2410c;
+}
+
+/* the summary beside the Status card : back to a roomy look, it
+   holds only the figures and the charge now */
+.est-sum-grid:not(.est-sum-one) .est-sum-body
+{
+    padding: 18px 20px;
+}
+
+.est-sum-grid:not(.est-sum-one) .est-sum-body > .se-sum > span,
+.est-sum-grid:not(.est-sum-one) .est-sum-body > .se-sum > b
+{
+    padding: 9px 0;
+}
+
+.est-sum-grid:not(.est-sum-one) .est-sum-side > .est-charge-sum
+{
+    padding: 14px 18px;
+}
+
+/* the guide and the notes keep their height (the card scrolls only
+   on a very low window) and are tight enough to fit */
+.est-guide,
+.est-notes
+{
+    flex: 0 0 auto;
+}
+
+.est-guide
+{
+    margin-top: 8px;
+}
+
+.est-guide-head
+{
+    padding: 5px 12px;
+    font-size: 11px;
+}
+
+.est-guide-row
+{
+    grid-template-columns: 128px minmax(0, 1fr);
+    gap: 10px;
+    padding: 5px 12px;
+}
+
+.est-guide-name
+{
+    font-size: 12.5px;
+}
+
+.est-guide-text
+{
+    font-size: 12px;
+    line-height: 1.35;
+}
+
+.est-notes
+{
+    margin-top: 8px;
+}
+
+.est-sum-grid:not(.est-sum-one) .est-sum-side > .hp-note
+{
+    padding: 7px 12px;
+    font-size: 12px;
+    line-height: 1.4;
+}

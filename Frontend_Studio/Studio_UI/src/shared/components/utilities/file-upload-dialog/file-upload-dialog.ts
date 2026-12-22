@@ -12,7 +12,7 @@
 //       (closed)="uploadOpen = false">
 //   </app-file-upload-dialog>
 //
-// PDF / JPG / PNG up to 10 MB (checked here and on the server).
+// PDF up to 2 MB, JPG / PNG shrunk here before saving (checked here and on the server).
 // Extra fields (a date, remarks) go in a [fudExtra] element; the
 // page sets [canSave] false while they are not valid. Between the
 // top bar and the shell footer, with a gap; the chosen file is previewed live (image
@@ -65,12 +65,78 @@ export function uploadIssue(file: File | null | undefined): string
         return 'The file must be a PDF, JPG or PNG.';
     }
 
+    if (name.endsWith('.pdf') && file.size > UPLOAD_MAX_PDF_BYTES)
+    {
+        return 'A PDF can be at most 2 MB. Scan it smaller, or upload a picture (JPG / PNG) instead.';
+    }
+
     if (file.size > UPLOAD_MAX_BYTES)
     {
         return 'The file can be at most 10 MB.';
     }
 
     return '';
+}
+
+// A PDF cannot be made smaller here, so its limit is low
+// (owner 2026-12-16); a picture is shrunk by shrinkPicture
+export const UPLOAD_MAX_PDF_BYTES =
+    2 * 1024 * 1024;
+
+// Pictures are kept in the database, so a JPG / PNG is made
+// smaller before it is saved (owner 2026-12-16) : the longer side
+// at most 1800 px, saved as JPG. A phone photo of 5 MB becomes
+// about 300 - 500 KB and still reads clearly on an A4 print.
+// Anything else (a PDF), or a picture that would not get smaller,
+// comes back as it is.
+export async function shrinkPicture(file: File, maxSide = 1800, quality = 0.82): Promise<File>
+{
+    const name = file.name.toLowerCase();
+
+    if (!['.jpg', '.jpeg', '.png'].some(ext => name.endsWith(ext)))
+    {
+        return file;
+    }
+
+    try
+    {
+        const bitmap = await createImageBitmap(file);
+
+        const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+
+        const canvas = document.createElement('canvas');
+
+        canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+        canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+
+        const context = canvas.getContext('2d');
+
+        if (!context)
+        {
+            return file;
+        }
+
+        // a PNG may be see-through : white paper under it
+        context.fillStyle = '#ffffff';
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+
+        bitmap.close();
+
+        const blob =
+            await new Promise<Blob | null>(done => canvas.toBlob(done, 'image/jpeg', quality));
+
+        if (!blob || blob.size >= file.size)
+        {
+            return file;
+        }
+
+        return new File([blob], file.name.replace(/\.(jpe?g|png)$/i, '') + '.jpg', { type:'image/jpeg' });
+    }
+    catch
+    {
+        return file;
+    }
 }
 
 export function sizeText(bytes: number): string
@@ -144,29 +210,29 @@ export function sizeText(bytes: number): string
 
                                 <i class="fas fa-circle-info"></i>
 
-                                PDF, JPG or PNG · up to 10 MB
+                                PDF up to 2 MB · JPG or PNG (made smaller by itself)
 
                             </span>
                         }
 
                         @if (current)
                         {
-                            <span class="fud-current">
+                            <span class="fud-current" [class.fud-current-lock]="!!locked">
 
-                                <i class="fa-regular fa-file"></i>
+                                <i [class]="locked ? 'fas fa-lock' : 'fa-regular fa-file'"></i>
 
                                 {{ current }}
 
                             </span>
                         }
 
-                        <label class="fud-choose" [class.fud-choose-off]="busy">
+                        <label class="fud-choose" [class.fud-choose-off]="busy || !!locked">
 
                             <i class="fas fa-folder-open"></i>
 
                             {{ file ? 'Choose another' : 'Choose file' }}
 
-                            <input type="file" class="fud-input" [accept]="accept" [disabled]="busy" (change)="onPick($event)">
+                            <input type="file" class="fud-input" [accept]="accept" [disabled]="busy || !!locked" (change)="onPick($event)">
 
                         </label>
 
@@ -210,7 +276,7 @@ export function sizeText(bytes: number): string
                             {
                                 <div class="fud-image-wrap appcore-scrollbar">
 
-                                    <img class="fud-image" [src]="previewUrl" [alt]="file?.name ?? 'Preview'">
+                                    <img class="fud-image" [src]="previewUrl" [alt]="file?.name ?? (savedName || 'Preview')">
 
                                 </div>
                             }
@@ -236,7 +302,7 @@ export function sizeText(bytes: number): string
 
                                 <span>The preview shows here before you save</span>
 
-                                <input type="file" class="fud-input" [accept]="accept" [disabled]="busy" (change)="onPick($event)">
+                                <input type="file" class="fud-input" [accept]="accept" [disabled]="busy || !!locked" (change)="onPick($event)">
 
                             </label>
                         }
@@ -245,17 +311,17 @@ export function sizeText(bytes: number): string
 
                     <div class="fud-foot">
 
-                        <span class="fud-note" [class.fud-bad]="!!shownError">
+                        <span class="fud-note" [class.fud-bad]="!!shownError" [class.fud-lock]="!shownError && !!locked">
 
-                            <i [class]="shownError ? 'fas fa-circle-exclamation' : 'fas fa-circle-info'"></i>
+                            <i [class]="shownError ? 'fas fa-circle-exclamation' : locked ? 'fas fa-lock' : 'fas fa-circle-info'"></i>
 
-                            {{ shownError || (file ? 'Check the preview, then Save. The file is kept in the database.' : 'The file is kept in the database.') }}
+                            {{ shownError || locked || (file ? 'Check the preview, then Save. The file is kept in the database.' : 'The file is kept in the database.') }}
 
                         </span>
 
                         <button type="button" class="fud-btn fud-btn-light" [disabled]="busy" (click)="close()">Close</button>
 
-                        <button type="button" class="fud-btn fud-btn-primary" [disabled]="busy || !file || !!localError || !canSave" (click)="submit()">
+                        <button type="button" class="fud-btn fud-btn-primary" [disabled]="busy || !!locked || !file || !!localError || !canSave" (click)="submit()">
 
                             <i class="fas fa-floppy-disk"></i>
 
@@ -282,6 +348,8 @@ export function sizeText(bytes: number): string
             align-items: center;
             justify-content: center;
             padding: 14px 16px;
+            /* centred on the page canvas, not the window */
+            padding-left: calc(var(--sidebar-current-width, 0px) + 16px);
             background: rgba(15, 23, 42, .4);
             backdrop-filter: blur(2px);
         }
@@ -612,6 +680,20 @@ export function sizeText(bytes: number): string
             color: #be123c;
         }
 
+        /* the copy is locked (printed) : nothing can be chosen */
+        .fud-lock
+        {
+            color: #9a5b0b;
+            font-weight: 600;
+        }
+
+        .fud-current-lock
+        {
+            border-color: #f3dfb8;
+            background: #fff8e9;
+            color: #8a5208;
+        }
+
         .fud-btn
         {
             display: inline-flex;
@@ -678,8 +760,22 @@ export class FileUploadDialogComponent
     @Input()
     current = '';
 
+    // The file kept now, shown in the preview until another one is
+    // chosen (optional : pages that do not pass it show no preview)
+    @Input()
+    saved: Blob | null = null;
+
+    @Input()
+    savedName = '';
+
     @Input()
     busy = false;
+
+    // '' = free. A text = the file kept now is locked (for example
+    // printed in a document set) : it is only shown, Choose file and
+    // Save are off, and the text tells why
+    @Input()
+    locked = '';
 
     // false = the page's extra fields are not valid yet
     @Input()
@@ -718,7 +814,11 @@ export class FileUploadDialogComponent
 
     get isPdf(): boolean
     {
-        return !!this.file && (this.file.type === 'application/pdf' || this.file.name.toLowerCase().endsWith('.pdf'));
+        const shown = this.file ?? this.saved;
+
+        const name = (this.file ? this.file.name : this.savedName).toLowerCase();
+
+        return !!shown && (shown.type === 'application/pdf' || name.endsWith('.pdf'));
     }
 
     get shownError(): string
@@ -736,6 +836,11 @@ export class FileUploadDialogComponent
             this.dragOver = false;
             this.setPreview(null);
         }
+        else if (changes['saved'] && !this.file)
+        {
+            // the kept file arrived : show it
+            this.setPreview(null);
+        }
     }
 
     ngOnDestroy(): void
@@ -743,7 +848,7 @@ export class FileUploadDialogComponent
         this.setPreview(null);
     }
 
-    private setPreview(file: File | null): void
+    private setPreview(picked: File | null): void
     {
         if (this.objectUrl)
         {
@@ -752,6 +857,9 @@ export class FileUploadDialogComponent
         }
 
         this.previewUrl = null;
+
+        // nothing chosen : the file kept now
+        const file: Blob | null = picked ?? (this.open ? this.saved : null);
 
         if (file)
         {
@@ -766,18 +874,23 @@ export class FileUploadDialogComponent
 
     private take(file: File | null | undefined): void
     {
-        if (!file)
+        if (!file || this.locked)
         {
             return;
         }
 
-        this.file = file;
+        // a picture is made smaller first (a PDF stays as it is)
+        void shrinkPicture(file).then(
+            ready =>
+            {
+                this.file = ready;
 
-        this.localError = uploadIssue(file);
+                this.localError = uploadIssue(ready);
 
-        this.setPreview(this.localError ? null : file);
+                this.setPreview(this.localError ? null : ready);
 
-        this.cdr.markForCheck();
+                this.cdr.markForCheck();
+            });
     }
 
     onPick(event: Event): void
@@ -796,7 +909,7 @@ export class FileUploadDialogComponent
     {
         event.preventDefault();
 
-        if (!this.dragOver)
+        if (!this.dragOver && !this.locked)
         {
             this.dragOver = true;
 
@@ -815,7 +928,7 @@ export class FileUploadDialogComponent
 
     submit(): void
     {
-        if (this.busy || !this.file || this.localError || !this.canSave)
+        if (this.busy || this.locked || !this.file || this.localError || !this.canSave)
         {
             return;
         }

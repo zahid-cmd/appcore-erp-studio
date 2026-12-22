@@ -609,7 +609,9 @@ public class CashRemittanceService : ICashRemittanceService
 
             return SourceOf(reference) == "Workshop Sale"
                 ? "Workshop"
-                : "Other Receipts";
+                : SourceOf(reference) == "Cafe Sale"
+                    ? "Service Cafe"
+                    : "Other Receipts";
         }
 
         result.BySalesPerson =
@@ -641,6 +643,7 @@ public class CashRemittanceService : ICashRemittanceService
             "SIMB" => "Motor Bike Sale",
             "SISP" => "Counter Sale",
             "SVI" => "Workshop Sale",
+            "SICF" => "Cafe Sale",
             "SIAC" => "Accessories Sale",
             "BKMB" or "BKSP" or "BKAC" => "Booking Advance",
             _ => "Other Receipts"

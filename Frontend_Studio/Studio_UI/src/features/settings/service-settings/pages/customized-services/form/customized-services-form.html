@@ -13,7 +13,7 @@
 
         [title]="pageTitle"
 
-        subtitle="Manage dealer-level services for all brands">
+        subtitle="Manage company services per brand">
 
         <app-command-center
 
@@ -95,7 +95,7 @@
                         <header class="ws-card-head">
                             <i class="fas fa-sliders"></i>
                             <span>Basic Information</span>
-                            <small>A dealer service for all brands</small>
+                            <small>One service per sub category and brand</small>
                         </header>
 
                         <div class="ws-grid ws-cols-2">
@@ -109,6 +109,17 @@
                                 [required]="true">
                             </app-search-dropdown>
 
+                            <!-- the brand (owner 2026-12-10) : motorbike brands
+                                 only, a must, locked after saving -->
+                            <app-search-dropdown
+                                label="Brand"
+                                [items]="brandItems"
+                                [(value)]="entity.BrandManagementId"
+                                (valueChange)="onBrandChange($event)"
+                                [disabled]="isViewMode || isSaving || isBrandLocked"
+                                [required]="true">
+                            </app-search-dropdown>
+
                             <app-textbox
                                 label="Service Code"
                                 placeholder="Follows the sub category"
@@ -119,10 +130,9 @@
 
                             <app-textbox
                                 label="Service Name"
-                                placeholder="e.g. Full Wash + Polish"
+                                placeholder="Sub Category - Brand"
                                 [(value)]="entity.ServiceName"
-                                (valueChange)="onServiceNameChange()"
-                                [disabled]="isViewMode || isSaving"
+                                [readonly]="true"
                                 [required]="true">
                             </app-textbox>
 
@@ -218,6 +228,158 @@
 
                 </div>
 
+                <!-- Checklist (owner 2026-12-11) : the Labor Chart works
+                     this service covers -->
+                <div
+                    class="ws-step"
+                    [class.ws-step-off]="selectedTab !== 'checklist'">
+
+                    <section class="ws-card cs-check">
+
+                        <header class="ws-card-head">
+                            <i class="fas fa-list-check"></i>
+                            <span>Checklist</span>
+                            <small>Works from the Labor Chart of the brand</small>
+                        </header>
+
+                        @if (!isViewMode)
+                        {
+                            <!-- pick a work, then Add; All takes every work
+                                 of the brand that is not on the list yet -->
+                            <div class="cs-check-add">
+
+                                <app-search-dropdown
+                                    label="Add a Work"
+                                    placeholder="Pick a work from the Labor Chart"
+                                    [items]="workItems"
+                                    [value]="workPick"
+                                    [largeOptions]="true"
+                                    (valueChange)="onPickWork($event)"
+                                    [disabled]="isSaving || !(entity.BrandManagementId)">
+                                </app-search-dropdown>
+
+                                <button
+                                    type="button"
+                                    class="cs-btn cs-btn-add"
+                                    title="Add the picked work"
+                                    [disabled]="isSaving || !workPick"
+                                    (click)="onAddWork()">
+                                    <i class="fas fa-plus"></i>
+                                    <span>Add</span>
+                                </button>
+
+                                <button
+                                    type="button"
+                                    class="cs-btn cs-btn-all"
+                                    title="Add every work of the brand"
+                                    [disabled]="isSaving || workItems.length === 0"
+                                    (click)="onAddAllWorks()">
+                                    <i class="fas fa-list-check"></i>
+                                    <span>All</span>
+                                </button>
+
+                                <button
+                                    type="button"
+                                    class="cs-btn cs-btn-clear"
+                                    title="Remove every work from the list"
+                                    [disabled]="isSaving || checklistRows.length === 0"
+                                    (click)="onClearWorks()">
+                                    <i class="fas fa-eraser"></i>
+                                    <span>Clear All</span>
+                                </button>
+
+                            </div>
+                        }
+
+                        <div class="cs-check-list appcore-scrollbar">
+
+                            <table class="cs-check-table">
+
+                                <thead>
+                                    <tr>
+                                        <th class="cs-c">#</th>
+                                        <th>Work</th>
+                                        <th>Section</th>
+                                        <th>Labor Code</th>
+                                        <th class="cs-r">Minutes</th>
+                                        <th class="cs-r">Labor Charge</th>
+                                        @if (!isViewMode)
+                                        {
+                                            <th class="cs-c">Action</th>
+                                        }
+                                    </tr>
+                                </thead>
+
+                                <tbody>
+
+                                    @for (row of checklistRows; track row.LaborChartId; let i = $index)
+                                    {
+                                        <tr>
+                                            <td class="cs-c">{{ i + 1 }}</td>
+                                            <td>
+                                                {{ row.OperationName }}
+                                                @if (!row.IsActive)
+                                                {
+                                                    <span class="ws-chip" data-tone="bad">Inactive</span>
+                                                }
+                                            </td>
+                                            <td>{{ row.Section }}</td>
+                                            <td>{{ row.LaborCode }}</td>
+                                            <td class="cs-r">{{ row.StandardMinutes }}</td>
+                                            <td class="cs-r">{{ row.ServiceCharge | number:'1.2-2' }}</td>
+                                            @if (!isViewMode)
+                                            {
+                                                <td class="cs-c cs-act">
+                                                    <button type="button" title="Move up" [disabled]="isSaving || i === 0" (click)="onMoveWork(i, -1)"><i class="fas fa-arrow-up"></i></button>
+                                                    <button type="button" title="Move down" [disabled]="isSaving || i === checklistRows.length - 1" (click)="onMoveWork(i, 1)"><i class="fas fa-arrow-down"></i></button>
+                                                    <button type="button" class="cs-del" title="Remove" [disabled]="isSaving" (click)="onRemoveWork(row.LaborChartId)"><i class="fas fa-xmark"></i></button>
+                                                </td>
+                                            }
+                                        </tr>
+                                    }
+                                    @empty
+                                    {
+                                        <tr>
+                                            <td class="cs-none" [attr.colspan]="isViewMode ? 6 : 7">
+                                                {{ entity.BrandManagementId ? 'No work on the checklist yet.' : 'Pick the brand first (Service step).' }}
+                                            </td>
+                                        </tr>
+                                    }
+
+                                </tbody>
+
+                                <!-- Total : stays at the bottom of the list
+                                     while the rows scroll -->
+                                @if (checklistRows.length > 0)
+                                {
+                                    <tfoot>
+                                        <tr>
+                                            <td class="cs-r" colspan="4">Total</td>
+                                            <td class="cs-r">{{ checklistMinutes }}</td>
+                                            <td class="cs-r">{{ checklistCharge | number:'1.2-2' }}</td>
+                                            @if (!isViewMode)
+                                            {
+                                                <td></td>
+                                            }
+                                        </tr>
+                                    </tfoot>
+                                }
+
+                            </table>
+
+                        </div>
+
+                        <div class="cs-check-foot">
+                            <span><b>{{ checklistRows.length }}</b> works</span>
+                            <span><b>{{ checklistMinutes }}</b> minutes by the Labor Chart</span>
+                            <span>Labor Chart value <b>{{ checklistCharge | number:'1.2-2' }}</b></span>
+                            <span>Service Charge <b>{{ entity.ServiceCharge | number:'1.2-2' }}</b></span>
+                        </div>
+
+                    </section>
+
+                </div>
+
             </div>
 
             <!-- ================= RIGHT : the workspace ================= -->
@@ -254,8 +416,9 @@
                     </app-toggle-switch>
 
                     <ul class="ws-uses">
-                        <li><i class="fas fa-sliders"></i><span>Offered on job cards for any brand</span></li>
+                        <li><i class="fas fa-sliders"></i><span>Offered on job cards of its brand</span></li>
                         <li><i class="fas fa-book"></i><span>Its income ledger takes the service charge</span></li>
+                        <li><i class="fas fa-list-check"></i><span>Its checklist prints on the job card; a campaign waives these works</span></li>
                     </ul>
 
                 </div>

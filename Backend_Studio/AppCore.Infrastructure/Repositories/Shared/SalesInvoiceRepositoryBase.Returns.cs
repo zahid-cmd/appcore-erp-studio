@@ -3018,9 +3018,57 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
         // ('' = CAMPAIGN-DISCOUNT-<type>)
         Dictionary<string, decimal> campaigns = new(StringComparer.OrdinalIgnoreCase);
 
+        // (owner 2026-12-15) each discount goes back against the
+        // sales ledger of its own items : discount ledger ('' =
+        // the campaign purpose, "M" = membership) > sales ledger
+        var ownOf =
+            new Dictionary<string, Dictionary<string, decimal>>(StringComparer.OrdinalIgnoreCase);
+
+        const string MembershipKey = "M";
+
+        void OwnOf(string key, string salesLedger, decimal amount)
+        {
+            if (amount <= 0m)
+            {
+                return;
+            }
+
+            if (!ownOf.TryGetValue(key, out Dictionary<string, decimal>? bySales))
+            {
+                ownOf[key] = bySales = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
+            }
+
+            bySales[salesLedger] = bySales.GetValueOrDefault(salesLedger) + amount;
+        }
+
+        var ownSales =
+            new Dictionary<VoucherPostingLine, List<(string LedgerCode, decimal Amount)>>();
+
+        void OwnSales(string key)
+        {
+            if (journal.Count > 0 && ownOf.TryGetValue(key, out Dictionary<string, decimal>? bySales))
+            {
+                ownSales[journal[^1]] = bySales.Select(x => (x.Key, x.Value)).ToList();
+            }
+        }
+
         decimal baseVat = 0m, vatPayable = 0m, increase = 0m, reduction = 0m;
 
         decimal regCollection = 0m, regCommission = 0m;
+
+        // the offers of the sale that the distributor funded : only
+        // for the journal narration
+        List<long> offerIds =
+            lines.Where(x => x.PromotionalOfferId != null).Select(x => x.PromotionalOfferId!.Value).Distinct().ToList();
+        HashSet<long> distributorOffers =
+            offerIds.Count == 0
+                ? new HashSet<long>()
+                : (await _context.Set<PromotionalOffers>().AsNoTracking()
+                        .Where(x => offerIds.Contains(x.PromotionalOfferId) && x.FundedBy == "Distributor")
+                        .Select(x => x.PromotionalOfferId)
+                        .ToListAsync())
+                    .ToHashSet();
+        HashSet<string> distributorLedgers = new(StringComparer.OrdinalIgnoreCase);
 
         foreach (SalesReturnLines rline in rlines)
         {
@@ -3039,13 +3087,23 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             if (rline.DiscountSource == SourceMembership)
             {
                 membership += rline.CampaignMembershipAmount;
+
+                OwnOf(MembershipKey, product.SalesLedgerCode, rline.CampaignMembershipAmount);
             }
             else
             {
+                TLine? soldLine =
+                    lines.FirstOrDefault(x => x.SalesInvoiceLineId == rline.SalesInvoiceLineId);
                 string offerLedger =
-                    (lines.FirstOrDefault(x => x.SalesInvoiceLineId == rline.SalesInvoiceLineId)?.CampaignLedgerCode ?? string.Empty).Trim();
+                    (soldLine?.CampaignLedgerCode ?? string.Empty).Trim();
+                if (soldLine?.PromotionalOfferId != null && distributorOffers.Contains(soldLine.PromotionalOfferId.Value))
+                {
+                    distributorLedgers.Add(offerLedger);
+                }
 
                 campaigns[offerLedger] = campaigns.GetValueOrDefault(offerLedger) + rline.CampaignMembershipAmount;
+
+                OwnOf("C:" + offerLedger, product.SalesLedgerCode, rline.CampaignMembershipAmount);
             }
 
             special += rline.SpecialAmount;
@@ -3115,7 +3173,12 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 offer.Key.Length > 0 ? offer.Key : PostingLedgerCodes.Get(_context, Page.PurposeCampaignDiscount),
                 0m,
                 offer.Value,
-                offer.Key.Length > 0 ? "Offer discount returned (distributor)" : "Offer discount returned");
+                distributorLedgers.Contains(offer.Key) ? "Offer discount returned (distributor)" : "Offer discount returned");
+
+            if (offer.Value > 0m)
+            {
+                OwnSales("C:" + offer.Key);
+            }
         }
 
         if (membership != 0m)
@@ -3129,6 +3192,11 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             }
 
             Post(ledger, 0m, membership, $"Membership discount returned ({invoice.MembershipCardName}, {invoice.MembershipNo})");
+
+            if (membership > 0m)
+            {
+                OwnSales(MembershipKey);
+            }
         }
 
         if (special != 0m)
@@ -3165,10 +3233,18 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             Post(
                 reimburse
                     ? PostingLedgerCodes.Get(_context, PurposeVatReimbursementMb)
-                    : PostingLedgerCodes.Get(_context, PostingPurposes.PriceIncreaseIncome),
+                    : Page.PurposeVatPayable.Length > 0
+                        // SP / AC (owner 2026-12-15) : the VAT on the
+                        // value addition comes off VAT Payable
+                        ? PostingLedgerCodes.Get(_context, Page.PurposeVatPayable)
+                        : PostingLedgerCodes.Get(_context, PostingPurposes.PriceIncreaseIncome),
                 increase,
                 0m,
-                reimburse ? "VAT reimbursement on the bikes returned" : "VAT inside the price above the VAT paid at source (returned)");
+                reimburse
+                    ? "VAT reimbursement on the bikes returned"
+                    : Page.PurposeVatPayable.Length > 0
+                        ? "VAT payable on the value addition (returned)"
+                        : "VAT inside the price above the VAT paid at source (returned)");
         }
 
         if (reduction != 0m)
@@ -3176,10 +3252,16 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             Post(
                 reimburse
                     ? PostingLedgerCodes.Get(_context, PurposeVatReimbursementMb)
-                    : PostingLedgerCodes.Get(_context, PostingPurposes.PriceReductionExpense),
+                    : Page.PurposeVatReimbursement.Length > 0
+                        ? PostingLedgerCodes.Get(_context, Page.PurposeVatReimbursement)
+                        : PostingLedgerCodes.Get(_context, PostingPurposes.PriceReductionExpense),
                 0m,
                 reduction,
-                reimburse ? "VAT reimbursement on the bikes returned" : "VAT paid at source above the VAT inside the price (returned)");
+                reimburse
+                    ? "VAT reimbursement on the bikes returned"
+                    : Page.PurposeVatReimbursement.Length > 0
+                        ? "VAT reimbursement on the goods returned"
+                        : "VAT paid at source above the VAT inside the price (returned)");
         }
 
         // The commission goes back to its own account only where the
@@ -3463,7 +3545,8 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
         journal =
             AppCore.Infrastructure.Platform.Accounting.JournalGroupShaper.Shape(
                 journal,
-                sales.Keys.ToList());
+                sales.Keys.ToList(),
+                ownSales);
 
         // The accessories that come back with the bike (owner
         // 2026-12-01) : back in stock, the expense taken back - a

@@ -216,10 +216,48 @@ implements OnInit
         { header:'Actions', field:'actions', type:'actions', width:'90px', align:'center' }
     ];
 
-    readonly rowActions:
+    //===========================================================
+    // Daily Cash Remittance (owner 2026-12-13 : "same rule for all
+    // job list pages, control on the list page only") : while the
+    // cash of an earlier day is not remitted (switch ON) the list
+    // shows the message, its command and its working icons are
+    // greyed. '' = not blocked.
+    //===========================================================
+
+    cashBlock = '';
+
+    private loadCashBlock():
+        void
+    {
+        this.ws.getCashBlock().subscribe(text =>
+        {
+            this.cashBlock = text;
+
+            // a new list : the table reads the icons again
+            this.rowActions = [...this.rowActions];
+
+            this.cdr.detectChanges();
+        });
+    }
+
+    // true : stopped, the message was shown
+    private cashStopped():
+        boolean
+    {
+        if (!this.cashBlock)
+        {
+            return false;
+        }
+
+        this.toast.error('Blocked : Cash Not Remitted', this.cashBlock);
+
+        return true;
+    }
+
+    rowActions:
         ListTableRowAction[] =
     [
-        { key:'open', icon:'fas fa-truck-ramp-box', title:'Outsourcing of this job : see, add, cancel', tone:'primary' }
+        { key:'open', icon:'fas fa-truck-ramp-box', title:'Outsourcing of this job : see, add, cancel', tone:'primary', disabled:() => !!this.cashBlock, disabledTitle:'Blocked : the cash of an earlier day is not remitted' }
     ];
 
     searchText =
@@ -306,6 +344,11 @@ implements OnInit
     add(job?: string):
         void
     {
+        if (this.cashStopped())
+        {
+            return;
+        }
+
         void this.router.navigate(['../add'], { relativeTo:this.route, queryParams:job ? { job } : {} });
     }
 
@@ -387,6 +430,11 @@ implements OnInit
     loadJobs(quiet = false):
         void
     {
+        if (this.mode === 'list')
+        {
+            this.loadCashBlock();
+        }
+
         if (!quiet)
         {
             this.loading = true;
@@ -604,6 +652,55 @@ implements OnInit
         this.cdr.detectChanges();
     }
 
+    // The line of the page that is open in the pop-up (null : none)
+    private outPendingKey:
+        number | null = null;
+
+    // A double click on a line that is not saved yet (owner
+    // 2026-12-09) : the pop-up opens with it, Add puts the changed
+    // line back in its place
+    editPending(row: PendingOut):
+        void
+    {
+        const body = row.body;
+
+        this.openOut(row.work);
+
+        if (!this.outOpen)
+        {
+            return;
+        }
+
+        this.outPendingKey = row.key;
+        this.outEdit = row.editOf;
+        this.outWorkId = row.work ? body.ItemId ?? null : null;
+        this.outTyped = !row.work && (body.ItemKind === 'Other' || body.ItemId === null);
+        this.outPick = !row.work && !this.outTyped ? `${body.ItemKind}:${body.ItemId}` : null;
+        this.outCode = this.outTyped ? body.ItemCode ?? '' : '';
+        this.outName = this.outTyped ? body.ItemName ?? '' : '';
+        this.outVendorTyped = body.SupplierId === null || body.SupplierId === undefined;
+        this.outSupplierId = this.outVendorTyped ? null : body.SupplierId ?? null;
+        this.outVendor = this.outVendorTyped ? body.VendorName ?? '' : '';
+        this.outDate = (body.PurchaseDate ?? '').substring(0, 10);
+        this.outBill = body.BillNo ?? '';
+        this.outQty = this.quantityOf(body.Quantity);
+        this.outCost = String(Number(body.CostRate) || 0);
+        this.outSell = String(Number(body.SellRate) || 0);
+        this.outNote = body.Note ?? '';
+
+        this.cdr.detectChanges();
+    }
+
+    // A double click on a saved entry : the same as its pencil
+    onRowDouble(row: OutsourcedPart):
+        void
+    {
+        if (row.Status === 'Posted' && row.PublicId && this.canOutsource && !this.isChanged(row))
+        {
+            this.editOut(row);
+        }
+    }
+
     removePending(row: PendingOut):
         void
     {
@@ -655,6 +752,14 @@ implements OnInit
                 {
                     this.outSaving = false;
                     this.toast.success('Success', `${saved} ${saved === 1 ? 'line was' : 'lines were'} saved.`);
+
+                    // all saved : back to the list (owner 2026-12-09)
+                    if (this.pending.length === 0 && publicId === this.jobId)
+                    {
+                        void this.router.navigate(['../list'], { relativeTo:this.route });
+                        return;
+                    }
+
                     this.loadJobs(true);
                     this.cdr.detectChanges();
                 });
@@ -931,6 +1036,7 @@ implements OnInit
 
         this.outOpen = true;
         this.outEdit = null;
+        this.outPendingKey = null;
         this.outWork = work;
         this.outWorkId = null;
         this.outTyped = false;
@@ -1186,10 +1292,13 @@ implements OnInit
 
         const editOf = this.outEdit;
 
+        // a line of the page that was opened by a double click
+        const pendingKey = this.outPendingKey;
+
         this.pending =
         [
             // a second change of the same entry takes the place of the first
-            ...this.pending.filter(x => !editOf || x.editOf?.PublicId !== editOf.PublicId),
+            ...this.pending.filter(x => x.key !== pendingKey && (!editOf || x.editOf?.PublicId !== editOf.PublicId)),
             {
                 key:++this.pendingKey,
                 work,
@@ -1206,9 +1315,10 @@ implements OnInit
         ];
 
         // a change of a saved entry : the pop-up closes
-        if (editOf)
+        if (editOf || pendingKey !== null)
         {
             this.outEdit = null;
+            this.outPendingKey = null;
             this.outOpen = false;
             this.cdr.detectChanges();
             return;

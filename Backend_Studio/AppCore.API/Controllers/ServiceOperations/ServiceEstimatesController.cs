@@ -79,6 +79,12 @@ public class ServiceEstimatesController
     public Task<IActionResult> GetNextNo([FromQuery] long branchId, [FromQuery] string? date) =>
         Run(async () => Ok(new { EstimateNo = await _repository.PeekNoAsync(branchId, date) }), "The estimate number could not be read.");
 
+    // The discount, the VAT and what the customer pays, as the job
+    // bill will count them : read only (owner 2026-12-17)
+    [HttpPost("pricing")]
+    public Task<IActionResult> Pricing([FromBody] SaveServiceEstimateDto? dto) =>
+        Run(async () => Ok(await _repository.PriceAsync(dto ?? new SaveServiceEstimateDto())), "The estimate could not be counted.");
+
     // The Estimate Charge is collected (a Receipt Voucher is posted)
     [HttpPost("{publicId:guid}/collect-charge")]
     public Task<IActionResult> CollectCharge(Guid publicId, [FromBody] CollectEstimateChargeDto? dto) =>

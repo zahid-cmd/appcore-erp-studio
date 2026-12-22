@@ -45,6 +45,9 @@ import { textToDate as hrToDate, dateToText as hrToText } from '../../../../shar
 
 import { WsService } from '../../shared/ws.service';
 import { openWorkInProgressPrint } from '../../print/work-in-progress.print';
+import { openServiceReportPrint } from '../../print/service-report.print';
+import { SummaryLineComponent, SummaryLineItem } from '../../../../shared/components/layout/summary-line/summary-line';
+import { ControlTab, ControlTabsComponent } from '../../../../shared/components/controls/control-tabs/control-tabs';
 
 import
 {
@@ -130,6 +133,25 @@ const REPORTS:
         empty:'No part sits on an open job.',
         asOf:true,
         print:true
+    },
+    // Service Campaign (owner 2026-12-11)
+    'campaign-summary':
+    {
+        title:'Campaign Summary',
+        subtitle:'Campaign by campaign : bikes served, service charges gone free, parts and lubricants billed and their discount',
+        icon:'fas fa-bullhorn',
+        search:'Campaign no or name...',
+        empty:'No job bill of the period carries a campaign.',
+        print:true
+    },
+    'campaign-details':
+    {
+        title:'Campaign Details',
+        subtitle:'Bill by bill : what each bike got under the campaign',
+        icon:'fas fa-list-check',
+        search:'Campaign, bill, job card, customer, bike...',
+        empty:'No job bill of the period carries a campaign.',
+        print:true
     }
 };
 
@@ -160,7 +182,9 @@ const REPORTS:
         CommandCenterComponent,
         ListTableComponent,
         PaginationComponent,
-        ToastComponent
+        ToastComponent,
+        SummaryLineComponent,
+        ControlTabsComponent
     ],
 
     templateUrl:'./service-reports.html',
@@ -207,7 +231,19 @@ implements OnInit
         footerHeight:56
     };
 
-    readonly listActions =
+    // Campaign Report (owner 2026-12-13) : the list is campaign by
+    // campaign, the View icon of a row opens the bills of that one
+    // campaign. The other reports have no row icon.
+    get listActions():
+        { view: boolean; edit: boolean; delete: boolean }
+    {
+        return this.report === 'campaign-summary' ? this.viewActions : this.noActions;
+    }
+
+    private readonly viewActions =
+        { view:true, edit:false, delete:false };
+
+    private readonly noActions =
         { view:false, edit:false, delete:false };
 
     columns:
@@ -220,6 +256,120 @@ implements OnInit
         any[] = [];
 
     // The closing figures of the report, as one line
+    // The campaign reports (owner 2026-12-12) : the totals are a
+    // summary line below the list, the Service Center on the right
+    get isCampaign():
+        boolean
+    {
+        return this.report.startsWith('campaign-');
+    }
+
+    // One list, no Details tab (owner 2026-12-13 : "the details tab
+    // should not have multi campaign detailing") : the campaigns of
+    // the period; View on a row shows the bills of that campaign
+    // alone, the back arrow comes back. The period and the service
+    // center stay.
+    campaignOf: { no: string; name: string } | null = null;
+
+    // the search of the list, kept while a campaign is open
+    private listSearch = '';
+
+    // the search inside the bills of the campaign (not sent)
+    private detailFind = '';
+
+    get campaignTabs(): ControlTab[]
+    {
+        return this.campaignOf
+            ? [{ id:'one', label:this.campaignOf.no }]
+            : [{ id:'one', label:'Campaigns' }];
+    }
+
+    readonly campaignTab = 'one';
+
+    onView(row: any):
+        void
+    {
+        if (this.report !== 'campaign-summary')
+        {
+            return;
+        }
+
+        const at = this.reportColumns.findIndex(x => x.Header === 'Campaign');
+
+        const no = String(row?.['c' + at] ?? '').trim();
+
+        if (at < 0 || !no)
+        {
+            return;
+        }
+
+        const name = String(row?.['s' + at] ?? '').trim();
+
+        this.campaignOf = { no, name };
+        this.listSearch = this.searchText;
+        this.searchText = '';
+        this.detailFind = '';
+        this.report = 'campaign-details';
+        this.words =
+            {
+                ...REPORTS['campaign-details'],
+                title:'Campaign Details',
+                subtitle:`${no}${name ? ' - ' + name : ''} : bill by bill, what each bike got`,
+                search:'Bill, job card, customer, bike...',
+                icon:'fas fa-bullhorn'
+            };
+
+        this.clearRows();
+        this.load();
+    }
+
+    backToCampaigns():
+        void
+    {
+        if (!this.campaignOf)
+        {
+            return;
+        }
+
+        this.campaignOf = null;
+        this.searchText = this.listSearch;
+        this.detailFind = '';
+        this.report = 'campaign-summary';
+        this.words = this.campaignWords(this.report);
+
+        this.clearRows();
+        this.load();
+    }
+
+    private clearRows():
+        void
+    {
+        // the other list is not as wide : back to its left edge
+        document.querySelector('.page-canvas')?.scrollTo({ left:0 });
+
+        this.all = [];
+        this.rows = [];
+        this.columns = [];
+        this.summaryItems = [];
+    }
+
+    // the columns of the report as the server gave them
+    private reportColumns: { Header: string }[] = [];
+
+    // one page for the two : its name stays, the line under it and
+    // the search hint follow the tab
+    private campaignWords(tab: string):
+        Words
+    {
+        return { ...REPORTS[tab], title:'Campaign Report', icon:'fas fa-bullhorn' };
+    }
+
+    summaryItems: SummaryLineItem[] = [];
+
+    summaryNoun = '';
+
+    summaryDetail = '';
+
     totalsText =
         '';
 
@@ -269,6 +419,14 @@ implements OnInit
         this.words =
             REPORTS[this.report];
 
+        // Campaign Report : one page, it opens on Summary
+        if (url.includes('/campaign-report'))
+        {
+            this.report = 'campaign-summary';
+
+            this.words = this.campaignWords(this.report);
+        }
+
         this.load();
     }
 
@@ -282,7 +440,7 @@ implements OnInit
         this.cdr.detectChanges();
 
         this.ws
-            .getReport(this.report, this.from, this.to, this.branchId, this.searchText.trim())
+            .getReport(this.report, this.from, this.to, this.branchId, this.campaignOf ? this.campaignOf.no : this.searchText.trim())
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe(
             {
@@ -325,6 +483,8 @@ implements OnInit
 
         const columns = report.Columns ?? [];
 
+        this.reportColumns = columns;
+
         this.columns =
             [
                 { header:'#', field:'serial', type:'serial', width:'50px', align:'center' },
@@ -349,7 +509,14 @@ implements OnInit
                         };
                     })
                     .filter(x => x.own)
-                    .map(({ own, ...x }) => x as ListTableColumn)
+                    // the bills of one campaign : its column would
+                    // say the same on every row
+                    .filter(x => !(this.campaignOf && x.header === 'Campaign'))
+                    .map(({ own, ...x }) => x as ListTableColumn),
+                // Campaign Report : View opens the bills of the campaign
+                ...(this.report === 'campaign-summary'
+                    ? [{ header:'Actions', field:'actions', type:'actions', width:'90px', align:'center' } as ListTableColumn]
+                    : [])
             ];
 
         this.all =
@@ -380,6 +547,41 @@ implements OnInit
                 .filter(x => !!x)
                 .join('   |   ');
 
+        if (this.isCampaign)
+        {
+            const totals = report.Totals ?? [];
+
+            // the total of a column, by its header
+            const of =
+                (header: string): string => totals[columns.findIndex(x => x.Header === header)] ?? '';
+
+            const first = totals[0] ?? '';
+
+            const count =
+                (word: string): string => (new RegExp('(\\d+) ' + word).exec(first) ?? [])[1] ?? '';
+
+            const summary = this.report === 'campaign-summary';
+
+            this.summaryNoun = summary ? 'campaigns' : 'bills';
+
+            this.summaryItems =
+                [
+                    { label:'Total', value:summary ? (count('campaign') || '0') : (count('bill') || '0'), tone:'' },
+                    ...(summary ? [{ label:'Bills', value:of('Bills') || '0', tone:'' as const, icon:'fas fa-file-invoice', share:false }] : []),
+                    { label:'Bikes Served', value:summary ? (of('Bikes') || '0') : (count('bike') || '0'), tone:'', icon:'fas fa-motorcycle', share:false },
+                    { label:'Service Free', value:of('Service Free') || '0.00', tone:'ok', share:false },
+                    { label:'Parts Disc.', value:of('Parts Discount') || '0.00', tone:'warn', share:false },
+                    { label:'Lubr. Disc.', value:of('Lubricant Discount') || '0.00', tone:'warn', share:false },
+                    { label:'Total Disc.', value:of('Discount') || '0.00', tone:'bad', icon:'fas fa-bullhorn', share:false },
+                    { label:'Bill Amount', value:of('Bill Amount') || '0.00', tone:'', icon:'fas fa-coins', share:false }
+                ];
+
+            this.summaryDetail =
+                `Billed : Service ${of('Service') || '0.00'} · Parts ${of('Spare Parts') || '0.00'} · Lubricants ${of('Lubricants') || '0.00'}`;
+
+            this.totalsText = '';
+        }
+
         this.cut = !!report.Cut;
 
         this.currentPage = 1;
@@ -389,11 +591,20 @@ implements OnInit
     private apply():
         void
     {
-        this.totalRecords = this.all.length;
+        // inside a campaign : its bills are searched here, the
+        // server gave all of them
+        const find = this.campaignOf ? this.detailFind.trim().toLowerCase() : '';
+
+        const list =
+            find
+                ? this.all.filter(x => Object.values(x).some(v => String(v ?? '').toLowerCase().includes(find)))
+                : this.all;
+
+        this.totalRecords = list.length;
 
         const start = (this.currentPage - 1) * this.pageSize;
 
-        this.rows = this.all.slice(start, start + this.pageSize);
+        this.rows = list.slice(start, start + this.pageSize);
 
         this.cdr.detectChanges();
     }
@@ -403,6 +614,15 @@ implements OnInit
         void
     {
         this.searchText = value ?? '';
+
+        if (this.campaignOf)
+        {
+            this.detailFind = this.searchText;
+            this.currentPage = 1;
+            this.apply();
+
+            return;
+        }
 
         clearTimeout(this.searchTimer);
 
@@ -435,7 +655,10 @@ implements OnInit
     print():
         void
     {
-        const problem = openWorkInProgressPrint(this.router, this.branchId, this.searchText.trim());
+        const problem =
+            this.report === 'work-in-progress'
+                ? openWorkInProgressPrint(this.router, this.branchId, this.searchText.trim())
+                : openServiceReportPrint(this.router, this.report, this.from, this.to, this.branchId, this.campaignOf ? this.campaignOf.no : this.searchText.trim());
 
         if (problem)
         {

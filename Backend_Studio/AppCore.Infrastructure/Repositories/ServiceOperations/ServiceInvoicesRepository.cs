@@ -52,6 +52,18 @@ internal static class Sb
 
     public const string PurposeOtherIncome = "SERVICE-OTHER-INCOME";
 
+    // The General Service line of a job card (written with this
+    // code, WorkshopRepositories.GeneralLineCode) : it is the
+    // Customized Service the brand's Service Policy picks (owner
+    // 2026-12-10), so its income goes to that service's ledger.
+    public const string GeneralServiceCode = "GENERAL-SERVICE";
+
+    // Special Service (owner 2026-12-11) : the line of the Customized
+    // Service a Special Service job was opened for; billed the same way
+    public const string SpecialServiceCode = "SPECIAL-SERVICE";
+
+    public static bool IsOpeningService(string? code) => code == GeneralServiceCode || code == SpecialServiceCode;
+
     public const string PurposeOutsideIncome = "OUTSIDE-WORK-INCOME";
 
     public const string PurposeOutsideCost = "OUTSIDE-WORK-COST";
@@ -64,6 +76,15 @@ internal static class Sb
     public const string VatService = "Service Charges";
 
     public const string VatSpareParts = "Spare Parts";
+
+    // Posting Setup : VAT on the value addition (owner 2026-12-15)
+    public const string PurposeVatPayableSpareParts = "VAT-PAYABLE-SP";
+    public const string PurposeVatPayableAccessories = "VAT-PAYABLE-AC";
+
+    // the other way : VAT paid at source above the VAT collected
+    // waits here, as on the motor bikes (never an expense)
+    public const string PurposeVatReimbursementSpareParts = "VAT-REIMB-SP";
+    public const string PurposeVatReimbursementAccessories = "VAT-REIMB-AC";
 
     public const string VatAccessories = "Accessories";
 
@@ -230,6 +251,20 @@ public class ServiceInvoicesRepository
 
         public string VatLedger { get; set; } = string.Empty;
 
+        // A part (owner 2026-12-15 : the same style as the counter
+        // sale and the motor bikes) : the VAT Current Account is
+        // credited with the VAT paid at source of the units (what the
+        // purchase debited), the VAT above it is the VAT on the value
+        // addition (VAT Payable); a VAT below it : VAT Reimbursement
+        // (adjusted against the VAT payable when the VAT is paid)
+        public bool SplitVat { get; set; }
+
+        public decimal BaseVat { get; set; }
+
+        public string VatPayableLedger { get; set; } = string.Empty;
+
+        public string VatReimbursementLedger { get; set; } = string.Empty;
+
         // SV / SP / AC (VAT register)
         public string ProductType { get; set; } = "SV";
 
@@ -278,6 +313,24 @@ public class ServiceInvoicesRepository
         public string MemberDiscountLedger { get; set; } = string.Empty;
 
         public decimal MemberDiscount => Lines.Sum(x => x.Dto.MemberDiscount);
+
+        // The Service Campaign of the job : what it took off the
+        // lines goes to the campaign's own ledger
+        public long? CampaignId { get; set; }
+
+        public string CampaignNo { get; set; } = string.Empty;
+
+        public string CampaignName { get; set; } = string.Empty;
+
+        public string CampaignFreeService { get; set; } = string.Empty;
+
+        public string CampaignLedger { get; set; } = string.Empty;
+
+        public decimal CampaignDiscount => Lines.Sum(x => x.Dto.CampaignDiscount);
+
+        // The membership discount is on the bill and the switch "Item
+        // Discount Allowed to Card Holders" is off (owner 2026-12-09)
+        public bool ItemDiscountLocked { get; set; }
 
         public string OutsideCostLedger { get; set; } = string.Empty;
 
@@ -359,6 +412,38 @@ public class ServiceInvoicesRepository
             priced.Errors.Add($"The invoice cannot be dated before the job card ({HrCalendar.Day(card.JobDate)}).");
         }
 
+        // Daily Cash Remittance (owner 2026-12-13 : "block close job
+        // too") : with the switch of Spare Parts & Lubricant Sales ON
+        // (job bills count there as Workshop Sale), no new job bill
+        // while cash of an earlier day is still not sent to the
+        // Central Cash. The same rule and the same message as on the
+        // sales invoice; the workshop keeps working, the bill waits.
+        string cashBlock =
+            await AppCore.Infrastructure.Platform.Accounting.CashRemittanceRules.BlockTextAsync(
+                _context,
+                card.BranchId,
+                "SP",
+                HrCalendar.Today());
+
+        if (cashBlock.Length > 0)
+        {
+            priced.Errors.Add(cashBlock);
+        }
+
+        // Bill Date (owner 2026-12-11) : not before the work was done
+        // (the date given on Work Done), else not before the
+        // assignment of the job
+        DateOnly? workedOn =
+            card.WorkDoneOn != null ? DateOnly.FromDateTime(card.WorkDoneOn.Value.AddHours(6)) : card.AssignDate;
+
+        if (workedOn != null && date >= card.JobDate && date < workedOn)
+        {
+            priced.Errors.Add(
+                card.WorkDoneOn != null
+                    ? $"The Bill Date cannot be before the work was done ({workedOn:dd-MMM-yyyy})."
+                    : $"The Bill Date cannot be before the Assign Date of the job ({workedOn:dd-MMM-yyyy}).");
+        }
+
         if (dto.Closing)
         {
             if (!Sb.Closable.Contains(card.Status))
@@ -380,7 +465,8 @@ public class ServiceInvoicesRepository
         // cost of its parts is posted
         bool billed = card.JobType != Ws.Internal;
 
-        SalesVat? serviceRule = billed ? await RuleAsync(Sb.VatService, date) : null;
+        // switch Sales VAT Applicable : Service Charges (VAT Configuration)
+        SalesVat? serviceRule = billed && (await _vatApplicability.GetAsync("SV", date)).SalesVatApplicable ? await RuleAsync(Sb.VatService, date) : null;
 
         string serviceVatLedger = PostingLedgerCodes.TryGet(_context, PostingPurposes.VatServiceCharges);
 
@@ -398,6 +484,13 @@ public class ServiceInvoicesRepository
         List<long> scheduledIds = Ids("Scheduled");
         List<long> laborIds = Ids("LaborChart");
         List<long> customizedIds = Ids("Customized");
+
+        // ... and the Customized Service of the General Service line
+        customizedIds =
+            customizedIds
+                .Concat(services.Where(x => x.ItemKind == "Other" && Sb.IsOpeningService(x.ItemCode) && x.ItemId != null).Select(x => x.ItemId!.Value))
+                .Distinct()
+                .ToList();
         List<long> membershipIds = Ids("Membership");
 
         Dictionary<long, ScheduledServices> scheduled =
@@ -564,6 +657,16 @@ public class ServiceInvoicesRepository
 
                     break;
 
+                // The General Service : the ledger of its Customized
+                // Service. A line made before 2026-12-10 has no
+                // service : Other Service Income, as it was
+                case "Other" when Sb.IsOpeningService(s.ItemCode):
+                    line.IncomeLedger =
+                        s.ItemId != null
+                            ? (customized.TryGetValue(s.ItemId.Value, out string? general) ? general : string.Empty)
+                            : otherIncome;
+                    break;
+
                 default:
                     line.IncomeLedger = otherIncome;
                     break;
@@ -572,7 +675,9 @@ public class ServiceInvoicesRepository
             if (line.Dto.Amount > 0m && line.IncomeLedger.Length == 0)
             {
                 priced.Errors.Add(
-                    s.ItemKind == "Other" || s.ItemId == null
+                    s.ItemKind == "Other" && Sb.IsOpeningService(s.ItemCode) && s.ItemId != null
+                        ? $"{s.ItemName} has no income ledger (Service Setup > Customized Services)."
+                    : s.ItemKind == "Other" || s.ItemId == null
                         ? $"{s.ItemName} is typed labour : select the Other Service Income ledger ({Sb.PostingPage})."
                         : $"{s.ItemName} has no income ledger (Service Setup).");
             }
@@ -616,6 +721,56 @@ public class ServiceInvoicesRepository
                 })
                 .Where(x => x.Quantity > 0m)
                 .ToList();
+
+        // The VAT paid at source of the units still on the job : the
+        // batches each issue took (less what went back), by item
+        var sourceVat = new Dictionary<string, decimal>();
+
+        if (issued.Count > 0)
+        {
+            List<long> issueLineIds = issued.Select(x => x.PartsIssueLineId).ToList();
+
+            var slices =
+                await _context.Set<StockAllocations>().AsNoTracking()
+                    .Where(x => x.DocumentType == VoucherTypes.WorkshopPartsIssue && issueLineIds.Contains(x.DocumentLineId) && !x.IsReversed)
+                    .Select(x => new { x.StockAllocationId, x.StockBatchId, x.DocumentLineId, x.Quantity })
+                    .ToListAsync();
+
+            List<long> sliceIds = slices.Select(x => x.StockAllocationId).ToList();
+
+            Dictionary<long, decimal> wentBack =
+                (await _context.Set<PartsReturnAllocations>().AsNoTracking()
+                    .Where(x => sliceIds.Contains(x.StockAllocationId))
+                    .Select(x => new { x.StockAllocationId, x.Quantity })
+                    .ToListAsync())
+                .GroupBy(x => x.StockAllocationId)
+                .ToDictionary(x => x.Key, x => x.Sum(v => v.Quantity));
+
+            List<long> batchIds = slices.Select(x => x.StockBatchId).Distinct().ToList();
+
+            Dictionary<long, decimal> vatOfBatch =
+                await _context.Set<StockBatches>().AsNoTracking()
+                    .Where(x => batchIds.Contains(x.StockBatchId))
+                    .ToDictionaryAsync(x => x.StockBatchId, x => x.SourceVatPerUnit);
+
+            Dictionary<long, string> itemOfLine =
+                issued.ToDictionary(x => x.PartsIssueLineId, x => $"{x.ItemKind}:{x.ItemId}");
+
+            foreach (var slice in slices)
+            {
+                decimal left = slice.Quantity - (wentBack.TryGetValue(slice.StockAllocationId, out decimal back) ? back : 0m);
+
+                if (left > 0m && itemOfLine.TryGetValue(slice.DocumentLineId, out string? item) && vatOfBatch.TryGetValue(slice.StockBatchId, out decimal perUnit))
+                {
+                    Sb.Add(sourceVat, item, left * perUnit);
+                }
+            }
+        }
+
+        string sparePayableLedger = PostingLedgerCodes.TryGet(_context, Sb.PurposeVatPayableSpareParts);
+        string accessoryPayableLedger = PostingLedgerCodes.TryGet(_context, Sb.PurposeVatPayableAccessories);
+        string spareReimbursementLedger = PostingLedgerCodes.TryGet(_context, Sb.PurposeVatReimbursementSpareParts);
+        string accessoryReimbursementLedger = PostingLedgerCodes.TryGet(_context, Sb.PurposeVatReimbursementAccessories);
 
         List<long> spareIds = groups.Where(x => x.ItemKind == Wp.SparePart).Select(x => x.ItemId).ToList();
         List<long> accessoryIds = groups.Where(x => x.ItemKind == Wp.Accessory).Select(x => x.ItemId).ToList();
@@ -732,6 +887,12 @@ public class ServiceInvoicesRepository
 
             ApplyVat(line, accessory ? accessoryRule : spareRule, accessory ? accessoryVatLedger : spareVatLedger, priced);
 
+            line.SplitVat = true;
+            line.VatPayableLedger = accessory ? accessoryPayableLedger : sparePayableLedger;
+            line.VatReimbursementLedger = accessory ? accessoryReimbursementLedger : spareReimbursementLedger;
+            line.BaseVat =
+                decimal.Round(sourceVat.TryGetValue($"{g.ItemKind}:{g.ItemId}", out decimal atSource) ? atSource : 0m, 0, MidpointRounding.AwayFromZero);
+
             priced.Lines.Add(line);
         }
 
@@ -764,6 +925,10 @@ public class ServiceInvoicesRepository
             }
 
             ApplyVat(line, spareRule ?? (billed && (await _vatApplicability.GetAsync("SP", date)).SalesVatApplicable ? await RuleAsync(Sb.VatSpareParts, date) : null), spareVatLedger, priced);
+
+            // (never in stock : no VAT was paid at source)
+            line.SplitVat = true;
+            line.VatPayableLedger = sparePayableLedger;
 
             priced.Lines.Add(line);
         }
@@ -864,6 +1029,10 @@ public class ServiceInvoicesRepository
                 }
 
                 ApplyVat(line, accessory ? boughtAccessoryRule : boughtSpareRule, accessory ? accessoryVatLedger : spareVatLedger, priced);
+
+                // (bought outside, never in stock : no VAT at source)
+                line.SplitVat = true;
+                line.VatPayableLedger = accessory ? accessoryPayableLedger : sparePayableLedger;
 
                 priced.Lines.Add(line);
             }
@@ -1032,6 +1201,9 @@ public class ServiceInvoicesRepository
                 l.Dto.Amount <= 0m || l.Dto.IsFree || l.MemberValue > 0m ? 0m
                 : l.Dto.LineType == Sb.Service ? service
                 : l.Dto.LineType != Sb.Part ? 0m
+                // a part bought outside for the job : no discount,
+                // like the outside works (owner 2026-12-12)
+                : l.Dto.IsOutsourced ? 0m
                 : l.Dto.ItemKind == Wp.Accessory ? accessory
                 : l.Dto.IsLubricant ? lubricant
                 : spare;
@@ -1077,9 +1249,163 @@ public class ServiceInvoicesRepository
             }
         }
 
+        //-------------------------------------------------------
+        // The Service Campaign (owner 2026-12-11) : the campaign the
+        // bike falls under on the JOB DATE (ServiceCampaigns).
+        //   * the campaign's free Customized Service on the job (the
+        //     General / Special Service line, or a Customized line)
+        //     and every Labor Chart work on that service's checklist :
+        //     waived in full, on every visit
+        //   * another Customized Service on the job : waived by the
+        //     Labor Chart value of the works its checklist shares
+        //     with the campaign's, never more than the charge of the
+        //     campaign's free service nor the line
+        //   * a spare part / lubricant : the campaign's parts rows
+        // Any other labour is charged. A free line (scheduled free,
+        // membership) is counted as itself : nothing more. The line
+        // is billed in full; the waiver is its campaign discount.
+        // Against the membership discount a line takes the better of
+        // the two, never both (owner 2026-12-09).
+        //-------------------------------------------------------
+        LiveServiceCampaign? campaign = billed ? await ServiceCampaigns.FindAsync(_context, card) : null;
+
+        if (campaign != null)
+        {
+            priced.CampaignNo = campaign.OfferNo;
+            priced.CampaignName = campaign.Name;
+            priced.CampaignFreeService = campaign.FreeServiceName;
+
+            List<long> otherIds = customizedIds.Where(x => x != campaign.FreeServiceId).ToList();
+
+            Dictionary<long, List<long>> otherWorks =
+                campaign.FreeServiceId == null || otherIds.Count == 0
+                    ? new Dictionary<long, List<long>>()
+                    : (await _context.Set<CustomizedServiceChecklists>().AsNoTracking()
+                            .Where(x => otherIds.Contains(x.CustomizedServiceId))
+                            .Select(x => new { x.CustomizedServiceId, x.LaborChartId })
+                            .ToListAsync())
+                        .GroupBy(x => x.CustomizedServiceId)
+                        .ToDictionary(g => g.Key, g => g.Select(x => x.LaborChartId).ToList());
+
+            List<long> campaignPartIds =
+                priced.Lines
+                    .Where(l => l.Dto.LineType == Sb.Part && l.Dto.ItemKind == Wp.SparePart && l.Dto.ItemId != null)
+                    .Select(l => l.Dto.ItemId!.Value)
+                    .Distinct()
+                    .ToList();
+
+            var partPlaces =
+                campaign.Parts.Count == 0 || campaignPartIds.Count == 0
+                    ? new()
+                    : (await _context.Set<SpareParts>().AsNoTracking()
+                            .Where(x => campaignPartIds.Contains(x.SparePartId))
+                            .Select(x => new { x.SparePartId, x.ProductCategoryId, x.ProductSubCategoryId })
+                            .ToListAsync())
+                        .ToDictionary(x => x.SparePartId);
+
+            List<long> placeCategoryIds = partPlaces.Values.Select(x => x.ProductCategoryId).Distinct().ToList();
+
+            var placeCategories =
+                (await _context.Set<ProductCategory>().AsNoTracking()
+                    .Where(x => placeCategoryIds.Contains(x.ProductCategoryId))
+                    .Select(x => new { x.ProductCategoryId, x.BrandManagementId, x.CategoryType })
+                    .ToListAsync())
+                .ToDictionary(x => x.ProductCategoryId);
+
+            foreach (PricedLine l in priced.Lines)
+            {
+                ServiceInvoiceLineDto x = l.Dto;
+
+                // (a part bought outside for the job : no discount,
+                // owner 2026-12-12)
+                if (x.Amount <= 0m || x.IsFree || l.MemberValue > 0m || x.ItemId == null || x.IsOutsourced)
+                {
+                    continue;
+                }
+
+                decimal give = 0m;
+
+                if (x.LineType == Sb.Service && campaign.FreeServiceId != null)
+                {
+                    bool package = x.ItemKind == "Customized" || (x.ItemKind == "Other" && Sb.IsOpeningService(x.ItemCode));
+
+                    if (x.ItemKind == "LaborChart" && campaign.Works.ContainsKey(x.ItemId.Value))
+                    {
+                        give = x.Amount;
+                    }
+                    else if (package && x.ItemId == campaign.FreeServiceId)
+                    {
+                        give = x.Amount;
+                    }
+                    else if (package && otherWorks.TryGetValue(x.ItemId.Value, out List<long>? works))
+                    {
+                        decimal common = works.Where(campaign.Works.ContainsKey).Distinct().Sum(w => campaign.Works[w]);
+
+                        give = Math.Min(x.Amount, Math.Min(Ws.Round(common), Ws.Round(campaign.FreeServiceCharge)));
+                    }
+                }
+                else if (x.LineType == Sb.Part && x.ItemKind == Wp.SparePart && partPlaces.TryGetValue(x.ItemId.Value, out var place))
+                {
+                    bool known = placeCategories.TryGetValue(place.ProductCategoryId, out var category);
+
+                    give =
+                        campaign.PartDiscount(
+                            x.ItemId.Value,
+                            place.ProductCategoryId,
+                            place.ProductSubCategoryId,
+                            known ? (category!.CategoryType ?? string.Empty).Trim() : string.Empty,
+                            known ? category!.BrandManagementId : null,
+                            x.Quantity,
+                            x.Amount);
+                }
+
+                give = Math.Min(give, x.Amount);
+
+                // (the better of the card and the campaign, never both)
+                // The same amount from both : the card wins (owner
+                // 2026-12-12)
+                if (give <= 0m || give <= x.MemberDiscount)
+                {
+                    continue;
+                }
+
+                x.MemberDiscount = 0m;
+                x.CampaignDiscount = give;
+                x.Discount = give;
+            }
+
+            if (priced.CampaignDiscount > 0m)
+            {
+                priced.CampaignId = campaign.Id;
+                priced.CampaignLedger = campaign.LedgerCode;
+
+                if (priced.CampaignLedger.Length == 0)
+                {
+                    priced.Errors.Add($"Campaign {campaign.OfferNo} {campaign.Name} has no ledger of its own : open it on Promotional Offers - Service and save it again.");
+                }
+            }
+        }
+
         decimal itemPercent = billed ? dto.ItemDiscountPercent : 0m;
 
         decimal itemAmount = billed ? Ws.Round(dto.ItemDiscountAmount) : 0m;
+
+        // A card holder's bill (owner 2026-12-09) : the membership
+        // discount is given, an item discount on top is taken only
+        // with the switch "Item Discount Allowed to Card Holders"
+        // (Workshop Configuration)
+        if (priced.MemberDiscount > 0m && !(await Ws.SwitchesAsync(_context)).ItemDiscountForMembers)
+        {
+            priced.ItemDiscountLocked = true;
+
+            if (itemPercent != 0m || itemAmount != 0m)
+            {
+                priced.Errors.Add($"The bill has the membership discount of {priced.MembershipCardName} : an item discount on top is not allowed (Workshop Configuration > Item Discount Allowed to Card Holders).");
+            }
+
+            itemPercent = 0m;
+            itemAmount = 0m;
+        }
 
         if (itemPercent < 0m || itemPercent > 100m)
         {
@@ -1145,18 +1471,37 @@ public class ServiceInvoicesRepository
             }
         }
 
+        // The VAT of the parts is final now : the ledgers its split
+        // needs (owner 2026-12-15)
+        if (priced.Lines.Any(x => x.SplitVat && x.Dto.VatAmount > x.BaseVat && x.VatPayableLedger.Length == 0))
+        {
+            priced.Errors.Add("A part carries VAT above the VAT paid at source : choose the ledger of VAT Payable - Spare Parts & Lubricants / VAT Payable - Accessories (Accounts Setup > Posting Setup, group VAT Payable).");
+        }
+
+        if (priced.Lines.Any(x => x.SplitVat && x.Dto.VatAmount > 0m && x.BaseVat > x.Dto.VatAmount && x.VatReimbursementLedger.Length == 0))
+        {
+            priced.Errors.Add("A part carries less VAT than the VAT paid at source : choose the ledger of VAT Reimbursement - Spare Parts & Lubricants / VAT Reimbursement - Accessories (Accounts Setup > Posting Setup, group VAT Reimbursement).");
+        }
+
         //-------------------------------------------------------
         // The Estimate Charge the customer paid on the estimate of
         // this job card comes off : the customer took the service
         //-------------------------------------------------------
 
-        ServiceEstimates? paidEstimate =
-            !billed
-                ? null
-                : await _context.Set<ServiceEstimates>().AsNoTracking()
-                    .Where(x => x.JobCardId == card.JobCardId && !x.IsDeleted && x.ChargeCollected && x.ChargeInvoiceNo == "" && x.Status != Est.Revised && x.ChargeTotal > 0m)
-                    .OrderByDescending(x => x.ServiceEstimateId)
-                    .FirstOrDefaultAsync();
+        // (owner 2026-12-18) only when the job is on the day of the
+        // estimate : a customer who comes back another day paid for
+        // the estimate, the charge is not given back
+        var paid =
+            billed
+                ? await Est.PaidChargeAsync(_context, card.JobCardId, card.JobDate)
+                : (Estimate: null, SameDay: false);
+
+        ServiceEstimates? paidEstimate = paid.SameDay ? paid.Estimate : null;
+
+        if (paid.Estimate != null && !paid.SameDay)
+        {
+            priced.Warnings.Add($"The Estimate Charge paid on {Est.Name(paid.Estimate.EstimateNo, paid.Estimate.Version)} ({paid.Estimate.EstimateDate:dd-MMM-yyyy}) does not come off : the job is not on the day of the estimate.");
+        }
 
         if (paidEstimate != null)
         {
@@ -1206,7 +1551,7 @@ public class ServiceInvoicesRepository
         }
 
         // (the membership discount has the card's own ledger)
-        if (priced.Discount > 0m || priced.LineDiscount - priced.MemberDiscount > 0m)
+        if (priced.Discount > 0m || priced.LineDiscount - priced.MemberDiscount - priced.CampaignDiscount > 0m)
         {
             priced.DiscountLedger = PostingLedgerCodes.TryGet(_context, Sb.PurposeDiscount);
 
@@ -1250,6 +1595,10 @@ public class ServiceInvoicesRepository
                 Discount = priced.Discount,
                 MembershipNo = priced.MembershipNo,
                 MembershipCardName = priced.MembershipCardName,
+                CampaignNo = priced.CampaignNo,
+                CampaignName = priced.CampaignName,
+                CampaignFreeService = priced.CampaignFreeService,
+                ItemDiscountLocked = priced.ItemDiscountLocked,
                 Remarks = dto.Remarks ?? string.Empty,
                 Lines = priced.Lines.Select(x => x.Dto).ToList(),
                 Payments = dto.Payments ?? new()
@@ -1260,6 +1609,8 @@ public class ServiceInvoicesRepository
         result.CustomerCode = priced.Customer?.CustomerCode ?? string.Empty;
 
         Totals(result);
+
+        await FillCategoryAsync(result.Lines);
 
         result.PaidAmount = Ws.Round(result.Payments.Sum(x => x.Amount));
         result.DueAmount = result.GrandTotal - result.PaidAmount;
@@ -1279,6 +1630,7 @@ public class ServiceInvoicesRepository
         dto.PartsCost = dto.Lines.Where(x => x.LineType == Sb.Part).Sum(x => x.Cost);
         dto.LineDiscount = dto.Lines.Sum(x => x.Discount);
         dto.MembershipDiscount = dto.Lines.Sum(x => x.MemberDiscount);
+        dto.CampaignDiscount = dto.Lines.Sum(x => x.CampaignDiscount);
         dto.LubricantTotal = dto.Lines.Where(x => x.LineType == Sb.Part && x.IsLubricant).Sum(x => x.Amount);
         dto.GrandTotal = dto.Lines.Sum(x => x.Total) - dto.Discount;
     }
@@ -1289,6 +1641,17 @@ public class ServiceInvoicesRepository
         dto.BranchName = branches.TryGetValue(card.BranchId, out string? name) ? name : string.Empty;
         dto.JobCardPublicId = card.PublicId;
         dto.JobCardNo = card.JobCardNo;
+
+        // The Bike Delivery Token as on the printed token : the month
+        // and the day of the job, the serial, the check code
+        string token = (card.DeliveryTokenNo ?? string.Empty).Trim();
+
+        if (token.StartsWith("D-", StringComparison.OrdinalIgnoreCase))
+        {
+            token = token.Substring(2);
+        }
+
+        dto.DeliveryToken = token.Length == 0 ? string.Empty : card.JobDate.ToString("MMdd") + " " + token.Replace('-', ' ');
         dto.JobCardStatus = card.Status;
         dto.JobType = card.JobType;
         dto.CustomerName = card.CustomerName;
@@ -1638,9 +2001,13 @@ public class ServiceInvoicesRepository
         dto.MembershipNo = x.MembershipNo;
         dto.MembershipCardName = x.MembershipCardName;
         dto.MembershipDiscount = x.MembershipDiscount;
+        dto.CampaignNo = x.PromotionalOfferNo;
+        dto.CampaignName = x.CampaignName;
+        dto.CampaignDiscount = x.CampaignDiscount;
         dto.GrandTotal = x.GrandTotal;
         dto.PaidAmount = x.PaidAmount;
         dto.DueAmount = x.GrandTotal - x.PaidAmount;
+        dto.CreditAmount = x.CreditAmount;
         dto.PartsCost = x.PartsCost;
         dto.ReceiptVoucherNo = x.ReceiptVoucherNo;
         dto.Status = x.Status;
@@ -1678,8 +2045,8 @@ public class ServiceInvoicesRepository
     //   Paid / the due of an invoice are saved when it is posted; a
     //   receipt taken later only credits the customer's ledger. So
     //   the due is read from that ledger : what the customer owes
-    //   now is given to his posted invoices with a due, the newest
-    //   first - the oldest are the ones paid first. Never more than
+    //   now is given to his posted invoices with a due, the one made
+    //   last first - the ones made before are paid first. Never more than
     //   the due saved on the invoice. Worked out when read.
     //===========================================================
 
@@ -1715,8 +2082,11 @@ public class ServiceInvoicesRepository
             (await Invoices
                 .AsNoTracking()
                 .Where(x => x.Status == Sb.Posted && x.GrandTotal - x.PaidAmount > 0m && ledgers.Contains(x.ReceivableLedgerCode))
-                .OrderByDescending(x => x.InvoiceDate)
-                .ThenByDescending(x => x.ServiceInvoiceId)
+                // the bill made last first, not the latest bill date
+                // (owner 2026-12-13 : a bill back-dated to 10-Dec
+                // looked collected and its due showed on a bill of
+                // 11-Dec that was received in full)
+                .OrderByDescending(x => x.ServiceInvoiceId)
                 .Select(x => new { x.ServiceInvoiceId, x.ReceivableLedgerCode, Due = x.GrandTotal - x.PaidAmount })
                 .ToListAsync());
 
@@ -1738,6 +2108,113 @@ public class ServiceInvoicesRepository
         return result;
     }
 
+    // (owner 2026-12-14) the category and the sub category of the
+    // spare parts and lubricants of a bill, by their ids
+    private async Task FillCategoryAsync(List<ServiceInvoiceLineDto> lines)
+    {
+        await FillServiceCategoryAsync(lines);
+
+        List<ServiceInvoiceLineDto> parts =
+            lines
+                .Where(x => x.LineType == Sb.Part && x.ItemKind != Wp.Accessory && x.ItemId != null && x.ItemId > 0)
+                .ToList();
+
+        if (parts.Count == 0)
+        {
+            return;
+        }
+
+        List<long> ids = parts.Select(x => (long)x.ItemId!).Distinct().ToList();
+
+        var names =
+            (await (from part in _context.Set<SpareParts>().AsNoTracking()
+                    where ids.Contains(part.SparePartId)
+                    join category in _context.Set<ProductCategory>().AsNoTracking() on part.ProductCategoryId equals category.ProductCategoryId into categories
+                    from category in categories.DefaultIfEmpty()
+                    join sub in _context.Set<ProductSubCategory>().AsNoTracking() on part.ProductSubCategoryId equals sub.ProductSubCategoryId into subs
+                    from sub in subs.DefaultIfEmpty()
+                    select new
+                    {
+                        part.SparePartId,
+                        Category = category != null ? category.CategoryName : string.Empty,
+                        Sub = sub != null ? sub.SubCategoryName : string.Empty
+                    })
+                .ToListAsync())
+            .GroupBy(x => x.SparePartId)
+            .ToDictionary(x => x.Key, x => x.First());
+
+        foreach (ServiceInvoiceLineDto line in parts)
+        {
+            if (names.TryGetValue((long)line.ItemId!, out var name))
+            {
+                line.CategoryName = (name.Category ?? string.Empty).Trim();
+                line.SubCategoryName = (name.Sub ?? string.Empty).Trim();
+            }
+        }
+    }
+
+    // The Service Category and Sub Category of the service charges
+    // (Labor Chart works and Customized Services)
+    private async Task FillServiceCategoryAsync(List<ServiceInvoiceLineDto> lines)
+    {
+        List<ServiceInvoiceLineDto> works =
+            lines
+                .Where(x => x.LineType == Sb.Service && x.ItemId != null && x.ItemId > 0 && (x.ItemKind == "LaborChart" || x.ItemKind == "Customized"))
+                .ToList();
+
+        if (works.Count == 0)
+        {
+            return;
+        }
+
+        List<long> laborIds = works.Where(x => x.ItemKind == "LaborChart").Select(x => (long)x.ItemId!).Distinct().ToList();
+        List<long> customizedIds = works.Where(x => x.ItemKind == "Customized").Select(x => (long)x.ItemId!).Distinct().ToList();
+
+        Dictionary<string, long> subOf = new();
+
+        if (laborIds.Count > 0)
+        {
+            foreach (var x in await _context.Set<LaborChart>().AsNoTracking().Where(x => laborIds.Contains(x.LaborChartId)).Select(x => new { x.LaborChartId, x.ServiceSubCategoryId }).ToListAsync())
+            {
+                subOf[$"LaborChart:{x.LaborChartId}"] = x.ServiceSubCategoryId;
+            }
+        }
+
+        if (customizedIds.Count > 0)
+        {
+            foreach (var x in await _context.Set<CustomizedServices>().AsNoTracking().Where(x => customizedIds.Contains(x.CustomizedServiceId)).Select(x => new { x.CustomizedServiceId, x.ServiceSubCategoryId }).ToListAsync())
+            {
+                subOf[$"Customized:{x.CustomizedServiceId}"] = x.ServiceSubCategoryId;
+            }
+        }
+
+        List<long> subIds = subOf.Values.Distinct().ToList();
+
+        var names =
+            (await (from sub in _context.Set<ServiceSubCategory>().AsNoTracking()
+                    where subIds.Contains(sub.ServiceSubCategoryId)
+                    join category in _context.Set<ServiceCategory>().AsNoTracking() on sub.ServiceCategoryId equals category.ServiceCategoryId into categories
+                    from category in categories.DefaultIfEmpty()
+                    select new
+                    {
+                        sub.ServiceSubCategoryId,
+                        Sub = sub.SubCategoryName,
+                        Category = category != null ? category.CategoryName : string.Empty
+                    })
+                .ToListAsync())
+            .GroupBy(x => x.ServiceSubCategoryId)
+            .ToDictionary(x => x.Key, x => x.First());
+
+        foreach (ServiceInvoiceLineDto line in works)
+        {
+            if (subOf.TryGetValue($"{line.ItemKind}:{line.ItemId}", out long subId) && names.TryGetValue(subId, out var name))
+            {
+                line.CategoryName = (name.Category ?? string.Empty).Trim();
+                line.SubCategoryName = (name.Sub ?? string.Empty).Trim();
+            }
+        }
+    }
+
     private async Task FillDueLeftAsync(List<ServiceInvoiceDto> items, List<ServiceInvoices> rows)
     {
         if (items.Count == 0)
@@ -1756,7 +2233,139 @@ public class ServiceInvoicesRepository
                 item.PaidAmount += item.DueAmount - due;
                 item.DueAmount = due;
             }
+
+            // (owner 2026-12-08) what is still owed : first the
+            // credit that was allowed, the rest is the due that is
+            // collected before the delivery
+            if (item.Status == Sb.Posted)
+            {
+                decimal owed = Math.Max(0m, item.DueAmount);
+
+                item.CreditLeft = Math.Min(owed, Math.Max(0m, item.CreditAmount));
+                item.DueAmount = owed - item.CreditLeft;
+            }
         }
+    }
+
+    // What is owed on one invoice now : the due to collect and the
+    // credit that is left
+    private async Task<(decimal Due, decimal Credit)> OwedAsync(ServiceInvoices invoice)
+    {
+        Dictionary<long, decimal> dues = await DueLeftAsync(new List<ServiceInvoices> { invoice });
+
+        decimal owed = dues.TryGetValue(invoice.ServiceInvoiceId, out decimal left) ? Math.Max(0m, left) : 0m;
+
+        decimal credit = Math.Min(owed, Math.Max(0m, invoice.CreditAmount));
+
+        return (owed - credit, credit);
+    }
+
+    //===========================================================
+    // Credit Allowed (owner 2026-12-08)
+    //   A bill of a Job Closing has nothing collected : all of it
+    //   is due and the bike stays until it is collected. A user
+    //   with the page action Credit Sale can leave a part (or all)
+    //   of it on credit from the Receive Payment pop-up : the
+    //   switch Credit on Service Invoices is on, the customer has
+    //   a credit limit, owes nothing else, and stays within it.
+    //   The credit is collected later with the same icon.
+    //===========================================================
+
+    public async Task<bool> CreditSwitchAsync() =>
+        (await Ws.SwitchesAsync(_context)).AllowCreditInvoice;
+
+    public async Task<ServiceInvoiceDto> AllowCreditAsync(Guid publicId, decimal amount, bool canCredit, long userId)
+    {
+        ServiceInvoices invoice =
+            await Invoices.FirstOrDefaultAsync(x => x.PublicId == publicId)
+            ?? throw new KeyNotFoundException("The service invoice was not found.");
+
+        if (invoice.Status != Sb.Posted)
+        {
+            throw new InvalidOperationException($"Service invoice {invoice.InvoiceNo} is {invoice.Status}; credit is allowed on a posted invoice only.");
+        }
+
+        if (amount < 0m || amount != decimal.Truncate(amount))
+        {
+            throw new InvalidOperationException("Credit Allowed must be in whole taka, 0 or more.");
+        }
+
+        if (!canCredit)
+        {
+            throw new InvalidOperationException("Only a user with the page action Credit Sale can allow credit on a service invoice.");
+        }
+
+        (decimal due, decimal credit) = await OwedAsync(invoice);
+
+        decimal owed = due + credit;
+
+        if (amount > owed)
+        {
+            throw new InvalidOperationException($"Only {owed:N2} is owed on {invoice.InvoiceNo}; {amount:N2} cannot be left on credit.");
+        }
+
+        if (amount > 0m)
+        {
+            if (!await CreditSwitchAsync())
+            {
+                throw new InvalidOperationException($"A service invoice is paid at delivery : collect the full {owed:N2}. (Credit is off : Workshop Configuration, switch Credit on Service Invoices.)");
+            }
+
+            JobCards? card = await Cards.AsNoTracking().FirstOrDefaultAsync(x => x.JobCardId == invoice.JobCardId);
+
+            CustomerProfiles? debtor =
+                card?.CustomerId == null
+                    ? null
+                    : await _context.Set<CustomerProfiles>().AsNoTracking().FirstOrDefaultAsync(x => x.CustomerId == card.CustomerId && !x.IsDeleted);
+
+            if (debtor == null)
+            {
+                throw new InvalidOperationException($"{invoice.InvoiceNo} has no customer of the customer profiles : credit cannot be allowed.");
+            }
+
+            string ledger = (debtor.ReceivableLedgerCode ?? string.Empty).Trim();
+
+            decimal balance = ledger.Length == 0
+                ? 0m
+                : await _context.Set<VoucherEntries>().AsNoTracking().Where(x => x.LedgerCode == ledger).SumAsync(x => (decimal?)(x.Debit - x.Credit)) ?? 0m;
+
+            // what he owes apart from this bill
+            decimal other = Math.Max(0m, balance - owed);
+
+            if (other > 0m)
+            {
+                throw new InvalidOperationException($"'{debtor.DisplayName}' already owes {other:N2} : no new credit until it is cleared. Collect the full {owed:N2}.");
+            }
+
+            if (debtor.CreditLimit <= 0m)
+            {
+                throw new InvalidOperationException($"'{debtor.DisplayName}' has no credit limit (0 = cash only) : collect the full {owed:N2}.");
+            }
+
+            if (amount > debtor.CreditLimit)
+            {
+                throw new InvalidOperationException($"'{debtor.DisplayName}' has a credit limit of {debtor.CreditLimit:N2} : at most that can be left on credit.");
+            }
+        }
+
+        if (invoice.CreditAmount != amount)
+        {
+            decimal before = invoice.CreditAmount;
+
+            invoice.CreditAmount = amount;
+            invoice.ModifiedBy = userId;
+            invoice.ModifiedDate = DateTime.UtcNow;
+
+            Ws.AddHistory(_context, InvoiceEntity, invoice.ServiceInvoiceId, "Credit", "Credit Allowed", $"{invoice.InvoiceNo} : credit allowed {amount:N2} (was {before:N2}); to collect before the delivery {owed - amount:N2}.", userId);
+
+            await _context.SaveChangesAsync();
+        }
+
+        ServiceInvoiceDto full = await FullAsync(invoice);
+
+        await FillDueLeftAsync(new List<ServiceInvoiceDto> { full }, new List<ServiceInvoices> { invoice });
+
+        return full;
     }
 
     //===========================================================
@@ -1807,9 +2416,11 @@ public class ServiceInvoicesRepository
             throw new InvalidOperationException($"{invoice.CustomerName} has no receivable ledger : nothing can be collected against {invoice.InvoiceNo}.");
         }
 
-        Dictionary<long, decimal> dues = await DueLeftAsync(new List<ServiceInvoices> { invoice });
+        // (owner 2026-12-08) the due is collected first; with no
+        // due left the collection is of the credit that was allowed
+        (decimal dueNow, decimal creditNow) = await OwedAsync(invoice);
 
-        decimal due = dues.TryGetValue(invoice.ServiceInvoiceId, out decimal left) ? left : 0m;
+        decimal due = dueNow > 0m ? dueNow : creditNow;
 
         if (due <= 0m)
         {
@@ -1821,13 +2432,26 @@ public class ServiceInvoicesRepository
             throw new InvalidOperationException($"Only {due:N2} is due on {invoice.InvoiceNo}; {amount:N2} cannot be received.");
         }
 
+        // The Receipt Date (owner 2026-12-10) : today when none is given
+        DateOnly receivedOn = HrCalendar.ParseDay(dto?.VoucherDate) ?? HrCalendar.Today();
+
+        if (receivedOn > HrCalendar.Today())
+        {
+            throw new InvalidOperationException("The Receipt Date cannot be in the future.");
+        }
+
+        if (receivedOn < invoice.InvoiceDate)
+        {
+            throw new InvalidOperationException($"The Receipt Date cannot be before the invoice ({invoice.InvoiceDate:dd-MMM-yyyy}).");
+        }
+
         string against = $"Due collection against {invoice.InvoiceNo}";
 
         ReceiptVoucherSavedDto receipt =
             await _receiptVouchers.CreatePostedAsync(
                 new CreateReceiptVoucherDto
                 {
-                    VoucherDate = HrCalendar.Day(DateOnly.FromDateTime(DateTime.Now)),
+                    VoucherDate = HrCalendar.Day(receivedOn),
                     // the invoice's own branch
                     BranchId = invoice.BranchId,
                     Narration = Wp.Limit($"{against} ({invoice.CustomerName})", 500),
@@ -1878,6 +2502,7 @@ public class ServiceInvoicesRepository
                 DiscountText = x.DiscountText,
                 Discount = x.Discount,
                 MemberDiscount = x.MemberDiscount,
+                CampaignDiscount = x.CampaignDiscount,
                 IsLubricant = x.IsLubricant,
                 LineType = x.LineType,
                 ItemKind = x.ItemKind,
@@ -1899,10 +2524,15 @@ public class ServiceInvoicesRepository
 
         dto.LubricantTotal = dto.Lines.Where(x => x.LineType == Sb.Part && x.IsLubricant).Sum(x => x.Amount);
 
+        await FillCategoryAsync(dto.Lines);
+
         dto.Payments =
             (await _context.Set<ServiceInvoicePayments>().AsNoTracking().Where(x => x.ServiceInvoiceId == invoice.ServiceInvoiceId).OrderBy(x => x.LineNo).ToListAsync())
             .Select(x => new ServiceInvoicePaymentDto { Mode = x.Mode, LedgerCode = x.LedgerCode, LedgerName = x.LedgerName, Amount = x.Amount, TransactionRef = x.TransactionRef })
             .ToList();
+
+        // the print : VAT shown or not (Workshop Configuration)
+        dto.ShowVatOnPrint = (await Ws.SwitchesAsync(_context)).ShowVatOnInvoicePrint;
 
         return dto;
     }
@@ -2090,8 +2720,16 @@ public class ServiceInvoicesRepository
                 MembershipNo = priced.MemberDiscount > 0m ? Wp.Limit(priced.MembershipNo, 40) : string.Empty,
                 MembershipCardName = priced.MemberDiscount > 0m ? Wp.Limit(priced.MembershipCardName, 150) : string.Empty,
                 MembershipDiscount = priced.MemberDiscount,
+                PromotionalOfferId = priced.CampaignDiscount > 0m ? priced.CampaignId : null,
+                PromotionalOfferNo = priced.CampaignDiscount > 0m ? Wp.Limit(priced.CampaignNo, 40) : string.Empty,
+                CampaignName = priced.CampaignDiscount > 0m ? Wp.Limit(priced.CampaignName, 200) : string.Empty,
+                CampaignDiscount = priced.CampaignDiscount,
                 GrandTotal = grand,
                 PaidAmount = paid,
+                // a due left on the form passed the credit checks
+                // above : it is the credit allowed. A Job Closing
+                // leaves the whole bill to be collected (0).
+                CreditAmount = dto.Closing ? 0m : Math.Max(0m, grand - paid),
                 PartsCost = priced.Lines.Where(x => x.Dto.LineType == Sb.Part).Sum(x => x.Dto.Cost),
                 Status = Sb.Posted,
                 Remarks = Ws.Clean(dto.Remarks, 500, "Remarks"),
@@ -2151,6 +2789,7 @@ public class ServiceInvoicesRepository
                     DiscountText = Wp.Limit(x.DiscountText, 20),
                     Discount = x.Discount,
                     MemberDiscount = x.MemberDiscount,
+                    CampaignDiscount = x.CampaignDiscount,
                     IsLubricant = x.IsLubricant,
                     IsFree = x.IsFree,
                     ClaimAmount = x.ClaimAmount,
@@ -2169,13 +2808,56 @@ public class ServiceInvoicesRepository
             saved.Add((line, row));
 
             // the sale : income before VAT, and the VAT
-            // (a line discount : the income is credited in full, the
-            // discount goes to the Service Discount ledger below)
+            // (a line discount : the income is credited in full. The
+            // customer's part is credited here; the discount's part
+            // is a group of its own against the income ledger of ITS
+            // line - never spread over the other lines (owner
+            // 2026-12-10 : a membership discount must not reach a
+            // line that got none, such as the service charge or
+            // outside work))
             if (x.Total > 0m || x.Discount > 0m)
             {
-                Sb.Add(credit, line.IncomeLedger, x.Total - x.VatAmount + x.Discount);
+                Sb.Add(credit, line.IncomeLedger, x.Total - x.VatAmount);
 
-                if (x.VatAmount > 0m)
+                // (the campaign's part : Dr the campaign's own ledger)
+                decimal campaignPart = Math.Min(x.Discount, x.CampaignDiscount);
+
+                decimal memberPart = Math.Min(x.Discount - campaignPart, x.MemberDiscount);
+
+                decimal itemPart = x.Discount - campaignPart - memberPart;
+
+                if (campaignPart > 0m)
+                {
+                    Pair(priced.CampaignLedger, line.IncomeLedger, campaignPart);
+                }
+
+                if (memberPart > 0m)
+                {
+                    Pair(priced.MemberDiscountLedger, line.IncomeLedger, memberPart);
+                }
+
+                if (itemPart > 0m)
+                {
+                    Pair(priced.DiscountLedger, line.IncomeLedger, itemPart);
+                }
+
+                if (x.VatAmount > 0m && line.SplitVat)
+                {
+                    // the VAT Current Account gets back what the
+                    // purchase debited; the VAT above it is owed
+                    // (VAT Payable); a VAT below it waits on VAT Reimbursement
+                    decimal atSource = Math.Min(line.BaseVat, x.VatAmount);
+
+                    Sb.Add(credit, line.VatLedger, atSource);
+
+                    Sb.Add(credit, line.VatPayableLedger, x.VatAmount - atSource);
+
+                    if (line.BaseVat > x.VatAmount)
+                    {
+                        Pair(line.VatReimbursementLedger, line.VatLedger, line.BaseVat - x.VatAmount);
+                    }
+                }
+                else if (x.VatAmount > 0m)
                 {
                     Sb.Add(credit, line.VatLedger, x.VatAmount);
                 }
@@ -2235,16 +2917,16 @@ public class ServiceInvoicesRepository
 
         // the discounts : of the lines, and of the bill (round off)
         // (the membership discount : the Discount ledger of its card)
-        decimal special = priced.Discount + priced.LineDiscount - priced.MemberDiscount;
+        // (owner 2026-12-10) the discounts of the lines are paired
+        // with their own income ledgers above. The discount of the
+        // bill (the round off / fraction) belongs to no item : the
+        // customer is debited with the bill before it, and the round
+        // off is a group of its own that credits the customer.
+        decimal roundOff = grand > 0m ? priced.Discount : 0m;
 
-        if (special > 0m)
+        if (priced.Discount > 0m && roundOff == 0m)
         {
-            Sb.Add(debit, priced.DiscountLedger, special);
-        }
-
-        if (priced.MemberDiscount > 0m)
-        {
-            Sb.Add(debit, priced.MemberDiscountLedger, priced.MemberDiscount);
+            Sb.Add(debit, priced.DiscountLedger, priced.Discount);
         }
 
         await _context.SaveChangesAsync();
@@ -2298,7 +2980,7 @@ public class ServiceInvoicesRepository
         if (grand > 0m)
         {
             postingLines.Add(
-                new VoucherPostingLine { GroupNo = 1, LedgerCode = receivable, Debit = grand, Narration = narration, PartyType = Sb.PartyCustomer, PartyCode = invoice.CustomerCode });
+                new VoucherPostingLine { GroupNo = 1, LedgerCode = receivable, Debit = grand + roundOff, Narration = narration, PartyType = Sb.PartyCustomer, PartyCode = invoice.CustomerCode });
         }
 
         postingLines.AddRange(debit.Where(x => x.Value > 0m).Select(x => new VoucherPostingLine { GroupNo = 1, LedgerCode = x.Key, Debit = x.Value, Narration = narration }));
@@ -2314,6 +2996,15 @@ public class ServiceInvoicesRepository
 
         // The known pairs : one group each (one debit : its credits)
         int pairGroup = postingLines.Count > 0 ? postingLines.Max(x => x.GroupNo) : 0;
+
+        // the round off of the bill : Dr the discount ledger, Cr the customer
+        if (roundOff > 0m)
+        {
+            pairGroup++;
+
+            postingLines.Add(new VoucherPostingLine { GroupNo = pairGroup, LedgerCode = priced.DiscountLedger, Debit = roundOff, Narration = narration });
+            postingLines.Add(new VoucherPostingLine { GroupNo = pairGroup, LedgerCode = receivable, Credit = roundOff, Narration = narration, PartyType = Sb.PartyCustomer, PartyCode = invoice.CustomerCode });
+        }
 
         foreach (KeyValuePair<string, Dictionary<string, decimal>> pair in pairs)
         {
@@ -2452,7 +3143,9 @@ public class ServiceInvoicesRepository
 
         if (dto.Deliver)
         {
-            await DeliverAsync(invoice, card, userId);
+            // delivered with the bill : on the bill's own day, never
+            // the entry clock of a back-dated bill (owner 2026-12-17)
+            await DeliverAsync(invoice, card, userId, invoice.InvoiceDate);
         }
 
         await _context.SaveChangesAsync();
@@ -2468,15 +3161,23 @@ public class ServiceInvoicesRepository
     // of the bike, the service enquiry and the membership window.
     //===========================================================
 
-    private async Task DeliverAsync(ServiceInvoices invoice, JobCards card, long userId)
+    private async Task DeliverAsync(ServiceInvoices invoice, JobCards card, long userId, DateOnly? deliveredOn = null)
     {
-        DateOnly today = HrCalendar.Today();
+        // The Delivery Date (owner 2026-12-10) : a back-dated job is
+        // delivered on its own day, not on the day it is typed in.
+        // A past day is kept at noon of the business day (UTC+6).
+        DateOnly today = deliveredOn ?? HrCalendar.Today();
+
+        bool backDated = today < HrCalendar.Today();
 
         invoice.IsDelivered = true;
-        invoice.DeliveredAt = DateTime.UtcNow;
+        invoice.DeliveredAt =
+            backDated
+                ? DateTime.SpecifyKind(today.ToDateTime(new TimeOnly(6, 0)), DateTimeKind.Utc)
+                : DateTime.UtcNow;
         invoice.DeliveredBy = userId;
 
-        Sb.SetStatus(_context, card, Ws.Delivered, $"Delivered ({invoice.InvoiceNo})", userId);
+        Sb.SetStatus(_context, card, Ws.Delivered, $"Delivered ({invoice.InvoiceNo}){(backDated ? $" on {today:dd-MMM-yyyy}" : string.Empty)}", userId);
 
         // The schedule position of the bike is taken
         if (card.ServiceVehicleScheduleId != null)
@@ -2487,7 +3188,11 @@ public class ServiceInvoicesRepository
             if (schedule != null && schedule.Status != "Taken")
             {
                 schedule.Status = "Taken";
-                schedule.TakenDate = today;
+
+                // the service counts on the day the bike came in (owner
+                // 2026-12-11) : the date of the job card, not the
+                // delivery
+                schedule.TakenDate = card.JobDate;
                 schedule.TakenKm = card.KmReading;
                 schedule.TakenDocType = "Job Card";
                 schedule.TakenDocNo = card.JobCardNo;
@@ -2503,7 +3208,7 @@ public class ServiceInvoicesRepository
             if (enquiry != null && !enquiry.IsConverted)
             {
                 enquiry.IsConverted = true;
-                enquiry.ConvertedDate = today;
+                enquiry.ConvertedDate = card.JobDate;
                 enquiry.ConvertedDocType = "Job Card";
                 enquiry.ConvertedDocId = card.JobCardId;
                 enquiry.ConvertedDocNo = card.JobCardNo;
@@ -2517,7 +3222,7 @@ public class ServiceInvoicesRepository
         Ws.AddHistory(_context, InvoiceEntity, invoice.ServiceInvoiceId, "Status", "Bike Delivered", $"{invoice.InvoiceNo} : the bike of job card {card.JobCardNo} was delivered.", userId);
     }
 
-    public async Task<ServiceInvoiceDto> DeliverAsync(Guid publicId, long userId)
+    public async Task<ServiceInvoiceDto> DeliverAsync(Guid publicId, long userId, string? deliveryDate = null)
     {
         ServiceInvoices invoice =
             await Invoices.FirstOrDefaultAsync(x => x.PublicId == publicId)
@@ -2528,11 +3233,32 @@ public class ServiceInvoicesRepository
             throw new InvalidOperationException($"{invoice.InvoiceNo} is {(invoice.IsDelivered ? "delivered already" : invoice.Status)}.");
         }
 
+        // (owner 2026-12-08) strict : the bike stays while a due is
+        // left. Only the credit that was allowed may stay owed.
+        (decimal dueNow, _) = await OwedAsync(invoice);
+
+        if (dueNow > 0m)
+        {
+            throw new InvalidOperationException($"{invoice.InvoiceNo} has a due of {dueNow:N2} : receive the payment first (Receive Payment on the list), then deliver the bike.");
+        }
+
         JobCards card =
             await Cards.FirstOrDefaultAsync(x => x.JobCardId == invoice.JobCardId)
             ?? throw new InvalidOperationException("The job card of the invoice was not found.");
 
-        await DeliverAsync(invoice, card, userId);
+        DateOnly deliveredOn = HrCalendar.ParseDay(deliveryDate) ?? HrCalendar.Today();
+
+        if (deliveredOn > HrCalendar.Today())
+        {
+            throw new InvalidOperationException("The Delivery Date cannot be in the future.");
+        }
+
+        if (deliveredOn < invoice.InvoiceDate)
+        {
+            throw new InvalidOperationException($"The Delivery Date cannot be before the invoice ({invoice.InvoiceDate:dd-MMM-yyyy}).");
+        }
+
+        await DeliverAsync(invoice, card, userId, deliveredOn);
 
         await _context.SaveChangesAsync();
 
@@ -2611,6 +3337,96 @@ public class ServiceInvoicesRepository
         })
         .ToList();
 
+    //===========================================================
+    // The journal a return posts (owner 2026-12-14) : shown on the
+    // Journal tab of Service Returns before the return is made.
+    // The journal of the invoice turned round, entry by entry,
+    // debit lines first; with "Cancel the receipt" the receipt of
+    // the invoice the same way. Read only.
+    //===========================================================
+
+    // The number a new return would get : shown when the page opens
+    // (owner 2026-12-14); nothing is reserved
+    public async Task<string> PeekReturnNoAsync(long branchId, string? date)
+    {
+        DateOnly day = HrCalendar.ParseDay(date) ?? HrCalendar.Today();
+
+        try
+        {
+            return (await _numberService.PeekAsync(VoucherTypes.ServiceReturn, branchId, day)).VoucherNo;
+        }
+        catch (InvalidOperationException)
+        {
+            return string.Empty;
+        }
+    }
+
+
+    public async Task<ServiceReturnJournalDto> GetReturnJournalAsync(Guid invoicePublicId, bool cancelReceipt)
+    {
+        ServiceInvoices invoice =
+            await Invoices.AsNoTracking().FirstOrDefaultAsync(x => x.PublicId == invoicePublicId)
+            ?? throw new InvalidOperationException("The service invoice was not found.");
+
+        var result =
+            new ServiceReturnJournalDto { InvoiceNo = invoice.InvoiceNo };
+
+        var vouchers =
+            new List<(string Source, string No)> { ("Invoice", invoice.InvoiceNo) };
+
+        if (cancelReceipt && !string.IsNullOrWhiteSpace(invoice.ReceiptVoucherNo))
+        {
+            result.ReceiptVoucherNo = invoice.ReceiptVoucherNo;
+
+            vouchers.Add(("Receipt", invoice.ReceiptVoucherNo));
+        }
+
+        int entry = 0;
+
+        foreach ((string source, string no) in vouchers)
+        {
+            List<VoucherEntries> rows =
+                await _context.Set<VoucherEntries>().AsNoTracking()
+                    .Where(x => x.VoucherNo == no && !x.IsReversal)
+                    .OrderBy(x => x.GroupNo)
+                    .ThenBy(x => x.LineNo)
+                    .ToListAsync();
+
+            if (source == "Invoice")
+            {
+                result.Posted = rows.Count > 0;
+            }
+
+            foreach (var group in rows.GroupBy(x => x.GroupNo).OrderBy(x => x.Key))
+            {
+                entry++;
+
+                // turned round : what was credited is debited; the
+                // debit lines come first
+                foreach (VoucherEntries row in group.OrderByDescending(x => x.Credit > 0m).ThenBy(x => x.LineNo))
+                {
+                    result.Lines.Add(
+                        new ServiceReturnJournalLineDto
+                        {
+                            Source = source,
+                            VoucherNo = no,
+                            Entry = entry,
+                            LedgerCode = row.LedgerCode,
+                            LedgerName = row.LedgerName,
+                            Debit = row.Credit,
+                            Credit = row.Debit
+                        });
+                }
+            }
+        }
+
+        result.Debit = result.Lines.Sum(x => x.Debit);
+        result.Credit = result.Lines.Sum(x => x.Credit);
+
+        return result;
+    }
+
+
     public async Task<ServiceReturnDto> PostReturnAsync(PostServiceReturnDto dto, long userId)
     {
         DateOnly date =
@@ -2670,6 +3486,22 @@ public class ServiceInvoicesRepository
             }
 
             DateTime now = DateTime.UtcNow;
+
+            // (owner 2026-12-14) what was collected on the bill by
+            // receipts taken after it was posted is kept on it : a
+            // returned bill is no longer read from the customer's
+            // ledger, so its list row showed Collected 0.00 though
+            // the money stays as the customer's credit. Read before
+            // the journal is reversed.
+            (decimal dueAtReturn, decimal creditAtReturn) = await OwedAsync(invoice);
+
+            decimal collectedAtReturn =
+                Math.Max(0m, invoice.GrandTotal - dueAtReturn - creditAtReturn);
+
+            if (collectedAtReturn > invoice.PaidAmount)
+            {
+                invoice.PaidAmount = Math.Min(invoice.GrandTotal, collectedAtReturn);
+            }
 
             // The journal of the invoice (when it had one)
             if (await _postingService.IsPostedAsync(invoice.InvoiceNo))

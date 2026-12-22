@@ -173,13 +173,23 @@ public class BikeDeliveriesRepository
             // HR Management : the active employees of the Service
             // Center wing only (owner, 2026-11-22) - the same list the
             // workshop picks its technicians from
+            // (owner 2026-12-08) only the technicians : the people
+            // whose designation has the Technician tick (Designation
+            // page > Workshop Role). No name is matched. Nobody has
+            // the tick yet : all of them, as before.
             Technicians =
-                (await global::AppCore.Infrastructure.Repositories.ServiceOperations.Ws.TechnicianEmployeesAsync(_context))
+                PdiTechnicians(await global::AppCore.Infrastructure.Repositories.ServiceOperations.Ws.TechnicianEmployeesAsync(_context))
                     .OrderBy(x => x.Name)
                     .Select(x => new BikeDeliveryPersonDto { Code = x.Code, Name = x.Name })
                     .ToList()
         };
     }
+
+    // The people of the PDI box : the ones with the Technician tick
+    // on their designation; none ticked : everybody of the list
+    private static List<global::AppCore.Application.ServiceOperations.WsLookupDto> PdiTechnicians(
+        List<global::AppCore.Application.ServiceOperations.WsLookupDto> people) =>
+        people.Any(x => x.CanTechnician) ? people.Where(x => x.CanTechnician).ToList() : people;
 
 
     //===========================================================

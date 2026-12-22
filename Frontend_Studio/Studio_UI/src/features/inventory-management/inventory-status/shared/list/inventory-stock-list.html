@@ -424,18 +424,18 @@
             (keydown.escape)="closeEditor()">
 
             <div class="is-edit-head">
+                <span class="is-edit-icon"><i class="fas fa-pen"></i></span>
+
                 <div class="is-edit-title">
                     <span class="is-edit-eyebrow">Technical Records · Edit bike numbers</span>
                     <b id="is-edit-name">{{ editBike.ProductName }}</b>
                     <span class="is-edit-facts">
                         {{ editBike.PurchaseNo || 'Opening stock' }}
                         · Stock in {{ editBike.StockInDateText || '–' }}
-                        @if (editBike.IsSold)
-                        {
-                            · <span class="is-edit-sold">Sold</span>
-                        }
                     </span>
                 </div>
+
+                <span class="is-edit-pill" [class.is-edit-pill-sold]="editBike.IsSold">{{ editBike.IsSold ? 'Sold' : 'In Stock' }}</span>
 
                 <button
                     type="button"
@@ -448,13 +448,19 @@
                 </button>
             </div>
 
-            @if (editBike.IsSold)
-            {
-                <div class="is-edit-note">
-                    <i class="fas fa-triangle-exclamation"></i>
-                    This bike is sold. A new Chassis or {{ power.label(editBike.ProductId) }} is also written on its service vehicle, memberships and service enquiries.
-                </div>
-            }
+            <!-- always shown : the pop-up is the same size for a bike in stock and a sold bike -->
+            <div class="is-edit-note" [class.is-edit-note-sold]="editBike.IsSold">
+                <i [class]="editBike.IsSold ? 'fas fa-triangle-exclamation' : 'fas fa-circle-info'"></i>
+
+                @if (editBike.IsSold)
+                {
+                    <span>This bike is sold. A new Chassis or {{ power.label(editBike.ProductId) }} is also written on its service vehicle, memberships and service enquiries.</span>
+                }
+                @else
+                {
+                    <span>This bike is in stock. A new number is also written on its transfers and barcode labels. Every change is kept in the history.</span>
+                }
+            </div>
 
             <div class="is-edit-body">
                 @for (f of editFields; track f.key)
@@ -473,7 +479,9 @@
                             maxlength="50"
                             autocomplete="off"
                             spellcheck="false"
-                            [value]="editInitial[f.key]"
+                            [value]="editInitial[f.key] || ''"
+                            [readOnly]="f.readOnly"
+                            [class.is-edit-ro]="f.readOnly"
                             [disabled]="editSaving"
                             (input)="onEditInput(f.key, $any($event.target).value)"
                             (keydown.enter)="saveEditor()">
@@ -488,6 +496,10 @@
                         @else if (editForm[f.key] !== editInitial[f.key])
                         {
                             <small class="is-edit-was">Was {{ editInitial[f.key] || '(empty)' }}</small>
+                        }
+                        @else
+                        {
+                            <small class="is-edit-was">{{ f.readOnly ? 'View only' : '' }}&nbsp;</small>
                         }
                     </label>
                 }

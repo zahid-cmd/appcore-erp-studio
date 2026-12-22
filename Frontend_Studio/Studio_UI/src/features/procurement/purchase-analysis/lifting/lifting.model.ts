@@ -40,6 +40,8 @@ export interface LiftingBrand
     // MB : the distributor ('' : not set, every supplier counts)
     SupplierCode:string;
     SupplierName:string;
+    // every bike model Electric : no lubricant target (Spare Parts)
+    IsElectric:boolean;
     Models:LiftingModel[];
 }
 
@@ -60,6 +62,18 @@ export interface LiftingCentre
     BranchName:string;
 }
 
+export interface LiftingTaken
+{
+    PublicId:string;
+    LiftingNo:string;
+    Kind:string;
+    BrandId:number;
+    SupplierCode:string;
+    BranchId:number;
+    // yyyy-MM-01
+    StartMonth:string;
+}
+
 export interface LiftingSetup
 {
     PageType:string;
@@ -68,6 +82,8 @@ export interface LiftingSetup
     Centres:LiftingCentre[];
     // MB only : units
     UnitsAllowed:boolean;
+    // the target years already added
+    Taken?:LiftingTaken[];
     CanAdd:boolean;
     CanUpdate:boolean;
     CanDelete:boolean;

@@ -116,6 +116,18 @@
             </app-summary-line>
         }
 
+        <!-- Receive Payment of a row : the Estimate Charge, on the
+             shared pop-up of the lists (owner 2026-12-18) -->
+        @if (collectTarget)
+        {
+            <app-due-collection-dialog
+                [target]="collectTarget"
+                (date)="onReceiptDate($event)"
+                (collect)="onCollectCharge($event)"
+                (closed)="closeCollect()">
+            </app-due-collection-dialog>
+        }
+
         <app-history-drawer
             [opened]="historyOpened"
             title="Service Estimate History"
@@ -204,132 +216,288 @@
 
         </app-page-header>
 
-        <div class="se-body">
+        <!-- =====================================================
+             FORM (owner 2026-12-17 : like a full job card, because
+             the job made from the estimate is a copy of it)
+             Toolbar : the steps | what the customer pays
+             Left    : Estimate Opening, Observations, Parts,
+                       Services, Outsourcing, Estimate Charge, Summary
+             Right   : the customer, the bike, the totals, the
+                       Service Campaign of the bike
+             No Checklist and no Serial Token : the bike is not
+             received yet
+        ====================================================== -->
 
-            @if (loading)
-            {
-                <div class="se-loading">
+        <app-page-toolbar
+            leftFlex="1 1 auto"
+            rightFlex="0 0 auto">
 
-                    <app-orbit-loader
-                        title="Loading Service Estimate"
-                        message="Please wait while the estimate is being loaded."
-                        size="medium"
-                        [showMessage]="true"
-                        [overlay]="false">
-                    </app-orbit-loader>
+            <app-step-tabs
+                pageToolbarLeft
+                [steps]="steps"
+                [current]="section"
+                (currentChange)="onSection($event)">
+            </app-step-tabs>
 
+            <div
+                pageToolbarRight
+                class="jc-tool-token est-tool-total"
+                title="Labour and parts, less the discount, with VAT : what the job bill is expected to be">
+
+                <div class="jc-tool-token-text">
+                    <small><i class="fas fa-coins"></i> The Customer Pays</small>
+                    <span>{{ vatTotal > 0 ? 'VAT ' + money(vatTotal) : 'No VAT' }}</span>
                 </div>
-            }
-            @else if (!loadFailed)
-            {
-                @if (estimate?.JobCardNo)
+
+                <b>{{ money(payableTotal) }}</b>
+
+            </div>
+
+        </app-page-toolbar>
+
+        <!-- the lines of a step : one table for every step -->
+
+        <ng-template
+            #lineTable
+            let-rows="rows"
+            let-part="part"
+            let-empty="empty">
+
+            <table class="se-table est-table">
+
+                <colgroup>
+                    <col class="se-col-sl">
+                    <col>
+                    <col class="est-col-note">
+                    <col class="se-col-qty">
+                    <col class="se-col-num">
+                    <col class="se-col-num">
+                    <col class="se-col-num">
+                    <col class="est-col-vat">
+                    <col class="se-col-num">
+                    <col class="se-col-action">
+                </colgroup>
+
+                <thead>
+                    <tr>
+                        <th class="se-sl">#</th>
+                        <th>{{ part ? 'Part' : 'Service' }}</th>
+                        <th>Note</th>
+                        <th class="se-num">Qty</th>
+                        <th class="se-num">Rate</th>
+                        <th class="se-num">Amount</th>
+                        <th class="se-num">Discount</th>
+                        <th class="se-num">VAT</th>
+                        <th class="se-num">Total</th>
+                        <th class="se-action"></th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    @for (line of rows; track line.key; let i = $index)
+                    {
+                        <tr>
+                            <td class="se-sl">{{ i + 1 }}</td>
+                            <td>
+                                @if (line.ItemKind === 'Other' && (part || !line.ItemCode))
+                                {
+                                    <input
+                                        class="se-input"
+                                        maxlength="200"
+                                        [placeholder]="part ? 'The part' : 'The work'"
+                                        [value]="line.ItemName"
+                                        [disabled]="!canEdit"
+                                        (input)="onLine(line, 'ItemName', $event)">
+                                }
+                                @else
+                                {
+                                    <div class="se-item">
+                                        @if (line.locked)
+                                        {
+                                            <i class="fas fa-lock est-lock" title="Put on by the Service Type : it changes with the Service Type, the bike and the Last Service Taken"></i>
+                                        }
+                                        {{ line.ItemName }}
+                                    </div>
+                                    <div class="se-sub">{{ line.locked && line.ItemKind === 'Other' ? 'General Service' : line.ItemCode }}{{ line.IsFree ? '  Free' : '' }}</div>
+                                }
+                            </td>
+                            <td>
+                                <input
+                                    class="se-input"
+                                    maxlength="200"
+                                    [value]="line.Note"
+                                    [disabled]="!canEdit || line.locked"
+                                    (input)="onLine(line, 'Note', $event)">
+                            </td>
+                            <td>
+                                <input
+                                    class="se-input se-input-num"
+                                    inputmode="decimal"
+                                    maxlength="6"
+                                    [value]="line.Quantity"
+                                    [disabled]="!canEdit || line.locked"
+                                    (input)="onLine(line, 'Quantity', $event)">
+                            </td>
+                            <td>
+                                <input
+                                    class="se-input se-input-num"
+                                    inputmode="decimal"
+                                    maxlength="12"
+                                    [value]="line.Rate"
+                                    [disabled]="!canEdit || line.ItemKind !== 'Other' || line.locked"
+                                    (input)="onLine(line, 'Rate', $event)">
+                            </td>
+                            <td class="se-num">{{ money(amount(line)) }}</td>
+                            <td class="se-num">
+                                @if (price(line).Discount > 0)
+                                {
+                                    {{ money(price(line).Discount) }}
+                                    <div class="est-disc" [attr.data-source]="price(line).Source">{{ discountText(line) }}</div>
+                                }
+                                @else
+                                {
+                                    <span class="est-none">-</span>
+                                }
+                            </td>
+                            <td class="se-num">
+                                @if (price(line).Vat > 0)
+                                {
+                                    {{ money(price(line).Vat) }}
+                                    <div class="se-sub">{{ price(line).VatRate }}%</div>
+                                }
+                                @else
+                                {
+                                    <span class="est-none">-</span>
+                                }
+                            </td>
+                            <td class="se-num est-total">{{ money(price(line).Total) }}</td>
+                            <td class="se-action">
+                                @if (canEdit && !line.locked)
+                                {
+                                    <button
+                                        type="button"
+                                        class="se-remove"
+                                        title="Remove"
+                                        (click)="part ? removePart(line) : removeService(line)">
+                                        <i class="fas fa-xmark"></i>
+                                    </button>
+                                }
+                            </td>
+                        </tr>
+                    }
+
+                    @if (rows.length === 0)
+                    {
+                        <tr>
+                            <td
+                                class="se-empty"
+                                colspan="10">{{ empty }}</td>
+                        </tr>
+                    }
+
+                </tbody>
+
+            </table>
+
+        </ng-template>
+
+        <!-- the totals of a step -->
+
+        <ng-template
+            #lineFoot
+            let-rows="rows">
+
+            <div class="se-foot">
+                <span>Amount <b>{{ money(sum(rows, 'Amount')) }}</b></span>
+                <span>Discount <b>{{ money(sum(rows, 'Discount')) }}</b></span>
+                <span>VAT <b>{{ money(sum(rows, 'Vat')) }}</b></span>
+                <span class="se-foot-total">Total <b>{{ money(sum(rows, 'Total')) }}</b></span>
+            </div>
+
+        </ng-template>
+
+        <app-page-canvas
+            [config]="formConfig">
+
+            <div
+                canvasBody
+                class="ws-body appcore-scrollbar"
+                [class.jc-loading]="loading || loadFailed">
+
+                @if (loading)
                 {
-                    <div class="se-banner se-banner-info">
-                        <i class="fas fa-clipboard-list"></i>
-                        <span>
-                            Job card <strong>{{ estimate!.JobCardNo }}</strong>{{ estimate!.JobCardStatus ? ' (' + estimate!.JobCardStatus + ')' : '' }} was made from this estimate.
-                            <a (click)="openJobCard()">Open the job card</a>
-                        </span>
+                    <div class="se-loading">
+
+                        <app-orbit-loader
+                            title="Loading Service Estimate"
+                            message="Please wait while the estimate is being loaded."
+                            size="medium"
+                            [showMessage]="true"
+                            [overlay]="false">
+                        </app-orbit-loader>
+
                     </div>
                 }
 
-                <div class="se-grid">
+                <!-- ================= LEFT : the steps ================= -->
 
-                    <!-- ============ ROW 1 LEFT : Estimate Information ============ -->
+                <div class="ws-steps">
 
-                    <div class="se-card">
+                    <!-- ---------- step 1 : Estimate Opening ---------- -->
 
-                        <div class="se-card-header">
-                            <i class="fas fa-file-pen"></i>
-                            <span>Estimate Information</span>
-                        </div>
+                    <div class="ws-step est-open-col" [class.ws-step-off]="section !== 'open'">
 
-                        <div class="se-fields se-fields-3 se-fields-no">
+                        @if (estimate?.JobCardNo)
+                        {
+                            <div class="se-banner se-banner-info">
+                                <i class="fas fa-clipboard-list"></i>
+                                <span>
+                                    Job card <strong>{{ estimate!.JobCardNo }}</strong>{{ estimate!.JobCardStatus ? ' (' + estimate!.JobCardStatus + ')' : '' }} was made from this estimate.
+                                    <a (click)="openJobCard()">Open the job card</a>
+                                </span>
+                            </div>
+                        }
 
-                            <app-textbox
-                                class="se-no"
-                                label="Estimate No"
-                                [value]="estimateName"
-                                placeholder="Assigned on save"
-                                [readonly]="true">
-                            </app-textbox>
+                        <div class="est-open">
 
-                            <app-datepicker
-                                label="Date"
-                                [required]="true"
-                                [disabled]="!canEdit"
-                                [value]="$any(asDate(estimateDate))"
-                                (valueChange)="onDate('estimateDate', $event)">
-                            </app-datepicker>
+                            <!-- the estimate -->
 
-                            <app-datepicker
-                                label="Valid Until"
-                                [disabled]="!canEdit"
-                                [value]="$any(asDate(validUntil))"
-                                (valueChange)="onDate('validUntil', $event)">
-                            </app-datepicker>
+                            <div class="se-card">
 
-                        </div>
+                                <div class="se-card-header">
+                                    <i class="fas fa-file-pen"></i>
+                                    <span>Estimate</span>
+                                </div>
 
-                    </div>
+                                <div class="se-fields se-fields-3 se-fields-no">
 
-                    <!-- ============ ROW 1 RIGHT : Service Center & Notes ============ -->
+                                    <app-textbox
+                                        class="se-no"
+                                        label="Estimate No"
+                                        [value]="estimateName"
+                                        placeholder="Assigned on save"
+                                        [readonly]="true">
+                                    </app-textbox>
 
-                    <div class="se-card">
+                                    <app-datepicker
+                                        label="Date"
+                                        [required]="true"
+                                        [disabled]="!canEdit"
+                                        [value]="$any(asDate(estimateDate))"
+                                        (valueChange)="onDate('estimateDate', $event)">
+                                    </app-datepicker>
 
-                        <div class="se-card-header">
-                            <i class="fas fa-align-left"></i>
-                            <span>Service Center &amp; Notes</span>
+                                    <app-datepicker
+                                        label="Valid Until"
+                                        [disabled]="!canEdit"
+                                        [value]="$any(asDate(validUntil))"
+                                        (valueChange)="onDate('validUntil', $event)">
+                                    </app-datepicker>
 
-                            <!-- the Terms & Conditions the estimate prints -->
-                            <app-document-terms
-                                #documentTerms
-                                class="se-doc-terms"
-                                operation="SVES"
-                                [publicId]="mode === 'add' ? '' : entityId"
-                                [readonly]="!canEdit">
-                            </app-document-terms>
-                        </div>
+                                </div>
 
-                        <div class="se-fields se-fields-notes">
-
-                            <app-search-dropdown
-                                label="Service Center"
-                                placeholder="Select service center"
-                                [items]="branchItems"
-                                labelField="label"
-                                valueField="value"
-                                [value]="branchId || null"
-                                [required]="true"
-                                [disabled]="mode !== 'add'"
-                                (valueChange)="onBranch($event)">
-                            </app-search-dropdown>
-
-                            <app-textbox
-                                label="What The Customer Asks For"
-                                placeholder="The problem, the work wanted"
-                                [value]="basicRequirement"
-                                [maxLength]="1000"
-                                [disabled]="!canEdit"
-                                (valueChange)="onText('basicRequirement', $event)">
-                            </app-textbox>
-
-                            <app-textbox
-                                label="Remarks"
-                                placeholder="Optional : printed"
-                                [value]="remarks"
-                                [maxLength]="500"
-                                [disabled]="!canEdit"
-                                (valueChange)="onText('remarks', $event)">
-                            </app-textbox>
-
-                        </div>
-
-                    </div>
-
-                    <!-- ============ ROW 2 LEFT : Customer, Bike, Add ============ -->
-
-                    <div class="se-col appcore-scrollbar">
+                            </div>
 
                         <!-- the customer -->
 
@@ -469,41 +637,30 @@
                                 <i class="fas fa-motorcycle"></i>
                                 <span>Bike</span>
 
+                                <!-- the customer has several bikes : one is
+                                     chosen here, as on the job card (owner
+                                     2026-12-17; it was a list under the header) -->
+                                @if (showBikePick)
+                                {
+                                    <div
+                                        class="jc-bike-pick"
+                                        [class.jc-bike-pick-wait]="bikePickWaiting"
+                                        [title]="bikePickWaiting ? 'The customer has several bikes : select one' : 'The bike of this estimate'">
+                                        <app-search-dropdown
+                                            [placeholder]="'Select bike (' + customerBikes.length + ')'"
+                                            [items]="bikePickItems"
+                                            labelField="label"
+                                            valueField="value"
+                                            [value]="bikePickValue"
+                                            [panelMinWidth]="430"
+                                            (valueChange)="onBikePick($event)">
+                                        </app-search-dropdown>
+                                    </div>
+                                }
+
                             </div>
 
-                            <!-- the customer has several bikes : one is chosen -->
-
-                            @if (canEdit && bikeChoices.length)
-                            {
-                                <div class="se-found appcore-scrollbar">
-
-                                    <span class="se-found-none">The bikes of the customer : choose one.</span>
-
-                                    @for (bike of bikeChoices; track $index)
-                                    {
-                                        <button
-                                            type="button"
-                                            class="se-bike"
-                                            (click)="pickBike(bike)">
-                                            <span>{{ bikeLine(bike) }}</span>
-                                            @if (bike.OpenJobCardNo)
-                                            {
-                                                <small>Open : {{ bike.OpenJobCardNo }}</small>
-                                            }
-                                        </button>
-                                    }
-
-                                    <button
-                                        type="button"
-                                        class="se-bike se-bike-new"
-                                        (click)="otherBike()">
-                                        <span><i class="fas fa-plus"></i> Another bike : type it</span>
-                                    </button>
-
-                                </div>
-                            }
-
-                            <div class="se-fields se-fields-3">
+                            <div class="se-fields est-fields-4">
 
                                 <app-textbox
                                     label="Registration No"
@@ -581,6 +738,28 @@
                                     (valueChange)="onText('kmReading', $event)">
                                 </app-textbox>
 
+                                <!-- the boxes of Job Card Opening (owner
+                                     2026-12-17) : the job card made from the
+                                     estimate starts with them -->
+
+                                <app-datepicker
+                                    label="Purchase Date"
+                                    [disabled]="bikeDatesOff"
+                                    [value]="$any(asDate(purchaseDate))"
+                                    (valueChange)="onBikeDate('purchaseDate', $event)">
+                                </app-datepicker>
+
+                                <app-search-dropdown
+                                    label="Fuel"
+                                    placeholder="Select"
+                                    [items]="fuelItems"
+                                    labelField="label"
+                                    valueField="value"
+                                    [value]="fuelLevel || null"
+                                    [disabled]="!canEdit"
+                                    (valueChange)="onPick('fuelLevel', $event)">
+                                </app-search-dropdown>
+
                             </div>
 
                             @if (canEdit)
@@ -591,7 +770,7 @@
 
                                     @if (serviceVehicleId)
                                     {
-                                        <span>A bike the service center knows. @if (customerBikes.length > 1) { <a (click)="chooseBike()">Choose another bike of the customer</a> · } <a (click)="clearBike()">Type another bike</a></span>
+                                        <span>A bike the service center knows. @if (customerBikes.length > 1) { Another bike of the customer : the box on this header · } <a (click)="clearBike()">Type another bike</a></span>
                                     }
                                     @else if (typeModel)
                                     {
@@ -607,34 +786,279 @@
 
                         </div>
 
-                        <!-- add labour / parts -->
 
-                        @if (canEdit)
-                        {
+                            <!-- the service : as Service & Check-in of the job card -->
+
                             <div class="se-card">
 
                                 <div class="se-card-header">
+                                    <i class="fas fa-align-left"></i>
+                                    <span>Service</span>
 
-                                    <i class="fas fa-screwdriver-wrench"></i>
-                                    <span>Add Labour &amp; Parts</span>
+                                    <!-- the Terms & Conditions the estimate prints -->
+                                    <app-document-terms
+                                        #documentTerms
+                                        class="se-doc-terms"
+                                        operation="SVES"
+                                        [publicId]="mode === 'add' ? '' : entityId"
+                                        [readonly]="!canEdit">
+                                    </app-document-terms>
+                                </div>
+
+                                <div class="se-fields est-fields-4">
+
+                                    <app-search-dropdown
+                                        label="Service Center"
+                                        placeholder="Select service center"
+                                        [items]="branchItems"
+                                        labelField="label"
+                                        valueField="value"
+                                        [value]="branchId || null"
+                                        [required]="true"
+                                        [disabled]="mode !== 'add'"
+                                        (valueChange)="onBranch($event)">
+                                    </app-search-dropdown>
+
+                                    <app-datepicker
+                                        label="Last Service Date"
+                                        [disabled]="bikeDatesOff"
+                                        [value]="$any(asDate(lastServiceDate))"
+                                        (valueChange)="onBikeDate('lastServiceDate', $event)">
+                                    </app-datepicker>
+
+                                    @if (!bikeDatesOff && lastServiceDate && lastServiceItems.length > 0)
+                                    {
+                                        <app-search-dropdown
+                                            label="Last Service Taken"
+                                            placeholder="Which service it was"
+                                            [items]="lastServiceItems"
+                                            labelField="label"
+                                            valueField="value"
+                                            [value]="lastServiceTakenNo"
+                                            (valueChange)="onLastServiceTaken($event)">
+                                        </app-search-dropdown>
+                                    }
+                                    @else
+                                    {
+                                        <app-textbox
+                                            label="Last Service Taken"
+                                            [value]="lastServiceTakenText"
+                                            [disabled]="true">
+                                        </app-textbox>
+                                    }
+
+                                    <app-search-dropdown
+                                        label="Service Type"
+                                        placeholder="Select"
+                                        [items]="jobTypeItems"
+                                        labelField="label"
+                                        valueField="value"
+                                        [value]="jobType || null"
+                                        [required]="true"
+                                        [disabled]="!canEdit"
+                                        (valueChange)="onPick('jobType', $event)">
+                                    </app-search-dropdown>
 
                                 </div>
 
-                                <div class="se-fields se-fields-2">
+                                <div class="se-fields est-fields-notes">
+
+                                    <app-textbox
+                                        label="What The Customer Asks For"
+                                        placeholder="The problem, the work wanted"
+                                        [value]="basicRequirement"
+                                        [maxLength]="1000"
+                                        [disabled]="!canEdit"
+                                        (valueChange)="onText('basicRequirement', $event)">
+                                    </app-textbox>
+
+                                    <app-textbox
+                                        label="Remarks"
+                                        placeholder="Optional : printed"
+                                        [value]="remarks"
+                                        [maxLength]="500"
+                                        [disabled]="!canEdit"
+                                        (valueChange)="onText('remarks', $event)">
+                                    </app-textbox>
+
+                                </div>
+
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                    <!-- ---------- step 2 : Observations ---------- -->
+
+                    <div class="ws-step" [class.ws-step-off]="section !== 'observations'">
+
+                        <div class="se-card est-pane">
+
+                            <div class="se-card-header">
+                                <i class="fas fa-stethoscope"></i>
+                                <span>Observations</span>
+                                <span class="se-count">{{ observations.length }} observations</span>
+                            </div>
+
+                                @if (canEdit)
+                                {
+                                    <div class="se-obs-bar">
+
+                                        <app-search-dropdown
+                                            placeholder="Pick an observation (a problem of the bike)"
+                                            [items]="observationItems"
+                                            labelField="label"
+                                            valueField="value"
+                                            [value]="observationPick"
+                                            (valueChange)="onObservationPick($event)">
+                                        </app-search-dropdown>
+
+                                        @if (canAddObservation)
+                                        {
+                                            <input
+                                                class="se-input"
+                                                maxlength="150"
+                                                placeholder="Not in the list? Type a new observation"
+                                                [value]="newObservation"
+                                                (input)="onNewObservation($event)"
+                                                (keydown.enter)="addObservation()">
+
+                                            <button
+                                                type="button"
+                                                class="se-add se-add-tight"
+                                                title="Add the new observation to the list and to this estimate"
+                                                [disabled]="isSaving"
+                                                (click)="addObservation()">
+                                                <i class="fas fa-plus"></i>
+                                                Add New Observation
+                                            </button>
+                                        }
+
+                                    </div>
+
+                                    <!-- the observations of the list that match what is
+                                         typed (owner 2026-12-12) -->
+                                    @if (canAddObservation && newObservationMatches.length > 0)
+                                    {
+                                        <div class="se-obs-match">
+
+                                            <span class="se-obs-match-title"><i class="fas fa-circle-info"></i> Already in the list :</span>
+
+                                            @for (match of newObservationMatches; track match.id)
+                                            {
+                                                <button
+                                                    type="button"
+                                                    class="se-obs-match-chip"
+                                                    [class.is-on]="match.onIt"
+                                                    [disabled]="match.onIt"
+                                                    [title]="match.onIt ? 'On this estimate already' : 'Use this one : it goes onto the estimate'"
+                                                    (click)="pickObservationMatch(match.id)">
+                                                    <i class="fas" [class.fa-check]="match.onIt" [class.fa-plus]="!match.onIt"></i>
+                                                    {{ match.label }}
+                                                </button>
+                                            }
+
+                                        </div>
+                                    }
+                                }
+
+                                <div class="se-table-scroll appcore-scrollbar">
+
+                                    <table class="se-table">
+
+                                        <colgroup>
+                                            <col class="se-col-sl">
+                                            <col>
+                                            <col>
+                                            <col class="se-col-action">
+                                        </colgroup>
+
+                                        <thead>
+                                            <tr>
+                                                <th class="se-sl">#</th>
+                                                <th>Observation</th>
+                                                <th>Note</th>
+                                                <th class="se-action"></th>
+                                            </tr>
+                                        </thead>
+
+                                        <tbody>
+
+                                            @for (row of observations; track row.key; let i = $index)
+                                            {
+                                                <tr>
+                                                    <td class="se-sl">{{ i + 1 }}</td>
+                                                    <td><div class="se-item">{{ row.Observation }}</div></td>
+                                                    <!-- no Diagnosis box (owner 2026-12-18) : what
+                                                         came of the work is said on the job card.
+                                                         The Note holds what was found -->
+                                                    <td>
+                                                        <input
+                                                            class="se-input"
+                                                            maxlength="300"
+                                                            placeholder="What was found"
+                                                            [value]="row.Note"
+                                                            [disabled]="!canEdit"
+                                                            (input)="onObservationNote(row, $event)">
+                                                    </td>
+                                                    <td class="se-action">
+                                                        @if (canEdit)
+                                                        {
+                                                            <button
+                                                                type="button"
+                                                                class="se-remove"
+                                                                title="Remove"
+                                                                (click)="removeObservation(row)">
+                                                                <i class="fas fa-xmark"></i>
+                                                            </button>
+                                                        }
+                                                    </td>
+                                                </tr>
+                                            }
+
+                                            @if (observations.length === 0)
+                                            {
+                                                <tr>
+                                                    <td
+                                                        class="se-empty"
+                                                        colspan="4">No observation is on the estimate yet.</td>
+                                                </tr>
+                                            }
+
+                                        </tbody>
+
+                                    </table>
+
+                                </div>
+
+                                <div class="se-foot se-foot-note">
+                                    <span><i class="fas fa-circle-info"></i> {{ observationHint }}</span>
+                                </div>
+
+                        </div>
+
+                    </div>
+
+                    <!-- ---------- step 3 : Parts ---------- -->
+
+                    <div class="ws-step" [class.ws-step-off]="section !== 'parts'">
+
+                        <div class="se-card est-pane">
+
+                            <div class="se-card-header">
+                                <i class="fas fa-gears"></i>
+                                <span>Parts</span>
+
+                                <span class="se-count">{{ partRows.length }} lines</span>
+                            </div>
+
+                            @if (canEdit)
+                            {
+                                <div class="se-obs-bar est-part-bar">
 
                                     <app-search-dropdown
-                                        label="Service / Labour"
-                                        placeholder="Add from the service charts"
-                                        [items]="serviceItems"
-                                        labelField="label"
-                                        valueField="value"
-                                        [value]="servicePick"
-                                        (valueChange)="onServicePick($event)">
-                                    </app-search-dropdown>
-
-                                    <app-search-dropdown
-                                        label="Spare Part / Accessory"
-                                        [placeholder]="branchId ? 'Add a part' : 'Choose the service center first'"
+                                        [placeholder]="branchId ? 'Add a spare part, lubricant or accessory' : 'Choose the service center first'"
                                         [items]="partItems"
                                         labelField="label"
                                         valueField="value"
@@ -642,20 +1066,129 @@
                                         (valueChange)="onPartPick($event)">
                                     </app-search-dropdown>
 
-                                </div>
+                                    <!-- the two buttons of Job Card Requirements
+                                         (owner 2026-12-18) : beside the part list,
+                                         they narrow it -->
+                                    <div class="est-part-tools">
 
+                                        <button
+                                            type="button"
+                                            class="est-zero"
+                                            [class.is-on]="excludeAccessories"
+                                            [title]="excludeAccessories ? 'The part list shows the spare parts and lubricants only : click to show the accessories too' : 'Take the accessories out of the part list'"
+                                            (click)="toggleAccessories()">
+                                            <i class="fas" [class.fa-filter]="!excludeAccessories" [class.fa-filter-circle-xmark]="excludeAccessories"></i>
+                                            {{ excludeAccessories ? 'Include Accessories' : 'Exclude Accessories' }}
+                                        </button>
+
+                                        <button
+                                            type="button"
+                                            class="est-zero"
+                                            [class.is-on]="hideZeroStock"
+                                            [title]="hideZeroStock ? 'The part list shows only the parts in stock : click to show all' : 'Hide the parts with no stock from the part list'"
+                                            (click)="toggleZeroStock()">
+                                            <i class="fas" [class.fa-eye-slash]="!hideZeroStock" [class.fa-eye]="hideZeroStock"></i>
+                                            {{ hideZeroStock ? 'Show Zero Stock Item' : 'Hide Zero Stock Item' }}
+                                        </button>
+
+                                    </div>
+
+                                </div>
+                            }
+
+                            <div class="se-table-scroll appcore-scrollbar">
+                                <ng-container [ngTemplateOutlet]="lineTable" [ngTemplateOutletContext]="{ rows:partRows, part:true, empty:'No part is on the estimate yet.' }"></ng-container>
                             </div>
 
+                            <ng-container [ngTemplateOutlet]="lineFoot" [ngTemplateOutletContext]="{ rows:partRows }"></ng-container>
+
+                        </div>
+
+                    </div>
+
+                    <!-- ---------- step 4 : Services ---------- -->
+
+                    <div class="ws-step" [class.ws-step-off]="section !== 'services'">
+
+                        <div class="se-card est-pane">
+
+                            <div class="se-card-header">
+                                <i class="fas fa-screwdriver-wrench"></i>
+                                <span>Services</span>
+                                <span class="se-count">{{ serviceRows.length }} lines</span>
+                            </div>
+
+                            @if (canEdit)
+                            {
+                                <div class="se-obs-bar">
+
+                                    <app-search-dropdown
+                                        placeholder="Add a service from the service charts"
+                                        [items]="serviceItems"
+                                        labelField="label"
+                                        valueField="value"
+                                        [value]="servicePick"
+                                        (valueChange)="onServicePick($event)">
+                                    </app-search-dropdown>
+
+                                </div>
+                            }
+
+                            <!-- The Estimate Charge (owner 2026-12-18) : loaded by
+                                 itself, locked, one for every bike. It is a
+                                 payment of its own : not in the totals of the
+                                 work, not copied to the job card -->
+                            @if (charge.isSet)
+                            {
+                                <div class="est-charge-line" title="Set in Workshop Configuration (tab Switches). Collected in the step Estimate Charge.">
+
+                                    <i class="fas fa-lock"></i>
+
+                                    <div class="est-charge-name">
+                                        <b>{{ charge.name }}</b>
+                                        <span>Estimate Charge : payable now, apart from the work. It comes off the bill only if the service is taken on the day of the estimate.</span>
+                                    </div>
+
+                                    <div class="est-charge-num"><span>Amount</span><b>{{ money(charge.amount) }}</b></div>
+                                    <div class="est-charge-num"><span>VAT {{ charge.vatRate }}%</span><b>{{ money(charge.vat) }}</b></div>
+                                    <div class="est-charge-num est-charge-total"><span>Total</span><b>{{ money(charge.total) }}</b></div>
+
+                                </div>
+                            }
+
+                            <!-- why the Service Type put no line on -->
+                            @if (canEdit && openingNote)
+                            {
+                                <span class="hp-note est-opening-note"><i class="fas fa-circle-info"></i> {{ jobType }} : {{ openingNote }}</span>
+                            }
+
+                            <div class="se-table-scroll appcore-scrollbar">
+                                <ng-container [ngTemplateOutlet]="lineTable" [ngTemplateOutletContext]="{ rows:serviceRows, part:false, empty:'No service is on the estimate yet.' }"></ng-container>
+                            </div>
+
+                            <ng-container [ngTemplateOutlet]="lineFoot" [ngTemplateOutletContext]="{ rows:serviceRows }"></ng-container>
+
+                        </div>
+
+                    </div>
+
+                    <!-- ---------- step 5 : Outsourcing ---------- -->
+
+                    <div class="ws-step" [class.ws-step-off]="section !== 'outsourcing'">
+
+                        <div class="se-card est-pane">
+
                             <!-- work done outside and parts bought outside :
-                                 typed lines, not from the charts or the stock -->
+                                 typed lines, not from the charts or the stock.
+                                 They take no discount (as on the job bill) -->
 
-                            <div class="se-card se-card-head-only">
+                            <div class="se-card-header">
 
-                                <div class="se-card-header">
+                                <i class="fas fa-truck-ramp-box"></i>
+                                <span>Outsourcing</span>
 
-                                    <i class="fas fa-truck-ramp-box"></i>
-                                    <span>Outsourcing</span>
-
+                                @if (canEdit)
+                                {
                                     @if (workPickOpen)
                                     {
                                         <div class="se-work-pick">
@@ -721,401 +1254,48 @@
                                     </div>
                                     }
 
-                                </div>
+                                }
+                                @else
+                                {
+                                    <span class="se-count">{{ outWorkRows.length + outPartRows.length }} lines</span>
+                                }
 
                             </div>
-                        }
+
+                            <div class="se-table-scroll appcore-scrollbar">
+
+                                <div class="est-sub-head"><i class="fas fa-screwdriver-wrench"></i> Outside Works</div>
+
+                                <ng-container [ngTemplateOutlet]="lineTable" [ngTemplateOutletContext]="{ rows:outWorkRows, part:false, empty:'No outside work is on the estimate.' }"></ng-container>
+
+                                <div class="est-sub-head"><i class="fas fa-box-open"></i> Parts Outsourcing</div>
+
+                                <ng-container [ngTemplateOutlet]="lineTable" [ngTemplateOutletContext]="{ rows:outPartRows, part:true, empty:'No part bought outside is on the estimate.' }"></ng-container>
+
+                            </div>
+
+                            <ng-container [ngTemplateOutlet]="lineFoot" [ngTemplateOutletContext]="{ rows:outRows }"></ng-container>
+
+                        </div>
 
                     </div>
 
-                    <!-- ============ ROW 2 RIGHT : lines | charge | status ============ -->
+                    <!-- ---------- step 6 : Estimate Charge ---------- -->
 
-                    <div class="se-slot">
+                    <div class="ws-step" [class.ws-step-off]="section !== 'charge'">
 
-                        <div class="se-card se-summary">
+                        <div class="se-card est-pane">
 
-                            <div class="se-card-header se-card-header-tabs">
-
-                                <app-control-tabs
-                                    [tabs]="sectionTabs"
-                                    [selectedTab]="section"
-                                    (selectedTabChange)="onSection($event)">
-                                </app-control-tabs>
-
-                                <span class="se-count">{{ section === 'observations' ? observations.length + ' observations' : (services.length + partLines.length) + ' lines' }}</span>
-
+                            <div class="se-card-header">
+                                <i class="fas fa-hand-holding-dollar"></i>
+                                <span>Estimate Charge</span>
                             </div>
 
-                            <!-- ---------- the observations ---------- -->
-
-                            @if (section === 'observations')
-                            {
-                                @if (canEdit)
-                                {
-                                    <div class="se-obs-bar">
-
-                                        <app-search-dropdown
-                                            placeholder="Pick an observation (a problem of the bike)"
-                                            [items]="observationItems"
-                                            labelField="label"
-                                            valueField="value"
-                                            [value]="observationPick"
-                                            (valueChange)="onObservationPick($event)">
-                                        </app-search-dropdown>
-
-                                        @if (canAddObservation)
-                                        {
-                                            <input
-                                                class="se-input"
-                                                maxlength="150"
-                                                placeholder="Not in the list? Type a new observation"
-                                                [value]="newObservation"
-                                                (input)="onNewObservation($event)"
-                                                (keydown.enter)="addObservation()">
-
-                                            <button
-                                                type="button"
-                                                class="se-add se-add-tight"
-                                                title="Add the new observation to the list and to this estimate"
-                                                [disabled]="isSaving"
-                                                (click)="addObservation()">
-                                                <i class="fas fa-plus"></i>
-                                                Add
-                                            </button>
-                                        }
-
-                                    </div>
-                                }
-
-                                <div class="se-table-scroll appcore-scrollbar">
-
-                                    <table class="se-table">
-
-                                        <colgroup>
-                                            <col class="se-col-sl">
-                                            <col>
-                                            <col class="se-col-diag">
-                                            <col class="se-col-obs-note">
-                                            <col class="se-col-action">
-                                        </colgroup>
-
-                                        <thead>
-                                            <tr>
-                                                <th class="se-sl">#</th>
-                                                <th>Observation</th>
-                                                <th>Diagnosis</th>
-                                                <th>Note</th>
-                                                <th class="se-action"></th>
-                                            </tr>
-                                        </thead>
-
-                                        <tbody>
-
-                                            @for (row of observations; track row.key; let i = $index)
-                                            {
-                                                <tr>
-                                                    <td class="se-sl">{{ i + 1 }}</td>
-                                                    <td><div class="se-item">{{ row.Observation }}</div></td>
-                                                    <td class="se-diag-cell">
-                                                        @if (!canEdit)
-                                                        {
-                                                            {{ row.Diagnosis || '-' }}
-                                                        }
-                                                        @else if (row.typing)
-                                                        {
-                                                            <div class="se-diag">
-
-                                                                <input
-                                                                    class="se-input"
-                                                                    maxlength="150"
-                                                                    placeholder="The new diagnosis"
-                                                                    [value]="row.typed"
-                                                                    (input)="onTypedDiagnosis(row, $event)"
-                                                                    (keydown.enter)="saveDiagnosis(row)">
-
-                                                                <button
-                                                                    type="button"
-                                                                    class="se-remove se-plus"
-                                                                    title="Add this diagnosis to the list"
-                                                                    [disabled]="isSaving"
-                                                                    (click)="saveDiagnosis(row)">
-                                                                    <i class="fas fa-check"></i>
-                                                                </button>
-
-                                                                <button
-                                                                    type="button"
-                                                                    class="se-remove"
-                                                                    title="Cancel"
-                                                                    (click)="cancelDiagnosis(row)">
-                                                                    <i class="fas fa-xmark"></i>
-                                                                </button>
-
-                                                            </div>
-                                                        }
-                                                        @else
-                                                        {
-                                                            <div class="se-diag">
-
-                                                                <app-search-dropdown
-                                                                    placeholder="What was found"
-                                                                    [items]="row.items"
-                                                                    labelField="label"
-                                                                    valueField="value"
-                                                                    [value]="row.WorkshopDiagnosisId"
-                                                                    (valueChange)="onDiagnosis(row, $event)">
-                                                                </app-search-dropdown>
-
-                                                                @if (canAddObservation)
-                                                                {
-                                                                    <button
-                                                                        type="button"
-                                                                        class="se-remove se-plus"
-                                                                        title="A new diagnosis"
-                                                                        (click)="startDiagnosis(row)">
-                                                                        <i class="fas fa-plus"></i>
-                                                                    </button>
-                                                                }
-
-                                                            </div>
-                                                        }
-                                                    </td>
-                                                    <td>
-                                                        <input
-                                                            class="se-input"
-                                                            maxlength="300"
-                                                            [value]="row.Note"
-                                                            [disabled]="!canEdit"
-                                                            (input)="onObservationNote(row, $event)">
-                                                    </td>
-                                                    <td class="se-action">
-                                                        @if (canEdit)
-                                                        {
-                                                            <button
-                                                                type="button"
-                                                                class="se-remove"
-                                                                title="Remove"
-                                                                (click)="removeObservation(row)">
-                                                                <i class="fas fa-xmark"></i>
-                                                            </button>
-                                                        }
-                                                    </td>
-                                                </tr>
-                                            }
-
-                                            @if (observations.length === 0)
-                                            {
-                                                <tr>
-                                                    <td
-                                                        class="se-empty"
-                                                        colspan="5">No observation is on the estimate yet.</td>
-                                                </tr>
-                                            }
-
-                                        </tbody>
-
-                                    </table>
-
-                                </div>
-
-                                <div class="se-foot se-foot-note">
-                                    <span><i class="fas fa-circle-info"></i> {{ observationHint }}</span>
-                                </div>
-                            }
-
-                            <!-- ---------- the lines ---------- -->
-
-                            @if (section === 'lines')
-                            {
-                                <div class="se-table-scroll appcore-scrollbar">
-
-                                    <table class="se-table">
-
-                                        <colgroup>
-                                            <col class="se-col-sl">
-                                            <col class="se-col-type">
-                                            <col>
-                                            <col class="se-col-note">
-                                            <col class="se-col-qty">
-                                            <col class="se-col-num">
-                                            <col class="se-col-num">
-                                            <col class="se-col-action">
-                                        </colgroup>
-
-                                        <thead>
-                                            <tr>
-                                                <th class="se-sl">#</th>
-                                                <th>Type</th>
-                                                <th>Service / Part</th>
-                                                <th>Note</th>
-                                                <th class="se-num">Qty</th>
-                                                <th class="se-num">Rate</th>
-                                                <th class="se-num">Amount</th>
-                                                <th class="se-action"></th>
-                                            </tr>
-                                        </thead>
-
-                                        <tbody>
-
-                                            @for (line of services; track line.key; let i = $index)
-                                            {
-                                                <tr>
-                                                    <td class="se-sl">{{ i + 1 }}</td>
-                                                    <td><span class="se-type se-type-labour">Labour</span></td>
-                                                    <td>
-                                                        @if (line.ItemKind === 'Other' && !line.ItemCode)
-                                                        {
-                                                            <input
-                                                                class="se-input"
-                                                                maxlength="200"
-                                                                placeholder="The work"
-                                                                [value]="line.ItemName"
-                                                                [disabled]="!canEdit"
-                                                                (input)="onLine(line, 'ItemName', $event)">
-                                                        }
-                                                        @else
-                                                        {
-                                                            <div class="se-item">{{ line.ItemName }}</div>
-                                                            <div class="se-sub">{{ line.ItemCode }}{{ line.IsFree ? '  Free' : '' }}</div>
-                                                        }
-                                                    </td>
-                                                    <td>
-                                                        <input
-                                                            class="se-input"
-                                                            maxlength="200"
-                                                            [value]="line.Note"
-                                                            [disabled]="!canEdit"
-                                                            (input)="onLine(line, 'Note', $event)">
-                                                    </td>
-                                                    <td>
-                                                        <input
-                                                            class="se-input se-input-num"
-                                                            inputmode="decimal"
-                                                            maxlength="6"
-                                                            [value]="line.Quantity"
-                                                            [disabled]="!canEdit"
-                                                            (input)="onLine(line, 'Quantity', $event)">
-                                                    </td>
-                                                    <td>
-                                                        <input
-                                                            class="se-input se-input-num"
-                                                            inputmode="decimal"
-                                                            maxlength="12"
-                                                            [value]="line.Rate"
-                                                            [disabled]="!canEdit || line.ItemKind !== 'Other'"
-                                                            (input)="onLine(line, 'Rate', $event)">
-                                                    </td>
-                                                    <td class="se-num">{{ money(amount(line)) }}</td>
-                                                    <td class="se-action">
-                                                        @if (canEdit)
-                                                        {
-                                                            <button
-                                                                type="button"
-                                                                class="se-remove"
-                                                                title="Remove"
-                                                                (click)="removeService(line)">
-                                                                <i class="fas fa-xmark"></i>
-                                                            </button>
-                                                        }
-                                                    </td>
-                                                </tr>
-                                            }
-
-                                            @for (line of partLines; track line.key; let i = $index)
-                                            {
-                                                <tr>
-                                                    <td class="se-sl">{{ services.length + i + 1 }}</td>
-                                                    <td><span class="se-type se-type-part">Part</span></td>
-                                                    <td>
-                                                        @if (line.ItemKind === 'Other')
-                                                        {
-                                                            <input
-                                                                class="se-input"
-                                                                maxlength="200"
-                                                                placeholder="The part"
-                                                                [value]="line.ItemName"
-                                                                [disabled]="!canEdit"
-                                                                (input)="onLine(line, 'ItemName', $event)">
-                                                        }
-                                                        @else
-                                                        {
-                                                            <div class="se-item">{{ line.ItemName }}</div>
-                                                            <div class="se-sub">{{ line.ItemCode }}</div>
-                                                        }
-                                                    </td>
-                                                    <td>
-                                                        <input
-                                                            class="se-input"
-                                                            maxlength="200"
-                                                            [value]="line.Note"
-                                                            [disabled]="!canEdit"
-                                                            (input)="onLine(line, 'Note', $event)">
-                                                    </td>
-                                                    <td>
-                                                        <input
-                                                            class="se-input se-input-num"
-                                                            inputmode="decimal"
-                                                            maxlength="6"
-                                                            [value]="line.Quantity"
-                                                            [disabled]="!canEdit"
-                                                            (input)="onLine(line, 'Quantity', $event)">
-                                                    </td>
-                                                    <td>
-                                                        <input
-                                                            class="se-input se-input-num"
-                                                            inputmode="decimal"
-                                                            maxlength="12"
-                                                            [value]="line.Rate"
-                                                            [disabled]="!canEdit || line.ItemKind !== 'Other'"
-                                                            (input)="onLine(line, 'Rate', $event)">
-                                                    </td>
-                                                    <td class="se-num">{{ money(amount(line)) }}</td>
-                                                    <td class="se-action">
-                                                        @if (canEdit)
-                                                        {
-                                                            <button
-                                                                type="button"
-                                                                class="se-remove"
-                                                                title="Remove"
-                                                                (click)="removePart(line)">
-                                                                <i class="fas fa-xmark"></i>
-                                                            </button>
-                                                        }
-                                                    </td>
-                                                </tr>
-                                            }
-
-                                            @if (services.length + partLines.length === 0)
-                                            {
-                                                <tr>
-                                                    <td
-                                                        class="se-empty"
-                                                        colspan="8">No labour or part is on the estimate yet.</td>
-                                                </tr>
-                                            }
-
-                                        </tbody>
-
-                                    </table>
-
-                                </div>
-
-                                <div class="se-foot">
-                                    <span class="se-foot-vat"><i class="fas fa-circle-info"></i> Prices are before VAT : VAT is added on the service invoice.</span>
-                                    <span>Labour <b>{{ money(labourTotal) }}</b></span>
-                                    <span>Parts <b>{{ money(partsTotal) }}</b></span>
-                                    <span class="se-foot-total">Estimate Total <b>{{ money(labourTotal + partsTotal) }}</b></span>
-                                </div>
-                            }
-
-                            <!-- ---------- Estimate Charge ---------- -->
-
-                            @if (section === 'charge')
-                            {
                                 <div class="se-pane appcore-scrollbar">
 
                                     @if (!charge.isSet)
                                     {
-                                        <div class="se-empty">No Estimate Charge is set : estimates are free and can be printed at once. Select the charge in Workshop Configuration (Estimate Charge).</div>
+                                        <div class="se-empty">No Estimate Charge is set : estimates are free and can be printed at once. Set the charge in Workshop Configuration (tab Switches, Estimate Charge).</div>
                                     }
                                     @else
                                     {
@@ -1137,99 +1317,17 @@
                                             <span class="se-ok">
                                                 <i class="fas fa-circle-check"></i>
                                                 Collected on {{ day(estimate.ChargeCollectedDate) }} : Receipt Voucher {{ estimate.ChargeReceiptVoucherNo }}.
-                                                {{ estimate.ChargeInvoiceNo ? 'It came off service invoice ' + estimate.ChargeInvoiceNo + '.' : 'It comes off the service invoice if the customer takes the service here later.' }}
+                                                {{ estimate.ChargeInvoiceNo ? 'It came off service invoice ' + estimate.ChargeInvoiceNo + '.' : 'It comes off the service invoice only if the job card is made on the day of the estimate.' }}
                                             </span>
                                         }
                                         @else if (estimate.JobCardNo)
                                         {
                                             <span class="hp-note">Job card {{ estimate.JobCardNo }} was made from this estimate : no Estimate Charge is collected.</span>
                                         }
-                                        @else if (estimate.CanCollect && mode === 'edit')
+                                        @else if (estimate.CanCollect)
                                         {
-                                            <div class="se-date">
-
-                                                <app-datepicker
-                                                    label="Collection Date"
-                                                    [required]="true"
-                                                    [value]="$any(asDate(collectDate))"
-                                                    (valueChange)="onCollectDate($event)">
-                                                </app-datepicker>
-
-                                            </div>
-
-                                            @for (pay of payments; track pay.key)
-                                            {
-                                                <div class="se-pay">
-
-                                                    <app-search-dropdown
-                                                        placeholder="Mode"
-                                                        [items]="modeItems"
-                                                        labelField="label"
-                                                        valueField="value"
-                                                        [value]="pay.Mode"
-                                                        (valueChange)="onPayMode(pay, $event)">
-                                                    </app-search-dropdown>
-
-                                                    <app-search-dropdown
-                                                        [placeholder]="'The ' + pay.Mode + ' account'"
-                                                        [items]="ledgerItems(pay.Mode)"
-                                                        labelField="label"
-                                                        valueField="value"
-                                                        [value]="pay.LedgerCode || null"
-                                                        (valueChange)="onPayLedger(pay, $event)">
-                                                    </app-search-dropdown>
-
-                                                    <input data-taka
-                                                        class="se-input se-input-num"
-                                                        inputmode="decimal"
-                                                        maxlength="12"
-                                                        placeholder="Amount"
-                                                        [value]="pay.Amount"
-                                                        (input)="onPay(pay, 'Amount', $event)">
-
-                                                    <button
-                                                        type="button"
-                                                        class="se-remove"
-                                                        title="Remove"
-                                                        (click)="removePayment(pay)">
-                                                        <i class="fas fa-xmark"></i>
-                                                    </button>
-
-                                                    @if (pay.Mode === 'MFS')
-                                                    {
-                                                        <input
-                                                            class="se-input se-ref"
-                                                            maxlength="100"
-                                                            placeholder="Transaction ID"
-                                                            [value]="pay.TransactionRef"
-                                                            (input)="onPay(pay, 'TransactionRef', $event)">
-                                                    }
-
-                                                </div>
-                                            }
-
-                                            <div class="se-buttons">
-
-                                                <button
-                                                    type="button"
-                                                    class="se-btn se-btn-light"
-                                                    (click)="addPayment()">
-                                                    <i class="fas fa-plus"></i>
-                                                    Another collection line
-                                                </button>
-
-                                                <button
-                                                    type="button"
-                                                    class="se-btn se-btn-primary"
-                                                    [disabled]="isSaving"
-                                                    (click)="collect()">
-                                                    <i class="fas fa-hand-holding-dollar"></i>
-                                                    Collect {{ money(estimate.ChargeTotal) }}
-                                                </button>
-
-                                            </div>
-
-                                            <span class="hp-note">Collected when the customer takes the estimate but not the service. A Receipt Voucher is posted, and the estimate can be printed. The charge is posted to the customer's ledger : pick the Customer Profile on the estimate first.</span>
+                                            <!-- collected from the list (owner 2026-12-18) -->
+                                            <span class="hp-note"><i class="fas fa-hand-holding-dollar"></i> Not collected yet. It is collected from the Service Estimates list : the Receive Payment icon of this estimate. A Receipt Voucher is posted, and the estimate can be printed. The charge is posted to the customer's ledger : the estimate needs its Customer Profile.</span>
                                         }
                                         @else
                                         {
@@ -1243,19 +1341,105 @@
                                     }
 
                                 </div>
-                            }
 
-                            <!-- ---------- Status ---------- -->
+                        </div>
 
-                            @if (section === 'status')
-                            {
-                                <div class="se-pane appcore-scrollbar">
+                    </div>
+
+                    <!-- ---------- step 7 : Summary ---------- -->
+
+                    <div class="ws-step" [class.ws-step-off]="section !== 'summary'">
+
+                        <!-- Status : the steps of a saved estimate (Sent,
+                             Approved, Create Job Card...). A new estimate
+                             has none, so the summary takes the whole width
+                             (owner 2026-12-18) -->
+                        <div class="est-sum-grid" [class.est-sum-one]="!estimate">
+
+                            <div class="se-card est-pane">
+
+                                <div class="se-card-header">
+                                    <i class="fas fa-receipt"></i>
+                                    <span>Estimate Summary</span>
+                                    <span class="se-count">{{ services.length + partLines.length }} lines</span>
+                                </div>
+
+                                <div class="se-pane est-sum-body appcore-scrollbar">
+
+                                    <div class="se-sum">
+                                        <span>Services</span>
+                                        <b>{{ money(sum(serviceRows, 'Amount')) }}</b>
+                                        <span>Parts</span>
+                                        <b>{{ money(sum(partRows, 'Amount')) }}</b>
+                                        <span>Outside Works</span>
+                                        <b>{{ money(sum(outWorkRows, 'Amount')) }}</b>
+                                        <span>Parts Outsourcing</span>
+                                        <b>{{ money(sum(outPartRows, 'Amount')) }}</b>
+                                        <span class="est-line">Amount</span>
+                                        <b class="est-line">{{ money(grossTotal) }}</b>
+                                        <span>{{ discountLabel }}</span>
+                                        <b>{{ discountTotal > 0 ? '- ' + money(discountTotal) : money(0) }}</b>
+                                        @if (vatOnTop > 0)
+                                        {
+                                            <span>VAT (added)</span>
+                                            <b>{{ money(vatOnTop) }}</b>
+                                        }
+                                        <span class="se-grand">The customer pays for the work</span>
+                                        <b class="se-grand">{{ money(payableTotal) }}</b>
+                                        <span>VAT in it</span>
+                                        <b>{{ money(vatTotal) }}</b>
+                                    </div>
+
+                                    <div class="est-sum-side">
+
+                                    <!-- the Estimate Charge : apart from the work -->
+                                    @if (charge.isSet)
+                                    {
+                                        <div class="se-sum est-charge-sum">
+                                            <span>{{ charge.name }} (Estimate Charge)</span>
+                                            <b>{{ money(charge.total) }}</b>
+                                        </div>
+
+                                    }
+
+                                    <!-- a saved estimate : the notes are on the
+                                         Status card, so this card needs no scroll
+                                         (owner 2026-12-18) -->
+                                    @if (charge.isSet)
+                                    {
+                                        <span class="hp-note">The Estimate Charge is payable now and is not in the amount of the work. It comes off the bill only if the service is taken on the day of the estimate; another day it stays.</span>
+                                    }
+
+                                    <span class="hp-note">Counted as the job bill will count it on this date : the Service Campaign or the member discount by line (the better one), then the VAT on what the customer pays. The bill counts again on its own date.</span>
 
                                     @if (!estimate)
                                     {
-                                        <div class="se-empty">A new estimate is a Draft when it is saved. It is sent and approved from there.</div>
+                                        @if (holdsNote)
+                                        {
+                                            <span class="hp-note est-holds"><i class="fas fa-circle-exclamation"></i> {{ holdsNote }}</span>
+                                        }
+
+                                        <span class="hp-note"><i class="fas fa-flag"></i> Save makes the estimate a Draft. Sent, Approved and Create Job Card come here after that.</span>
                                     }
-                                    @else
+
+                                    </div>
+
+                                </div>
+
+                            </div>
+
+                            @if (estimate)
+                            {
+                            <div class="se-card est-pane">
+
+                                <div class="se-card-header">
+                                    <i class="fas fa-flag"></i>
+                                    <span>Status</span>
+                                </div>
+
+                                <div class="se-pane appcore-scrollbar">
+
+                                    @if (estimate)
                                     {
                                         <div class="se-sum se-sum-status">
                                             <span>Status</span>
@@ -1269,7 +1453,10 @@
                                             }
                                         </div>
 
-                                        @if (mode === 'edit' && (estimate.NextStatuses.length > 0 || estimate.CanRevise || estimate.CanConvert))
+                                        <!-- Sent / Approved / Rejected / Revise / Create Job Card :
+                                             on the view page only (owner 2026-12-18), so
+                                             nothing unsaved can be on the screen -->
+                                        @if (mode === 'view' && (estimate.NextStatuses.length > 0 || estimate.CanRevise || estimate.CanConvert))
                                         {
                                             @if (estimate.NextStatuses.length > 0)
                                             {
@@ -1325,23 +1512,29 @@
                                             </div>
                                         }
 
+                                        @if (mode === 'edit' && buttonGuide.length > 0)
+                                        {
+                                            <span class="hp-note"><i class="fas fa-eye"></i> {{ buttonNames }} : on the view page of this estimate. Press Update first, then open it from the list with the eye icon.</span>
+                                        }
+
+                                        <!-- where the estimate stands -->
                                         @switch (estimate.Status)
                                         {
                                             @case ('Draft')
                                             {
-                                                <span class="hp-note">Save the changes first. Sent : the customer has the estimate. Create Job Card : the customer takes the service, a job card starts with the labour and the parts of this estimate.</span>
+                                                <span class="hp-note">A draft : not given to the customer yet.</span>
                                             }
                                             @case ('Sent')
                                             {
-                                                <span class="hp-note">Waiting for the customer. Approved : the customer agreed. Revise : a new version to change. Create Job Card : the work starts here.</span>
+                                                <span class="hp-note">Waiting for the answer of the customer.</span>
                                             }
                                             @case ('Approved')
                                             {
-                                                <span class="hp-note">The customer approved this estimate. Create Job Card : the job card starts with its labour and parts. More work or parts found? Revise : a new version for the customer to approve.</span>
+                                                <span class="hp-note">The customer approved this estimate.</span>
                                             }
                                             @case ('Rejected')
                                             {
-                                                <span class="hp-note">The customer rejected this estimate. The Estimate Charge can still be collected. Revise : a new version to change and send again.</span>
+                                                <span class="hp-note">The customer rejected this estimate. The Estimate Charge can still be collected.</span>
                                             }
                                             @case ('Revised')
                                             {
@@ -1352,9 +1545,40 @@
                                                 <span class="hp-note">Job card {{ estimate.JobCardNo }} was made from this estimate. The work, the parts and the invoice go on from the job card.</span>
                                             }
                                         }
+
+                                        <!-- what each button is for (owner 2026-12-18) :
+                                             only the ones that are on the card -->
+                                        @if (mode === 'view' && buttonGuide.length > 0)
+                                        {
+                                            <div class="est-guide">
+
+                                                <div class="est-guide-head">What the buttons do</div>
+
+                                                @for (row of buttonGuide; track row.name)
+                                                {
+                                                    <div class="est-guide-row">
+                                                        <span class="est-guide-name" [attr.data-tone]="row.tone"><i [class]="row.icon"></i> {{ row.name }}</span>
+                                                        <span class="est-guide-text">{{ row.text }}</span>
+                                                    </div>
+                                                }
+
+                                            </div>
+                                        }
+
+                                        <!-- the notes of the figures -->
+                                        <div class="est-notes">
+
+                                            @if (holdsNote)
+                                            {
+                                                <span class="hp-note est-holds"><i class="fas fa-circle-exclamation"></i> {{ holdsNote }}</span>
+                                            }
+
+                                        </div>
                                     }
 
                                 </div>
+
+                            </div>
                             }
 
                         </div>
@@ -1362,9 +1586,90 @@
                     </div>
 
                 </div>
-            }
 
-        </div>
+                <!-- ================= RIGHT : the workspace ================= -->
+
+                <aside class="ws-panel">
+
+                    <div class="ws-hero" [class.jc-with-campaign]="!!campaign">
+
+                        <app-workspace-art theme="bike"></app-workspace-art>
+
+                        <div class="ws-identity">
+
+                            <b [class.ws-new]="!customerName">{{ customerName || 'New estimate' }}</b>
+
+                            <div class="ws-chips">
+
+                                @if (estimateName)
+                                {
+                                    <span class="ws-chip" data-tone="info">{{ estimateName }}</span>
+                                }
+
+                                <span class="ws-chip">{{ estimate ? estimate.Status : 'New' }}</span>
+
+                                @if (memberText)
+                                {
+                                    <span class="ws-chip" data-tone="ok">{{ memberText }}</span>
+                                }
+
+                            </div>
+
+                        </div>
+
+                        <div class="jc-open-facts">
+                            <div><span>Service Center</span><b>{{ branchName || '-' }}</b></div>
+                            <div><span>Service Type</span><b>{{ jobType || '-' }}</b></div>
+                            <div><span>Bike</span><b>{{ registrationNo || chassisNo || '-' }}</b></div>
+                            <div><span>Mobile</span><b>{{ mobile || '-' }}</b></div>
+                            <div><span>Amount</span><b>{{ money(grossTotal) }}</b></div>
+                            <div><span>Discount</span><b>{{ money(discountTotal) }}</b></div>
+                            <div><span>VAT</span><b>{{ money(vatTotal) }}</b></div>
+                            <div><span>The Customer Pays</span><b>{{ money(payableTotal) }}</b></div>
+                        </div>
+
+                        <!-- the Service Campaign of the bike on the estimate
+                             date : the box of the job card -->
+                        @if (campaign)
+                        {
+                            <div class="jc-campaign">
+                                <div class="jc-campaign-head">
+                                    <span class="jc-campaign-bell"><i class="fas fa-bell"></i></span>
+                                    <div>
+                                        <b>Service Campaign</b>
+                                        <span class="jc-campaign-no">{{ campaign.OfferNo }}</span>
+                                    </div>
+                                </div>
+                                <div class="jc-campaign-name">{{ campaign.Name }}</div>
+                                <div class="jc-campaign-period">{{ campaign.Period }}</div>
+                                <div class="jc-campaign-gives">
+                                    @for (give of campaignGives; track give)
+                                    {
+                                        <span class="jc-campaign-chip">{{ give }}</span>
+                                    }
+                                </div>
+                                <!-- owner 2026-12-18 : the campaign date rules, the
+                                     estimate does not hold the discount -->
+                                <div class="jc-campaign-note">The discount holds only if the service is taken within the campaign period.</div>
+                            </div>
+                        }
+
+                        <ul class="ws-uses">
+                            @if (!campaign)
+                            {
+                                <li><i class="fas fa-file-pen"></i><span>The estimate is made like the job card : the job made from it starts with every box filled</span></li>
+                                <li><i class="fas fa-percent"></i><span>Discount and VAT are counted as the job bill will count them</span></li>
+                                <li><i class="fas fa-clipboard-list"></i><span>Next : Sent, Approved, then Job Card</span></li>
+                            }
+                        </ul>
+
+                    </div>
+
+                </aside>
+
+            </div>
+
+        </app-page-canvas>
     }
 
     <app-toast></app-toast>

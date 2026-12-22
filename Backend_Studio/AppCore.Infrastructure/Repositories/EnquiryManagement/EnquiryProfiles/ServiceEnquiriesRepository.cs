@@ -680,8 +680,10 @@ public partial class ServiceEnquiriesRepository
                 Id = x.CustomizedServiceId,
                 Code = x.ServiceCode,
                 Name = x.ServiceName,
+                // its brand (owner 2026-12-10); a row with none : any brand
+                BrandManagementId = x.BrandManagementId,
                 Rate = x.ServiceCharge,
-                Info = "Package · any brand"
+                Info = x.BrandManagementId == null ? "Package · any brand" : "Package"
             }));
 
         // Membership Management off for this company : its

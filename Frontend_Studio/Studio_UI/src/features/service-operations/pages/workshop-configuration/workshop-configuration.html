@@ -405,7 +405,7 @@
                     <span class="pf-switch-track"><span class="pf-switch-knob"></span></span>
                     <span class="pf-switch-text">
                         <b>Estimate Driven Job Card</b>
-                        <small>On : a job card is made only from a service estimate (Create Job Card on the estimate), and work starts when the customer approved it. Schedule Free Service, Warranty Service, Rework and Internal jobs need no estimate. Off : job cards are made freely, an estimate is optional</small>
+                        <small>A job card is made only from an approved service estimate. Free Schedule, Warranty, Rework and Internal jobs need none. Off : an estimate is optional</small>
                     </span>
                 </label>
 
@@ -441,7 +441,7 @@
                     <span class="pf-switch-track"><span class="pf-switch-knob"></span></span>
                     <span class="pf-switch-text">
                         <b>Bulk Issue Per Job</b>
-                        <small>Picking a job card on a parts issue slip puts all its waiting parts on it. Off : the store keeper adds the parts one by one (job card, part, quantity)</small>
+                        <small>Picking a job card on a parts issue slip puts all its waiting parts on it. Off : the parts are added one by one</small>
                     </span>
                 </label>
 
@@ -453,7 +453,31 @@
                     <span class="pf-switch-track"><span class="pf-switch-knob"></span></span>
                     <span class="pf-switch-text">
                         <b>Credit on service invoices</b>
-                        <small>A service invoice can be posted with a due, by a user with the page action Credit Sale. Off : every service invoice is collected in full</small>
+                        <small>A service invoice can be posted with a due, by a user with the page action Credit Sale. Off : collected in full</small>
+                    </span>
+                </label>
+
+                <label class="pf-switch wc-switch">
+                    <input
+                        type="checkbox"
+                        [checked]="itemDiscountForMembers"
+                        (change)="onSwitch('itemDiscountForMembers', $event)">
+                    <span class="pf-switch-track"><span class="pf-switch-knob"></span></span>
+                    <span class="pf-switch-text">
+                        <b>Item Discount Allowed to Card Holders</b>
+                        <small>A member's bill can take an Item Discount on top at Job Card Closing. Off : only what the card gives; Round Off stays open</small>
+                    </span>
+                </label>
+
+                <label class="pf-switch wc-switch">
+                    <input
+                        type="checkbox"
+                        [checked]="showVatOnInvoicePrint"
+                        (change)="onSwitch('showVatOnInvoicePrint', $event)">
+                    <span class="pf-switch-track"><span class="pf-switch-knob"></span></span>
+                    <span class="pf-switch-text">
+                        <b>Show VAT on Prints (Estimate, Service Invoice, Counter Sale)</b>
+                        <small>The customer's print shows VAT. Off : VAT is left out of the print. Print only : amounts, VAT and journals stay the same</small>
                     </span>
                 </label>
 
@@ -465,23 +489,73 @@
                     <span class="pf-switch-track"><span class="pf-switch-knob"></span></span>
                     <span class="pf-switch-text">
                         <b>A diagnosis puts its labour and parts on the estimate</b>
-                        <small>Picking a diagnosis on a service estimate adds the labour and the parts the diagnosis suggests (tab Diagnoses). They can still be changed or removed there. Off : the diagnosis is only written on the estimate</small>
+                        <small>Picking a diagnosis on an estimate adds the labour and parts it suggests (tab Diagnoses). Off : it is only written on the estimate</small>
+                    </span>
+                </label>
+
+                <!-- owner 2026-12-18 -->
+                <label class="pf-switch wc-switch">
+                    <input
+                        type="checkbox"
+                        [checked]="estimateChargeRequired"
+                        (change)="onSwitch('estimateChargeRequired', $event)">
+                    <span class="pf-switch-track"><span class="pf-switch-knob"></span></span>
+                    <span class="pf-switch-text">
+                        <b>Estimate Charges Required in Estimate</b>
+                        <small>Every estimate carries the charge set below and prints only after it is collected. It comes off the bill only for a job card of the same day. Off : estimates are free</small>
                     </span>
                 </label>
 
                 </div>
 
-                <app-search-dropdown
-                    label="Estimate Charge"
-                    placeholder="Select the service that is the Estimate Charge"
-                    [items]="chargeItems"
-                    labelField="label"
-                    valueField="value"
-                    [value]="estimateChargeServiceId"
-                    (valueChange)="onEstimateCharge($event)">
-                </app-search-dropdown>
+<!-- The Estimate Charge : set here (owner 2026-12-18). A
+                     customized service has a brand and a built name,
+                     it does not fit a charge that is one for every bike -->
+                @if (estimateChargeRequired)
+                {
+                <div class="wc-charge">
 
-                <span class="hp-note">The charge of a service estimate : a customized service (Service Setup > Customized Services) with its rate and its income ledger. It is collected on the estimate when the customer does not take the service; when the estimate becomes a job card, a collected charge comes off the service invoice. An estimate is printed only when the charge was collected or a job card was made from it.</span>
+                    <app-textbox
+                        label="Estimate Charge Name"
+                        placeholder="e.g. Estimate Charge"
+                        [value]="estimateChargeName"
+                        [maxLength]="200"
+                        (valueChange)="onChargeText('estimateChargeName', $event)">
+                    </app-textbox>
+
+                    <app-textbox
+                        label="Amount"
+                        placeholder="0 : estimates are free"
+                        inputMode="decimal"
+                        [value]="estimateChargeAmount"
+                        [maxLength]="10"
+                        (valueChange)="onChargeText('estimateChargeAmount', $event)">
+                    </app-textbox>
+
+                    <!-- Service Cafe (owner 2026-12-22) -->
+                    <app-textbox
+                        label="Cafe Sale Max Discount %"
+                        placeholder="0 : no discount on a cafe sale"
+                        inputMode="decimal"
+                        [value]="cafeMaxDiscountPercent"
+                        [maxLength]="5"
+                        (valueChange)="onCafeMaxDiscount($event)">
+                    </app-textbox>
+
+                    <!-- made by the system under Service Income -->
+                    <app-textbox
+                        label="Income Ledger"
+                        placeholder="Made by the system on Save"
+                        [value]="chargeLedgerText"
+                        [disabled]="true">
+                    </app-textbox>
+
+                </div>
+
+                <span class="hp-note">Estimate Charge : one name and one amount for every bike. Its income ledger is made by the system under Service Income (Estimate Charges) on the first Save and follows the name. VAT by the rule of Service Charges. Collected from the Service Estimates list; none once a job card was made.</span>
+                }
+
+                <span class="hp-note">Show VAT on Prints : the Service Invoice (Value excl. VAT, VAT %, VAT, "Includes VAT"), the Service Estimate (VAT column, "VAT in it") and the Spare Parts &amp; Lubricant counter sale ("Prices include VAT").</span>
 
             </section>
 

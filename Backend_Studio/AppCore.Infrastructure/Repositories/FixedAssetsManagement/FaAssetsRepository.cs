@@ -257,7 +257,7 @@ public class FaAssetsRepository
 
         foreach (FaDisposals d in await _context.Set<FaDisposals>().AsNoTracking().Where(x => x.FaAssetId == a.FaAssetId && !x.IsDeleted).ToListAsync())
         {
-            Add(d.DisposalDate, "Disposal", d.Code, $"{d.Kind} : book value Tk {Fa.Money(d.BookValue)}, {(d.GainLoss >= 0 ? "gain" : "loss")} Tk {Fa.Money(Math.Abs(d.GainLoss))}", d.SalePrice);
+            Add(d.DisposalDate, "Disposal", d.Code, $"{d.Kind}{(d.IsPart ? $" of {d.Quantity:0.##} out of {d.CardQuantity:0.##}" : string.Empty)} : book value Tk {Fa.Money(d.BookValue)}, {(d.GainLoss >= 0 ? "gain" : "loss")} Tk {Fa.Money(Math.Abs(d.GainLoss))}", d.SalePrice);
         }
 
         dto.History = events.OrderBy(x => x.Date).Select(x => x.Event).ToList();
@@ -430,6 +430,14 @@ public class FaAssetsRepository
 
             int life = method == Fa.NoDepreciation ? 0 : own ? dto.LifeYears : category.LifeYears;
 
+            // useful life in months (owner 2026-12-14)
+            int months = method == Fa.NoDepreciation ? 0 : own ? Math.Max(0, dto.LifeMonths) : category.LifeMonths;
+
+            if (months > 1200)
+            {
+                throw new InvalidOperationException("Useful life in months must be 1 to 1200.");
+            }
+
             if (rate < 0 || rate > 100 || life < 0 || life > 100)
             {
                 throw new InvalidOperationException("Rate must be 0 to 100 %, and the useful life 0 to 100 years.");
@@ -440,14 +448,15 @@ public class FaAssetsRepository
                 throw new InvalidOperationException("Reducing balance needs a rate (% a year).");
             }
 
-            if (method == Fa.StraightLine && life <= 0 && rate <= 0)
+            if (method == Fa.StraightLine && life <= 0 && months <= 0 && rate <= 0)
             {
-                throw new InvalidOperationException("Straight line needs a useful life (years) or a rate (% a year).");
+                throw new InvalidOperationException("Straight line needs a useful life (years or months) or a rate (% a year).");
             }
 
             entity.Method = method;
             entity.RatePercent = rate;
-            entity.LifeYears = method == Fa.StraightLine ? life : 0;
+            entity.LifeYears = method == Fa.StraightLine && months <= 0 ? life : 0;
+            entity.LifeMonths = method == Fa.StraightLine ? months : 0;
         }
     }
 
@@ -817,8 +826,9 @@ public class FaAssetsRepository
     {
         string wanted = (code ?? string.Empty).Trim();
 
-        // what is bought is payable to a ledger of ONE sub group
-        // (Liability For Capital Assets), named by its code
+        // what is bought is payable to a supplier's ledger or a ledger
+        // of the capital assets sub group (Liability For Capital
+        // Assets), named by its code
         string subGroup =
             purpose != "ASSET-PURCHASE-PAYABLE"
                 ? string.Empty
@@ -847,12 +857,27 @@ public class FaAssetsRepository
             throw new InvalidOperationException($"{ledger.LedgerName} is a cash / bank ledger : pick the {partyType.ToLowerInvariant()} or a payable / receivable ledger. The money moves on a Payment / Receipt Voucher.");
         }
 
-        if (subGroup.Length > 0 && !string.Equals((ledger.SubGroupCode ?? string.Empty).Trim(), subGroup, StringComparison.OrdinalIgnoreCase))
+        // owner 2026-12-18 : a supplier's own payable ledger is
+        // accepted too (Liability For Purchase), besides the ledgers
+        // of the capital assets sub group
+        if (subGroup.Length > 0
+            && !string.Equals((ledger.SubGroupCode ?? string.Empty).Trim(), subGroup, StringComparison.OrdinalIgnoreCase)
+            && !await context.Set<AppCore.Domain.Entities.Settings.ClientSettings.SupplierProfiles>().AsNoTracking()
+                    .AnyAsync(x => !x.IsDeleted && x.PayableLedgerCode == ledger.LedgerCode))
         {
-            throw new InvalidOperationException($"{ledger.LedgerName} is not under the account sub group {subGroup} (Liability For Capital Assets) : pick a ledger of that sub group.");
+            throw new InvalidOperationException($"{ledger.LedgerName} is neither a supplier's ledger nor under the account sub group {subGroup} (Liability For Capital Assets) : pick a supplier or a ledger of that sub group.");
         }
 
-        string type = ledger.LedgerType == partyType ? partyType : Fa.General;
+        // a supplier's own ledger posts as "Supplier" (the journal
+        // refuses it as a general ledger ; owner 2026-12-18)
+        bool supplierLedger =
+            await context.Set<AppCore.Domain.Entities.Settings.ClientSettings.SupplierProfiles>().AsNoTracking()
+                .AnyAsync(x => !x.IsDeleted && x.PayableLedgerCode == ledger.LedgerCode);
+
+        string type =
+            supplierLedger ? "Supplier"
+            : ledger.LedgerType == partyType ? partyType
+            : Fa.General;
 
         return (ledger.LedgerCode, type, ledger.LedgerName);
     }
@@ -1138,6 +1163,7 @@ public class FaAssetsRepository
                         Method = category.Method,
                         RatePercent = category.RatePercent,
                         LifeYears = category.LifeYears,
+                        LifeMonths = category.LifeMonths,
                         Status = Fa.InUse,
                         Source = "Acquisition",
                         FaAcquisitionId = entity.FaAcquisitionId,

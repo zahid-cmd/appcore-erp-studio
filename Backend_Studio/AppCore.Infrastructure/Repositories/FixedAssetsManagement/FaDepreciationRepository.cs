@@ -496,6 +496,22 @@ public class FaDepreciationRepository
             throw new InvalidOperationException($"{run.Code} cannot be undone : {string.Join(", ", blocked)} was disposed or moved to another branch after it.");
         }
 
+        // a part of a group card that left after the run took its
+        // share of this charge with it (owner 2026-12-15)
+        DateOnly afterRun = Fa.PeriodEnd(run.Period);
+
+        List<string> partDisposals =
+            await _context.Set<FaDisposals>().AsNoTracking()
+                .Where(x => !x.IsDeleted && x.IsPart && ids.Contains(x.FaAssetId) && x.DisposalDate > afterRun)
+                .Select(x => x.Code)
+                .Take(5)
+                .ToListAsync();
+
+        if (partDisposals.Count > 0)
+        {
+            throw new InvalidOperationException($"{run.Code} cannot be undone : a part of a group card was disposed after it ({string.Join(", ", partDisposals)}). Delete that disposal first.");
+        }
+
         await using var transaction = await _context.Database.BeginTransactionAsync();
 
         if (run.JournalVoucherId != null)
@@ -695,7 +711,7 @@ public class FaDepreciationRepository
 
             while (period > 0 && months < 1200)
             {
-                decimal charge = Fa.Charge(a.Method, a.RatePercent, a.LifeYears, cost, a.ResidualValue, accumulated);
+                decimal charge = Fa.Charge(a.Method, a.RatePercent, a.LifeYears, cost, a.ResidualValue, accumulated, a.LifeMonths);
 
                 if (charge <= 0)
                 {

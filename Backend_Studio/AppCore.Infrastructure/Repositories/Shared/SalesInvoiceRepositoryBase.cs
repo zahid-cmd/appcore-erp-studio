@@ -158,9 +158,15 @@ namespace AppCore.Infrastructure.Repositories.SalesOperations.Shared;
 //                  never with 2. or a price edit
 //               One method per invoice : price raise OR line % OR
 //               invoice special OR fractional (owner 2026-11-11)
-//   VAT       : discounts do not reduce VAT (Case A, VAT final at
-//               source) : VatInside = gross x r / (100 + r) per
-//               batch, BaseVat = the VAT paid at source of the
+//   VAT       : MB : discounts do not reduce VAT (Case A, VAT final
+//               at source) : VatInside = gross x r / (100 + r) per
+//               batch, unless the switch VAT On Net Price - Motor
+//               Bikes (CFG-MOD-008-0127) is ON : then as SP / AC.
+//               SP / AC (owner 2026-12-17) : VAT is charged
+//               on what the customer pays : VatInside = the same
+//               x net / gross (campaign, membership and special
+//               discounts reduce it, as on the workshop bill).
+//               BaseVat = the VAT paid at source of the
 //               units; Sales VAT not applicable = both 0.
 //   Below cost: Net - the VAT inside it vs FIFO cost + open Price
 //               Adjustment share (fractional not counted).
@@ -180,8 +186,10 @@ namespace AppCore.Infrastructure.Repositories.SalesOperations.Shared;
 //                 card's Discount ledger)
 //              Cr Sales                 gross - VAT inside
 //              Cr VAT Current Account   base VAT
-//              Cr Price Increase Income / Dr Price Reduction
-//                 Expense               VAT inside - base VAT
+//              Cr VAT Payable (SP / AC, owner 2026-12-15 : the
+//                 VAT on the value addition is owed, not income)
+//                 / Dr VAT Reimbursement (SP / AC, as the bikes)
+//                                       VAT inside - base VAT
 //              MB (2026-11-11) : the VAT is split three ways
 //                 Cr VAT Payable - MB (VAT-PAYABLE-MB)
 //                    = VAT inside the MRP - VAT inside the card DP
@@ -600,6 +608,8 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
 
         public bool AllowWalkIn { get; set; } = true;
 
+        public bool StopSaleOnDue { get; set; }
+
         public bool SellAtBatchMrp { get; set; } = true;
 
         // Allow Fractional Discount : typed Tk, at most the Value
@@ -847,6 +857,9 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
         public string OfferNo { get; set; } = string.Empty;
 
         public string CampaignLedger { get; set; } = string.Empty;
+
+        // Company / Distributor : only for the journal narration
+        public string CampaignFundedBy { get; set; } = string.Empty;
 
         public decimal SpecialPercentTyped { get; set; }
 
@@ -1294,6 +1307,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 Page.SwitchAllowCancelPosted,
                 Page.SwitchPrintAfterPosting,
                 Page.SwitchAllowWalkIn,
+                Page.SwitchStopSaleOnDue,
                 Page.SwitchSellAtBatchMrp,
                 Page.SwitchRoundDownWholeTaka,
                 Page.SwitchAllowGiftAccessorySale,
@@ -1431,6 +1445,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             CancelWithinDays = Days(Page.SwitchAllowCancelPosted),
             PrintAfterPosting = On(Page.SwitchPrintAfterPosting, true),
             AllowWalkIn = On(Page.SwitchAllowWalkIn, true),
+            StopSaleOnDue = On(Page.SwitchStopSaleOnDue, false),
             SellAtBatchMrp = On(Page.SwitchSellAtBatchMrp, true),
             RoundDown = On(Page.SwitchRoundDownWholeTaka, true),
             MaxFractional = TkLimit(Page.SwitchRoundDownWholeTaka),
@@ -1485,6 +1500,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             CancelWithinDays = x.CancelWithinDays,
             PrintAfterPosting = x.PrintAfterPosting,
             AllowWalkInCustomers = x.AllowWalkIn,
+            StopSaleOnDue = x.StopSaleOnDue,
             SellAtBatchMrp = x.SellAtBatchMrp,
             AllowFractionalDiscount = x.RoundDown,
             MaxFractionalDiscount = x.RoundDown ? x.MaxFractional : null,
@@ -3243,6 +3259,26 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
 
             string[] types = CampaignDiscountTypes;
 
+            // (owner 2026-12-14) a Service Campaign is a workshop
+            // promotion : on a counter sale it gives its discount only
+            // when the switch Allow Campaign Discount On Counter Sale
+            // is ON. Not found / OFF = nothing from it here.
+            string? counterSwitch = Page.SwitchCampaignOnCounterSale;
+
+            if (!string.IsNullOrWhiteSpace(counterSwitch))
+            {
+                bool allowed =
+                    await _context
+                        .Set<SystemConfigurationsEntity>()
+                        .AsNoTracking()
+                        .AnyAsync(x => x.ConfigurationCode == counterSwitch && !x.IsDeleted && x.IsEnabled);
+
+                if (!allowed)
+                {
+                    types = types.Where(x => x != "Service Campaign").ToArray();
+                }
+            }
+
             var offers =
                 await _context
                     .Set<PromotionalOffers>()
@@ -3279,18 +3315,12 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                     .Where(x => ids.Contains(x.PromotionalOfferId))
                     .ToListAsync();
 
-            // A Service Campaign for chosen bike models needs the
-            // customer's bike (job cards) : a parts invoice does not
-            // know it, so only campaigns for every customer apply here
-            HashSet<long> forModels =
-                targets.Where(t => t.TargetType == "Model").Select(t => t.PromotionalOfferId).ToHashSet();
-
-            offers = offers.Where(x => !forModels.Contains(x.PromotionalOfferId)).ToList();
-
-            if (offers.Count == 0)
-            {
-                return result;
-            }
+            // (owner 2026-12-15) part wide on a counter sale : the
+            // parts / lubricant discount of a running campaign goes
+            // by the part sold, whatever bike models the campaign is
+            // for (a counter sale has no bike). Its "Model" targets
+            // are simply not read here; the workshop bill still
+            // checks them.
 
             List<long> brandIds =
                 offers.Where(x => x.BrandManagementId.HasValue).Select(x => x.BrandManagementId!.Value).Distinct().ToList();
@@ -3819,7 +3849,16 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
 
         foreach (CampaignOffer offer in offers)
         {
-            if (offer.BrandId.HasValue && place.BrandId != offer.BrandId)
+            // Spare parts and lubricants (owner 2026-12-15, the same
+            // as on the workshop bill) : a category with NO brand (a
+            // lubricant, a common part) is not another brand's : it
+            // can take the offer. Another brand's category never does.
+            bool otherBrand =
+                place.CategoryType is "Spare Parts" or "Lubricants"
+                    ? place.BrandId.HasValue && place.BrandId != offer.BrandId
+                    : place.BrandId != offer.BrandId;
+
+            if (offer.BrandId.HasValue && otherBrand)
             {
                 continue;
             }
@@ -4224,6 +4263,15 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 {
                     result.Errors.Add(
                         $"'{customer.DisplayName}' owes {Amount(result.CustomerBalance)} : no sale until the due is cleared (Customer Profiles \u203a Stop Sale Until Due Cleared).");
+                }
+                // The page's switch Stop Sale While Customer Owes
+                // (owner 2026-12-09) : the same for every customer
+                else if (!options.Quotation
+                    && switches.StopSaleOnDue
+                    && result.CustomerBalance > 0m)
+                {
+                    result.Errors.Add(
+                        $"'{customer.DisplayName}' owes {Amount(result.CustomerBalance)} : no sale until the due is cleared (System Configuration \u203a Stop Sale While Customer Owes is ON).");
                 }
             }
         }
@@ -4784,6 +4832,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 line.OfferId = campaign.CampaignId;
                 line.OfferNo = campaign.OfferNo;
                 line.CampaignLedger = campaign.LedgerCode;
+                line.CampaignFundedBy = campaign.FundedBy;
                 line.DiscountLabel = Limit($"Offer {campaign.OfferNo} {campaign.Name}", 100);
 
                 if (campaign.LedgerIssue.Length > 0 && !result.Errors.Contains(campaign.LedgerIssue))
@@ -5039,6 +5088,19 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                     .ToDictionary(x => x.Key, x => x.Value.Dp)
                 : new Dictionary<long, decimal>();
 
+        // VAT on what the customer pays : SP / AC always (owner
+        // 2026-12-17); MB only while the switch VAT On Net Price -
+        // Motor Bikes is ON (not found / OFF = on the full MRP)
+        string? vatOnNetSwitch = Page.SwitchVatOnNetPrice;
+
+        bool vatOnNet =
+            Page.PageType != "MB"
+            || (!string.IsNullOrWhiteSpace(vatOnNetSwitch)
+                && await _context
+                    .Set<SystemConfigurationsEntity>()
+                    .AsNoTracking()
+                    .AnyAsync(x => x.ConfigurationCode == vatOnNetSwitch && !x.IsDeleted && x.IsEnabled));
+
         foreach (PricedLine line in result.Lines)
         {
             string label =
@@ -5054,8 +5116,18 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
 
             if (result.VatApplicable)
             {
+                decimal vatOnGross =
+                    line.Slices.Sum(x => x.Gross * x.VatRate / (100m + x.VatRate));
+
+                // VAT on what the customer pays : a discount takes its
+                // share of the VAT with it
+                if (vatOnNet && line.Gross > 0m && line.Net >= 0m)
+                {
+                    vatOnGross = vatOnGross * line.Net / line.Gross;
+                }
+
                 line.VatInside =
-                    decimal.Round(line.Slices.Sum(x => x.Gross * x.VatRate / (100m + x.VatRate)), 0, MidpointRounding.AwayFromZero);
+                    decimal.Round(vatOnGross, 0, MidpointRounding.AwayFromZero);
 
                 line.BaseVat =
                     decimal.Round(line.Slices.Sum(x => x.Quantity * x.VatPerUnit), 0, MidpointRounding.AwayFromZero);
@@ -5130,10 +5202,13 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             line.PaShare =
                 line.Slices.Sum(x => x.PaShare);
 
+            // VAT on the net : the VAT inside is the VAT of the net already
             line.NetExclVat =
-                line.Gross > 0m
-                    ? line.Net - decimal.Round(line.Net * line.VatInside / line.Gross, 0, MidpointRounding.AwayFromZero)
-                    : line.Net;
+                vatOnNet
+                    ? line.Net - line.VatInside
+                    : line.Gross > 0m
+                        ? line.Net - decimal.Round(line.Net * line.VatInside / line.Gross, 0, MidpointRounding.AwayFromZero)
+                        : line.Net;
 
             decimal cost =
                 line.Cost + line.PaShare;
@@ -5770,6 +5845,13 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             {
                 result.Errors.Add($"'{result.Customer.DisplayName}' is a walk-in customer : EMI needs a named customer.");
             }
+            // (owner 2026-12-09) In-House EMI is the company's own
+            // credit : one due at a time, the same as a credit sale
+            else if (inHouse && result.Customer != null && result.CustomerBalance > 0m)
+            {
+                result.Errors.Add(
+                    $"'{result.Customer.DisplayName}' already owes {Amount(result.CustomerBalance)} : no In-House EMI until it is cleared.");
+            }
         }
 
         //=======================================================
@@ -6377,8 +6459,10 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                     && (x.DueAmount > 0m || x.ReceiptVoucherId != null)
                     && x.PaymentTerm != TermEmi
                     && customerIds.Contains(x.CustomerId))
-                .OrderByDescending(x => x.InvoiceDate)
-                .ThenByDescending(x => x.SalesInvoiceId)
+                // the invoice made last first, not the latest date
+                // (owner 2026-12-13 : a back-dated invoice looked
+                // paid and its due sat on a later-dated one)
+                .OrderByDescending(x => x.SalesInvoiceId)
                 .Select(x => new { x.SalesInvoiceId, x.CustomerId, x.DueAmount, x.ReceiptVoucherId })
                 .ToListAsync();
 
@@ -7139,6 +7223,14 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
         if ((await CancelledLaterPaidAsync(new[] { x })).TryGetValue(x.SalesInvoiceId, out decimal laterPaid))
         {
             dto.PaidAmount += laterPaid;
+        }
+
+        // Spare Parts & Lubricant counter sale : the workshop's
+        // "Show VAT on Prints" switch (owner 2026-12-18)
+        if (Page.PageType == "SP")
+        {
+            dto.ShowVatOnPrint =
+                (await AppCore.Infrastructure.Repositories.ServiceOperations.Ws.SwitchesAsync(_context)).ShowVatOnInvoicePrint;
         }
 
         return dto;
@@ -9559,6 +9651,25 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
 
         Debit(receivable, priced.InvoiceTotal - registrationPart - membershipFeePart, narration, true);
 
+        // (owner 2026-12-15) a campaign / membership discount is
+        // given on certain items : in the journal it goes against
+        // the sales ledger of those items only (not shared over
+        // every item of the invoice). The shaper reads this.
+        var ownSales =
+            new Dictionary<VoucherPostingLine, List<(string LedgerCode, decimal Amount)>>();
+
+        void OwnSales(decimal posted, IEnumerable<PricedLine> of)
+        {
+            if (posted > 0m)
+            {
+                ownSales[journal[^1]] =
+                    of.GroupBy(x => x.Product.SalesLedgerCode)
+                        .Select(g => (g.Key, g.Sum(x => x.CmAmount)))
+                        .Where(x => x.Item2 > 0m)
+                        .ToList();
+            }
+        }
+
         // Offers (Business Promotions) : Company funded to the
         // Campaign Discount ledger, Distributor funded to the
         // brand's Offer Adjustment ledger (reimbursable)
@@ -9577,9 +9688,13 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                         ? offer.Key
                         : PostingLedgerCodes.Get(_context, Page.PurposeCampaignDiscount),
                     offer.Sum(x => x.CmAmount),
-                    offer.Key.Length > 0
+                    // an offer with its own ledger is not always the
+                    // distributor's (a Service Campaign has one too)
+                    offer.Any(x => x.CampaignFundedBy == "Distributor")
                         ? $"Offer discount (distributor) : {string.Join(", ", offer.Select(x => x.OfferNo).Distinct())}"
                         : $"Offer discount : {string.Join(", ", offer.Select(x => x.OfferNo).Where(x => x.Length > 0).Distinct())}");
+
+                OwnSales(offer.Sum(x => x.CmAmount), offer);
             }
         }
 
@@ -9598,6 +9713,10 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 ledger,
                 priced.MembershipDiscount,
                 $"Membership discount ({priced.Membership!.CardName}, {priced.Membership.MembershipNo})");
+
+            OwnSales(
+                priced.MembershipDiscount,
+                priced.Lines.Where(x => x.DiscountSource == SourceMembership && x.CmAmount > 0m));
         }
 
         if (priced.SpecialDiscount > 0m)
@@ -9697,16 +9816,26 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 ? PostingLedgerCodes.Get(_context, PurposeVatReimbursementMb)
                 : string.Empty;
 
+        // SP / AC (owner 2026-12-15) : the VAT inside the price above
+        // the VAT paid at source is the VAT on the company's value
+        // addition : owed to the government (VAT Payable), not income
+        bool valueAddition =
+            !reimburse && Page.PurposeVatPayable.Length > 0;
+
         if (increase > 0m)
         {
             Credit(
                 reimburse
                     ? reimburseLedger
-                    : PostingLedgerCodes.Get(_context, PostingPurposes.PriceIncreaseIncome),
+                    : valueAddition
+                        ? PostingLedgerCodes.Get(_context, Page.PurposeVatPayable)
+                        : PostingLedgerCodes.Get(_context, PostingPurposes.PriceIncreaseIncome),
                 increase,
                 reimburse
                     ? $"VAT reimbursement : VAT inside the MRP above the 6.3 VAT and the VAT payable"
-                    : $"VAT inside the price above the VAT paid at source");
+                    : valueAddition
+                        ? $"VAT payable on the value addition : VAT inside the price above the VAT paid at source"
+                        : $"VAT inside the price above the VAT paid at source");
         }
 
         if (reduction > 0m)
@@ -9714,11 +9843,17 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             Debit(
                 reimburse
                     ? reimburseLedger
-                    : PostingLedgerCodes.Get(_context, PostingPurposes.PriceReductionExpense),
+                    // SP / AC (owner 2026-12-15, as the motor bikes) :
+                    // not an expense, it waits on VAT Reimbursement
+                    : Page.PurposeVatReimbursement.Length > 0
+                        ? PostingLedgerCodes.Get(_context, Page.PurposeVatReimbursement)
+                        : PostingLedgerCodes.Get(_context, PostingPurposes.PriceReductionExpense),
                 reduction,
                 reimburse
                     ? $"VAT reimbursement : 6.3 VAT above the VAT inside the card DP"
-                    : $"VAT paid at source above the VAT inside the price");
+                    : Page.PurposeVatReimbursement.Length > 0
+                        ? $"VAT reimbursement : VAT paid at source above the VAT inside the price"
+                        : $"VAT paid at source above the VAT inside the price");
         }
 
         //=======================================================
@@ -9964,7 +10099,8 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
         journal =
             JournalGroupShaper.Shape(
                 journal,
-                priced.Lines.Select(x => x.Product.SalesLedgerCode).Distinct().ToList());
+                priced.Lines.Select(x => x.Product.SalesLedgerCode).Distinct().ToList(),
+                ownSales);
 
         // Gifts with the bike (MB, owner 2026-11-30) : out of the
         // accessory stock now; their cost is a group of its own in
@@ -10835,6 +10971,36 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                         $"Only {due:N2} is due on {entity.InvoiceNo}; {amount:N2} cannot be received.");
                 }
 
+                // The Receipt Date (owner 2026-12-10) : today when
+                // none is given
+                DateOnly receivedOn = BusinessToday();
+
+                string receiptDay = (dto?.VoucherDate ?? string.Empty).Trim();
+
+                if (receiptDay.Length > 0)
+                {
+                    if (receiptDay.Length > 10)
+                    {
+                        receiptDay = receiptDay.Substring(0, 10);
+                    }
+
+                    if (!DateOnly.TryParseExact(receiptDay, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out receivedOn))
+                    {
+                        throw new InvalidOperationException("The Receipt Date is not a date.");
+                    }
+                }
+
+                if (receivedOn > BusinessToday())
+                {
+                    throw new InvalidOperationException("The Receipt Date cannot be in the future.");
+                }
+
+                if (receivedOn < entity.InvoiceDate)
+                {
+                    throw new InvalidOperationException(
+                        $"The Receipt Date cannot be before the invoice ({entity.InvoiceDate:dd-MMM-yyyy}).");
+                }
+
                 string against =
                     $"Due collection against {entity.InvoiceNo}";
 
@@ -10842,7 +11008,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                     await _receiptVouchers.CreatePostedAsync(
                         new CreateReceiptVoucherDto
                         {
-                            VoucherDate = DateText(BusinessToday()),
+                            VoucherDate = DateText(receivedOn),
                             // the invoice's own branch
                             BranchId = entity.BranchId,
                             Narration = Limit($"{against} ({entity.CustomerName})", 500),
@@ -11270,6 +11436,8 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
     // Registration By Customer. The invoice keeps its figures.
     //===========================================================
 
+    private static readonly bool ReverseRegistrationFromInvoice = false;
+
     public async Task
         ReverseRegistrationAsync
         (
@@ -11278,6 +11446,14 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             long userId
         )
     {
+        // Owner 2026-12-09 : after the post the registration is not
+        // reversed from the invoice (the code below stays, unused).
+        if (!ReverseRegistrationFromInvoice)
+        {
+            throw new InvalidOperationException(
+                "The registration of a posted invoice is not reversed here. Cancel it and refund the money on Registration Management \u203a Registration Fees.");
+        }
+
         if (Page.PageType != "MB")
         {
             throw new InvalidOperationException(

@@ -46,6 +46,23 @@ public class CustomizedServicesDto
     }
 
 
+    // The motorbike brand of the service (owner 2026-12-10) : a
+    // must, locked after saving. The Service Name is built from the
+    // sub category and the brand, never typed. null : a row made
+    // before that
+    public long? BrandManagementId
+    {
+        get;
+        set;
+    }
+
+    public string BrandName
+    {
+        get;
+        set;
+    } = string.Empty;
+
+
     // Typed, unique among live rows (no brand : dealer level)
     public string ServiceName
     {
@@ -185,4 +202,12 @@ public class CustomizedServicesDto
         get;
         set;
     }
+
+
+    // Checklist (owner 2026-12-11) : the Labor Chart works this
+    // service covers. Filled on the single read; the lists carry
+    // the count only
+    public List<CustomizedServiceChecklistItemDto> Checklist { get; set; } = new();
+
+    public int ChecklistCount { get; set; }
 }

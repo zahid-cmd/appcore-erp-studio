@@ -5,6 +5,7 @@
 import
 {
     Component,
+    DoCheck,
     OnInit,
     ChangeDetectorRef,
     DestroyRef,
@@ -50,6 +51,8 @@ from '../../../../shared/components/utilities/document-terms/document-terms';
 
 import { PageHeaderComponent } from '../../../../shared/components/layout/page-header/page-header';
 import { PageToolbarComponent } from '../../../../shared/components/layout/page-toolbar/page-toolbar';
+import { StepTabsComponent, StepTabsStep } from '../../../../shared/components/layout/step-tabs/step-tabs';
+import { WorkspaceArtComponent } from '../../../../shared/components/layout/workspace-art/workspace-art';
 import { ControlTab, ControlTabsComponent } from '../../../../shared/components/controls/control-tabs/control-tabs';
 import { PageCanvasComponent, PageCanvasConfig } from '../../../../shared/components/layout/page-canvas/page-canvas';
 import { SearchDropdownComponent } from '../../../../shared/components/controls/search-dropdown/search-dropdown';
@@ -78,9 +81,11 @@ import
 {
     EstimateObservationLists,
     JobCardBike,
+    JobCardCampaign,
     SaveServiceEstimate,
     ServiceEstimate,
     ServiceEstimateLine,
+    ServiceEstimatePricing,
     ServiceEstimateLookups,
     WorkshopDiagnosis,
     WorkshopObservation,
@@ -105,8 +110,21 @@ from '../../shared/ws.models';
 type Mode =
     'list' | 'add' | 'edit' | 'view';
 
+// The steps of the form (owner 2026-12-17 : the estimate is made
+// like a full job card)
 type Section =
-    'observations' | 'lines' | 'charge' | 'status';
+    'open' | 'observations' | 'parts' | 'services' | 'outsourcing' | 'charge' | 'summary';
+
+// What the job bill is expected to make of a line
+interface LinePrice
+{
+    Discount: number;
+    Source: string;
+    Percent: number;
+    VatRate: number;
+    Vat: number;
+    Total: number;
+}
 
 // A labour line or a part line of the form
 interface Line
@@ -120,6 +138,9 @@ interface Line
     Rate: string;
     IsFree: boolean;
     Note: string;
+    // the line of the Service Type : made by the API, not changed
+    // or removed here (owner 2026-12-18)
+    locked?: boolean;
 }
 
 interface Option
@@ -204,6 +225,8 @@ interface CustomerHit
     bikes: JobCardBike[];
 }
 
+import { DueCollectionDebit, DueCollectionDialogComponent, DueCollectionTarget } from '../../../sales-operations/shared/sales-invoice/due-collection/due-collection-dialog';
+
 @Component(
 {
     selector:'service-estimates',
@@ -214,8 +237,11 @@ interface CustomerHit
     [
         CommonModule,
         DocumentTermsComponent,
+        DueCollectionDialogComponent,
         PageHeaderComponent,
         PageToolbarComponent,
+        StepTabsComponent,
+        WorkspaceArtComponent,
         PageCanvasComponent,
         ControlTabsComponent,
         SearchDropdownComponent,
@@ -240,7 +266,7 @@ interface CustomerHit
 })
 
 export class ServiceEstimatesPage
-implements OnInit
+implements OnInit, DoCheck
 {
     private readonly ws = inject(WsService);
     private readonly router = inject(Router);
@@ -371,8 +397,19 @@ implements OnInit
     readonly rowActions:
         ListTableRowAction[] =
     [
-        { key:'print', icon:'fas fa-print', title:'Print the estimate', tone:'primary' }
+        // Receive Payment (owner 2026-12-18) : the Estimate Charge is
+        // collected from the row, on the shared pop-up of the lists
+        { key:'collect', icon:'fas fa-hand-holding-dollar', title:'Receive Payment : the Estimate Charge', tone:'success', visible:(row: any) => !!row?.CanCollect },
+        // (printed once the charge is collected or a job card is made)
+        { key:'print', icon:'fas fa-print', title:'Print the estimate', tone:'primary', visible:(row: any) => !!row?.CanPrint }
     ];
+
+    collectTarget:
+        DueCollectionTarget | null = null;
+
+    // the Receipt Date picked on the pop-up
+    private pendingDate =
+        '';
 
     private all:
         any[] = [];
@@ -547,17 +584,465 @@ implements OnInit
     collectDate =
         '';
 
-    readonly sectionTabs:
-        ControlTab[] =
+    // The steps, as on the job card (owner 2026-12-17). No Checklist
+    // and no Serial Token : the bike is not received yet.
+    readonly steps:
+        StepTabsStep[] =
     [
+        { id:'open', label:'Estimate Opening' },
         { id:'observations', label:'Observations' },
-        { id:'lines', label:'Labour & Parts' },
+        { id:'parts', label:'Parts' },
+        { id:'services', label:'Services' },
+        { id:'outsourcing', label:'Outsourcing' },
         { id:'charge', label:'Estimate Charge' },
-        { id:'status', label:'Status' }
+        { id:'summary', label:'Summary' }
     ];
 
     section:
-        Section = 'lines';
+        Section = 'open';
+
+    //-----------------------------------------------------------
+    // The boxes of Job Card Opening the estimate carries : the job
+    // card made from it starts with them
+    //-----------------------------------------------------------
+
+    // yyyy-MM-dd
+    purchaseDate =
+        '';
+
+    lastServiceDate =
+        '';
+
+    // 0 : General Service; 1.. : that scheduled service of the brand
+    lastServiceTakenNo:
+        number | null = null;
+
+    fuelLevel =
+        '';
+
+    jobType =
+        '';
+
+    fuelItems:
+        Option[] = [];
+
+    jobTypeItems:
+        Option[] = [];
+
+    // The scheduled services of the bike's brand, then General Service
+    get lastServiceItems(): Option[]
+    {
+        const rows =
+            (this.lookups?.LastServices ?? []).filter(x => x.BrandManagementId === this.brandManagementId);
+
+        return rows.length === 0
+            ? []
+            : [...rows.map(x => ({ label:x.Text, value:x.No })), { label:'General Service', value:0 }];
+    }
+
+    get lastServiceTakenText(): string
+    {
+        const no = this.lastServiceTakenNo;
+
+        return no === null || no === undefined ? ''
+            : no === 0 ? 'General Service'
+            : this.lastServiceItems.find(x => x.value === no)?.label ?? '';
+    }
+
+    // a bike the service center knows : its dates come from the records
+    get bikeDatesOff(): boolean
+    {
+        return !this.canEdit || !!this.serviceVehicleId;
+    }
+
+    onBikeDate(field: 'purchaseDate' | 'lastServiceDate', date: Date | null):
+        void
+    {
+        this[field] = date ? hrToText(date) : '';
+
+        if (!this.lastServiceDate)
+        {
+            this.lastServiceTakenNo = null;
+        }
+
+        this.paint();
+    }
+
+    onPick(field: 'fuelLevel' | 'jobType', value: any):
+        void
+    {
+        this[field] = String(value ?? '');
+        this.paint();
+    }
+
+    onLastServiceTaken(value: any):
+        void
+    {
+        this.lastServiceTakenNo = value === null || value === undefined || value === '' ? null : Number(value);
+        this.paint();
+    }
+
+    //-----------------------------------------------------------
+    // The lines by step : the parts of the stock, the services of
+    // the charts, and the typed ones (outside works, parts bought
+    // outside) under Outsourcing
+    //-----------------------------------------------------------
+
+    get partRows(): Line[]
+    {
+        return this.partLines.filter(x => x.ItemKind !== 'Other');
+    }
+
+    get serviceRows(): Line[]
+    {
+        return this.services.filter(x => x.ItemKind !== 'Other' || !!x.locked);
+    }
+
+    get outWorkRows(): Line[]
+    {
+        return this.services.filter(x => x.ItemKind === 'Other' && !x.locked);
+    }
+
+    get outPartRows(): Line[]
+    {
+        return this.partLines.filter(x => x.ItemKind === 'Other');
+    }
+
+    get outRows(): Line[]
+    {
+        return [...this.outWorkRows, ...this.outPartRows];
+    }
+
+    sum(rows: Line[], what: 'Amount' | 'Discount' | 'Vat' | 'Total'): number
+    {
+        return rows.reduce((total, x) => total + (what === 'Amount' ? this.amount(x) : this.price(x)[what]), 0);
+    }
+
+    //-----------------------------------------------------------
+    // What the customer will pay (owner 2026-12-17 : VAT is on the
+    // estimate) : the API counts the lines as the job bill will -
+    // the campaign or member discount, then the VAT. Asked again a
+    // moment after the customer, the bike, the date or a line
+    // changes; a saved estimate that cannot be changed shows what
+    // was saved.
+    //-----------------------------------------------------------
+
+    private prices =
+        new Map<number, LinePrice>();
+
+    pricing:
+        ServiceEstimatePricing | null = null;
+
+    private priceKey =
+        '';
+
+    private priceTimer:
+        any = null;
+
+    private priceNo = 0;
+
+    // Why the Service Type put no line on (from the API)
+    openingNote = '';
+
+    price(line: Line): LinePrice
+    {
+        return this.prices.get(line.key)
+            ?? { Discount:0, Source:'', Percent:0, VatRate:0, Vat:0, Total:this.amount(line) };
+    }
+
+    discountText(line: Line): string
+    {
+        const p = this.price(line);
+
+        return p.Discount <= 0 ? ''
+            : p.Discount >= this.amount(line) ? `${p.Source} : free`
+            : `${p.Source} ${p.Percent}%`;
+    }
+
+    get grossTotal(): number
+    {
+        return this.labourTotal + this.partsTotal;
+    }
+
+    get discountTotal(): number
+    {
+        return this.sum(this.services, 'Discount') + this.sum(this.partLines, 'Discount');
+    }
+
+    get vatTotal(): number
+    {
+        return this.sum(this.services, 'Vat') + this.sum(this.partLines, 'Vat');
+    }
+
+    get payableTotal(): number
+    {
+        return this.sum(this.services, 'Total') + this.sum(this.partLines, 'Total');
+    }
+
+    // VAT added on top of the prices (0 : it is inside them)
+    get vatOnTop(): number
+    {
+        return Math.max(0, Math.round((this.payableTotal - (this.grossTotal - this.discountTotal)) * 100) / 100);
+    }
+
+    get campaign(): JobCardCampaign | null
+    {
+        return (this.canEdit ? this.pricing?.Campaign : this.estimate?.Campaign) ?? null;
+    }
+
+    get campaignGives(): string[]
+    {
+        const c = this.campaign;
+
+        if (!c)
+        {
+            return [];
+        }
+
+        const works = (c.Works ?? []).length;
+
+        const gives =
+            [
+                c.FreeServiceName ? `Free ${c.FreeServiceName} (${works} ${works === 1 ? 'work' : 'works'})` : '',
+                ...(c.PartsText ?? '').split('|').map(x => x.trim())
+            ]
+            .filter(x => !!x);
+
+        return gives.length > 0 ? gives : ['No benefit set'];
+    }
+
+    get memberText(): string
+    {
+        const no = (this.canEdit ? this.pricing?.MembershipNo : this.estimate?.MembershipNo) ?? '';
+        const card = (this.canEdit ? this.pricing?.MembershipCardName : this.estimate?.MembershipCardName) ?? '';
+
+        return [card, no].filter(x => !!x).join(' · ');
+    }
+
+    // "Discount : POSV-0001, Gold Card" (what gave it)
+    get discountLabel(): string
+    {
+        const by =
+            this.discountTotal <= 0
+                ? ''
+                : [this.campaign && this.sourceUsed('Campaign') ? this.campaign.OfferNo : '', this.sourceUsed('Member') ? this.memberText : '']
+                    .filter(x => !!x)
+                    .join(', ');
+
+        return by ? `Discount : ${by}` : 'Discount';
+    }
+
+    // The campaign date rules (owner 2026-12-18) : a discount of the
+    // estimate is given on the bill only if it is still in force on
+    // the day the service is taken. Said plainly, so nobody argues.
+    get holdsNote(): string
+    {
+        const notes: string[] = [];
+
+        if (this.campaign && this.sourceUsed('Campaign'))
+        {
+            notes.push(`The Service Campaign discount (${this.campaign.OfferNo}) holds only if the service is taken within the campaign period : ${this.campaign.Period}.`);
+        }
+
+        if (this.sourceUsed('Member'))
+        {
+            notes.push('The member discount holds only if the membership card is valid on the day the service is taken.');
+        }
+
+        return notes.join(' ');
+    }
+
+    private sourceUsed(source: string): boolean
+    {
+        return [...this.services, ...this.partLines].some(x => this.price(x).Source === source && this.price(x).Discount > 0);
+    }
+
+    // the lines the API counts : the ones it would keep on a save
+    private priceLines(rows: Line[], part: boolean): Line[]
+    {
+        return rows.filter(x => !x.locked && !!x.ItemName.trim() && (Number(x.Rate) || 0) >= 0 && (!part || (Number(x.Quantity) || 0) > 0));
+    }
+
+    private toPriceLine(x: Line): ServiceEstimateLine
+    {
+        return {
+            ItemKind:x.ItemKind,
+            ItemId:x.ItemId,
+            ItemCode:x.ItemCode,
+            ItemName:x.ItemName.trim(),
+            Quantity:Number(x.Quantity) || 0,
+            Rate:Number(x.Rate) || 0,
+            Amount:this.amount(x),
+            IsFree:x.IsFree,
+            Note:''
+        };
+    }
+
+    ngDoCheck():
+        void
+    {
+        this.checkPrices();
+    }
+
+    // Every repaint of the page also looks at the lines. ngDoCheck
+    // alone is not enough : a line added from an answer of the API
+    // repaints only this page, the hook does not run, and discount
+    // and VAT came only on the next click (owner 2026-12-18)
+    private paint():
+        void
+    {
+        this.cdr.detectChanges();
+        this.checkPrices();
+    }
+
+    private checkPrices():
+        void
+    {
+        if (this.mode === 'list' || this.loading || !this.canEdit || !this.branchId)
+        {
+            return;
+        }
+
+        const key =
+            JSON.stringify(
+                [
+                    this.branchId, this.estimateDate, this.customerId, this.serviceVehicleId, this.modelId,
+                    this.jobType, this.lastServiceDate, this.lastServiceTakenNo, this.serviceVehicleId ? '' : this.chassisNo,
+                    this.services.filter(x => !x.locked).map(x => [x.ItemKind, x.ItemId, !!x.ItemName.trim(), x.Quantity, x.Rate, x.IsFree]),
+                    this.partLines.map(x => [x.ItemKind, x.ItemId, !!x.ItemName.trim(), x.Quantity, x.Rate])
+                ]);
+
+        if (key === this.priceKey)
+        {
+            return;
+        }
+
+        this.priceKey = key;
+
+        clearTimeout(this.priceTimer);
+
+        this.priceTimer = setTimeout(() => this.askPrices(), 450);
+    }
+
+    private askPrices():
+        void
+    {
+        const services = this.priceLines(this.services, false);
+        const parts = this.priceLines(this.partLines, true);
+
+        const no = ++this.priceNo;
+
+        if (services.length + parts.length === 0 && !this.customerId && !this.modelId && !this.serviceVehicleId)
+        {
+            this.services = this.services.filter(x => !x.locked);
+            this.openingNote = '';
+            this.prices.clear();
+            this.pricing = null;
+            this.paint();
+            return;
+        }
+
+        this.ws.priceEstimate(
+            {
+                BranchId:this.branchId,
+                EstimateDate:this.estimateDate,
+                ValidUntil:'',
+                CustomerId:this.customerId,
+                CustomerName:'',
+                Mobile:'',
+                ServiceVehicleId:this.serviceVehicleId,
+                ChassisNo:this.chassisNo,
+                EngineNo:'',
+                RegistrationNo:'',
+                ModelId:this.modelId,
+                ModelName:'',
+                BrandName:'',
+                ColorName:'',
+                KmReading:null,
+                PurchaseDate:'',
+                FuelLevel:'',
+                JobType:this.jobType,
+                LastServiceDate:this.lastServiceDate,
+                LastServiceTakenNo:this.lastServiceDate ? this.lastServiceTakenNo : null,
+                BasicRequirement:'',
+                Remarks:'',
+                Services:services.map(x => this.toPriceLine(x)),
+                Parts:parts.map(x => this.toPriceLine(x)),
+                Observations:[]
+            })
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe(
+            {
+                next:result =>
+                {
+                    if (no !== this.priceNo)
+                    {
+                        return;
+                    }
+
+                    this.pricing = result;
+                    this.prices.clear();
+                    this.openingNote = result.OpeningNote ?? '';
+
+                    // The line of the Service Type (owner 2026-12-18) :
+                    // the API made it; it goes first, locked
+                    const opening = (result.Services ?? []).find(x => !!x.IsOpening) ?? null;
+                    const counted = (result.Services ?? []).filter(x => !x.IsOpening);
+
+                    const before = this.services.find(x => !!x.locked) ?? null;
+
+                    let locked: Line | null = null;
+
+                    if (opening)
+                    {
+                        locked = this.toLine(opening);
+
+                        if (before && before.ItemKind === locked.ItemKind && before.ItemId === locked.ItemId)
+                        {
+                            locked.key = before.key;
+                        }
+
+                        this.prices.set(locked.key, this.toPrice(opening));
+                    }
+
+                    if (opening || before)
+                    {
+                        this.services = [...(locked ? [locked] : []), ...this.services.filter(x => !x.locked)];
+                    }
+
+                    // a line the API left out breaks the order : the
+                    // lines then show their plain amounts
+                    if (counted.length === services.length && (result.Parts ?? []).length === parts.length)
+                    {
+                        services.forEach((x, i) => this.prices.set(x.key, this.toPrice(counted[i])));
+                        parts.forEach((x, i) => this.prices.set(x.key, this.toPrice(result.Parts[i])));
+                    }
+
+                    this.paint();
+                },
+                error:() =>
+                {
+                    if (no === this.priceNo)
+                    {
+                        this.prices.clear();
+                        this.pricing = null;
+                        this.paint();
+                    }
+                }
+            });
+    }
+
+    private toPrice(x: ServiceEstimateLine): LinePrice
+    {
+        return {
+            Discount:Number(x.Discount) || 0,
+            Source:x.DiscountSource ?? '',
+            Percent:Number(x.DiscountPercent) || 0,
+            VatRate:Number(x.VatRate) || 0,
+            Vat:Number(x.VatAmount) || 0,
+            Total:Number(x.Total ?? x.Amount) || 0
+        };
+    }
 
     // The model is typed (not in the list)
     typeModel =
@@ -602,8 +1087,7 @@ implements OnInit
     get observationHint(): string
     {
         return !this.canEdit ? 'The observations go to the job card as its complaints.'
-            : this.lists?.Suggest ? 'Picking a diagnosis puts its labour and parts on the estimate. The observations go to the job card as its complaints.'
-            : 'Pick the problems of the bike and what was found. They go to the job card as its complaints.';
+            : 'Pick the problems of the bike and note what was found. They go to the job card as its complaints.';
     }
 
     servicePick:
@@ -648,6 +1132,7 @@ implements OnInit
                 this.branchId, this.estimateDate, this.validUntil,
                 this.serviceVehicleId, this.chassisNo, this.engineNo, this.registrationNo, this.modelId, this.modelName, this.colorName,
                 this.customerId, this.customerName, this.mobile, this.kmReading, this.basicRequirement, this.remarks,
+                this.purchaseDate, this.lastServiceDate, this.lastServiceTakenNo, this.fuelLevel, this.jobType,
                 lines(this.services), lines(this.partLines),
                 this.observations.map(x => [x.WorkshopObservationId, x.Observation, x.WorkshopDiagnosisId, x.Diagnosis, x.Note])
             ]);
@@ -729,7 +1214,7 @@ implements OnInit
         void
     {
         this.toast.error('Error', error?.error?.message ?? fallback);
-        this.cdr.detectChanges();
+        this.paint();
     }
 
 
@@ -742,7 +1227,7 @@ implements OnInit
     {
         this.loading = true;
         this.loadFailed = false;
-        this.cdr.detectChanges();
+        this.paint();
 
         this.ws
             .getEstimates()
@@ -759,7 +1244,8 @@ implements OnInit
                             ValidText:wsDay(x.ValidUntil),
                             BikeText:x.RegistrationNo || x.ChassisNo || x.EngineNo,
                             ChargeText:x.ChargeCollected ? 'Collected' : (x.ChargeTotal > 0 && !x.JobCardNo ? wsMoney(x.ChargeTotal) : ''),
-                            TotalText:wsMoney(x.GrandTotal),
+                            // what the customer pays (discount and VAT counted : owner 2026-12-17)
+                            TotalText:wsMoney(x.PayableTotal || x.GrandTotal),
                             StatusColor:wsStatusColor(x.Status)
                         }));
 
@@ -832,7 +1318,7 @@ implements OnInit
 
         this.rows = matched.slice(start, start + this.pageSize);
 
-        this.cdr.detectChanges();
+        this.paint();
     }
 
     onTab(value: string):
@@ -921,6 +1407,115 @@ implements OnInit
         {
             this.print(event.row);
         }
+
+        if (event.key === 'collect')
+        {
+            this.openCollect(event.row);
+        }
+    }
+
+    //-----------------------------------------------------------
+    // Receive Payment of a row (owner 2026-12-18) : the Estimate
+    // Charge is collected on the shared pop-up of the lists, in
+    // the accounts of the service center of the estimate. The
+    // whole charge at once; the API posts its journal and the
+    // Receipt Voucher as before.
+    //-----------------------------------------------------------
+
+    private openCollect(row: any):
+        void
+    {
+        if (!row?.PublicId || !row.CanCollect || this.isSaving)
+        {
+            return;
+        }
+
+        this.pendingDate = '';
+
+        this.collectTarget =
+        {
+            PublicId:row.PublicId,
+            InvoiceNo:`${wsEstimateName(row)} : ${row.ChargeName || 'Estimate Charge'}`,
+            CustomerText:[row.CustomerName, row.Mobile].filter(x => !!x).join(' : '),
+            BranchName:row.BranchName ?? '',
+            Due:Number(row.ChargeTotal) || 0,
+            InvoiceDate:String(row.EstimateDate ?? '').substring(0, 10)
+        };
+
+        this.paint();
+    }
+
+    onReceiptDate(value: string):
+        void
+    {
+        this.pendingDate = value ?? '';
+    }
+
+    closeCollect():
+        void
+    {
+        this.collectTarget = null;
+        this.paint();
+    }
+
+    onCollectCharge(debits: DueCollectionDebit[]):
+        void
+    {
+        const target = this.collectTarget;
+
+        if (!target || this.isSaving)
+        {
+            return;
+        }
+
+        const rows = (debits ?? []).filter(x => (Number(x.Amount) || 0) > 0);
+
+        // the charge is taken in money that is in hand
+        const other = rows.find(x => !['Cash', 'Bank', 'MFS'].includes(String(x.Mode)));
+
+        if (other)
+        {
+            this.toast.error('Validation', `The Estimate Charge is collected by Cash, Bank or MFS, not by ${other.Mode}.`);
+            return;
+        }
+
+        const paid = Math.round(rows.reduce((sum, x) => sum + (Number(x.Amount) || 0), 0) * 100) / 100;
+
+        if (paid !== target.Due)
+        {
+            this.toast.error('Validation', `The Estimate Charge is ${wsMoney(target.Due)} : collect exactly that (the lines add up to ${wsMoney(paid)}).`);
+            return;
+        }
+
+        this.collectTarget = null;
+        this.isSaving = true;
+
+        this.progress.show('Receiving Payment', `Collecting the Estimate Charge of ${target.InvoiceNo}...`);
+
+        this.ws
+            .collectEstimateCharge(
+                target.PublicId,
+                {
+                    CollectDate:this.pendingDate,
+                    Payments:rows.map(x => ({ Mode:String(x.Mode), LedgerCode:x.LedgerCode, LedgerName:x.LedgerName ?? '', Amount:Number(x.Amount) || 0, TransactionRef:x.TransactionRef ?? '' }))
+                })
+            .subscribe(
+            {
+                next:saved =>
+                    this.progress.finish(() =>
+                    {
+                        this.isSaving = false;
+                        this.toast.success('Payment Received', `${wsEstimateName(saved)} : Tk ${wsMoney(saved.ChargeTotal)} received by ${saved.ChargeReceiptVoucherNo}. The estimate can be printed now.`);
+                        this.loadList();
+                    }),
+                error:error =>
+                {
+                    this.progress.fail();
+                    this.isSaving = false;
+                    this.failed(error, 'The Estimate Charge could not be collected.');
+                    this.loadList();
+                }
+            });
     }
 
     // Printed only when the Estimate Charge was collected or a job
@@ -995,7 +1590,7 @@ implements OnInit
                 {
                     this.historyItems = items;
                     this.historyOpened = true;
-                    this.cdr.detectChanges();
+                    this.paint();
                 },
                 error:() => this.toast.error('Error', 'The history could not be loaded.')
             });
@@ -1005,7 +1600,7 @@ implements OnInit
         void
     {
         this.historyOpened = false;
-        this.cdr.detectChanges();
+        this.paint();
     }
 
 
@@ -1017,7 +1612,7 @@ implements OnInit
         void
     {
         this.loading = true;
-        this.cdr.detectChanges();
+        this.paint();
 
         const estimate$: Observable<ServiceEstimate | null> =
             this.mode === 'add' ? of(null) : this.ws.getEstimate(this.entityId);
@@ -1048,14 +1643,16 @@ implements OnInit
 
                     this.collectDate = (lookups.Today ?? '').substring(0, 10) || hrToText(new Date());
 
+                    this.fuelItems = (lookups.FuelLevels ?? []).map(x => ({ label:x, value:x }));
+                    this.jobTypeItems = (lookups.JobTypes ?? []).map(x => ({ label:x, value:x }));
+
                     this.loading = false;
 
                     if (estimate)
                     {
                         // an estimate nothing can be done with is only shown
-                        if (this.mode === 'edit'
-                            && !estimate.CanEdit && !estimate.CanRevise && !estimate.CanCollect && !estimate.CanConvert
-                            && (estimate.NextStatuses ?? []).length === 0)
+                        // (owner 2026-12-18 : its buttons are on the view page)
+                        if (this.mode === 'edit' && !estimate.CanEdit)
                         {
                             void this.router.navigate(['../../view', estimate.PublicId], { relativeTo:this.route });
                             return;
@@ -1068,6 +1665,9 @@ implements OnInit
                         this.estimateName = '';
                         this.estimateDate = (lookups.Today ?? '').substring(0, 10) || hrToText(new Date());
                         this.validUntil = (lookups.ValidUntil ?? '').substring(0, 10);
+
+                        // as a new job : the first Service Type
+                        this.jobType = (lookups.JobTypes ?? [])[0] ?? '';
 
                         this.buildServiceItems();
                         this.loadParts();
@@ -1090,7 +1690,7 @@ implements OnInit
                         this.snapshot = this.state();
                     }
 
-                    this.cdr.detectChanges();
+                    this.paint();
                 },
                 error:error =>
                 {
@@ -1112,7 +1712,8 @@ implements OnInit
             Quantity:String(x.Quantity ?? 1),
             Rate:String(x.Rate ?? 0),
             IsFree:!!x.IsFree,
-            Note:x.Note ?? ''
+            Note:x.Note ?? '',
+            locked:!!x.IsOpening
         };
     }
 
@@ -1144,6 +1745,18 @@ implements OnInit
         this.basicRequirement = estimate.BasicRequirement ?? '';
         this.remarks = estimate.Remarks ?? '';
 
+        this.purchaseDate = (estimate.PurchaseDate ?? '').substring(0, 10);
+        this.lastServiceDate = (estimate.LastServiceDate ?? '').substring(0, 10);
+        this.lastServiceTakenNo = estimate.LastServiceTakenNo ?? null;
+        this.fuelLevel = estimate.FuelLevel ?? '';
+        this.jobType = estimate.JobType ?? '';
+
+        // an estimate of before : its type is shown as it is
+        if (this.jobType && !this.jobTypeItems.some(x => x.value === this.jobType))
+        {
+            this.jobTypeItems = [...this.jobTypeItems, { label:this.jobType, value:this.jobType }];
+        }
+
         this.resetSearch();
         this.customerPicked = !!this.customerId;
         this.customerBikes = [];
@@ -1151,6 +1764,14 @@ implements OnInit
 
         this.services = (estimate.Services ?? []).map(x => this.toLine(x));
         this.partLines = (estimate.Parts ?? []).map(x => this.toLine({ ...x, IsFree:false }));
+
+        // what was saved : shown until the lines are counted again
+        this.prices.clear();
+        this.pricing = null;
+        this.priceKey = '';
+
+        (estimate.Services ?? []).forEach((x, i) => this.prices.set(this.services[i].key, this.toPrice(x)));
+        (estimate.Parts ?? []).forEach((x, i) => this.prices.set(this.partLines[i].key, this.toPrice(x)));
 
         this.observations =
             (estimate.Observations ?? []).map(x => this.toObservation(x.WorkshopObservationId ?? null, x.Observation ?? '', x.WorkshopDiagnosisId ?? null, x.Diagnosis ?? '', x.Note ?? ''));
@@ -1178,6 +1799,7 @@ implements OnInit
 
         this.serviceItems =
             (this.lookups?.ServiceItems ?? [])
+                .filter(x => x.Kind !== 'Scheduled' && x.Kind !== 'Membership')
                 .filter(x => !brand || !x.BrandManagementId || x.BrandManagementId === brand)
                 .map(x => ({
                     label:`${x.Code}  ${x.Name}  (${x.IsFree ? 'Free' : wsMoney(x.Rate)})`,
@@ -1204,12 +1826,12 @@ implements OnInit
             next:result =>
             {
                 this.estimateName = result?.EstimateNo ?? '';
-                this.cdr.detectChanges();
+                this.paint();
             },
             error:() =>
             {
                 this.estimateName = '';
-                this.cdr.detectChanges();
+                this.paint();
             }
         });
     }
@@ -1230,7 +1852,7 @@ implements OnInit
         this.parts = null;
         this.partItems = [];
         this.loadParts();
-        this.cdr.detectChanges();
+        this.paint();
     }
 
     onText(field: 'remarks' | 'statusNote' | 'chassisNo' | 'engineNo' | 'registrationNo' | 'colorName' | 'modelName' | 'customerName' | 'mobile' | 'kmReading' | 'basicRequirement', value: any):
@@ -1250,7 +1872,7 @@ implements OnInit
             this.peekNo();
         }
 
-        this.cdr.detectChanges();
+        this.paint();
     }
 
     onModel(value: any):
@@ -1266,7 +1888,7 @@ implements OnInit
         this.brandManagementId = model?.BrandManagementId ?? null;
 
         this.buildServiceItems();
-        this.cdr.detectChanges();
+        this.paint();
     }
 
     // A customer of the customer profiles : the name and the mobile
@@ -1285,7 +1907,7 @@ implements OnInit
             this.mobile = customer.Mobile || this.mobile;
         }
 
-        this.cdr.detectChanges();
+        this.paint();
     }
 
 
@@ -1365,7 +1987,7 @@ implements OnInit
             this.finding = false;
             this.hits = [];
             this.hitsOpen = false;
-            this.cdr.detectChanges();
+            this.paint();
             return;
         }
 
@@ -1379,7 +2001,7 @@ implements OnInit
 
         this.searchTimer = null;
         this.finding = true;
-        this.cdr.detectChanges();
+        this.paint();
 
         this.ws.findBikes(text).subscribe(
         {
@@ -1395,7 +2017,7 @@ implements OnInit
                 this.hits = this.toHits(bikes ?? [], text);
                 this.hitActive = 0;
                 this.hitsOpen = true;
-                this.cdr.detectChanges();
+                this.paint();
             },
             error:error =>
             {
@@ -1494,14 +2116,14 @@ implements OnInit
             if (count)
             {
                 this.hitActive = (this.hitActive + (event.key === 'ArrowDown' ? 1 : count - 1)) % count;
-                this.cdr.detectChanges();
+                this.paint();
             }
         }
         else if (event.key === 'Escape')
         {
             event.preventDefault();
             this.hitsOpen = false;
-            this.cdr.detectChanges();
+            this.paint();
         }
     }
 
@@ -1544,7 +2166,7 @@ implements OnInit
             if (this.hitsOpen)
             {
                 this.hitsOpen = false;
-                this.cdr.detectChanges();
+                this.paint();
             }
         }, 150);
     }
@@ -1561,6 +2183,8 @@ implements OnInit
         this.customerPicked = true;
         this.customerBikes = hit.bikes;
 
+        this.buildBikePick();
+
         this.resetSearch();
 
         if (hit.bikes.length === 1)
@@ -1575,7 +2199,7 @@ implements OnInit
         this.bikeChoices = hit.bikes;
 
         this.buildServiceItems();
-        this.cdr.detectChanges();
+        this.paint();
     }
 
     // Another customer : the search opens again
@@ -1588,6 +2212,8 @@ implements OnInit
         this.mobile = '';
         this.customerBikes = [];
         this.bikeChoices = [];
+        this.bikePickItems = [];
+        this.bikePickValue = null;
 
         if (this.serviceVehicleId)
         {
@@ -1596,7 +2222,7 @@ implements OnInit
         }
 
         this.resetSearch();
-        this.cdr.detectChanges();
+        this.paint();
     }
 
     private emptyBike():
@@ -1613,6 +2239,73 @@ implements OnInit
         this.brandManagementId = null;
         this.colorName = '';
         this.kmReading = '';
+        this.purchaseDate = '';
+        this.lastServiceDate = '';
+        this.lastServiceTakenNo = null;
+    }
+
+    // ---- the bike dropdown of the Bike header (owner 2026-12-17 :
+    // the same as on the job card) ----
+    // The customer has several bikes : one is chosen from the header,
+    // the last line is a bike typed by hand.
+    bikePickItems:
+        { label: string; value: number }[] = [];
+
+    bikePickValue:
+        number | null = null;
+
+    get showBikePick(): boolean
+    {
+        return this.canEdit && this.customerPicked && this.customerBikes.length > 1;
+    }
+
+    // Nothing chosen yet : the box is marked, the save waits
+    get bikePickWaiting(): boolean
+    {
+        return this.showBikePick && this.bikeChoices.length > 0;
+    }
+
+    private buildBikePick():
+        void
+    {
+        this.bikePickItems =
+            [
+                ...this.customerBikes.map((bike, index) => ({
+                    label:this.bikeLine(bike) + (bike.OpenJobCardNo ? `  -  open job card ${bike.OpenJobCardNo}` : ''),
+                    value:index
+                })),
+                { label:'Another bike : type it', value:-1 }
+            ];
+
+        this.bikePickValue = null;
+    }
+
+    onBikePick(value: any):
+        void
+    {
+        if (value === null || value === undefined || value === '')
+        {
+            return;
+        }
+
+        const index = Number(value);
+
+        if (index === -1)
+        {
+            this.bikePickValue = -1;
+            this.otherBike();
+            return;
+        }
+
+        const bike = this.customerBikes[index];
+
+        if (!bike)
+        {
+            return;
+        }
+
+        this.bikePickValue = index;
+        this.pickBike(bike);
     }
 
     // The list of the customer's bikes again
@@ -1620,7 +2313,7 @@ implements OnInit
         void
     {
         this.bikeChoices = this.customerBikes;
-        this.cdr.detectChanges();
+        this.paint();
     }
 
     // A bike of the customer the service center does not know : typed
@@ -1630,7 +2323,7 @@ implements OnInit
         this.bikeChoices = [];
         this.emptyBike();
         this.buildServiceItems();
-        this.cdr.detectChanges();
+        this.paint();
     }
 
     bikeLine(bike: JobCardBike): string
@@ -1651,7 +2344,7 @@ implements OnInit
         this.brandManagementId = null;
 
         this.buildServiceItems();
-        this.cdr.detectChanges();
+        this.paint();
     }
 
     // The chosen bike of the customer comes onto the estimate
@@ -1671,10 +2364,15 @@ implements OnInit
 
         this.kmReading = bike.LastKm ? String(bike.LastKm) : '';
 
+        // its dates come from the records (as on the job card)
+        this.purchaseDate = (bike.PurchaseDate ?? '').substring(0, 10);
+        this.lastServiceDate = (bike.LastServiceDate ?? '').substring(0, 10);
+        this.lastServiceTakenNo = null;
+
         this.bikeChoices = [];
 
         this.buildServiceItems();
-        this.cdr.detectChanges();
+        this.paint();
     }
 
     // The bike is typed again (a bike the service center does not
@@ -1684,7 +2382,7 @@ implements OnInit
     {
         this.serviceVehicleId = null;
         this.typeModel = !this.modelId && !!this.modelName;
-        this.cdr.detectChanges();
+        this.paint();
     }
 
 
@@ -1719,13 +2417,9 @@ implements OnInit
 
                 this.parts = parts ?? [];
 
-                this.partItems =
-                    this.parts.map(x => ({
-                        label:`${x.PartNumber || x.Code}  ${x.Name}  (${x.Price === null || x.Price === undefined ? 'no price' : wsMoney(x.Price)}, stock ${x.OnHand})`,
-                        value:`${x.Kind}:${x.Id}`
-                    }));
+                this.buildPartItems();
 
-                this.cdr.detectChanges();
+                this.paint();
             },
             error:error =>
             {
@@ -1733,6 +2427,49 @@ implements OnInit
                 this.failed(error, 'The parts could not be loaded.');
             }
         });
+    }
+
+    // The part list, narrowed by the two buttons of the Parts step
+    // (owner 2026-12-18 : as on Job Card Requirements). They only
+    // narrow what is offered : a line already on the estimate stays.
+    hideZeroStock =
+        false;
+
+    excludeAccessories =
+        false;
+
+    toggleZeroStock():
+        void
+    {
+        this.hideZeroStock = !this.hideZeroStock;
+        this.buildPartItems();
+        this.paint();
+    }
+
+    toggleAccessories():
+        void
+    {
+        this.excludeAccessories = !this.excludeAccessories;
+        this.buildPartItems();
+        this.paint();
+    }
+
+    private buildPartItems():
+        void
+    {
+        this.partItems =
+            (this.parts ?? [])
+                .filter(x => !this.hideZeroStock || (Number(x.OnHand) || 0) > 0)
+                .filter(x => !this.excludeAccessories || x.Kind !== 'Accessory')
+                .map(x => ({
+                    label:`${x.PartNumber || x.Code}  ${x.Name}  (${x.Price === null || x.Price === undefined ? 'no price' : wsMoney(x.Price)}, stock ${x.OnHand})`,
+                    value:`${x.Kind}:${x.Id}`
+                }));
+
+        if (this.partPick && !this.partItems.some(x => x.value === this.partPick))
+        {
+            this.partPick = null;
+        }
     }
 
     //===========================================================
@@ -1813,7 +2550,7 @@ implements OnInit
         setTimeout(() =>
         {
             this.observationPick = null;
-            this.cdr.detectChanges();
+            this.paint();
         });
     }
 
@@ -1821,6 +2558,55 @@ implements OnInit
         void
     {
         this.newObservation = (event.target as HTMLInputElement).value;
+
+        this.paint();
+    }
+
+    // While a new observation is typed (owner 2026-12-12) : the ones
+    // in the list already that match it show under the box, so the
+    // same observation is not added twice. A click puts the one of
+    // the list onto the estimate. Every typed word must be in the
+    // name (any part of it); the ones that start with the text first.
+    get newObservationMatches():
+        { id: number; label: string; onIt: boolean }[]
+    {
+        const text = this.newObservation.trim().toLowerCase();
+
+        if (text.length < 2)
+        {
+            return [];
+        }
+
+        const words = text.split(/\s+/).filter(x => !!x);
+
+        return (this.lists?.Observations ?? [])
+            .filter(x => words.every(w => String(x.Name ?? '').toLowerCase().includes(w)))
+            .sort((a, b) =>
+                Number(String(b.Name).toLowerCase().startsWith(text)) - Number(String(a.Name).toLowerCase().startsWith(text))
+                || String(a.Name).localeCompare(String(b.Name)))
+            .slice(0, 12)
+            .map(x => (
+                {
+                    id:x.WorkshopObservationId,
+                    label:String(x.Name ?? ''),
+                    onIt:this.observations.some(o => o.WorkshopObservationId === x.WorkshopObservationId)
+                }));
+    }
+
+    pickObservationMatch(id: number):
+        void
+    {
+        const observation =
+            (this.lists?.Observations ?? []).find(x => x.WorkshopObservationId === id);
+
+        if (observation)
+        {
+            this.putObservation(observation);
+        }
+
+        this.newObservation = '';
+
+        this.paint();
     }
 
     // Add : a new observation goes to the list of Workshop
@@ -1842,6 +2628,18 @@ implements OnInit
             return;
         }
 
+        // in the list already (same name) : that one goes onto the
+        // estimate, no second one is made
+        const same =
+            (this.lists?.Observations ?? []).find(x => String(x.Name ?? '').trim().toLowerCase() === name.toLowerCase());
+
+        if (same)
+        {
+            this.pickObservationMatch(same.WorkshopObservationId);
+
+            return;
+        }
+
         this.isSaving = true;
 
         this.ws.addEstimateObservation(name).subscribe(
@@ -1858,7 +2656,7 @@ implements OnInit
                 }
 
                 this.putObservation(observation);
-                this.cdr.detectChanges();
+                this.paint();
             },
             error:error =>
             {
@@ -1872,14 +2670,14 @@ implements OnInit
         void
     {
         this.observations = this.observations.filter(x => x.key !== row.key);
-        this.cdr.detectChanges();
+        this.paint();
     }
 
     onObservationNote(row: ObservationRow, event: Event):
         void
     {
         row.Note = (event.target as HTMLInputElement).value;
-        this.cdr.detectChanges();
+        this.paint();
     }
 
     // What was found. With the switch on, the labour and the parts
@@ -1905,7 +2703,7 @@ implements OnInit
             this.suggest(diagnosis);
         }
 
-        this.cdr.detectChanges();
+        this.paint();
     }
 
     // The labour and the parts of a diagnosis, at their own rates;
@@ -1981,14 +2779,14 @@ implements OnInit
     {
         row.typing = true;
         row.typed = '';
-        this.cdr.detectChanges();
+        this.paint();
     }
 
     cancelDiagnosis(row: ObservationRow):
         void
     {
         row.typing = false;
-        this.cdr.detectChanges();
+        this.paint();
     }
 
     onTypedDiagnosis(row: ObservationRow, event: Event):
@@ -2036,7 +2834,7 @@ implements OnInit
                 }
 
                 this.onDiagnosis(row, diagnosis.WorkshopDiagnosisId);
-                this.cdr.detectChanges();
+                this.paint();
             },
             error:error =>
             {
@@ -2050,14 +2848,14 @@ implements OnInit
     onSection(value: string):
         void
     {
-        this.section = (value || 'lines') as Section;
+        this.section = (value || 'open') as Section;
 
         if (this.section === 'charge')
         {
             this.loadLedgers();
         }
 
-        this.cdr.detectChanges();
+        this.paint();
     }
 
     // The picker : a service of the catalogue goes on a line
@@ -2070,7 +2868,7 @@ implements OnInit
         }
 
         this.servicePick = value;
-        this.section = 'lines';
+        this.section = 'services';
 
         const item: WsServiceItem | undefined =
             (this.lookups?.ServiceItems ?? []).find(x => `${x.Kind}:${x.Id}` === String(value));
@@ -2104,7 +2902,7 @@ implements OnInit
         setTimeout(() =>
         {
             this.servicePick = null;
-            this.cdr.detectChanges();
+            this.paint();
         });
     }
 
@@ -2149,18 +2947,18 @@ implements OnInit
                         this.toast.error('Outside Works', 'The list is empty : add the works in Workshop Configuration (New Work).');
                     }
 
-                    this.cdr.detectChanges();
+                    this.paint();
                 },
                 error:() =>
                 {
                     this.workPickOpen = false;
                     this.toast.error('Outside Works', 'The list of outside works is not ready : run ServiceOperations_Outside_Works.sql and restart the API.');
-                    this.cdr.detectChanges();
+                    this.paint();
                 }
             });
         }
 
-        this.cdr.detectChanges();
+        this.paint();
     }
 
     onWorkPick(value: any):
@@ -2179,7 +2977,7 @@ implements OnInit
         }
         else
         {
-            this.section = 'lines';
+            this.section = 'outsourcing';
 
             this.services =
                 [...this.services, { key:this.nextKey++, ItemKind:'Other', ItemId:null, ItemCode:work.Code, ItemName:work.Name, Quantity:'1', Rate:work.Rate > 0 ? String(work.Rate) : '', IsFree:false, Note:'' }];
@@ -2192,10 +2990,10 @@ implements OnInit
         setTimeout(() =>
         {
             this.workPick = null;
-            this.cdr.detectChanges();
+            this.paint();
         });
 
-        this.cdr.detectChanges();
+        this.paint();
     }
 
     // New Work : the list is kept in Workshop Configuration
@@ -2216,19 +3014,19 @@ implements OnInit
     addOtherService():
         void
     {
-        this.section = 'lines';
+        this.section = 'outsourcing';
 
         this.services =
             [...this.services, { key:this.nextKey++, ItemKind:'Other', ItemId:null, ItemCode:'', ItemName:'', Quantity:'1', Rate:'', IsFree:false, Note:'' }];
 
-        this.cdr.detectChanges();
+        this.paint();
     }
 
     removeService(line: Line):
         void
     {
         this.services = this.services.filter(x => x.key !== line.key);
-        this.cdr.detectChanges();
+        this.paint();
     }
 
     onPartPick(value: any):
@@ -2240,7 +3038,7 @@ implements OnInit
         }
 
         this.partPick = value;
-        this.section = 'lines';
+        this.section = 'parts';
 
         const part =
             (this.parts ?? []).find(x => `${x.Kind}:${x.Id}` === String(value));
@@ -2274,33 +3072,33 @@ implements OnInit
         setTimeout(() =>
         {
             this.partPick = null;
-            this.cdr.detectChanges();
+            this.paint();
         });
     }
 
     addOtherPart():
         void
     {
-        this.section = 'lines';
+        this.section = 'outsourcing';
 
         this.partLines =
             [...this.partLines, { key:this.nextKey++, ItemKind:'Other', ItemId:null, ItemCode:'', ItemName:'', Quantity:'1', Rate:'', IsFree:false, Note:'' }];
 
-        this.cdr.detectChanges();
+        this.paint();
     }
 
     removePart(line: Line):
         void
     {
         this.partLines = this.partLines.filter(x => x.key !== line.key);
-        this.cdr.detectChanges();
+        this.paint();
     }
 
     onLine(line: Line, field: 'ItemName' | 'Quantity' | 'Rate' | 'Note', event: Event):
         void
     {
         line[field] = (event.target as HTMLInputElement).value;
-        this.cdr.detectChanges();
+        this.paint();
     }
 
 
@@ -2313,6 +3111,12 @@ implements OnInit
         if (!this.branchId)
         {
             this.toast.error('Validation', 'Choose the service center.');
+            return null;
+        }
+
+        if (this.bikePickWaiting)
+        {
+            this.toast.error('Validation', "Select the customer's bike first : the box on the Bike header.");
             return null;
         }
 
@@ -2346,6 +3150,12 @@ implements OnInit
         if (this.validUntil && this.validUntil < this.estimateDate)
         {
             this.toast.error('Validation', 'Valid Until cannot be before the date of the estimate.');
+            return null;
+        }
+
+        if (!this.jobType)
+        {
+            this.toast.error('Validation', 'Choose the Service Type (step Estimate Opening).');
             return null;
         }
 
@@ -2423,6 +3233,11 @@ implements OnInit
             BrandName:this.brandName.trim(),
             ColorName:this.colorName.trim(),
             KmReading:km,
+            PurchaseDate:this.purchaseDate,
+            FuelLevel:this.fuelLevel,
+            JobType:this.jobType,
+            LastServiceDate:this.lastServiceDate,
+            LastServiceTakenNo:this.lastServiceDate ? this.lastServiceTakenNo : null,
             BasicRequirement:this.basicRequirement.trim(),
             Remarks:this.remarks.trim(),
             Services:services,
@@ -2472,16 +3287,10 @@ implements OnInit
                     this.isSaving = false;
                     this.toast.success('Success', `${wsEstimateName(saved)} was saved.`);
 
-                    if (this.mode === 'add')
-                    {
-                        // the saved estimate opens : it is sent and
-                        // approved from there
-                        void this.router.navigate(['../edit', saved.PublicId], { relativeTo:this.route });
-                        return;
-                    }
-
-                    this.fill(saved, true);
-                    this.cdr.detectChanges();
+                    // Save and Update go back to the list (owner
+                    // 2026-12-18) : the estimate is opened from
+                    // there to be sent and approved
+                    void this.router.navigate([this.mode === 'add' ? '../list' : '../../list'], { relativeTo:this.route });
                 }),
             error:error =>
             {
@@ -2496,6 +3305,46 @@ implements OnInit
     //===========================================================
     // Status (a saved estimate)
     //===========================================================
+
+    // What each button of the Status card is for (owner
+    // 2026-12-18) : only the buttons the estimate shows
+    get buttonGuide(): { name: string; icon: string; tone: string; text: string }[]
+    {
+        const e = this.estimate;
+
+        if (!e)
+        {
+            return [];
+        }
+
+        const text: Record<string, string> =
+        {
+            Sent:'The estimate was given to the customer. It waits for the answer; it can still be approved, rejected or revised.',
+            Approved:'The customer agreed to the work and the price.',
+            Rejected:'The customer does not want the work. Write the reason in Note first.'
+        };
+
+        const rows =
+            (e.NextStatuses ?? []).map(x => ({ name:x, icon:this.statusIcon(x), tone:x === 'Rejected' ? 'danger' : 'primary', text:text[x] ?? '' }));
+
+        if (e.CanRevise)
+        {
+            rows.push({ name:'Revise', icon:'fas fa-code-branch', tone:'light', text:'More work or another price : a new version of this estimate to change and send again. This one is kept for the record.' });
+        }
+
+        if (e.CanConvert)
+        {
+            rows.push({ name:'Create Job Card', icon:'fas fa-clipboard-list', tone:'light', text:'The customer takes the service now : Job Card Opening starts with the bike, the parts and the services of this estimate.' });
+        }
+
+        return rows;
+    }
+
+    // the names of those buttons, for the note on the edit page
+    get buttonNames(): string
+    {
+        return this.buttonGuide.map(x => x.name).join(', ');
+    }
 
     statusIcon(status: string): string
     {
@@ -2534,7 +3383,7 @@ implements OnInit
                         this.statusNote = '';
                         this.fill(estimate, true);
                         this.toast.success('Status', `${name} is now ${estimate.Status}.`);
-                        this.cdr.detectChanges();
+                        this.paint();
                     },
                     error:error =>
                     {
@@ -2548,7 +3397,7 @@ implements OnInit
         {
             this.confirmDialog.open(
                 'Approve Estimate',
-                `The customer approved ${name}? Unsaved changes of the estimate are not included : save first.`,
+                `The customer approved ${name}?`,
                 run,
                 'Approved',
                 'Not yet',
@@ -2588,12 +3437,21 @@ implements OnInit
                     {
                         this.isSaving = false;
                         this.statusNote = '';
+
+                        // from the view page : the edit page of the new
+                        // version loads itself (its lists are not here)
+                        if (this.mode === 'view')
+                        {
+                            void this.router.navigate(['../../edit', next.PublicId], { relativeTo:this.route });
+                            return;
+                        }
+
                         this.entityId = next.PublicId;
                         this.mode = 'edit';
                         this.parts = this.parts && this.parts.length > 0 ? this.parts : null;
                         this.fill(next, true);
                         this.toast.success('Revised', `${wsEstimateName(next)} is a Draft now : change it and send it again.`);
-                        this.cdr.detectChanges();
+                        this.paint();
 
                         // the address follows the new version
                         void this.router.navigate(['../../edit', next.PublicId], { relativeTo:this.route, replaceUrl:true });
@@ -2634,7 +3492,7 @@ implements OnInit
 
         this.confirmDialog.open(
             'Create Job Card',
-            `Make a job card from ${wsEstimateName(estimate)}? Unsaved changes of the estimate are not included : save first.${estimate.ChargeCollected ? ' The collected Estimate Charge comes off the service invoice.' : ''}`,
+            `Make a job card from ${wsEstimateName(estimate)}?${estimate.ChargeCollected ? ' The collected Estimate Charge comes off the service invoice only if the job card is on the day of the estimate.' : ''}`,
             () => void this.router.navigate(['../../../job-cards/add'], { relativeTo:this.route, queryParams:{ estimate:estimate.PublicId } }),
             'Create Job Card',
             'Not yet',
@@ -2646,10 +3504,27 @@ implements OnInit
     // The Estimate Charge : its collection
     //===========================================================
 
+    // The accounts of the service center of the estimate only
+    // (owner 2026-12-18 : every branch's cash account was offered).
+    // Cash : its own cash account, never another branch's. Other
+    // modes : its own and the ones of no branch; if there is none
+    // of those, all of them, so a company-wide bank can be picked.
     ledgerItems(mode: string): Option[]
     {
-        return this.ledgers
-            .filter(x => x.CollectionAccount && x.LedgerType === mode)
+        const all = this.ledgers.filter(x => x.CollectionAccount && x.LedgerType === mode);
+
+        const branch = this.branchName.trim().toLowerCase();
+
+        const own = all.filter(x => !!branch && (x.Branch ?? '').trim().toLowerCase() === branch);
+        const open = all.filter(x => !(x.Branch ?? '').trim());
+
+        const rows =
+            !branch ? all
+                : mode === 'Cash' ? (own.length > 0 ? own : open)
+                : own.length + open.length > 0 ? [...own, ...open]
+                : all;
+
+        return rows
             .map(x => ({ label:`${x.LedgerName}  (${x.LedgerCode})${x.Branch ? '  |  ' + x.Branch : ''}`, value:x.LedgerCode }));
     }
 
@@ -2671,7 +3546,7 @@ implements OnInit
             {
                 this.ledgers = ledgers ?? [];
                 this.resetPayments();
-                this.cdr.detectChanges();
+                this.paint();
             },
             error:error =>
             {
@@ -2698,7 +3573,7 @@ implements OnInit
         void
     {
         this.collectDate = date ? hrToText(date) : '';
-        this.cdr.detectChanges();
+        this.paint();
     }
 
     addPayment():
@@ -2709,7 +3584,7 @@ implements OnInit
         this.payments =
             [...this.payments, { key:this.nextKey++, Mode:'Cash', LedgerCode:cash.length === 1 ? cash[0].value : '', Amount:'', TransactionRef:'' }];
 
-        this.cdr.detectChanges();
+        this.paint();
     }
 
     onPayMode(line: PayLine, value: any):
@@ -2722,14 +3597,14 @@ implements OnInit
         line.LedgerCode = items.length === 1 ? items[0].value : '';
         line.TransactionRef = '';
 
-        this.cdr.detectChanges();
+        this.paint();
     }
 
     onPayLedger(line: PayLine, value: any):
         void
     {
         line.LedgerCode = value ? String(value) : '';
-        this.cdr.detectChanges();
+        this.paint();
     }
 
     onPay(line: PayLine, field: 'Amount' | 'TransactionRef', event: Event):
@@ -2749,14 +3624,14 @@ implements OnInit
 
         line[field] = input.value;
 
-        this.cdr.detectChanges();
+        this.paint();
     }
 
     removePayment(line: PayLine):
         void
     {
         this.payments = this.payments.filter(x => x !== line);
-        this.cdr.detectChanges();
+        this.paint();
     }
 
     // The charge is collected : its journal and a Receipt Voucher are
@@ -2827,7 +3702,7 @@ implements OnInit
 
         this.confirmDialog.open(
             'Collect Estimate Charge',
-            `Collect ${wsMoney(estimate.ChargeTotal)} from ${estimate.CustomerName} for ${name}? A Receipt Voucher is posted. Unsaved changes of the estimate are not included : save first.`,
+            `Collect ${wsMoney(estimate.ChargeTotal)} from ${estimate.CustomerName} for ${name}? A Receipt Voucher is posted.`,
             () =>
             {
                 this.isSaving = true;
@@ -2842,7 +3717,7 @@ implements OnInit
                             this.isSaving = false;
                             this.fill(saved, true);
                             this.toast.success('Collected', `${saved.ChargeReceiptVoucherNo || 'The Receipt Voucher'} was posted. ${name} can be printed now.`);
-                            this.cdr.detectChanges();
+                            this.paint();
                         }),
                     error:error =>
                     {

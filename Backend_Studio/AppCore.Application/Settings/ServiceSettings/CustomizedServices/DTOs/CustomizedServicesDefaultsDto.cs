@@ -4,6 +4,25 @@
 
 namespace AppCore.Application.Settings.ServiceSettings;
 
+//===============================================================
+// Motorbike brand option (owner 2026-12-10)
+//===============================================================
+
+public class CustomizedServicesBrandOptionDto
+{
+    public long BrandManagementId
+    {
+        get;
+        set;
+    }
+
+    public string BrandName
+    {
+        get;
+        set;
+    } = string.Empty;
+}
+
 
 //===============================================================
 // Customized Services Defaults DTO
@@ -20,6 +39,18 @@ public class CustomizedServicesDefaultsDto
         get;
         set;
     } = new();
+
+
+    // The motorbike brands (owner 2026-12-10)
+    public List<CustomizedServicesBrandOptionDto> Brands
+    {
+        get;
+        set;
+    } = new();
+
+
+    // The Labor Chart works a checklist picks from (owner 2026-12-11)
+    public List<CustomizedServiceChecklistItemDto> LaborWorks { get; set; } = new();
 }
 
 

@@ -50,6 +50,12 @@ from '../../models/documents-portal.model';
 
 import
 {
+    CkdStatusDialogComponent
+}
+from '../../../shared/ckd-status-dialog/ckd-status-dialog';
+
+import
+{
     DocumentsPortalService
 }
 from '../../services/documents-portal.service';
@@ -61,9 +67,7 @@ import
     SetItem,
     SetKey,
     documentSetId,
-    openDocumentSet,
-    parseSet,
-    setText
+    openDocumentSet
 }
 from '../../print/document-set.print';
 
@@ -179,7 +183,8 @@ const REASONS =
     'Other'
 ];
 
-// Delivery Acknowledgement is signed at the hand-over : off unless
+// The set is fixed (owner 2026-12-16 : no Configure Set). The Delivery
+// Acknowledgement is not in it : it prints from Registration Profiles.
 // the user ticks it
 const STANDARD_SET: SetItem[] =
     SET_ORDER.filter(k => k !== 'delivery').map(key => ({ key, copies:1 }));
@@ -202,6 +207,7 @@ const STANDARD_SET: SetItem[] =
         ControlTabsComponent,
         SearchDropdownComponent,
         HistoryDrawerComponent,
+        CkdStatusDialogComponent,
         ToastComponent
     ],
 
@@ -288,9 +294,7 @@ export class DocumentPrintingPage
                     {
                         this.page = data.Portal;
 
-                        const saved = parseSet(data.PrintSet);
 
-                        this.set = saved.length ? saved : STANDARD_SET.map(x => ({ ...x }));
 
                         this.brandItems =
                             [{ label:'All brands', value:0 }, ...this.page.Brands.map(b => ({ label:b.BrandName, value:b.BrandId }))];
@@ -476,14 +480,6 @@ export class DocumentPrintingPage
                     fill:x.key === 'form17' || x.key === 'owner' ? fill : ''
                 }));
 
-        for (const key of SET_ORDER)
-        {
-            if (!this.set.some(x => x.key === key))
-            {
-                lines.push({ key, title:SET_TITLES[key], ticked:false, copies:1, has:!this.lack(c, key), note:this.lack(c, key), fill:'' });
-            }
-        }
-
         return lines;
     }
 
@@ -495,117 +491,40 @@ export class DocumentPrintingPage
     }
 
     //===========================================================
-    // Configure set (dialog)
+    // CKD documents of the selected chassis (owner 2026-12-16) :
+    // the CKD chip opens the pop-up, as on Documents Portal
     //===========================================================
 
-    configOpen = false;
+    ckdOpen = false;
 
-    configLines: { key: SetKey; title: string; ticked: boolean; copies: number }[] = [];
-
-    rememberSet = true;
-
-    // after the dialog : print right away (Print all / Print again)
-    printAfterConfig = false;
-
-    openConfig(thenPrint = false): void
+    openCkd(): void
     {
-        const ticked = this.set.map(x => ({ key:x.key, title:SET_TITLES[x.key], ticked:true, copies:x.copies }));
-
-        const rest =
-            SET_ORDER
-                .filter(k => !this.set.some(x => x.key === k))
-                .map(key => ({ key, title:SET_TITLES[key], ticked:false, copies:1 }));
-
-        this.configLines = [...ticked, ...rest];
-        this.printAfterConfig = thenPrint;
-        this.configOpen = true;
-        this.cdr.detectChanges();
-    }
-
-    toggleLine(index: number): void
-    {
-        this.configLines[index].ticked = !this.configLines[index].ticked;
-        this.cdr.detectChanges();
-    }
-
-    setCopies(index: number, event: Event): void
-    {
-        this.configLines[index].copies = Math.min(3, Math.max(1, Number((event.target as HTMLSelectElement).value) || 1));
-    }
-
-    move(index: number, step: number): void
-    {
-        const to = index + step;
-
-        if (to < 0 || to >= this.configLines.length)
+        if (!this.selected)
         {
             return;
         }
 
-        const lines = [...this.configLines];
+        this.ckdOpen = true;
 
-        [lines[index], lines[to]] = [lines[to], lines[index]];
+        this.cdr.detectChanges();
+    }
 
-        this.configLines = lines;
+    closeCkd(): void
+    {
+        this.ckdOpen = false;
+
         this.cdr.detectChanges();
     }
 
-    resetConfig(): void
+    onCkdSaved(status: string): void
     {
-        this.set = STANDARD_SET.map(x => ({ ...x }));
-        this.openConfig(this.printAfterConfig);
-    }
+        const chassisNo = this.selected?.chassis.ChassisNo ?? '';
 
-    get configCount(): number
-    {
-        return this.configLines.filter(x => x.ticked).length;
-    }
+        this.ckdOpen = false;
 
-    closeConfig(): void
-    {
-        this.configOpen = false;
-        this.printAfterConfig = false;
-        this.cdr.detectChanges();
-    }
+        this.toast.success('CKD Documents', `Chassis ${chassisNo} : CKD documents ${status}.`);
 
-    async applyConfig(): Promise<void>
-    {
-        const items = this.configLines.filter(x => x.ticked).map(x => ({ key:x.key, copies:x.copies }));
-
-        if (items.length === 0)
-        {
-            this.toast.info('Document Set', 'Tick at least one document.');
-
-            return;
-        }
-
-        this.set = items;
-
-        const thenPrint = this.printAfterConfig;
-
-        this.configOpen = false;
-        this.printAfterConfig = false;
-
-        if (this.rememberSet)
-        {
-            try
-            {
-                await firstValueFrom(this.service.savePrintSet(setText(items)));
-            }
-            catch (error)
-            {
-                this.toast.error('Document Set', this.errorText(error, 'The set could not be saved as your default.'));
-            }
-        }
-
-        this.buildRows();
-
-        if (thenPrint)
-        {
-            await this.printSelected();
-        }
-
-        this.cdr.detectChanges();
+        this.refresh();
     }
 
     //===========================================================
@@ -643,7 +562,7 @@ export class DocumentPrintingPage
             return;
         }
 
-        // printed before : a reason first, then the set
+        // printed before : a reason first
         if (row.chassis.PrintCount > 0)
         {
             this.reason = REASONS[0];
@@ -655,7 +574,7 @@ export class DocumentPrintingPage
         }
 
         this.reprint = false;
-        this.openConfig(true);
+        void this.printSelected();
     }
 
     onReason(event: Event): void
@@ -685,7 +604,7 @@ export class DocumentPrintingPage
 
         this.reasonOpen = false;
         this.reprint = true;
-        this.openConfig(true);
+        void this.printSelected();
     }
 
     private async printSelected(): Promise<void>
@@ -699,7 +618,7 @@ export class DocumentPrintingPage
 
         const c = row.chassis;
 
-        // the set may have changed in the dialog : check again
+        // checked again just before the print
         const fresh = this.rowOf(c);
 
         if (!fresh.ready)

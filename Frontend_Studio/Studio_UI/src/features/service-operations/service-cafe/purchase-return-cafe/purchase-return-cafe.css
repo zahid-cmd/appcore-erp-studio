@@ -1,0 +1,74 @@
+/* Purchase Return - Cafe (owner 2026-12-22) : the look of
+   Purchase - Cafe (the head on top, the items fill the rest) */
+
+@import '../cafe-purchases/cafe-purchases.css';
+
+.pr-c-qty
+{
+    width: 112px;
+}
+
+/* Remarks : the whole row under the four boxes */
+.pr-wide
+{
+    grid-column: 1 / -1;
+}
+
+/* more typed than the purchase still holds */
+.st-in.pr-over
+{
+    border-color: #dc2626;
+    color: #b91c1c;
+}
+
+/* the totals on the right panel */
+.pr-bill
+{
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 4px 0 12px;
+    padding: 12px 14px;
+    border: 1px solid #dbe3ee;
+    border-radius: 12px;
+    background: #ffffff;
+}
+
+.pr-bill > div
+{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: #475569;
+    font-size: 13.5px;
+}
+
+.pr-bill b
+{
+    color: #1e3a8a;
+    font-size: 15px;
+    font-weight: 700;
+}
+
+/* the table fills the card, Total stays at the bottom */
+.st-cart .st-card-head
+{
+    flex: 0 0 auto;
+}
+
+.st-table-wrap
+{
+    scrollbar-gutter: stable;
+}
+
+.st-cart .st-lines
+{
+    height: 100%;
+}
+
+.st-cart .st-lines tr.pr-fill td
+{
+    height: auto;
+    padding: 0;
+    border-bottom: 0;
+}

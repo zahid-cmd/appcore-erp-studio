@@ -1,0 +1,439 @@
+<div class="app-form-page">
+
+    <!-- =====================================================
+         PAGE HEADER
+    ====================================================== -->
+
+    <app-page-header
+        [icon]="icon"
+        [title]="pageTitle"
+        subtitle="Workshop tools bought : expensed, or capitalised through Fixed Assets">
+
+        <app-command-center
+            pageHeaderRight
+            [command1Text]="isPosted ? 'Unpost' : (isViewMode ? 'Edit' : (mode === 'edit' ? 'Update' : 'Save'))"
+            [command1Icon]="isPosted ? 'fas fa-rotate-left' : (isViewMode ? 'fas fa-pen' : 'fas fa-floppy-disk')"
+            [command1Permission]="$any(mode === 'add' ? 'add' : 'update')"
+            [command1Disabled]="saving"
+            (command1Click)="isPosted ? onUnpost() : (isViewMode ? onEdit() : onSave())"
+            [command2Text]="purchase && !isPosted ? 'Post' : 'Clear'"
+            [command2Icon]="purchase && !isPosted ? 'fas fa-paper-plane' : 'fas fa-broom'"
+            [command2Visible]="(!!purchase && !isPosted) || mode === 'add'"
+            [command2Permission]="$any(purchase && !isPosted ? 'update' : '')"
+            (command2Click)="purchase && !isPosted ? onPost() : onClear()"
+            rightCommandIcon="fas fa-arrow-left"
+            rightCommandTitle="Back to the list"
+            (rightCommandClick)="onBackToList()">
+        </app-command-center>
+
+    </app-page-header>
+
+    <!-- =====================================================
+         PAGE TOOLBAR
+    ====================================================== -->
+
+    <app-page-toolbar>
+
+        <app-step-tabs
+            pageToolbarLeft
+            [steps]="steps"
+            current="purchase">
+        </app-step-tabs>
+
+        @if (hasChanges && !locked)
+        {
+            <span
+                pageToolbarRight
+                class="st-unsaved"><i class="fas fa-pen"></i> Not saved</span>
+        }
+        @else if (purchase)
+        {
+            <span
+                pageToolbarRight
+                class="st-unsaved">
+                <i [class]="isPosted ? 'fas fa-check' : 'fas fa-file-pen'"></i>
+                {{ isPosted ? 'Posted' : 'Draft : post it to bring the tools in' }}
+            </span>
+        }
+
+    </app-page-toolbar>
+
+    <!-- =====================================================
+         PAGE CANVAS
+    ====================================================== -->
+
+    <app-page-canvas
+        [config]="formConfig">
+
+        <div
+            canvasBody
+            class="ws-body st-fill appcore-scrollbar"
+            [class.st-busy]="loading || !!error">
+
+            @if (loading)
+            {
+                <div class="st-form-state">
+                    <app-orbit-loader></app-orbit-loader>
+                </div>
+            }
+            @else if (error)
+            {
+                <div class="st-form-state">
+                    <div class="st-empty-art">
+                        <app-workspace-art
+                            theme="workspace"
+                            size="empty">
+                        </app-workspace-art>
+                        <b>Unable to Load Data</b>
+                        <span>{{ error }}</span>
+                    </div>
+                </div>
+            }
+            @else
+            {
+
+            <!-- ================= LEFT ================= -->
+
+            <div class="ws-steps">
+
+                <div class="ws-step">
+
+                    <!-- ============ THE PURCHASE ============ -->
+
+                    <section class="ws-card">
+
+                        <header class="ws-card-head">
+                            <i class="fas fa-file-invoice"></i>
+                            <span>Purchase</span>
+                        </header>
+
+                        <div class="ws-grid st-cols-4">
+
+                            <app-textbox
+                                label="Purchase No"
+                                placeholder="Given on save"
+                                [value]="purchase?.PurchaseNo || nextNo"
+                                [readonly]="true">
+                            </app-textbox>
+
+                            <app-datepicker
+                                label="Date"
+                                [value]="purchaseDate"
+                                [maxDate]="today"
+                                [disabled]="locked"
+                                [required]="true"
+                                (valueChange)="onDate($event)">
+                            </app-datepicker>
+
+                            <app-search-dropdown
+                                label="Service Centre"
+                                placeholder="Choose the service centre"
+                                [items]="centreItems"
+                                labelField="label"
+                                valueField="value"
+                                [value]="branchId"
+                                [disabled]="locked"
+                                [required]="true"
+                                (valueChange)="onCentre($event)">
+                            </app-search-dropdown>
+
+                            <app-textbox
+                                label="Lands In"
+                                placeholder="The centre's Central Tool Store"
+                                [value]="landsIn"
+                                [readonly]="true">
+                            </app-textbox>
+
+                            <app-search-dropdown
+                                label="Supplier / Payable To"
+                                placeholder="Posting Setup's tools payable"
+                                [items]="payeeItems"
+                                labelField="label"
+                                valueField="value"
+                                codeField="code"
+                                [value]="payeeCode"
+                                [disabled]="locked"
+                                (valueChange)="onPayee($event)">
+                            </app-search-dropdown>
+
+                            <app-textbox
+                                label="Bill No"
+                                placeholder="The supplier's bill (optional)"
+                                [value]="billNo"
+                                [disabled]="locked"
+                                [maxLength]="60"
+                                (valueChange)="onBill($event)">
+                            </app-textbox>
+
+                            @if (isPosted)
+                            {
+                                <app-textbox
+                                    class="st-span-2"
+                                    label="Why Unpost"
+                                    placeholder="Needed to unpost : e.g. wrong supplier bill"
+                                    [value]="unpostReason"
+                                    [disabled]="saving"
+                                    [maxLength]="300"
+                                    (valueChange)="onReason($event)">
+                                </app-textbox>
+                            }
+                            @else
+                            {
+                                <app-textbox
+                                    class="st-span-2"
+                                    label="Remarks"
+                                    placeholder="Optional"
+                                    [value]="remarks"
+                                    [disabled]="locked"
+                                    [maxLength]="500"
+                                    (valueChange)="onRemarks($event)">
+                                </app-textbox>
+                            }
+
+                        </div>
+
+                        @if (!faInUse)
+                        {
+                            <p class="st-note">
+                                <i class="fas fa-circle-info"></i>
+                                Fixed Assets is not in use : the purchase books one voucher (Posting Setup : Service Tools - Workshop Tools) against the supplier ; no depreciation.
+                            </p>
+                        }
+
+                    </section>
+
+                    <!-- ============ THE TOOLS ============ -->
+
+                    <section class="ws-card st-cart">
+
+                        <header class="ws-card-head st-card-head">
+                            <i class="fas fa-screwdriver-wrench"></i>
+                            <span>Tools{{ lines.length ? ' · ' + lines.length : '' }}</span>
+                            @if (!locked)
+                            {
+                                <button
+                                    type="button"
+                                    class="st-link-btn"
+                                    title="Product Shelf : pick tools from the Tools Master"
+                                    (click)="openShelf()">
+                                    <i class="fas fa-store"></i> Shelf
+                                </button>
+                            }
+                        </header>
+
+                        @if (lines.length === 0)
+                        {
+                            <p class="st-empty">No tool yet : choose the supplier, then open the Shelf.</p>
+                        }
+                        @else
+                        {
+                            <div class="st-table-wrap">
+                                <table class="st-lines">
+                                    <colgroup>
+                                        <col class="st-c-no">
+                                        <col>
+                                        <col class="st-c-qty">
+                                        <col class="st-c-cost">
+                                        <col class="st-c-amt">
+                                        <col class="st-c-group">
+                                        @if (!locked)
+                                        {
+                                            <col class="st-c-x">
+                                        }
+                                    </colgroup>
+                                    <thead>
+                                        <tr>
+                                            <th class="st-num">#</th>
+                                            <th>Tool</th>
+                                            <th class="st-num">Qty</th>
+                                            <th class="st-num">Unit Cost</th>
+                                            <th class="st-num">Amount</th>
+                                            <th>Booked As</th>
+                                            @if (!locked)
+                                            {
+                                                <th></th>
+                                            }
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @for (l of lines; track l.key; let i = $index)
+                                        {
+                                            <tr>
+                                                <td class="st-num">{{ i + 1 }}</td>
+                                                <td>
+                                                    @if (locked)
+                                                    {
+                                                        <b>{{ l.name }}</b>
+                                                        <span>{{ l.category }}{{ l.serialNo ? ' · Serial ' + l.serialNo : '' }}</span>
+                                                    }
+                                                    @else
+                                                    {
+                                                        <b>{{ l.name || 'Pick the tool from the shelf' }}</b>
+                                                        <span>{{ lineNote(l) }}</span>
+                                                        @if (l.trackMode === 'SINGLE' && l.quantity === 1 && l.toolTypeId)
+                                                        {
+                                                            <div class="st-in-row">
+                                                                <input
+                                                                    class="st-in st-in-text st-in-small"
+                                                                    type="text"
+                                                                    maxlength="100"
+                                                                    placeholder="Serial (optional)"
+                                                                    [value]="l.serialNo"
+                                                                    (change)="onLineSerial(l, $any($event.target).value)">
+                                                            </div>
+                                                        }
+                                                    }
+                                                </td>
+                                                <td class="st-num">
+                                                    @if (locked)
+                                                    {
+                                                        {{ l.quantity }}
+                                                    }
+                                                    @else
+                                                    {
+                                                        <input
+                                                            class="st-in"
+                                                            type="number"
+                                                            min="1"
+                                                            [value]="l.quantity"
+                                                            (change)="onLineNumber(l, 'quantity', $any($event.target).value)">
+                                                    }
+                                                </td>
+                                                <td class="st-num">
+                                                    @if (locked)
+                                                    {
+                                                        {{ amountText(l.unitCost) }}
+                                                    }
+                                                    @else
+                                                    {
+                                                        <input
+                                                            class="st-in st-in-money"
+                                                            type="number"
+                                                            min="0"
+                                                            step="0.01"
+                                                            [value]="l.unitCost || ''"
+                                                            (change)="onLineNumber(l, 'unitCost', $any($event.target).value)">
+                                                    }
+                                                </td>
+                                                <td class="st-num st-amt">{{ amountText(amountOf(l)) }}</td>
+                                                <td>
+                                                    <span class="st-booked">{{ bookedAs(l) }}</span>
+                                                </td>
+                                                @if (!locked)
+                                                {
+                                                    <td class="st-num">
+                                                        <button
+                                                            type="button"
+                                                            class="st-x"
+                                                            title="Remove the line"
+                                                            (click)="removeLine(l)">
+                                                            <i class="fas fa-xmark"></i>
+                                                        </button>
+                                                    </td>
+                                                }
+                                            </tr>
+                                        }
+                                    </tbody>
+                                    <tfoot>
+                                        <tr>
+                                            <td></td>
+                                            <td>Total</td>
+                                            <td class="st-num">{{ itemTotal }}</td>
+                                            <td></td>
+                                            <td class="st-num">{{ amountText(expenseTotal + capitalTotal) }}</td>
+                                            <td></td>
+                                            @if (!locked)
+                                            {
+                                                <td></td>
+                                            }
+                                        </tr>
+                                    </tfoot>
+                                </table>
+                            </div>
+
+                        }
+
+                    </section>
+
+                </div>
+
+            </div>
+
+            <!-- ================= RIGHT : the workspace ================= -->
+
+            <aside class="ws-panel">
+
+                <div class="ws-hero">
+
+                    <app-workspace-art theme="workspace"></app-workspace-art>
+
+                    <div class="ws-identity">
+
+                        <b [class.ws-new]="!payeeText">{{ payeeText || 'New tool purchase' }}</b>
+
+                        <div class="ws-chips">
+
+                            @if (purchase?.PurchaseNo)
+                            {
+                                <span
+                                    class="ws-chip"
+                                    data-tone="info">{{ purchase?.PurchaseNo }}</span>
+                            }
+
+                            <span class="ws-chip">{{ purchase?.Status ?? 'Draft' }}</span>
+
+                        </div>
+
+                    </div>
+
+                    <ul class="ws-uses">
+                        @if (faInUse)
+                        {
+                            <li><i class="fas fa-building-columns"></i><span>Asset cards : <b>Tk {{ amountText(capitalTotal) }}</b>, depreciated over each category's months</span></li>
+                        }
+                        @else
+                        {
+                            <li><i class="fas fa-receipt"></i><span>Workshop Tools voucher : <b>Tk {{ amountText(expenseTotal) }}</b></span></li>
+                        }
+                        <li><i class="fas fa-screwdriver-wrench"></i><span>{{ itemTotal }} tool(s) into the Central Tool Store ; allocate them on the Tool Register</span></li>
+                        @if (purchase?.JournalVoucherNo)
+                        {
+                            <li><i class="fas fa-book"></i><span>Voucher <b>{{ purchase?.JournalVoucherNo }}</b></span></li>
+                        }
+                        @if (purchase?.FaAcquisitionCode)
+                        {
+                            <li><i class="fas fa-building-columns"></i><span>Asset acquisition <b>{{ purchase?.FaAcquisitionCode }}</b> (Fixed Assets)</span></li>
+                        }
+                        <li><i class="fas fa-circle-info"></i><span>Payable to the supplier ; paid on a Payment Voucher</span></li>
+                    </ul>
+
+                </div>
+
+            </aside>
+
+            }
+
+        </div>
+
+    </app-page-canvas>
+
+</div>
+
+<!-- the product shelf : the Tools Master -->
+<app-product-shelf
+    [open]="shelfOpen"
+    title="Product Shelf · Tools"
+    [subtitle]="shelfSubtitle"
+    [products]="shelfProducts"
+    [options]="shelfOptions"
+    [lineCount]="lines.length"
+    [error]="shelfError"
+    (add)="onShelfAdd($event)"
+    (closed)="closeShelf()">
+</app-product-shelf>
+
+<app-toast></app-toast>
+
+<app-confirm-dialog></app-confirm-dialog>
+
+<app-progress-dialog></app-progress-dialog>

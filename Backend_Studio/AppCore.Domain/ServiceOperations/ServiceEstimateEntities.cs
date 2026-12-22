@@ -67,6 +67,21 @@ public class ServiceEstimates
 
     public int? KmReading { get; set; }
 
+    // The boxes of Job Card Opening (owner 2026-12-17 : the estimate
+    // is a full job card, the job made from it is a copy). The job
+    // card decides the scheduled service on its own date
+    public DateOnly? PurchaseDate { get; set; }
+
+    public string FuelLevel { get; set; } = string.Empty;
+
+    // General Service / Special Service / ... ('' : not told)
+    public string JobType { get; set; } = string.Empty;
+
+    public DateOnly? LastServiceDate { get; set; }
+
+    // 0 : General Service; 1.. : that scheduled service of the brand
+    public int? LastServiceTakenNo { get; set; }
+
     // What the customer asks for
     public string Requirement { get; set; } = string.Empty;
 
@@ -112,6 +127,22 @@ public class ServiceEstimates
     public decimal PartsTotal { get; set; }
 
     public decimal GrandTotal { get; set; }
+
+    // As the job bill will count it (owner 2026-12-17) : the campaign
+    // or member discount by line, the VAT, what the customer pays
+    public decimal DiscountTotal { get; set; }
+
+    public decimal VatTotal { get; set; }
+
+    public decimal PayableTotal { get; set; }
+
+    public string CampaignNo { get; set; } = string.Empty;
+
+    public string CampaignName { get; set; } = string.Empty;
+
+    public string MembershipNo { get; set; } = string.Empty;
+
+    public string MembershipCardName { get; set; } = string.Empty;
 
     public string Remarks { get; set; } = string.Empty;
 
@@ -161,4 +192,17 @@ public class ServiceEstimateLines
     public bool IsFree { get; set; }
 
     public string Note { get; set; } = string.Empty;
+
+    // The discount the line is expected to take on the job bill
+    public decimal Discount { get; set; }
+
+    // Campaign / Member ('' : none)
+    public string DiscountSource { get; set; } = string.Empty;
+
+    public decimal VatRate { get; set; }
+
+    public decimal VatAmount { get; set; }
+
+    // What the customer pays for the line, VAT in it
+    public decimal Total { get; set; }
 }

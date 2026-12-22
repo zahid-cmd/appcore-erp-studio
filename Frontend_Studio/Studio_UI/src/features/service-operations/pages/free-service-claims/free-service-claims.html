@@ -106,37 +106,551 @@
     @else
     {
         <app-page-header
-            [title]="mode === 'add' ? 'Add Free Service Claim' : 'View Free Service Claim'"
-            subtitle="The free services of one brand, claimed together"
+            [title]="mode === 'add' ? 'Add Free Service Claim' : isSettle ? 'Settle Free Service Claim' : 'View Free Service Claim'"
+            [subtitle]="mode === 'settle' ? 'The brand paid, or the claim is adjusted with its supplier account' : 'The free services of one brand, claimed together'"
             icon="fas fa-hand-holding-dollar">
 
             <div pageHeaderRight>
 
                 <app-command-center
-                    command1Text="Save"
+                    [command1Text]="mode === 'settle' ? 'Save and Post' : 'Save'"
                     command1Icon="fas fa-floppy-disk"
                     command1Permission="add"
-                    (command1Click)="onSave()"
-                    [command1Visible]="canEdit"
+                    (command1Click)="mode === 'settle' ? settle() : onSave()"
+                    [command1Visible]="canEdit || isSettle"
                     [command2Visible]="false"
                     [command3Visible]="false"
                     rightCommandIcon="fas fa-arrow-left"
                     rightCommandTitle="Back to the list"
-                    (rightCommandClick)="goToList()">
+                    (rightCommandClick)="goBack()">
                 </app-command-center>
 
             </div>
 
         </app-page-header>
 
+        @if (mode === 'settle')
+        {
+
+        <!-- ===== The settlement of a claim : the look of the EMI
+             Claim Collections page (owner 2026-12-11) ===== -->
+
+        <app-page-toolbar>
+
+            <app-control-tabs
+                pageToolbarLeft
+                [tabs]="settleTabs"
+                selectedTab="settlement">
+            </app-control-tabs>
+
+            <div
+                pageToolbarRight
+                class="ecc-tools">
+
+                <span
+                    class="ecc-chip"
+                    [style.--ecc-chip]="statusColor">
+                    <i></i>
+                    {{ doc ? doc.Status : '-' }}
+                </span>
+
+                @if (canCancel)
+                {
+                    <button
+                        type="button"
+                        class="ecc-btn ecc-danger"
+                        title="Cancel the claim : its free services become free for another claim"
+                        [disabled]="isSaving"
+                        (click)="cancel()">
+                        <i class="fas fa-ban"></i>
+                        Cancel Claim
+                    </button>
+                }
+
+            </div>
+
+        </app-page-toolbar>
+
         <app-page-canvas
             [config]="formConfig">
 
             <div
                 canvasBody
-                class="hp-split jc-split appcore-scrollbar">
+                class="ecc-form ecc-split">
 
-                <section class="pf-card">
+                <!-- ============ left : how it is settled ============ -->
+
+                <section class="ecc-card ecc-sheet">
+
+                    <header class="ecc-card-head">
+                        <i class="fas fa-money-check-dollar"></i>
+                        <span>Settlement</span>
+                        <small class="fc-head-claim">{{ doc ? doc.ClaimNo : '' }}</small>
+                    </header>
+
+                    <div class="ecc-mode">
+                        <div class="ecc-seg">
+                            <button
+                                type="button"
+                                [class.is-on]="settleMode === 'Money'"
+                                [disabled]="!isSettle"
+                                (click)="onSettleMode('Money')">
+                                <i class="fas fa-money-bill-wave"></i>
+                                Bank / Cash
+                            </button>
+                            <button
+                                type="button"
+                                [class.is-on]="settleMode === 'Journal'"
+                                [disabled]="!isSettle || supplierItems.length === 0"
+                                [title]="supplierItems.length === 0 ? 'The brand has no supplier with a payable account (Brand Management, Supplier Profiles)' : 'Taken off what the company owes the supplier of the brand : a journal, no money moves'"
+                                (click)="onSettleMode('Journal')">
+                                <i class="fas fa-right-left"></i>
+                                Adjust with Supplier
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="ecc-head">
+
+                        <app-textbox
+                            [label]="settleMode === 'Journal' ? 'Journal Voucher No' : 'Receipt Voucher No'"
+                            [placeholder]="isSettle ? 'Auto on save' : '-'"
+                            textCase="none"
+                            [value]="isSettled && doc ? doc.SettlementNo : ''"
+                            [disabled]="true">
+                        </app-textbox>
+
+                        @if (isSettle)
+                        {
+                            <app-datepicker
+                                label="Settled On"
+                                [required]="true"
+                                [value]="$any(asDate(settledDate))"
+                                (valueChange)="onSettledDate($event)">
+                            </app-datepicker>
+                        }
+                        @else
+                        {
+                            <app-textbox
+                                label="Settled On"
+                                placeholder="-"
+                                [value]="isSettled && doc ? day(doc.SettledDate) : ''"
+                                [disabled]="true">
+                            </app-textbox>
+                        }
+
+                        <!-- a locked claim : the claim and what happened; a
+                             claim being settled has them on the head and on
+                             the strip, so the card needs no scroll -->
+                        @if (!isSettle)
+                        {
+                            <div class="ecc-three fc-two">
+
+                                <app-textbox
+                                    label="Claim No"
+                                    textCase="none"
+                                    [value]="doc ? doc.ClaimNo : ''"
+                                    [disabled]="true">
+                                </app-textbox>
+
+                                <app-textbox
+                                    label="Brand"
+                                    textCase="none"
+                                    [value]="doc ? doc.BrandName : ''"
+                                    [disabled]="true">
+                                </app-textbox>
+
+                            </div>
+
+                            <!-- Claimed = the claim; Received / Cut = so far;
+                                 Balance = what is still due (owner 2026-12-11) -->
+
+                            <div class="ecc-three">
+
+                                <app-textbox
+                                    label="Claimed"
+                                    [value]="money(total)"
+                                    [disabled]="true">
+                                </app-textbox>
+
+                                <app-textbox
+                                    label="Received"
+                                    [value]="money(receivedBefore)"
+                                    [disabled]="true">
+                                </app-textbox>
+
+                                <app-textbox
+                                    label="Cut"
+                                    [value]="money(cutBefore)"
+                                    [disabled]="true">
+                                </app-textbox>
+
+                            </div>
+                        }
+
+                        @if (isSettle)
+                        {
+                            <!-- Settled = what the brand agrees to pay of the
+                                 balance; the rest is cut; Received Now = what
+                                 comes now, the rest of the settled stays due -->
+
+                            <div class="ecc-three">
+
+                                <app-textbox
+                                    label="Balance"
+                                    [value]="money(balance)"
+                                    [disabled]="true">
+                                </app-textbox>
+
+                                <app-textbox
+                                    label="Settled"
+                                    placeholder="0"
+                                    inputMode="decimal"
+                                    [maxLength]="15"
+                                    [value]="settledText"
+                                    (valueChange)="onSettledAmount($event)">
+                                </app-textbox>
+
+                                <app-textbox
+                                    label="Cut Now"
+                                    [value]="cutNow > 0 ? money(cutNow) : '-'"
+                                    [disabled]="true">
+                                </app-textbox>
+
+                            </div>
+
+                            <div class="ecc-three fc-two">
+
+                                <app-textbox
+                                    label="Received Now"
+                                    placeholder="0"
+                                    inputMode="decimal"
+                                    [maxLength]="15"
+                                    [value]="receivedText"
+                                    (valueChange)="onReceivedAmount($event)">
+                                </app-textbox>
+
+                                <app-textbox
+                                    label="Stays Due"
+                                    [value]="money(dueAfter)"
+                                    [disabled]="true">
+                                </app-textbox>
+
+                            </div>
+
+                            @if (cutNow > 0)
+                            {
+                                <app-textbox
+                                    label="Cut Reason"
+                                    placeholder="Why the brand cut it"
+                                    [required]="true"
+                                    [value]="cutReason"
+                                    [maxLength]="300"
+                                    (valueChange)="onCutReason($event)">
+                                </app-textbox>
+
+                                @if (doc && !doc.CutLedgerCode)
+                                {
+                                    <p class="ecc-hint fc-warn"><i class="fas fa-triangle-exclamation"></i> The Service Policy of {{ doc.BrandName }} has no Claim Cut Account : pick it there before a cut is posted.</p>
+                                }
+                            }
+                        }
+
+                        @if (isSettled && doc)
+                        {
+                            <app-textbox
+                                [label]="settleMode === 'Journal' ? 'Adjusted With (Supplier)' : 'Received In'"
+                                textCase="none"
+                                [value]="doc.SettledLedgerName || doc.SettledLedgerCode"
+                                [disabled]="true">
+                            </app-textbox>
+                        }
+
+                        @if (isSettle && settleMode === 'Journal')
+                        {
+                            <app-search-dropdown
+                                label="Supplier Account"
+                                placeholder="The supplier account of the brand"
+                                [items]="supplierItems"
+                                labelField="label"
+                                valueField="value"
+                                [value]="settledLedger || null"
+                                [required]="true"
+                                (valueChange)="onSettledLedger($event)">
+                            </app-search-dropdown>
+                        }
+
+                        <app-textbox
+                            label="Reference"
+                            [placeholder]="!isSettle ? '-' : settleMode === 'Journal' ? 'Credit note no' : 'Cheque or transfer no'"
+                            textCase="none"
+                            [value]="settledRef"
+                            [disabled]="!isSettle"
+                            [maxLength]="100"
+                            (valueChange)="onSettledRef($event)">
+                        </app-textbox>
+
+                    </div>
+
+                    <p class="ecc-hint"><i class="fas fa-circle-info"></i> {{ settleNote }}</p>
+
+                </section>
+
+                <!-- ============ right : the services, then the money ============ -->
+
+                <div class="ecc-right">
+
+                    <section class="ecc-card ecc-sales">
+
+                        <header class="ecc-card-head ecc-card-head-bar">
+                            <i class="fas fa-cart-shopping"></i>
+                            <span>{{ settleMode === 'Journal' ? 'Free Services to Adjust' : 'Free Services to Collect' }}</span>
+                            <small>{{ doc ? doc.BrandName : '' }}</small>
+                        </header>
+
+                        <div class="ecc-table-wrap appcore-scrollbar">
+
+                            <table class="ecc-table">
+
+                                <thead>
+                                    <tr>
+                                        <th class="ecc-no">#</th>
+                                        <th>Invoice / Date</th>
+                                        <th>Job Card</th>
+                                        <th>Customer / Chassis</th>
+                                        <th>Service</th>
+                                        <th class="ecc-num">Claim Amount</th>
+                                    </tr>
+                                </thead>
+
+                                <tbody>
+
+                                    @for (line of lines; track line.LineId; let i = $index)
+                                    {
+                                        <tr>
+                                            <td class="ecc-no">{{ i + 1 }}</td>
+                                            <td>
+                                                <b>{{ line.InvoiceNo }}</b>
+                                                <small>{{ day(line.JobDate || line.InvoiceDate) }}</small>
+                                            </td>
+                                            <td>{{ line.JobCardNo }}</td>
+                                            <td>
+                                                <b>{{ line.CustomerName }}</b>
+                                                <small>{{ line.ChassisNo }}</small>
+                                            </td>
+                                            <td>{{ line.ServiceName }}</td>
+                                            <td class="ecc-num"><b>{{ money(line.Amount) }}</b></td>
+                                        </tr>
+                                    }
+
+                                    @if (lines.length === 0)
+                                    {
+                                        <tr>
+                                            <td class="ecc-empty" colspan="6">The claim has no free services.</td>
+                                        </tr>
+                                    }
+
+                                </tbody>
+
+                            </table>
+
+                        </div>
+
+                        <div class="ecc-totals">
+
+                            <span>Free Services <b>{{ lines.length }}</b></span>
+
+                            @for (row of summaryRows; track row.name)
+                            {
+                                <span>{{ row.name }} x {{ row.count }} <b>Tk {{ money(row.amount) }}</b></span>
+                            }
+
+                            <span>Claimed <b>Tk {{ money(total) }}</b></span>
+
+                            <span>Received <b class="ecc-ok">Tk {{ money(receivedBefore) }}</b></span>
+
+                            <span>Cut <b>Tk {{ money(cutBefore) }}</b></span>
+
+                            <span>Due <b>Tk {{ money(balance) }}</b></span>
+
+                        </div>
+
+                    </section>
+
+                    @if (!isCancelled)
+                    {
+
+                    <section class="ecc-card ecc-pay">
+
+                        @if (isSettled)
+                        {
+                            <header class="ecc-card-head ecc-card-head-bar">
+                                <i class="fas fa-receipt"></i>
+                                <span>Receipts</span>
+                                <small>How the claim was settled</small>
+                            </header>
+                        }
+                        @else if (settleMode === 'Money')
+                        {
+                            <header class="ecc-card-head ecc-card-head-bar">
+                                <i class="fas fa-money-bill-wave"></i>
+                                <span>Received By</span>
+                                <small>A Receipt Voucher is made and posted on save</small>
+                            </header>
+
+                            <div class="hp-mode fc-mode">
+
+                                <app-dropdown
+                                    label="Mode"
+                                    [items]="moneyModeItems"
+                                    [value]="moneyMode"
+                                    (valueChange)="onMoneyMode($event)">
+                                </app-dropdown>
+
+                                <app-search-dropdown
+                                    label="Received In"
+                                    placeholder="Select account"
+                                    [items]="moneyItems"
+                                    labelField="label"
+                                    valueField="value"
+                                    [value]="settledLedger || null"
+                                    (valueChange)="onSettledLedger($event)">
+                                </app-search-dropdown>
+
+                                <app-textbox
+                                    label="Amount (Tk)"
+                                    [value]="money(receivedNow)"
+                                    [disabled]="true">
+                                </app-textbox>
+
+                            </div>
+                        }
+                        @else
+                        {
+                            <header class="ecc-card-head ecc-card-head-bar">
+                                <i class="fas fa-book"></i>
+                                <span>Journal Confirmation</span>
+                                <small>No money moves : a Journal Voucher is made and posted on save</small>
+                            </header>
+                        }
+
+                        <div class="fc-pay-body appcore-scrollbar">
+
+                        <!-- the receipts of the claim so far -->
+
+                        @if (receipts.length > 0)
+                        {
+                            <table class="ecc-table fc-receipts">
+
+                                <thead>
+                                    <tr>
+                                        <th class="ecc-no">#</th>
+                                        <th>Date</th>
+                                        <th>Voucher</th>
+                                        <th>How / Account</th>
+                                        <th>Reference</th>
+                                        <th class="ecc-num">Received</th>
+                                        <th class="ecc-num">Cut</th>
+                                    </tr>
+                                </thead>
+
+                                <tbody>
+
+                                    @for (row of receipts; track $index; let i = $index)
+                                    {
+                                        <tr>
+                                            <td class="ecc-no">{{ i + 1 }}</td>
+                                            <td>{{ day(row.ReceiptDate) }}</td>
+                                            <td>{{ row.VoucherNo }}</td>
+                                            <td>
+                                                <b>{{ receiptHow(row) }}</b>
+                                                <small>{{ row.LedgerName }}{{ row.CutReason ? (row.LedgerName ? ' | ' : '') + 'Cut : ' + row.CutReason : '' }}</small>
+                                            </td>
+                                            <td>{{ row.Reference || '-' }}</td>
+                                            <td class="ecc-num"><b>{{ money(row.Amount) }}</b></td>
+                                            <td class="ecc-num">{{ row.CutAmount > 0 ? money(row.CutAmount) : '-' }}</td>
+                                        </tr>
+                                    }
+
+                                </tbody>
+
+                            </table>
+                        }
+
+                        @if (isSettle)
+                        {
+
+                        <!-- the look of a voucher, before it is posted -->
+
+                        <div class="ecc-jv">
+
+                            <table class="ecc-jv-table">
+
+                                <thead>
+                                    <tr>
+                                        <th class="ecc-jv-code">Account Code</th>
+                                        <th>Particulars</th>
+                                        <th class="ecc-jv-num">Debit (Tk)</th>
+                                        <th class="ecc-jv-num">Credit (Tk)</th>
+                                    </tr>
+                                </thead>
+
+                                <tbody>
+
+                                    @for (row of journalRows; track $index)
+                                    {
+                                        <tr>
+                                            <td class="ecc-jv-code">{{ row.code || '-' }}</td>
+                                            <td [class.ecc-jv-cr]="row.side === 'Cr'">
+                                                <b>{{ row.side === 'Cr' ? 'To ' : '' }}{{ row.name }}</b>
+                                                <span class="ecc-jv-side">{{ row.side }}</span>
+                                            </td>
+                                            <td class="ecc-jv-num">{{ row.debit > 0 ? money(row.debit) : '' }}</td>
+                                            <td class="ecc-jv-num">{{ row.credit > 0 ? money(row.credit) : '' }}</td>
+                                        </tr>
+                                    }
+
+                                </tbody>
+
+                                <tfoot>
+                                    <tr>
+                                        <td></td>
+                                        <td>Total</td>
+                                        <td class="ecc-jv-num">{{ money(receivedNow + cutNow) }}</td>
+                                        <td class="ecc-jv-num">{{ money(receivedNow + cutNow) }}</td>
+                                    </tr>
+                                </tfoot>
+
+                            </table>
+
+                        </div>
+
+                        }
+
+                        </div>
+
+                    </section>
+
+                    }
+
+                </div>
+
+            </div>
+
+        </app-page-canvas>
+
+        }
+        @else
+        {
+
+        <app-page-canvas
+            [config]="formConfig">
+
+            <div
+                canvasBody
+                class="fc-page appcore-scrollbar">
+
+                <section class="pf-card fc-master">
 
                     <header class="pf-card-head">
                         <i class="fas fa-hand-holding-dollar"></i>
@@ -150,11 +664,12 @@
                         }
                     </header>
 
-                    <div class="jc-two">
+                    <!-- the master : one row on top (owner 2026-12-11) -->
+                    <div class="fc-master-row">
 
                         <app-textbox
                             label="Claim No"
-                            [value]="doc ? doc.ClaimNo : (lookups?.NextClaimNo ?? '')"
+                            [value]="doc ? doc.ClaimNo : (nextNo || (lookups?.NextClaimNo ?? ''))"
                             [disabled]="true">
                         </app-textbox>
 
@@ -165,8 +680,6 @@
                             [value]="$any(asDate(claimDate))"
                             (valueChange)="onDate($event)">
                         </app-datepicker>
-
-                    </div>
 
                     @if (mode === 'add')
                     {
@@ -199,83 +712,17 @@
                         (valueChange)="onRemarks($event)">
                     </app-textbox>
 
-                    <!-- an open claim : the brand paid -->
-
-                    @if (isOpen && doc)
-                    {
-                        <header class="pf-card-head si-subhead">
-                            <i class="fas fa-money-check-dollar"></i>
-                            <span>Settlement</span>
-                        </header>
-
-                        <div class="jc-two">
-
-                            <app-datepicker
-                                label="Settled On"
-                                [required]="true"
-                                [value]="$any(asDate(settledDate))"
-                                (valueChange)="onSettledDate($event)">
-                            </app-datepicker>
-
-                            <app-textbox
-                                label="Reference"
-                                placeholder="Cheque, transfer or credit note no"
-                                [value]="settledRef"
-                                [maxLength]="100"
-                                (valueChange)="onSettledRef($event)">
-                            </app-textbox>
-
-                        </div>
-
-                        <app-search-dropdown
-                            label="Received In"
-                            placeholder="The bank account, or the brand's supplier account"
-                            [items]="ledgerItems"
-                            labelField="label"
-                            valueField="value"
-                            [value]="settledLedger || null"
-                            [required]="true"
-                            (valueChange)="onSettledLedger($event)">
-                        </app-search-dropdown>
-
-                        <div class="jc-buttons si-buttons">
-
-                            <button
-                                type="button"
-                                class="hp-add"
-                                [disabled]="isSaving"
-                                (click)="settle()">
-                                <i class="fas fa-check"></i>
-                                Settle the claim
-                            </button>
-
-                            <button
-                                type="button"
-                                class="hp-add hp-danger"
-                                [disabled]="isSaving"
-                                (click)="cancel()">
-                                <i class="fas fa-ban"></i>
-                                Cancel the claim
-                            </button>
-
-                        </div>
-                    }
-
-                    @if (doc && doc.Status === 'Settled')
-                    {
-                        <div class="jc-two">
-                            <app-textbox label="Settled On" [value]="day(doc.SettledDate)" [disabled]="true"></app-textbox>
-                            <app-textbox label="Voucher" [value]="doc.SettlementNo" [disabled]="true"></app-textbox>
-                            <app-textbox label="Received In" [value]="doc.SettledLedgerName || doc.SettledLedgerCode" [disabled]="true"></app-textbox>
-                            <app-textbox label="Reference" [value]="doc.SettlementRef || '-'" [disabled]="true"></app-textbox>
-                        </div>
-                    }
+                    </div>
 
                     <span class="hp-note">A free service comes here when its service invoice is posted with a brand reimbursement (Scheduled Services) and the Service Policy has its claim ledger. Settling posts : debit the account chosen, credit the claim ledger.</span>
 
                 </section>
 
-                <section class="pf-card jc-work">
+                <!-- the cart : the free services at the left, the
+                     summary of the claim at the right -->
+                <div class="fc-cart">
+
+                <section class="pf-card jc-work fc-items">
 
                     <header class="pf-card-head jc-head">
 
@@ -321,7 +768,7 @@
                             }
 
                             <span>{{ line.InvoiceNo }}</span>
-                            <span>{{ day(line.InvoiceDate) }}</span>
+                            <span>{{ day(line.JobDate || line.InvoiceDate) }}</span>
                             <span>{{ line.JobCardNo }}</span>
                             <span class="jc-name">
                                 <b>{{ line.CustomerName }}</b>
@@ -339,9 +786,57 @@
 
                 </section>
 
+                <aside class="pf-card fc-summary">
+
+                    <header class="pf-card-head">
+                        <i class="fas fa-cart-shopping"></i>
+                        <span>Claim Summary</span>
+                    </header>
+
+                    <div class="fc-sum-row"><span>Claim No</span><b>{{ doc ? doc.ClaimNo : (nextNo || '-') }}</b></div>
+                    <div class="fc-sum-row"><span>Brand</span><b>{{ doc ? doc.BrandName : (brandName || '-') }}</b></div>
+                    <div class="fc-sum-row"><span>Free Services</span><b>{{ mode === 'add' ? tickedCount + ' of ' + lines.length : lines.length }}</b></div>
+
+                    @if (summaryRows.length > 0)
+                    {
+                        <div class="fc-sum-group">
+                            @for (row of summaryRows; track row.name)
+                            {
+                                <div class="fc-sum-line">
+                                    <span>{{ row.name }}</span>
+                                    <em>x {{ row.count }}</em>
+                                    <b>{{ money(row.amount) }}</b>
+                                </div>
+                            }
+                        </div>
+                    }
+
+                    <div class="fc-sum-total">
+                        <span>Claim Total</span>
+                        <b>{{ money(total) }}</b>
+                    </div>
+
+                    @if (mode === 'add')
+                    {
+                        <button
+                            type="button"
+                            class="fc-sum-save"
+                            [disabled]="isSaving || tickedCount === 0"
+                            (click)="onSave()">
+                            <i class="fas fa-floppy-disk"></i>
+                            Save the claim
+                        </button>
+                    }
+
+                </aside>
+
+                </div>
+
             </div>
 
         </app-page-canvas>
+
+        }
     }
 
     <app-toast></app-toast>

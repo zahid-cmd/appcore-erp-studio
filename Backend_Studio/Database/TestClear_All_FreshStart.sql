@@ -124,7 +124,7 @@ DO $$
 DECLARE
     v_docs   text[] := ARRAY[]::text[];
     v_more   text[];
-    v_types  text[] := ARRAY['WPI', 'WPR', 'MIS', 'SVI', 'SVR', 'FSC', 'FCL', 'EST', 'JOB', 'PRQ', 'WOP'];
+    v_types  text[] := ARRAY['WPI', 'WPR', 'MIS', 'SVI', 'SVR', 'SRTN', 'FSC', 'FCL', 'EST', 'JOB', 'PRQ', 'WOP'];
     v_pair   text[];
     v_tab    text;
     v_col    record;

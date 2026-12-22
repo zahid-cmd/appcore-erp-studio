@@ -1,0 +1,463 @@
+@if (mode === 'list')
+{
+    <div class="app-list-page">
+
+        <app-page-header
+            title="Purchase Return - Cafe"
+            subtitle="Cafe stock of a purchase sent back to its supplier"
+            icon="fas fa-truck-ramp-box">
+
+            <div pageHeaderCenter>
+                <app-search-box
+                    [value]="searchText"
+                    placeholder="Search return no, purchase no, supplier..."
+                    (valueChange)="onSearch($event)">
+                </app-search-box>
+            </div>
+
+            <div pageHeaderRight>
+                <app-command-center
+                    command1Text="New Return"
+                    command1Icon="fas fa-plus"
+                    command1Permission="add"
+                    (command1Click)="add()"
+                    command2Text="Refresh"
+                    command2Icon="fas fa-rotate-right"
+                    (command2Click)="loadList()"
+                    [command3Visible]="false"
+                    rightCommandIcon="fas fa-clock-rotate-left"
+                    rightCommandTitle="Activity history"
+                    (rightCommandClick)="openHistory()">
+                </app-command-center>
+            </div>
+
+        </app-page-header>
+
+        <app-page-toolbar>
+
+            <app-control-tabs
+                pageToolbarLeft
+                [tabs]="tabs"
+                [selectedTab]="selectedTab"
+                (selectedTabChange)="onTab($event)">
+            </app-control-tabs>
+
+            <app-date-range
+                pageToolbarRight
+                [from]="range.from"
+                [to]="range.to"
+                [searching]="!!searchText.trim()"
+                (rangeChange)="onRange($event)">
+            </app-date-range>
+
+        </app-page-toolbar>
+
+        <app-page-canvas
+            [config]="listConfig">
+
+            <div canvasBody>
+                <app-list-table
+                    [columns]="columns"
+                    [rows]="rows"
+                    [serialOffset]="(currentPage - 1) * pageSize"
+                    [loading]="loading"
+                    [error]="loadFailed"
+                    [actions]="rowActions"
+                    emptyTitle="No purchase return"
+                    emptySubtitle="Press New Return to send stock back to a supplier."
+                    (view)="view($event)">
+                </app-list-table>
+            </div>
+
+            <app-pagination
+                canvasFooter
+                [totalRecords]="totalRecords"
+                [currentPage]="currentPage"
+                [pageSize]="pageSize"
+                (pageChange)="onPageChange($event)"
+                (pageSizeChange)="onPageSizeChange($event)">
+            </app-pagination>
+
+        </app-page-canvas>
+
+        <app-summary-line
+            [items]="summaryItems"
+            noun="returns">
+        </app-summary-line>
+
+        <app-history-drawer
+            [opened]="historyOpened"
+            title="Purchase Return - Cafe History"
+            [items]="historyItems"
+            (closed)="closeHistory()">
+        </app-history-drawer>
+
+        <app-toast></app-toast>
+
+    </div>
+}
+@else
+{
+    <div class="app-form-page">
+
+        <app-page-header
+            [title]="pageTitle"
+            [subtitle]="mode === 'add' ? 'Pick the supplier and the purchase, then type what goes back' : 'The posted return : cancel it with a reason'"
+            icon="fas fa-truck-ramp-box">
+
+            <app-command-center
+                pageHeaderRight
+                [command1Visible]="mode === 'add'"
+                command1Text="Post Return"
+                command1Icon="fas fa-check"
+                command1Permission="add"
+                [command1Disabled]="isSaving || loading || loadFailed"
+                (command1Click)="post()"
+                [command2Visible]="mode === 'add'"
+                command2Text="Clear"
+                command2Icon="fas fa-eraser"
+                command2Title="Start again"
+                (command2Click)="clear()"
+                [command3Visible]="canCancel"
+                command3Text="Cancel Return"
+                command3Icon="fas fa-ban"
+                command3Title="Reverse the journal and put the stock back"
+                (command3Click)="openCancel()"
+                rightCommandIcon="fas fa-arrow-left"
+                rightCommandTitle="Back to the list"
+                (rightCommandClick)="back()">
+            </app-command-center>
+
+        </app-page-header>
+
+        <app-page-toolbar>
+            <app-step-tabs
+                pageToolbarLeft
+                [steps]="steps"
+                current="form">
+            </app-step-tabs>
+        </app-page-toolbar>
+
+        <app-page-canvas
+            [config]="formConfig">
+
+            <div
+                canvasBody
+                class="ws-body st-fill appcore-scrollbar"
+                [class.st-busy]="loading || loadFailed">
+
+                @if (loading)
+                {
+                    <div class="cp-state">
+                        <app-orbit-loader></app-orbit-loader>
+                    </div>
+                }
+                @else if (loadFailed)
+                {
+                    <div class="cp-state">The purchase return could not be loaded.</div>
+                }
+                @else
+                {
+
+                <!-- ================= LEFT ================= -->
+
+                <div class="ws-steps">
+                <div class="ws-step">
+
+                    @if (block)
+                    {
+                        <p class="cp-block">
+                            <i class="fas fa-circle-info"></i>
+                            {{ block }}
+                        </p>
+                    }
+
+                    @if (doc?.Status === 'Cancelled')
+                    {
+                        <p class="cp-block">
+                            <i class="fas fa-ban"></i>
+                            Cancelled : {{ doc?.CancelReason }}
+                        </p>
+                    }
+
+                    <section class="ws-card">
+
+                        <header class="ws-card-head">
+                            <i class="fas fa-file-lines"></i>
+                            <span>Purchase Return</span>
+                        </header>
+
+                        <div class="ws-grid st-cols-4">
+
+                            <app-textbox
+                                label="Return No"
+                                [value]="noText"
+                                [disabled]="true">
+                            </app-textbox>
+
+                            <app-textbox
+                                label="Date"
+                                [value]="dateText"
+                                [disabled]="true">
+                            </app-textbox>
+
+                            @if (doc)
+                            {
+                                <app-textbox
+                                    label="Supplier"
+                                    [value]="supplierText"
+                                    [disabled]="true">
+                                </app-textbox>
+
+                                <app-textbox
+                                    label="Purchase No"
+                                    [value]="doc.PurchaseNo"
+                                    [disabled]="true">
+                                </app-textbox>
+                            }
+                            @else
+                            {
+                                <app-search-dropdown
+                                    label="Supplier"
+                                    placeholder="Search supplier"
+                                    [required]="true"
+                                    [items]="supplierItems"
+                                    labelField="label"
+                                    valueField="value"
+                                    [value]="supplierCode"
+                                    (valueChange)="onSupplier($event)">
+                                </app-search-dropdown>
+
+                                <app-search-dropdown
+                                    label="Purchase No"
+                                    placeholder="Search purchase no"
+                                    [required]="true"
+                                    [disabled]="!supplierCode"
+                                    [items]="purchaseItems"
+                                    labelField="label"
+                                    valueField="value"
+                                    [value]="purchaseId"
+                                    (valueChange)="onPurchase($event)">
+                                </app-search-dropdown>
+                            }
+
+                            <div class="pr-wide">
+                                <app-textbox
+                                    label="Remarks"
+                                    placeholder="Optional"
+                                    [maxLength]="300"
+                                    [value]="locked ? (doc?.Remarks ?? '') : remarks"
+                                    [disabled]="locked"
+                                    (valueChange)="onRemarks($event)">
+                                </app-textbox>
+                            </div>
+
+                        </div>
+
+                    </section>
+
+                    <section class="ws-card st-cart">
+
+                        <header class="ws-card-head st-card-head">
+                            <i class="fas fa-boxes-stacked"></i>
+                            <span>Items · {{ doc ? doc.Lines.length : lines.length }}</span>
+                        </header>
+
+                        @if (!doc && lines.length === 0)
+                        {
+                            <p class="st-empty">{{ emptyText }}</p>
+                        }
+                        @else
+                        {
+                            <div class="st-table-wrap">
+                                <table class="st-lines">
+
+                                    <colgroup>
+                                        <col class="st-c-no">
+                                        <col>
+                                        <col class="cp-c-unit">
+                                        @if (!doc)
+                                        {
+                                            <col class="pr-c-qty">
+                                            <col class="pr-c-qty">
+                                            <col class="pr-c-qty">
+                                        }
+                                        <col class="pr-c-qty">
+                                        <col class="pr-c-qty">
+                                        <col class="st-c-amt">
+                                    </colgroup>
+
+                                    <thead>
+                                        <tr>
+                                            <th class="st-num">#</th>
+                                            <th>Item</th>
+                                            <th class="st-num">Unit</th>
+                                            @if (!doc)
+                                            {
+                                                <th class="st-num">Purchased</th>
+                                                <th class="st-num">Returned</th>
+                                                <th class="st-num">In Stock</th>
+                                            }
+                                            <th class="st-num">Unit Cost</th>
+                                            <th class="st-num">Return Qty</th>
+                                            <th class="st-num">Amount (Tk)</th>
+                                        </tr>
+                                    </thead>
+
+                                    <tbody>
+                                        @if (doc)
+                                        {
+                                            @for (line of doc.Lines; track line.CafeItemId; let i = $index)
+                                            {
+                                                <tr>
+                                                    <td class="st-num">{{ i + 1 }}</td>
+                                                    <td>
+                                                        <b>{{ line.ItemName }}</b>
+                                                        <span>{{ line.ItemCode }}</span>
+                                                    </td>
+                                                    <td class="st-num">{{ line.UnitName }}</td>
+                                                    <td class="st-num">{{ money(line.UnitCost) }}</td>
+                                                    <td class="st-num">{{ num(line.Quantity) }}</td>
+                                                    <td class="st-num st-amt">{{ money(line.Amount) }}</td>
+                                                </tr>
+                                            }
+                                        }
+                                        @else
+                                        {
+                                            @for (line of lines; track line.CafeItemId; let i = $index)
+                                            {
+                                                <tr>
+                                                    <td class="st-num">{{ i + 1 }}</td>
+                                                    <td>
+                                                        <b>{{ line.Name }}</b>
+                                                        <span>{{ line.Code }}</span>
+                                                    </td>
+                                                    <td class="st-num">{{ line.UnitName }}</td>
+                                                    <td class="st-num">{{ num(line.purchased) }}</td>
+                                                    <td class="st-num">{{ line.returned > 0 ? num(line.returned) : '–' }}</td>
+                                                    <td class="st-num">{{ num(line.stock) }}</td>
+                                                    <td class="st-num">{{ money(line.cost) }}</td>
+                                                    <td class="st-num">
+                                                        <input
+                                                            class="st-in"
+                                                            [class.pr-over]="over(line)"
+                                                            type="text"
+                                                            inputmode="decimal"
+                                                            maxlength="9"
+                                                            placeholder="0"
+                                                            [title]="line.stock > 0 ? 'Up to ' + line.stock + ' can go back' : 'Nothing of this purchase is left in stock'"
+                                                            [disabled]="line.stock <= 0"
+                                                            [value]="line.qty"
+                                                            (input)="onQty(line, $event)">
+                                                    </td>
+                                                    <td class="st-num st-amt">{{ lineAmount(line) }}</td>
+                                                </tr>
+                                            }
+                                        }
+                                        <!-- takes the empty height : Total stays at the bottom -->
+                                        <tr class="pr-fill">
+                                            <td [attr.colspan]="doc ? 6 : 9"></td>
+                                        </tr>
+                                    </tbody>
+
+                                    <tfoot>
+                                        <tr>
+                                            <td></td>
+                                            <td>Total</td>
+                                            <td></td>
+                                            @if (!doc)
+                                            {
+                                                <td></td>
+                                                <td></td>
+                                                <td></td>
+                                            }
+                                            <td></td>
+                                            <td class="st-num">{{ totalQty }}</td>
+                                            <td class="st-num">{{ money(totalAmount) }}</td>
+                                        </tr>
+                                    </tfoot>
+
+                                </table>
+                            </div>
+                        }
+
+                    </section>
+
+                </div>
+                </div>
+
+                <!-- ================= RIGHT ================= -->
+
+                <aside class="ws-panel">
+
+                    <div class="ws-hero">
+                        <app-workspace-art
+                            theme="workspace"
+                            size="panel">
+                        </app-workspace-art>
+                    </div>
+
+                    <div class="ws-identity">
+                        <b>{{ noText }}</b>
+                        <div class="ws-chips">
+                            <span
+                                class="ws-chip"
+                                [attr.data-tone]="statusTone">
+                                {{ status }}
+                            </span>
+                            <span class="ws-chip">{{ dateText }}</span>
+                        </div>
+                    </div>
+
+                    <div class="pr-bill">
+                        <div><span>Return Qty</span><b>{{ totalQty }}</b></div>
+                        <div><span>Return Amount</span><b>Tk {{ money(totalAmount) }}</b></div>
+                    </div>
+
+                    <ul class="ws-uses">
+                        <li><i class="fas fa-truck-ramp-box"></i><span>The stock goes back to the supplier at the cost of that purchase</span></li>
+                        <li><i class="fas fa-scale-balanced"></i><span>No cash : what is owed to the supplier goes down</span></li>
+                        <li><i class="fas fa-boxes-stacked"></i><span>Only what is still in stock from that purchase can go back</span></li>
+                    </ul>
+
+                </aside>
+
+                }
+
+            </div>
+
+        </app-page-canvas>
+
+        <!-- the reason of the cancel -->
+        <app-form-modal
+            [opened]="cancelOpened"
+            title="Cancel Return"
+            [subtitle]="doc ? doc.ReturnNo : ''"
+            icon="fas fa-ban"
+            width="520px"
+            saveText="Cancel Return"
+            saveIcon="fas fa-ban"
+            cancelText="Keep"
+            [busy]="isSaving"
+            (save)="confirmCancel()"
+            (closed)="closeCancel()">
+
+            <p class="cp-note">The journal is reversed and the stock goes back into Cafe Stock.</p>
+
+            <app-textbox
+                label="Reason"
+                placeholder="Why is it cancelled?"
+                [maxLength]="300"
+                [required]="true"
+                [value]="cancelReason"
+                (valueChange)="onCancelReason($event)">
+            </app-textbox>
+
+        </app-form-modal>
+
+        <app-toast></app-toast>
+        <app-confirm-dialog></app-confirm-dialog>
+        <app-progress-dialog></app-progress-dialog>
+
+    </div>
+}

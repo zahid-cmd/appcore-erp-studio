@@ -951,7 +951,7 @@ export function salesInvoicePrintSource
                                 legal:kit.isOn(VOUCHER_SWITCH.PRINT_BIN_TIN, true),
                                 stamp:kit.isOn(VOUCHER_SWITCH.PRINT_STAMP, true),
                                 customerPayments:!!page.switches.PRINT_CUSTOMER_PAYMENTS && kit.isOn(page.switches.PRINT_CUSTOMER_PAYMENTS, false),
-                                showDiscount:!page.switches.PRINT_SHOW_DISCOUNT || kit.isOn(page.switches.PRINT_SHOW_DISCOUNT, true),
+                                showDiscount:!page.switches.PRINT_SHOW_DISCOUNT || kit.isOn(page.switches.PRINT_SHOW_DISCOUNT, true), showVat:data.invoice.ShowVatOnPrint !== false && (!page.switches.PRINT_SHOW_VAT || kit.isOn(page.switches.PRINT_SHOW_VAT, true)),
                                 showRegistration:!page.switches.PRINT_SHOW_REGISTRATION || kit.isOn(page.switches.PRINT_SHOW_REGISTRATION, true),
                                 showWorkflow:kit.isOn(page.switches.PRINT_WORKFLOW_DATES, true)
                             },
@@ -994,7 +994,7 @@ export function salesInvoicePrintSource
                                 legal:kit.isOn(VOUCHER_SWITCH.PRINT_BIN_TIN, true),
                                 stamp:kit.isOn(VOUCHER_SWITCH.PRINT_STAMP, true),
                                 customerPayments:!!page.switches.PRINT_CUSTOMER_PAYMENTS && kit.isOn(page.switches.PRINT_CUSTOMER_PAYMENTS, false),
-                                showDiscount:!page.switches.PRINT_SHOW_DISCOUNT || kit.isOn(page.switches.PRINT_SHOW_DISCOUNT, true),
+                                showDiscount:!page.switches.PRINT_SHOW_DISCOUNT || kit.isOn(page.switches.PRINT_SHOW_DISCOUNT, true), showVat:data.invoice.ShowVatOnPrint !== false && (!page.switches.PRINT_SHOW_VAT || kit.isOn(page.switches.PRINT_SHOW_VAT, true)),
                                 showRegistration:!page.switches.PRINT_SHOW_REGISTRATION || kit.isOn(page.switches.PRINT_SHOW_REGISTRATION, true),
                                 showWorkflow:kit.isOn(page.switches.PRINT_WORKFLOW_DATES, true)
                             },
@@ -1041,7 +1041,7 @@ export function salesInvoicePrintSource
                                     logo:kit.isOn(VOUCHER_SWITCH.PRINT_LOGO, true),
                                     legal:kit.isOn(VOUCHER_SWITCH.PRINT_BIN_TIN, true),
                                     stamp:kit.isOn(VOUCHER_SWITCH.PRINT_STAMP, true),
-                                    showDiscount:!page.switches.PRINT_SHOW_DISCOUNT || kit.isOn(page.switches.PRINT_SHOW_DISCOUNT, true),
+                                    showDiscount:!page.switches.PRINT_SHOW_DISCOUNT || kit.isOn(page.switches.PRINT_SHOW_DISCOUNT, true), showVat:data.invoice.ShowVatOnPrint !== false && (!page.switches.PRINT_SHOW_VAT || kit.isOn(page.switches.PRINT_SHOW_VAT, true)),
                                     showRegistration:!page.switches.PRINT_SHOW_REGISTRATION || kit.isOn(page.switches.PRINT_SHOW_REGISTRATION, true)
                                 }
                             ),
@@ -1168,7 +1168,7 @@ export function salesInvoicePrintSource
                                             legal:kit.isOn(VOUCHER_SWITCH.PRINT_BIN_TIN, true),
                                             stamp:kit.isOn(VOUCHER_SWITCH.PRINT_STAMP, true),
                                             customerPayments:!!page.switches.PRINT_CUSTOMER_PAYMENTS && kit.isOn(page.switches.PRINT_CUSTOMER_PAYMENTS, false),
-                                            showDiscount:!page.switches.PRINT_SHOW_DISCOUNT || kit.isOn(page.switches.PRINT_SHOW_DISCOUNT, true),
+                                            showDiscount:!page.switches.PRINT_SHOW_DISCOUNT || kit.isOn(page.switches.PRINT_SHOW_DISCOUNT, true), showVat:data.invoice.ShowVatOnPrint !== false && (!page.switches.PRINT_SHOW_VAT || kit.isOn(page.switches.PRINT_SHOW_VAT, true)),
                                             showRegistration:!page.switches.PRINT_SHOW_REGISTRATION || kit.isOn(page.switches.PRINT_SHOW_REGISTRATION, true),
                                 showWorkflow:kit.isOn(page.switches.PRINT_WORKFLOW_DATES, true)
                                         },
@@ -1212,7 +1212,7 @@ export function salesInvoicePrintSource
                                                 logo:kit.isOn(VOUCHER_SWITCH.PRINT_LOGO, true),
                                                 legal:kit.isOn(VOUCHER_SWITCH.PRINT_BIN_TIN, true),
                                                 stamp:kit.isOn(VOUCHER_SWITCH.PRINT_STAMP, true),
-                                                showDiscount:!page.switches.PRINT_SHOW_DISCOUNT || kit.isOn(page.switches.PRINT_SHOW_DISCOUNT, true),
+                                                showDiscount:!page.switches.PRINT_SHOW_DISCOUNT || kit.isOn(page.switches.PRINT_SHOW_DISCOUNT, true), showVat:data.invoice.ShowVatOnPrint !== false && (!page.switches.PRINT_SHOW_VAT || kit.isOn(page.switches.PRINT_SHOW_VAT, true)),
                                                 showRegistration:!page.switches.PRINT_SHOW_REGISTRATION || kit.isOn(page.switches.PRINT_SHOW_REGISTRATION, true)
                                             }))
                             .join('\n'),
@@ -1268,7 +1268,7 @@ export function salesInvoicePrintSource
                                 legal:kit.isOn(VOUCHER_SWITCH.PRINT_BIN_TIN, true),
                                 stamp:kit.isOn(VOUCHER_SWITCH.PRINT_STAMP, true),
                                 customerPayments:!!page.switches.PRINT_CUSTOMER_PAYMENTS && kit.isOn(page.switches.PRINT_CUSTOMER_PAYMENTS, false),
-                                showDiscount:!page.switches.PRINT_SHOW_DISCOUNT || kit.isOn(page.switches.PRINT_SHOW_DISCOUNT, true),
+                                showDiscount:!page.switches.PRINT_SHOW_DISCOUNT || kit.isOn(page.switches.PRINT_SHOW_DISCOUNT, true), showVat:data.invoice.ShowVatOnPrint !== false && (!page.switches.PRINT_SHOW_VAT || kit.isOn(page.switches.PRINT_SHOW_VAT, true)),
                                 showRegistration:!page.switches.PRINT_SHOW_REGISTRATION || kit.isOn(page.switches.PRINT_SHOW_REGISTRATION, true)
                             }
                         ),

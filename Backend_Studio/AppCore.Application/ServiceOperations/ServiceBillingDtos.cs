@@ -45,8 +45,17 @@ public class ServiceInvoiceLineDto
     // The part of Discount that is the membership discount
     public decimal MemberDiscount { get; set; }
 
+    // The part of Discount that is the Service Campaign's
+    public decimal CampaignDiscount { get; set; }
+
     // A part of the category type Lubricants
     public bool IsLubricant { get; set; }
+
+    // (owner 2026-12-14) the category and the sub category of a
+    // part, to read on the bill; not saved, filled when read
+    public string CategoryName { get; set; } = string.Empty;
+
+    public string SubCategoryName { get; set; } = string.Empty;
 
     public bool IsFree { get; set; }
 
@@ -90,6 +99,14 @@ public class ServiceInvoicePaymentDto
 
 // The list gets the head only, one invoice gets its lines too. A
 // priced invoice that is not saved has no InvoiceNo.
+// Deliver (owner 2026-12-10) : the day the bike was handed over,
+// yyyy-MM-dd. None = today.
+public class DeliverServiceInvoiceDto
+{
+    public string? DeliveryDate { get; set; }
+}
+
+
 public class ServiceInvoiceDto
 {
     public long Id { get; set; }
@@ -107,6 +124,10 @@ public class ServiceInvoiceDto
     public Guid JobCardPublicId { get; set; }
 
     public string JobCardNo { get; set; } = string.Empty;
+
+    // The Bike Delivery Token of the job card, as printed on the
+    // token : 0708 001 1882 (owner 2026-12-08)
+    public string DeliveryToken { get; set; } = string.Empty;
 
     public string JobCardStatus { get; set; } = string.Empty;
 
@@ -149,7 +170,26 @@ public class ServiceInvoiceDto
 
     public string MembershipCardName { get; set; } = string.Empty;
 
+    // Workshop Configuration : the print shows VAT (owner 2026-12-10)
+    public bool ShowVatOnPrint { get; set; } = true;
+
     public decimal MembershipDiscount { get; set; }
+
+    // The Service Campaign of the job (owner 2026-12-11) : the
+    // campaign the bike falls under on the job date, its free
+    // service, and what it took off this bill (a part of LineDiscount)
+    public string CampaignNo { get; set; } = string.Empty;
+
+    public string CampaignName { get; set; } = string.Empty;
+
+    public string CampaignFreeService { get; set; } = string.Empty;
+
+    public decimal CampaignDiscount { get; set; }
+
+    // true : the bill carries a membership discount and the switch
+    // "Item Discount Allowed to Card Holders" is off - no item
+    // discount is taken (owner 2026-12-09)
+    public bool ItemDiscountLocked { get; set; }
 
     // The lubricants in PartsTotal (the spare parts are the rest)
     public decimal LubricantTotal { get; set; }
@@ -158,7 +198,14 @@ public class ServiceInvoiceDto
 
     public decimal PaidAmount { get; set; }
 
+    // (owner 2026-12-08) what must be collected now : the bill less
+    // what was collected and less the credit that is left
     public decimal DueAmount { get; set; }
+
+    // Credit Allowed on the invoice, and what of it is still owed
+    public decimal CreditAmount { get; set; }
+
+    public decimal CreditLeft { get; set; }
 
     public decimal PartsCost { get; set; }
 
@@ -228,6 +275,22 @@ public class SaveServiceInvoiceDto
 
 
 
+// Credit Allowed of a posted service invoice (owner 2026-12-08) :
+// set from the Receive Payment pop-up
+public class AllowServiceCreditDto
+{
+    public decimal Amount { get; set; }
+}
+
+// The switch and the page action Credit Sale of the user
+public class ServiceCreditAccessDto
+{
+    public bool AllowCredit { get; set; }
+
+    public bool CanCredit { get; set; }
+}
+
+
 public class ServiceInvoiceLookupsDto
 {
     public string Today { get; set; } = string.Empty;
@@ -240,6 +303,45 @@ public class ServiceInvoiceLookupsDto
     public bool AllowCredit { get; set; }
 
     public bool CanCredit { get; set; }
+}
+
+
+// The journal a Service Return posts (owner 2026-12-14) : the
+// journal of the invoice turned round, entry by entry, debit first;
+// and the receipt's, when the receipt is cancelled with it.
+public class ServiceReturnJournalDto
+{
+    public string InvoiceNo { get; set; } = string.Empty;
+
+    // false : the invoice has no journal (nothing is posted)
+    public bool Posted { get; set; }
+
+    public string ReceiptVoucherNo { get; set; } = string.Empty;
+
+    public List<ServiceReturnJournalLineDto> Lines { get; set; } = new();
+
+    public decimal Debit { get; set; }
+
+    public decimal Credit { get; set; }
+}
+
+
+public class ServiceReturnJournalLineDto
+{
+    // Invoice / Receipt
+    public string Source { get; set; } = string.Empty;
+
+    public string VoucherNo { get; set; } = string.Empty;
+
+    public int Entry { get; set; }
+
+    public string LedgerCode { get; set; } = string.Empty;
+
+    public string LedgerName { get; set; } = string.Empty;
+
+    public decimal Debit { get; set; }
+
+    public decimal Credit { get; set; }
 }
 
 
@@ -311,6 +413,10 @@ public class FreeServiceClaimLineDto
 
     public string InvoiceDate { get; set; } = string.Empty;
 
+    // The date of the job card (owner 2026-12-11) : the day the bike
+    // came for the free service - the date a claim row shows
+    public string JobDate { get; set; } = string.Empty;
+
     public string JobCardNo { get; set; } = string.Empty;
 
     public string CustomerName { get; set; } = string.Empty;
@@ -325,8 +431,67 @@ public class FreeServiceClaimLineDto
 }
 
 
+public class FreeServiceClaimReceiptDto
+{
+    public string ReceiptDate { get; set; } = string.Empty;
+
+    // Money, Journal, Cut
+    public string Mode { get; set; } = string.Empty;
+
+    public string LedgerCode { get; set; } = string.Empty;
+
+    public string LedgerName { get; set; } = string.Empty;
+
+    public decimal Amount { get; set; }
+
+    public decimal CutAmount { get; set; }
+
+    public string CutReason { get; set; } = string.Empty;
+
+    public string VoucherNo { get; set; } = string.Empty;
+
+    public string Reference { get; set; } = string.Empty;
+}
+
+// An account a claim can be settled with (owner 2026-12-11) : a
+// cash / bank account, or a supplier account of the brand
+public class FreeServiceClaimAccountDto
+{
+    public string LedgerCode { get; set; } = string.Empty;
+
+    public string LedgerName { get; set; } = string.Empty;
+
+    // Cash, Bank, or Supplier
+    public string LedgerType { get; set; } = string.Empty;
+}
+
 public class FreeServiceClaimDto
 {
+    // An open claim : the accounts it can be settled with - by cash,
+    // bank transfer or cheque (MoneyAccounts), or by journal against
+    // the supplier account of the brand (SupplierAccounts)
+    public List<FreeServiceClaimAccountDto> MoneyAccounts { get; set; } = new();
+
+    public List<FreeServiceClaimAccountDto> SupplierAccounts { get; set; } = new();
+
+    // how it was settled : Money, Journal ('' : an earlier claim)
+    public string SettlementMode { get; set; } = string.Empty;
+
+    // Part receipts (owner 2026-12-11) : received and cut so far,
+    // what is still due, the receipts, and the account a cut goes
+    // to (Service Policy : Claim Cut Account; '' : not set)
+    public decimal ReceivedAmount { get; set; }
+
+    public decimal CutAmount { get; set; }
+
+    public decimal DueAmount { get; set; }
+
+    public string CutLedgerCode { get; set; } = string.Empty;
+
+    public string CutLedgerName { get; set; } = string.Empty;
+
+    public List<FreeServiceClaimReceiptDto> Receipts { get; set; } = new();
+
     public long Id { get; set; }
 
     public Guid PublicId { get; set; }
@@ -402,8 +567,23 @@ public class SettleFreeServiceClaimDto
 {
     public string SettledDate { get; set; } = string.Empty;
 
-    // Where the brand's money went : a bank / cash ledger, or the
-    // brand's supplier account (adjustment against purchase dues)
+    // Two ways (owner 2026-12-11) :
+    //   Money   : the brand paid - cash, bank transfer or cheque;
+    //             the ledger is a cash / bank account
+    //   Journal : adjusted - the supplier account of the brand is
+    //             debited, the claim receivable credited
+    public string Mode { get; set; } = string.Empty;
+
+    // Of the balance of the claim : Settled = what the brand agrees
+    // to pay (empty : the whole balance); the rest is cut, with a
+    // reason. Received = what comes now (empty : the settled
+    // amount); what is settled but not received stays due
+    public decimal? SettledAmount { get; set; }
+
+    public decimal? ReceivedAmount { get; set; }
+
+    public string CutReason { get; set; } = string.Empty;
+
     public string LedgerCode { get; set; } = string.Empty;
 
     public string LedgerName { get; set; } = string.Empty;

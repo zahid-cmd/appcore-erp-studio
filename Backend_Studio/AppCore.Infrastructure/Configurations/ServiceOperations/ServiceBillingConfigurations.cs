@@ -25,7 +25,8 @@ public class ServiceBillingConfigurations
       IEntityTypeConfiguration<ServiceInvoiceLines>,
       IEntityTypeConfiguration<ServiceInvoicePayments>,
       IEntityTypeConfiguration<ServiceReturns>,
-      IEntityTypeConfiguration<FreeServiceClaims>
+      IEntityTypeConfiguration<FreeServiceClaims>,
+      IEntityTypeConfiguration<FreeServiceClaimReceipts>
 {
     public void Configure(EntityTypeBuilder<ServiceInvoices> builder)
     {
@@ -50,8 +51,12 @@ public class ServiceBillingConfigurations
         builder.Property(x => x.MembershipNo).IsRequired().HasMaxLength(40);
         builder.Property(x => x.MembershipCardName).IsRequired().HasMaxLength(150);
         builder.Property(x => x.MembershipDiscount).IsRequired().HasPrecision(18, 2);
+        builder.Property(x => x.PromotionalOfferNo).IsRequired().HasMaxLength(40);
+        builder.Property(x => x.CampaignName).IsRequired().HasMaxLength(200);
+        builder.Property(x => x.CampaignDiscount).IsRequired().HasPrecision(18, 2);
         builder.Property(x => x.GrandTotal).IsRequired().HasPrecision(18, 2);
         builder.Property(x => x.PaidAmount).IsRequired().HasPrecision(18, 2);
+        builder.Property(x => x.CreditAmount).IsRequired().HasPrecision(18, 2);
         builder.Property(x => x.PartsCost).IsRequired().HasPrecision(18, 2);
         builder.Property(x => x.ReceiptVoucherNo).IsRequired().HasMaxLength(30);
         builder.Property(x => x.Status).IsRequired().HasMaxLength(15);
@@ -76,6 +81,7 @@ public class ServiceBillingConfigurations
         builder.Property(x => x.Amount).IsRequired().HasPrecision(18, 2);
         builder.Property(x => x.DiscountText).IsRequired().HasMaxLength(20);
         builder.Property(x => x.MemberDiscount).IsRequired().HasPrecision(18, 2);
+        builder.Property(x => x.CampaignDiscount).IsRequired().HasPrecision(18, 2);
         builder.Property(x => x.IsLubricant).IsRequired();
         builder.Property(x => x.Discount).IsRequired().HasPrecision(18, 2);
         builder.Property(x => x.IsFree).IsRequired();
@@ -132,6 +138,27 @@ public class ServiceBillingConfigurations
         builder.Property(x => x.SettledLedgerName).IsRequired().HasMaxLength(250);
         builder.Property(x => x.SettlementNo).IsRequired().HasMaxLength(30);
         builder.Property(x => x.SettlementRef).IsRequired().HasMaxLength(100);
+        builder.Property(x => x.ReceivedAmount).IsRequired().HasPrecision(18, 2);
+        builder.Property(x => x.CutAmount).IsRequired().HasPrecision(18, 2);
         builder.Property(x => x.Remarks).IsRequired().HasMaxLength(500);
+    }
+
+    public void Configure(EntityTypeBuilder<FreeServiceClaimReceipts> builder)
+    {
+        builder.ToTable("FreeServiceClaimReceipts");
+
+        builder.HasKey(x => x.FreeServiceClaimReceiptId);
+
+        builder.Property(x => x.FreeServiceClaimReceiptId).ValueGeneratedOnAdd();
+        builder.Property(x => x.Mode).IsRequired().HasMaxLength(10);
+        builder.Property(x => x.LedgerCode).IsRequired().HasMaxLength(40);
+        builder.Property(x => x.LedgerName).IsRequired().HasMaxLength(250);
+        builder.Property(x => x.Amount).IsRequired().HasPrecision(18, 2);
+        builder.Property(x => x.CutAmount).IsRequired().HasPrecision(18, 2);
+        builder.Property(x => x.CutReason).IsRequired().HasMaxLength(300);
+        builder.Property(x => x.CutLedgerCode).IsRequired().HasMaxLength(40);
+        builder.Property(x => x.CutLedgerName).IsRequired().HasMaxLength(250);
+        builder.Property(x => x.VoucherNo).IsRequired().HasMaxLength(30);
+        builder.Property(x => x.Reference).IsRequired().HasMaxLength(100);
     }
 }

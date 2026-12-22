@@ -30,7 +30,12 @@ public static class JournalGroupShaper
     public static List<VoucherPostingLine> Shape
     (
         List<VoucherPostingLine> journal,
-        ICollection<string>? absorbers = null
+        ICollection<string>? absorbers = null,
+        // (owner 2026-12-15) a discount given on certain items only
+        // (a campaign, a membership discount) : the ledgers it is
+        // taken from first, with the amount of each - the sales
+        // ledger of its OWN items, not a share of every item
+        IDictionary<VoucherPostingLine, List<(string LedgerCode, decimal Amount)>>? own = null
     )
     {
         HashSet<string> absorb =
@@ -96,9 +101,26 @@ public static class JournalGroupShaper
                     need -= amount;
                 }
 
+                // 0. its own items first (when the caller says which)
+                if (own != null && own.TryGetValue(minor, out List<(string LedgerCode, decimal Amount)>? mineFirst))
+                {
+                    foreach ((string ledgerCode, decimal amount) in mineFirst)
+                    {
+                        int at =
+                            other.FindIndex(x => x.Left > 0m && string.Equals(x.Line.LedgerCode, ledgerCode, StringComparison.OrdinalIgnoreCase));
+
+                        if (at >= 0 && need > 0m)
+                        {
+                            Take(at, Math.Min(Math.Min(amount, need), other[at].Left));
+                        }
+                    }
+                }
+
                 // 1. a line of the very same amount (its own pair)
                 int same =
-                    other.FindIndex(x => x.Left == need && !absorb.Contains(x.Line.LedgerCode));
+                    need > 0m
+                        ? other.FindIndex(x => x.Left == need && !absorb.Contains(x.Line.LedgerCode))
+                        : -1;
 
                 if (same >= 0)
                 {

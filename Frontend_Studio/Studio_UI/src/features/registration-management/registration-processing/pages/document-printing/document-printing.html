@@ -34,13 +34,7 @@
 
                 (command1Click)="refresh()"
 
-                command2Text="Configure Set"
-
-                command2Icon="fas fa-list-check"
-
-                command2Title="Choose the documents, copies and order of the set"
-
-                (command2Click)="openConfig()"
+                [command2Visible]="false"
 
                 [command3Visible]="false"
 
@@ -130,6 +124,8 @@
                                 <th>Chassis / Invoice</th>
                                 <th>Customer</th>
                                 <th>Registration</th>
+                                <th class="c">CKD</th>
+
                                 <th class="c">Documents</th>
                                 <th class="c">Status</th>
                                 <th class="c">Action</th>
@@ -160,6 +156,10 @@
                                             <div class="dprn-sub">Customer registers</div>
                                         }
                                     </td>
+                                    <td class="c">
+                                        <span class="dprn-pill" [class.ok]="r.chassis.CkdStatus === 'Yes'" [class.warn]="r.chassis.CkdStatus !== 'Yes'">{{ r.chassis.CkdStatus === 'Yes' ? 'Yes' : 'No' }}</span>
+                                    </td>
+
                                     <td class="c">
                                         <b [class.ok]="r.ready" [class.warn]="!r.ready">{{ set.length - (r.missing.length - (r.chassis.Locked ? 1 : 0) - (r.chassis.CkdStatus !== 'Yes' ? 1 : 0)) }} / {{ set.length }}</b>
                                     </td>
@@ -205,7 +205,7 @@
 
                     <div class="dprn-head-row">
                         <strong class="dprn-mono">{{ r.chassis.ChassisNo }}</strong>
-                        <span class="dprn-tag" [class.ok]="r.chassis.CkdStatus === 'Yes'" [class.warn]="r.chassis.CkdStatus !== 'Yes'">CKD Docs : {{ r.chassis.CkdStatus }}</span>
+                        <button type="button" class="dprn-tag dprn-tag-btn" [class.ok]="r.chassis.CkdStatus === 'Yes'" [class.warn]="r.chassis.CkdStatus !== 'Yes'" title="Click to change the CKD documents status" (click)="openCkd()">CKD Docs : {{ r.chassis.CkdStatus }} <i class="fas fa-pen"></i></button>
                         <span class="dprn-tag info">{{ r.chassis.RegistrationProfileNo ? 'Registration file' : 'Customer registers' }}</span>
                         @if (r.chassis.Locked)
                         {
@@ -246,12 +246,11 @@
 
                 @if (r.chassis.CkdStatus !== 'Yes' && !r.chassis.Locked)
                 {
-                    <div class="dprn-note warn">CKD documents are not in hand (CKD Docs : No). Set it on CKD Documents Status first.</div>
+                    <div class="dprn-note warn">CKD documents are not in hand (CKD Docs : No). Click the CKD Docs chip above and make it Yes to print.</div>
                 }
 
                 <div class="dprn-foot">
                     <span>{{ set.length }} document(s) · one print job in the Print Viewer · logged in History</span>
-                    <button type="button" class="dprn-btn" (click)="openConfig()">Configure set</button>
                     <button type="button" class="dprn-btn primary" [disabled]="!r.ready || !canPrint || busy" [title]="!canPrint ? 'You do not have the Print permission' : ''" (click)="printAll(r)">
                         <i class="fas fa-print"></i> {{ r.chassis.PrintCount > 0 ? 'Print again' : 'Print all' }}
                     </button>
@@ -275,60 +274,9 @@
 
         art="terms"
 
-        note="Print all needs every ticked document, CKD Yes and no sale due; a reprint needs a reason">
+        note="Print all needs every document of the set, CKD Yes and no sale due; a reprint needs a reason">
 
     </app-summary-line>
-
-
-    <!-- Configure the set -->
-    @if (configOpen)
-    {
-        <div class="dprn-back" (click)="closeConfig()"></div>
-
-        <div class="dprn-dialog" role="dialog" aria-modal="true" aria-labelledby="dprn-config-title">
-
-            <div class="dprn-dialog-head">
-                <div>
-                    <strong id="dprn-config-title">Configure the set{{ selected ? ' · ' + selected.chassis.ChassisNo : '' }}</strong>
-                    <span>Tick, order and set copies; Print all sends this set as one job</span>
-                </div>
-                <button type="button" class="dprn-x" aria-label="Close" (click)="closeConfig()">×</button>
-            </div>
-
-            <div class="dprn-dialog-body">
-
-                <div class="dprn-cfg dprn-cfg-head"><span></span><span>Document</span><span class="c">Copies</span><span class="c">Order</span></div>
-
-                @for (line of configLines; track line.key; let i = $index)
-                {
-                    <div class="dprn-cfg" [class.off]="!line.ticked">
-                        <input type="checkbox" [checked]="line.ticked" (change)="toggleLine(i)" [attr.aria-label]="line.title">
-                        <span>{{ line.title }}</span>
-                        <select [value]="line.copies" (change)="setCopies(i, $event)" [disabled]="!line.ticked" [attr.aria-label]="'Copies of ' + line.title">
-                            <option [value]="1">1</option>
-                            <option [value]="2">2</option>
-                            <option [value]="3">3</option>
-                        </select>
-                        <span class="dprn-order">
-                            <button type="button" aria-label="Move up" [disabled]="i === 0" (click)="move(i, -1)"><i class="fas fa-arrow-up"></i></button>
-                            <button type="button" aria-label="Move down" [disabled]="i === configLines.length - 1" (click)="move(i, 1)"><i class="fas fa-arrow-down"></i></button>
-                        </span>
-                    </div>
-                }
-
-                <label class="dprn-remember"><input type="checkbox" [checked]="rememberSet" (change)="rememberSet = !rememberSet"> Remember this set as my default</label>
-
-            </div>
-
-            <div class="dprn-dialog-foot">
-                <span>{{ configCount }} document(s) ticked · only ticked documents must be complete</span>
-                <button type="button" class="dprn-btn" (click)="resetConfig()">Standard set</button>
-                <button type="button" class="dprn-btn" (click)="closeConfig()">Cancel</button>
-                <button type="button" class="dprn-btn primary" [disabled]="busy" (click)="applyConfig()">{{ printAfterConfig ? 'Print all' : 'Save' }}</button>
-            </div>
-
-        </div>
-    }
 
 
     <!-- Print again : a reason first -->
@@ -365,14 +313,14 @@
                     <textarea rows="3" placeholder="What happened (kept in History)" [value]="remarks" (input)="onRemarks($event)"></textarea>
                 </label>
 
-                <div class="dprn-note warn">The reprint is logged with your name, the reason and the time. The set uses the configuration you choose next.</div>
+                <div class="dprn-note warn">The reprint is logged with your name, the reason and the time.</div>
 
             </div>
 
             <div class="dprn-dialog-foot">
                 <span></span>
                 <button type="button" class="dprn-btn" (click)="closeReason()">Cancel</button>
-                <button type="button" class="dprn-btn primary" (click)="continueReprint()">Continue to set</button>
+                <button type="button" class="dprn-btn primary" (click)="continueReprint()">Print again</button>
             </div>
 
         </div>
@@ -386,6 +334,17 @@
         [items]="historyItems"
         (closed)="closeHistory()">
     </app-history-drawer>
+
+    <!-- CKD documents of the selected chassis -->
+    <app-ckd-status-dialog
+        [open]="ckdOpen"
+        endpoint="registration-management/registration-processing/documents-portal/ckd"
+        [chassisNo]="selected?.chassis?.ChassisNo ?? ''"
+        [bikeName]="selected?.chassis?.ModelName ?? ''"
+        [current]="selected?.chassis?.CkdStatus ?? 'No'"
+        (closed)="closeCkd()"
+        (saved)="onCkdSaved($event)">
+    </app-ckd-status-dialog>
 
     <app-toast></app-toast>
 

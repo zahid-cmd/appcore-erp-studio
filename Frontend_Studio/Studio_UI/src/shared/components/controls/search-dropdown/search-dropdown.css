@@ -943,3 +943,20 @@
 {
     margin-top:6px;
 }
+
+
+/* =====================================================
+   LARGE OPTION ROWS (largeOptions, 2026-12-11)
+===================================================== */
+
+.dropdown-panel-large .dropdown-option
+{
+    min-height: 42px;
+}
+
+.dropdown-panel-large .dropdown-option-name
+{
+    font-size: 15px;
+    font-weight: 500;
+    color: #1f2a44;
+}

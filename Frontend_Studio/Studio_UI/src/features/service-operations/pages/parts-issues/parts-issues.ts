@@ -1430,7 +1430,9 @@ implements OnInit
         {
             IssueDate:this.issueDate,
             WarehouseId:this.warehouseId,
-            WorkshopTechnicianId:this.technicianId,
+            // Issued To is an employee now (owner 2026-12-09)
+            WorkshopTechnicianId:null,
+            IssuedToEmployeeId:this.technicianId,
             Remarks:this.remarks.trim(),
             Jobs:jobs
         };

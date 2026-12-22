@@ -31,8 +31,10 @@ namespace AppCore.Infrastructure.Platform.Sales;
 //   Released            fully collected : on Registration Profiles
 //                       (and every profile past Pending)
 //   Locked              credit sale : the invoice was saved with a
-//                       due AND the customer still owes the company
-//                       (receivable ledger balance above 0). Shown
+//                       due AND a part of what the customer owes is
+//                       still that invoice's own (owner 2026-12-09 :
+//                       lock by invoice - his balance is given to his
+//                       invoices with a due, the newest first). Shown
 //                       on Customer Files; no name transfer, no
 //                       document printing.
 //   PartiallyCollected  partial payment on the sale : a due of the
@@ -153,16 +155,96 @@ public static class RegistrationHold
                 .Select(g => new { Code = g.Key, Balance = g.Sum(x => x.Debit - x.Credit) })
                 .ToListAsync();
 
-        HashSet<long> owing =
+        Dictionary<long, decimal> owes =
             ledgers
+                .Select(
+                    x => new
+                    {
+                        x.CustomerId,
+                        Balance =
+                            balances.FirstOrDefault(
+                                b => b.Code == (x.ReceivableLedgerCode ?? string.Empty).Trim())?.Balance ?? 0m
+                    })
+                .Where(x => x.Balance > 0m)
+                .GroupBy(x => x.CustomerId)
+                .ToDictionary(g => g.Key, g => g.First().Balance);
+
+        if (owes.Count == 0)
+        {
+            return new HashSet<long>();
+        }
+
+        //-------------------------------------------------------
+        // Lock by invoice (owner 2026-12-09) : what the customer
+        // owes now is given to his posted invoices that were saved
+        // with a due (or paid by a check not cleared yet), the
+        // newest first - the same way the sales list works out the
+        // Due of each row. An invoice is held only while a part of
+        // that due is still its own : a fully paid invoice is not
+        // held again by a later credit sale. (EMI invoices keep the
+        // old rule : held while the customer owes anything.)
+        //-------------------------------------------------------
+
+        List<long> owingCustomers =
+            owes.Keys.ToList();
+
+        var open =
+            await context.Set<SalesInvoicesMb>()
+                .AsNoTracking()
                 .Where(
-                    x => balances.Any(
-                        b => b.Code == (x.ReceivableLedgerCode ?? string.Empty).Trim() && b.Balance > 0m))
-                .Select(x => x.CustomerId)
-                .ToHashSet();
+                    x =>
+                        !x.IsDeleted
+                        && x.Status == "Posted"
+                        && owingCustomers.Contains(x.CustomerId)
+                        && (x.DueAmount > 0m || x.ReceiptVoucherId != null))
+                // the invoice made last first, not the latest date
+                // (owner 2026-12-13, as on the sales list)
+                .OrderByDescending(x => x.SalesInvoiceId)
+                .Select(x => new { x.SalesInvoiceId, x.CustomerId, x.DueAmount, x.ReceiptVoucherId, x.PaymentTerm })
+                .ToListAsync();
+
+        Dictionary<long, CheckHold> checks =
+            await ChecksOfReceiptsAsync(
+                context,
+                open.Where(x => x.ReceiptVoucherId != null)
+                    .Select(x => x.ReceiptVoucherId!.Value)
+                    .Distinct()
+                    .ToList());
+
+        HashSet<long> held = new();
+
+        foreach (long customerId in owingCustomers)
+        {
+            decimal left =
+                owes[customerId];
+
+            foreach (var invoice in open.Where(x => x.CustomerId == customerId && x.PaymentTerm != "EMI"))
+            {
+                decimal own =
+                    invoice.DueAmount
+                    + (invoice.ReceiptVoucherId != null && checks.TryGetValue(invoice.ReceiptVoucherId.Value, out CheckHold? check)
+                        ? check.Amount
+                        : 0m);
+
+                decimal due =
+                    Math.Min(left, own);
+
+                left -= due;
+
+                if (due > 0m)
+                {
+                    held.Add(invoice.SalesInvoiceId);
+                }
+            }
+
+            foreach (var invoice in open.Where(x => x.CustomerId == customerId && x.PaymentTerm == "EMI"))
+            {
+                held.Add(invoice.SalesInvoiceId);
+            }
+        }
 
         return credit
-            .Where(x => owing.Contains(x.CustomerId))
+            .Where(x => held.Contains(x.SalesInvoiceId))
             .Select(x => x.SalesInvoiceId)
             .ToHashSet();
     }

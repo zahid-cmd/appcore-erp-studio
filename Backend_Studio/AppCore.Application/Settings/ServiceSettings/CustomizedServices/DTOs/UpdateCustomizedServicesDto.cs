@@ -41,6 +41,17 @@ public class UpdateCustomizedServicesDto
     }
 
 
+    // The motorbike brand of the service (owner 2026-12-10) : a
+    // must, locked after saving. The Service Name is built from the
+    // sub category and the brand, never typed. null : a row made
+    // before that
+    public long? BrandManagementId
+    {
+        get;
+        set;
+    }
+
+
     public string ServiceName
     {
         get;
@@ -100,4 +111,9 @@ public class UpdateCustomizedServicesDto
         get;
         set;
     } = true;
+
+
+    // Checklist (owner 2026-12-11) : the Labor Chart works this
+    // service covers, in order. null = leave the list as it is
+    public List<long>? ChecklistLaborChartIds { get; set; }
 }

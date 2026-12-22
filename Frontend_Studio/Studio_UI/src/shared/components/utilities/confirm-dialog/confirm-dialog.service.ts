@@ -52,6 +52,13 @@ export class ConfirmDialogService
         WritableSignal<'primary' | 'danger'> =
             signal('danger');
 
+    // A plain question (not a risky action) : the caller sets it
+    // right after open(); the "may affect system data" line is
+    // left out. Every open() starts with it off
+    readonly plain:
+        WritableSignal<boolean> =
+            signal(false);
+
     /* =====================================================
        CALLBACK
     ====================================================== */
@@ -103,6 +110,10 @@ export class ConfirmDialogService
 
         this.confirmStyle.set(
             confirmStyle
+        );
+
+        this.plain.set(
+            false
         );
 
         this.confirmCallback =

@@ -10,6 +10,7 @@ using AppCore.Domain.Common;
 using AppCore.Domain.Entities.EnquiryManagement.EnquiryProfiles;
 using AppCore.Domain.Entities.HumanResourceManangement.EmployeeManagement;
 using AppCore.Domain.Entities.ServiceOperations;
+using AppCore.Domain.Entities.Settings.AccountSettings;
 using AppCore.Domain.Entities.Settings.ClientSettings;
 using AppCore.Domain.Entities.Settings.GeneralSettings;
 using AppCore.Domain.Entities.Settings.ProductSettings;
@@ -104,47 +105,50 @@ internal static class Ws
                 .Select(x => x.JobCardNo)
                 .FirstOrDefaultAsync();
 
-    // A job has left its technician (Work Done, billed, cancelled,
-    // given to another) : the next waiting job of the technician
-    // starts. The leaving card is not counted (it may not be saved
-    // yet). The caller saves.
-    public static async Task StartNextAsync(AppDbContext context, long? technicianEmployeeId, long leavingCardId, long userId)
+    // The Start rule (owner 2026-12-08) : a job starts when BOTH its
+    // technician and its bay are free. Why a card cannot start now;
+    // '' : it can. started : the cards in hand whose work runs.
+    // A job Outside Bay (no bay) waits for its technician only.
+    public static string StartBlock(JobCards card, IEnumerable<JobCards> started)
     {
-        if (technicianEmployeeId == null)
+        List<JobCards> others =
+            started.Where(x => x.JobCardId != card.JobCardId && x.WorkStartedAt != null && InHand.Contains(x.Status))
+                .OrderBy(x => x.WorkStartedAt)
+                .ToList();
+
+        JobCards? byTechnician =
+            card.TechnicianEmployeeId == null ? null : others.FirstOrDefault(x => x.TechnicianEmployeeId == card.TechnicianEmployeeId);
+
+        if (byTechnician != null)
         {
-            return;
+            return $"its technician is on {byTechnician.JobCardNo}";
         }
 
-        List<JobCards> held =
-            await context.Set<JobCards>()
-                .Where(x => !x.IsDeleted
-                         && x.JobCardId != leavingCardId
-                         && x.TechnicianEmployeeId == technicianEmployeeId
-                         && InHand.Contains(x.Status))
-                .ToListAsync();
+        JobCards? byBay =
+            card.WorkshopBayId == null ? null : others.FirstOrDefault(x => x.WorkshopBayId == card.WorkshopBayId);
 
-        if (held.Any(x => x.WorkStartedAt != null))
-        {
-            return;
-        }
-
-        // (a waiting job that got its parts issued is In Progress
-        // already : it waits like the others - owner 2026-12-06)
-        JobCards? next =
-            held.Where(x => x.Status == Assigned || x.Status == Allocated || x.Status == InProgress)
-                .OrderBy(x => x.AssignedAt ?? DateTime.MaxValue)
-                .ThenBy(x => x.JobCardId)
-                .FirstOrDefault();
-
-        if (next == null)
-        {
-            return;
-        }
-
-        next.WorkStartedAt = DateTime.UtcNow;
-
-        AddHistory(context, "JobCards", next.JobCardId, "Update", "Job Card Work Started", $"{next.JobCardNo} : its technician is free now, the work starts.", userId);
+        return byBay != null ? $"its bay is taken by {byBay.JobCardNo}" : string.Empty;
     }
+
+    public static async Task<string> StartBlockAsync(AppDbContext context, JobCards card) =>
+        StartBlock(
+            card,
+            await context.Set<JobCards>().AsNoTracking()
+                .Where(x => !x.IsDeleted
+                         && x.JobCardId != card.JobCardId
+                         && x.WorkStartedAt != null
+                         && InHand.Contains(x.Status)
+                         && (x.TechnicianEmployeeId == card.TechnicianEmployeeId || x.WorkshopBayId == card.WorkshopBayId))
+                .ToListAsync());
+
+    // A job has left its technician (Work Done, billed, cancelled,
+    // given to another). The next waiting job started by itself
+    // here (owner 2026-12-05). Not any more (owner 2026-12-08) : a
+    // silent start ran the clock of a job nobody had taken up. The
+    // waiting jobs are shown with a Start button (the pop-up after
+    // Work Done, the Job Cards list, the Workshop Dashboard).
+    public static Task StartNextAsync(AppDbContext context, long? technicianEmployeeId, long leavingCardId, long userId) =>
+        Task.CompletedTask;
 
     public static string NotWorkable(string jobCardNo, string status) =>
         status == Open
@@ -195,8 +199,19 @@ internal static class Ws
     // Database\ServiceOperations_ServiceTypes_Rename.sql
     public static readonly string[] JobTypes =
     {
-        "General Service", "Schedule Free Service", "Schedule Paid Service", "Membership Service", "Warranty Service", "Rework", "Internal"
+        "General Service", "Schedule Free Service", "Schedule Paid Service", "Special Service", "Quick Service", "Membership Service", "Warranty Service", "Rework", "Internal"
     };
+
+    // Special Service (owner 2026-12-11) : the job is opened for one
+    // Customized Service (a Master Service ...), picked on Job Card
+    // Opening. A fixed value of the system, like the other types.
+    public const string SpecialJob = "Special Service";
+
+    // Quick Service (owner 2026-12-12) : a small job such as an
+    // engine oil change. No General Service charge and no scheduled
+    // service on it : its works are one or more Labor Chart works,
+    // picked on Job Card Requirements.
+    public const string QuickJob = "Quick Service";
 
     public const string Internal = "Internal";
 
@@ -411,8 +426,40 @@ internal static class Ws
             await context.Set<WorkshopConfiguration>().AsNoTracking().OrderBy(x => x.WorkshopConfigurationId).FirstOrDefaultAsync()
             ?? new WorkshopConfiguration();
 
+        // The Estimate Charge of before 2026-12-18 was a customized
+        // service : its name, rate and ledger are shown in the boxes,
+        // the next save keeps them here
+        string chargeName = (row.EstimateChargeName ?? string.Empty).Trim();
+        decimal chargeAmount = row.EstimateChargeAmount;
+        string chargeLedger = (row.EstimateChargeIncomeLedgerCode ?? string.Empty).Trim();
+
+        bool chargeRequired = row.EstimateChargeRequired;
+
+        if (chargeAmount <= 0m && row.EstimateChargeServiceId != null)
+        {
+            // a service picked before : the charge was on
+            chargeRequired = true;
+
+            var service =
+                await context.Set<CustomizedServices>().AsNoTracking()
+                    .Where(x => x.CustomizedServiceId == row.EstimateChargeServiceId && !x.IsDeleted && x.IsActive)
+                    .Select(x => new { x.ServiceName, x.ServiceCharge, x.IncomeLedgerCode })
+                    .FirstOrDefaultAsync();
+
+            if (service != null && service.ServiceCharge > 0m)
+            {
+                chargeName = service.ServiceName ?? string.Empty;
+                chargeAmount = service.ServiceCharge;
+                chargeLedger = (service.IncomeLedgerCode ?? string.Empty).Trim();
+            }
+        }
+
         return new WorkshopSwitchesDto
         {
+            EstimateChargeRequired = chargeRequired,
+            EstimateChargeName = chargeName,
+            EstimateChargeAmount = chargeAmount,
+            EstimateChargeIncomeLedgerCode = chargeLedger,
             RequireKm = row.RequireKm,
             RequireChecklist = row.RequireChecklist,
             RequireEstimate = row.RequireEstimate,
@@ -420,8 +467,11 @@ internal static class Ws
             IssueToMultipleJobs = row.IssueToMultipleJobs,
             IssueBulkPerJob = row.IssueBulkPerJob,
             AllowCreditInvoice = row.AllowCreditInvoice,
+            ItemDiscountForMembers = row.ItemDiscountForMembers,
+            ShowVatOnInvoicePrint = row.ShowVatOnInvoicePrint,
             EstimateChargeServiceId = row.EstimateChargeServiceId,
-            DiagnosisSuggests = row.DiagnosisSuggests
+            DiagnosisSuggests = row.DiagnosisSuggests,
+            CafeMaxDiscountPercent = row.CafeMaxDiscountPercent
         };
     }
 }
@@ -501,6 +551,7 @@ public class WorkshopSetupRepository
                     .ToListAsync())
                 .Select(x => new WsLookupDto { Id = x.CustomizedServiceId, Code = x.ServiceCode ?? string.Empty, Name = $"{x.ServiceName}  ({x.ServiceCharge:N2})" })
                 .ToList(),
+            ChargeLedgers = await ChargeLedgersAsync(),
             Branches = await Ws.BranchesAsync(_context),
             Employees = employees,
             NextBayCode = Ws.NextCode(await Bays.AsNoTracking().Select(x => x.Code).ToListAsync(), BayPrefix),
@@ -907,6 +958,222 @@ public class WorkshopSetupRepository
     public Task<WorkshopSwitchesDto> GetSwitchesAsync() =>
         Ws.SwitchesAsync(_context);
 
+    // Active General Ledgers of an Account Class whose Statement Type
+    // is Income (by the setting, never by a name)
+    private async Task<List<WsLookupDto>> ChargeLedgersAsync()
+    {
+        var rows =
+            await
+            (
+                from ledger in _context.Set<GeneralLedgers>().AsNoTracking()
+                join accountClass in _context.Set<AccountClass>().AsNoTracking()
+                    on ledger.AccountClassId equals accountClass.AccountClassId
+                where !ledger.IsDeleted
+                      && ledger.IsActive
+                      && !accountClass.IsDeleted
+                      && accountClass.StatementType == StatementTypes.Income
+                orderby ledger.LedgerName
+                select new { ledger.LedgerCode, ledger.LedgerName }
+            )
+            .ToListAsync();
+
+        return rows.Select(x => new WsLookupDto { Code = x.LedgerCode, Name = x.LedgerName }).ToList();
+    }
+
+    //===========================================================
+    // The income ledger of the Estimate Charge (owner 2026-12-18)
+    //
+    // Service Income takes no manual group, and Other Income is non
+    // operating, so the system makes the place itself, as it does
+    // for the service categories :
+    //   the class  : an 'Account' class with Statement Type Income,
+    //                the one of business line Service first (by its
+    //                settings, never by its name)
+    //   GRP-ccc-nnn          group      "Estimate Charges"
+    //   SUB-ccc-ggg-001      sub group  "Estimate Charges"
+    //   GLR-ccc-ggg-sss-00001 ledger    the name of the charge
+    // They are known again by their Remarks.
+    //===========================================================
+
+    private const string ChargeRemark =
+        "System generated from Workshop Configuration (Estimate Charge).";
+
+    private const string ChargePlaceName =
+        "Estimate Charges";
+
+    private static int LastNo(string? code)
+    {
+        string[] parts = (code ?? string.Empty).Trim().Split('-', StringSplitOptions.RemoveEmptyEntries);
+
+        return parts.Length > 0 && int.TryParse(parts[^1], out int number) ? number : 0;
+    }
+
+    private async Task<string> EstimateChargeLedgerAsync(string chargeName, long userId)
+    {
+        DateTime now = DateTime.UtcNow;
+
+        //-------------------------------------------------------
+        // The ledger made before : it follows the name
+        //-------------------------------------------------------
+        GeneralLedgers? ledger =
+            await _context.Set<GeneralLedgers>()
+                .Where(x => !x.IsDeleted && x.Remarks == ChargeRemark)
+                .OrderBy(x => x.GeneralLedgerId)
+                .FirstOrDefaultAsync();
+
+        if (ledger != null)
+        {
+            if (ledger.LedgerName != chargeName || !ledger.IsActive)
+            {
+                ledger.LedgerName = chargeName;
+                ledger.IsActive = true;
+                ledger.ModifiedBy = userId;
+                ledger.ModifiedDate = now;
+            }
+
+            return ledger.LedgerCode;
+        }
+
+        //-------------------------------------------------------
+        // The class : Service Income
+        //-------------------------------------------------------
+        AccountClass accountClass =
+            (await _context.Set<AccountClass>().AsNoTracking()
+                .Where(x => !x.IsDeleted && x.IsActive && x.ClassType == "Account" && x.StatementType == StatementTypes.Income)
+                .ToListAsync())
+            .OrderByDescending(x => x.BusinessLine == BusinessLines.Service)
+            .ThenBy(x => x.ClassCode)
+            .FirstOrDefault()
+            ?? throw new InvalidOperationException("No income Account Class found. Create an 'Account' class with Statement Type Income and Business Line Service on the Account Classes page first.");
+
+        int classNo = LastNo(accountClass.ClassCode);
+
+        //-------------------------------------------------------
+        // The group
+        //-------------------------------------------------------
+        AccountGroup? group =
+            await _context.Set<AccountGroup>()
+                .Where(x => !x.IsDeleted && x.AccountClassId == accountClass.AccountClassId && x.Remarks == ChargeRemark)
+                .OrderBy(x => x.AccountGroupId)
+                .FirstOrDefaultAsync();
+
+        if (group == null)
+        {
+            // the highest number of the class, deleted rows too (a
+            // code is never used twice)
+            int next =
+                (await _context.Set<AccountGroup>().AsNoTracking()
+                    .Where(x => x.AccountClassId == accountClass.AccountClassId)
+                    .Select(x => x.GroupCode)
+                    .ToListAsync())
+                .Select(LastNo)
+                .DefaultIfEmpty(0)
+                .Max() + 1;
+
+            group =
+                new AccountGroup
+                {
+                    AccountClassId = accountClass.AccountClassId,
+                    ClassCode = accountClass.ClassCode,
+                    Mode = accountClass.Mode,
+                    GroupCode = $"GRP-{classNo:D3}-{next:D3}",
+                    GroupName = ChargePlaceName,
+                    AllowManualSubGroup = false,
+                    Remarks = ChargeRemark,
+                    IsActive = true,
+                    IsDeleted = false,
+                    CreatedBy = userId,
+                    CreatedDate = now
+                };
+
+            _context.Set<AccountGroup>().Add(group);
+
+            await _context.SaveChangesAsync();
+        }
+
+        int groupNo = LastNo(group.GroupCode);
+
+        //-------------------------------------------------------
+        // The sub group
+        //-------------------------------------------------------
+        AccountSubGroup? subGroup =
+            await _context.Set<AccountSubGroup>()
+                .Where(x => !x.IsDeleted && x.AccountGroupId == group.AccountGroupId && x.Remarks == ChargeRemark)
+                .OrderBy(x => x.AccountSubGroupId)
+                .FirstOrDefaultAsync();
+
+        if (subGroup == null)
+        {
+            int next =
+                (await _context.Set<AccountSubGroup>().AsNoTracking()
+                    .Where(x => x.AccountGroupId == group.AccountGroupId)
+                    .Select(x => x.SubGroupCode)
+                    .ToListAsync())
+                .Select(LastNo)
+                .DefaultIfEmpty(0)
+                .Max() + 1;
+
+            subGroup =
+                new AccountSubGroup
+                {
+                    AccountClassId = accountClass.AccountClassId,
+                    AccountGroupId = group.AccountGroupId,
+                    ClassCode = accountClass.ClassCode,
+                    Mode = accountClass.Mode,
+                    GroupCode = group.GroupCode,
+                    SubGroupCode = $"SUB-{classNo:D3}-{groupNo:D3}-{next:D3}",
+                    SubGroupName = ChargePlaceName,
+                    AllowManualLedger = false,
+                    Remarks = ChargeRemark,
+                    IsActive = true,
+                    IsDeleted = false,
+                    CreatedBy = userId,
+                    CreatedDate = now
+                };
+
+            _context.Set<AccountSubGroup>().Add(subGroup);
+
+            await _context.SaveChangesAsync();
+        }
+
+        int subGroupNo = LastNo(subGroup.SubGroupCode);
+
+        //-------------------------------------------------------
+        // The ledger
+        //-------------------------------------------------------
+        int nextLedger =
+            (await _context.Set<GeneralLedgers>().AsNoTracking()
+                .Where(x => x.AccountSubGroupId == subGroup.AccountSubGroupId)
+                .Select(x => x.LedgerCode)
+                .ToListAsync())
+            .Select(LastNo)
+            .DefaultIfEmpty(0)
+            .Max() + 1;
+
+        ledger =
+            new GeneralLedgers
+            {
+                AccountClassId = accountClass.AccountClassId,
+                AccountGroupId = group.AccountGroupId,
+                AccountSubGroupId = subGroup.AccountSubGroupId,
+                ClassCode = accountClass.ClassCode,
+                Mode = accountClass.Mode,
+                GroupCode = group.GroupCode,
+                SubGroupCode = subGroup.SubGroupCode,
+                LedgerCode = $"GLR-{classNo:D3}-{groupNo:D3}-{subGroupNo:D3}-{nextLedger:D5}",
+                LedgerName = chargeName,
+                Remarks = ChargeRemark,
+                IsActive = true,
+                IsDeleted = false,
+                CreatedBy = userId,
+                CreatedDate = now
+            };
+
+        _context.Set<GeneralLedgers>().Add(ledger);
+
+        return ledger.LedgerCode;
+    }
+
     public async Task SaveSwitchesAsync(WorkshopSwitchesDto dto, long userId)
     {
         WorkshopConfiguration? row = await _context.Set<WorkshopConfiguration>().OrderBy(x => x.WorkshopConfigurationId).FirstOrDefaultAsync();
@@ -925,27 +1192,76 @@ public class WorkshopSetupRepository
         row.IssueToMultipleJobs = dto.IssueToMultipleJobs;
         row.IssueBulkPerJob = dto.IssueBulkPerJob;
         row.AllowCreditInvoice = dto.AllowCreditInvoice;
+        row.ItemDiscountForMembers = dto.ItemDiscountForMembers;
+        row.ShowVatOnInvoicePrint = dto.ShowVatOnInvoicePrint;
         row.DiagnosisSuggests = dto.DiagnosisSuggests;
 
-        string chargeName = "none";
-
-        if (dto.EstimateChargeServiceId != null)
+        if (dto.CafeMaxDiscountPercent.HasValue)
         {
-            chargeName =
-                await _context.Set<CustomizedServices>().AsNoTracking()
-                    .Where(x => x.CustomizedServiceId == dto.EstimateChargeServiceId && !x.IsDeleted && x.IsActive)
-                    .Select(x => x.ServiceName)
-                    .FirstOrDefaultAsync()
-                ?? throw new InvalidOperationException("The Estimate Charge service was not found (Service Setup > Customized Services).");
+            if (dto.CafeMaxDiscountPercent.Value < 0m || dto.CafeMaxDiscountPercent.Value > 100m)
+            {
+                throw new InvalidOperationException("Cafe Sale Max Discount % must be between 0 and 100.");
+            }
+
+            row.CafeMaxDiscountPercent = Math.Round(dto.CafeMaxDiscountPercent.Value, 2);
         }
 
-        row.EstimateChargeServiceId = dto.EstimateChargeServiceId;
+        // The Estimate Charge : a name, an amount and an income ledger
+        // (owner 2026-12-18). Amount 0 : estimates are free.
+        string chargeName = "none";
+
+        decimal chargeAmount = Ws.Round(dto.EstimateChargeAmount);
+
+        if (chargeAmount < 0m)
+        {
+            throw new InvalidOperationException("The Estimate Charge cannot be less than 0.");
+        }
+
+        string name = (dto.EstimateChargeName ?? string.Empty).Trim();
+
+        if (name.Length > 200)
+        {
+            throw new InvalidOperationException("The name of the Estimate Charge is too long (200 letters).");
+        }
+
+        // Switch on : the name and the amount are a must. Off : what
+        // is in them is kept, estimates are free.
+        if (dto.EstimateChargeRequired)
+        {
+            if (name.Length == 0)
+            {
+                throw new InvalidOperationException("Type the name of the Estimate Charge.");
+            }
+
+            if (chargeAmount <= 0m)
+            {
+                throw new InvalidOperationException("Type the amount of the Estimate Charge.");
+            }
+        }
+
+        row.EstimateChargeRequired = dto.EstimateChargeRequired;
+        row.EstimateChargeName = name;
+        row.EstimateChargeAmount = chargeAmount;
+
+        // The income ledger is made by the system under Service Income
+        // (owner 2026-12-18) : its own group and sub group, never
+        // picked. Made the first time the switch is saved on; after
+        // that it follows the name of the charge.
+        if (dto.EstimateChargeRequired)
+        {
+            row.EstimateChargeIncomeLedgerCode = await EstimateChargeLedgerAsync(name, userId);
+
+            chargeName = $"{name} {chargeAmount:N2} ({row.EstimateChargeIncomeLedgerCode})";
+        }
+
+        // the customized service of before : the boxes took its place
+        row.EstimateChargeServiceId = null;
         row.ModifiedBy = userId;
         row.ModifiedDate = DateTime.UtcNow;
 
         await _context.SaveChangesAsync();
 
-        Ws.AddHistory(_context, Entity, row.WorkshopConfigurationId, "Update", "Workshop Switches Updated", $"Km reading needed : {(row.RequireKm ? "yes" : "no")}; checklist needed before work starts : {(row.RequireChecklist ? "yes" : "no")}; Estimate Driven Job Card : {(row.RequireEstimate ? "yes" : "no")}; Estimate Charge : {chargeName}; parts issue without a requisition : {(row.IssueWithoutRequisition ? "yes" : "no")}; parts issue to multiple job cards : {(row.IssueToMultipleJobs ? "yes" : "no")}; bulk parts issue per job : {(row.IssueBulkPerJob ? "yes" : "no")}; credit on service invoices : {(row.AllowCreditInvoice ? "yes" : "no")}; a diagnosis puts its labour and parts on the estimate : {(row.DiagnosisSuggests ? "yes" : "no")}.", userId);
+        Ws.AddHistory(_context, Entity, row.WorkshopConfigurationId, "Update", "Workshop Switches Updated", $"Km reading needed : {(row.RequireKm ? "yes" : "no")}; checklist needed before work starts : {(row.RequireChecklist ? "yes" : "no")}; Estimate Driven Job Card : {(row.RequireEstimate ? "yes" : "no")}; Estimate Charge : {chargeName}; parts issue without a requisition : {(row.IssueWithoutRequisition ? "yes" : "no")}; parts issue to multiple job cards : {(row.IssueToMultipleJobs ? "yes" : "no")}; bulk parts issue per job : {(row.IssueBulkPerJob ? "yes" : "no")}; credit on service invoices : {(row.AllowCreditInvoice ? "yes" : "no")}; VAT on the service invoice print : {(row.ShowVatOnInvoicePrint ? "yes" : "no")}; a diagnosis puts its labour and parts on the estimate : {(row.DiagnosisSuggests ? "yes" : "no")}.", userId);
 
         await _context.SaveChangesAsync();
     }
@@ -1137,6 +1453,12 @@ public partial class JobCardsRepository
             // the membership service is never picked by hand : the
             // claim on Job Card Opening puts it on (owner 2026-11-30)
             ServiceItems = defaults.ServiceItems.Where(x => x.Kind != MembershipKind).ToList(),
+            GeneralServiceIds =
+                await _context.Set<AppCore.Domain.Entities.Settings.ServiceSettings.ServicePolicy>().AsNoTracking()
+                    .Where(x => !x.IsDeleted && x.GeneralCustomizedServiceId != null)
+                    .Select(x => x.GeneralCustomizedServiceId!.Value)
+                    .Distinct()
+                    .ToListAsync(),
             // Service Advisor : the Service Center people, with the
             // Head Office ones (owner 2026-12-08; WingPeople)
             Employees = (await Ws.EmployeesAsync(_context)).Where(x => advisorPeople.AllowsEmployee(x.Id)).ToList(),
@@ -1287,6 +1609,13 @@ public partial class JobCardsRepository
             CustomerName = estimate.CustomerName,
             Mobile = estimate.Mobile,
             KmReading = estimate.KmReading,
+            // the boxes of Job Card Opening the estimate carries
+            // (owner 2026-12-17) : the job is a copy of it
+            FuelLevel = estimate.FuelLevel,
+            JobType = estimate.JobType,
+            PurchaseDate = estimate.PurchaseDate == null ? string.Empty : HrCalendar.Day(estimate.PurchaseDate),
+            LastServiceDate = estimate.LastServiceDate == null ? string.Empty : HrCalendar.Day(estimate.LastServiceDate),
+            LastServiceTakenNo = estimate.LastServiceTakenNo,
             BasicRequirement = estimate.Requirement,
             EstimateNo = name,
             EstimateStatus = estimate.Status,
@@ -1626,6 +1955,7 @@ public partial class JobCardsRepository
             FuelLevel = c.FuelLevel,
             JobType = c.JobType,
             ServiceVehicleScheduleId = c.ServiceVehicleScheduleId,
+            SpecialCustomizedServiceId = c.SpecialCustomizedServiceId,
             ServiceEnquiryId = c.ServiceEnquiryId,
             AdvisorEmployeeId = c.AdvisorEmployeeId,
             AdvisorName = Names.Of(names.Employees, c.AdvisorEmployeeId),
@@ -1652,10 +1982,15 @@ public partial class JobCardsRepository
             WorkshopBayId = c.WorkshopBayId,
             BayName = Names.Of(names.Bays, c.WorkshopBayId),
             AssignedAt = c.AssignedAt,
+            AssignDate = HrCalendar.Day(c.AssignDate),
+            RequirementDate = HrCalendar.Day(c.RequirementDate),
+            WorkDoneOn = c.WorkDoneOn,
             WorkStartedAt = c.WorkStartedAt,
             WorkDoneAt = c.WorkDoneAt,
             WorkMinutes = c.WorkStartedAt == null ? null : Math.Max(0, (int)Math.Round(((c.WorkDoneAt ?? DateTime.UtcNow) - c.WorkStartedAt.Value).TotalMinutes)),
             CanWorkDone = Ws.CanFinish.Contains(c.Status) && c.WorkStartedAt != null,
+            WaitingToStart = Ws.CanFinish.Contains(c.Status) && c.WorkStartedAt == null && c.TechnicianEmployeeId != null,
+            NoPartsRequired = c.NoPartsRequired,
             ReworkCount = c.ReworkCount,
             CanReopenWork = c.Status == Ws.WorkDone || c.Status == Ws.Ready,
             CanAssign = Ws.Editable.Contains(c.Status),
@@ -1741,6 +2076,12 @@ public partial class JobCardsRepository
 
                 dto.WaitingBehind = waitingBehind.GetValueOrDefault(c.JobCardId, string.Empty);
 
+                // the Start (owner 2026-12-08)
+                if (dto.WaitingToStart)
+                {
+                    dto.StartBlock = Ws.StartBlock(c, cards);
+                }
+
                 if (estimates.TryGetValue(c.JobCardId, out ServiceEstimates? estimate))
                 {
                     dto.EstimateNo = Est.Name(estimate.EstimateNo, estimate.Version);
@@ -1782,6 +2123,8 @@ public partial class JobCardsRepository
         JobCardDto dto = Head(card, names);
 
         long id = card.JobCardId;
+
+        await FillCampaignAsync(dto, card);
 
         if ((await Est.LiveByCardAsync(_context, id)).TryGetValue(id, out ServiceEstimates? estimate))
         {
@@ -1874,9 +2217,12 @@ public partial class JobCardsRepository
         {
             Dictionary<string, decimal> issuedOf = await Wp.IssuedByItemAsync(_context, id);
 
+            Dictionary<string, decimal> returnedOf = await Wp.ReturnedByItemAsync(_context, id);
+
             foreach (JobCardPartDto part in dto.Parts.Where(x => x.ItemId != null))
             {
                 part.Issued = issuedOf.GetValueOrDefault($"{part.ItemKind}:{part.ItemId}");
+                part.Returned = returnedOf.GetValueOrDefault($"{part.ItemKind}:{part.ItemId}");
             }
         }
 
@@ -1922,7 +2268,105 @@ public partial class JobCardsRepository
                 .Select(x => new JobCardStatusDto { Status = x.Status, Note = x.Note, ChangedAt = x.ChangedAt })
                 .ToListAsync();
 
+        // The parts that went out later and the parts that came back
+        // are steps of the job too (owner 2026-12-10 : "it should get
+        // the parts return info also"). They are read from the slips,
+        // not written as status changes : the status of the job does
+        // not move with them.
+        var laterIssues =
+            await _context.Set<PartsIssues>().AsNoTracking()
+                .Where(x => x.JobCardId == id && x.Status == Wp.Posted)
+                .Select(x => new { x.PartsIssueId, x.IssueNo, x.MisNo, x.CreatedDate, x.IssueDate })
+                .ToListAsync();
+
+        foreach (var issue in laterIssues)
+        {
+            string slip = issue.MisNo.Length > 0 ? issue.MisNo : issue.IssueNo;
+
+            // (the first issue is the "In Progress" step already)
+            JobCardStatusDto? written = dto.StatusHistory.FirstOrDefault(x => (x.Note ?? string.Empty).Contains(slip));
+
+            if (written != null)
+            {
+                written.DocumentDay = StepDay(issue.IssueDate);
+
+                continue;
+            }
+
+            decimal quantity =
+                await _context.Set<PartsIssueLines>().AsNoTracking().Where(x => x.PartsIssueId == issue.PartsIssueId).SumAsync(x => (decimal?)x.Quantity) ?? 0m;
+
+            dto.StatusHistory.Add(new JobCardStatusDto { Status = "Parts Issued", Note = $"{slip} : quantity {quantity:0.##}", ChangedAt = issue.CreatedDate, DocumentDay = StepDay(issue.IssueDate) });
+        }
+
+        var partsBack =
+            await _context.Set<PartsReturns>().AsNoTracking()
+                .Where(x => x.JobCardId == id && x.Status == Wp.Posted)
+                .Select(x => new { x.PartsReturnId, x.ReturnNo, x.CreatedDate, x.ReturnDate })
+                .ToListAsync();
+
+        foreach (var back in partsBack)
+        {
+            var lines =
+                await _context.Set<PartsReturnLines>().AsNoTracking()
+                    .Where(x => x.PartsReturnId == back.PartsReturnId)
+                    .Select(x => new { x.ItemName, x.Quantity })
+                    .ToListAsync();
+
+            dto.StatusHistory.Add(
+                new JobCardStatusDto
+                {
+                    Status = "Parts Returned",
+                    Note = Wp.Limit($"{back.ReturnNo} : {string.Join(", ", lines.Select(x => $"{x.ItemName} {x.Quantity:0.##}"))}", 300),
+                    ChangedAt = back.CreatedDate,
+                    DocumentDay = StepDay(back.ReturnDate)
+                });
+        }
+
+        // The steps go by the date of their document (owner
+        // 2026-12-11) : the job card, the bill, the delivery. The
+        // moment of the entry stays beside it.
+        var bill =
+            await _context.Set<ServiceInvoices>().AsNoTracking()
+                .Where(x => x.JobCardId == id)
+                .OrderByDescending(x => x.ServiceInvoiceId)
+                .Select(x => new { x.InvoiceDate, x.DeliveredAt })
+                .FirstOrDefaultAsync();
+
+        // the assignment, the requirement and Work Done carry their
+        // own date : the first assignment, the first requirement (not
+        // a reopened work) and the last Work Done
+        JobCardStatusDto? assigned = dto.StatusHistory.FirstOrDefault(x => x.Status == Ws.Assigned);
+
+        JobCardStatusDto? allocated =
+            dto.StatusHistory.FirstOrDefault(x => x.Status == Ws.Allocated && !(x.Note ?? string.Empty).StartsWith("Work reopened"));
+
+        JobCardStatusDto? done = dto.StatusHistory.LastOrDefault(x => x.Status == Ws.WorkDone);
+
+        foreach (JobCardStatusDto step in dto.StatusHistory.Where(x => x.DocumentDay.Length == 0))
+        {
+            step.DocumentDay =
+                step.Status == Ws.Open ? StepDay(card.JobDate)
+                : step == assigned && card.AssignDate != null ? StepDay(card.AssignDate.Value)
+                : step == allocated && card.RequirementDate != null ? StepDay(card.RequirementDate.Value)
+                : step == done && card.WorkDoneOn != null ? card.WorkDoneOn.Value.AddHours(6).ToString("dd-MMM-yyyy hh:mm tt", System.Globalization.CultureInfo.InvariantCulture)
+                : step.Status == Ws.Invoiced && bill != null ? StepDay(bill.InvoiceDate)
+                : step.Status == Ws.Delivered && bill?.DeliveredAt != null ? StepDay(DateOnly.FromDateTime(bill.DeliveredAt.Value.AddHours(6)))
+                : string.Empty;
+        }
+
+        if (laterIssues.Count > 0 || partsBack.Count > 0)
+        {
+            dto.StatusHistory = dto.StatusHistory.OrderBy(x => x.ChangedAt).ToList();
+        }
+
         await FillMembershipAsync(dto, card);
+
+        // the Start (owner 2026-12-08)
+        if (dto.WaitingToStart)
+        {
+            dto.StartBlock = await Ws.StartBlockAsync(_context, card);
+        }
 
         return dto;
     }
@@ -1953,6 +2397,13 @@ public partial class JobCardsRepository
         if (!Ws.JobTypes.Contains(jobType))
         {
             throw new InvalidOperationException("Pick the job type.");
+        }
+
+        // A Special Service / Quick Service takes no scheduled service
+        if (jobType == Ws.SpecialJob || jobType == Ws.QuickJob)
+        {
+            dto.ServiceVehicleScheduleId = null;
+            dto.OutsideScheduleNo = null;
         }
 
         string fuel = (dto.FuelLevel ?? string.Empty).Trim();
@@ -2450,6 +2901,20 @@ public partial class JobCardsRepository
                     continue;
                 }
 
+                // Parts and lubricants are brand wide (owner 2026-12-12) :
+                // one of another brand's category does not go onto the
+                // job (a SUZUKI lubricant on a REVOO bike). A category
+                // with no brand is for every bike. A line that was on
+                // the job already stays, so a job in work can be saved.
+                if (item != null
+                    && item.BrandManagementId.HasValue
+                    && entity.BrandManagementId.HasValue
+                    && item.BrandManagementId != entity.BrandManagementId
+                    && !hadParts.Contains($"{kind}:{line.ItemId}"))
+                {
+                    throw new InvalidOperationException($"{name} is a {item.BrandName} item : it cannot go onto the job of a {entity.BrandName} bike. Pick the one of the brand of the bike.");
+                }
+
                 decimal quantity = Ws.Round(line.Quantity);
 
                 if (quantity <= 0)
@@ -2648,6 +3113,13 @@ public partial class JobCardsRepository
         // 2026-12-06) : its service charge goes on the job by itself
         if (!linesLocked)
         {
+            entity.SpecialCustomizedServiceId = await SpecialServiceIdAsync(jobType, dto.SpecialCustomizedServiceId, entity);
+
+            if (jobType == Ws.SpecialJob || jobType == Ws.QuickJob)
+            {
+                services.RemoveAll(x => x.ItemKind == "Scheduled");
+            }
+
             await SetScheduleLineAsync(services, id, entity.ServiceVehicleScheduleId, keptScheduleId, catalogue.ServiceItems);
 
             await SetGeneralLineAsync(services, entity);
@@ -2840,52 +3312,149 @@ public partial class JobCardsRepository
     // The charge of a General Service (owner 2026-12-06) : the
     // General Service Charge of the brand's Service Policy, put on a
     // General Service job that takes no scheduled service. First on
-    // the lines, one, at the rate of the policy; it cannot be taken
-    // off or changed (a discount is given on the bill). Its income :
-    // the Other Service Income ledger. A brand with no charge on its
+    // the lines, one; it cannot be taken off or changed (a discount
+    // is given on the bill).
+    // Owner 2026-12-10 : the policy picks one Customized Service as
+    // its General Service; the line is that service (ItemId), at its
+    // Service Charge, and its income goes to the service's ledger.
+    // The line keeps the kind "Other" + this code, which is how it
+    // is known everywhere. A brand with no General Service on its
     // policy (or a bike of no brand of ours) : no line.
     private const string GeneralLineCode = "GENERAL-SERVICE";
+
+    // Special Service (owner 2026-12-11) : the same kind of line for
+    // the Customized Service the job was opened for
+    private const string SpecialLineCode = "SPECIAL-SERVICE";
+
+    // The Customized Service of a Special Service job : of the brand
+    // of the bike (or of every brand), active, with a charge, and
+    // not one that is a General Service of a Service Policy
+    private async Task<long?> SpecialServiceIdAsync(string jobType, long? picked, JobCards card)
+    {
+        if (jobType != Ws.SpecialJob)
+        {
+            return null;
+        }
+
+        if (picked == null)
+        {
+            throw new InvalidOperationException("Pick the Special Service of the job.");
+        }
+
+        var service =
+            await _context.Set<CustomizedServices>().AsNoTracking()
+                .Where(x => x.CustomizedServiceId == picked && !x.IsDeleted)
+                .Select(x => new { x.CustomizedServiceId, x.ServiceName, x.ServiceCharge, x.IsActive, x.BrandManagementId })
+                .FirstOrDefaultAsync()
+            ?? throw new InvalidOperationException("The Special Service was not found.");
+
+        if (!service.IsActive && card.SpecialCustomizedServiceId != picked)
+        {
+            throw new InvalidOperationException($"{service.ServiceName} is not active.");
+        }
+
+        if (service.ServiceCharge <= 0m)
+        {
+            throw new InvalidOperationException($"{service.ServiceName} has no service charge (Service Setup > Customized Services).");
+        }
+
+        if (service.BrandManagementId != null && card.BrandManagementId != null && service.BrandManagementId != card.BrandManagementId)
+        {
+            throw new InvalidOperationException($"{service.ServiceName} is not a service of the brand of this bike.");
+        }
+
+        if (await _context.Set<AppCore.Domain.Entities.Settings.ServiceSettings.ServicePolicy>().AsNoTracking()
+                .AnyAsync(x => !x.IsDeleted && x.GeneralCustomizedServiceId == picked))
+        {
+            throw new InvalidOperationException($"{service.ServiceName} is a General Service : open the job as General Service.");
+        }
+
+        return service.CustomizedServiceId;
+    }
+
+    // One line put on by the opening (General Service / Special
+    // Service) : first on the lines, one, kept by its code
+    private static void SetOpeningLine(List<JobCardServices> lines, JobCards card, string code, long? serviceId, string name, decimal charge)
+    {
+        if (charge <= 0m)
+        {
+            lines.RemoveAll(x => x.ItemKind == "Other" && x.ItemCode == code);
+
+            return;
+        }
+
+        JobCardServices? kept = lines.FirstOrDefault(x => x.ItemKind == "Other" && x.ItemCode == code);
+
+        lines.RemoveAll(x => x.ItemKind == "Other" && x.ItemCode == code && x != kept);
+
+        if (kept == null)
+        {
+            kept = new JobCardServices { JobCardId = card.JobCardId, ItemKind = "Other", ItemCode = code, Note = string.Empty };
+
+            lines.Insert(0, kept);
+        }
+
+        kept.ItemId = serviceId;
+        kept.ItemName = name;
+        kept.Quantity = 1;
+        kept.Rate = charge;
+        kept.Amount = Ws.Round(charge);
+        kept.IsFree = false;
+    }
 
     private async Task SetGeneralLineAsync(List<JobCardServices> lines, JobCards card)
     {
         decimal charge = 0m;
+        long? serviceId = null;
+        string serviceName = string.Empty;
 
         if (card.JobType == "General Service" && card.ServiceVehicleScheduleId == null && card.BrandManagementId != null)
         {
-            charge =
+            long? picked =
                 await _context.Set<AppCore.Domain.Entities.Settings.ServiceSettings.ServicePolicy>().AsNoTracking()
                     .Where(x => !x.IsDeleted && x.IsActive && x.BrandManagementId == card.BrandManagementId)
-                    .Select(x => (decimal?)x.GeneralServiceCharge)
-                    .FirstOrDefaultAsync()
-                ?? 0m;
-        }
+                    .Select(x => x.GeneralCustomizedServiceId)
+                    .FirstOrDefaultAsync();
 
-        if (charge <= 0m)
-        {
-            lines.RemoveAll(x => x.ItemKind == "Other" && x.ItemCode == GeneralLineCode);
-        }
-        else
-        {
-            string name = string.IsNullOrWhiteSpace(card.BrandName) ? "General Service" : $"General Service - {card.BrandName}";
-
-            JobCardServices? kept = lines.FirstOrDefault(x => x.ItemKind == "Other" && x.ItemCode == GeneralLineCode);
-
-            lines.RemoveAll(x => x.ItemKind == "Other" && x.ItemCode == GeneralLineCode && x != kept);
-
-            if (kept == null)
+            if (picked != null)
             {
-                kept = new JobCardServices { JobCardId = card.JobCardId, ItemKind = "Other", ItemCode = GeneralLineCode, Note = string.Empty };
+                var service =
+                    await _context.Set<CustomizedServices>().AsNoTracking()
+                        .Where(x => x.CustomizedServiceId == picked && !x.IsDeleted && x.IsActive)
+                        .Select(x => new { x.CustomizedServiceId, x.ServiceName, x.ServiceCharge })
+                        .FirstOrDefaultAsync();
 
-                lines.Insert(0, kept);
+                if (service != null)
+                {
+                    charge = service.ServiceCharge;
+                    serviceId = service.CustomizedServiceId;
+                    serviceName = (service.ServiceName ?? string.Empty).Trim();
+                }
             }
-
-            kept.ItemId = null;
-            kept.ItemName = name;
-            kept.Quantity = 1;
-            kept.Rate = charge;
-            kept.Amount = Ws.Round(charge);
-            kept.IsFree = false;
         }
+
+        SetOpeningLine(lines, card, GeneralLineCode, serviceId, serviceName.Length > 0 ? serviceName : "General Service", charge);
+
+        // Special Service : the Customized Service of the job card
+        decimal specialCharge = 0m;
+        string specialName = string.Empty;
+
+        if (card.JobType == Ws.SpecialJob && card.SpecialCustomizedServiceId != null)
+        {
+            var special =
+                await _context.Set<CustomizedServices>().AsNoTracking()
+                    .Where(x => x.CustomizedServiceId == card.SpecialCustomizedServiceId && !x.IsDeleted)
+                    .Select(x => new { x.ServiceName, x.ServiceCharge })
+                    .FirstOrDefaultAsync();
+
+            if (special != null)
+            {
+                specialCharge = special.ServiceCharge;
+                specialName = (special.ServiceName ?? string.Empty).Trim();
+            }
+        }
+
+        SetOpeningLine(lines, card, SpecialLineCode, card.SpecialCustomizedServiceId, specialName.Length > 0 ? specialName : Ws.SpecialJob, specialCharge);
 
         for (int i = 0; i < lines.Count; i++)
         {
@@ -3053,6 +3622,7 @@ public partial class JobCardsRepository
 
         card.ServiceEngineerEmployeeId = dto.ServiceEngineerEmployeeId;
         card.WorkshopBayId = bay.WorkshopBayId;
+        card.AssignDate = AssignDay(card, dto.AssignDate);
         card.AssignedAt = DateTime.UtcNow;
         card.AssignedBy = userId;
         card.ModifiedBy = userId;
@@ -3098,7 +3668,15 @@ public partial class JobCardsRepository
 
         WorkshopBays? bay = null;
 
-        if (dto.WorkshopBayId != null)
+        // The bay is required (owner 2026-12-08 : a job without a bay
+        // was on no row of the dashboard). Outside Bay : the job is
+        // done outside the bays, it has none.
+        if (dto.WorkshopBayId == null && !dto.OutsideBay)
+        {
+            throw new InvalidOperationException("Pick the bay (Outside Bay : the job is not done in a bay).");
+        }
+
+        if (dto.WorkshopBayId != null && !dto.OutsideBay)
         {
             bay =
                 await _context.Set<WorkshopBays>().AsNoTracking().FirstOrDefaultAsync(x => x.WorkshopBayId == dto.WorkshopBayId && !x.IsDeleted && x.IsActive)
@@ -3183,29 +3761,46 @@ public partial class JobCardsRepository
         card.SupervisorEmployeeId = dto.SupervisorEmployeeId;
         card.TechnicianEmployeeId = dto.TechnicianEmployeeId;
 
-        // The work (owner 2026-12-05) : it starts with the assignment
-        // when the technician is free; a busy technician : the job
-        // waits and starts when the earlier one is marked Work Done.
-        // Assigned again : the clock is not started again, unless the
-        // job goes to another technician before parts were issued.
+        // The work (owner 2026-12-08) : with Start on Assignment it
+        // starts with the assignment when BOTH the technician and the
+        // bay are free; else the job is saved and waits for its Start
+        // (the pop-up after Work Done, the Job Cards list, the
+        // dashboard). Assigned again : the clock is not started
+        // again, unless the job goes to another technician before
+        // it was in work.
         bool technicianChanged = technicianBefore != null && technicianBefore != card.TechnicianEmployeeId;
 
         bool inWork = card.Status == Ws.InProgress || card.Status == Ws.WaitingParts;
 
+        long? bayBefore = card.WorkshopBayId;
+
+        card.WorkshopBayId = bay?.WorkshopBayId;
+
+        card.NoPartsRequired = dto.NoPartsRequired;
+
+        bool startAsked = false;
+
         if (card.WorkStartedAt == null || (technicianChanged && !inWork))
         {
-            card.WorkStartedAt = await Ws.BusyWithAsync(_context, card) == null ? DateTime.UtcNow : null;
-        }
+            card.WorkStartedAt = null;
 
-        // the technician it was taken from : the next waiting job starts
-        if (technicianChanged)
-        {
-            await Ws.StartNextAsync(_context, technicianBefore, card.JobCardId, userId);
+            startAsked = dto.StartNow;
         }
-        card.WorkshopBayId = bay?.WorkshopBayId;
+        else if (bay != null && bayBefore != bay.WorkshopBayId)
+        {
+            // a running job moved to another bay : not onto a bay
+            // where a job runs
+            string taken = await Ws.StartBlockAsync(_context, card);
+
+            if (taken.Length > 0)
+            {
+                throw new InvalidOperationException($"{card.JobCardNo} is in work and cannot move to {bay.Name} : {taken}.");
+            }
+        }
         card.StandardMinutes = dto.StandardMinutes;
         card.AllowedMinutes = dto.AllowedMinutes;
         card.PromisedAt = Ws.Utc(dto.ExpectedAt);
+        card.AssignDate = AssignDay(card, dto.AssignDate);
         card.AssignedAt = DateTime.UtcNow;
         card.AssignedBy = userId;
         card.ModifiedBy = userId;
@@ -3228,9 +3823,263 @@ public partial class JobCardsRepository
             Ws.AddHistory(_context, Entity, card.JobCardId, "Update", "Job Card Assigned Again", $"{card.JobCardNo} : {what}", userId);
         }
 
+        // Start on Assignment : refused while the technician or the
+        // bay is on another job - the job is saved and waits
+        string startNote = string.Empty;
+
+        if (startAsked)
+        {
+            string block = await Ws.StartBlockAsync(_context, card);
+
+            if (block.Length > 0)
+            {
+                startNote = $"{card.JobCardNo} is assigned but not started : {block}. It waits for its Start.";
+            }
+            else
+            {
+                try
+                {
+                    await BeginAsync(card, userId);
+                }
+                catch (InvalidOperationException ex)
+                {
+                    startNote = $"{card.JobCardNo} is assigned but not started. {ex.Message}";
+                }
+            }
+        }
+        else if (card.WorkStartedAt != null && card.NoPartsRequired && card.Status == Ws.Assigned)
+        {
+            // told on a job that runs already
+            SetStatus(card, Ws.InProgress, "No parts required : the job is in work", userId);
+        }
+
+        await _context.SaveChangesAsync();
+
+        JobCardDto assigned = await FullAsync(card);
+
+        assigned.StartNote = startNote;
+
+        return assigned;
+    }
+
+    // The work of a job starts now. No Parts Required : it goes
+    // straight to In Progress (nothing is allocated or issued for
+    // it); else its status follows the requirement and the parts
+    // issue, as before. The caller saves.
+    private async Task BeginAsync(JobCards card, long userId)
+    {
+        bool direct = card.NoPartsRequired && card.Status == Ws.Assigned;
+
+        if (direct)
+        {
+            await NeedChecklistAsync(card);
+        }
+
+        card.WorkStartedAt = DateTime.UtcNow;
+
+        if (direct)
+        {
+            SetStatus(card, Ws.InProgress, "Work started (no parts required)", userId);
+        }
+        else
+        {
+            Ws.AddHistory(_context, Entity, card.JobCardId, "Update", "Job Card Work Started", $"{card.JobCardNo} : the work starts.", userId);
+        }
+    }
+
+    // Start (owner 2026-12-08) : a waiting job starts now. Only when
+    // its technician and its bay are free.
+    // Assign Date (owner 2026-12-11) : it follows the job card date,
+    // changeable; not before the job card, not in the future, not
+    // after the requirement of the job
+    private static DateOnly AssignDay(JobCards card, string? asked)
+    {
+        DateOnly day = HrCalendar.ParseDay(asked) ?? card.AssignDate ?? card.JobDate;
+
+        if (day < card.JobDate)
+        {
+            throw new InvalidOperationException($"The Assign Date cannot be before the date of the job card ({StepDay(card.JobDate)}).");
+        }
+
+        if (day > HrCalendar.Today())
+        {
+            throw new InvalidOperationException("The Assign Date cannot be in the future.");
+        }
+
+        if (card.RequirementDate != null && day > card.RequirementDate)
+        {
+            throw new InvalidOperationException($"The Assign Date cannot be after the date of the requirement of the job ({StepDay(card.RequirementDate.Value)}).");
+        }
+
+        return day;
+    }
+
+    // the date of a document, as the step list shows it
+    private static string StepDay(DateOnly date) =>
+        date.ToString("dd-MMM-yyyy", System.Globalization.CultureInfo.InvariantCulture);
+
+    public async Task<JobCardDto> StartAsync(Guid publicId, long userId)
+    {
+        JobCards card = await LoadAsync(publicId);
+
+        if (card.WorkStartedAt != null && Ws.InHand.Contains(card.Status))
+        {
+            throw new InvalidOperationException($"{card.JobCardNo} has started already.");
+        }
+
+        if (card.TechnicianEmployeeId == null || !Ws.CanFinish.Contains(card.Status))
+        {
+            throw new InvalidOperationException(
+                card.Status == Ws.Open || card.TechnicianEmployeeId == null
+                    ? $"{card.JobCardNo} is not assigned yet : assign it first (Job Card Assignment)."
+                    : $"{card.JobCardNo} is {card.Status} : it cannot be started.");
+        }
+
+        string block = await Ws.StartBlockAsync(_context, card);
+
+        if (block.Length > 0)
+        {
+            throw new InvalidOperationException($"{card.JobCardNo} cannot start now : {block}.");
+        }
+
+        await BeginAsync(card, userId);
+
+        card.ModifiedBy = userId;
+        card.ModifiedDate = DateTime.UtcNow;
+
         await _context.SaveChangesAsync();
 
         return await FullAsync(card);
+    }
+
+    // Change Bay (owner 2026-12-11) : a job that waits for its start
+    // moves to another bay of its service center (null : Outside
+    // Bay). It is not started here : Start Now does that.
+    public async Task<JobCardDto> ChangeBayAsync(Guid publicId, long? bayId, long userId)
+    {
+        JobCards card = await LoadAsync(publicId);
+
+        if (card.TechnicianEmployeeId == null || card.WorkStartedAt != null || !Ws.CanFinish.Contains(card.Status))
+        {
+            throw new InvalidOperationException(
+                card.WorkStartedAt != null
+                    ? $"{card.JobCardNo} has started already : its bay is not changed here."
+                    : $"{card.JobCardNo} does not wait for its start : its bay is not changed here.");
+        }
+
+        string before = card.WorkshopBayId == null ? "Outside Bay" : Names.Of((await NamesAsync()).Bays, card.WorkshopBayId);
+        string after = "Outside Bay";
+
+        if (bayId is > 0)
+        {
+            WorkshopBays bay =
+                await _context.Set<WorkshopBays>().AsNoTracking()
+                    .FirstOrDefaultAsync(x => x.WorkshopBayId == bayId && !x.IsDeleted && x.IsActive)
+                ?? throw new InvalidOperationException("The bay was not found.");
+
+            if (bay.BranchId != card.BranchId)
+            {
+                throw new InvalidOperationException($"{bay.Name} is not a bay of the service center of {card.JobCardNo}.");
+            }
+
+            after = bay.Name;
+        }
+        else
+        {
+            bayId = null;
+        }
+
+        if (card.WorkshopBayId == bayId)
+        {
+            throw new InvalidOperationException($"{card.JobCardNo} is in {after} already.");
+        }
+
+        card.WorkshopBayId = bayId;
+        card.ModifiedBy = userId;
+        card.ModifiedDate = DateTime.UtcNow;
+
+        Ws.AddHistory(_context, Entity, card.JobCardId, "Update", "Job Card Bay Changed", $"{card.JobCardNo} : bay {before} to {after} (Waiting to Start).", userId);
+
+        await _context.SaveChangesAsync();
+
+        return await FullAsync(card);
+    }
+
+    // The jobs that wait for their start (the oldest assignment
+    // first) and the bays, for the pop-up after Work Done and the
+    // Workshop Dashboard
+    public async Task<JobCardStartQueueDto> GetStartQueueAsync(long? branchId)
+    {
+        List<JobCards> hand =
+            await Cards.AsNoTracking()
+                .Where(x => !x.IsDeleted && Ws.InHand.Contains(x.Status) && x.TechnicianEmployeeId != null)
+                .ToListAsync();
+
+        Names names = await NamesAsync();
+
+        List<WorkshopBays> bays =
+            await _context.Set<WorkshopBays>().AsNoTracking()
+                .Where(x => !x.IsDeleted && x.IsActive && (branchId == null || x.BranchId == branchId))
+                .OrderBy(x => x.Code)
+                .ToListAsync();
+
+        List<JobCards> waiting =
+            hand.Where(x => x.WorkStartedAt == null && Ws.CanFinish.Contains(x.Status) && (branchId == null || x.BranchId == branchId))
+                .OrderBy(x => x.AssignedAt ?? DateTime.MaxValue)
+                .ThenBy(x => x.JobCardId)
+                .ToList();
+
+        return new JobCardStartQueueDto
+        {
+            Jobs =
+                waiting.Select(x => new JobCardStartDto
+                {
+                    PublicId = x.PublicId,
+                    JobCardNo = x.JobCardNo,
+                    TokenNo = x.WelcomeTokenNo,
+                    CustomerName = x.CustomerName,
+                    ModelName = x.ModelName,
+                    Status = x.Status,
+                    TechnicianName = Names.Of(names.Employees, x.TechnicianEmployeeId),
+                    BayName = x.WorkshopBayId == null ? "Outside Bay" : Names.Of(names.Bays, x.WorkshopBayId),
+                    AssignedAt = x.AssignedAt,
+                    Block = Ws.StartBlock(x, hand),
+                    BranchId = x.BranchId,
+                    WorkshopBayId = x.WorkshopBayId,
+                    AssignDate = HrCalendar.Day(x.AssignDate ?? x.JobDate)
+                })
+                .ToList(),
+            BayOptions =
+                bays.Select(bay => new WsLookupDto
+                {
+                    Id = bay.WorkshopBayId,
+                    Name = bay.Name,
+                    BranchId = bay.BranchId,
+                    Code =
+                        hand.Where(x => x.WorkshopBayId == bay.WorkshopBayId && x.WorkStartedAt != null)
+                            .OrderBy(x => x.WorkStartedAt)
+                            .Select(x => x.JobCardNo)
+                            .FirstOrDefault() ?? string.Empty
+                })
+                .ToList(),
+            Bays =
+                bays.Select(bay =>
+                {
+                    JobCards? runs =
+                        hand.Where(x => x.WorkshopBayId == bay.WorkshopBayId && x.WorkStartedAt != null).OrderBy(x => x.WorkStartedAt).FirstOrDefault();
+
+                    int queued = waiting.Count(x => x.WorkshopBayId == bay.WorkshopBayId);
+
+                    return new WsTileDto
+                    {
+                        Label = bay.Name,
+                        Value = runs != null ? runs.JobCardNo : "Free",
+                        Hint = queued > 0 ? $"{queued} waiting" : string.Empty,
+                        Tone = runs != null ? "blue" : "green"
+                    };
+                })
+                .ToList()
+        };
     }
 
     //-----------------------------------------------------------
@@ -3343,6 +4192,24 @@ public partial class JobCardsRepository
                     : $"{card.JobCardNo} is {card.Status} : its requirement cannot be changed any more.");
         }
 
+        // The date of the requirement (owner 2026-12-11) : it follows
+        // the assign date, changeable
+        DateOnly assignedOn = card.AssignDate ?? card.JobDate;
+
+        DateOnly requiredOn = HrCalendar.ParseDay(dto.RequirementDate) ?? card.RequirementDate ?? assignedOn;
+
+        if (requiredOn < assignedOn)
+        {
+            throw new InvalidOperationException($"The date of the requirement cannot be before the Assign Date of the job ({StepDay(assignedOn)}).");
+        }
+
+        if (requiredOn > HrCalendar.Today())
+        {
+            throw new InvalidOperationException("The date of the requirement cannot be in the future.");
+        }
+
+        card.RequirementDate = requiredOn;
+
         //-------------------------------------------------------
         // The service charges : a catalogue service at its rate, a
         // typed one at what was typed
@@ -3352,9 +4219,26 @@ public partial class JobCardsRepository
 
         var services = new List<JobCardServices>();
 
+        // Quick Service (owner 2026-12-13) : Labor Chart works only,
+        // a Customized Service is a Special Service job. One that
+        // was on the job before the rule stays.
+        HashSet<long> hadCustomized =
+            card.JobType == Ws.QuickJob
+                ? (await _context.Set<JobCardServices>().AsNoTracking()
+                    .Where(x => x.JobCardId == card.JobCardId && x.ItemKind == "Customized" && x.ItemId != null)
+                    .Select(x => x.ItemId!.Value)
+                    .ToListAsync())
+                  .ToHashSet()
+                : new HashSet<long>();
+
         foreach (JobCardServiceDto line in dto.Services ?? new())
         {
             string kind = (line.ItemKind ?? string.Empty).Trim();
+
+            if (card.JobType == Ws.QuickJob && kind == "Customized" && !(line.ItemId != null && hadCustomized.Contains(line.ItemId.Value)))
+            {
+                throw new InvalidOperationException($"{Ws.Clean(line.ItemName, 200, "Service")} is a Customized Service : a Quick Service job takes Labor Chart works only. Open a Special Service job for it.");
+            }
 
             ServiceItemOptionDto? item =
                 kind == "Other" || line.ItemId == null
@@ -3435,6 +4319,20 @@ public partial class JobCardsRepository
                 if (name.Length == 0)
                 {
                     continue;
+                }
+
+                // Parts and lubricants are brand wide (owner 2026-12-12) :
+                // one of another brand's category does not go onto the
+                // job (a SUZUKI lubricant on a REVOO bike). A category
+                // with no brand is for every bike. A line that was on
+                // the job already stays, so a job in work can be saved.
+                if (item != null
+                    && item.BrandManagementId.HasValue
+                    && card.BrandManagementId.HasValue
+                    && item.BrandManagementId != card.BrandManagementId
+                    && !hadParts.Contains($"{kind}:{line.ItemId}"))
+                {
+                    throw new InvalidOperationException($"{name} is a {item.BrandName} item : it cannot go onto the job of a {card.BrandName} bike. Pick the one of the brand of the bike.");
                 }
 
                 decimal quantity = Ws.Round(line.Quantity);
@@ -3518,6 +4416,10 @@ public partial class JobCardsRepository
         await SetScheduleLineAsync(services, card.JobCardId, card.ServiceVehicleScheduleId, null, catalogue.ServiceItems);
 
         await SetGeneralLineAsync(services, card);
+
+        // A work the service of the job covers is not entered a
+        // second time (owner 2026-12-12)
+        await RefuseCoveredWorksAsync(services);
 
         await using var transaction = await _context.Database.BeginTransactionAsync();
 
@@ -3626,7 +4528,7 @@ public partial class JobCardsRepository
             if (await _context.Set<JobCardServices>().AsNoTracking().AnyAsync(x =>
                     x.JobCardId == card.JobCardId
                     && x.ItemKind != MembershipKind
-                    && !(x.ItemKind == "Other" && x.ItemCode == GeneralLineCode)
+                    && !(x.ItemKind == "Other" && (x.ItemCode == GeneralLineCode || x.ItemCode == SpecialLineCode))
                     && !(scheduleItemId != null && x.ItemKind == "Scheduled" && x.ItemId == scheduleItemId)))
             {
                 throw new InvalidOperationException($"{card.JobCardNo} has service charges allocated : remove them (Job Card Requirements) before it is cancelled.");
@@ -3722,7 +4624,7 @@ public partial class JobCardsRepository
     // closed, the technician and the bay are free, the next waiting
     // job of the technician starts. Job Closing comes later, when
     // the customer is there.
-    public async Task<JobCardDto> WorkDoneAsync(Guid publicId, long userId)
+    public async Task<JobCardDto> WorkDoneAsync(Guid publicId, long userId, DateTime? doneAt = null)
     {
         JobCards card = await LoadAsync(publicId);
 
@@ -3753,19 +4655,23 @@ public partial class JobCardsRepository
 
         if (card.WorkStartedAt == null)
         {
-            string? busyWith = await Ws.BusyWithAsync(_context, card);
+            // (owner 2026-12-08) its technician or its bay is on
+            // another job : it has not started
+            string block = await Ws.StartBlockAsync(_context, card);
 
-            if (busyWith != null)
+            if (block.Length > 0)
             {
-                throw new InvalidOperationException($"{card.JobCardNo} waits behind {busyWith} : its work has not started yet.");
+                throw new InvalidOperationException($"{card.JobCardNo} has not started yet : {block}.");
             }
 
             card.WorkStartedAt = card.AssignedAt ?? DateTime.UtcNow;
         }
 
-        // Not yet in work : the parts allocated to it are issued (or
-        // taken off the requirement) first
-        if (Ws.Allocatable.Contains(card.Status))
+        // The parts allocated to it are issued (or taken off the
+        // requirement) first. Also for a job in work (owner
+        // 2026-12-08) : a part added in the middle of the work that
+        // nobody issued reached the bill without leaving the stock.
+        if (Ws.Allocatable.Contains(card.Status) || card.Status == Ws.InProgress)
         {
             Dictionary<string, decimal> issued = await Wp.IssuedByItemAsync(_context, card.JobCardId);
 
@@ -3777,7 +4683,11 @@ public partial class JobCardsRepository
             {
                 throw new InvalidOperationException($"{card.JobCardNo} has parts allocated that are not issued ({pending.ItemName}) : issue them (Parts Issues) or remove them (Job Card Requirements) first.");
             }
+        }
 
+        // not yet in work : the check-in checklist is marked first
+        if (Ws.Allocatable.Contains(card.Status))
+        {
             await NeedChecklistAsync(card);
         }
 
@@ -3789,6 +4699,37 @@ public partial class JobCardsRepository
             .ForEach(x => x.EndAt = now);
 
         card.WorkDoneAt = now;
+
+        // The date and time the work was done (owner 2026-12-11), as
+        // given on Work Done. The time of the technician stays on the
+        // clock (WorkStartedAt to WorkDoneAt).
+        DateTime doneOn = Ws.Utc(doneAt) ?? now;
+
+        if (doneOn > now.AddMinutes(5))
+        {
+            throw new InvalidOperationException("The date and time of Work Done cannot be in the future.");
+        }
+
+        DateOnly doneDay = DateOnly.FromDateTime(doneOn.AddHours(6));
+
+        DateOnly notBefore = card.AssignDate ?? card.JobDate;
+
+        DateOnly? lastIssue =
+            await _context.Set<PartsIssues>().AsNoTracking()
+                .Where(x => x.JobCardId == card.JobCardId && x.Status == Wp.Posted)
+                .MaxAsync(x => (DateOnly?)x.IssueDate);
+
+        if (lastIssue != null && lastIssue > notBefore)
+        {
+            notBefore = lastIssue.Value;
+        }
+
+        if (doneDay < notBefore)
+        {
+            throw new InvalidOperationException($"Work Done cannot be dated before {StepDay(notBefore)} : the job was assigned, or its parts were issued, on that day.");
+        }
+
+        card.WorkDoneOn = doneOn;
 
         int minutes = Math.Max(0, (int)Math.Round((now - card.WorkStartedAt.Value).TotalMinutes));
 

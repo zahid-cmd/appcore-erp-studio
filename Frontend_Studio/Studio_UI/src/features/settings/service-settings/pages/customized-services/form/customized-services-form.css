@@ -7,3 +7,210 @@
 {
     flex: 1 1 auto;
 }
+
+/* Checklist (2026-12-11) : the Labor Chart works of the service.
+   The card fills the step; only the list scrolls, never the page */
+
+.cs-check
+{
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    gap: 10px;
+}
+
+/* the add row : the work box, then Add and All (soft colors) */
+.cs-check-add
+{
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+    flex: 0 0 auto;
+}
+
+.cs-check-add > app-search-dropdown
+{
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.cs-btn
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 34px;
+    padding: 0 16px;
+    border-radius: 9px;
+    border: 1px solid #cfdcf5;
+    background: #eaf1fd;
+    color: #2f55b0;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.cs-btn:hover:not(:disabled)
+{
+    background: #dde8fb;
+}
+
+.cs-btn:disabled
+{
+    opacity: .5;
+    cursor: default;
+}
+
+.cs-btn.cs-btn-all
+{
+    border-color: #cfe8d9;
+    background: #eaf7f0;
+    color: #23794b;
+}
+
+.cs-btn.cs-btn-all:hover:not(:disabled)
+{
+    background: #dcf1e6;
+}
+
+.cs-btn.cs-btn-clear
+{
+    border-color: #f3d6d6;
+    background: #fdf3f3;
+    color: #c0504d;
+}
+
+.cs-btn.cs-btn-clear:hover:not(:disabled)
+{
+    background: #fbe7e7;
+}
+
+/* the list keeps inside the screen : past that height its own
+   rows scroll (the page and the card never grow) */
+.cs-check-list
+{
+    flex: 0 1 auto;
+    min-height: 160px;
+    max-height: max(160px, calc(100vh - 672px));
+    overflow: auto;
+    border: 1px solid #e3e9f4;
+    border-radius: 10px;
+    background: #fff;
+}
+
+.cs-check-table
+{
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+.cs-check-table th
+{
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: 8px 10px;
+    text-align: left;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: #3b4a6b;
+    background: #f3f6fc;
+    border-bottom: 1px solid #dfe6f3;
+    white-space: nowrap;
+}
+
+.cs-check-table td
+{
+    padding: 7px 10px;
+    color: #1f2a44;
+    border-bottom: 1px solid #eef2f9;
+}
+
+.cs-check-table .cs-c
+{
+    text-align: center;
+}
+
+/* the Total row : sticky at the bottom of the list */
+.cs-check-table tfoot td
+{
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    padding: 9px 10px;
+    font-weight: 700;
+    color: #1f2a44;
+    background: #eef3fc;
+    border-top: 1px solid #d5dff0;
+    border-bottom: 0;
+}
+
+.cs-check-table .cs-r
+{
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.cs-check-table .cs-none
+{
+    padding: 22px 10px;
+    text-align: center;
+    color: #7a869f;
+}
+
+.cs-act
+{
+    white-space: nowrap;
+}
+
+.cs-act button
+{
+    width: 26px;
+    height: 26px;
+    margin: 0 2px;
+    border: 1px solid #dbe4f3;
+    border-radius: 7px;
+    background: #f5f8fd;
+    color: #3d5a99;
+    cursor: pointer;
+}
+
+.cs-act button:hover:not(:disabled)
+{
+    background: #e8effb;
+}
+
+.cs-act button:disabled
+{
+    opacity: .4;
+    cursor: default;
+}
+
+.cs-act button.cs-del
+{
+    border-color: #f3d6d6;
+    background: #fdf3f3;
+    color: #c0504d;
+}
+
+.cs-check-foot
+{
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 22px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    background: #f3f6fc;
+    font-size: 12.5px;
+    color: #4a5878;
+}
+
+.cs-check-foot b
+{
+    color: #1f2a44;
+}

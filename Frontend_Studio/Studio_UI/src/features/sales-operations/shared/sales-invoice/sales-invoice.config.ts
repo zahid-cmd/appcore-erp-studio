@@ -119,6 +119,13 @@ export interface SalesInvoiceSwitchCodes
     PRINT_DRAFT:
         string;
 
+    // Print : Show VAT on Print (owner 2026-12-18; AC 0128, default
+    // ON; '' on MB and SP : SP follows the workshop's "Show VAT on
+    // Prints" switch, sent with the invoice). OFF = the customer
+    // copy says nothing of VAT. The office copy always shows it.
+    PRINT_SHOW_VAT:
+        string;
+
     // "Print Workflow Dates" (owner 2026-12-03 : MB 0119, SP 0120,
     // AC 0121, default ON). OFF = the print leaves out the
     // Created / Approved / Posted dates
@@ -267,6 +274,7 @@ export const SI_SP_PAGE:
         PRINT_SHOW_REGISTRATION:'',
         PRINT_AFTER_PDI:'',
         PRINT_DRAFT:'CFG-MOD-008-0117',
+        PRINT_SHOW_VAT:'',
         PRINT_WORKFLOW_DATES:'CFG-MOD-008-0120',
         SALES_VAT:'CFG-MOD-013-0002'
     }
@@ -316,6 +324,7 @@ export const SI_AC_PAGE:
         PRINT_SHOW_REGISTRATION:'',
         PRINT_AFTER_PDI:'',
         PRINT_DRAFT:'CFG-MOD-008-0118',
+        PRINT_SHOW_VAT:'CFG-MOD-008-0128',
         PRINT_WORKFLOW_DATES:'CFG-MOD-008-0121',
         SALES_VAT:'CFG-MOD-013-0004'
     }
@@ -367,6 +376,7 @@ export const SI_MB_PAGE:
         PRINT_SHOW_REGISTRATION:'CFG-MOD-008-0083',
         PRINT_AFTER_PDI:'CFG-MOD-008-0106',
         PRINT_DRAFT:'CFG-MOD-008-0116',
+        PRINT_SHOW_VAT:'',
         PRINT_WORKFLOW_DATES:'CFG-MOD-008-0119',
         SALES_VAT:''
     }

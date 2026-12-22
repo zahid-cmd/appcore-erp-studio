@@ -156,6 +156,11 @@ export class SearchDropdownComponent
     codeField =
         '';
 
+    // Bigger, well readable option rows (2026-12-11) : for lists
+    // read line by line, e.g. the Labor Chart works. Default : off
+    @Input()
+    largeOptions = false;
+
     // The list may be wider than the box so long names fit
     @Input()
     panelMinWidth:

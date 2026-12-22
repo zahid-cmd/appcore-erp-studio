@@ -1,0 +1,432 @@
+<div class="app-form-page">
+
+    <!-- =====================================================
+         PAGE HEADER
+    ====================================================== -->
+
+    <app-page-header
+        [icon]="icon"
+        [title]="pageTitle"
+        subtitle="Tools given from one holder to another : the Central Tool Store to a bay, a technician, a toolbox or a pool, or back">
+
+        <app-command-center
+            pageHeaderRight
+            [command1Text]="mode === 'edit' ? 'Update' : 'Allocate'"
+            [command1Icon]="mode === 'edit' ? 'fas fa-floppy-disk' : 'fas fa-people-carry-box'"
+            [command1Visible]="mode !== 'view'"
+            [command1Permission]="$any(mode === 'edit' ? 'update' : 'add')"
+            [command1Disabled]="saving"
+            (command1Click)="onSave()"
+            command2Text="Clear"
+            command2Icon="fas fa-broom"
+            [command2Visible]="mode === 'add'"
+            (command2Click)="onClear()"
+            rightCommandIcon="fas fa-arrow-left"
+            rightCommandTitle="Back to the list"
+            (rightCommandClick)="onBackToList()">
+        </app-command-center>
+
+    </app-page-header>
+
+    <!-- =====================================================
+         PAGE TOOLBAR
+    ====================================================== -->
+
+    <app-page-toolbar>
+
+        <app-step-tabs
+            pageToolbarLeft
+            [steps]="steps"
+            current="allocation">
+        </app-step-tabs>
+
+        @if (hasChanges)
+        {
+            <span
+                pageToolbarRight
+                class="st-unsaved"><i class="fas fa-pen"></i> Not saved</span>
+        }
+        @else if (allocation)
+        {
+            <span
+                pageToolbarRight
+                class="st-unsaved"><i class="fas fa-check"></i> Done : the tools moved</span>
+        }
+
+    </app-page-toolbar>
+
+    <!-- =====================================================
+         PAGE CANVAS
+    ====================================================== -->
+
+    <app-page-canvas
+        [config]="formConfig">
+
+        <div
+            canvasBody
+            class="ws-body st-fill appcore-scrollbar"
+            [class.st-busy]="loading || !!error">
+
+            @if (loading)
+            {
+                <div class="st-form-state">
+                    <app-orbit-loader></app-orbit-loader>
+                </div>
+            }
+            @else if (error)
+            {
+                <div class="st-form-state">
+                    <div class="st-empty-art">
+                        <app-workspace-art
+                            theme="workspace"
+                            size="empty">
+                        </app-workspace-art>
+                        <b>Unable to Load Data</b>
+                        <span>{{ error }}</span>
+                    </div>
+                </div>
+            }
+            @else
+            {
+
+            <!-- ================= LEFT ================= -->
+
+            <div class="ws-steps">
+
+                <div class="ws-step">
+
+                    <!-- ============ THE ALLOCATION ============ -->
+
+                    <section class="ws-card">
+
+                        <header class="ws-card-head">
+                            <i class="fas fa-people-carry-box"></i>
+                            <span>Allocation</span>
+                        </header>
+
+                        <div class="ws-grid st-cols-4">
+
+                            <app-textbox
+                                label="Allocation No"
+                                placeholder="Given on save"
+                                [value]="allocation?.AllocationNo || nextNo"
+                                [readonly]="true">
+                            </app-textbox>
+
+                            <app-datepicker
+                                label="Date"
+                                [value]="allocationDate"
+                                [maxDate]="today"
+                                [disabled]="locked || mode === 'edit'"
+                                [required]="true"
+                                (valueChange)="onDate($event)">
+                            </app-datepicker>
+
+                            <app-search-dropdown
+                                label="Service Centre"
+                                placeholder="Choose the service centre"
+                                [items]="centreItems"
+                                labelField="label"
+                                valueField="value"
+                                [value]="branchId"
+                                [disabled]="locked || mode === 'edit'"
+                                [required]="true"
+                                (valueChange)="onCentre($event)">
+                            </app-search-dropdown>
+
+                            <app-search-dropdown
+                                label="From (where they are)"
+                                placeholder="Choose the holder"
+                                [items]="holderItems"
+                                labelField="label"
+                                valueField="value"
+                                codeField="code"
+                                [value]="fromId"
+                                [disabled]="locked || mode === 'edit' || !branchId"
+                                [required]="true"
+                                (valueChange)="onFrom($event)">
+                            </app-search-dropdown>
+
+                            <app-search-dropdown
+                                label="To (who gets them)"
+                                placeholder="A bay, technician, toolbox or pool"
+                                [items]="toItems"
+                                labelField="label"
+                                valueField="value"
+                                codeField="code"
+                                [value]="toId"
+                                [disabled]="locked || mode === 'edit' || !fromId"
+                                [required]="true"
+                                (valueChange)="onTo($event)">
+                            </app-search-dropdown>
+
+                            <app-search-dropdown
+                                label="Given By"
+                                placeholder="Who hands them over"
+                                [items]="givenItems"
+                                labelField="label"
+                                valueField="value"
+                                codeField="code"
+                                [value]="givenBy || null"
+                                [disabled]="locked || !branchId"
+                                (valueChange)="onGivenBy($event)">
+                            </app-search-dropdown>
+
+                            <app-search-dropdown
+                                label="Received By"
+                                placeholder="Who takes them"
+                                [items]="receivedItems"
+                                labelField="label"
+                                valueField="value"
+                                codeField="code"
+                                [value]="receivedBy || null"
+                                [disabled]="locked || !branchId"
+                                (valueChange)="onReceivedBy($event)">
+                            </app-search-dropdown>
+
+                            <app-textbox
+                                label="Remarks"
+                                placeholder="Optional"
+                                [value]="remarks"
+                                [disabled]="locked"
+                                [maxLength]="500"
+                                (valueChange)="onRemarks($event)">
+                            </app-textbox>
+
+                        </div>
+
+                    </section>
+
+                    <!-- ============ THE TOOLS ============ -->
+
+                    <section class="ws-card st-cart">
+
+                        @if (mode === 'view')
+                        {
+                            <header class="ws-card-head st-card-head">
+                                <i class="fas fa-screwdriver-wrench"></i>
+                                <span>Tools given · {{ allocation?.ToolCount ?? 0 }}</span>
+                            </header>
+
+                            <div class="st-table-wrap">
+                                <table class="st-lines">
+                                    <colgroup>
+                                        <col class="st-c-no">
+                                        <col>
+                                        <col class="st-c-qty">
+                                        <col class="st-c-from">
+                                        <col class="st-c-from">
+                                    </colgroup>
+                                    <thead>
+                                        <tr>
+                                            <th class="st-num">#</th>
+                                            <th>Tool</th>
+                                            <th class="st-num">Qty</th>
+                                            <th>Taken From Line</th>
+                                            <th>Now On Line</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @for (l of allocation?.Lines ?? []; track l.LineNo)
+                                        {
+                                            <tr>
+                                                <td class="st-num">{{ l.LineNo }}</td>
+                                                <td>
+                                                    <b>{{ l.Name }}</b>
+                                                    <span>{{ l.TrackMode === 'COUNT' ? 'Kept as a quantity' : 'Tracked one by one' }}</span>
+                                                </td>
+                                                <td class="st-num">{{ l.Quantity }}</td>
+                                                <td>{{ l.ToolNo }}</td>
+                                                <td>{{ l.NewToolNo }}</td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        }
+                        @else
+                        {
+                            <header class="ws-card-head st-card-head">
+                                <i class="fas fa-screwdriver-wrench"></i>
+                                <span>Tools to give · {{ chosen.length }}</span>
+                                <span class="st-head-tools">
+                                    @if (chosen.length > 0)
+                                    {
+                                        <button
+                                            type="button"
+                                            class="st-link-btn"
+                                            title="Take every line out"
+                                            (click)="giveAll(false)">
+                                            <i class="fas fa-xmark"></i> Clear
+                                        </button>
+                                    }
+                                    <button
+                                        type="button"
+                                        class="st-link-btn"
+                                        [title]="fromId ? 'Pick tools from ' + holderName(fromId) : 'Choose where the tools are now'"
+                                        (click)="openShelf()">
+                                        <i class="fas fa-plus"></i> Add
+                                    </button>
+                                </span>
+                            </header>
+
+                            @if (stockLoading)
+                            {
+                                <div class="st-empty">
+                                    <app-orbit-loader></app-orbit-loader>
+                                </div>
+                            }
+                            @else if (chosen.length === 0)
+                            {
+                                <p class="st-empty">
+                                    {{ !fromId ? 'Choose the service centre and where the tools are now.' : stock.length === 0 ? holderName(fromId) + ' has no tool to give.' : 'No tool yet : click Add to pick from ' + holderName(fromId) + ' (' + stock.length + ' item(s)).' }}
+                                </p>
+                            }
+                            @else
+                            {
+                                <div class="st-table-wrap">
+                                    <table class="st-lines">
+                                        <colgroup>
+                                            <col class="st-c-no">
+                                            <col class="st-c-tool">
+                                            <col>
+                                            <col class="st-c-has">
+                                            <col class="st-c-give">
+                                            <col class="st-c-x">
+                                        </colgroup>
+                                        <thead>
+                                            <tr>
+                                                <th class="st-num">#</th>
+                                                <th>Tool No</th>
+                                                <th>Tool</th>
+                                                <th class="st-num">Has</th>
+                                                <th class="st-num">Give</th>
+                                                <th></th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @for (s of chosen; track s.ServiceToolId; let i = $index)
+                                            {
+                                                <tr>
+                                                    <td class="st-num">{{ i + 1 }}</td>
+                                                    <td><b>{{ s.ToolNo }}</b></td>
+                                                    <td>
+                                                        <b>{{ s.Name }}</b>
+                                                        <span>{{ s.Category }}{{ s.SerialNo ? ' · Serial ' + s.SerialNo : '' }}</span>
+                                                    </td>
+                                                    <td class="st-num">{{ s.Quantity }}</td>
+                                                    <td class="st-num">
+                                                        @if (s.TrackMode === 'COUNT')
+                                                        {
+                                                            <input
+                                                                class="st-in st-num-in"
+                                                                type="number"
+                                                                min="1"
+                                                                [max]="s.Quantity"
+                                                                [disabled]="locked"
+                                                                [value]="s.give"
+                                                                (change)="onGive(s, $any($event.target).value)">
+                                                        }
+                                                        @else
+                                                        {
+                                                            1
+                                                        }
+                                                    </td>
+                                                    <td class="st-num">
+                                                        <button
+                                                            type="button"
+                                                            class="st-x"
+                                                            title="Take it out"
+                                                            [disabled]="locked"
+                                                            (click)="removeLine(s)">
+                                                            <i class="fas fa-xmark"></i>
+                                                        </button>
+                                                    </td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                        <tfoot>
+                                            <tr>
+                                                <td></td>
+                                                <td>Total</td>
+                                                <td>{{ chosen.length }} line(s)</td>
+                                                <td></td>
+                                                <td class="st-num">{{ chosenTotal }}</td>
+                                                <td></td>
+                                            </tr>
+                                        </tfoot>
+                                    </table>
+                                </div>
+                            }
+                        }
+
+                    </section>
+
+                </div>
+
+            </div>
+
+            <!-- ================= RIGHT : the workspace ================= -->
+
+            <aside class="ws-panel">
+
+                <div class="ws-hero">
+
+                    <app-workspace-art theme="workspace"></app-workspace-art>
+
+                    <div class="ws-identity">
+
+                        <b [class.ws-new]="!toId">{{ toId ? holderName(toId) : 'New allocation' }}</b>
+
+                        <div class="ws-chips">
+
+                            @if (allocation?.AllocationNo)
+                            {
+                                <span
+                                    class="ws-chip"
+                                    data-tone="info">{{ allocation?.AllocationNo }}</span>
+                            }
+
+                            <span class="ws-chip">{{ mode === 'view' ? 'Done' : mode === 'edit' ? 'Editing' : 'New' }}</span>
+
+                        </div>
+
+                    </div>
+
+                    <ul class="ws-uses">
+                        <li><i class="fas fa-right-left"></i><span>{{ fromId ? holderName(fromId) : 'From' }} → {{ toId ? holderName(toId) : 'To' }}</span></li>
+                        <li><i class="fas fa-screwdriver-wrench"></i><span><b>{{ mode === 'view' ? (allocation?.ToolCount ?? 0) : chosenTotal }}</b> tool(s)</span></li>
+                        <li><i class="fas fa-clock-rotate-left"></i><span>Each tool's history says Moved, with the allocation number</span></li>
+                        <li><i class="fas fa-circle-info"></i><span>Part of a counted item splits it : the rest stays, the part joins the same item there or gets a new tool number</span></li>
+                    </ul>
+
+                </div>
+
+            </aside>
+
+            }
+
+        </div>
+
+    </app-page-canvas>
+
+</div>
+
+<!-- the shelf : what the "from" holder has -->
+<app-product-shelf
+    [open]="shelfOpen"
+    title="Add Tools"
+    [subtitle]="shelfSubtitle"
+    [products]="shelfProducts"
+    [options]="shelfOptions"
+    [lineCount]="chosen.length"
+    [error]="shelfError"
+    (add)="onShelfAdd($event)"
+    (closed)="closeShelf()">
+</app-product-shelf>
+
+<app-toast></app-toast>
+
+<app-confirm-dialog></app-confirm-dialog>
+
+<app-progress-dialog></app-progress-dialog>

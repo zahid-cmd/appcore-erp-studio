@@ -81,6 +81,15 @@
         <div
             pageToolbarRight
             class="ja-tool-note">
+            <!-- the jobs that wait for their start (owner 2026-12-08) -->
+            <button
+                type="button"
+                class="ja-queue"
+                title="The jobs that wait for their start, and the bays"
+                (click)="startQueue.show(queueBranch)">
+                <i class="fas fa-hourglass-half"></i>
+                Waiting to Start
+            </button>
             <span>Pick the job, then its time and manpower</span>
             <b>{{ jobItems.length }} waiting</b>
         </div>
@@ -214,6 +223,14 @@
                                 </div>
 
                                 <app-datepicker
+                                    label="Assign Date"
+                                    [required]="true"
+                                    [disabled]="!canAssign"
+                                    [value]="$any(asDate(assignDate))"
+                                    (valueChange)="onAssignDate($event)">
+                                </app-datepicker>
+
+                                <app-datepicker
                                     label="Delivery Date"
                                     [required]="true"
                                     [disabled]="!canAssign"
@@ -280,7 +297,8 @@
 
                                 <app-search-dropdown
                                     label="Bay"
-                                    placeholder="Select bay (optional)"
+                                    placeholder="Select bay"
+                                    [required]="true"
                                     [items]="bayItems"
                                     labelField="label"
                                     valueField="value"
@@ -288,6 +306,29 @@
                                     [disabled]="!canAssign"
                                     (valueChange)="onPick('bay', $event)">
                                 </app-search-dropdown>
+
+                                <!-- Start on Assignment (owner 2026-12-08) : the
+                                     work starts with the save when the technician
+                                     and the bay are free; else the job waits -->
+                                <app-toggle-switch
+                                    label="Start on Assignment"
+                                    [onText]="started ? 'Started already' : 'Yes : when the technician and the bay are free'"
+                                    offText="No : it waits for its Start"
+                                    [value]="startNow"
+                                    [disabled]="!canAssign || started"
+                                    (valueChange)="onStartNow($event)">
+                                </app-toggle-switch>
+
+                                <!-- No Parts Required : the Start takes the job
+                                     straight to In Progress -->
+                                <app-toggle-switch
+                                    label="No Parts Required"
+                                    onText="Yes : Start goes to In Progress"
+                                    offText="No : Job Card Requirements first"
+                                    [value]="noParts"
+                                    [disabled]="!canAssign"
+                                    (valueChange)="onNoParts($event)">
+                                </app-toggle-switch>
 
                                 <app-textbox
                                     label="Note"
@@ -438,5 +479,10 @@
     </app-page-canvas>
 
     <app-progress-dialog></app-progress-dialog>
+
+    <!-- Waiting to Start (owner 2026-12-08) : the pop-up -->
+    <ws-start-queue #startQueue></ws-start-queue>
+
+    <app-confirm-dialog></app-confirm-dialog>
 
 </div>

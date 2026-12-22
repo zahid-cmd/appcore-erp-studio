@@ -153,6 +153,8 @@
 
                 class="dropdown-panel"
 
+                [class.dropdown-panel-large]="largeOptions"
+
                 (keydown)="onPanelKey($event)"
 
                 (click)="$event.stopPropagation()">

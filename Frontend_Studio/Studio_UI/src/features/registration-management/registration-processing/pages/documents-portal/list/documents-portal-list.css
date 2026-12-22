@@ -939,3 +939,33 @@
     font-size: 10px;
     opacity: .7;
 }
+
+/* By Chassis : the four viewers are the same (owner 2026-12-16) :
+   the source text keeps two lines, the preview area one fixed height,
+   the footer sits on the bottom of the card */
+.dp-card-source
+{
+    display: -webkit-box;
+    min-height: 2.9em;
+    line-height: 1.45;
+    overflow: hidden;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+}
+
+.dp-card .dp-preview,
+.dp-card .dp-card-state
+{
+    flex: 0 0 276px;
+    width: 100%;
+    height: 276px;
+    min-height: 276px;
+    max-height: 276px;
+    box-sizing: border-box;
+}
+
+.dp-card-actions
+{
+    min-height: 30px;
+    margin-top: auto;
+}

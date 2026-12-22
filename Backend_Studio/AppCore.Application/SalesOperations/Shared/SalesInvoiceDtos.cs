@@ -228,6 +228,10 @@ public class CollectSalesInvoiceDueDto
     // The payment rows (Cash / Bank / MFS); their total is the
     // amount received, never more than the due that is left
     public List<ReceiptVoucherDebitDto> Debits { get; set; } = new();
+
+    // The date of the receipt (owner 2026-12-10), yyyy-MM-dd : none
+    // = today. Never before the invoice, never in the future.
+    public string? VoucherDate { get; set; }
 }
 
 
@@ -753,6 +757,9 @@ public class SalesInvoiceSwitchesDto
 
     public bool AllowWalkInCustomers { get; set; }
 
+    // Stop Sale While Customer Owes (0123 MB / 0124 SP / 0125 AC)
+    public bool StopSaleOnDue { get; set; }
+
     public bool SellAtBatchMrp { get; set; }
 
     // Allow Fractional Discount (MB 0018 / SP 0033 / AC 0053) :
@@ -1245,6 +1252,10 @@ public class SalesInvoiceDto
     public decimal MembershipDiscountPercent { get; set; }
 
     public bool VatApplicable { get; set; }
+
+    // SP : Workshop Configuration, "Show VAT on Prints" (owner
+    // 2026-12-18). The customer copy says nothing of VAT when OFF.
+    public bool ShowVatOnPrint { get; set; } = true;
 
     public string InvoiceSpecialType { get; set; } = "None";
 

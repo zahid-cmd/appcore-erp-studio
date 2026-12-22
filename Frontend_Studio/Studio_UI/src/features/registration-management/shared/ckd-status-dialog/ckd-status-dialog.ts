@@ -184,6 +184,8 @@ from '../../../../shared/components/controls/textbox/textbox';
             align-items: center;
             justify-content: center;
             padding: 16px;
+            /* centred on the page canvas, not the window */
+            padding-left: calc(var(--sidebar-current-width, 0px) + 16px);
             background: rgba(15, 23, 42, .45);
             backdrop-filter: blur(3px);
         }

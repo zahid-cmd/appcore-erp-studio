@@ -1445,6 +1445,12 @@ export class DocumentsPortalList
 
     uploadError = '';
 
+    // the file saved now (preview in the uploader)
+    uploadSaved: Blob | null = null;
+
+    // '' = free; a text = the copy is printed and locked
+    uploadLocked = '';
+
     private uploadKind: PortalKind = 'mushak';
 
     private uploadId = '';
@@ -1469,14 +1475,60 @@ export class DocumentsPortalList
         this.uploadCurrent = current ? `Now : ${current} · a new upload replaces it` : '';
         this.uploadError = '';
         this.letterMode = false;
+        this.uploadSaved = null;
+        this.uploadLocked = '';
         this.uploadOpen = true;
         this.cdr.detectChanges();
+
+        // the copy saved now is shown in the preview
+        if (current)
+        {
+            // printed in a document set : locked (switch OFF)
+            if (kind === 'mushak' || kind === 'challan')
+            {
+                this.service
+                    .copyLocked(kind, publicId)
+                    .subscribe(
+                    {
+                        next:(locked) =>
+                        {
+                            if (locked && this.uploadOpen && !this.letterMode && this.uploadId === publicId && this.uploadKind === kind)
+                            {
+                                this.uploadLocked =
+                                    kind === 'mushak'
+                                        ? 'This Mushak 6.3 is printed in a document set : it cannot be replaced. An admin opens it with the switch Allow Mushak 6.3 Re-upload After Print.'
+                                        : 'This challan copy is printed in a document set : it cannot be replaced. An admin opens it with the switch Allow VAT Challan Re-upload After Print.';
+                                this.uploadCurrent = `${current} · printed · locked`;
+                                this.cdr.detectChanges();
+                            }
+                        },
+                        error:() => undefined
+                    });
+            }
+
+            this.service
+                .download(kind, publicId)
+                .subscribe(
+                {
+                    next:(blob) =>
+                    {
+                        if (this.uploadOpen && !this.letterMode && this.uploadId === publicId && this.uploadKind === kind)
+                        {
+                            this.uploadSaved = blob;
+                            this.cdr.detectChanges();
+                        }
+                    },
+                    error:() => undefined
+                });
+        }
     }
 
     closeUpload(): void
     {
         this.uploadOpen = false;
         this.letterMode = false;
+        this.uploadSaved = null;
+        this.uploadLocked = '';
         this.cdr.detectChanges();
     }
 

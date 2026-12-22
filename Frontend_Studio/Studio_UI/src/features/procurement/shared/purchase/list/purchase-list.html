@@ -135,6 +135,10 @@
                 (view)="view($event)"
                 (edit)="edit($event)"
                 (delete)="delete($event)"
+
+                [rowActions]="rowActions"
+
+                (rowAction)="onRowAction($event)"
                 (sortChange)="onSort($event)"
                 (rowHover)="itemHover.onHover($event)">
 
@@ -191,6 +195,21 @@
     <!-- Items of the row under the mouse (switch "Show Items
          on Hover") -->
     <app-item-summary-card [card]="itemHover.card"></app-item-summary-card>
+
+    <!-- MB : the supplier's Mushak 6.3 copy (the uploader of Documents Portal) -->
+    <app-file-upload-dialog
+        [open]="uploadOpen"
+        title="Upload Supplier Mushak 6.3"
+        [subtitle]="uploadSubtitle"
+        [current]="uploadCurrent"
+        [saved]="uploadSaved"
+        [locked]="uploadLocked"
+        [savedName]="uploadSavedName"
+        [busy]="uploadBusy"
+        [error]="uploadError"
+        (save)="onUpload($event)"
+        (closed)="closeUpload()">
+    </app-file-upload-dialog>
 
     <app-toast></app-toast>
 

@@ -204,6 +204,7 @@ import
     CreateCustomizedService,
     UpdateCustomizedService,
     CustomizedServicesDefaults,
+    CustomizedServiceWork,
     CustomizedServiceSubCategoryOption
 }
 from '../../../models/customized-services.model';
@@ -388,7 +389,8 @@ implements OnInit, OnDestroy
     readonly formSteps =
     [
         { id:'general', label:'Service' },
-        { id:'rate', label:'Rate & Ledger' }
+        { id:'rate', label:'Rate & Ledger' },
+        { id:'checklist', label:'Checklist' }
     ];
 
     onTabChange
@@ -443,6 +445,21 @@ implements OnInit, OnDestroy
         any[]
         =
         [];
+
+    // The motorbike brands (owner 2026-12-10)
+    brandItems:
+        any[]
+        =
+        [];
+
+    private brands:
+        { BrandManagementId: number; BrandName: string }[]
+        =
+        [];
+
+    // Brand as saved (edit / view) : locked once it has one
+    private savedBrandId:
+        number = 0;
 
     statusItems:
         any[]
@@ -543,6 +560,8 @@ implements OnInit, OnDestroy
             CustomizedServiceId:0,
             ServiceCode:'',
             ServiceSubCategoryId:0,
+            BrandManagementId:0,
+            BrandName:'',
             ServiceName:'',
             StandardMinutes:0,
             ServiceCharge:0,
@@ -676,6 +695,14 @@ implements OnInit, OnDestroy
                     this.subCategories =
                         response.SubCategories ?? [];
 
+                    this.brands =
+                        response.Brands ?? [];
+
+                    this.laborWorks =
+                        response.LaborWorks ?? [];
+
+                    this.buildBrandItems();
+
                     this.buildSubCategoryItems();
 
                     const touched =
@@ -793,6 +820,64 @@ implements OnInit, OnDestroy
     }
 
     //===========================================================
+    // Brand (owner 2026-12-10) : motorbike brands only, a must,
+    // locked after saving
+    //===========================================================
+
+    private buildBrandItems():
+        void
+    {
+        const currentId =
+            Number(this.entity.BrandManagementId ?? 0);
+
+        const items =
+            this.brands.map(x => ({ label:x.BrandName, value:Number(x.BrandManagementId) }));
+
+        // the saved brand, when it is not offered any more (inactive)
+        if (currentId > 0 && !items.some(x => x.value === currentId))
+        {
+            items.push({ label:this.entity.BrandName || 'Brand', value:currentId });
+        }
+
+        this.brandItems =
+            items;
+    }
+
+    get isBrandLocked():
+        boolean
+    {
+        return !this.isAddMode && this.savedBrandId > 0;
+    }
+
+    onBrandChange
+    (
+        value?:
+            any
+    ):
+        void
+    {
+        if
+        (
+            value !== undefined
+        )
+        {
+            this.entity.BrandManagementId =
+                Number(this.unwrapValue(value) ?? 0);
+
+            // the works are of one brand : another brand starts empty
+            this.entity.ChecklistLaborChartIds =
+                (this.entity.ChecklistLaborChartIds ?? []).filter(
+                    id => Number(this.workOf(id)?.BrandManagementId ?? 0) === Number(this.entity.BrandManagementId ?? 0));
+        }
+
+        this.refreshLedgerName();
+
+        this.checkForChanges();
+
+        this.cdr.detectChanges();
+    }
+
+    //===========================================================
     // Sub Category Change
     //===========================================================
 
@@ -865,7 +950,9 @@ implements OnInit, OnDestroy
     }
 
     //===========================================================
-    // Service Name (typed) : the income ledger has the same name
+    // Service Name : built, never typed (owner 2026-12-10) :
+    // "<Sub Category Name> - <Brand>". The income ledger has the
+    // same name. The server builds it again on save.
     //===========================================================
 
     private refreshLedgerName():
@@ -877,6 +964,23 @@ implements OnInit, OnDestroy
         )
         {
             return;
+        }
+
+        const subName =
+            (this.selectedSubCategory?.SubCategoryName ?? '').trim();
+
+        const brandName =
+            (this.brands.find(x => Number(x.BrandManagementId) === Number(this.entity.BrandManagementId ?? 0))?.BrandName ?? '').trim();
+
+        if (subName && brandName)
+        {
+            this.entity.ServiceName =
+                `${subName} - ${brandName}`;
+        }
+        else if (this.isAddMode)
+        {
+            this.entity.ServiceName =
+                '';
         }
 
         this.entity.IncomeLedgerName =
@@ -1007,6 +1111,15 @@ implements OnInit, OnDestroy
                         ServiceSubCategoryId:
                             Number(response.ServiceSubCategoryId ?? 0),
 
+                        BrandManagementId:
+                            Number(response.BrandManagementId ?? 0),
+
+                        BrandName:
+                            response.BrandName ?? '',
+
+                        ChecklistLaborChartIds:
+                            (response.Checklist ?? []).map(x => Number(x.LaborChartId)),
+
                         ServiceName:
                             response.ServiceName,
 
@@ -1032,9 +1145,17 @@ implements OnInit, OnDestroy
                     this.savedSubCategoryId =
                         this.entity.ServiceSubCategoryId;
 
+                    this.savedBrandId =
+                        Number(this.entity.BrandManagementId ?? 0);
+
+                    this.savedWorks =
+                        response.Checklist ?? [];
+
                     this.syncNumberTexts();
 
                     this.buildSubCategoryItems();
+
+                    this.buildBrandItems();
 
                     this.setInitialFormState();
                 },
@@ -1061,6 +1182,241 @@ implements OnInit, OnDestroy
                     this.onBackToList();
                 }
             });
+    }
+
+    //===========================================================
+    // Checklist (owner 2026-12-11)
+    //
+    // The Labor Chart works this service covers, of its own brand.
+    // The list prints on the job card and a Service Campaign waives
+    // exactly these works.
+    //===========================================================
+
+    private laborWorks:
+        CustomizedServiceWork[] = [];
+
+    // The works as saved : one may be inactive now and not offered
+    private savedWorks:
+        CustomizedServiceWork[] = [];
+
+    // The add box : the work picked, added by the Add button
+    workPick:
+        any = null;
+
+    onPickWork
+    (
+        value?:
+            any
+    ):
+        void
+    {
+        const id =
+            Number(this.unwrapValue(value) ?? 0);
+
+        this.workPick =
+            id > 0 ? id : null;
+
+        this.cdr.detectChanges();
+    }
+
+    // Clear All : an empty list again (nothing is saved until Update)
+    onClearWorks():
+        void
+    {
+        if
+        (
+            this.isViewMode
+        )
+        {
+            return;
+        }
+
+        this.entity.ChecklistLaborChartIds =
+            [];
+
+        this.workPick =
+            null;
+
+        this.checkForChanges();
+
+        this.cdr.detectChanges();
+    }
+
+    // All : every work of the brand that is not on the list yet
+    onAddAllWorks():
+        void
+    {
+        if
+        (
+            this.isViewMode
+        )
+        {
+            return;
+        }
+
+        const more =
+            this.workItems.map(x => Number(x.value));
+
+        if
+        (
+            more.length === 0
+        )
+        {
+            return;
+        }
+
+        this.entity.ChecklistLaborChartIds =
+            [...(this.entity.ChecklistLaborChartIds ?? []), ...more];
+
+        this.workPick =
+            null;
+
+        this.checkForChanges();
+
+        this.cdr.detectChanges();
+    }
+
+    private workOf
+    (
+        id:
+            number
+    ):
+        CustomizedServiceWork | undefined
+    {
+        return this.laborWorks.find(x => Number(x.LaborChartId) === Number(id))
+            ?? this.savedWorks.find(x => Number(x.LaborChartId) === Number(id));
+    }
+
+    get checklistRows():
+        CustomizedServiceWork[]
+    {
+        return (this.entity.ChecklistLaborChartIds ?? [])
+            .map(id => this.workOf(id))
+            .filter((x): x is CustomizedServiceWork => !!x);
+    }
+
+    get workItems():
+        any[]
+    {
+        const brandId =
+            Number(this.entity.BrandManagementId ?? 0);
+
+        const taken =
+            new Set((this.entity.ChecklistLaborChartIds ?? []).map(Number));
+
+        return this.laborWorks
+            .filter(x => Number(x.BrandManagementId) === brandId && !taken.has(Number(x.LaborChartId)))
+            // by Labor Code, not by name (owner 2026-12-11)
+            .sort((a, b) => String(a.LaborCode ?? '').localeCompare(String(b.LaborCode ?? '')))
+            .map(x => ({
+                // "Work - Section || Code || Taka 50" (owner 2026-12-11)
+                label:`${x.OperationName}${x.Section ? ' - ' + x.Section : ''} || ${x.LaborCode} || Taka ${Number(x.ServiceCharge ?? 0).toLocaleString('en-US', { maximumFractionDigits:2 })}`,
+                value:Number(x.LaborChartId)
+            }));
+    }
+
+    get checklistMinutes():
+        number
+    {
+        return this.checklistRows.reduce((sum, x) => sum + Number(x.StandardMinutes ?? 0), 0);
+    }
+
+    get checklistCharge():
+        number
+    {
+        return this.checklistRows.reduce((sum, x) => sum + Number(x.ServiceCharge ?? 0), 0);
+    }
+
+    onAddWork():
+        void
+    {
+        const id =
+            Number(this.workPick ?? 0);
+
+        if
+        (
+            !(id > 0)
+            ||
+            this.isViewMode
+        )
+        {
+            return;
+        }
+
+        const ids =
+            this.entity.ChecklistLaborChartIds ?? [];
+
+        if
+        (
+            !ids.includes(id)
+        )
+        {
+            this.entity.ChecklistLaborChartIds =
+                [...ids, id];
+        }
+
+        this.workPick =
+            id;
+
+        this.cdr.detectChanges();
+
+        this.workPick =
+            null;
+
+        this.checkForChanges();
+
+        this.cdr.detectChanges();
+    }
+
+    onRemoveWork
+    (
+        id:
+            number
+    ):
+        void
+    {
+        this.entity.ChecklistLaborChartIds =
+            (this.entity.ChecklistLaborChartIds ?? []).filter(x => Number(x) !== Number(id));
+
+        this.checkForChanges();
+
+        this.cdr.detectChanges();
+    }
+
+    onMoveWork
+    (
+        index:
+            number,
+        step:
+            number
+    ):
+        void
+    {
+        const ids =
+            [...(this.entity.ChecklistLaborChartIds ?? [])];
+
+        const to =
+            index + step;
+
+        if
+        (
+            to < 0
+            ||
+            to >= ids.length
+        )
+        {
+            return;
+        }
+
+        [ids[index], ids[to]] =
+            [ids[to], ids[index]];
+
+        this.entity.ChecklistLaborChartIds =
+            ids;
+
+        this.checkForChanges();
+
+        this.cdr.detectChanges();
     }
 
     //===========================================================
@@ -1123,6 +1479,12 @@ implements OnInit, OnDestroy
                     !!option?.Message,
                 message:
                     option?.Message ?? ''
+            },
+            {
+                failed:
+                    !(Number(this.entity.BrandManagementId ?? 0) > 0),
+                message:
+                    'Brand is required.'
             },
             {
                 failed:
@@ -1195,6 +1557,12 @@ implements OnInit, OnDestroy
 
             ServiceSubCategoryId:
                 Number(this.entity.ServiceSubCategoryId),
+
+            BrandManagementId:
+                Number(this.entity.BrandManagementId ?? 0) || null,
+
+            ChecklistLaborChartIds:
+                [...(this.entity.ChecklistLaborChartIds ?? [])],
 
             ServiceName:
                 this.entity.ServiceName.trim(),

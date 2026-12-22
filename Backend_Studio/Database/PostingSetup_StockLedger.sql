@@ -102,7 +102,7 @@ VALUES
     ('VAT-SV', 'VAT - Service Charges', 'VAT Current Account',
      'Output VAT on service charges (services are sold only).',
      'Service invoices',
-     'SUB-002-002-011', 'GLR-002-002-011-00003', true, 3),
+     '', 'GLR-002-002-011-00003', true, 3),
 
     ('VAT-AC', 'VAT - Accessories', 'VAT Current Account',
      'Input and output VAT of accessories.',

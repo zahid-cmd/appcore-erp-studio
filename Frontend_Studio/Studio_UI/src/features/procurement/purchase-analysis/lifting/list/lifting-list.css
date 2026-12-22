@@ -101,3 +101,147 @@
 {
     color:#3b82f6;
 }
+
+/* =====================================================================
+   ANALYSIS TABLE : one font size, one row height (owner 2026-12-08)
+===================================================================== */
+
+.lf-an
+{
+    font-size:13.5px;
+}
+
+/* the head : the bands, then the figures, all the same size */
+.lf-an thead th
+{
+    height:38px;
+    padding:0 12px;
+    background:#f5f8fd;
+    color:#475569;
+    font-size:11.5px !important;
+    font-weight:600;
+    letter-spacing:.04em;
+    text-transform:uppercase;
+    vertical-align:middle;
+}
+
+.lf-an thead tr + tr th
+{
+    top:38px;
+    border-bottom:2px solid #1e3a8a;
+}
+
+.lf-an .lf-band-h
+{
+    border-bottom:1px solid #dbe3ee;
+    color:#1e3a8a !important;
+    text-align:center !important;
+}
+
+.lf-an .lf-name-h
+{
+    border-bottom:2px solid #1e3a8a;
+    vertical-align:bottom;
+    padding-bottom:10px;
+}
+
+/* a line between the three bands */
+.lf-an .lf-first,
+.lf-an .lf-band-h
+{
+    border-left:1px solid #dbe3ee;
+}
+
+/* the rows */
+.lf-an td
+{
+    height:56px;
+    padding:0 12px;
+    border-bottom:1px solid #eef2f7;
+    color:#334155;
+    font-size:13.5px;
+    vertical-align:middle;
+}
+
+.lf-an tbody tr:hover td
+{
+    background:#f8fbff;
+}
+
+.lf-an td.lf-actual
+{
+    color:#0f172a;
+    font-weight:700;
+}
+
+.lf-an .lf-who strong
+{
+    font-size:13.5px;
+    font-weight:700;
+}
+
+.lf-an .lf-who span
+{
+    font-size:12px;
+}
+
+.lf-an .lf-who .lf-code
+{
+    font-size:11.5px;
+}
+
+/* a model / segment line */
+.lf-an .lf-child-row td
+{
+    height:40px;
+    background:#fafcff;
+    font-size:13px;
+}
+
+.lf-an .lf-name.lf-child
+{
+    padding-left:48px !important;
+}
+
+/* achieved : the % over a bar, the same in every band */
+.lf-an .lf-pct span
+{
+    font-size:13.5px;
+    font-weight:700;
+}
+
+.lf-an .lf-bar
+{
+    width:72px;
+    height:5px;
+    margin-top:5px;
+}
+
+/* deviation : plain, blue when over */
+.lf-an .lf-down
+{
+    font-style:normal;
+}
+
+/* last year : quieter */
+.lf-an td.lf-ly
+{
+    background:#fafbfd;
+    color:#475569;
+}
+
+/* the total */
+.lf-an tfoot td
+{
+    height:50px;
+    border-top:2px solid #1e3a8a;
+    background:#eef3fb;
+    color:#0f172a;
+    font-size:13.5px;
+    font-weight:800;
+}
+
+.lf-an tfoot td.lf-ly
+{
+    background:#e8eef8;
+}

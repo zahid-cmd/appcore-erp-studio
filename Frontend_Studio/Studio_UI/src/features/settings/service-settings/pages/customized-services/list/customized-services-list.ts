@@ -368,6 +368,11 @@ implements OnInit, OnDestroy
         number | null =
         null;
 
+    // The sub category tabs (owner 2026-12-10)
+    private subCategoryTabs:
+        { id:string; label:string; subCategoryId:number }[] =
+    [];
+
     //===========================================================
     // Progress Dialog Settings
     //===========================================================
@@ -927,6 +932,13 @@ implements OnInit, OnDestroy
         this.selectedTab =
             value;
 
+        // A sub category tab (owner 2026-12-10) : known by its code
+        this.selectedSubCategoryId =
+            this.subCategoryTabs.find(x => x.id === value)?.subCategoryId ?? null;
+
+        this.currentPage =
+            1;
+
         this.applyFilters();
 
         this.cdr.detectChanges();
@@ -1021,6 +1033,34 @@ implements OnInit, OnDestroy
                                     Number(option.ServiceSubCategoryId)
                             })
                         )
+                    ];
+
+                    // One tab per sub category (owner 2026-12-10) :
+                    // the tab is the sub category's code, its label
+                    // the name as it is on Service Sub Category now
+                    this.subCategoryTabs =
+                        (response.SubCategories ?? []).map(
+                            option =>
+                            ({
+                                id:
+                                    `sub:${option.SubCategoryCode}`,
+
+                                label:
+                                    option.SubCategoryName,
+
+                                subCategoryId:
+                                    Number(option.ServiceSubCategoryId)
+                            })
+                        );
+
+                    this.tabs =
+                    [
+                        {
+                            id:'all',
+                            label:'All Customized Services'
+                        },
+
+                        ...this.subCategoryTabs.map(x => ({ id:x.id, label:x.label }))
                     ];
 
                     this.cdr.detectChanges();

@@ -34,12 +34,12 @@
 
 .vp-period
 {
-    width: 140px;
+    width: 170px;
 }
 
 .vp-period app-dropdown
 {
-    --dropdown-width: 140px;
+    --dropdown-width: 170px;
 }
 
 .vp-date
@@ -941,4 +941,425 @@
         opacity: 1;
         transform: none;
     }
+}
+
+/* ---------------- Type tabs : Motor Bikes / Spare Parts &
+   Lubricants / Accessories (2026-12-15) ---------------- */
+
+.vp-types
+{
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin: 0 0 8px;
+}
+
+.vp-types-note
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 12px;
+    border: 1px solid #cfe0fb;
+    border-radius: 999px;
+    background: #f3f8ff;
+    color: #1e3a8a;
+    font-size: 12.5px;
+}
+
+
+/* =====================================================================
+   PAY VAT : a full page, not a pop-up (owner 2026-12-15). The list's
+   header, tabs, toolbar, table and summary make room for it.
+===================================================================== */
+
+.vp-paying > app-page-header,
+.vp-paying > .vp-types,
+.vp-paying > app-page-toolbar,
+.vp-paying > .vp-setup-note,
+.vp-paying > app-page-canvas,
+.vp-paying > app-summary-line
+{
+    display: none !important;
+}
+
+.vpm-page
+{
+    flex: 1 1 auto;
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    min-height: 0;
+}
+
+.vpm-sheet
+{
+    flex: 1 1 auto;
+    max-width: none;
+    max-height: none;
+    height: auto;
+    min-height: 0;
+    border: 1px solid #dbe4f2;
+    border-radius: 16px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, .06);
+    animation: none;
+}
+
+.vpm-back
+{
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, .9);
+    color: #334155;
+    font-size: 15px;
+    cursor: pointer;
+    transition: background .15s ease, color .15s ease;
+}
+
+.vpm-back:hover:not(:disabled)
+{
+    background: #ffffff;
+    color: #1d4ed8;
+}
+
+.vpm-head-from
+{
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 12px;
+    border: 1px solid #cfdcf2;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .75);
+    color: #475569;
+    font-size: 13px;
+    white-space: nowrap;
+}
+
+.vpm-head-from b
+{
+    color: #1e293b;
+}
+
+.vpm-col-x
+{
+    width: 40px;
+}
+
+.vpm-drop
+{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: #94a3b8;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.vpm-drop:hover
+{
+    background: #ffe4e6;
+    color: #be123c;
+}
+
+
+/* VAT Challan (left top) and the adjustment (right top) : one fixed
+   height, so the two rows line up (owner 2026-12-15) */
+.vpm-top
+{
+    flex: 0 0 132px;
+}
+
+.vpm-top .vpm-grid
+{
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.1fr);
+    align-items: end;
+}
+
+.vpm-top .vpm-copy
+{
+    grid-column: auto;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+    flex-wrap: nowrap;
+    min-width: 0;
+}
+
+/* the total of a card : its footer, always seen */
+.vpm-card-foot
+{
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 28px;
+    min-height: 40px;
+    padding: 0 54px 0 14px;
+    border-top: 1px solid #dbe4f2;
+    background: #f4f8fe;
+    color: #1e293b;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.vpm-card-foot strong
+{
+    min-width: 96px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+
+/* VAT Payment No (made by the system), Payment Date, Challan No
+   (optional), Challan Copy : one row */
+.vpm-top .vpm-grid
+{
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+}
+
+.vpm-auto-no
+{
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    height: 36px;
+    margin-bottom: 6px;
+    padding: 0 12px;
+    border: 1px dashed #b9cdef;
+    border-radius: 8px;
+    background: #f3f7ff;
+    min-width: 0;
+    box-sizing: content-box;
+    padding-top: 6px;
+    padding-bottom: 6px;
+}
+
+.vpm-auto-no span
+{
+    color: #64748b;
+    font-size: 11.5px;
+    line-height: 1;
+}
+
+.vpm-auto-no strong
+{
+    color: #1d4ed8;
+    font-size: 13.5px;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-variant-numeric: tabular-nums;
+}
+
+/* the x of a chassis row : no "..." beside it */
+.vpm-table td.vpm-x-cell
+{
+    padding: 0;
+    overflow: visible;
+    text-overflow: clip;
+}
+
+.vpm-col-x
+{
+    width: 44px;
+}
+
+/* Payment Desk : Mode, Account / Amount, Bank Reference, Add */
+.vpm-entry.vpm-desk-grid
+{
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    align-items: end;
+}
+
+.vpm-desk-grid > :nth-child(2)
+{
+    grid-column: 2 / -1;
+}
+
+.vpm-desk-grid .vpm-add
+{
+    grid-column: 3;
+    justify-self: end;
+    align-self: end;
+    margin: 0;
+}
+
+.vp-entry
+{
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+
+/* Payment Desk : a fixed height, the payments scroll inside, the
+   totals are its footer (owner 2026-12-15) */
+.vpm-desk-card
+{
+    flex: 0 0 auto;
+}
+
+/* room for two payments (Cash + Bank) with no scroll; more scroll */
+.vpm-desk-card .vpm-desk-rows
+{
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    padding: 8px 14px 8px;
+    overflow-y: auto;
+}
+
+.vpm-desk-card .vpm-entry
+{
+    padding-bottom: 4px;
+}
+
+.vpm-desk-card .vpm-adjusted
+{
+    flex: 1 1 auto;
+}
+
+.vpm-desk-foot
+{
+    padding: 0 14px;
+    gap: 26px;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: #475569;
+}
+
+.vpm-desk-foot b
+{
+    margin-left: 6px;
+    color: #1e293b;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.vpm-desk-foot .vpm-rose b
+{
+    color: #be123c;
+}
+
+/* VAT Challan : the four boxes have one height and one look */
+.vpm-top .vpm-grid
+{
+    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1fr);
+    align-items: start;
+}
+
+.vpm-top .vpm-copy
+{
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+}
+
+.vpm-top .vpm-copy-label
+{
+    margin-bottom: 10px;
+    color: #334155;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: normal;
+}
+
+.vpm-top .vpm-upload,
+.vpm-top .vpm-file
+{
+    box-sizing: border-box;
+    width: 100%;
+    height: 36px;
+    padding: 0 12px;
+    border: 1px solid #d9e5f2;
+    border-radius: 12px;
+    background: #ffffff;
+    font-size: 14px;
+    justify-content: flex-start;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.vpm-top .vpm-file .vpm-remove
+{
+    margin-left: auto;
+}
+
+
+/* the payments are listed once, on the Vouchers rows, with their
+   remove icon (owner 2026-12-15) : the desk has no list of its own */
+.vpm-drop-red
+{
+    color: #e11d48;
+}
+
+.vpm-desk-card .vpm-entry
+{
+    padding-bottom: 10px;
+}
+
+
+/* Copy Chassis on the detail header */
+.vp-copy
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+    height: 28px;
+    padding: 0 12px;
+    border: 1px solid #c7d7fe;
+    border-radius: 8px;
+    background: #f5f8ff;
+    color: #1e3a8a;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.vp-copy:hover
+{
+    background: #e8efff;
+}
+
+
+/* Total row of the chassis detail */
+.vp-mini tfoot td
+{
+    border-top: 1px solid #c7d7fe;
+    border-bottom: 0;
+    background: #f5f8ff;
+    color: #1e3a8a;
+    font-weight: 700;
+}
+
+
+/* View (read only) : the payment as saved - no buttons, no entry row */
+.vpm-view .vpm-body button,
+.vpm-view .vpm-entry
+{
+    display: none !important;
+}
+
+.vpm-view .vpm-body
+{
+    cursor: default;
 }

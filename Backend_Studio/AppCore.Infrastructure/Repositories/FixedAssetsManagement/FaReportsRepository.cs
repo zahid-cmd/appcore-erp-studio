@@ -91,9 +91,20 @@ public class FaReportsRepository
 
         var disposals =
             await _context.Set<FaDisposals>().AsNoTracking()
-                .Where(x => !x.IsDeleted && x.DisposalDate <= last)
+                .Where(x => !x.IsDeleted && !x.IsPart && x.DisposalDate <= last)
                 .Select(x => new { x.FaAssetId, x.DisposalDate, x.Cost, x.Accumulated })
                 .ToListAsync();
+
+        // Parts of group cards that left (owner 2026-12-15), of any
+        // date : the card holds what is left today, so every part is
+        // put back to get the card as it was, and the parts up to
+        // the period end are then shown as disposals
+        var parts =
+            (await _context.Set<FaDisposals>().AsNoTracking()
+                .Where(x => !x.IsDeleted && x.IsPart)
+                .Select(x => new { x.FaAssetId, x.DisposalDate, x.Cost, x.Accumulated, x.ImprovementOut, x.OpeningOut })
+                .ToListAsync())
+            .ToLookup(x => x.FaAssetId);
 
         var charges =
             await (
@@ -132,13 +143,27 @@ public class FaReportsRepository
 
             decimal chargedIn = chargedBy[a.FaAssetId].Where(x => x.Date >= first).Sum(x => x.Amount);
 
-            row.CostOpening += before ? a.Cost : 0;
-            row.Additions += before ? 0 : a.Cost;
+            var mine = parts[a.FaAssetId].ToList();
+
+            // the card as it was bought
+            decimal fullCost = a.Cost + mine.Sum(x => x.Cost - x.ImprovementOut);
+
+            decimal fullOpening = a.OpeningAccumulated + mine.Sum(x => x.OpeningOut);
+
+            var partsBefore = mine.Where(x => x.DisposalDate < first).ToList();
+
+            var partsIn = mine.Where(x => x.DisposalDate >= first && x.DisposalDate <= last).ToList();
+
+            row.CostOpening += before ? fullCost - partsBefore.Sum(x => x.Cost - x.ImprovementOut) : 0;
+            row.Additions += before ? 0 : fullCost;
 
             // the depreciation an opening card came with : before
             // the period when the card is, otherwise of the period
-            row.DepOpening += before ? a.OpeningAccumulated + chargedBefore : 0;
-            row.Charge += (before ? 0 : a.OpeningAccumulated + chargedBefore) + chargedIn;
+            row.DepOpening += before ? fullOpening + chargedBefore - partsBefore.Sum(x => x.Accumulated) : 0;
+            row.Charge += (before ? 0 : fullOpening + chargedBefore) + chargedIn;
+
+            row.Disposals += partsIn.Sum(x => x.Cost - x.ImprovementOut);
+            row.DepOnDisposals += partsIn.Sum(x => x.Accumulated);
 
             if (disposal != null)
             {

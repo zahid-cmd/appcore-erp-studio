@@ -372,6 +372,8 @@ export function salesInvoiceDocumentHtml
         // Switch "Show Discount on Print" (default ON; the office
         // copy always shows the discounts)
         showDiscount?:boolean;
+        // "Show VAT on Print" (default ON; the office copy always shows it)
+        showVat?:boolean;
         // MB : switch "Show Registration on Print" (default ON; the
         // office copy always shows it)
         showRegistration?:boolean;
@@ -404,6 +406,8 @@ function salesInvoiceCopyHtml
         stamp:boolean;
         customerPayments:boolean;
         showDiscount?:boolean;
+        // "Show VAT on Print" (default ON; the office copy always shows it)
+        showVat?:boolean;
         showRegistration?:boolean;
         showWorkflow?:boolean;
     },
@@ -587,7 +591,7 @@ ${showSpecial ? '<td class="vd-r">-</td>' : ''}
             status === 'Approved'
                 ? '<div class="si-fine">Approved, not yet posted : no stock moved, no journal and no receipt yet.</div>'
                 : '',
-            invoice.VatApplicable
+            invoice.VatApplicable && (office || options.showVat !== false)
                 ? `<div class="si-fine">Prices include VAT.</div>`
                 : '',
             office && invoice.RegistrationStatus === 'Reversed'
@@ -675,6 +679,8 @@ export function salesMoneyReceiptHtml
         legal:boolean;
         stamp:boolean;
         showDiscount?:boolean;
+        // "Show VAT on Print" (default ON; the office copy always shows it)
+        showVat?:boolean;
         showRegistration?:boolean;
     }
 ):

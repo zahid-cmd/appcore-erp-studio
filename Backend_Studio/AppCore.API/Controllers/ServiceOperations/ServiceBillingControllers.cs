@@ -106,8 +106,29 @@ public class ServiceInvoicesController
             "The service invoice could not be posted.");
 
     [HttpPut("{publicId:guid}/deliver")]
-    public Task<IActionResult> Deliver(Guid publicId) =>
-        Save("Update", userId => _repository.DeliverAsync(publicId, userId), "The delivery could not be saved.");
+    public Task<IActionResult> Deliver(Guid publicId, [FromBody] DeliverServiceInvoiceDto? dto) =>
+        Save("Update", userId => _repository.DeliverAsync(publicId, userId, dto?.DeliveryDate), "The delivery could not be saved.");
+
+    // Credit Allowed (owner 2026-12-08) : set from the Receive
+    // Payment pop-up by a user with the page action Credit Sale,
+    // while the switch Credit on Service Invoices is on
+    [HttpGet("credit-access")]
+    public Task<IActionResult> GetCreditAccess() =>
+        Run(
+            async () => Ok(new ServiceCreditAccessDto { AllowCredit = await _repository.CreditSwitchAsync(), CanCredit = await CanCreditAsync() }),
+            "The credit permission could not be read.");
+
+    [HttpPut("{publicId:guid}/allow-credit")]
+    public async Task<IActionResult> AllowCredit(Guid publicId, [FromBody] AllowServiceCreditDto? dto)
+    {
+        bool canCredit = await CanCreditAsync();
+
+        long userId = UserId;
+
+        return await Run(
+            async () => Ok(await _repository.AllowCreditAsync(publicId, dto?.Amount ?? 0m, canCredit, userId)),
+            "The credit could not be saved.");
+    }
 
     // Due Collection (owner 2026-12-01) : the Receive Payment icon
     // of a row on the list. The permission is the Receipt Voucher
@@ -262,6 +283,16 @@ public class ServiceReturnsController
     public Task<IActionResult> GetInvoice(Guid publicId) =>
         Run(async () => Ok(await _repository.GetAsync(publicId)), "The service invoice could not be loaded.");
 
+    // The number a new return would get
+    [HttpGet("next-no")]
+    public Task<IActionResult> GetNextNo([FromQuery] long branchId, [FromQuery] string? date) =>
+        Run(async () => Ok(new { ReturnNo = await _repository.PeekReturnNoAsync(branchId, date) }), "The return number could not be loaded.");
+
+    // The journal the return of the invoice posts (read only)
+    [HttpGet("invoice/{publicId:guid}/journal")]
+    public Task<IActionResult> GetJournal(Guid publicId, [FromQuery] bool cancelReceipt = false) =>
+        Run(async () => Ok(await _repository.GetReturnJournalAsync(publicId, cancelReceipt)), "The journal of the return could not be loaded.");
+
     [HttpGet("history")]
     public Task<IActionResult> GetHistory() => History("ServiceReturns");
 
@@ -299,6 +330,11 @@ public class FreeServiceClaimsController
     [HttpGet("lookups")]
     public Task<IActionResult> GetLookups() =>
         Run(async () => Ok(await _repository.GetLookupsAsync()), "The claim lists could not be loaded.");
+
+    // the number the next claim of the brand gets on the date
+    [HttpGet("next-no/{brandId:long}")]
+    public Task<IActionResult> GetNextNo(long brandId, [FromQuery] string? date) =>
+        Run(async () => Ok(new { ClaimNo = await _repository.NextClaimNoAsync(brandId, date) }), "The claim number could not be read.");
 
     [HttpGet("lines/{brandId:long}")]
     public Task<IActionResult> GetLines(long brandId) =>

@@ -75,7 +75,11 @@ public partial class JobCardsRepository
         return $"{position}{suffix} service - {type}";
     }
 
-    private async Task<List<JobCardLastServiceOptionDto>> LastServiceOptionsAsync(long? brandId = null)
+    private Task<List<JobCardLastServiceOptionDto>> LastServiceOptionsAsync(long? brandId = null) =>
+        LastServiceOptionsAsync(_context, brandId);
+
+    // (the Service Estimate offers the same list : owner 2026-12-17)
+    internal static async Task<List<JobCardLastServiceOptionDto>> LastServiceOptionsAsync(AppCore.Infrastructure.Persistence.AppDbContext _context, long? brandId)
     {
         var policies =
             await _context.Set<ServicePolicyEntity>().AsNoTracking()

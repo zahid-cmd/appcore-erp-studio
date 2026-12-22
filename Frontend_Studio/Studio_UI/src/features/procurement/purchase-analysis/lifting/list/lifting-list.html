@@ -207,15 +207,15 @@
                                     <th colspan="3" class="lf-band-h lf-band-ly">Last year</th>
                                 </tr>
                                 <tr>
-                                    <th class="lf-num">Target</th>
+                                    <th class="lf-num lf-first">Target</th>
                                     <th class="lf-num">Actual</th>
                                     <th class="lf-num">Deviation</th>
                                     <th class="lf-num">Achieved</th>
-                                    <th class="lf-num">Target</th>
+                                    <th class="lf-num lf-first">Target</th>
                                     <th class="lf-num">Actual</th>
                                     <th class="lf-num">Deviation</th>
                                     <th class="lf-num">Achieved</th>
-                                    <th class="lf-num lf-ly">Month</th>
+                                    <th class="lf-num lf-first lf-ly">Month</th>
                                     <th class="lf-num lf-ly">To date</th>
                                     <th class="lf-num lf-ly">Growth</th>
                                 </tr>
@@ -256,7 +256,7 @@
                 canvasFooter
                 class="lf-an-foot">
                 <i class="fas fa-circle-info"></i>
-                Figures in {{ unitLabel }}. Actual = posted purchases less posted purchase returns{{ units ? ', from the lifting\'s distributor' : '' }}. Each lifting counts from the start of its own target year.
+                Figures in {{ unitLabel }}. Actual = posted purchases less posted purchase returns{{ units ? ' of the brand, from its supplier' : '' }}. Each lifting counts from the start of its own target year.
             </div>
 
         </app-page-canvas>
@@ -307,7 +307,7 @@
             <td class="lf-name">Total</td>
         }
 
-        <td class="lf-num">{{ amountText(line.month.target) }}</td>
+        <td class="lf-num lf-first">{{ amountText(line.month.target) }}</td>
         <td class="lf-num lf-actual">{{ amountText(line.month.actual) }}</td>
         <td class="lf-num" [ngClass]="devClass(line.month)">{{ signedText(line.month.actual - line.month.target) }}</td>
         <td class="lf-num lf-pct">
@@ -315,7 +315,7 @@
             <i class="lf-bar"><b [style.width.%]="barOf(pct(line.month))"></b></i>
         </td>
 
-        <td class="lf-num">{{ amountText(line.ytd.target) }}</td>
+        <td class="lf-num lf-first">{{ amountText(line.ytd.target) }}</td>
         <td class="lf-num lf-actual">{{ amountText(line.ytd.actual) }}</td>
         <td class="lf-num" [ngClass]="devClass(line.ytd)">{{ signedText(line.ytd.actual - line.ytd.target) }}</td>
         <td class="lf-num lf-pct">
@@ -323,7 +323,7 @@
             <i class="lf-bar"><b [style.width.%]="barOf(pct(line.ytd))"></b></i>
         </td>
 
-        <td class="lf-num lf-ly">{{ amountText(line.month.lastYear) }}</td>
+        <td class="lf-num lf-first lf-ly">{{ amountText(line.month.lastYear) }}</td>
         <td class="lf-num lf-ly">{{ amountText(line.ytd.lastYear) }}</td>
         <td class="lf-num lf-ly">{{ percentText(growth(line.ytd)) }}</td>
 

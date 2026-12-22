@@ -162,18 +162,7 @@
                                         (valueChange)="onBrand($event)">
                                     </app-search-dropdown>
 
-                                    @if (units)
-                                    {
-                                        <app-textbox
-                                            label="Distributor"
-                                            placeholder="Brand Management > Motor Bikes Supplier"
-                                            [value]="distributorText"
-                                            [readonly]="true">
-                                        </app-textbox>
-                                    }
-                                    @else
-                                    {
-                                        <app-search-dropdown
+                                    <app-search-dropdown
                                             label="Supplier"
                                             placeholder="Choose the supplier"
                                             [items]="supplierItems"
@@ -185,7 +174,6 @@
                                             [required]="true"
                                             (valueChange)="onSupplier($event)">
                                         </app-search-dropdown>
-                                    }
                                 }
 
                                 <app-search-dropdown
@@ -204,7 +192,9 @@
 
                         </section>
 
-                        <section class="ws-card">
+                        <section
+                            class="ws-card"
+                            [class.lf-two]="columns.length > 1">
 
                             <header class="ws-card-head lf-card-head">
                                 <i class="fas fa-calendar-days"></i>
@@ -226,7 +216,15 @@
                             {
                                 @if (columns.length > 1)
                                 {
-                                    <div class="lf-row-title">{{ c.label }}</div>
+                                    <div
+                                        class="lf-row-title"
+                                        [class.is-disabled]="c.disabled">
+                                        {{ c.label }}
+                                        @if (c.disabled)
+                                        {
+                                            <span class="lf-row-note"><i class="fas fa-bolt"></i> Electric brand : no lubricant</span>
+                                        }
+                                    </div>
                                 }
 
                                 <!-- 12 month tiles and the year -->
@@ -236,6 +234,7 @@
                                     {
                                         <label
                                             class="lf-tile"
+                                            [class.is-disabled]="c.disabled"
                                             [class.is-set]="isSet(c, m)"
                                             [class.is-differs]="differs(m, c.measure) && c.segment === ''"
                                             [title]="differs(m, c.measure) && c.segment === '' ? 'The models add up to ' + amountText(modelSum(m, c.measure)) : ''">
@@ -248,7 +247,8 @@
                                                 class="lf-tile-in"
                                                 [placeholder]="placeholderOf(c, m)"
                                                 [value]="text(0, c.segment, m, c.measure)"
-                                                [readOnly]="locked"
+                                                [readOnly]="locked || !!c.disabled"
+                                                [disabled]="!!c.disabled"
                                                 (focus)="onFocus(cellInput)"
                                                 (change)="onCell(0, c.segment, m, c.measure, cellInput)"
                                                 (keydown.enter)="cellInput.blur()">
@@ -404,11 +404,13 @@
                             }
                             @else
                             {
-                                <table class="lf-months">
+                                <table class="lf-months lf-tva">
 
                                     <colgroup>
-                                        <col class="lf-col-month">
-                                        <col><col><col><col class="lf-col-pct"><col><col class="lf-col-pct">
+                                        <col class="lf-tva-month">
+                                        <col><col><col>
+                                        <col class="lf-tva-ach">
+                                        <col><col class="lf-tva-growth">
                                     </colgroup>
 
                                     <thead>
@@ -457,7 +459,7 @@
 
                                 <p class="lf-note">
                                     <i class="fas fa-circle-info"></i>
-                                    Figures in {{ analysisUnit }}. Actual = posted purchases less posted purchase returns{{ units ? ' from ' + distributorText : '' }}.
+                                    Figures in {{ analysisUnit }}. Actual = posted purchases less posted purchase returns{{ units ? ' of the brand, from this supplier' : '' }}.
                                     @if (units && (analysis.OtherSupplierQty || 0) > 0)
                                     {
                                         {{ amountText(analysis.OtherSupplierQty) }} bikes of the brand came from other suppliers in the year and are not counted.

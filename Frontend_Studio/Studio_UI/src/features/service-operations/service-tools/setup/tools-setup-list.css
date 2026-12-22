@@ -1,0 +1,35 @@
+/* Tools Setup (Service Operations > Service Tools) : blue, deep grey
+   and white only (owner 2026-12-14) */
+
+@import '../../../../shared/styles/app-list-page.css';
+
+.ts-mode
+{
+    display:inline-flex;
+    align-items:center;
+    gap:8px;
+    padding:6px 14px;
+    border:1px solid #bfdbfe;
+    border-radius:999px;
+    background:#eff6ff;
+    color:#1e3a8a;
+    font-size:12.5px;
+    font-weight:600;
+}
+
+.ts-foot
+{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    width:100%;
+    box-sizing:border-box;
+    padding:0 22px;
+    color:#64748b;
+    font-size:12.5px;
+}
+
+.ts-foot i
+{
+    color:#3b82f6;
+}

@@ -85,7 +85,10 @@ public class WorkshopConfigurations
         builder.Property(x => x.IssueToMultipleJobs).IsRequired();
         builder.Property(x => x.IssueBulkPerJob).IsRequired();
         builder.Property(x => x.AllowCreditInvoice).IsRequired();
+        builder.Property(x => x.ItemDiscountForMembers).IsRequired();
+        builder.Property(x => x.ShowVatOnInvoicePrint).IsRequired();
         builder.Property(x => x.DiagnosisSuggests).IsRequired();
+        builder.Property(x => x.CafeMaxDiscountPercent).HasPrecision(5, 2);
     }
 
     public void Configure(EntityTypeBuilder<JobCards> builder)
@@ -104,6 +107,8 @@ public class WorkshopConfigurations
         builder.Property(x => x.WorkDoneAt);
         builder.Property(x => x.ReworkCount);
 
+        builder.Property(x => x.NoPartsRequired);
+
         builder.Property(x => x.LastServiceTaken).IsRequired().HasMaxLength(160);
         builder.Property(x => x.ChassisNo).IsRequired().HasMaxLength(50);
         builder.Property(x => x.EngineNo).IsRequired().HasMaxLength(50);
@@ -115,6 +120,10 @@ public class WorkshopConfigurations
         builder.Property(x => x.Mobile).IsRequired().HasMaxLength(20);
         builder.Property(x => x.FuelLevel).IsRequired().HasMaxLength(15);
         builder.Property(x => x.JobType).IsRequired().HasMaxLength(30);
+        builder.Property(x => x.SpecialCustomizedServiceId);
+        builder.Property(x => x.AssignDate);
+        builder.Property(x => x.RequirementDate);
+        builder.Property(x => x.WorkDoneOn);
         builder.Property(x => x.BasicRequirement).IsRequired().HasMaxLength(1000);
         builder.Property(x => x.PickupDrop).IsRequired();
         builder.Property(x => x.Status).IsRequired().HasMaxLength(15);

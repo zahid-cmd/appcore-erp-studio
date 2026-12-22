@@ -333,6 +333,7 @@
     @if (collectTarget)
     {
         <app-due-collection-dialog
+            (date)="onCollectDate($event)"
             [target]="collectTarget"
             (collect)="onCollectDue($event)"
             (closed)="closeCollect()">

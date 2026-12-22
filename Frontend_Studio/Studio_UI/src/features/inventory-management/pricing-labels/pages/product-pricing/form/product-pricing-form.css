@@ -4221,3 +4221,80 @@ tr.pp-inv-nolast .pp-inv-none
     background: #eef2ff;
     color: #3730a3;
 }
+
+
+
+/* ============================================================
+   New Pricing (owner 2026-12-16) : Price Change Information two
+   thirds; on the right Pricing Basis over a short Remarks; then
+   the invoice lines
+============================================================ */
+
+.pof-grid.pp-new
+{
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+}
+
+/* The wider card : four fields in a row, the invoice below */
+.pp-new .pof-fields.pp-info-fields
+{
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+/* Pricing Basis in the narrow column : the title with its
+   buttons on the first line, the chips / the controls below */
+.pp-new .pur-tb-row
+{
+    flex-wrap: wrap;
+    row-gap: 6px;
+}
+
+.pp-new .pur-tb-sep
+{
+    display: none;
+}
+
+.pp-new .pur-tb-note
+{
+    margin-left: auto;
+}
+
+.pp-new .pur-tb-row > .pof-terms-toggle
+{
+    margin-left: 0;
+}
+
+.pp-new .pur-tb-body
+{
+    order: 5;
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    row-gap: 6px;
+}
+
+.pp-new .pur-tb-edit
+{
+    gap: 10px;
+}
+
+.pp-new .pur-tb-body > .pof-terms-source
+{
+    display: block;
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+@media (max-width: 1100px)
+{
+    .pof-grid.pp-new
+    {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .pp-new .pof-fields.pp-info-fields
+    {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}

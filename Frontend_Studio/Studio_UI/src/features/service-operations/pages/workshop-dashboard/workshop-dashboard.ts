@@ -42,6 +42,9 @@ import { SearchBoxComponent } from '../../../../shared/components/utilities/sear
 import { CommandCenterComponent } from '../../../../shared/components/utilities/command-center/command-center';
 import { ToastComponent } from '../../../../shared/components/utilities/toast/toast';
 import { ToastService } from '../../../../shared/components/utilities/toast/toast.service';
+import { ConfirmDialogComponent } from '../../../../shared/components/utilities/confirm-dialog/confirm-dialog';
+import { ProgressDialogComponent } from '../../../../shared/components/utilities/progress-dialog/progress-dialog';
+import { WsStartQueueComponent } from '../../shared/start-queue/ws-start-queue';
 
 import { WsService } from '../../shared/ws.service';
 
@@ -96,7 +99,10 @@ interface Option
         SearchDropdownComponent,
         SearchBoxComponent,
         CommandCenterComponent,
-        ToastComponent
+        ToastComponent,
+        ConfirmDialogComponent,
+        ProgressDialogComponent,
+        WsStartQueueComponent
     ],
 
     templateUrl:'./workshop-dashboard.html',

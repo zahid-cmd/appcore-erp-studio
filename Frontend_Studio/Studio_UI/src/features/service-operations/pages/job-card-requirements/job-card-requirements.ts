@@ -5,6 +5,7 @@ import
 {
     Component,
     OnInit,
+    DoCheck,
     ChangeDetectorRef,
     DestroyRef,
     inject
@@ -34,6 +35,8 @@ import { StepTabsComponent, StepTabsStep } from '../../../../shared/components/l
 import { WorkspaceArtComponent } from '../../../../shared/components/layout/workspace-art/workspace-art';
 import { SearchDropdownComponent } from '../../../../shared/components/controls/search-dropdown/search-dropdown';
 import { TextboxComponent } from '../../../../shared/components/controls/textbox/textbox';
+import { DatepickerComponent } from '../../../../shared/components/controls/datepicker/datepicker';
+import { textToDate as hrToDate, dateToText as hrToText } from '../../../../shared/utils/date-text';
 import { SearchBoxComponent } from '../../../../shared/components/utilities/search-box/search-box';
 import { CommandCenterComponent } from '../../../../shared/components/utilities/command-center/command-center';
 import { ListTableColumn, ListTableComponent } from '../../../../shared/components/layout/list-table/list-table';
@@ -54,7 +57,9 @@ import
     JobCard,
     JobCardLookups,
     JobRequirement,
+    JobRequirementDiscount,
     JobRequirementEstimate,
+    SaveJobRequirement,
     PartBin,
     WsPartOption,
     wsBinText,
@@ -140,6 +145,7 @@ interface ServiceLine
         WorkspaceArtComponent,
         SearchDropdownComponent,
         TextboxComponent,
+        DatepickerComponent,
         SearchBoxComponent,
         CommandCenterComponent,
         ListTableComponent,
@@ -154,7 +160,7 @@ interface ServiceLine
     styleUrl:'./job-card-requirements.css'
 })
 export class JobCardRequirementsPage
-implements OnInit
+implements OnInit, DoCheck
 {
     private readonly ws = inject(WsService);
 
@@ -387,11 +393,29 @@ implements OnInit
         this.cdr.detectChanges();
     }
 
+    // Parts and lubricants are brand wide (owner 2026-12-12) : the
+    // list offers the ones of the brand of the bike and the ones of
+    // no brand (a category for every bike). One of another brand is
+    // not shown : a SUZUKI lubricant never goes onto a REVOO job. A
+    // bike with no brand known : all of them. A part that is on the
+    // requirement already stays in the list.
+    private partOfBrand(part: WsPartOption):
+        boolean
+    {
+        const brand = Number(this.card?.BrandManagementId) || 0;
+
+        const own = Number(part.BrandManagementId) || 0;
+
+        return !brand || !own || own === brand
+            || this.partLines.some(l => l.ItemKind === part.Kind && l.ItemId === part.Id);
+    }
+
     private buildPartItems():
         void
     {
         this.partItems =
             this.parts
+                .filter(x => this.partOfBrand(x))
                 .filter(x => !this.hideZeroStock || (Number(x.OnHand) || 0) > 0)
                 .filter(x => !this.excludeAccessories || x.Kind !== 'Accessory')
                 .map(x => ({
@@ -421,19 +445,101 @@ implements OnInit
         const onJob =
             this.serviceLines
                 .filter(x => x.ItemId != null)
-                .map(x => `${x.ItemKind}:${x.ItemId}`);
+                // the General Service line of the job is a Customized
+                // Service : it is not offered a second time (owner
+                // 2026-12-11)
+                .map(x => (x.ItemCode === 'GENERAL-SERVICE' || x.ItemCode === 'SPECIAL-SERVICE') ? `Customized:${x.ItemId}` : `${x.ItemKind}:${x.ItemId}`);
 
-        const key = `${this.serviceItems.length}|${this.servicePick ?? ''}|${onJob.join(',')}`;
+        // Brand wide (owner 2026-12-11) : the services of the brand
+        // of the bike and the ones of every brand; a bike with no
+        // brand known : all of them
+        const brand = Number(this.card?.BrandManagementId) || 0;
+
+        // a work the service of the job covers already is not
+        // offered (owner 2026-12-12)
+        const covered = this.coveredWorks;
+
+        const key = `${this.serviceItems.length}|${this.servicePick ?? ''}|${brand}|${this.quickJob ? 'Q' : ''}|${onJob.join(',')}|${[...covered].join(',')}`;
 
         if (key !== this.serviceChoicesKey)
         {
             this.serviceChoicesKey = key;
 
             this.serviceChoicesList =
-                this.serviceItems.filter(x => x.value === this.servicePick || !onJob.includes(String(x.value)));
+                this.serviceItems.filter(x =>
+                    x.value === this.servicePick
+                    || (!onJob.includes(String(x.value)) && !covered.has(String(x.value)) && this.ofBrand(String(x.value), brand)));
         }
 
         return this.serviceChoicesList;
+    }
+
+    // The Labor Chart works the service of the job covers already
+    // (owner 2026-12-12) : the checklist of its General Service /
+    // Special Service, or of the Customized Service on it. They are
+    // not offered again : the same work would be entered twice.
+    // "LaborChart:<id>"; empty when the job has no such service.
+    get coveredWorks():
+        Set<string>
+    {
+        const hasService =
+            this.serviceLines.some(x =>
+                x.ItemId != null
+                && (x.ItemKind === 'Customized' || x.ItemCode === 'GENERAL-SERVICE' || x.ItemCode === 'SPECIAL-SERVICE'));
+
+        return new Set(
+            hasService
+                ? (this.card?.ServiceWorks ?? []).map(x => `LaborChart:${x.LaborChartId}`)
+                : []);
+    }
+
+    get coveredBy():
+        string
+    {
+        return this.card?.ServiceChecklistName || 'the service of the job';
+    }
+
+    // "Kind:Id" -> the brand of the service (0 : every brand)
+    private serviceBrands =
+        new Map<string, number>();
+
+    private ofBrand(key: string, brand: number):
+        boolean
+    {
+        const own = this.serviceBrands.get(key) ?? 0;
+
+        return this.addable(key) && (!brand || !own || own === brand);
+    }
+
+    // What is added here (owner 2026-12-11) : Labor Chart and
+    // Customized Services only. The scheduled service, the General
+    // Service and the membership service come from Job Card Opening.
+    private addable(key: string):
+        boolean
+    {
+        const [kind, id] = key.split(':');
+
+        if (kind !== 'LaborChart' && kind !== 'Customized')
+        {
+            return false;
+        }
+
+        // Quick Service (owner 2026-12-13) : Labor Chart works only.
+        // A Customized Service (Master Services) is a Special Service
+        // job. One that is on the job already stays in the list.
+        if (kind === 'Customized' && this.quickJob
+            && !this.serviceLines.some(x => x.ItemKind === 'Customized' && x.ItemId === Number(id)))
+        {
+            return false;
+        }
+
+        return !(kind === 'Customized' && (this.lookups?.GeneralServiceIds ?? []).includes(Number(id)));
+    }
+
+    get quickJob():
+        boolean
+    {
+        return (this.card?.JobType ?? '') === 'Quick Service';
     }
 
     servicePick:
@@ -482,9 +588,46 @@ implements OnInit
     // List
     //===========================================================
 
+    //===========================================================
+    // Daily Cash Remittance (owner 2026-12-13 : "same rule for all
+    // job list pages, control on the list page only") : while the
+    // cash of an earlier day is not remitted (switch ON) the list
+    // shows the message, its command and its working icons are
+    // greyed. '' = not blocked.
+    //===========================================================
+
+    cashBlock = '';
+
+    private loadCashBlock():
+        void
+    {
+        this.ws.getCashBlock().subscribe(text =>
+        {
+            this.cashBlock = text;
+
+            this.cdr.detectChanges();
+        });
+    }
+
+    // true : stopped, the message was shown
+    private cashStopped():
+        boolean
+    {
+        if (!this.cashBlock)
+        {
+            return false;
+        }
+
+        this.toast.error('Blocked : Cash Not Remitted', this.cashBlock);
+
+        return true;
+    }
+
     loadList():
         void
     {
+        this.loadCashBlock();
+
         this.loading = true;
         this.loadFailed = false;
         this.cdr.detectChanges();
@@ -617,6 +760,11 @@ implements OnInit
     add():
         void
     {
+        if (this.cashStopped())
+        {
+            return;
+        }
+
         void this.router.navigate(['../add'], { relativeTo:this.route });
     }
 
@@ -629,6 +777,11 @@ implements OnInit
     edit(row: any):
         void
     {
+        if (this.cashStopped())
+        {
+            return;
+        }
+
         void this.router.navigate(['../edit', row.PublicId], { relativeTo:this.route });
     }
 
@@ -653,6 +806,9 @@ implements OnInit
                 next:lookups =>
                 {
                     this.lookups = lookups;
+
+                    this.serviceBrands =
+                        new Map((lookups.ServiceItems ?? []).map(x => [`${x.Kind}:${x.Id}`, Number(x.BrandManagementId) || 0] as [string, number]));
 
                     this.serviceItems =
                         (lookups.ServiceItems ?? []).map(x => ({
@@ -682,16 +838,22 @@ implements OnInit
             {
                 next:cards =>
                 {
+                    // (owner 2026-12-08) not the jobs marked No Parts
+                    // Required on Assign Job Card : they do not wait for
+                    // this desk. A part found needed in the middle of
+                    // the work is added from the list (edit icon).
+                    const waits =
+                        (cards ?? []).filter(x => x.Status === 'Assigned' && !x.NoPartsRequired);
+
                     this.jobItems =
-                        (cards ?? [])
-                            .filter(x => x.Status === 'Assigned')
+                        waits
                             .map(x => ({
                                 label:[x.JobCardNo, x.CustomerName, jobToken(x)].filter(v => !!v).join('   -   '),
                                 value:x.PublicId,
                                 token:jobToken(x)
                             }));
 
-                    this.waiting = (cards ?? []).filter(x => x.Status === 'Assigned').length;
+                    this.waiting = waits.length;
 
                     this.jobsLoading = false;
                     this.cdr.detectChanges();
@@ -879,12 +1041,30 @@ implements OnInit
             });
     }
 
+    // The date of the requirement (owner 2026-12-11) : yyyy-MM-dd
+    requirementDate =
+        '';
+
+    readonly asDate = hrToDate;
+
+    onRequirementDate(date: any):
+        void
+    {
+        this.requirementDate = date ? hrToText(date) : '';
+        this.cdr.detectChanges();
+    }
+
     private fill(requirement: JobRequirement):
         void
     {
         const card = requirement.Card;
 
         this.card = card;
+
+        // the date of the requirement : the one given before, else the
+        // Assign Date of the job
+        this.requirementDate =
+            (card.RequirementDate ?? '').substring(0, 10) || (card.AssignDate ?? '').substring(0, 10) || (card.JobDate ?? '').substring(0, 10);
         this.estimate = requirement.Estimate ?? null;
         this.issuedQuantity = Number(requirement.IssuedQuantity) || 0;
 
@@ -935,6 +1115,10 @@ implements OnInit
             }));
 
         this.loadParts(card.BranchId);
+
+        // the parts of the brand of this bike (the list is kept per
+        // service center : another job, another brand)
+        this.buildPartItems();
 
         this.cdr.detectChanges();
     }
@@ -1042,9 +1226,219 @@ implements OnInit
         return round2(this.serviceLines.reduce((sum, x) => sum + this.serviceAmount(x), 0));
     }
 
+    // (after the discount the bill is expected to give)
     get total(): number
     {
-        return round2(this.partsTotal + this.servicesTotal);
+        return round2(this.partsTotal + this.servicesTotal - this.campaignDiscount - this.memberDiscount - this.estimateLess);
+    }
+
+    // The Estimate Charge paid on the estimate of this job (owner
+    // 2026-12-18) : it comes off the bill when the job is on the day
+    // of the estimate, and only when the bill is not smaller than it
+    estimateChargeLess =
+        0;
+
+    estimateChargeText =
+        '';
+
+    get estimateLess(): number
+    {
+        const before = round2(this.partsTotal + this.servicesTotal - this.campaignDiscount - this.memberDiscount);
+
+        return this.estimateChargeLess > 0 && before >= this.estimateChargeLess ? this.estimateChargeLess : 0;
+    }
+
+    //===========================================================
+    // The discount each line is expected to take on the job bill
+    // (owner 2026-12-15) : the better of the Service Campaign and
+    // the membership card, never both. Counted by the API with the
+    // rules of the bill; shown only, nothing is saved.
+    //===========================================================
+
+    campaignText =
+        '';
+
+    memberText =
+        '';
+
+    private discounts =
+        new Map<number, JobRequirementDiscount>();
+
+    private discountKey =
+        '';
+
+    private discountTimer: any =
+        null;
+
+    private discountCall =
+        0;
+
+    ngDoCheck():
+        void
+    {
+        const card = this.card;
+
+        const key =
+            !card || this.mode === 'list'
+                ? ''
+                : card.PublicId + '|'
+                  + this.partLines.map(x => `${x.ItemKind}:${x.ItemId}:${toNumber(x.Quantity) ?? 0}:${x.Rate}`).join(',') + '|'
+                  + this.serviceLines.map(x => `${x.ItemKind}:${x.ItemId}:${x.ItemCode}:${toNumber(x.Quantity) ?? 0}:${toNumber(x.Rate) ?? 0}:${x.IsFree}`).join(',');
+
+        if (key === this.discountKey)
+        {
+            return;
+        }
+
+        this.discountKey = key;
+
+        clearTimeout(this.discountTimer);
+
+        if (!key)
+        {
+            this.discountCall++;
+            this.discounts = new Map<number, JobRequirementDiscount>();
+            this.campaignText = '';
+            this.memberText = '';
+
+            return;
+        }
+
+        this.discountTimer = setTimeout(() => this.loadDiscounts(), 350);
+    }
+
+    private loadDiscounts():
+        void
+    {
+        const card = this.card;
+
+        if (!card)
+        {
+            return;
+        }
+
+        const call = ++this.discountCall;
+        const parts = [...this.partLines];
+        const services = [...this.serviceLines];
+
+        this.ws
+            .getJobRequirementProjection(
+                card.PublicId,
+                {
+                    EstimatePublicId:null,
+                    Parts:parts.map(x => ({
+                        ItemKind:x.ItemKind,
+                        ItemId:x.ItemId,
+                        ItemCode:x.ItemCode,
+                        ItemName:x.ItemName,
+                        Quantity:toNumber(x.Quantity) ?? 0,
+                        Rate:x.Rate,
+                        Amount:this.partAmount(x),
+                        Note:''
+                    })),
+                    Services:services.map(x => ({
+                        ItemKind:x.ItemKind,
+                        ItemId:x.ItemId,
+                        ItemCode:x.ItemCode,
+                        ItemName:x.ItemName,
+                        Quantity:toNumber(x.Quantity) ?? 0,
+                        Rate:toNumber(x.Rate) ?? 0,
+                        Amount:this.serviceAmount(x),
+                        IsFree:x.IsFree,
+                        Note:''
+                    })),
+                    Note:''
+                } as SaveJobRequirement)
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe(
+            {
+                next:result =>
+                {
+                    if (call !== this.discountCall)
+                    {
+                        return;
+                    }
+
+                    const map = new Map<number, JobRequirementDiscount>();
+
+                    parts.forEach((line, i) => { const d = result?.Parts?.[i]; if (d && d.Discount > 0) { map.set(line.key, d); } });
+                    services.forEach((line, i) => { const d = result?.Services?.[i]; if (d && d.Discount > 0) { map.set(line.key, d); } });
+
+                    this.discounts = map;
+                    this.estimateChargeLess = Number(result?.EstimateChargeLess) || 0;
+                    this.estimateChargeText = result?.EstimateChargeText ?? '';
+                    this.campaignText = result?.CampaignNo ? `${result.CampaignNo} - ${result.CampaignName}` : '';
+                    this.memberText = result?.MembershipNo ? `${result.MembershipCardName || 'Membership'} - ${result.MembershipNo}` : '';
+                    this.cdr.detectChanges();
+                },
+                // (the projection only : the page works without it)
+                error:() =>
+                {
+                    if (call === this.discountCall)
+                    {
+                        this.discounts = new Map<number, JobRequirementDiscount>();
+                        this.cdr.detectChanges();
+                    }
+                }
+            });
+    }
+
+    discountOf(line: PartLine | ServiceLine): number
+    {
+        return this.discounts.get(line.key)?.Discount ?? 0;
+    }
+
+    // "Campaign 2%" / "Member 5%" / "Campaign Free"
+    discountNote(line: PartLine | ServiceLine): string
+    {
+        const d = this.discounts.get(line.key);
+
+        if (!d)
+        {
+            return '';
+        }
+
+        return `${d.Source} ${d.IsFree ? 'Free' : (Math.round(d.Percent * 100) / 100) + '%'}`;
+    }
+
+    discountSource(line: PartLine | ServiceLine): string
+    {
+        return this.discounts.get(line.key)?.Source ?? '';
+    }
+
+    partNet(line: PartLine): number
+    {
+        return round2(this.partAmount(line) - this.discountOf(line));
+    }
+
+    serviceNet(line: ServiceLine): number
+    {
+        return round2(this.serviceAmount(line) - this.discountOf(line));
+    }
+
+    private discountSum(lines: (PartLine | ServiceLine)[], source: string): number
+    {
+        return round2(lines.reduce((sum, x) => sum + (this.discountSource(x) === source ? this.discountOf(x) : 0), 0));
+    }
+
+    get partsDiscount(): number
+    {
+        return round2(this.partLines.reduce((sum, x) => sum + this.discountOf(x), 0));
+    }
+
+    get servicesDiscount(): number
+    {
+        return round2(this.serviceLines.reduce((sum, x) => sum + this.discountOf(x), 0));
+    }
+
+    get campaignDiscount(): number
+    {
+        return round2(this.discountSum(this.partLines, 'Campaign') + this.discountSum(this.serviceLines, 'Campaign'));
+    }
+
+    get memberDiscount(): number
+    {
+        return round2(this.discountSum(this.partLines, 'Member') + this.discountSum(this.serviceLines, 'Member'));
     }
 
     //===========================================================
@@ -1212,7 +1606,7 @@ implements OnInit
 
     get shelfTitle(): string
     {
-        return this.shelfKind === 'parts' ? 'Product Shelf - Parts' : 'Product Shelf - Service Charges';
+        return this.shelfKind === 'parts' ? 'Product Shelf - Parts' : 'Service Shelf - Service Charges';
     }
 
     get shelfSubtitle(): string
@@ -1271,7 +1665,7 @@ implements OnInit
         if (kind === 'parts')
         {
             this.shelfProducts =
-                this.parts.map(x =>
+                this.parts.filter(x => this.partOfBrand(x)).map(x =>
                 {
                     const onLine =
                         toNumber(this.partLines.find(l => l.ItemKind === x.Kind && l.ItemId === x.Id)?.Quantity ?? '') ?? 0;
@@ -1306,8 +1700,17 @@ implements OnInit
         }
         else
         {
+            const brand = Number(this.card?.BrandManagementId) || 0;
+
+            const general =
+                this.serviceLines.find(x => (x.ItemCode === 'GENERAL-SERVICE' || x.ItemCode === 'SPECIAL-SERVICE') && x.ItemId != null)?.ItemId ?? null;
+
             this.shelfProducts =
-                (this.lookups?.ServiceItems ?? []).map(x =>
+                (this.lookups?.ServiceItems ?? [])
+                    .filter(x => this.ofBrand(`${x.Kind}:${x.Id}`, brand))
+                    .filter(x => !(x.Kind === 'Customized' && general != null && x.Id === general))
+                    .filter(x => !this.coveredWorks.has(`${x.Kind}:${x.Id}`))
+                    .map(x =>
                 {
                     const onLine =
                         toNumber(this.serviceLines.find(l => l.ItemKind === x.Kind && l.ItemId === x.Id)?.Quantity ?? '') ?? 0;
@@ -1339,7 +1742,7 @@ implements OnInit
 
         if (this.shelfProducts.length === 0)
         {
-            this.toast.error('Product Shelf', kind === 'parts' ? 'The parts are not loaded yet (or the service center has none).' : 'No service is set up (Service Setup).');
+            this.toast.error(kind === 'parts' ? 'Product Shelf' : 'Service Shelf', kind === 'parts' ? 'The parts are not loaded yet (or the service center has none).' : 'No service is set up (Service Setup).');
 
             return;
         }
@@ -1487,7 +1890,7 @@ implements OnInit
     isGeneralLine(line: { ItemKind: string; ItemCode?: string }):
         boolean
     {
-        return line.ItemKind === 'Other' && line.ItemCode === 'GENERAL-SERVICE';
+        return line.ItemKind === 'Other' && (line.ItemCode === 'GENERAL-SERVICE' || line.ItemCode === 'SPECIAL-SERVICE');
     }
 
     // a line of the system : locked
@@ -1673,6 +2076,20 @@ implements OnInit
             return;
         }
 
+        if (item.Kind === 'Customized' && this.quickJob)
+        {
+            this.toast.error('Service Charges', `${item.Name} is a Customized Service : a Quick Service job takes Labor Chart works only. Open a Special Service job for it.`);
+
+            return;
+        }
+
+        if (this.coveredWorks.has(`${item.Kind}:${item.Id}`))
+        {
+            this.toast.error('Service Charges', `${item.Name} is covered by ${this.coveredBy} : it is not added again.`);
+
+            return;
+        }
+
         this.serviceLines =
         [
             ...this.serviceLines,
@@ -1817,6 +2234,13 @@ implements OnInit
             return;
         }
 
+        if (!this.requirementDate)
+        {
+            this.toast.error('Validation', 'Give the date of the requirement.');
+
+            return;
+        }
+
         this.progress.show(this.mode === 'edit' ? 'Updating the requirement' : 'Saving the requirement', card.JobCardNo);
 
         this.ws
@@ -1845,7 +2269,8 @@ implements OnInit
                         IsFree:x.IsFree,
                         Note:x.Note.trim()
                     })),
-                    Note:''
+                    Note:'',
+                    RequirementDate:this.requirementDate
                 })
             .subscribe(
             {

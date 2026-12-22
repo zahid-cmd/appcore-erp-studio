@@ -1,0 +1,956 @@
+/* ===============================================================
+   VAT Payment : Spare Parts & Lubricants / Accessories
+   (hand-written, 2026-12-15). Shown inside the VAT Payment page.
+   =============================================================== */
+
+:host
+{
+    display: contents;
+}
+
+/* Same places as on the Motor Bikes tab : the host takes no box,
+   so these are laid out by the page (.app-list-page) itself */
+
+app-page-toolbar
+{
+    flex: 0 0 auto;
+}
+
+app-page-canvas
+{
+    position: relative;
+    display: flex;
+    flex: 0 1 660px;
+    width: 100%;
+    min-width: 0;
+    min-height: 320px;
+    height: auto;
+    overflow: hidden;
+}
+
+app-summary-line
+{
+    flex: 0 0 auto;
+}
+
+app-form-modal,
+app-history-drawer
+{
+    display: contents;
+}
+
+.vpp-hidden
+{
+    display: none;
+}
+
+
+/* ---------------- Toolbar ---------------- */
+
+.vpp-tools
+{
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+}
+
+.vpp-chip
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 32px;
+    padding: 0 12px;
+    border: 1px solid #cfe0fb;
+    border-radius: 999px;
+    background: #f3f8ff;
+    color: #1e3a8a;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.vpp-chip-soft
+{
+    border-color: #e2e8f0;
+    background: #f8fafc;
+    color: #475569;
+}
+
+.vpp-pay
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 32px;
+    padding: 0 14px;
+    border: 1px solid #1d4ed8;
+    border-radius: 8px;
+    background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
+    color: #ffffff;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.vpp-pay:hover:not(:disabled)
+{
+    background: linear-gradient(180deg, #2f74ea 0%, #1d4ed8 100%);
+}
+
+.vpp-pay:disabled
+{
+    opacity: .5;
+    cursor: not-allowed;
+}
+
+
+/* ---------------- Notes ---------------- */
+
+.vpp-note
+{
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 8px;
+    padding: 8px 14px;
+    border: 1px solid #fde2b8;
+    border-radius: 10px;
+    background: linear-gradient(90deg, #fff8ec 0%, #fffdf7 100%);
+    color: #92400e;
+    font-size: 13px;
+}
+
+.vpp-note-info
+{
+    border-color: #cfe0fb;
+    background: linear-gradient(90deg, #f1f7ff 0%, #fbfdff 100%);
+    color: #1e3a8a;
+}
+
+
+/* ---------------- Pay VAT pop-up ---------------- */
+
+.vpp-form
+{
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.vpp-row
+{
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    align-items: end;
+}
+
+.vpp-paid-from
+{
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 6px 12px;
+    border: 1px dashed #cfd9e8;
+    border-radius: 8px;
+    background: #f8fafc;
+    font-size: 12px;
+    color: #64748b;
+}
+
+.vpp-paid-from strong
+{
+    font-size: 13px;
+    color: #0f172a;
+}
+
+.vpp-grid-wrap
+{
+    max-height: 264px;
+    overflow: auto;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+}
+
+.vpp-grid
+{
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+.vpp-grid th
+{
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: 8px 10px;
+    background: #f1f5fb;
+    color: #334155;
+    font-weight: 600;
+    text-align: left;
+    white-space: nowrap;
+}
+
+.vpp-grid td
+{
+    padding: 6px 10px;
+    border-top: 1px solid #eef2f7;
+    color: #0f172a;
+}
+
+.vpp-grid tfoot td
+{
+    position: sticky;
+    bottom: 0;
+    background: #f8fafc;
+    font-weight: 700;
+}
+
+.vpp-grid .vpp-r
+{
+    text-align: right;
+}
+
+.vpp-grid .vpp-c
+{
+    text-align: center;
+}
+
+.vpp-grid .vpp-in
+{
+    width: 124px;
+}
+
+.vpp-amount
+{
+    width: 104px;
+    height: 30px;
+    padding: 0 8px;
+    border: 1px solid #cfd9e8;
+    border-radius: 7px;
+    background: #ffffff;
+    color: #0f172a;
+    font-family: inherit;
+    font-size: 13px;
+    text-align: right;
+}
+
+.vpp-amount:focus
+{
+    outline: none;
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, .15);
+}
+
+.vpp-amount:disabled
+{
+    background: #f1f5f9;
+    color: #94a3b8;
+}
+
+.vpp-bad-row td
+{
+    background: #fff6f6;
+}
+
+.vpp-issue
+{
+    display: block;
+    color: #b91c1c;
+    font-size: 11.5px;
+}
+
+.vpp-link
+{
+    padding: 0;
+    border: 0;
+    background: none;
+    color: #2563eb;
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.vpp-link:hover
+{
+    text-decoration: underline;
+}
+
+.vpp-sum
+{
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 22px;
+    padding: 10px 14px;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background: #f8fafc;
+    font-size: 13px;
+    color: #475569;
+}
+
+.vpp-sum strong
+{
+    margin-left: 6px;
+    color: #0f172a;
+}
+
+.vpp-sum-main strong
+{
+    font-size: 15px;
+    color: #1d4ed8;
+}
+
+.vpp-foot
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12.5px;
+    color: #64748b;
+}
+
+.vpp-foot-bad
+{
+    color: #b91c1c;
+    font-weight: 600;
+}
+
+.vpp-explain
+{
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.5;
+    color: #475569;
+}
+
+
+/* ===============================================================
+   PAY VAT : a full page, not a pop-up (owner 2026-12-15)
+   =============================================================== */
+
+.vpp-off
+{
+    display: none !important;
+}
+
+.vpp-page
+{
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    border: 1px solid #dbe4f2;
+    border-radius: 16px;
+    background: linear-gradient(180deg, #ffffff 0%, #f6f9ff 100%);
+    box-shadow: 0 1px 3px rgba(15, 23, 42, .06);
+}
+
+.vpp-page-head
+{
+    position: relative;
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 20px;
+    border-bottom: 1px solid #d3dff2;
+    background: linear-gradient(120deg, #dbe7ff 0%, #e8f0ff 50%, #eef6f2 100%);
+}
+
+.vpp-back
+{
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, .9);
+    color: #334155;
+    font-size: 15px;
+    cursor: pointer;
+}
+
+.vpp-back:hover:not(:disabled)
+{
+    background: #ffffff;
+    color: #1d4ed8;
+}
+
+.vpp-page-icon
+{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #5b8fdc, #93b8ee);
+    color: #ffffff;
+    font-size: 19px;
+}
+
+.vpp-page-title
+{
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.35;
+}
+
+.vpp-page-title strong
+{
+    color: #1e293b;
+    font-size: 18px;
+    font-weight: 600;
+}
+
+.vpp-page-title span
+{
+    color: #475569;
+    font-size: 14px;
+}
+
+.vpp-page-title b
+{
+    color: #1e293b;
+    font-variant-numeric: tabular-nums;
+}
+
+.vpp-emerald
+{
+    color: #047857 !important;
+}
+
+.vpp-navy
+{
+    color: #1d4ed8 !important;
+}
+
+.vpp-head-from
+{
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 12px;
+    border: 1px solid #cfdcf2;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .75);
+    color: #475569;
+    font-size: 13px;
+    white-space: nowrap;
+}
+
+.vpp-head-from b
+{
+    color: #1e293b;
+}
+
+.vpp-page-body
+{
+    flex: 1 1 auto;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(360px, 1fr);
+    gap: 14px;
+    padding: 12px 20px;
+    overflow: hidden;
+}
+
+.vpp-side
+{
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-height: 0;
+}
+
+.vpp-card
+{
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    border: 1px solid #e3e9f3;
+    border-radius: 12px;
+    background: #ffffff;
+}
+
+.vpp-card-grow
+{
+    flex: 1 1 auto;
+    overflow: hidden;
+}
+
+.vpp-card-head
+{
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 38px;
+    padding: 0 14px;
+    border-bottom: 1px solid #eef2f7;
+    border-radius: 12px 12px 0 0;
+    background: linear-gradient(180deg, #f8fbff 0%, #f0f5fc 100%);
+    color: #1e293b;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.vpp-card-head i
+{
+    color: #5b7bb0;
+}
+
+.vpp-card-side
+{
+    margin-left: auto;
+    color: #64748b;
+    font-size: 12.5px;
+    font-weight: 500;
+}
+
+.vpp-card-body
+{
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 12px 14px 14px;
+}
+
+.vpp-two
+{
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    align-items: end;
+}
+
+.vpp-grid-fill
+{
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+}
+
+.vpp-grid-fill thead th
+{
+    position: sticky;
+    top: 0;
+    z-index: 1;
+}
+
+.vpp-totals
+{
+    display: flex;
+    flex-direction: column;
+    padding: 6px 14px 10px;
+    font-size: 13.5px;
+    color: #475569;
+}
+
+.vpp-totals > div
+{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 0;
+    border-bottom: 1px dashed #e2e8f0;
+}
+
+.vpp-totals > div:last-child
+{
+    border-bottom: 0;
+}
+
+.vpp-totals strong
+{
+    color: #0f172a;
+    font-variant-numeric: tabular-nums;
+}
+
+.vpp-totals-main strong
+{
+    font-size: 17px;
+    color: #1d4ed8;
+}
+
+.vpp-page-foot
+{
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 20px;
+    border-top: 1px solid #e3e9f3;
+    background: #f8fafd;
+    border-radius: 0 0 16px 16px;
+}
+
+.vpp-page-foot .vpp-foot
+{
+    margin-right: auto;
+}
+
+.vpp-btn
+{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    height: 36px;
+    padding: 0 15px;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.vpp-btn:disabled
+{
+    opacity: .55;
+    cursor: not-allowed;
+}
+
+.vpp-btn-light
+{
+    border-color: #cbd5e1;
+    background: #ffffff;
+    color: #334155;
+}
+
+.vpp-btn-light:hover:not(:disabled)
+{
+    background: #f1f5f9;
+}
+
+.vpp-btn-primary
+{
+    background: linear-gradient(135deg, #3b6fd8, #5b8fdc);
+    color: #ffffff;
+    box-shadow: 0 4px 12px -4px rgba(37, 99, 235, .45);
+}
+
+
+/* the total row of the branch list stays in sight */
+.vpp-grid-fill tfoot td
+{
+    position: sticky;
+    bottom: 0;
+    background: #f4f8fe;
+}
+
+
+.vpp-three
+{
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1fr);
+    gap: 12px;
+    align-items: end;
+    flex-direction: row;
+}
+
+.vpp-auto-no
+{
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    min-height: 40px;
+    padding: 4px 12px;
+    border: 1px dashed #b9cdef;
+    border-radius: 8px;
+    background: #f3f7ff;
+    min-width: 0;
+}
+
+.vpp-auto-no span
+{
+    color: #64748b;
+    font-size: 11.5px;
+    line-height: 1;
+}
+
+.vpp-auto-no strong
+{
+    color: #1d4ed8;
+    font-size: 13.5px;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+
+/* The same design as the Motor Bikes pay page (owner 2026-12-15) :
+   VAT Challan and Payment Desk on one line with one fixed height,
+   the vouchers below, the totals as a fixed footer */
+.vpp-top
+{
+    flex: 0 0 132px;
+}
+
+.vpp-top .vpp-card-body
+{
+    padding: 8px 14px 10px;
+    --textbox-height: 36px;
+}
+
+.vpp-three
+{
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+}
+
+.vpp-side .vpp-top:first-child .vpp-three > app-datepicker
+{
+    order: 2;
+}
+
+.vpp-side .vpp-top:first-child .vpp-three > app-textbox:first-child
+{
+    order: 1;
+}
+
+.vpp-side .vpp-top:first-child .vpp-three > app-textbox:nth-child(2)
+{
+    order: 3;
+}
+
+.vpp-top app-dropdown
+{
+    --dropdown-width: 100%;
+    width: 100%;
+    min-width: 0;
+}
+
+.vpp-sub
+{
+    display: block;
+    color: #64748b;
+    font-size: 12px;
+}
+
+.vpp-none
+{
+    padding: 16px 14px !important;
+    color: #64748b;
+    font-size: 13px;
+}
+
+.vpp-card-foot
+{
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 26px;
+    min-height: 40px;
+    padding: 0 14px;
+    border-top: 1px solid #dbe4f2;
+    border-radius: 0 0 12px 12px;
+    background: #f4f8fe;
+    color: #475569;
+    font-size: 13.5px;
+    font-weight: 600;
+}
+
+.vpp-card-foot b
+{
+    margin-left: 6px;
+    color: #1e293b;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+
+/* Payment Desk : Mode, Account (wider), Bank Reference */
+.vpp-page-body > .vpp-side:last-child .vpp-three
+{
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1.1fr);
+}
+
+
+/* Right side as on the Motor Bikes pay page (owner 2026-12-15) :
+   adjustment, Payment Desk (Add), Vouchers (remove icon on the row) */
+.vpp-card-green
+{
+    border-color: #d5ecdf;
+    background: linear-gradient(180deg, #ffffff 0%, #f4fbf7 100%);
+}
+
+.vpp-card-green .vpp-card-head
+{
+    background: linear-gradient(180deg, #f6fcf8 0%, #edf8f1 100%);
+}
+
+.vpp-adjust
+{
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 10px;
+    align-items: end;
+}
+
+.vpp-desk
+{
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    gap: 6px 12px;
+    align-items: end;
+    padding: 8px 14px 12px;
+    --textbox-height: 36px;
+}
+
+.vpp-desk > :nth-child(2)
+{
+    grid-column: 2 / -1;
+}
+
+.vpp-desk app-dropdown
+{
+    --dropdown-width: 100%;
+    width: 100%;
+    min-width: 0;
+}
+
+.vpp-add
+{
+    grid-column: 3;
+    justify-self: end;
+}
+
+.vpp-rose,
+.vpp-rose b
+{
+    color: #be123c !important;
+}
+
+.vpp-col-x
+{
+    width: 44px;
+}
+
+.vpp-bin
+{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: #e11d48;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.vpp-bin:hover:not(:disabled)
+{
+    background: #ffe4e6;
+}
+
+
+.vpp-month
+{
+    width: 170px;
+}
+
+.vpp-month app-dropdown
+{
+    --dropdown-width: 170px;
+}
+
+
+/* View (read only) : the payment as saved - no buttons, no entry row */
+.vpp-view .vpp-page-body button,
+.vpp-view .vpp-desk
+{
+    display: none !important;
+}
+
+
+/* Postings under the branch row */
+.vpp-detail
+{
+    padding: 10px 14px 12px 44px;
+    max-height: 300px;
+    overflow: auto;
+}
+
+.vpp-detail-head
+{
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 8px;
+    color: #1e3a8a;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.vpp-detail-empty
+{
+    color: #64748b;
+    font-size: 13px;
+}
+
+.vpp-mini
+{
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    color: #1e293b;
+}
+
+.vpp-mini th,
+.vpp-mini td
+{
+    padding: 5px 8px;
+    border-bottom: 1px solid #eef2f7;
+    text-align: left;
+}
+
+.vpp-mini th
+{
+    color: #475569;
+    font-size: 12px;
+    font-weight: 600;
+    background: #f1f5fb;
+}
+
+.vpp-mini .vpp-r
+{
+    text-align: right;
+}
+
+.vpp-mini tfoot td
+{
+    border-top: 1px solid #c7d7fe;
+    border-bottom: 0;
+    background: #f5f8ff;
+    color: #1e3a8a;
+    font-weight: 700;
+}

@@ -1,0 +1,124 @@
+/* ==============================================================
+   Receivable Against Sales / Accounts Payable
+   ============================================================== */
+
+@import '../../../../shared/styles/app-list-page.css';
+
+.pd-filters
+{
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: nowrap;
+}
+
+.pd-label
+{
+    color: #475569;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.pd-date
+{
+    width: 165px;
+}
+
+.pd-branch
+{
+    width: 190px;
+}
+
+.pd-type
+{
+    width: 150px;
+}
+
+/* a branch that is not the Corporate Office sees itself only */
+.pd-locked
+{
+    pointer-events: none;
+    opacity: 0.75;
+}
+
+/* ---------- the list and the totals beside it ---------- */
+
+/* takes the place of the canvas in the shared list layout :
+   660px, shrinks only when the page area is shorter */
+.app-list-page > .pd-body
+{
+    display: flex;
+    flex: 0 1 660px;
+    gap: 12px;
+    width: 100%;
+    min-width: 0;
+    min-height: 320px;
+    overflow: hidden;
+}
+
+.pd-body > app-page-canvas
+{
+    position: relative;
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+}
+
+/* ---------- the bills under a party row ---------- */
+
+.pd-bills
+{
+    margin: 4px 10px 10px 46px;
+    border: 1px solid #dbe6f5;
+    border-left: 3px solid #3b82f6;
+    border-radius: 10px;
+    background: #f8fbff;
+    overflow: hidden;
+}
+
+.pd-bills table
+{
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-variant-numeric: tabular-nums;
+}
+
+.pd-bills th
+{
+    padding: 7px 10px;
+    border-bottom: 1px solid #dbe6f5;
+    background: #eef4fc;
+    color: #475569;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.pd-bills td
+{
+    padding: 7px 10px;
+    border-bottom: 1px solid #e8eef6;
+    color: #0f2a44;
+    font-size: 13px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.pd-bills tr:last-child td
+{
+    border-bottom: 0;
+}
+
+.pd-bills .pd-bill-no
+{
+    width: 40px;
+    color: #94a3b8;
+    text-align: center;
+}

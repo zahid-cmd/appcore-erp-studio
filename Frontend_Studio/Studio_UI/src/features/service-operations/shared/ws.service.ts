@@ -19,7 +19,9 @@ from '@angular/common/http';
 import
 {
     Observable,
-    map
+    catchError,
+    map,
+    of
 }
 from 'rxjs';
 
@@ -28,6 +30,8 @@ import
     environment
 }
 from '../../../environments/environment';
+
+import { CashRemittanceStatus, readCashRemittance } from '../../sales-operations/shared/sales-invoice/sales-invoice.service';
 
 import
 {
@@ -44,7 +48,9 @@ import
     WorkshopOutsideWork,
     WorkshopOutsideWorksSetup,
     JobCardLookups,
+    JobCardStartQueue,
     JobRequirement,
+    JobRequirementProjection,
     SaveJobRequirement,
     PartsBackOrder,
     GeneralServiceFollowUp,
@@ -60,6 +66,7 @@ import
     PostPartsIssue,
     PostPartsReturn,
     PostJobReturns,
+    ServiceReturnJournal,
     ReturnLookups,
     PostServiceReturn,
     SaveServiceInvoice,
@@ -71,8 +78,10 @@ import
     SavePartsRequisition,
     SaveJobCard,
     JobCardMembership,
+    JobCardCampaign,
     SaveServiceEstimate,
     ServiceEstimate,
+    ServiceEstimatePricing,
     ServiceEstimateLookups,
     WorkshopBay,
     WorkshopChecklistItem,
@@ -432,6 +441,28 @@ export class WsService
         return this.get<JobCardMembership>(`${this.cards}/membership`, params);
     }
 
+    // The Service Campaign of a bike on the job date (2026-12-11) :
+    // of a saved job card, else of the branch and the model picked
+    getJobCardCampaign(branchId: number, modelId: number | null, jobDate: string, publicId: string | null): Observable<JobCardCampaign>
+    {
+        let params =
+            new HttpParams()
+                .set('branchId', String(branchId || 0))
+                .set('jobDate', jobDate);
+
+        if (modelId)
+        {
+            params = params.set('modelId', String(modelId));
+        }
+
+        if (publicId)
+        {
+            params = params.set('publicId', publicId);
+        }
+
+        return this.get<JobCardCampaign>(`${this.cards}/campaign`, params);
+    }
+
     getJobCards(): Observable<JobCard[]>
     {
         return this.get<JobCard[]>(this.cards);
@@ -484,6 +515,12 @@ export class WsService
         return this.put<JobRequirement>(`${this.cards}/${publicId}/requirement`, body);
     }
 
+    // the discount the lines are expected to take on the bill (read only)
+    getJobRequirementProjection(publicId: string, body: SaveJobRequirement): Observable<JobRequirementProjection>
+    {
+        return this.post<JobRequirementProjection>(`${this.cards}/${publicId}/requirement/projection`, body);
+    }
+
     changeJobCardStatus(publicId: string, status: string, note: string): Observable<JobCard>
     {
         return this.put<JobCard>(`${this.cards}/${publicId}/status`, { Status:status, Note:note });
@@ -498,9 +535,31 @@ export class WsService
         return this.put<JobCard>(`${this.cards}/${publicId}/reopen-work`, { Status:'', Note:reason });
     }
 
-    workDone(publicId: string): Observable<JobCard>
+    // doneAt : the date and time the work was done (ISO; null : now)
+    workDone(publicId: string, doneAt: string | null = null): Observable<JobCard>
     {
-        return this.put<JobCard>(`${this.cards}/${publicId}/work-done`, {});
+        return this.put<JobCard>(`${this.cards}/${publicId}/work-done`, { DoneAt:doneAt });
+    }
+
+    // Start (owner 2026-12-08) : a waiting job starts now
+    startJob(publicId: string): Observable<JobCard>
+    {
+        return this.put<JobCard>(`${this.cards}/${publicId}/start`, {});
+    }
+
+    // Change Bay : a waiting job moves to another bay (null :
+    // Outside Bay); it is not started by this
+    changeJobBay(publicId: string, bayId: number | null): Observable<JobCard>
+    {
+        return this.put<JobCard>(`${this.cards}/${publicId}/bay`, { WorkshopBayId:bayId });
+    }
+
+    // the jobs that wait for their start, and the bays
+    getStartQueue(branchId: number | null): Observable<JobCardStartQueue>
+    {
+        return this.get<JobCardStartQueue>(
+            `${this.cards}/start-queue`,
+            branchId ? new HttpParams().set('branchId', String(branchId)) : undefined);
     }
 
     startWork(publicId: string, technicianId: number, bayId: number | null, workNote: string): Observable<JobCard>
@@ -618,6 +677,13 @@ export class WsService
     }
 
     // Sent / Approved / Rejected
+    // The discount, the VAT and what the customer pays, as the job
+    // bill will count them : nothing is saved (owner 2026-12-17)
+    priceEstimate(body: SaveServiceEstimate): Observable<ServiceEstimatePricing>
+    {
+        return this.post<ServiceEstimatePricing>(`${this.estimates}/pricing`, body);
+    }
+
     changeEstimateStatus(publicId: string, status: string, note: string): Observable<ServiceEstimate>
     {
         return this.put<ServiceEstimate>(`${this.estimates}/${publicId}/status`, { Status:status, Note:note });
@@ -798,9 +864,10 @@ export class WsService
         return this.post<ServiceInvoice>(WS_BILLING_PAGES.invoices, body);
     }
 
-    deliverInvoice(publicId: string): Observable<ServiceInvoice>
+    // deliveryDate : yyyy-MM-dd ('' = today; owner 2026-12-10)
+    deliverInvoice(publicId: string, deliveryDate = ''): Observable<ServiceInvoice>
     {
-        return this.put<ServiceInvoice>(`${WS_BILLING_PAGES.invoices}/${publicId}/deliver`, {});
+        return this.put<ServiceInvoice>(`${WS_BILLING_PAGES.invoices}/${publicId}/deliver`, { DeliveryDate:deliveryDate || null });
     }
 
     // Due Collection (owner 2026-12-01) : the Receive Payment icon
@@ -811,13 +878,54 @@ export class WsService
         return this.get<{ Allowed: boolean }>(`${WS_BILLING_PAGES.invoices}/due-collection-access`);
     }
 
+    // Daily Cash Remittance on the Service Invoices list (owner
+    // 2026-12-13) : the same cash and the same Transfer Now as the
+    // Spare Parts & Lubricant Sales list of the service center (job
+    // bills count there as Workshop Sale), so its API is used.
+    private readonly serviceCash =
+        `${environment.apiUrl}/sales-operations/spare-parts-lubricant-sales/sales-invoices-sp/cash-remittance`;
+
+    // The job list pages (owner 2026-12-13) : the message while the
+    // cash of an earlier day is not remitted (switch ON), '' = work
+    // goes on. No answer : '' (the server still refuses the bill).
+    getCashBlock(): Observable<string>
+    {
+        return this.getServiceCash().pipe(
+            map(cash => cash.Blocked ? (cash.Message || 'Remit the cash of the service center to the Central Cash first.') : ''),
+            catchError(() => of('')));
+    }
+
+    getServiceCash(): Observable<CashRemittanceStatus>
+    {
+        return this.http.get<any>(this.serviceCash).pipe(map(x => readCashRemittance(x)));
+    }
+
+    remitServiceCash(fromLedgerCode: string, amount: number, narration: string): Observable<{ VoucherNo: string; Amount: number }>
+    {
+        return this.http
+            .post<any>(this.serviceCash, { FromLedgerCode:fromLedgerCode, Amount:amount, Narration:narration })
+            .pipe(map(x => ({ VoucherNo:String(x?.VoucherNo ?? x?.voucherNo ?? ''), Amount:Number(x?.Amount ?? x?.amount ?? 0) })));
+    }
+
     // Saved, approved and posted at once : a Receipt Voucher at the
     // invoice's own branch
-    collectInvoiceDue(publicId: string, debits: any[]): Observable<{ InvoiceNo: string; ReceiptVoucherNo: string; Amount: number; DueLeft: number }>
+    collectInvoiceDue(publicId: string, debits: any[], voucherDate = ''): Observable<{ InvoiceNo: string; ReceiptVoucherNo: string; Amount: number; DueLeft: number }>
     {
         return this.put<{ InvoiceNo: string; ReceiptVoucherNo: string; Amount: number; DueLeft: number }>(
             `${WS_BILLING_PAGES.invoices}/${publicId}/collect-due`,
-            { Debits:debits ?? [] });
+            { Debits:debits ?? [], VoucherDate:voucherDate || null });
+    }
+
+    // Credit Allowed (owner 2026-12-08) : the switch and the page
+    // action Credit Sale; the credit of one posted invoice
+    getInvoiceCreditAccess(): Observable<{ AllowCredit: boolean; CanCredit: boolean }>
+    {
+        return this.get<{ AllowCredit: boolean; CanCredit: boolean }>(`${WS_BILLING_PAGES.invoices}/credit-access`);
+    }
+
+    allowInvoiceCredit(publicId: string, amount: number): Observable<ServiceInvoice>
+    {
+        return this.put<ServiceInvoice>(`${WS_BILLING_PAGES.invoices}/${publicId}/allow-credit`, { Amount:amount });
     }
 
     //-----------------------------------------------------------
@@ -863,6 +971,22 @@ export class WsService
         return this.get<ServiceReturn>(`${WS_BILLING_PAGES.returns}/${publicId}`);
     }
 
+    // The number a new return of the service center would get
+    getReturnNextNo(branchId: number, date: string): Observable<{ ReturnNo: string }>
+    {
+        return this.get<{ ReturnNo: string }>(
+            `${WS_BILLING_PAGES.returns}/next-no`,
+            new HttpParams().set('branchId', String(branchId)).set('date', date ?? ''));
+    }
+
+    // The journal the return of the invoice posts (read only)
+    getReturnJournal(invoicePublicId: string, cancelReceipt: boolean): Observable<ServiceReturnJournal>
+    {
+        return this.get<ServiceReturnJournal>(
+            `${WS_BILLING_PAGES.returns}/invoice/${invoicePublicId}/journal`,
+            new HttpParams().set('cancelReceipt', cancelReceipt ? 'true' : 'false'));
+    }
+
     // Posted invoices to pick on the return form
     getReturnableInvoices(): Observable<PartsOption[]>
     {
@@ -890,6 +1014,12 @@ export class WsService
         return this.get<FreeServiceClaimLine[]>(`${WS_BILLING_PAGES.claims}/lines/${brandId}`);
     }
 
+    // the number the next claim of the brand gets on the date
+    getClaimNextNo(brandId: number, date: string): Observable<{ ClaimNo: string }>
+    {
+        return this.get<{ ClaimNo: string }>(`${WS_BILLING_PAGES.claims}/next-no/${brandId}`, new HttpParams().set('date', date));
+    }
+
     getClaims(): Observable<FreeServiceClaim[]>
     {
         return this.get<FreeServiceClaim[]>(WS_BILLING_PAGES.claims);
@@ -905,7 +1035,7 @@ export class WsService
         return this.post<FreeServiceClaim>(WS_BILLING_PAGES.claims, body);
     }
 
-    settleClaim(publicId: string, body: { SettledDate: string; LedgerCode: string; LedgerName: string; Reference: string }): Observable<FreeServiceClaim>
+    settleClaim(publicId: string, body: { SettledDate: string; Mode: string; LedgerCode: string; LedgerName: string; Reference: string; SettledAmount?: number; ReceivedAmount?: number; CutReason?: string }): Observable<FreeServiceClaim>
     {
         return this.put<FreeServiceClaim>(`${WS_BILLING_PAGES.claims}/${publicId}/settle`, body);
     }

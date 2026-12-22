@@ -51,6 +51,9 @@ export interface SavePromotionalOffer
     DiscountType:string;
     DiscountValue:number;
     FreeServiceCount:number;
+    // Service Campaign (2026-12-11) : the one Customized Service
+    // that is free; null = none (parts discount only)
+    FreeCustomizedServiceId?:number | null;
     ClaimDays:number;
     Terms:string;
     Targets:PromotionalOfferTarget[];
@@ -65,6 +68,7 @@ export interface PromotionalOffer extends SavePromotionalOffer
     Channel:string;
     OfferNo:string;
     BrandName:string;
+    FreeServiceName?:string;
     Status:string;
     Phase:string;
     StatusReason:string;
@@ -120,6 +124,30 @@ export interface PromotionalOfferDefaults
     SubCategories:PromotionalOfferOption[];
     Products:PromotionalOfferOption[];
     BikeModels:PromotionalOfferOption[];
+    // Service Center : the Customized Services a campaign can make free
+    FreeServices:PromotionalOfferFreeService[];
+}
+
+// A Customized Service with its checklist (the works a campaign waives)
+export interface PromotionalOfferFreeService
+{
+    Id:number;
+    Name:string;
+    Code:string;
+    BrandId:number | null;
+    Group:string;
+    Charge:number;
+    Minutes:number;
+    Works:PromotionalOfferWork[];
+}
+
+export interface PromotionalOfferWork
+{
+    Code:string;
+    Name:string;
+    Section:string;
+    Minutes:number;
+    Charge:number;
 }
 
 

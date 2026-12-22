@@ -61,6 +61,11 @@ public interface IJobCardsRepository
     // The bike's membership free service on the job date (null : none)
     Task<JobCardMembershipDto?> GetMembershipAsync(string? chassisNo, string? jobDate, Guid? publicId);
 
+    // The Service Campaign of a bike on a date (owner 2026-12-11) :
+    // of a saved job card (publicId), else of the branch / brand /
+    // model picked on Job Card Opening. None : null
+    Task<JobCardCampaignDto?> GetCampaignAsync(long? branchId, long? brandId, long? modelId, string? jobDate, Guid? publicId);
+
     // General Service Follow-up (owner 2026-12-05) : the sold bikes
     // whose next general service is to be followed up
     Task<List<GeneralServiceFollowUpDto>> GetGeneralFollowUpsAsync();
@@ -106,9 +111,24 @@ public interface IJobCardsRepository
 
     Task<JobRequirementDto> SaveRequirementAsync(Guid publicId, SaveJobRequirementDto dto, long userId);
 
+    // The discount the lines are expected to take on the bill (read only)
+    Task<JobRequirementProjectionDto> GetRequirementProjectionAsync(Guid publicId, SaveJobRequirementDto dto);
+
     // The work of the job is done : the technician and the bay are
-    // free, the next waiting job of the technician starts
-    Task<JobCardDto> WorkDoneAsync(Guid publicId, long userId);
+    // free. The next waiting job does not start by itself any more
+    // (owner 2026-12-08) : it is started from the start queue.
+    Task<JobCardDto> WorkDoneAsync(Guid publicId, long userId, DateTime? doneAt = null);
+
+    // Start (owner 2026-12-08) : a waiting job starts now, when its
+    // technician and its bay are free
+    Task<JobCardDto> StartAsync(Guid publicId, long userId);
+
+    // The jobs that wait for their start, and the bays
+    Task<JobCardStartQueueDto> GetStartQueueAsync(long? branchId);
+
+    // Change Bay (owner 2026-12-11) : a job that waits for its start
+    // moves to another bay; it is not started by this
+    Task<JobCardDto> ChangeBayAsync(Guid publicId, long? bayId, long userId);
 
     Task<JobCardDto> ReopenWorkAsync(Guid publicId, string? reason, long userId);
 
@@ -154,6 +174,10 @@ public interface IServiceEstimatesRepository
 
     // A new estimate, or a Draft
     Task<ServiceEstimateDto> SaveAsync(Guid? publicId, SaveServiceEstimateDto dto, long userId);
+
+    // The estimate counted as the job bill will count it : nothing
+    // is saved (owner 2026-12-17)
+    Task<ServiceEstimatePricingDto> PriceAsync(SaveServiceEstimateDto dto);
 
     // Draft -> Sent -> Approved / Rejected
     Task<ServiceEstimateDto> ChangeStatusAsync(Guid publicId, ServiceEstimateStatusChangeDto dto, long userId);
@@ -259,7 +283,13 @@ public interface IServiceInvoicesRepository
     // Posted at once : journal, VAT register, receipt voucher
     Task<ServiceInvoiceDto> PostAsync(SaveServiceInvoiceDto dto, bool canCredit, long userId);
 
-    Task<ServiceInvoiceDto> DeliverAsync(Guid publicId, long userId);
+    Task<ServiceInvoiceDto> DeliverAsync(Guid publicId, long userId, string? deliveryDate = null);
+
+    // Credit Allowed (owner 2026-12-08) : the switch Credit on
+    // Service Invoices, and the credit of one posted invoice
+    Task<bool> CreditSwitchAsync();
+
+    Task<ServiceInvoiceDto> AllowCreditAsync(Guid publicId, decimal amount, bool canCredit, long userId);
 
     // Due Collection (owner 2026-12-01) : the Receive Payment icon
     // of a row on the list. The due of a posted invoice, received
@@ -284,6 +314,12 @@ public interface IServiceInvoicesRepository
     Task<List<PartsOptionDto>> GetReturnableAsync();
 
     Task<ServiceReturnDto> PostReturnAsync(PostServiceReturnDto dto, long userId);
+
+    // The number a new return of the service center would get
+    Task<string> PeekReturnNoAsync(long branchId, string? date);
+
+    // The journal the return of an invoice posts (read only)
+    Task<ServiceReturnJournalDto> GetReturnJournalAsync(Guid invoicePublicId, bool cancelReceipt);
 }
 
 
@@ -296,6 +332,10 @@ public interface IFreeServiceClaimsRepository
     Task<FreeServiceClaimLookupsDto> GetLookupsAsync();
 
     Task<List<FreeServiceClaimLineDto>> GetOpenLinesAsync(long brandManagementId);
+
+    // The number the next claim of the brand gets on the date
+    // (owner 2026-12-11) : FSC-Brand-MM-YYYY-001
+    Task<string> NextClaimNoAsync(long brandManagementId, string? claimDate);
 
     Task<List<FreeServiceClaimDto>> GetAllAsync();
 

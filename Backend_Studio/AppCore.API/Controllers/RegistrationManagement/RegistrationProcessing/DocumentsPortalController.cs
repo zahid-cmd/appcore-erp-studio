@@ -257,6 +257,26 @@ public class DocumentsPortalController
     }
 
 
+    // the uploader shows the lock before a file is chosen
+    [HttpGet("{kind}/{publicId:guid}/lock")]
+    public Task<IActionResult> CopyLock(string kind, Guid publicId)
+    {
+        return Run(
+            null,
+            async () =>
+            {
+                bool locked =
+                    IsChallan(kind)
+                        ? await _vatPayments.IsCopyLockedAsync(publicId)
+                        : string.Equals(kind, "mushak", StringComparison.OrdinalIgnoreCase)
+                            && await _repository.IsMushakCopyLockedAsync(publicId);
+
+                return Ok(new { Locked = locked });
+            },
+            "The document could not be checked.");
+    }
+
+
     [HttpGet("{kind}/{publicId:guid}")]
     public Task<IActionResult> Download(string kind, Guid publicId)
     {

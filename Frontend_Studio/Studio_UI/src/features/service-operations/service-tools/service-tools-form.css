@@ -1,0 +1,210 @@
+/* Service Tools : what the three forms share (owner 2026-12-13) :
+   blue, deep grey and white only */
+
+.st-unsaved
+{
+    padding:3px 12px;
+    border:1px solid #bfdbfe;
+    border-radius:999px;
+    background:#eff6ff;
+    color:#1d4ed8;
+    font-size:12px;
+    font-weight:600;
+}
+
+.st-unsaved i
+{
+    margin-right:4px;
+    font-size:11px;
+}
+
+.ws-grid.st-cols-3
+{
+    grid-template-columns:repeat(3, minmax(0, 1fr));
+}
+
+.ws-grid.st-cols-4
+{
+    grid-template-columns:repeat(4, minmax(0, 1fr));
+}
+
+/* loading / error : in the middle of the whole canvas */
+.st-form-state
+{
+    display:flex;
+    grid-column:1 / -1;
+    flex:1 1 auto;
+    align-items:center;
+    justify-content:center;
+    width:100%;
+    height:100%;
+    min-height:0;
+}
+
+.ws-body.st-busy
+{
+    display:flex !important;
+    overflow:hidden !important;
+}
+
+.st-empty-art
+{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:6px;
+    padding:18px 16px;
+    text-align:center;
+}
+
+.st-empty-art > app-workspace-art
+{
+    margin-bottom:8px;
+    opacity:.92;
+}
+
+.st-empty-art > b
+{
+    color:#1e293b;
+    font-size:16px;
+    font-weight:700;
+}
+
+.st-empty-art > span
+{
+    max-width:420px;
+    color:#64748b;
+    font-size:13.5px;
+    line-height:1.45;
+}
+
+/* a small line under a card */
+.st-note
+{
+    display:flex;
+    align-items:flex-start;
+    gap:8px;
+    margin:10px 2px 0;
+    color:#64748b;
+    font-size:12.5px;
+    line-height:1.45;
+}
+
+.st-note i
+{
+    margin-top:2px;
+    color:#3b82f6;
+}
+
+/* chips to pick (the bays of a pool) */
+.st-picks
+{
+    display:flex;
+    flex-wrap:wrap;
+    gap:8px;
+}
+
+.st-pick
+{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    height:32px;
+    padding:0 14px;
+    border:1px solid #dbe3ee;
+    border-radius:999px;
+    background:#ffffff;
+    color:#334155;
+    font-size:13px;
+    font-weight:600;
+    cursor:pointer;
+    transition:background .15s, border-color .15s, color .15s;
+}
+
+.st-pick:hover:not(:disabled)
+{
+    border-color:#93c5fd;
+    background:#f5f9ff;
+}
+
+.st-pick.is-on
+{
+    border-color:#1e3a8a;
+    background:#1e3a8a;
+    color:#ffffff;
+}
+
+.st-pick:disabled
+{
+    cursor:default;
+    opacity:.7;
+}
+
+/* the history (right panel) */
+.st-history
+{
+    display:flex;
+    flex-direction:column;
+    gap:0;
+    margin:6px 0 0;
+    padding:0;
+    list-style:none;
+}
+
+.st-history li
+{
+    position:relative;
+    padding:0 0 12px 18px;
+    border-left:2px solid #dbe3ee;
+    margin-left:5px;
+}
+
+.st-history li:last-child
+{
+    border-left-color:transparent;
+}
+
+.st-history li::before
+{
+    position:absolute;
+    top:3px;
+    left:-6px;
+    width:10px;
+    height:10px;
+    border:2px solid #ffffff;
+    border-radius:50%;
+    background:#1e3a8a;
+    content:'';
+}
+
+.st-history b
+{
+    display:block;
+    color:#0f172a;
+    font-size:12.5px;
+    font-weight:700;
+}
+
+.st-history span
+{
+    display:block;
+    color:#475569;
+    font-size:12px;
+    line-height:1.4;
+}
+
+.st-history small
+{
+    color:#94a3b8;
+    font-size:11px;
+}
+
+.st-panel-title
+{
+    margin:14px 0 6px;
+    color:#1e3a8a;
+    font-size:12px;
+    font-weight:700;
+    letter-spacing:.04em;
+    text-transform:uppercase;
+}

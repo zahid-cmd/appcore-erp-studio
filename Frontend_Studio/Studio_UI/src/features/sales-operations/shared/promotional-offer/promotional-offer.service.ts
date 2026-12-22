@@ -135,6 +135,8 @@ function toOffer(x: any): PromotionalOffer
         DiscountType:text(x, 'DiscountType') || 'Percent',
         DiscountValue:num(x, 'DiscountValue'),
         FreeServiceCount:num(x, 'FreeServiceCount'),
+        FreeCustomizedServiceId:num(x, 'FreeCustomizedServiceId') || null,
+        FreeServiceName:text(x, 'FreeServiceName'),
         ClaimDays:num(x, 'ClaimDays'),
         Terms:text(x, 'Terms'),
         Status:text(x, 'Status'),
@@ -265,7 +267,33 @@ export class PromotionalOfferService
                         Categories:list(x, 'Categories').map(toOption),
                         SubCategories:list(x, 'SubCategories').map(toOption),
                         Products:list(x, 'Products').map(toOption),
-                        BikeModels:list(x, 'BikeModels').map(toOption)
+                        BikeModels:list(x, 'BikeModels').map(toOption),
+                        FreeServices:
+                            list(x, 'FreeServices').map
+                            (
+                                s =>
+                                ({
+                                    Id:num(s, 'Id'),
+                                    Name:text(s, 'Name'),
+                                    Code:text(s, 'Code'),
+                                    BrandId:num(s, 'BrandId') || null,
+                                    Group:text(s, 'Group'),
+                                    Charge:num(s, 'Charge'),
+                                    Minutes:num(s, 'Minutes'),
+                                    Works:
+                                        list(s, 'Works').map
+                                        (
+                                            w =>
+                                            ({
+                                                Code:text(w, 'Code'),
+                                                Name:text(w, 'Name'),
+                                                Section:text(w, 'Section'),
+                                                Minutes:num(w, 'Minutes'),
+                                                Charge:num(w, 'Charge')
+                                            })
+                                        )
+                                })
+                            )
                     })
                 )
             );

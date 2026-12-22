@@ -48,6 +48,14 @@ public class PromotionalOffers
 
     public int FreeServiceCount { get; set; }
 
+    // Service Campaign (owner 2026-12-11) : the ONE Customized
+    // Service that is free (null = none, a parts discount campaign).
+    // Its checklist works are what the campaign waives. SQL :
+    // PromotionalOffers_FreeService.sql
+    public long? FreeCustomizedServiceId { get; set; }
+
+    public string FreeServiceName { get; set; } = string.Empty;
+
     public int ClaimDays { get; set; }
 
     public string Terms { get; set; } = string.Empty;

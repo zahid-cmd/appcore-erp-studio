@@ -1,0 +1,125 @@
+<div class="app-list-page">
+
+    <!-- =====================================================
+         PAGE HEADER
+    ====================================================== -->
+
+    <app-page-header
+        [title]="title"
+        subtitle="Tool categories (asset groups, depreciated over months) and the catalogue of tool types"
+        [icon]="icon">
+
+        <div pageHeaderCenter>
+            <app-search-box
+                [(value)]="searchText"
+                [placeholder]="tab === 'categories' ? 'Search category, code...' : 'Search tool, code, part no, category...'"
+                (valueChange)="onSearch($event)">
+            </app-search-box>
+        </div>
+
+        <div pageHeaderRight>
+
+            <app-command-center
+                command1Text="Add"
+                command1Icon="fas fa-plus"
+                [command1Title]="tab === 'categories' ? 'Add a tool category' : 'Add a tool to the Tools Master'"
+                (command1Click)="add()"
+                command2Text="Refresh"
+                command2Icon="fas fa-rotate-right"
+                (command2Click)="load()"
+                command3Text="Restore"
+                command3Icon="fas fa-trash-arrow-up"
+                (command3Click)="restore()"
+                rightCommandIcon="fas fa-clock-rotate-left"
+                (rightCommandClick)="openHistory()">
+            </app-command-center>
+
+        </div>
+
+    </app-page-header>
+
+    <!-- =====================================================
+         PAGE TOOLBAR
+    ====================================================== -->
+
+    <app-page-toolbar>
+
+        <app-control-tabs
+            pageToolbarLeft
+            [tabs]="tabs"
+            [selectedTab]="tab"
+            (selectedTabChange)="onTab($event)">
+        </app-control-tabs>
+
+        <span
+            pageToolbarRight
+            class="ts-mode">
+            <i [class]="faInUse ? 'fas fa-building-columns' : 'fas fa-receipt'"></i>
+            {{ faInUse ? 'Fixed Assets in use' : 'Fixed Assets not in use : minimum mode' }}
+        </span>
+
+    </app-page-toolbar>
+
+    <!-- =====================================================
+         THE LIST
+    ====================================================== -->
+
+    <app-page-canvas
+        [config]="canvasConfig">
+
+        <div canvasBody>
+
+            @if (tab === 'categories')
+            {
+                <app-list-table
+                    [columns]="categoryColumns"
+                    [rows]="categoryRows"
+                    [loading]="loading"
+                    [error]="loadFailed"
+                    [actions]="actions"
+                    emptyArt="workspace"
+                    emptyTitle="No tool category yet"
+                    emptySubtitle="e.g. Workshop Machinery (60 months), Special Tools (12), Hand Tools (2), Consumable Tools (1)."
+                    (edit)="editCategory($event)"
+                    (delete)="deleteCategory($event)">
+                </app-list-table>
+            }
+            @else
+            {
+                <app-list-table
+                    [columns]="typeColumns"
+                    [rows]="typeRows"
+                    [loading]="loading"
+                    [error]="loadFailed"
+                    [actions]="actions"
+                    emptyArt="workspace"
+                    emptyTitle="No tool yet"
+                    emptySubtitle="The Tools Master : e.g. Two-Post Lift 4 T, Torque Wrench 10-60 Nm, Spanner Set 8-24 mm."
+                    (edit)="editType($event)"
+                    (delete)="deleteType($event)">
+                </app-list-table>
+            }
+
+        </div>
+
+        <div
+            canvasFooter
+            class="ts-foot">
+            <i class="fas fa-circle-info"></i>
+            {{ footNote }}
+        </div>
+
+    </app-page-canvas>
+
+    <app-toast></app-toast>
+
+    <app-confirm-dialog></app-confirm-dialog>
+
+    <app-history-drawer
+        [opened]="historyOpened"
+        [title]="historyTitle"
+        [items]="historyItems"
+        (closed)="closeHistory()">
+    </app-history-drawer>
+
+</div>

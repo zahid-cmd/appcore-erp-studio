@@ -1610,7 +1610,7 @@ implements OnInit
                     (
                         search
                         &&
-                        !`${item.ConfigurationName} ${item.ConfigurationCode} ${item.OnDescription} ${item.OffDescription} ${item.SubmenuName} ${item.MenuName}`
+                        !`${item.ConfigurationName} ${item.ConfigurationCode}`
                             .toLowerCase()
                             .includes(search)
                     )

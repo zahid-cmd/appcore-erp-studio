@@ -129,7 +129,9 @@ public interface IFaMovementsRepository
 
     Task<FaDisposalDto> CreateDisposalAsync(FaDisposalDto dto, long userId);
 
-    Task DeleteDisposalAsync(Guid publicId, long userId);
+    // byOwner : Service Tools undoing a disposal it made (a disposal
+    // Service Tools made is refused otherwise : undone there)
+    Task DeleteDisposalAsync(Guid publicId, long userId, bool byOwner = false);
 }
 
 // Fixed Asset Schedule, Asset Verification

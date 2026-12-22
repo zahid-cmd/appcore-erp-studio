@@ -601,6 +601,14 @@ implements OnInit
     allowCreditInvoice =
         false;
 
+    // an item discount on top of a membership discount (2026-12-09)
+    itemDiscountForMembers =
+        false;
+
+    // the service invoice print shows VAT (2026-12-10); print only
+    showVatOnInvoicePrint =
+        true;
+
     // Picking a diagnosis on an estimate puts its labour and parts
     // on the estimate
     diagnosisSuggests =
@@ -613,6 +621,29 @@ implements OnInit
 
     chargeItems:
         { label: string; value: number }[] = [];
+
+    // The Estimate Charge is set here (owner 2026-12-18) : a name, an
+    // amount (empty or 0 : estimates are free) and an income ledger
+    // Switch "Estimate Charges Required in Estimate" : off, estimates
+    // are free and the three boxes are hidden (their values are kept)
+    estimateChargeRequired =
+        false;
+
+    estimateChargeName =
+        '';
+
+    estimateChargeAmount =
+        '';
+
+    // Service Cafe : Cafe Sale Max Discount % (owner 2026-12-22)
+    cafeMaxDiscountPercent =
+        '10';
+
+    estimateChargeLedger =
+        '';
+
+    chargeLedgerItems:
+        { label: string; value: string }[] = [];
 
     //===========================================================
     // Initialize
@@ -707,8 +738,19 @@ implements OnInit
                     this.issueBulkPerJob = !!setup?.Switches?.IssueBulkPerJob;
                     this.issueWithoutRequisition = setup?.Switches?.IssueWithoutRequisition !== false;
                     this.allowCreditInvoice = !!setup?.Switches?.AllowCreditInvoice;
+                    this.itemDiscountForMembers = !!setup?.Switches?.ItemDiscountForMembers;
+                    this.showVatOnInvoicePrint = setup?.Switches?.ShowVatOnInvoicePrint !== false;
+                    this.cafeMaxDiscountPercent = String(Number(setup?.Switches?.CafeMaxDiscountPercent ?? 10) || 0);
                     this.diagnosisSuggests = !!setup?.Switches?.DiagnosisSuggests;
                     this.estimateChargeServiceId = Number(setup?.Switches?.EstimateChargeServiceId) || 0;
+
+                    this.estimateChargeRequired = !!setup?.Switches?.EstimateChargeRequired;
+                    this.estimateChargeName = setup?.Switches?.EstimateChargeName ?? '';
+                    this.estimateChargeAmount = (Number(setup?.Switches?.EstimateChargeAmount) || 0) > 0 ? String(Number(setup?.Switches?.EstimateChargeAmount)) : '';
+                    this.estimateChargeLedger = setup?.Switches?.EstimateChargeIncomeLedgerCode ?? '';
+
+                    this.chargeLedgerItems =
+                        (setup?.ChargeLedgers ?? []).map(x => ({ label:`${x.Name} - ${x.Code}`, value:x.Code }));
 
                     this.chargeItems =
                     [
@@ -1476,7 +1518,7 @@ implements OnInit
     // Switches
     //===========================================================
 
-    onSwitch(field: 'requireKm' | 'requireChecklist' | 'requireEstimate' | 'issueWithoutRequisition' | 'issueToMultipleJobs' | 'issueBulkPerJob' | 'allowCreditInvoice' | 'diagnosisSuggests', event: Event):
+    onSwitch(field: 'requireKm' | 'requireChecklist' | 'requireEstimate' | 'issueWithoutRequisition' | 'issueToMultipleJobs' | 'issueBulkPerJob' | 'allowCreditInvoice' | 'itemDiscountForMembers' | 'showVatOnInvoicePrint' | 'diagnosisSuggests' | 'estimateChargeRequired', event: Event):
         void
     {
         this[field] = (event.target as HTMLInputElement).checked;
@@ -1490,6 +1532,31 @@ implements OnInit
         this.cdr.detectChanges();
     }
 
+    onCafeMaxDiscount(value: any):
+        void
+    {
+        this.cafeMaxDiscountPercent = String(value ?? '').replace(/[^0-9.]/g, '');
+        this.cdr.detectChanges();
+    }
+
+    onChargeText(field: 'estimateChargeName' | 'estimateChargeAmount', value: any):
+        void
+    {
+        const text = String(value ?? '');
+
+        this[field] = field === 'estimateChargeAmount' ? text.replace(/[^0-9.]/g, '') : text;
+        this.cdr.detectChanges();
+    }
+
+    // The income ledger is made by the system under Service Income
+    // (owner 2026-12-18) : shown, never picked
+    get chargeLedgerText(): string
+    {
+        const code = this.estimateChargeLedger;
+
+        return !code ? '' : this.chargeLedgerItems.find(x => x.value === code)?.label ?? code;
+    }
+
     onSaveSwitches():
         void
     {
@@ -1498,11 +1565,25 @@ implements OnInit
             return;
         }
 
+        const chargeAmount = Number(this.estimateChargeAmount) || 0;
+
+        if (this.estimateChargeRequired && !this.estimateChargeName.trim())
+        {
+            this.toast.error('Validation', 'Type the name of the Estimate Charge.');
+            return;
+        }
+
+        if (this.estimateChargeRequired && chargeAmount <= 0)
+        {
+            this.toast.error('Validation', 'Type the amount of the Estimate Charge.');
+            return;
+        }
+
         this.isSaving = true;
 
         this.progress.show('Saving', 'Saving the workshop switches...');
 
-        this.ws.saveSwitches({ RequireKm:this.requireKm, RequireChecklist:this.requireChecklist, RequireEstimate:this.requireEstimate, IssueWithoutRequisition:this.issueWithoutRequisition, IssueToMultipleJobs:this.issueToMultipleJobs, IssueBulkPerJob:this.issueBulkPerJob, AllowCreditInvoice:this.allowCreditInvoice, EstimateChargeServiceId:this.estimateChargeServiceId || null, DiagnosisSuggests:this.diagnosisSuggests }).subscribe(
+        this.ws.saveSwitches({ RequireKm:this.requireKm, RequireChecklist:this.requireChecklist, RequireEstimate:this.requireEstimate, IssueWithoutRequisition:this.issueWithoutRequisition, IssueToMultipleJobs:this.issueToMultipleJobs, IssueBulkPerJob:this.issueBulkPerJob, AllowCreditInvoice:this.allowCreditInvoice, ItemDiscountForMembers:this.itemDiscountForMembers, ShowVatOnInvoicePrint:this.showVatOnInvoicePrint, EstimateChargeServiceId:null, EstimateChargeRequired:this.estimateChargeRequired, EstimateChargeName:this.estimateChargeName.trim(), EstimateChargeAmount:chargeAmount, EstimateChargeIncomeLedgerCode:this.estimateChargeLedger, DiagnosisSuggests:this.diagnosisSuggests, CafeMaxDiscountPercent:Math.min(100, Math.max(0, Number(this.cafeMaxDiscountPercent) || 0)) }).subscribe(
         {
             next:() =>
                 this.progress.finish(() =>
@@ -1510,6 +1591,18 @@ implements OnInit
                     this.isSaving = false;
                     this.toast.success('Success', 'The workshop switches were saved.');
                     this.cdr.detectChanges();
+
+                    // the Estimate Charge ledger the system made
+                    this.ws.getSetup().subscribe(
+                    {
+                        next:setup =>
+                        {
+                            this.estimateChargeLedger = setup?.Switches?.EstimateChargeIncomeLedgerCode ?? this.estimateChargeLedger;
+                            this.chargeLedgerItems = (setup?.ChargeLedgers ?? []).map(x => ({ label:`${x.Name} - ${x.Code}`, value:x.Code }));
+                            this.cdr.detectChanges();
+                        },
+                        error:() => undefined
+                    });
                 }),
             error:error =>
             {

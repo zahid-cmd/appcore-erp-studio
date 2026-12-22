@@ -50,6 +50,11 @@ public class FaCategories
     // Straight line : the useful life (0 = use the rate)
     public int LifeYears { get; set; }
 
+    // Useful life in months (owner 2026-12-14 : short-lived workshop
+    // tools, 1 / 2 / 12 months). Above 0 it is the life ; 0 : the
+    // years above
+    public int LifeMonths { get; set; }
+
     public decimal ResidualPercent { get; set; }
 
     public string CostLedgerCode { get; set; } = string.Empty;
@@ -211,6 +216,11 @@ public class FaAssets
     public decimal RatePercent { get; set; }
 
     public int LifeYears { get; set; }
+
+    // Useful life in months (owner 2026-12-14 : short-lived workshop
+    // tools, 1 / 2 / 12 months). Above 0 it is the life ; 0 : the
+    // years above
+    public int LifeMonths { get; set; }
 
     // An opening asset : the depreciation before the module
     public decimal OpeningAccumulated { get; set; }
@@ -436,6 +446,24 @@ public class FaDisposals
     public decimal GainLoss { get; set; }
 
     public string PrevStatus { get; set; } = "In Use";
+
+    // Part of a group card (owner 2026-12-15). Quantity : what left
+    // (0 on an older row = the whole card); CardQuantity : what the
+    // card had before; IsPart : the card stays with the rest. Cost /
+    // Accumulated / BookValue above are then of the part only. The
+    // three "Out" figures : what else the part took off the card
+    // (put back when the disposal is deleted)
+    public decimal Quantity { get; set; }
+
+    public decimal CardQuantity { get; set; }
+
+    public bool IsPart { get; set; }
+
+    public decimal ImprovementOut { get; set; }
+
+    public decimal ResidualOut { get; set; }
+
+    public decimal OpeningOut { get; set; }
 
     public long? JournalVoucherId { get; set; }
 

@@ -14,8 +14,9 @@ namespace AppCore.Application.Procurement.PurchaseAnalysis;
 // financial year) of :
 //   MB  a motor bike brand + its distributor : units and value
 //       per month, optional split per bike model
-//   SP  a brand + supplier (taka), or a service centre : spare
-//       parts and lubricant (taka)
+//   SP  a brand + supplier, or a service centre : spare parts
+//       and lubricant apart (taka; an electric brand : no
+//       lubricant)
 //   AC  a brand + supplier (taka)
 // Actual = posted purchases less posted purchase returns.
 //===============================================================
@@ -49,6 +50,10 @@ public class LiftingSetupDto
     // MB only : targets in units
     public bool UnitsAllowed { get; set; }
 
+    // the target years already added (a new one cannot share a
+    // month with the same brand + supplier / centre)
+    public List<LiftingTakenDto> Taken { get; set; } = new();
+
     public bool CanAdd { get; set; }
 
     public bool CanUpdate { get; set; }
@@ -56,6 +61,23 @@ public class LiftingSetupDto
     public bool CanDelete { get; set; }
 
     public bool CanPrint { get; set; }
+}
+
+public class LiftingTakenDto
+{
+    public string PublicId { get; set; } = string.Empty;
+
+    public string LiftingNo { get; set; } = string.Empty;
+
+    public string Kind { get; set; } = string.Empty;
+
+    public long BrandId { get; set; }
+
+    public string SupplierCode { get; set; } = string.Empty;
+
+    public long BranchId { get; set; }
+
+    public DateOnly StartMonth { get; set; }
 }
 
 public class LiftingBrandDto
@@ -70,6 +92,10 @@ public class LiftingBrandDto
     public string SupplierCode { get; set; } = string.Empty;
 
     public string SupplierName { get; set; } = string.Empty;
+
+    // every bike model of the brand is Electric (Bike Type) : no
+    // lubricant target on Spare Parts
+    public bool IsElectric { get; set; }
 
     public List<LiftingModelDto> Models { get; set; } = new();
 }

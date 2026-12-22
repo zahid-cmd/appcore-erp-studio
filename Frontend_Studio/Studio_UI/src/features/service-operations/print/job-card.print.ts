@@ -265,6 +265,24 @@ function jobCardHtml(card: JobCard, kit: PrintKit): string
     const checklist =
         card.Checklist ?? [];
 
+    // The works of the job's own Customized Service (General /
+    // Special Service) : the technician ticks each (owner 2026-12-11).
+    // No such service on the job : the campaign's free works
+    const campaign =
+        card.Campaign && card.Campaign.OfferNo ? card.Campaign : null;
+
+    const ownWorks =
+        card.ServiceWorks ?? [];
+
+    const serviceWorks =
+        ownWorks.length > 0 ? ownWorks : (campaign?.Works ?? []);
+
+    const serviceWorksTitle =
+        ownWorks.length > 0 ? (card.ServiceChecklistName || 'Service') : (campaign?.FreeServiceName || 'Campaign');
+
+    const freeWorkIds =
+        new Set((campaign?.Works ?? []).map(x => x.LaborChartId));
+
     const work =
         card.WorkEntries ?? [];
 
@@ -392,6 +410,8 @@ ${complaints.length > 0 ? `<div class="jcp-title">Customer Complaints</div><div 
   <tfoot><tr class="jcp-close"><td class="jcp-no"></td><td colspan="5">Total${lines.length === 0 ? '' : ' (estimate)'}</td><td class="jcp-r">${lines.length === 0 ? '' : wsMoney((Number(card.LabourTotal) || 0) + (Number(card.PartsTotal) || 0))}</td></tr></tfoot>
 </table>
 ${checklist.length > 0 ? `<div class="jcp-title">Check-in Checklist</div><div class="jcp-check">${checklist.map(x => `<div><span>${e(x.ItemName)}${x.Note ? ` (${e(x.Note)})` : ''}</span><b>${e(x.Result || '____')}</b></div>`).join('')}</div>` : ''}
+${serviceWorks.length > 0 ? `<div class="jcp-title">Service Checklist : ${e(serviceWorksTitle)}</div><div class="jcp-check">${serviceWorks.map(x => `<div><span>${e(x.Name)}${freeWorkIds.has(x.LaborChartId) ? ' *' : ''}</span><b>[&nbsp;&nbsp;&nbsp;]</b></div>`).join('')}</div>` : ''}
+${campaign ? `<div class="jcp-fine">Campaign ${e(campaign.OfferNo)} - ${e(campaign.Name)} (${e(campaign.Period)})${campaign.FreeServiceName ? ` : ${e(campaign.FreeServiceName)} free${serviceWorks.length > 0 ? ' (works marked *)' : ''}` : ''}${campaign.PartsText ? ` | Parts : ${e(campaign.PartsText)}` : ''}</div>` : ''}
 ${work.length > 0 ? `<div class="jcp-title">Technician Time</div>
 <table class="jcp-lines">
   <thead><tr><th class="jcp-no">#</th><th>Technician</th><th>Bay</th><th>Work</th><th>Start</th><th>End</th><th class="jcp-r">Time</th></tr></thead>

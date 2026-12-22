@@ -1,0 +1,84 @@
+/* Cafe Stock (owner 2026-12-20) : the look of Inventory Status >
+   Spare Parts & Lubricants Stock (its summary strip and filters
+   come from that page's style); the batches of an item in a pop-up */
+
+@import '../../../inventory-management/inventory-status/shared/list/inventory-stock-list.css';
+
+/* that page's host adds no box; this one is the page itself */
+:host
+{
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+.cs-state
+{
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 160px;
+}
+
+.cs-empty
+{
+    margin: 0;
+    padding: 28px 12px;
+    color: #64748b;
+    font-size: 13.5px;
+    text-align: center;
+}
+
+.cs-batches
+{
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13.5px;
+}
+
+.cs-batches th
+{
+    height: 38px;
+    padding: 0 10px;
+    border-bottom: 2px solid #1e3a8a;
+    color: #334155;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-align: left;
+    text-transform: uppercase;
+}
+
+.cs-batches td
+{
+    height: 38px;
+    padding: 0 10px;
+    border-bottom: 1px solid #e8edf5;
+    color: #0f172a;
+}
+
+.cs-batches .cs-num
+{
+    width: 44px;
+    text-align: center;
+}
+
+.cs-batches .cs-right
+{
+    text-align: right;
+}
+
+/* a batch with nothing left */
+.cs-batches tr.cs-closed td
+{
+    color: #94a3b8;
+}
+
+.cs-batches tfoot td
+{
+    border-bottom: 0;
+    background: #eef3fb;
+    color: #1e3a8a;
+    font-weight: 700;
+}

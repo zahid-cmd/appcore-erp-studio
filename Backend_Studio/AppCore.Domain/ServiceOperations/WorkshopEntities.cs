@@ -157,13 +157,43 @@ public class WorkshopConfiguration
     // the page action Credit Sale)
     public bool AllowCreditInvoice { get; set; }
 
+    // A bill that carries a membership discount can take an item
+    // discount on top (owner 2026-12-09). Off : it cannot - the card
+    // holder gets what his card gives.
+    public bool ItemDiscountForMembers { get; set; }
+
+    // The printed service invoice shows VAT (owner 2026-12-10) : the
+    // columns Value excl. VAT / VAT % / VAT and "Includes VAT". Off :
+    // they are left out of the print. Print only : the calculation
+    // and the journal are not touched.
+    public bool ShowVatOnInvoicePrint { get; set; } = true;
+
     // The customized service that is the Estimate Charge (null :
     // estimates are free)
     public long? EstimateChargeServiceId { get; set; }
 
+    // The Estimate Charge, set here (owner 2026-12-18 : a customized
+    // service has a brand and a built name, it does not fit a charge
+    // that is one for every bike). Amount 0 : estimates are free.
+    // With an amount the service above is not used.
+    // Switch "Estimate Charges Required in Estimate" (owner
+    // 2026-12-18). Off : estimates are free, the name, amount and
+    // ledger below are kept for when it is switched on again.
+    public bool EstimateChargeRequired { get; set; }
+
+    public string EstimateChargeName { get; set; } = string.Empty;
+
+    public decimal EstimateChargeAmount { get; set; }
+
+    public string EstimateChargeIncomeLedgerCode { get; set; } = string.Empty;
+
     // Picking a diagnosis on an estimate puts its labour and parts
     // on the estimate
     public bool DiagnosisSuggests { get; set; }
+
+    // Service Cafe : the most a Cafe Sale may take off for a
+    // customer with a Customer Profile (owner 2026-12-22)
+    public decimal CafeMaxDiscountPercent { get; set; } = 10m;
 
     public long? ModifiedBy { get; set; }
 
@@ -225,6 +255,11 @@ public class JobCards
     // The schedule position a Free / Paid Service takes
     public long? ServiceVehicleScheduleId { get; set; }
 
+    // Special Service (owner 2026-12-11) : the Customized Service
+    // (Master Service ...) the job is opened for. Its charge goes on
+    // the job by itself; no scheduled or General Service with it.
+    public long? SpecialCustomizedServiceId { get; set; }
+
     public long? ServiceEnquiryId { get; set; }
 
     // The service advisor : an employee (Human Resource)
@@ -241,6 +276,18 @@ public class JobCards
 
     public long? AssignedBy { get; set; }
 
+    // The dates of the steps (owner 2026-12-11) : the day of the
+    // assignment (it follows the job card date, changeable), the day
+    // of the requirement (it follows the assign date) and the date
+    // and time the work was done, as given on Work Done. The clock
+    // times (AssignedAt, WorkStartedAt, WorkDoneAt) stay for the
+    // time of the technician.
+    public DateOnly? AssignDate { get; set; }
+
+    public DateOnly? RequirementDate { get; set; }
+
+    public DateTime? WorkDoneOn { get; set; }
+
     // The work of the job (owner 2026-12-05). It starts with the
     // assignment when the technician is free, else when the earlier
     // job of the technician is marked Work Done; it ends when this
@@ -253,6 +300,12 @@ public class JobCards
     // Reopen Work (owner 2026-12-06) : how many times the work was
     // taken back from Work Done for rework, before the job was closed
     public int ReworkCount { get; set; }
+
+    // No Parts Required (owner 2026-12-08) : told on Assign Job Card
+    // (on by itself for a free service). The Start of such a job
+    // takes it straight to In Progress : nothing is allocated or
+    // issued for it (Job Card Requirements is not needed).
+    public bool NoPartsRequired { get; set; }
 
     // The Assignment page (2026-11-18) : the foreman / supervisor
     // and the technician (one, an employee for now), the standard

@@ -57,9 +57,13 @@ import { WsService } from '../../shared/ws.service';
 import
 {
     ServiceInvoice,
+    ServiceInvoiceLine,
     ServiceReturn,
+    ServiceReturnJournal,
+    ServiceReturnJournalLine,
     WS_BILLING_PAGES,
     wsDay,
+    wsDiscountWord,
     wsMoney
 }
 from '../../shared/ws.models';
@@ -117,7 +121,7 @@ interface Option
 
     templateUrl:'./service-returns.html',
 
-    styleUrl:'../service-invoices/service-invoices.css'
+    styleUrls:['../service-invoices/service-invoices.css', './service-returns.css']
 })
 
 export class ServiceReturnsPage
@@ -243,12 +247,167 @@ implements OnInit
     reason =
         '';
 
+    // Off : a return never hits cash, the money stays as the
+    // customer's credit (owner 2026-12-02); the user turns it on
     cancelReceipt =
-        true;
+        false;
 
     returnParts =
         false;
 
+    // The form : Return / Journal (owner 2026-12-14). The Journal
+    // tab shows what the return posts, before it is made.
+    readonly formTabs: ControlTab[] =
+    [
+        { id:'return', label:'Return' },
+        { id:'invoice', label:'Invoice' },
+        { id:'journal', label:'Journal' }
+    ];
+    formTab = 'return';
+    // the number the return would get (shown when the page opens)
+    nextNo = '';
+    private invoiceBranches = new Map<string, number>();
+    journal: ServiceReturnJournal | null = null;
+    journalGroups: { entry: number; source: string; voucherNo: string; lines: ServiceReturnJournalLine[]; total: number }[] = [];
+    journalLoading = false;
+    private journalRun = 0;
+    onFormTab(tab: string):
+        void
+    {
+        this.formTab = tab === 'journal' || tab === 'invoice' ? tab : 'return';
+        if (this.formTab === 'journal')
+        {
+            this.loadJournal();
+        }
+        this.cdr.detectChanges();
+    }
+    // Invoice tab : the lines of the bill that is returned, by
+    // section (owner 2026-12-14)
+    get invoiceGroups(): { title: string; icon: string; lines: ServiceInvoiceLine[]; total: number }[]
+    {
+        const lines = this.invoice?.Lines ?? [];
+        const make = (title: string, icon: string, rows: ServiceInvoiceLine[]) =>
+            ({ title, icon, lines:rows, total:rows.reduce((sum, x) => sum + (Number(x.Total) || 0), 0) });
+        return [
+            make('Service Charges', 'fas fa-wrench', lines.filter(x => x.LineType === 'Service')),
+            make('Spare Parts', 'fas fa-gears', lines.filter(x => x.LineType === 'Part' && !x.IsLubricant)),
+            make('Lubricants', 'fas fa-oil-can', lines.filter(x => x.LineType === 'Part' && !!x.IsLubricant)),
+            make('Outside Works', 'fas fa-truck-fast', lines.filter(x => x.LineType !== 'Service' && x.LineType !== 'Part'))
+        ]
+        .filter(x => x.lines.length > 0);
+    }
+    invoiceSum(pick: 'Amount' | 'Discount' | 'VatAmount' | 'Total'):
+        number
+    {
+        return (this.invoice?.Lines ?? []).reduce((sum, x) => sum + (Number(x[pick]) || 0), 0);
+    }
+    discountWord(line: ServiceInvoiceLine):
+        string
+    {
+        return wsDiscountWord(line);
+    }
+    private loadNextNo():
+        void
+    {
+        if (this.mode !== 'add')
+        {
+            return;
+        }
+        const branchId =
+            this.invoiceBranches.get(this.invoicePublicId) ?? [...this.invoiceBranches.values()][0];
+        if (!branchId)
+        {
+            this.nextNo = '';
+            return;
+        }
+        this.ws
+            .getReturnNextNo(branchId, this.returnDate)
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe(
+            {
+                next:x =>
+                {
+                    this.nextNo = x?.ReturnNo ?? '';
+                    this.cdr.detectChanges();
+                },
+                error:() =>
+                {
+                    this.nextNo = '';
+                    this.cdr.detectChanges();
+                }
+            });
+    }
+    private journalKey = '';
+    private loadJournal():
+        void
+    {
+        const id = this.doc?.InvoicePublicId || this.invoicePublicId;
+        const cancel = this.doc ? this.doc.ReceiptCancelled : this.cancelReceipt;
+
+        // one read per invoice : a second call for the same invoice
+        // (the tab opened while the first read is on its way, or
+        // after it) starts nothing and never leaves "Loading" stuck
+        const key = id ? `${id}|${cancel}` : '';
+        if (key && key === this.journalKey && (this.journalLoading || this.journal))
+        {
+            this.cdr.markForCheck();
+            return;
+        }
+        this.journalKey = key;
+        const run = ++this.journalRun;
+        if (!id)
+        {
+            this.journalLoading = false;
+            this.journal = null;
+            this.journalGroups = [];
+            this.cdr.markForCheck();
+            return;
+        }
+        this.journalLoading = true;
+        this.journal = null;
+        this.journalGroups = [];
+        this.cdr.markForCheck();
+        this.ws
+            .getReturnJournal(id, cancel)
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe(
+            {
+                next:journal =>
+                {
+                    if (run !== this.journalRun)
+                    {
+                        return;
+                    }
+                    this.journalLoading = false;
+                    this.journal = journal;
+                    const groups = new Map<number, ServiceReturnJournalLine[]>();
+                    (journal?.Lines ?? []).forEach(x => groups.set(x.Entry, [...(groups.get(x.Entry) ?? []), x]));
+                    this.journalGroups =
+                        [...groups.entries()].map(([entry, lines]) => ({
+                            entry,
+                            source:lines[0].Source,
+                            voucherNo:lines[0].VoucherNo,
+                            lines,
+                            total:lines.reduce((sum, x) => sum + (Number(x.Debit) || 0), 0)
+                        }));
+                    this.cdr.markForCheck();
+                    this.cdr.detectChanges();
+                },
+                error:error =>
+                {
+                    if (run !== this.journalRun)
+                    {
+                        return;
+                    }
+                    this.journalLoading = false;
+                    this.journalKey = '';
+                    this.journal = null;
+                    this.journalGroups = [];
+                    this.cdr.markForCheck();
+                    this.failed(error, 'The journal of the return could not be loaded.');
+                }
+            });
+    }
     get canEdit(): boolean
     {
         return this.mode === 'add' && !!this.invoice;
@@ -475,6 +634,25 @@ implements OnInit
                         this.reason = doc.Reason ?? '';
                         this.cancelReceipt = doc.ReceiptCancelled;
                         this.returnParts = doc.PartsReturned;
+                        if (doc.InvoicePublicId)
+                        {
+                            this.ws
+                                .getReturnInvoice(doc.InvoicePublicId)
+                                .pipe(takeUntilDestroyed(this.destroyRef))
+                                .subscribe(
+                                {
+                                    next:invoice =>
+                                    {
+                                        this.invoice = invoice;
+                                        this.cdr.detectChanges();
+                                    },
+                                    error:() => undefined
+                                });
+                        }
+                        if (this.formTab === 'journal')
+                        {
+                            this.loadJournal();
+                        }
                         this.cdr.detectChanges();
                     },
                     error:error =>
@@ -498,6 +676,8 @@ implements OnInit
                 {
                     this.loading = false;
                     this.invoiceItems = (invoices ?? []).map(x => ({ label:x.Text, value:x.PublicId }));
+                    this.invoiceBranches = new Map((invoices ?? []).map(x => [x.PublicId, x.BranchId]));
+                    this.loadNextNo();
 
                     const wanted = this.route.snapshot.queryParamMap.get('invoice') ?? '';
 
@@ -521,6 +701,9 @@ implements OnInit
     {
         this.invoicePublicId = value ? String(value) : '';
         this.invoice = null;
+        this.journal = null;
+        this.journalGroups = [];
+        this.loadNextNo();
         this.cdr.detectChanges();
 
         if (!this.invoicePublicId)
@@ -536,7 +719,11 @@ implements OnInit
                 next:invoice =>
                 {
                     this.invoice = invoice;
-                    this.cancelReceipt = !!invoice.ReceiptVoucherNo;
+                    this.cancelReceipt = false;
+                    if (this.formTab === 'journal')
+                    {
+                        this.loadJournal();
+                    }
                     this.cdr.detectChanges();
                 },
                 error:error => this.failed(error, 'The service invoice could not be loaded.')
@@ -547,6 +734,7 @@ implements OnInit
         void
     {
         this.returnDate = date ? hrToText(date) : '';
+        this.loadNextNo();
     }
 
     onReason(value: any):
@@ -559,6 +747,10 @@ implements OnInit
         void
     {
         this[field] = (event.target as HTMLInputElement).checked;
+        if (this.formTab === 'journal')
+        {
+            this.loadJournal();
+        }
         this.cdr.detectChanges();
     }
 
@@ -584,7 +776,8 @@ implements OnInit
 
         const invoice = this.invoice;
 
-        const cancelReceipt = this.cancelReceipt && !!invoice.ReceiptVoucherNo;
+        // the receipt is always kept (owner 2026-12-14)
+        const cancelReceipt = false;
 
         this.confirmDialog.open(
             'Service Return',
@@ -616,7 +809,8 @@ implements OnInit
                                     this.toast.success('Success', `${saved.ReturnNo} was posted.`);
                                 }
 
-                                void this.router.navigate(['../view', saved.PublicId], { relativeTo:this.route });
+                                // back to the list (owner 2026-12-10)
+                                void this.router.navigate(['../list'], { relativeTo:this.route });
                             }),
                         error:error =>
                         {

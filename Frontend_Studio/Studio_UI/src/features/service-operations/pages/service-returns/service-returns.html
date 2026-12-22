@@ -117,25 +117,35 @@
 
         </app-page-header>
 
+        <!-- Return / Journal (owner 2026-12-14) : the Journal tab
+             shows what the return posts, before it is made -->
+        <app-page-toolbar>
+            <app-control-tabs
+                pageToolbarLeft
+                [tabs]="formTabs"
+                [selectedTab]="formTab"
+                (selectedTabChange)="onFormTab($event)">
+            </app-control-tabs>
+            <div
+                pageToolbarRight
+                class="srn-amount">
+                <small>Return Amount</small>
+                <b>{{ money(doc ? doc.Amount : (invoice?.GrandTotal ?? 0)) }}</b>
+            </div>
+        </app-page-toolbar>
+
         <app-page-canvas
             [config]="formConfig">
-
             <div
                 canvasBody
-                class="hp-split jc-split appcore-scrollbar">
+                class="srn-body appcore-scrollbar">
 
-                <section class="pf-card">
-
-                    <header class="pf-card-head">
-                        <i class="fas fa-arrow-rotate-left"></i>
-                        <span>Service Return</span>
-                    </header>
-
-                    <div class="jc-two">
-
+                @if (formTab === 'return')
+                {
+                    <section class="pf-card srn-top">
                         <app-textbox
                             label="Return No"
-                            [value]="doc ? doc.ReturnNo : 'Given when it is posted'"
+                            [value]="doc ? doc.ReturnNo : (nextNo || 'Given when it is posted')"
                             [disabled]="true">
                         </app-textbox>
 
@@ -147,141 +157,363 @@
                             (valueChange)="onDate($event)">
                         </app-datepicker>
 
-                    </div>
-
-                    @if (mode === 'add')
-                    {
-                        <app-search-dropdown
-                            label="Service Invoice"
-                            placeholder="Select the invoice that is returned"
-                            [items]="invoiceItems"
-                            labelField="label"
-                            valueField="value"
-                            [value]="invoicePublicId || null"
-                            [required]="true"
-                            (valueChange)="onInvoice($event)">
-                        </app-search-dropdown>
-                    }
-
-                    <app-textbox
-                        label="Reason"
-                        placeholder="Why the invoice is returned"
-                        [value]="reason"
-                        [maxLength]="500"
-                        [required]="true"
-                        [disabled]="mode !== 'add'"
-                        (valueChange)="onReason($event)">
-                    </app-textbox>
-
-                    <label class="pf-switch">
-                        <input
-                            type="checkbox"
-                            [checked]="cancelReceipt"
-                            [disabled]="mode !== 'add' || !invoice?.ReceiptVoucherNo"
-                            (change)="onSwitch('cancelReceipt', $event)">
-                        <span class="pf-switch-track"><span class="pf-switch-knob"></span></span>
-                        <span class="pf-switch-text">
-                            <b>Cancel the receipt</b>
-                            <small>The money is handed back : the Receipt Voucher of the invoice is cancelled. Off : the money stays as the customer's advance</small>
-                        </span>
-                    </label>
-
-                    <label class="pf-switch">
-                        <input
-                            type="checkbox"
-                            [checked]="returnParts"
-                            [disabled]="mode !== 'add'"
-                            (change)="onSwitch('returnParts', $event)">
-                        <span class="pf-switch-track"><span class="pf-switch-knob"></span></span>
-                        <span class="pf-switch-text">
-                            <b>Parts go back to the store</b>
-                            <small>Every part issued to the job is returned (Parts Returns are made). Off : the parts stay with the job, to be invoiced again</small>
-                        </span>
-                    </label>
-
-                    <span class="hp-note">A return reverses the whole invoice. After it the job card is Work Done : correct it and invoice it again, or return its parts and cancel it. An invoice whose free service is on a brand claim cannot be returned before the claim is cancelled.</span>
-
-                </section>
-
-                <section class="pf-card jc-work">
-
-                    <header class="pf-card-head jc-head">
-
-                        <span class="si-title">
-                            <i class="fas fa-file-invoice"></i>
-                            The Invoice
-                        </span>
-
-                        <span class="jc-total">
-                            <small>Amount</small>
-                            <b>{{ money(doc ? doc.Amount : (invoice?.GrandTotal ?? 0)) }}</b>
-                        </span>
-
-                    </header>
-
-                    @if (doc)
-                    {
-                        <div class="jc-two">
-                            <app-textbox label="Invoice No" [value]="doc.InvoiceNo" [disabled]="true"></app-textbox>
-                            <app-textbox label="Invoice Date" [value]="day(doc.InvoiceDate)" [disabled]="true"></app-textbox>
-                            <app-textbox label="Job Card" [value]="doc.JobCardNo" [disabled]="true"></app-textbox>
-                            <app-textbox label="Service Center" [value]="doc.BranchName" [disabled]="true"></app-textbox>
-                            <app-textbox label="Customer" [value]="doc.CustomerName" [disabled]="true"></app-textbox>
-                            <app-textbox label="Mobile" [value]="doc.Mobile" [disabled]="true"></app-textbox>
-                            <app-textbox label="Receipt" [value]="doc.ReceiptVoucherNo ? doc.ReceiptVoucherNo + (doc.ReceiptCancelled ? '  (cancelled)' : '  (kept)') : '-'" [disabled]="true"></app-textbox>
-                            <app-textbox label="Parts" [value]="doc.PartsReturned ? 'Back in the store' : 'With the job'" [disabled]="true"></app-textbox>
-                        </div>
-                    }
-                    @else if (invoice)
-                    {
-                        <div class="jc-two">
-                            <app-textbox label="Invoice No" [value]="invoice.InvoiceNo" [disabled]="true"></app-textbox>
-                            <app-textbox label="Invoice Date" [value]="day(invoice.InvoiceDate)" [disabled]="true"></app-textbox>
-                            <app-textbox label="Job Card" [value]="invoice.JobCardNo" [disabled]="true"></app-textbox>
-                            <app-textbox label="Service Center" [value]="invoice.BranchName" [disabled]="true"></app-textbox>
-                            <app-textbox label="Customer" [value]="invoice.CustomerName" [disabled]="true"></app-textbox>
-                            <app-textbox label="Mobile" [value]="invoice.Mobile" [disabled]="true"></app-textbox>
-                        </div>
-
-                        <div class="si-sum">
-                            <span>Service Charges</span><b>{{ money(invoice.LabourTotal) }}</b>
-                            <span>Parts &amp; Lubricants</span><b>{{ money(invoice.PartsTotal) }}</b>
-                            <span>Outside work</span><b>{{ money(invoice.OutsideTotal) }}</b>
-                            <span>VAT</span><b>{{ money(invoice.VatTotal) }}</b>
-                            <span>Discount</span><b>{{ money(invoice.Discount) }}</b>
-                            <span class="si-grand">Invoice total</span><b class="si-grand">{{ money(invoice.GrandTotal) }}</b>
-                            <span>Collected{{ invoice.ReceiptVoucherNo ? '  (' + invoice.ReceiptVoucherNo + ')' : '' }}</span><b>{{ money(invoice.PaidAmount) }}</b>
-                        </div>
-
-                        @if (invoice.IsDelivered)
+                        @if (mode === 'add')
                         {
-                            <span class="si-warn"><i class="fas fa-triangle-exclamation"></i> The bike of this invoice was delivered already.</span>
+                            <app-search-dropdown
+                                label="Service Invoice"
+                                placeholder="Select the invoice that is returned"
+                                [items]="invoiceItems"
+                                labelField="label"
+                                valueField="value"
+                                [value]="invoicePublicId || null"
+                                [required]="true"
+                                (valueChange)="onInvoice($event)">
+                            </app-search-dropdown>
                         }
-                    }
-                    @else
-                    {
-                        <div class="pfx-empty">Choose the service invoice.</div>
-                    }
+                        @else
+                        {
+                            <app-textbox
+                                label="Service Invoice"
+                                [value]="doc?.InvoiceNo ?? ''"
+                                [disabled]="true">
+                            </app-textbox>
+                        }
 
-                    @if (doc || invoice)
-                    {
-                        <div class="jc-buttons si-buttons">
+                        <app-textbox
+                            label="Reason"
+                            placeholder="Why the invoice is returned"
+                            [value]="reason"
+                            [maxLength]="500"
+                            [required]="true"
+                            [disabled]="mode !== 'add'"
+                            (valueChange)="onReason($event)">
+                        </app-textbox>
+                    </section>
 
-                            <button
-                                type="button"
-                                class="hp-add"
-                                (click)="openInvoice()">
-                                <i class="fas fa-file-invoice"></i>
-                                Open the invoice
-                            </button>
+                    <div class="srn-cols">
 
-                        </div>
-                    }
+                        <!-- left : what the return does, step by step -->
+                        <section class="srn-card">
+                            <header class="srn-head">
+                                <span class="srn-head-icon srn-blue"><i class="fas fa-arrow-rotate-left"></i></span>
+                                <span class="srn-head-text">
+                                    <b>What Goes Back</b>
+                                    <small>What this return does when it is posted</small>
+                                </span>
+                            </header>
 
-                </section>
+                            <div class="srn-steps">
+                                <div class="srn-step">
+                                    <span class="srn-chip srn-blue"><i class="fas fa-file-invoice"></i></span>
+                                    <span class="srn-step-text">
+                                        <b>The invoice is reversed</b>
+                                        <small>Its journal and its VAT are turned round, entry by entry (see the Journal tab)</small>
+                                    </span>
+                                    <span class="srn-tag">Always</span>
+                                </div>
 
+                                <!-- no "Cancel the receipt" (owner 2026-12-14) : a
+                                     return never hits cash -->
+                                <div class="srn-step">
+                                    <span class="srn-chip srn-green"><i class="fas fa-wallet"></i></span>
+                                    <span class="srn-step-text">
+                                        <b>The money stays as the customer's credit</b>
+                                        <small>The receipt is kept. Accounts refunds the money when it is to be handed back</small>
+                                    </span>
+                                    <span class="srn-tag">Always</span>
+                                </div>
+
+                                <div class="srn-step">
+                                    <span class="srn-chip srn-violet"><i class="fas fa-screwdriver-wrench"></i></span>
+                                    <span class="srn-step-text">
+                                        <b>The job card is Work Done again</b>
+                                        <small>Correct it and bill it again on Job Card Closing</small>
+                                    </span>
+                                    <span class="srn-tag">Always</span>
+                                </div>
+
+                                <label class="srn-step srn-pick" [class.srn-on]="returnParts">
+                                    <span class="srn-chip srn-amber"><i class="fas fa-boxes-stacked"></i></span>
+                                    <span class="srn-step-text">
+                                        <b>Parts go back to the store</b>
+                                        <small>{{ returnParts ? 'Every part issued to the job is returned (Parts Returns are made)' : 'Off : the parts stay with the job, to be invoiced again' }}</small>
+                                    </span>
+                                    <span class="pf-switch srn-switch">
+                                        <input
+                                            type="checkbox"
+                                            [checked]="returnParts"
+                                            [disabled]="mode !== 'add'"
+                                            (change)="onSwitch('returnParts', $event)">
+                                        <span class="pf-switch-track"><span class="pf-switch-knob"></span></span>
+                                    </span>
+                                </label>
+                            </div>
+
+                            <!-- the same height and frame as the three tiles
+                                 of the invoice card (owner 2026-12-14) -->
+                            <div class="srn-foot-note">
+                                <span class="srn-foot-icon"><i class="fas fa-circle-info"></i></span>
+                                <span class="srn-foot-text">
+                                    <small>Before You Return</small>
+                                    <b>An invoice whose free service is on a brand claim cannot be returned before the claim is cancelled.</b>
+                                </span>
+                            </div>
+                        </section>
+
+                        <!-- right : the invoice that is returned -->
+                        <section class="srn-card">
+                            <header class="srn-head">
+                                <span class="srn-head-icon srn-navy"><i class="fas fa-file-invoice-dollar"></i></span>
+                                <span class="srn-head-text">
+                                    <b>The Invoice</b>
+                                    <small>{{ doc ? doc.InvoiceNo : (invoice ? invoice.InvoiceNo : 'Not chosen yet') }}</small>
+                                </span>
+
+                                @if (doc || invoice)
+                                {
+                                    <button
+                                        type="button"
+                                        class="srn-open"
+                                        (click)="openInvoice()">
+                                        <i class="fas fa-up-right-from-square"></i>
+                                        Open the invoice
+                                    </button>
+                                }
+                            </header>
+
+                            @if (doc)
+                            {
+                                <div class="srn-who">
+                                    <span class="srn-avatar"><i class="fas fa-user"></i></span>
+                                    <span class="srn-who-text">
+                                        <b>{{ doc.CustomerName }}</b>
+                                        <small>{{ doc.Mobile }}</small>
+                                    </span>
+                                    <span class="srn-badge srn-badge-red">Returned</span>
+                                </div>
+
+                                <div class="srn-facts">
+                                    <div><span>Invoice Date</span><b>{{ day(doc.InvoiceDate) }}</b></div>
+                                    <div><span>Job Card</span><b>{{ doc.JobCardNo }}</b></div>
+                                    <div><span>Service Center</span><b>{{ doc.BranchName }}</b></div>
+                                    <div><span>Receipt</span><b>{{ doc.ReceiptVoucherNo ? doc.ReceiptVoucherNo + (doc.ReceiptCancelled ? '  (cancelled)' : '  (kept)') : 'Kept as credit' }}</b></div>
+                                    <div><span>Parts</span><b>{{ doc.PartsReturned ? 'Back in the store' : 'With the job' }}</b></div>
+                                    <div><span>Return Date</span><b>{{ day(doc.ReturnDate) }}</b></div>
+                                </div>
+
+                                <div class="srn-totals">
+                                    <div class="srn-total srn-total-main"><span>Returned Amount</span><b>{{ money(doc.Amount) }}</b></div>
+                                </div>
+                            }
+                            @else if (invoice)
+                            {
+                                <div class="srn-who">
+                                    <span class="srn-avatar"><i class="fas fa-user"></i></span>
+                                    <span class="srn-who-text">
+                                        <b>{{ invoice.CustomerName }}</b>
+                                        <small>{{ invoice.Mobile }}</small>
+                                    </span>
+                                    @if (invoice.IsDelivered)
+                                    {
+                                        <span class="srn-badge srn-badge-amber" title="The bike of this invoice was delivered already"><i class="fas fa-triangle-exclamation"></i> Bike delivered</span>
+                                    }
+                                    @else
+                                    {
+                                        <span class="srn-badge">In workshop</span>
+                                    }
+                                </div>
+
+                                <div class="srn-facts">
+                                    <div><span>Invoice Date</span><b>{{ day(invoice.InvoiceDate) }}</b></div>
+                                    <div><span>Job Card</span><b>{{ invoice.JobCardNo }}</b></div>
+                                    <div><span>Service Center</span><b>{{ invoice.BranchName }}</b></div>
+                                </div>
+
+                                <div class="srn-lines">
+                                    <div><span><i class="fas fa-wrench"></i> Service Charges</span><b>{{ money(invoice.LabourTotal) }}</b></div>
+                                    <div><span><i class="fas fa-gears"></i> Parts &amp; Lubricants</span><b>{{ money(invoice.PartsTotal) }}</b></div>
+                                    <div><span><i class="fas fa-truck-fast"></i> Outside Work</span><b>{{ money(invoice.OutsideTotal) }}</b></div>
+                                    <div><span><i class="fas fa-percent"></i> VAT</span><b>{{ money(invoice.VatTotal) }}</b></div>
+                                    <div><span><i class="fas fa-tag"></i> Round Off</span><b>- {{ money(invoice.Discount) }}</b></div>
+                                </div>
+
+                                <div class="srn-totals">
+                                    <div class="srn-total"><span>Invoice Total</span><b>{{ money(invoice.GrandTotal) }}</b></div>
+                                    <div class="srn-total srn-total-ok"><span>Collected</span><b>{{ money(invoice.PaidAmount) }}</b></div>
+                                    <div class="srn-total srn-total-main"><span>Goes To Credit</span><b>{{ money(invoice.PaidAmount) }}</b></div>
+                                </div>
+                            }
+                            @else
+                            {
+                                <div class="srn-empty">
+                                    <span><i class="fas fa-file-circle-question"></i></span>
+                                    <b>No invoice chosen</b>
+                                    <small>Pick the service invoice above to see what is returned</small>
+                                </div>
+                            }
+                        </section>
+                    </div>
+                }
+                @else if (formTab === 'invoice')
+                {
+                    <section class="srn-card srn-bill">
+                        <header class="srn-head">
+                            <span class="srn-head-icon srn-navy"><i class="fas fa-list-check"></i></span>
+                            <span class="srn-head-text">
+                                <b>Invoice Items</b>
+                                <small>{{ invoice ? invoice.InvoiceNo + '  ·  ' + invoice.CustomerName : 'Not chosen yet' }}</small>
+                            </span>
+
+                            @if (invoice)
+                            {
+                                <span class="srn-badge">{{ invoice.Lines.length }} {{ invoice.Lines.length === 1 ? 'line' : 'lines' }}</span>
+                            }
+                        </header>
+
+                        @if (!invoice)
+                        {
+                            <div class="srn-empty">
+                                <span><i class="fas fa-file-circle-question"></i></span>
+                                <b>No invoice chosen</b>
+                                <small>Pick the service invoice on the Return tab</small>
+                            </div>
+                        }
+                        @else
+                        {
+                            <div class="srn-brow srn-bth">
+                                <span>#</span>
+                                <span>Item</span>
+                                <span class="srn-r">Qty</span>
+                                <span class="srn-r">Rate</span>
+                                <span class="srn-r">Amount</span>
+                                <span class="srn-r">Discount</span>
+                                <span class="srn-r">VAT</span>
+                                <span class="srn-r">Total</span>
+                            </div>
+
+                            <div class="srn-bscroll appcore-scrollbar">
+                                @for (group of invoiceGroups; track group.title)
+                                {
+                                    <div class="srn-bgroup">
+                                        <span><i [class]="group.icon"></i> {{ group.title }} <small>{{ group.lines.length }} {{ group.lines.length === 1 ? 'line' : 'lines' }}</small></span>
+                                        <b>{{ money(group.total) }}</b>
+                                    </div>
+
+                                    @for (line of group.lines; track $index)
+                                    {
+                                        <div class="srn-brow">
+                                            <span class="srn-bno">{{ $index + 1 }}</span>
+                                            <span class="srn-bitem">
+                                                <b>{{ line.ItemName }}</b>
+                                                <small>{{ line.ItemCode }}</small>
+                                            </span>
+                                            <span class="srn-r">{{ line.Quantity }}</span>
+                                            <span class="srn-r">{{ money(line.Rate) }}</span>
+                                            <span class="srn-r">{{ money(line.Amount) }}</span>
+                                            <span class="srn-r srn-bdisc">
+                                                {{ line.Discount ? '- ' + money(line.Discount) : '' }}
+                                                @if (line.Discount && discountWord(line); as word) {<small>{{ word }}</small>}
+                                            </span>
+                                            <span class="srn-r">{{ money(line.VatAmount) }}</span>
+                                            <span class="srn-r srn-btot">{{ money(line.Total) }}</span>
+                                        </div>
+                                    }
+                                }
+                            </div>
+
+                            <div class="srn-brow srn-bsum">
+                                <span></span>
+                                <span>Total</span>
+                                <span></span>
+                                <span></span>
+                                <span class="srn-r">{{ money(invoiceSum('Amount')) }}</span>
+                                <span class="srn-r">- {{ money(invoiceSum('Discount')) }}</span>
+                                <span class="srn-r">{{ money(invoiceSum('VatAmount')) }}</span>
+                                <span class="srn-r">{{ money(invoiceSum('Total')) }}</span>
+                            </div>
+
+                            <div class="srn-totals srn-btotals">
+                                <div class="srn-total"><span>Lines Total</span><b>{{ money(invoiceSum('Total')) }}</b></div>
+                                <div class="srn-total"><span>Round Off</span><b>- {{ money(invoice.Discount) }}</b></div>
+                                <div class="srn-total srn-total-main"><span>Bill Amount</span><b>{{ money(invoice.GrandTotal) }}</b></div>
+                            </div>
+                        }
+                    </section>
+                }
+                @else
+                {
+                    <section class="pf-card srn-journal">
+                        <header class="pf-card-head jc-head">
+                            <span class="si-title">
+                                <i class="fas fa-book"></i>
+                                {{ doc ? 'Journal Posted' : 'Journal To Be Posted' }}
+                            </span>
+
+                            @if (journal)
+                            {
+                                <span class="srn-jhead">{{ journal.InvoiceNo }}  ·  dated {{ day(returnDate) }}</span>
+                            }
+                        </header>
+
+                        @if (!doc && !invoicePublicId)
+                        {
+                            <div class="pfx-empty">Choose the service invoice on the Return tab.</div>
+                        }
+                        @else if (journalLoading)
+                        {
+                            <div class="pfx-empty">Loading the journal...</div>
+                        }
+                        @else if (journal && !journal.Posted)
+                        {
+                            <div class="pfx-empty">This invoice has no journal : the return posts nothing.</div>
+                        }
+                        @else if (journal)
+                        {
+                            <div class="srn-jrow srn-jth">
+                                <span>Entry</span>
+                                <span>Particulars</span>
+                                <span>L.F.</span>
+                                <span class="srn-r">Debit</span>
+                                <span class="srn-r">Credit</span>
+                            </div>
+
+                            @for (group of journalGroups; track group.entry)
+                            {
+                                @for (line of group.lines; track $index; let first = $first)
+                                {
+                                    <div class="srn-jrow" [class.srn-first]="first">
+                                        <span class="srn-entry">{{ first ? group.entry : '' }}</span>
+                                        <span [class.srn-to]="line.Credit > 0">{{ line.Credit > 0 ? 'To  ' : '' }}{{ line.LedgerName }}@if (line.Debit > 0) {<i>Dr.</i>}@if (first && group.source === 'Receipt') {<em>Receipt {{ group.voucherNo }}</em>}</span>
+                                        <span class="srn-code">{{ line.LedgerCode }}</span>
+                                        <span class="srn-r">{{ line.Debit > 0 ? money(line.Debit) : '' }}</span>
+                                        <span class="srn-r">{{ line.Credit > 0 ? money(line.Credit) : '' }}</span>
+                                    </div>
+                                }
+                            }
+
+                            <div class="srn-jrow srn-jtotal">
+                                <span></span>
+                                <span>Total</span>
+                                <span></span>
+                                <span class="srn-r">{{ money(journal.Debit) }}</span>
+                                <span class="srn-r">{{ money(journal.Credit) }}</span>
+                            </div>
+
+                            <div class="srn-notes">
+                                <span><i class="fas fa-circle-info"></i> The journal of the invoice turned round, entry by entry : what it credited is debited.</span>
+                                @if (!(doc ? doc.ReceiptCancelled : cancelReceipt))
+                                {
+                                    <span><i class="fas fa-circle-info"></i> The receipt is kept : the money stays on the customer's ledger as credit. No cash goes out.</span>
+                                }
+                                @if (doc ? doc.PartsReturned : returnParts)
+                                {
+                                    <span><i class="fas fa-circle-info"></i> Parts go back to the store : each Parts Return posts its own stock journal, not shown here.</span>
+                                }
+                            </div>
+                        }
+                    </section>
+                }
             </div>
-
         </app-page-canvas>
     }
 

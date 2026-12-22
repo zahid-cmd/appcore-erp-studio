@@ -1,0 +1,232 @@
+/* Token Serve (owner 2026-12-19, built 2026-12-22) : a list page
+   whose rows carry a Serve button */
+
+@import '../../../../shared/styles/app-list-page.css';
+
+.tk-body
+{
+    height: 100%;
+    overflow: auto;
+}
+
+.tk-state
+{
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 100%;
+    min-height: 240px;
+    color: #64748b;
+    font-size: 14px;
+    text-align: center;
+}
+
+.tk-state b
+{
+    color: #1e293b;
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.tk-table
+{
+    width: 100%;
+    min-width: 980px;
+    border-collapse: collapse;
+    table-layout: fixed;
+    color: #1e293b;
+    font-size: 14px;
+}
+
+.tk-table th
+{
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    height: 38px;
+    padding: 0 10px;
+    border-bottom: 2px solid #1e3a8a;
+    background: #ffffff;
+    color: #334155;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-align: left;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.tk-table td
+{
+    height: 46px;
+    padding: 4px 10px;
+    border-bottom: 1px solid #eef2f7;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.tk-table tbody tr:hover
+{
+    background: #f8fafc;
+}
+
+.tk-table .tk-c
+{
+    text-align: center;
+}
+
+.tk-table .tk-r
+{
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.tk-w-sl
+{
+    width: 52px;
+}
+
+.tk-w-token
+{
+    width: 96px;
+}
+
+.tk-w-date
+{
+    width: 110px;
+}
+
+.tk-w-job
+{
+    width: 210px;
+}
+
+.tk-w-cost
+{
+    width: 90px;
+}
+
+.tk-w-status
+{
+    width: 110px;
+}
+
+.tk-w-act
+{
+    width: 110px;
+}
+
+.tk-token
+{
+    display: inline-block;
+    padding: 3px 10px;
+    border: 1px dashed #93c5fd;
+    border-radius: 8px;
+    background: #eff6ff;
+    color: #1e3a8a;
+    font-weight: 700;
+    letter-spacing: .03em;
+}
+
+.tk-main
+{
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.tk-sub
+{
+    overflow: hidden;
+    color: #64748b;
+    font-size: 12px;
+    text-overflow: ellipsis;
+}
+
+.tk-faint
+{
+    color: #94a3b8;
+}
+
+.tk-chip
+{
+    display: inline-block;
+    padding: 3px 12px;
+    border-radius: 999px;
+    background: #f1f5f9;
+    color: #475569;
+    font-size: 12.5px;
+    font-weight: 600;
+}
+
+.tk-chip[data-tone='Waiting']
+{
+    background: #fef3c7;
+    color: #92400e;
+}
+
+.tk-chip[data-tone='Served']
+{
+    background: #dcfce7;
+    color: #166534;
+}
+
+.tk-chip[data-tone='Expired']
+{
+    background: #fee2e2;
+    color: #991b1b;
+}
+
+.tk-serve
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 14px;
+    border: 1px solid #1e3a8a;
+    border-radius: 8px;
+    background: #1e3a8a;
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.tk-serve:hover:not(:disabled)
+{
+    background: #1d4ed8;
+}
+
+.tk-undo
+{
+    width: 30px;
+    height: 30px;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #be123c;
+    cursor: pointer;
+}
+
+.tk-undo:hover:not(:disabled)
+{
+    border-color: #fecdd3;
+    background: #fff1f2;
+}
+
+.tk-serve:disabled,
+.tk-undo:disabled
+{
+    opacity: .55;
+    cursor: not-allowed;
+}
+
+.tk-note
+{
+    margin: 0 0 12px;
+    color: #475569;
+    font-size: 13.5px;
+}

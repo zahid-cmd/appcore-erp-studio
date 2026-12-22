@@ -6,7 +6,7 @@
 
     <app-page-header
         title="Customized Services"
-        subtitle="Manage dealer-level services for all brands"
+        subtitle="Manage company services per brand"
         icon="fas fa-sliders">
 
         <div pageHeaderCenter>
@@ -55,20 +55,8 @@
 
         </app-control-tabs>
 
-        <!-- =================================================
-             SUB CATEGORY FILTER
-        ================================================== -->
-
-        <app-search-dropdown
-            pageToolbarRight
-            placeholder="All Sub Categories"
-            [items]="subCategoryFilterItems"
-            labelField="label"
-            valueField="value"
-            [value]="selectedSubCategoryId"
-            (valueChange)="onSubCategoryFilterChange($event)">
-
-        </app-search-dropdown>
+        <!-- the sub categories are the tabs (owner 2026-12-10) :
+             the dropdown that filtered by them is gone -->
 
         <!-- =================================================
              STATUS FILTER

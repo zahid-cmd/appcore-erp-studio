@@ -280,7 +280,7 @@
 /* the Remarks pad : a short one */
 .ws-notes app-note-pad
 {
-    min-height:110px;
+    min-height:0;
 }
 
 /* the Analysis rows : 12 months in one screen */
@@ -532,4 +532,303 @@
     color:#64748b;
     font-size:13.5px;
     line-height:1.45;
+}
+
+/* =====================================================================
+   TARGET VS ACTUAL : a readable month table (owner 2026-12-11)
+===================================================================== */
+
+.lf-tva
+{
+    font-size:14.5px;
+}
+
+.lf-tva-month
+{
+    width:170px;
+}
+
+.lf-tva-ach
+{
+    width:200px;
+}
+
+.lf-tva-growth
+{
+    width:110px;
+}
+
+.lf-tva thead th
+{
+    height:42px;
+    padding:0 14px !important;
+    border-bottom:2px solid #1e3a8a;
+    background:#f5f8fd;
+    color:#475569;
+    font-size:12px;
+    font-weight:700;
+    letter-spacing:.04em;
+    text-transform:uppercase;
+    vertical-align:middle;
+}
+
+.lf-tva tbody td
+{
+    height:44px;
+    padding:0 14px !important;
+    border-bottom:1px solid #edf1f7;
+    color:#1e293b;
+    font-size:14.5px;
+    vertical-align:middle;
+}
+
+.lf-tva tbody tr:nth-child(even) td
+{
+    background:#fbfcfe;
+}
+
+.lf-tva tbody tr:hover td
+{
+    background:#f3f7fe;
+}
+
+.lf-tva .lf-month b
+{
+    font-size:14.5px;
+    font-weight:600;
+}
+
+.lf-tva td.lf-actual
+{
+    color:#0f172a;
+    font-weight:700;
+}
+
+/* deviation : blue over, grey short, no italics */
+.lf-tva .lf-up
+{
+    color:#1d4ed8 !important;
+    font-weight:700;
+}
+
+.lf-tva .lf-down
+{
+    color:#64748b !important;
+    font-style:normal;
+    font-weight:600;
+}
+
+/* achieved : the % then a bar on one line */
+.lf-tva td.lf-pct
+{
+    white-space:nowrap;
+}
+
+.lf-tva td.lf-pct span
+{
+    display:inline-block;
+    min-width:58px;
+    color:#0f172a;
+    font-size:14.5px;
+    font-weight:700;
+    text-align:right;
+    vertical-align:middle;
+}
+
+.lf-tva td.lf-pct .lf-bar
+{
+    display:inline-block;
+    width:96px;
+    height:7px;
+    margin:0 0 0 12px;
+    border-radius:7px;
+    vertical-align:middle;
+}
+
+.lf-tva td.lf-ly
+{
+    color:#475569;
+    background:transparent;
+}
+
+/* a month still to come */
+.lf-tva tr.lf-later td
+{
+    color:#94a3b8 !important;
+}
+
+.lf-tva tr.lf-later td.lf-pct span
+{
+    color:#94a3b8;
+}
+
+/* to date */
+.lf-tva tfoot td
+{
+    height:48px;
+    padding:0 14px !important;
+    border-top:2px solid #1e3a8a;
+    background:#eef3fb !important;
+    color:#0f172a;
+    font-size:15px;
+    font-weight:800;
+}
+
+/* Target vs Actual : fit the screen, no scroll (owner 2026-12-11) */
+.lf-tva thead th
+{
+    height:36px;
+}
+
+.lf-tva tbody td
+{
+    height:36px;
+    padding-top:0 !important;
+    padding-bottom:0 !important;
+    line-height:1.2;
+}
+
+.lf-tva tfoot td
+{
+    height:40px;
+}
+
+.lf-tva td.lf-pct .lf-bar
+{
+    height:6px;
+    margin-top:0;
+}
+
+/* Target vs Actual : centred figures, the month left (owner 2026-12-11) */
+.lf-tva th,
+.lf-tva td,
+.lf-tva .lf-num
+{
+    text-align:center !important;
+}
+
+.lf-tva th:first-child,
+.lf-tva td:first-child
+{
+    text-align:left !important;
+}
+
+.lf-tva td.lf-pct span
+{
+    min-width:0;
+    text-align:center;
+}
+
+/* Spare Parts : lubricant of an electric brand, shown but locked */
+.lf-row-title.is-disabled
+{
+    color:#94a3b8;
+}
+
+.lf-row-note
+{
+    margin-left:10px;
+    padding:2px 10px;
+    border:1px solid #dbe3ee;
+    border-radius:999px;
+    background:#f8fafc;
+    color:#64748b;
+    font-size:11px;
+    font-weight:600;
+    letter-spacing:0;
+    text-transform:none;
+}
+
+.lf-row-note i
+{
+    margin-right:4px;
+    color:#3b82f6;
+}
+
+.lf-tile.is-disabled
+{
+    border-style:dashed;
+    border-color:#e2e8f0;
+    background:#f8fafc;
+    opacity:.6;
+    cursor:not-allowed;
+}
+
+.lf-tile.is-disabled .lf-tile-in
+{
+    cursor:not-allowed;
+}
+
+/* two rows of tiles (Spare Parts) : compact, the form fits (owner 2026-12-11) */
+.lf-two .lf-row-title
+{
+    margin:0 2px 6px;
+    font-size:11.5px;
+}
+
+.lf-two .lf-row-title ~ .lf-row-title
+{
+    margin-top:10px;
+}
+
+.lf-two .lf-tile
+{
+    padding:6px 6px 4px;
+    border-radius:10px;
+}
+
+.lf-two .lf-tile-month
+{
+    font-size:12px;
+}
+
+.lf-two .lf-tile-no
+{
+    display:none;
+}
+
+.lf-two .lf-tile-in
+{
+    height:28px;
+    margin-top:3px;
+    font-size:15px;
+}
+
+.lf-two .lf-tile-year b
+{
+    margin-top:3px;
+    padding-top:4px;
+    font-size:16px;
+}
+
+/* the remarks : two ruled lines, the form fits without scroll
+   (owner 2026-12-11) */
+.ws-card.ws-notes
+{
+    padding-top:8px;
+    padding-bottom:10px;
+}
+
+.ws-notes .ws-card-head
+{
+    height:30px;
+    min-height:30px;
+    margin-bottom:6px;
+    padding-top:0;
+    padding-bottom:0;
+}
+
+.ws-notes app-note-pad
+{
+    min-height:0;
+}
+
+:host ::ng-deep .ws-notes .np-paper
+{
+    min-height:50px;
+}
+
+:host ::ng-deep .ws-notes .np
+{
+    gap:4px;
 }

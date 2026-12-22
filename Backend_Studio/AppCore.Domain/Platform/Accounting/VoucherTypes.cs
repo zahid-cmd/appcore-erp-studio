@@ -159,7 +159,8 @@ public static class VoucherTypes
 
     public const string PartsRequisition = "PRQ";
 
-    public const string ServiceReturn = "SVR";
+    // SRTN (owner 2026-12-14); the returns made before it keep SVR
+    public const string ServiceReturn = "SRTN";
 
     public const string FreeServiceClaimNo = "FCL";
 
@@ -211,6 +212,44 @@ public static class VoucherTypes
     // of a branch, paid from its Petty Cash. Dr each expense head
     // / Cr the Petty Cash; posted when the entry is approved.
     public const string DailyExpense = "DEX";
+
+    // Service Tools : workshop tools bought (owner 2026-12-17 :
+    // numbered like the purchase invoices, PITP-...). Dr the asset
+    // cards (Fixed Assets) or Service Tools - Workshop Tools / Cr
+    // the supplier.
+    public const string PurchaseServiceTools = "PITP";
+
+    // Service Tools : tools given from one holder to another
+    // (owner 2026-12-18 : TALC-...). No journal ; the number only.
+    public const string ToolAllocation = "TALC";
+
+    // Service Cafe : cafe items bought from a General supplier
+    // (owner 2026-12-20 : numbered like the purchase invoices,
+    // PICF-...). Dr the Inventory ledger of each item / Cr the
+    // supplier ; paid later by Payment Voucher.
+    public const string PurchaseCafe = "PICF";
+
+    // Service Operations > Service Cafe > Cafe Sale (owner
+    // 2026-12-22, SICF-...). Dr Cafe Counter Collection / Cr the
+    // Sales ledger of each item ; Dr COGS / Cr Inventory. Collected
+    // at once by a Receipt Voucher.
+    public const string SalesCafe = "SICF";
+
+    // Service Operations > Service Cafe > Token Serve (owner
+    // 2026-12-19, TSCF-...) : the free welcome drink of a job card.
+    // Dr Welcome Drink Expense / Cr the Inventory ledger of the drink.
+    public const string CafeTokenServe = "TSCF";
+
+    // Service Operations > Service Cafe > Day End - Cafe (owner
+    // 2026-12-19, DECF-...) : unsold stock at closing. Dispose :
+    // Dr Cafe Wastage / Cr Inventory. Return : Dr the supplier /
+    // Cr Inventory.
+    public const string CafeDayEnd = "DECF";
+
+    // Service Operations > Service Cafe > Purchase Return - Cafe
+    // (owner 2026-12-22, PRCF-...) : stock of one purchase back to
+    // its supplier. Dr the supplier / Cr Inventory.
+    public const string PurchaseReturnCafe = "PRCF";
 
 
 
@@ -269,7 +308,14 @@ public static class VoucherTypes
         UsedBikeSale,
         UsedBikePurchase,
         BikeGiftIssue,
-        DailyExpense
+        DailyExpense,
+        PurchaseServiceTools,
+        ToolAllocation,
+        PurchaseCafe,
+        SalesCafe,
+        CafeTokenServe,
+        CafeDayEnd,
+        PurchaseReturnCafe
     };
 
 

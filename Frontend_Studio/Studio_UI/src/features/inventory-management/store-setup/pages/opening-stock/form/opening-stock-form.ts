@@ -1832,6 +1832,48 @@ export class OpeningStockForm
             : null;
     }
 
+    // The same profit (net sale less cost) as a share of the MRP
+    get pickProfitOnMrp():
+        number | null
+    {
+        if
+        (
+            !this.pick || this.pickSale <= 0 || this.pickUnitCost <= 0
+        )
+        {
+            return null;
+        }
+
+        const profit =
+            this.saleNet(this.pickSale, this.pick.VatType) - this.pickUnitCost;
+
+        return Math.round(profit / this.pickSale * 10000) / 100;
+    }
+
+    // The other profit figure : on cost when the first box is
+    // on net sale, on net sale when the first box is on cost
+    get pickProfitOther():
+        number | null
+    {
+        if
+        (
+            !this.pick || this.pickSale <= 0 || this.pickUnitCost <= 0
+        )
+        {
+            return null;
+        }
+
+        const net =
+            this.saleNet(this.pickSale, this.pick.VatType);
+
+        const base =
+            this.profitOnSale ? this.pickUnitCost : net;
+
+        return base > 0
+            ? Math.round((net - this.pickUnitCost) / base * 10000) / 100
+            : null;
+    }
+
     // One line : the VAT behind the figures of the Add card
     get pickVatText():
         string

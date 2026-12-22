@@ -1,0 +1,547 @@
+/* Cafe Sale (owner 2026-12-22) : the look of Purchase - Cafe (the
+   sale on top, the items fill the rest); the payment in a pop-up */
+
+@import '../cafe-purchases/cafe-purchases.css';
+
+/* the bill on the right panel */
+.cf-bill
+{
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 4px 0 12px;
+    padding: 12px 14px;
+    border: 1px solid #dbe3ee;
+    border-radius: 12px;
+    background: #ffffff;
+}
+
+.cf-bill > div
+{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: #475569;
+    font-size: 13.5px;
+}
+
+.cf-bill b
+{
+    color: #0f172a;
+    font-weight: 700;
+}
+
+.cf-bill .cf-bill-pay
+{
+    margin-top: 4px;
+    padding-top: 8px;
+    border-top: 1px dashed #cbd5e1;
+    color: #1e3a8a;
+    font-weight: 700;
+}
+
+.cf-bill .cf-bill-pay b
+{
+    color: #1e3a8a;
+    font-size: 18px;
+}
+
+/*---------------------------------------------------------------
+  Checkout : the Payment Desk modal, the look and the sizes of the
+  one on the sales invoices (rows fixed for three, the details
+  scroll inside; the modal never grows past the screen)
+---------------------------------------------------------------*/
+
+.cf-backdrop
+{
+    position: fixed;
+    inset: var(--topbar-height, 64px) 0 0 0;
+    z-index: 900;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px 16px;
+    background: rgba(15, 23, 42, 0.5);
+    backdrop-filter: blur(3px);
+}
+
+.cf-modal
+{
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 1240px;
+    max-height: calc(100vh - var(--topbar-height, 64px) - 40px);
+    overflow: hidden;
+    border-radius: 18px;
+    background: linear-gradient(180deg, #ffffff 0%, #f6f9ff 100%);
+    box-shadow:
+        0 30px 70px -24px rgba(15, 23, 42, 0.55),
+        0 2px 8px rgba(15, 23, 42, 0.08);
+}
+
+.cf-head
+{
+    position: relative;
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 18px 22px;
+    border-bottom: 1px solid #c9d7ee;
+    background: linear-gradient(120deg, #bcd2ff 0%, #d5e3ff 45%, #e2e8f0 100%);
+}
+
+.cf-head::before
+{
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, #1e3a8a, #3b82f6 55%, #94a3b8);
+}
+
+.cf-head-icon
+{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #1e3a8a, #2563eb);
+    color: #ffffff;
+    font-size: 20px;
+    box-shadow: 0 6px 14px -6px rgba(37, 99, 235, 0.7);
+}
+
+.cf-head-title
+{
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.3;
+}
+
+.cf-head-title strong
+{
+    color: #1e293b;
+    font-size: 19px;
+    font-weight: 600;
+}
+
+.cf-head-title span
+{
+    color: #475569;
+    font-size: 14.5px;
+}
+
+.cf-head-title span b
+{
+    color: #1e293b;
+    font-variant-numeric: tabular-nums;
+}
+
+.cf-progress
+{
+    margin-left: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 190px;
+}
+
+.cf-progress-text
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: #1e3a8a;
+    font-size: 14.5px;
+    font-weight: 500;
+}
+
+.cf-progress-track
+{
+    display: block;
+    height: 6px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: rgba(148, 163, 184, 0.35);
+}
+
+.cf-progress-bar
+{
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, #2563eb, #60a5fa);
+    transition: width 0.4s ease;
+}
+
+.cf-progress-done .cf-progress-text
+{
+    color: #047857;
+}
+
+.cf-progress-done .cf-progress-bar
+{
+    background: linear-gradient(90deg, #16a34a, #4ade80);
+}
+
+.cf-x
+{
+    flex: 0 0 auto;
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.85);
+    color: #475569;
+    font-size: 18px;
+    cursor: pointer;
+}
+
+.cf-progress + .cf-x
+{
+    margin-left: 0;
+}
+
+.cf-x:hover
+{
+    border-color: #fecdd3;
+    background: #fff1f2;
+    color: #be123c;
+}
+
+/* the body never scrolls : the rows and the details scroll inside
+   their own areas */
+.cf-body
+{
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px 22px;
+}
+
+.cf-entry
+{
+    --textbox-height: 36px;
+    display: grid;
+    grid-template-columns: 200px minmax(0, 1fr) 180px auto;
+    align-items: end;
+    gap: 6px 14px;
+}
+
+.cf-entry app-search-dropdown
+{
+    --dropdown-width: 100%;
+    width: 100%;
+    flex: none;
+}
+
+.cf-add
+{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-width: 84px;
+    height: 36px;
+    margin: 0 0 6px;
+    padding: 0 16px;
+    border: 1px solid #1d4ed8;
+    border-radius: 7px;
+    background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    box-shadow: 0 6px 14px -8px rgba(37, 99, 235, 0.7);
+}
+
+.cf-add:disabled
+{
+    border-color: #cbd5e1;
+    background: #e2e8f0;
+    color: #64748b;
+    box-shadow: none;
+    cursor: not-allowed;
+}
+
+.cf-rows
+{
+    flex: 0 0 auto;
+    height: 158px;
+    overflow: auto;
+    border: 1px solid #eef2f7;
+    border-radius: 10px;
+    background: #ffffff;
+}
+
+.cf-table
+{
+    width: 100%;
+    min-width: 640px;
+    border-collapse: collapse;
+    table-layout: fixed;
+    color: #1e293b;
+    font-size: 14.5px;
+}
+
+.cf-table th,
+.cf-table td
+{
+    padding: 6px 10px;
+    border-bottom: 1px solid #f1f5f9;
+    overflow: hidden;
+    text-align: left;
+    text-overflow: ellipsis;
+    vertical-align: top;
+}
+
+.cf-table th
+{
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    height: 32px;
+    background: #f6f8fc;
+    color: #475569;
+    font-size: 13.5px;
+    font-weight: 600;
+    vertical-align: middle;
+    white-space: nowrap;
+}
+
+.cf-table .cf-r
+{
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.cf-table .cf-c
+{
+    text-align: center;
+}
+
+.cf-w-sl
+{
+    width: 52px;
+}
+
+.cf-w-mode
+{
+    width: 110px;
+}
+
+.cf-w-money
+{
+    width: 130px;
+}
+
+.cf-w-state
+{
+    width: 170px;
+}
+
+.cf-part
+{
+    overflow: hidden;
+    color: #1e293b;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.cf-sub
+{
+    margin-top: 2px;
+    color: #64748b;
+    font-size: 12px;
+}
+
+.cf-faint
+{
+    color: #64748b;
+}
+
+.cf-none
+{
+    padding: 18px 10px !important;
+    color: #94a3b8;
+    text-align: center !important;
+}
+
+.cf-remove
+{
+    width: 30px;
+    height: 30px;
+    border: 1px solid transparent;
+    border-radius: 50%;
+    background: transparent;
+    color: #be123c;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.cf-remove:hover
+{
+    border-color: #fecdd3;
+    background: #fff1f2;
+}
+
+/* the details take the rest and scroll inside */
+.cf-details
+{
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.cf-details app-payment-desk
+{
+    display: block;
+}
+
+/* Payment Desk (shared) : tighter spacing inside this modal */
+.cf-details ::ng-deep .pd,
+.cf-details ::ng-deep .pd-right
+{
+    gap: 8px;
+}
+
+.cf-details ::ng-deep .pd-rows-card
+{
+    min-height: 0;
+}
+
+.cf-details ::ng-deep .pd-card-header
+{
+    min-height: 34px;
+}
+
+.cf-details ::ng-deep .pd-summary-item
+{
+    padding: 5px 12px;
+}
+
+.cf-details ::ng-deep .pd-words
+{
+    height: 34px;
+}
+
+.cf-details ::ng-deep .pd-grid
+{
+    gap: 6px 16px;
+    padding: 8px 14px 10px;
+}
+
+.cf-details ::ng-deep .pd-fixed
+{
+    margin: 8px 14px 0;
+    padding: 6px 12px;
+}
+
+.cf-details ::ng-deep .pd-verify-bar
+{
+    height: 46px;
+    margin: 2px 14px 10px;
+    padding: 6px 12px;
+}
+
+.cf-details ::ng-deep .pd-row
+{
+    padding: 7px 12px;
+}
+
+.cf-foot
+{
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 22px;
+    border-top: 1px solid #e2e8f0;
+    background: linear-gradient(120deg, #f8fafc 0%, #f1f5fb 55%, #eef2f7 100%);
+}
+
+.cf-foot-note
+{
+    margin-right: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: #475569;
+    font-size: 15px;
+    font-weight: 500;
+}
+
+.cf-btn
+{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    height: 38px;
+    padding: 0 16px;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    font-family: inherit;
+    font-size: 14.5px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.cf-btn:disabled
+{
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.cf-btn-light
+{
+    border-color: #cbd5e1;
+    background: #ffffff;
+    color: #334155;
+}
+
+.cf-btn-primary
+{
+    background: linear-gradient(135deg, #1e3a8a, #2563eb);
+    color: #ffffff;
+    box-shadow: 0 4px 12px -4px rgba(37, 99, 235, 0.55);
+}
+
+.cf-emerald
+{
+    color: #047857 !important;
+}
+
+.cf-rose
+{
+    color: #be123c !important;
+}
+
+.cf-amber
+{
+    color: #b45309 !important;
+}
+
+@media (max-width: 860px)
+{
+    .cf-entry
+    {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

@@ -1,0 +1,406 @@
+<div class="app-form-page">
+
+    <!-- =====================================================
+         PAGE HEADER
+    ====================================================== -->
+
+    <app-page-header
+        [icon]="icon"
+        [title]="pageTitle"
+        subtitle="A workshop tool : where it is kept, its condition and its history">
+
+        <app-command-center
+            pageHeaderRight
+            [command1Text]="isViewMode ? 'Edit' : saveButtonText"
+            [command1Icon]="isViewMode ? 'fas fa-pen' : 'fas fa-floppy-disk'"
+            [command1Permission]="$any(mode === 'add' ? 'add' : 'update')"
+            [command1Disabled]="saving"
+            (command1Click)="isViewMode ? onEdit() : onSave()"
+            command2Text="Clear"
+            command2Icon="fas fa-broom"
+            [command2Visible]="!isViewMode"
+            (command2Click)="onClear()"
+            rightCommandIcon="fas fa-arrow-left"
+            rightCommandTitle="Back to the list"
+            (rightCommandClick)="onBackToList()">
+        </app-command-center>
+
+    </app-page-header>
+
+    <!-- =====================================================
+         PAGE TOOLBAR
+    ====================================================== -->
+
+    <app-page-toolbar>
+
+        <app-step-tabs
+            pageToolbarLeft
+            [steps]="steps"
+            current="tool">
+        </app-step-tabs>
+
+        @if (hasChanges && !isViewMode)
+        {
+            <span
+                pageToolbarRight
+                class="st-unsaved"><i class="fas fa-pen"></i> Not saved</span>
+        }
+
+    </app-page-toolbar>
+
+    <!-- =====================================================
+         PAGE CANVAS : the fields left, the workspace right
+    ====================================================== -->
+
+    <app-page-canvas
+        [config]="formConfig">
+
+        <div
+            canvasBody
+            class="ws-body appcore-scrollbar"
+            [class.st-busy]="loading || !!error">
+
+            @if (loading)
+            {
+                <div class="st-form-state">
+                    <app-orbit-loader></app-orbit-loader>
+                </div>
+            }
+            @else if (error)
+            {
+                <div class="st-form-state">
+                    <div class="st-empty-art">
+                        <app-workspace-art
+                            theme="workspace"
+                            size="empty">
+                        </app-workspace-art>
+                        <b>Unable to Load Data</b>
+                        <span>{{ error }}</span>
+                    </div>
+                </div>
+            }
+            @else
+            {
+
+            <!-- ================= LEFT ================= -->
+
+            <div class="ws-steps">
+
+                <div class="ws-step">
+
+                    <!-- ============ THE TOOL ============ -->
+
+                    <section class="ws-card">
+
+                        <header class="ws-card-head">
+                            <i class="fas fa-screwdriver-wrench"></i>
+                            <span>Tool</span>
+                        </header>
+
+                        <div class="ws-grid st-cols-5">
+
+                            <app-textbox
+                                label="Tool No"
+                                placeholder="Given on save"
+                                [value]="tool?.ToolNo ?? ''"
+                                [readonly]="true">
+                            </app-textbox>
+
+                            <app-search-dropdown
+                                label="Tool Type"
+                                placeholder="From Tools Setup"
+                                [items]="typeItems"
+                                labelField="label"
+                                valueField="value"
+                                codeField="code"
+                                [value]="toolTypeId"
+                                [disabled]="locked"
+                                (valueChange)="onType($event)">
+                            </app-search-dropdown>
+
+                            <app-textbox
+                                label="Name"
+                                placeholder="e.g. Torque Wrench 10-60 Nm"
+                                [value]="name"
+                                [disabled]="locked"
+                                [required]="true"
+                                [maxLength]="150"
+                                (valueChange)="onName($event)">
+                            </app-textbox>
+
+                            <app-textbox
+                                label="Category"
+                                [placeholder]="categoryHint || 'Hand Tool / Special Tool / Diagnostic'"
+                                [value]="category"
+                                [disabled]="locked"
+                                [maxLength]="60"
+                                (valueChange)="onCategory($event)">
+                            </app-textbox>
+
+                            <app-search-dropdown
+                                label="Kept As"
+                                [items]="modeItems"
+                                labelField="label"
+                                valueField="value"
+                                [value]="trackMode"
+                                [disabled]="locked || mode !== 'add'"
+                                [required]="true"
+                                (valueChange)="onMode($event)">
+                            </app-search-dropdown>
+
+                            @if (trackMode === 'SINGLE')
+                            {
+                                <app-textbox
+                                    label="Serial No"
+                                    placeholder="The maker's serial (optional)"
+                                    [value]="serialNo"
+                                    [disabled]="locked"
+                                    [maxLength]="100"
+                                    (valueChange)="onSerial($event)">
+                                </app-textbox>
+                            }
+                            @else
+                            {
+                                <app-textbox
+                                    label="Quantity"
+                                    type="number"
+                                    inputMode="numeric"
+                                    [value]="quantity"
+                                    [disabled]="locked"
+                                    [required]="true"
+                                    (valueChange)="onQuantity($event)">
+                                </app-textbox>
+                            }
+
+                            <app-search-dropdown
+                                label="Condition"
+                                [items]="conditionItems"
+                                labelField="label"
+                                valueField="value"
+                                [value]="condition"
+                                [disabled]="locked"
+                                [required]="true"
+                                (valueChange)="onCondition($event)">
+                            </app-search-dropdown>
+
+                            <app-search-dropdown
+                                label="Status"
+                                [items]="statusItems"
+                                labelField="label"
+                                valueField="value"
+                                [value]="status"
+                                [disabled]="locked"
+                                [required]="true"
+                                (valueChange)="onStatus($event)">
+                            </app-search-dropdown>
+
+                            <app-datepicker
+                                label="Next Calibration"
+                                placeholder="Not needed"
+                                [value]="$any(calibration)"
+                                [allowEmpty]="true"
+                                [disabled]="locked"
+                                (valueChange)="onCalibration($event)">
+                            </app-datepicker>
+
+                        </div>
+
+                    </section>
+
+                    <!-- where it is kept and the remarks side by side,
+                         as on the Branch form (owner 2026-12-20) -->
+
+                    <div class="st-pair-row">
+
+                    <!-- ============ WHERE ============ -->
+
+                    <section class="ws-card">
+
+                        <header class="ws-card-head">
+                            <i class="fas fa-location-dot"></i>
+                            <span>Where It Is Kept</span>
+                        </header>
+
+                        <div class="ws-grid st-cols-2">
+
+                            <app-search-dropdown
+                                label="Service Centre"
+                                placeholder="Choose the service centre"
+                                [items]="centreItems"
+                                labelField="label"
+                                valueField="value"
+                                [value]="branchId"
+                                [disabled]="locked"
+                                [required]="true"
+                                (valueChange)="onCentre($event)">
+                            </app-search-dropdown>
+
+                            <app-search-dropdown
+                                label="Holder"
+                                placeholder="Central tool store, bay, toolbox, kit or pool"
+                                [items]="holderItems"
+                                labelField="label"
+                                valueField="value"
+                                codeField="code"
+                                [value]="holderId"
+                                [disabled]="locked || !branchId"
+                                [required]="true"
+                                (valueChange)="onHolder($event)">
+                            </app-search-dropdown>
+
+                            <app-textbox
+                                label="Storage Place"
+                                placeholder="e.g. Cabinet 2 · Shelf B (optional)"
+                                [value]="storagePlace"
+                                [disabled]="locked"
+                                [maxLength]="100"
+                                (valueChange)="onPlace($event)">
+                            </app-textbox>
+
+                            <app-search-dropdown
+                                label="Fixed Asset"
+                                placeholder="Not capitalised"
+                                [items]="assetItems"
+                                labelField="label"
+                                valueField="value"
+                                codeField="code"
+                                [value]="faAssetId ?? 0"
+                                [disabled]="locked"
+                                (valueChange)="onAsset($event)">
+                            </app-search-dropdown>
+
+                            @if (mode === 'edit')
+                            {
+                                <app-textbox
+                                    class="st-span-2"
+                                    label="Why It Moved / Changed"
+                                    [placeholder]="moved ? 'e.g. issued to Bay 3' : 'Kept in the history (optional)'"
+                                    [value]="note"
+                                    [disabled]="locked"
+                                    [maxLength]="300"
+                                    (valueChange)="onNote($event)">
+                                </app-textbox>
+                            }
+
+                        </div>
+
+                    </section>
+
+                    <!-- ============ REMARKS : its own card, one line
+                         (owner 2026-12-20) ============ -->
+
+                    <section class="ws-card ws-notes">
+
+                        <header class="ws-card-head">
+                            <i class="fas fa-note-sticky"></i>
+                            <span>Remarks</span>
+                        </header>
+
+                        <app-note-pad
+                            placeholder="e.g. the maker's special tool for REVOO hubs"
+                            note="Only for your team"
+                            [maxLength]="500"
+                            [value]="remarks"
+                            (valueChange)="onRemarks($event)"
+                            [disabled]="locked">
+                        </app-note-pad>
+
+                    </section>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+            <!-- ================= RIGHT : the workspace ================= -->
+
+            <aside class="ws-panel">
+
+                <div class="ws-hero">
+
+                    <app-workspace-art theme="workspace"></app-workspace-art>
+
+                    <div class="ws-identity">
+
+                        <b [class.ws-new]="!name">{{ name || 'New tool' }}</b>
+
+                        <div class="ws-chips">
+
+                            @if (tool?.ToolNo)
+                            {
+                                <span
+                                    class="ws-chip"
+                                    data-tone="info">{{ tool?.ToolNo }}</span>
+                            }
+
+                            <span class="ws-chip">{{ status }}</span>
+
+                            <span class="ws-chip">{{ trackMode === 'SINGLE' ? 'Single' : 'Qty ' + quantity }}</span>
+
+                        </div>
+
+                    </div>
+
+                    <ul class="ws-uses">
+                        @if (holderText)
+                        {
+                            <li><i class="fas fa-location-dot"></i><span>{{ holderText }}</span></li>
+                        }
+                        @if (responsibleText)
+                        {
+                            <li><i class="fas fa-user-shield"></i><span>Answers for it : <b>{{ responsibleText }}</b></span></li>
+                        }
+                        @if (tool?.PurchaseNo)
+                        {
+                            <li><i class="fas fa-receipt"></i><span>Bought on <b>{{ tool?.PurchaseNo }}</b> · {{ dateText(tool?.PurchaseDate) }} · Tk {{ amountText(tool?.UnitCost) }} each</span></li>
+                        }
+                        @if (assetText)
+                        {
+                            <li><i class="fas fa-building-columns"></i><span>{{ assetText }}</span></li>
+                        }
+                        @if (calibration)
+                        {
+                            <li><i class="fas fa-gauge"></i><span>Next calibration : <b>{{ calibrationText }}</b></span></li>
+                        }
+                        <li><i class="fas fa-circle-info"></i><span>Every move and change is kept in the history</span></li>
+                    </ul>
+
+                    @if (history.length > 0)
+                    {
+                        <div class="st-panel-title">History</div>
+
+                        <ul class="st-history">
+                            @for (h of history; track $index)
+                            {
+                                <li>
+                                    <b>{{ h.Action }}{{ h.CountNo ? ' · ' + h.CountNo : '' }}</b>
+                                    @if (historyText(h))
+                                    {
+                                        <span>{{ historyText(h) }}</span>
+                                    }
+                                    <small>{{ dateTimeText(h.ChangedDate) }}</small>
+                                </li>
+                            }
+                        </ul>
+                    }
+
+                </div>
+
+            </aside>
+
+            }
+
+        </div>
+
+    </app-page-canvas>
+
+</div>
+
+<!-- =====================================================
+     UTILITIES
+====================================================== -->
+
+<app-toast></app-toast>
+
+<app-progress-dialog></app-progress-dialog>

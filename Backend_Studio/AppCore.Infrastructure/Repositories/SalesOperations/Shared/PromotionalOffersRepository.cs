@@ -346,7 +346,7 @@ public class PromotionalOffersRepository
 
             if (offer.FreeServiceCount > 0)
             {
-                bits.Add("1 free service");
+                bits.Add(string.IsNullOrWhiteSpace(offer.FreeServiceName) ? "1 free service" : $"Free {offer.FreeServiceName}");
             }
 
             if (parts.Count == 1)
@@ -740,6 +740,8 @@ public class PromotionalOffersRepository
             DiscountType = o.DiscountType,
             DiscountValue = o.DiscountValue,
             FreeServiceCount = o.FreeServiceCount,
+            FreeCustomizedServiceId = o.FreeCustomizedServiceId,
+            FreeServiceName = o.FreeServiceName,
             ClaimDays = o.ClaimDays,
             Terms = o.Terms,
             Status = o.Status,
@@ -891,9 +893,81 @@ public class PromotionalOffersRepository
         if (info.Name == "ServiceCenter")
         {
             result.BikeModels = await SubCategoriesAsync(await CategoriesAsync(new[] { BikeType }));
+
+            result.FreeServices = await FreeServiceOptionsAsync();
         }
 
         return result;
+    }
+
+    // Service Campaign (owner 2026-12-11) : every live Customized
+    // Service with its checklist (the works a campaign waives)
+    private async Task<List<PromotionalOfferServiceDto>> FreeServiceOptionsAsync()
+    {
+        List<PromotionalOfferServiceDto> services =
+            await
+            (
+                from s in _context.Set<AppCore.Domain.Entities.Settings.ServiceSettings.CustomizedServices>().AsNoTracking()
+                join sc in _context.Set<AppCore.Domain.Entities.Settings.ServiceSettings.ServiceSubCategory>().AsNoTracking()
+                    on s.ServiceSubCategoryId equals sc.ServiceSubCategoryId
+                where !s.IsDeleted && s.IsActive
+                orderby s.ServiceCode
+                select new PromotionalOfferServiceDto
+                {
+                    Id = s.CustomizedServiceId,
+                    Name = s.ServiceName,
+                    Code = s.ServiceCode,
+                    BrandId = s.BrandManagementId,
+                    Group = sc.SubCategoryName,
+                    Charge = s.ServiceCharge,
+                    Minutes = s.StandardMinutes
+                }
+            )
+            .ToListAsync();
+
+        List<long> ids = services.Select(x => x.Id).ToList();
+
+        var works =
+            await
+            (
+                from c in _context.Set<AppCore.Domain.Entities.Settings.ServiceSettings.CustomizedServiceChecklists>().AsNoTracking()
+                join l in _context.Set<AppCore.Domain.Entities.Settings.ServiceSettings.LaborChart>().AsNoTracking()
+                    on c.LaborChartId equals l.LaborChartId
+                where ids.Contains(c.CustomizedServiceId) && !l.IsDeleted
+                orderby c.SortOrder, c.CustomizedServiceChecklistId
+                select new
+                {
+                    c.CustomizedServiceId,
+                    l.LaborCode,
+                    l.OperationName,
+                    l.Section,
+                    l.StandardMinutes,
+                    l.ServiceCharge
+                }
+            )
+            .ToListAsync();
+
+        foreach (PromotionalOfferServiceDto service in services)
+        {
+            service.Works =
+                works
+                    .Where(x => x.CustomizedServiceId == service.Id)
+                    .Select
+                    (
+                        x =>
+                            new PromotionalOfferWorkDto
+                            {
+                                Code = x.LaborCode,
+                                Name = x.OperationName,
+                                Section = x.Section,
+                                Minutes = x.StandardMinutes,
+                                Charge = x.ServiceCharge
+                            }
+                    )
+                    .ToList();
+        }
+
+        return services;
     }
 
     private async Task<List<PromotionalOfferOptionDto>> SubCategoriesAsync(Dictionary<long, (string Name, long? BrandId)> categories)
@@ -1022,7 +1096,9 @@ public class PromotionalOffersRepository
         int ClaimDays,
         string Terms,
         List<CheckedTarget> Targets,
-        List<PromotionalOfferPrizeDto> Prizes
+        List<PromotionalOfferPrizeDto> Prizes,
+        long? FreeServiceId = null,
+        string FreeServiceName = ""
     );
 
     private static void CheckDiscount(string type, decimal value, string label)
@@ -1198,13 +1274,50 @@ public class PromotionalOffersRepository
         // are taken only within the offer dates (no claim days), are
         // labour / service charge only, and never use a membership or
         // scheduled free service.
+        long? freeServiceId = null;
+
+        string freeServiceName = string.Empty;
+
         if (isServiceCampaign)
         {
-            // One free service per bike, fixed (owner 2026-11-13 02:21 /
-            // 02:24) : no choice on the form
-            freeServices = 1;
+            // The free service is ONE Customized Service of the
+            // campaign's brand, or none (owner 2026-12-11) : a parts
+            // discount campaign
+            freeServices = 0;
 
             claimDays = 0;
+
+            if (dto.FreeCustomizedServiceId is > 0)
+            {
+                var service =
+                    await _context.Set<AppCore.Domain.Entities.Settings.ServiceSettings.CustomizedServices>()
+                        .AsNoTracking()
+                        .Where(x => x.CustomizedServiceId == dto.FreeCustomizedServiceId.Value && !x.IsDeleted)
+                        .Select(x => new { x.CustomizedServiceId, x.ServiceName, x.BrandManagementId, x.IsActive })
+                        .FirstOrDefaultAsync()
+                    ?? throw new InvalidOperationException("The free service was not found on Customized Services. Refresh the page.");
+
+                if (!service.IsActive)
+                {
+                    throw new InvalidOperationException($"\"{service.ServiceName}\" is inactive on Customized Services.");
+                }
+
+                if (!brandId.HasValue)
+                {
+                    throw new InvalidOperationException("Pick the brand : a free service belongs to one brand.");
+                }
+
+                if (service.BrandManagementId.HasValue && service.BrandManagementId != brandId)
+                {
+                    throw new InvalidOperationException($"\"{service.ServiceName}\" is a service of another brand.");
+                }
+
+                freeServices = 1;
+
+                freeServiceId = service.CustomizedServiceId;
+
+                freeServiceName = (service.ServiceName ?? string.Empty).Trim();
+            }
         }
 
         // Prizes (Scratch Card / SMS Offer)
@@ -1263,7 +1376,7 @@ public class PromotionalOffersRepository
 
             if (freeServices == 0 && !targets.Any(x => !x.Excluded))
             {
-                throw new InvalidOperationException("Switch on Free Service, or add the parts the campaign discounts.");
+                throw new InvalidOperationException("Pick the free service, or add the parts the campaign discounts.");
             }
 
             targets.AddRange(await CheckModelTargetsAsync(brandId, modelRows));
@@ -1275,7 +1388,8 @@ public class PromotionalOffersRepository
 
         return new CheckedOffer(
             name, type, brandId, brandName, fundedBy, start, end, dto.AllBranches, branchCsv,
-            discountType, discountValue, freeServices, claimDays, LimitBlock(dto.Terms, 1000), targets, prizes);
+            discountType, discountValue, freeServices, claimDays, LimitBlock(dto.Terms, 1000), targets, prizes,
+            freeServiceId, freeServiceName);
     }
 
     private async Task<List<CheckedTarget>> CheckTargetsAsync
@@ -1981,6 +2095,8 @@ public class PromotionalOffersRepository
         offer.DiscountType = c.DiscountType;
         offer.DiscountValue = c.DiscountValue;
         offer.FreeServiceCount = c.FreeServiceCount;
+        offer.FreeCustomizedServiceId = c.FreeServiceId;
+        offer.FreeServiceName = c.FreeServiceName;
         offer.ClaimDays = c.ClaimDays;
         offer.Terms = c.Terms;
     }

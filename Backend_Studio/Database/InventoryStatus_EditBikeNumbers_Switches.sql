@@ -1,13 +1,16 @@
 -- ============================================================
 -- System Configuration : Edit Bike Numbers (Motor Bike Stock)
 --
---   CFG-MOD-012-0090  Edit Bike Numbers               OFF, critical
+--   (renamed 2026-12-16, owner : run InventoryStatus_EditBikeNumbers_Rename.sql
+--    on a database that already has them)
+--
+--   CFG-MOD-012-0090  Edit Bike Technical Info Before Sale   OFF, critical
 --     ON  : Motor Bike Stock > Technical Records shows a pencil on
 --           bikes not yet sold; Chassis / Engine / Key / Battery No
 --           can be corrected (live duplicate check, history kept).
 --     OFF : the numbers are read only.
 --
---   CFG-MOD-012-0091  Edit Bike Numbers After Sale    OFF, critical
+--   CFG-MOD-012-0091  Edit Bike Technical Info After Sale    OFF, critical
 --     (needs CFG-MOD-012-0090 ON)
 --     ON  : sold bikes can be corrected too; the new number is
 --           also written on the bike's service vehicle,
@@ -67,8 +70,8 @@ BEGIN
         FROM
         (
             VALUES
-            ('CFG-MOD-012-0090', 'Edit Bike Numbers'),
-            ('CFG-MOD-012-0091', 'Edit Bike Numbers After Sale')
+            ('CFG-MOD-012-0090', 'Edit Bike Technical Info Before Sale'),
+            ('CFG-MOD-012-0091', 'Edit Bike Technical Info After Sale')
         ) AS x (code, name)
     LOOP
         v_used_name := NULL;
@@ -78,7 +81,9 @@ BEGIN
         FROM   "SystemConfigurations"
         WHERE  "ConfigurationCode" = v_row.code;
 
-        IF v_used_name IS NOT NULL AND v_used_name <> v_row.name THEN
+        -- the names before 2026-12-16 are the same switches
+        IF v_used_name IS NOT NULL AND v_used_name <> v_row.name
+           AND v_used_name NOT IN ('Edit Bike Numbers', 'Edit Bike Numbers After Sale') THEN
             RAISE EXCEPTION '% is already used by "%" - nothing changed. Tell Claude.', v_row.code, v_used_name;
         END IF;
     END LOOP;
@@ -96,7 +101,7 @@ BEGIN
     SELECT
         v_module_id, 'Submenu', v_menu_code, v_page_code,
         'CFG-MOD-012-0090',
-        'Edit Bike Numbers',
+        'Edit Bike Technical Info Before Sale',
         'Technical Records shows a pencil on bikes not yet sold : Chassis, Engine, Key and Battery No can be corrected (live duplicate check, history kept).',
         'Bike numbers are read only on Motor Bike Stock.',
         false, '',
@@ -122,13 +127,13 @@ BEGIN
     SELECT
         v_module_id, 'Submenu', v_menu_code, v_page_code,
         'CFG-MOD-012-0091',
-        'Edit Bike Numbers After Sale',
+        'Edit Bike Technical Info After Sale',
         'Sold bikes can be corrected too : the new number is also written on the bike''s service vehicle, memberships and service enquiries.',
         'Sold bikes are read only.',
         false, '',
         'None', '', NULL, NULL, '',
         false, '', 'CFG-MOD-012-0090',
-        true, true, 61, 'Critical : changing it needs a reason / approval. Needs Edit Bike Numbers ON.',
+        true, true, 61, 'Critical : changing it needs a reason / approval. Needs Edit Bike Technical Info Before Sale ON.',
         false, 1, now()
     WHERE NOT EXISTS
     (

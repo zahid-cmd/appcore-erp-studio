@@ -753,6 +753,7 @@
                 <div
                     class="pof-grid pur-grid"
                     [class.pp-tri]="isView || !isNew"
+                    [class.pp-new]="isNew && !isView && usesBasis"
                     [class.pp-view]="isView"
                     [class.pp-mb]="!isView && !isNew && !usesBasis">
 

@@ -55,6 +55,7 @@ import { PageCanvasComponent, PageCanvasConfig } from '../../../../shared/compon
 import { SearchDropdownComponent } from '../../../../shared/components/controls/search-dropdown/search-dropdown';
 import { TextboxComponent } from '../../../../shared/components/controls/textbox/textbox';
 import { DatepickerComponent } from '../../../../shared/components/controls/datepicker/datepicker';
+import { FormModalComponent } from '../../../../shared/components/utilities/form-modal/form-modal';
 import { SearchBoxComponent } from '../../../../shared/components/utilities/search-box/search-box';
 import { DateRange, DateRangeComponent, currentMonthRange, inDateRange } from '../../../../shared/components/controls/date-range/date-range';
 import { CommandCenterComponent } from '../../../../shared/components/utilities/command-center/command-center';
@@ -72,6 +73,8 @@ import { textToDate as hrToDate, dateToText as hrToText } from '../../../../shar
 import { WsService } from '../../shared/ws.service';
 import { DueCollectionDebit, DueCollectionDialogComponent, DueCollectionTarget } from '../../../sales-operations/shared/sales-invoice/due-collection/due-collection-dialog';
 import { openServiceInvoicePrint } from '../../print/service-invoice.print';
+import { CashRemittanceDialogComponent, CashRemittanceRequest } from '../../../sales-operations/shared/sales-invoice/cash-remittance/cash-remittance-dialog';
+import { CashRemittanceStatus } from '../../../sales-operations/shared/sales-invoice/sales-invoice.service';
 
 import
 {
@@ -153,6 +156,7 @@ const MODES: Option[] =
     [
         CommonModule,
         DocumentTermsComponent,
+        CashRemittanceDialogComponent,
         PageHeaderComponent,
         PageToolbarComponent,
         PageCanvasComponent,
@@ -160,6 +164,7 @@ const MODES: Option[] =
         SearchDropdownComponent,
         TextboxComponent,
         DatepickerComponent,
+        FormModalComponent,
         SearchBoxComponent,
         DateRangeComponent,
         CommandCenterComponent,
@@ -285,15 +290,20 @@ implements OnInit
         // balanced like the Job Cards list (owner 2026-12-06) : the date
         // under the invoice no, the mobile under the customer, the job
         // card no in full
-        { header:'Invoice No', field:'InvoiceNo', width:'230px', align:'left', subField:'DateText' },
-        { header:'Job Card', field:'JobCardNo', width:'220px', align:'left' },
-        { header:'Customer', field:'CustomerName', width:'230px', align:'left', subField:'Mobile' },
-        { header:'Total', field:'TotalText', width:'120px', align:'right' },
-        { header:'Collected', field:'PaidText', width:'120px', align:'right' },
-        { header:'Due', field:'DueText', width:'120px', align:'right' },
-        { header:'Bike', field:'DeliveredText', width:'130px', align:'left' },
-        { header:'Status', field:'Status', width:'120px', align:'left', dotField:'StatusColor' },
-        { header:'Actions', field:'actions', type:'actions', width:'135px', align:'center' }
+        { header:'Invoice No', field:'InvoiceNo', width:'215px', align:'left', subField:'DateText' },
+        { header:'Job Card', field:'JobCardNo', width:'215px', align:'left' },
+        // the Bike Delivery Token of the customer (owner 2026-12-08)
+        { header:'Delivery Token', field:'DeliveryToken', type:'template', width:'250px', align:'left' },
+        { header:'Customer', field:'CustomerName', width:'195px', align:'left', subField:'Mobile' },
+        // (owner 2026-12-08) Due = the bill less the credit allowed
+        // less what was collected : it is collected before delivery
+        { header:'Bill', field:'TotalText', width:'105px', align:'right' },
+        { header:'Credit', field:'CreditText', width:'105px', align:'right' },
+        { header:'Collected', field:'PaidText', width:'105px', align:'right' },
+        { header:'Due', field:'DueText', width:'100px', align:'right' },
+        { header:'Bike', field:'DeliveredText', width:'115px', align:'left' },
+        { header:'Status', field:'Status', width:'105px', align:'left', dotField:'StatusColor' },
+        { header:'Actions', field:'actions', type:'actions', width:'150px', align:'center' }
     ];
 
     readonly listActions =
@@ -303,6 +313,25 @@ implements OnInit
     // on a posted invoice with a due; only for a user with Add on
     // the Receipt Voucher page.
     canCollectDue = false;
+
+    // Credit Allowed (owner 2026-12-08) : the switch Credit on
+    // Service Invoices and the page action Credit Sale of the user
+    creditAccess =
+        { AllowCredit:false, CanCredit:false };
+
+    // the credit typed on the Receive Payment pop-up (null : as it was)
+    private pendingCredit:
+        number | null = null;
+
+    // the Receipt Date picked on the pop-up (owner 2026-12-10)
+    private pendingDate =
+        '';
+
+    onCollectDate(value: string):
+        void
+    {
+        this.pendingDate = value ?? '';
+    }
 
     collectTarget:
         DueCollectionTarget | null = null;
@@ -319,7 +348,21 @@ implements OnInit
                 icon:'fas fa-hand-holding-dollar',
                 title:'Receive Payment',
                 tone:'success',
-                visible:(row: any) => this.canCollectDue && row?.Status === 'Posted' && Number(row?.DueAmount) > 0
+                // a due to collect, or the credit that is still owed
+                visible:(row: any) => this.canCollectDue && row?.Status === 'Posted' && (Number(row?.DueAmount) > 0 || Number(row?.CreditLeft) > 0)
+            },
+            // Deliver from the row (owner 2026-12-08) : the same as
+            // Deliver the bike inside the invoice
+            {
+                key:'deliver',
+                icon:'fas fa-motorcycle',
+                title:'Deliver the bike',
+                tone:'success',
+                visible:(row: any) => row?.Status === 'Posted' && !row?.IsDelivered,
+                // (owner 2026-12-08) strict : shown, but off while a
+                // due is left
+                disabled:(row: any) => Number(row?.DueAmount) > 0,
+                disabledTitle:'Receive the due first : the bike is delivered when Due is 0.00'
             },
             { key:'print', icon:'fas fa-print', title:'Print', tone:'primary' }
         ];
@@ -369,6 +412,13 @@ implements OnInit
 
     invoiceDate =
         '';
+
+    // the date as the lists write it
+    get dateText():
+        string
+    {
+        return this.invoiceDate ? wsDay(this.invoiceDate) : '';
+    }
 
     jobCardPublicId =
         '';
@@ -443,6 +493,12 @@ implements OnInit
         return (this.doc?.Lines ?? []).reduce((sum, x) => sum + (Number(x.MemberDiscount) || 0), 0);
     }
 
+    // the Service Campaign's part of the bill (2026-12-11)
+    get campaignDiscount(): number
+    {
+        return (this.doc?.Lines ?? []).reduce((sum, x) => sum + (Number(x.CampaignDiscount) || 0), 0);
+    }
+
     get outsideSaved(): ServiceInvoiceLine[]
     {
         return (this.doc?.Lines ?? []).filter(x => x.LineType === 'Outside');
@@ -469,7 +525,16 @@ implements OnInit
 
     get due(): number
     {
-        return Math.round((this.grandTotal - this.paid) * 100) / 100;
+        // a posted invoice : what must be collected now (the credit
+        // allowed is apart), as the server gives it
+        return this.mode === 'add'
+            ? Math.round((this.grandTotal - this.paid) * 100) / 100
+            : (this.doc?.DueAmount ?? 0);
+    }
+
+    get creditLeft(): number
+    {
+        return this.mode === 'add' ? 0 : (this.doc?.CreditLeft ?? 0);
     }
 
     // What stops the posting (the server says so)
@@ -483,10 +548,27 @@ implements OnInit
         return (this.doc?.Warnings ?? []).filter(x => !x.startsWith('Cannot be posted'));
     }
 
+    // The accounts of the service center of the invoice only
+    // (owner 2026-12-18, the rule of the Service Estimate). Cash :
+    // its own cash account, never another branch's. Other modes :
+    // its own and the ones of no branch; if there is none of those,
+    // all of them, so a company-wide bank can be picked.
     ledgerItems(mode: string): Option[]
     {
-        return this.ledgers
-            .filter(x => x.CollectionAccount && x.LedgerType === mode)
+        const all = this.ledgers.filter(x => x.CollectionAccount && x.LedgerType === mode);
+
+        const branch = (this.doc?.BranchName ?? '').trim().toLowerCase();
+
+        const own = all.filter(x => !!branch && (x.Branch ?? '').trim().toLowerCase() === branch);
+        const open = all.filter(x => !(x.Branch ?? '').trim());
+
+        const rows =
+            !branch ? all
+                : mode === 'Cash' ? (own.length > 0 ? own : open)
+                : own.length + open.length > 0 ? [...own, ...open]
+                : all;
+
+        return rows
             .map(x => ({ label:`${x.LedgerName}  (${x.LedgerCode})${x.Branch ? '  |  ' + x.Branch : ''}`, value:x.LedgerCode }));
     }
 
@@ -511,6 +593,8 @@ implements OnInit
         {
             this.loadList();
             this.loadDueCollectionAccess();
+            this.loadCash();
+            this.loadCreditAccess();
         }
         else
         {
@@ -550,8 +634,12 @@ implements OnInit
                             DateText:wsDay(x.InvoiceDate),
                             TotalText:wsMoney(x.GrandTotal),
                             PaidText:wsMoney(x.PaidAmount),
+                            // a credit that is collected : nothing is owed, the cell stays empty (owner 2026-12-14)
+                            CreditText:Number(x.CreditAmount) > 0 && Number(x.CreditLeft) > 0 ? wsMoney(Number(x.CreditLeft)) : '',
                             DueText:x.Status === 'Posted' && x.DueAmount > 0 ? wsMoney(x.DueAmount) : '',
-                            DeliveredText:x.IsDelivered ? 'Delivered' : (x.Status === 'Posted' ? 'In workshop' : ''),
+                            // a returned invoice : the job is Work Done again, its delivery
+                            // no longer stands (owner 2026-12-10)
+                            DeliveredText:x.Status === 'Returned' ? '-' : (x.IsDelivered ? 'Delivered' : (x.Status === 'Posted' ? 'In workshop' : '')),
                             StatusColor:wsStatusColor(x.Status)
                         }));
 
@@ -576,7 +664,7 @@ implements OnInit
         const tab =
             (x: any): boolean =>
                 this.selectedTab === 'all'
-                || (this.selectedTab === 'Due' ? x.Status === 'Posted' && x.DueAmount > 0
+                || (this.selectedTab === 'Due' ? x.Status === 'Posted' && (x.DueAmount > 0 || x.CreditLeft > 0)
                     : this.selectedTab === 'Undelivered' ? x.Status === 'Posted' && !x.IsDelivered
                     : x.Status === this.selectedTab);
 
@@ -587,14 +675,14 @@ implements OnInit
         const shown =
             (x: any): boolean =>
                 !!find
-                || (x.Status === 'Posted' && (x.DueAmount > 0 || !x.IsDelivered))
+                || (x.Status === 'Posted' && (x.DueAmount > 0 || x.CreditLeft > 0 || !x.IsDelivered))
                 || inDateRange(String(x.InvoiceDate ?? ''), range);
 
         const matched =
             this.all.filter(shown).filter(x =>
                 tab(x)
                 && (!find
-                    || [x.InvoiceNo, x.JobCardNo, x.CustomerName, x.Mobile, x.ModelName, x.RegistrationNo, x.ChassisNo, x.ReceiptVoucherNo, x.Status]
+                    || [x.InvoiceNo, x.JobCardNo, x.DeliveryToken, String(x.DeliveryToken ?? '').replace(/\s/g, ''), x.CustomerName, x.Mobile, x.ModelName, x.RegistrationNo, x.ChassisNo, x.ReceiptVoucherNo, x.Status]
                         .some(v => String(v ?? '').toLowerCase().includes(find))));
 
         this.totalRecords = matched.length;
@@ -696,10 +784,132 @@ implements OnInit
             return;
         }
 
+        if (event.key === 'deliver')
+        {
+            this.deliverRow(event.row);
+
+            return;
+        }
+
         if (event.key === 'print')
         {
             this.print(event.row?.PublicId);
         }
+    }
+
+    // Deliver (owner 2026-12-08; the Delivery Date 2026-12-10) : a
+    // small pop-up asks first and takes the day the bike was handed
+    // over : today, or the day of a back-dated job.
+    deliverTarget:
+        { PublicId: string; JobCardNo: string; CustomerName: string; Token: string; InvoiceDate: string; FromList: boolean } | null = null;
+
+    deliverDate =
+        '';
+
+    readonly today =
+        new Date();
+
+    get deliverMin():
+        Date | null
+    {
+        return hrToDate(this.deliverTarget?.InvoiceDate ?? '');
+    }
+
+    get deliverValue():
+        Date
+    {
+        return hrToDate(this.deliverDate) ?? this.today;
+    }
+
+    onDeliverDate(value: Date | null):
+        void
+    {
+        this.deliverDate = hrToText(value ?? new Date());
+    }
+
+    private askDelivery(source: any, fromList: boolean):
+        void
+    {
+        this.deliverTarget =
+        {
+            PublicId:source.PublicId,
+            JobCardNo:source.JobCardNo ?? '',
+            CustomerName:source.CustomerName ?? '',
+            Token:source.DeliveryToken ?? '',
+            InvoiceDate:String(source.InvoiceDate ?? '').substring(0, 10),
+            FromList:fromList
+        };
+
+        this.deliverDate = hrToText(new Date());
+
+        this.cdr.detectChanges();
+    }
+
+    closeDelivery():
+        void
+    {
+        if (this.isSaving)
+        {
+            return;
+        }
+
+        this.deliverTarget = null;
+
+        this.cdr.detectChanges();
+    }
+
+    confirmDelivery():
+        void
+    {
+        const target = this.deliverTarget;
+
+        if (!target || this.isSaving)
+        {
+            return;
+        }
+
+        this.deliverTarget = null;
+        this.isSaving = true;
+        this.progress.show('Delivery', `Delivering the bike of ${target.JobCardNo}...`);
+
+        this.ws.deliverInvoice(target.PublicId, this.deliverDate).subscribe(
+        {
+            next:saved =>
+            {
+                this.isSaving = false;
+
+                this.progress.finish(() =>
+                {
+                    this.toast.success('Success', 'The bike was delivered.');
+
+                    if (target.FromList)
+                    {
+                        this.loadList();
+                    }
+                    else
+                    {
+                        this.show(saved);
+                    }
+                });
+            },
+            error:error =>
+            {
+                this.isSaving = false;
+                this.progress.fail();
+                this.failed(error, 'The delivery could not be saved.');
+            }
+        });
+    }
+
+    private deliverRow(row: any):
+        void
+    {
+        if (!row?.PublicId || this.isSaving)
+        {
+            return;
+        }
+
+        this.askDelivery(row, true);
     }
 
     //===========================================================
@@ -708,6 +918,130 @@ implements OnInit
     //   the invoice's own branch; a Receipt Voucher is saved,
     //   approved and posted at once, then the list is read again.
     //===========================================================
+
+    //===========================================================
+    // Daily Cash Remittance (owner 2026-12-13) : the Cash button
+    // of the toolbar, the same as on the sales invoice lists. The
+    // cash of the service center, Transfer Now to the Central Cash.
+    //===========================================================
+
+    cash: CashRemittanceStatus | null = null;
+
+    cashOpen = false;
+
+    get cashTitle():
+        string
+    {
+        const cash = this.cash;
+
+        if (!cash)
+        {
+            return '';
+        }
+
+        return cash.Blocked
+            ? cash.Message
+            : `${cash.BranchName} : collected today Tk ${wsMoney(cash.CollectedToday)}, remitted Tk ${wsMoney(cash.RemittedToday)}, cash in hand Tk ${wsMoney(cash.Balance)}`;
+    }
+
+    private loadCash():
+        void
+    {
+        this.ws
+            .getServiceCash()
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe(
+            {
+                next:status =>
+                {
+                    this.cash = status.BranchName ? status : null;
+                    this.cdr.detectChanges();
+                },
+                // no answer : no button
+                error:() => undefined
+            });
+    }
+
+    openCash():
+        void
+    {
+        if (!this.cash || this.isSaving)
+        {
+            return;
+        }
+
+        this.cashOpen = true;
+        this.cdr.detectChanges();
+
+        // the figures of this minute
+        this.loadCash();
+    }
+
+    closeCash():
+        void
+    {
+        this.cashOpen = false;
+        this.cdr.detectChanges();
+    }
+
+    // Transfer Now : asked first, the pop-up stays open behind
+    onCashTransfer(request: CashRemittanceRequest):
+        void
+    {
+        const cash = this.cash;
+
+        if (!cash || this.isSaving)
+        {
+            return;
+        }
+
+        const note = (request.Narration ?? '').trim();
+
+        this.confirmDialog.open(
+            'Transfer Cash',
+            `Send Tk ${wsMoney(request.Amount)} of ${cash.BranchName} to ${cash.CentralCashName}? `
+            + (note ? `Note : ${note}. ` : 'No note typed. ')
+            + 'The Fund Transfer is posted at once.',
+            () => this.runCashTransfer(cash, request),
+            'Transfer Now',
+            'Cancel',
+            'primary');
+    }
+
+    private runCashTransfer(cash: CashRemittanceStatus, request: CashRemittanceRequest):
+        void
+    {
+        if (this.isSaving)
+        {
+            return;
+        }
+
+        this.cashOpen = false;
+        this.isSaving = true;
+        this.progress.show('Transferring Cash', `Please wait while Tk ${wsMoney(request.Amount)} of ${cash.BranchName} is being sent to the Central Cash...`);
+
+        this.ws.remitServiceCash(request.FromLedgerCode, request.Amount, request.Narration).subscribe(
+        {
+            next:saved =>
+            {
+                this.isSaving = false;
+
+                this.progress.finish(() =>
+                {
+                    this.toast.success('Cash Transferred', `Tk ${wsMoney(saved.Amount)} of ${cash.BranchName} sent to ${cash.CentralCashName} by ${saved.VoucherNo}.`);
+
+                    this.loadCash();
+                });
+            },
+            error:error =>
+            {
+                this.isSaving = false;
+                this.progress.fail();
+                this.failed(error, 'The cash could not be transferred.');
+                this.loadCash();
+            }
+        });
+    }
 
     private loadDueCollectionAccess():
         void
@@ -731,6 +1065,24 @@ implements OnInit
             });
     }
 
+    private loadCreditAccess():
+        void
+    {
+        this.ws
+            .getInvoiceCreditAccess()
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe(
+            {
+                next:access =>
+                {
+                    this.creditAccess = { AllowCredit:!!access?.AllowCredit, CanCredit:!!access?.CanCredit };
+                    this.cdr.detectChanges();
+                },
+                // no answer : the box stays closed
+                error:() => undefined
+            });
+    }
+
     private openCollect(row: any):
         void
     {
@@ -739,21 +1091,46 @@ implements OnInit
             return;
         }
 
+        const credit = Number(row.CreditLeft) || 0;
+
+        const canApprove = this.creditAccess.AllowCredit && this.creditAccess.CanCredit;
+
+        this.pendingCredit = null;
+
         this.collectTarget =
         {
             PublicId:row.PublicId,
             InvoiceNo:row.InvoiceNo ?? '',
             CustomerText:[row.CustomerName, row.Mobile].filter(x => !!x).join(' : '),
             BranchName:row.BranchName ?? '',
-            Due:Number(row.DueAmount) || 0
+            // all that is owed : the due and the credit that is left
+            Due:(Number(row.DueAmount) || 0) + credit,
+            InvoiceDate:String(row.InvoiceDate ?? '').substring(0, 10),
+            CreditBox:
+            {
+                Approved:credit,
+                CanApprove:canApprove,
+                Note:canApprove
+                    ? 'What is left on credit is collected later; the rest is received before the bike is delivered.'
+                    : !this.creditAccess.AllowCredit
+                        ? 'Credit is off (Workshop Configuration, switch Credit on Service Invoices) : the bill is received in full.'
+                        : 'Only a user with the page action Credit Sale can allow credit.'
+            }
         };
 
         this.cdr.detectChanges();
     }
 
+    onCollectCredit(amount: number):
+        void
+    {
+        this.pendingCredit = Number(amount) || 0;
+    }
+
     closeCollect():
         void
     {
+        this.pendingCredit = null;
         this.collectTarget = null;
 
         this.cdr.detectChanges();
@@ -769,41 +1146,89 @@ implements OnInit
             return;
         }
 
+        const credit = this.pendingCredit;
+
+        this.pendingCredit = null;
         this.collectTarget = null;
         this.isSaving = true;
 
+        const failed =
+            (error: any, text: string): void =>
+            {
+                this.progress.fail();
+                this.isSaving = false;
+
+                this.toast.error(
+                    'Error',
+                    typeof error?.error === 'string' && error.error
+                        ? error.error
+                        : error?.error?.message ?? text);
+
+                // (a credit saved before a failed collection shows)
+                this.loadList();
+            };
+
+        const receive =
+            (): void =>
+            {
+                this.ws
+                    .collectInvoiceDue(target.PublicId, debits, this.pendingDate)
+                    .subscribe(
+                    {
+                        next:saved =>
+                            this.progress.finish(() =>
+                            {
+                                this.isSaving = false;
+
+                                this.toast.success(
+                                    'Payment Received',
+                                    `${saved.InvoiceNo} : Tk ${wsMoney(saved.Amount)} received at ${target.BranchName} by ${saved.ReceiptVoucherNo}.`
+                                    + (saved.DueLeft > 0 ? ` Tk ${wsMoney(saved.DueLeft)} stays due.` : ' No due is left.'));
+
+                                this.loadList();
+                                this.loadCash();
+                            }),
+                        error:error => failed(error, 'The due could not be collected.')
+                    });
+            };
+
+        // Credit Allowed was changed on the pop-up : it is saved
+        // first, then the money is received (owner 2026-12-08)
+        if (credit !== null)
+        {
+            this.progress.show('Credit Allowed', `Saving the credit of ${target.InvoiceNo}...`);
+
+            this.ws
+                .allowInvoiceCredit(target.PublicId, credit)
+                .subscribe(
+                {
+                    next:() =>
+                    {
+                        if (debits.length > 0)
+                        {
+                            receive();
+
+                            return;
+                        }
+
+                        this.progress.finish(() =>
+                        {
+                            this.isSaving = false;
+
+                            this.toast.success('Credit Allowed', `${target.InvoiceNo} : Tk ${wsMoney(credit)} is left on credit.`);
+
+                            this.loadList();
+                        });
+                    },
+                    error:error => failed(error, 'The credit could not be saved.')
+                });
+
+            return;
+        }
+
         this.progress.show('Receiving Payment', `Receiving the due of ${target.InvoiceNo}...`);
 
-        this.ws
-            .collectInvoiceDue(target.PublicId, debits)
-            .subscribe(
-            {
-                next:saved =>
-                    this.progress.finish(() =>
-                    {
-                        this.isSaving = false;
-
-                        this.toast.success(
-                            'Payment Received',
-                            `${saved.InvoiceNo} : Tk ${wsMoney(saved.Amount)} received at ${target.BranchName} by ${saved.ReceiptVoucherNo}.`
-                            + (saved.DueLeft > 0 ? ` Tk ${wsMoney(saved.DueLeft)} stays due.` : ' No due is left.'));
-
-                        this.loadList();
-                    }),
-                error:error =>
-                {
-                    this.progress.fail();
-                    this.isSaving = false;
-
-                    this.toast.error(
-                        'Error',
-                        typeof error?.error === 'string' && error.error
-                            ? error.error
-                            : error?.error?.message ?? 'The due could not be collected.');
-
-                    this.cdr.detectChanges();
-                }
-            });
+        receive();
     }
 
     print(publicId?: string):
@@ -1291,33 +1716,7 @@ implements OnInit
             return;
         }
 
-        const id = this.doc.PublicId;
-
-        this.confirmDialog.open(
-            'Deliver the Bike',
-            `Hand the bike of ${this.doc.JobCardNo} over to the customer? The job card becomes Delivered.`,
-            () =>
-            {
-                this.isSaving = true;
-
-                this.ws.deliverInvoice(id).subscribe(
-                {
-                    next:saved =>
-                    {
-                        this.isSaving = false;
-                        this.toast.success('Success', 'The bike was delivered.');
-                        this.show(saved);
-                    },
-                    error:error =>
-                    {
-                        this.isSaving = false;
-                        this.failed(error, 'The delivery could not be saved.');
-                    }
-                });
-            },
-            'Deliver',
-            'Not yet',
-            'primary');
+        this.askDelivery(this.doc, false);
     }
 
     returnInvoice():

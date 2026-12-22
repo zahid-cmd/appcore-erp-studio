@@ -122,12 +122,62 @@ function serviceEstimateHtml(estimate: ServiceEstimate, kit: PrintKit): string
         (label: string, value: string | number | null | undefined): string =>
             `<div><span>${e(label)}</span><b>${e(value === null || value === undefined || value === '' ? '-' : value)}</b></div>`;
 
+    // Workshop Configuration, "Show VAT on Prints" (owner
+    // 2026-12-18) : OFF = no VAT column and no "VAT in it" line.
+    // VAT added on top of the prices still shows, the total would
+    // not add up without it.
+    const showVat =
+        estimate.ShowVatOnPrint !== false;
+
+    // an estimate of before the discount and the VAT were counted :
+    // the total of a line is its amount
+    const lineTotal =
+        (x: ServiceEstimateLine): number =>
+            x.Total === undefined || x.Total === null ? Number(x.Amount) || 0 : Number(x.Total) || 0;
+
     const rows =
         (lines: ServiceEstimateLine[]): string =>
-            lines.map((x, i) => `<tr><td class="sep-no">${i + 1}</td><td>${e([x.ItemCode, x.ItemName].filter(v => !!v).join('  '))}</td><td>${e(x.IsFree ? ['Free', x.Note].filter(v => !!v).join(' : ') : x.Note)}</td><td class="sep-r">${e(x.Quantity)}</td><td class="sep-r">${wsMoney(x.Rate)}</td><td class="sep-r">${wsMoney(x.Amount)}</td></tr>`).join('');
+            lines.map((x, i) => `<tr><td class="sep-no">${i + 1}</td><td>${e([x.ItemCode, x.ItemName].filter(v => !!v).join('  '))}</td><td>${e(x.IsFree ? ['Free', x.Note].filter(v => !!v).join(' : ') : x.Note)}</td><td class="sep-r">${e(x.Quantity)}</td><td class="sep-r">${wsMoney(x.Rate)}</td><td class="sep-r">${wsMoney(x.Amount)}</td><td class="sep-r">${(Number(x.Discount) || 0) > 0 ? wsMoney(x.Discount ?? 0) : '-'}</td>${showVat ? `<td class="sep-r">${(Number(x.VatAmount) || 0) > 0 ? wsMoney(x.VatAmount ?? 0) : '-'}</td>` : ''}<td class="sep-r">${wsMoney(lineTotal(x))}</td></tr>`).join('');
+
+    const sumOf =
+        (lines: ServiceEstimateLine[], pick: (x: ServiceEstimateLine) => number): number =>
+            lines.reduce((total, x) => total + (Number(pick(x)) || 0), 0);
+
+    // the totals of a table : amount, discount, VAT, total
+    const foot =
+        (label: string, lines: ServiceEstimateLine[]): string =>
+            `<tr class="sep-close"><td class="sep-no"></td><td colspan="4">${e(label)}</td><td class="sep-r">${wsMoney(sumOf(lines, x => x.Amount))}</td><td class="sep-r">${wsMoney(sumOf(lines, x => x.Discount ?? 0))}</td>${showVat ? `<td class="sep-r">${wsMoney(sumOf(lines, x => x.VatAmount ?? 0))}</td>` : ''}<td class="sep-r">${wsMoney(sumOf(lines, lineTotal))}</td></tr>`;
 
     const services =
         estimate.Services ?? [];
+
+    const all =
+        [...(estimate.Services ?? []), ...(estimate.Parts ?? [])];
+
+    const discount = sumOf(all, x => x.Discount ?? 0);
+    const vat = sumOf(all, x => x.VatAmount ?? 0);
+    const payable = sumOf(all, lineTotal);
+
+    // VAT added on top of the prices (0 : it is inside them)
+    const vatOnTop =
+        Math.max(0, Math.round((payable - (sumOf(all, x => x.Amount) - discount)) * 100) / 100);
+
+    // The campaign date rules (owner 2026-12-18) : the discount is
+    // given only if it is still in force on the day of the service
+    const holds =
+        [
+            all.some(x => x.DiscountSource === 'Campaign' && (Number(x.Discount) || 0) > 0)
+                ? `The Service Campaign discount${estimate.CampaignNo ? ' (' + estimate.CampaignNo + ')' : ''} holds only if the service is taken within the campaign period${estimate.Campaign?.Period ? ' : ' + estimate.Campaign.Period : ''}.`
+                : '',
+            all.some(x => x.DiscountSource === 'Member' && (Number(x.Discount) || 0) > 0)
+                ? 'The member discount holds only if the membership card is valid on the day the service is taken.'
+                : ''
+        ].filter(v => !!v).join(' ');
+
+    const discountBy =
+        [estimate.CampaignNo, [estimate.MembershipCardName, estimate.MembershipNo].filter(v => !!v).join(' ')]
+            .filter(v => !!v)
+            .join(', ');
 
     const parts =
         estimate.Parts ?? [];
@@ -154,7 +204,7 @@ ${kit.voucherHead(
             { label:'Job Card', value:estimate.JobCardNo || '-' }
         ],
         status:estimate.Status,
-        qr:['Service Estimate', name, estimate.JobCardNo, estimate.CustomerName, wsMoney(estimate.GrandTotal)].filter(x => !!x).join(' | ')
+        qr:['Service Estimate', name, estimate.JobCardNo, estimate.CustomerName, wsMoney(estimate.PayableTotal || estimate.GrandTotal)].filter(x => !!x).join(' | ')
     })}
 </div>
 
@@ -169,35 +219,37 @@ ${fact('Chassis No', estimate.ChassisNo)}
 ${fact('Engine No', estimate.EngineNo)}
 ${fact('Registration No', estimate.RegistrationNo)}
 ${fact('KM Reading', estimate.KmReading)}
+${estimate.JobType ? fact('Service Type', estimate.JobType) : ''}
 </div>
 
 ${estimate.BasicRequirement ? `<div class="sep-title">What The Customer Asks For</div><div class="sep-box">${e(estimate.BasicRequirement)}</div>` : ''}
 
-${observations.length > 0 ? `<div class="sep-title">Observations &amp; Diagnosis</div>
+${observations.length > 0 ? `<div class="sep-title">Observations</div>
 <table class="pv-split sep-lines">
-  <thead><tr><th class="sep-no">#</th><th>Observation</th><th>Diagnosis</th><th>Note</th></tr></thead>
-  <tbody>${observations.map((x, i) => `<tr><td class="sep-no">${i + 1}</td><td>${e(x.Observation)}</td><td>${e(x.Diagnosis || '-')}</td><td>${e(x.Note)}</td></tr>`).join('')}</tbody>
+  <thead><tr><th class="sep-no">#</th><th>Observation</th><th>Note</th></tr></thead>
+  <tbody>${observations.map((x, i) => `<tr><td class="sep-no">${i + 1}</td><td>${e(x.Observation)}</td><td>${e(x.Note)}</td></tr>`).join('')}</tbody>
 </table>` : ''}
 
 ${services.length > 0 ? `<div class="sep-title">Service / Labour</div>
 <table class="pv-split sep-lines">
-  <thead><tr><th class="sep-no">#</th><th>Service</th><th>Note</th><th class="sep-r">Qty</th><th class="sep-r">Rate</th><th class="sep-r">Amount</th></tr></thead>
+  <thead><tr><th class="sep-no">#</th><th>Service</th><th>Note</th><th class="sep-r">Qty</th><th class="sep-r">Rate</th><th class="sep-r">Amount</th><th class="sep-r">Discount</th>${showVat ? '<th class="sep-r">VAT</th>' : ''}<th class="sep-r">Total</th></tr></thead>
   <tbody>${rows(services)}</tbody>
-  <tfoot><tr class="sep-close"><td class="sep-no"></td><td colspan="4">Labour Total</td><td class="sep-r">${wsMoney(estimate.LabourTotal)}</td></tr></tfoot>
+  <tfoot>${foot('Labour Total', services)}</tfoot>
 </table>` : ''}
 
 ${parts.length > 0 ? `<div class="sep-title">Parts</div>
 <table class="pv-split sep-lines">
-  <thead><tr><th class="sep-no">#</th><th>Part</th><th>Note</th><th class="sep-r">Qty</th><th class="sep-r">Rate</th><th class="sep-r">Amount</th></tr></thead>
+  <thead><tr><th class="sep-no">#</th><th>Part</th><th>Note</th><th class="sep-r">Qty</th><th class="sep-r">Rate</th><th class="sep-r">Amount</th><th class="sep-r">Discount</th>${showVat ? '<th class="sep-r">VAT</th>' : ''}<th class="sep-r">Total</th></tr></thead>
   <tbody>${rows(parts)}</tbody>
-  <tfoot><tr class="sep-close"><td class="sep-no"></td><td colspan="4">Parts Total</td><td class="sep-r">${wsMoney(estimate.PartsTotal)}</td></tr></tfoot>
+  <tfoot>${foot('Parts Total', parts)}</tfoot>
 </table>` : ''}
 
 <div class="sep-total">
 <div class="sep-fine">
-This is an estimate, not an invoice. Prices are before VAT : VAT is added on the service invoice.
+This is an estimate, not an invoice. ${showVat ? 'Discount and VAT are' : 'The discount is'} counted as on ${e(wsDay(estimate.EstimateDate))} : the service invoice counts ${showVat ? 'them' : 'it'} again on its own date.
+${holds ? `<br><b>${e(holds)}</b>` : ''}
 Work or parts found to be needed after this estimate are done only after a revised estimate is approved.
-${estimate.ChargeCollected ? `<br>${e(estimate.ChargeName || 'Estimate Charge')} ${wsMoney(estimate.ChargeTotal)} was paid on ${e(wsDay(estimate.ChargeCollectedDate))} (${e(estimate.ChargeReceiptVoucherNo)}). It comes off the service invoice when the work is done here.` : ''}
+${estimate.ChargeCollected ? `<br>${e(estimate.ChargeName || 'Estimate Charge')} ${wsMoney(estimate.ChargeTotal)} was paid on ${e(wsDay(estimate.ChargeCollectedDate))} (${e(estimate.ChargeReceiptVoucherNo)}). It comes off the service invoice only when the work is taken here on the day of the estimate.` : ''}
 ${estimate.ValidUntil ? `<br>The prices hold until ${e(wsDay(estimate.ValidUntil))}.` : ''}
 ${estimate.Remarks ? `<br>Remarks : ${e(estimate.Remarks)}` : ''}
 ${estimate.Status === 'Rejected' && estimate.StatusNote ? `<br>Rejected : ${e(estimate.StatusNote)}` : ''}
@@ -205,7 +257,11 @@ ${estimate.Status === 'Rejected' && estimate.StatusNote ? `<br>Rejected : ${e(es
 <div class="sep-sum">
 <div><span>Labour</span><b>${wsMoney(estimate.LabourTotal)}</b></div>
 <div><span>Parts</span><b>${wsMoney(estimate.PartsTotal)}</b></div>
-<div><span>Estimate Total</span><b>${wsMoney(estimate.GrandTotal)}</b></div>
+${discount > 0 ? `<div><span>Discount${discountBy ? ' (' + e(discountBy) + ')' : ''}</span><b>- ${wsMoney(discount)}</b></div>` : ''}
+${vatOnTop > 0 ? `<div><span>VAT</span><b>${wsMoney(vatOnTop)}</b></div>` : ''}
+<div><span>Estimate Total (the work)</span><b>${wsMoney(payable)}</b></div>
+${showVat && vat > 0 && vatOnTop <= 0 ? `<div><span>VAT in it</span><b>${wsMoney(vat)}</b></div>` : ''}
+${(Number(estimate.ChargeTotal) || 0) > 0 ? `<div><span>${e(estimate.ChargeName || 'Estimate Charge')} (apart${estimate.ChargeCollected ? ', paid' : ''})</span><b>${wsMoney(estimate.ChargeTotal)}</b></div>` : ''}
 </div>
 </div>
 

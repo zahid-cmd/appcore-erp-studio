@@ -40,6 +40,27 @@ namespace AppCore.Infrastructure.Repositories.ServiceOperations;
 
 internal static class Est
 {
+    // The Estimate Charge the customer paid on the estimate of a job
+    // card, not yet taken off a bill. SameDay (owner 2026-12-18) :
+    // it comes off only when the job is on the day of the estimate;
+    // a customer who comes back another day has paid for the
+    // estimate, the charge stays.
+    public static async Task<(ServiceEstimates? Estimate, bool SameDay)> PaidChargeAsync(AppCore.Infrastructure.Persistence.AppDbContext context, long jobCardId, DateOnly jobDate)
+    {
+        if (jobCardId <= 0)
+        {
+            return (null, false);
+        }
+
+        ServiceEstimates? estimate =
+            await context.Set<ServiceEstimates>().AsNoTracking()
+                .Where(x => x.JobCardId == jobCardId && !x.IsDeleted && x.ChargeCollected && x.ChargeInvoiceNo == "" && x.Status != Revised && x.ChargeTotal > 0m)
+                .OrderByDescending(x => x.ServiceEstimateId)
+                .FirstOrDefaultAsync();
+
+        return (estimate, estimate != null && estimate.EstimateDate == jobDate);
+    }
+
     public const string Draft = "Draft";
 
     public const string Sent = "Sent";
@@ -70,6 +91,50 @@ internal static class Est
     // The customer does not pay for these jobs : no estimate is
     // needed for their job card
     public static readonly string[] NoEstimateJobTypes = { "Schedule Free Service", "Warranty Service", "Rework", Ws.Internal };
+
+    // The Service Types an estimate is made for (owner 2026-12-17) :
+    // the ones the customer pays for. The job card made from the
+    // estimate takes the type and decides its scheduled service.
+    // Owner 2026-12-18 : Schedule Free Service and Membership Service
+    // too, so the estimate shows the service the bike will take.
+    public static readonly string[] JobTypes = { "General Service", "Schedule Paid Service", "Schedule Free Service", "Membership Service", "Special Service", "Quick Service" };
+
+    // The line the Service Type puts on by itself : known by its
+    // kind (the list of services of an estimate offers no scheduled
+    // and no membership service any more), or by the code of the
+    // General Service line of the job card
+    public static bool IsOpening(string? kind, string? code) =>
+        kind == "Scheduled" || kind == "Membership" || (kind == "Other" && Sb.IsOpeningService(code));
+
+    // The rate a whole-taka discount reads as : 5, 2.5, ... (the
+    // rule of Job Card Requirements)
+    public static decimal Percent(decimal amount, decimal discount)
+    {
+        if (amount <= 0m || discount <= 0m)
+        {
+            return 0m;
+        }
+
+        decimal exact = discount * 100m / amount;
+
+        decimal[] tries =
+        {
+            Math.Round(exact, 0, MidpointRounding.AwayFromZero),
+            Math.Round(exact * 2m, 0, MidpointRounding.AwayFromZero) / 2m,
+            Math.Round(exact * 4m, 0, MidpointRounding.AwayFromZero) / 4m,
+            Math.Round(exact, 1, MidpointRounding.AwayFromZero)
+        };
+
+        foreach (decimal rate in tries)
+        {
+            if (rate > 0m && decimal.Round(amount * rate / 100m, 0, MidpointRounding.AwayFromZero) == discount)
+            {
+                return rate;
+            }
+        }
+
+        return Math.Round(exact, 2, MidpointRounding.AwayFromZero);
+    }
 
     public static List<string> Next(string status) =>
         status switch
@@ -160,13 +225,16 @@ public class ServiceEstimatesRepository
 
 
     //===========================================================
-    // The Estimate Charge : the customized service selected in
-    // Workshop Configuration, with the VAT of Service Charges
+    // The Estimate Charge : its name, amount and income ledger set in
+    // Workshop Configuration (owner 2026-12-18; before : a customized
+    // service, still read when no amount is set), with the VAT of
+    // Service Charges
     //===========================================================
 
     private sealed class Charge
     {
-        public long ServiceId { get; init; }
+        // null : the charge set in Workshop Configuration itself
+        public long? ServiceId { get; init; }
 
         public string Name { get; init; } = string.Empty;
 
@@ -186,38 +254,67 @@ public class ServiceEstimatesRepository
     // null : no service is selected (estimates are free)
     private async Task<Charge?> ChargeAsync(DateOnly date)
     {
-        long? serviceId =
+        var setup =
             await _context.Set<WorkshopConfiguration>().AsNoTracking()
                 .OrderBy(x => x.WorkshopConfigurationId)
-                .Select(x => x.EstimateChargeServiceId)
+                .Select(x => new { x.EstimateChargeRequired, x.EstimateChargeServiceId, x.EstimateChargeName, x.EstimateChargeAmount, x.EstimateChargeIncomeLedgerCode })
                 .FirstOrDefaultAsync();
 
-        if (serviceId == null)
+        // Switch "Estimate Charges Required in Estimate" off :
+        // estimates are free (a service picked before the switch
+        // came counts as on)
+        if (setup == null || (!setup.EstimateChargeRequired && setup.EstimateChargeServiceId == null))
         {
             return null;
         }
 
-        CustomizedServices? service =
-            await _context.Set<CustomizedServices>().AsNoTracking()
-                .FirstOrDefaultAsync(x => x.CustomizedServiceId == serviceId && !x.IsDeleted && x.IsActive);
+        Charge charge;
 
-        if (service == null || service.ServiceCharge <= 0m)
+        if (setup.EstimateChargeRequired && setup.EstimateChargeAmount > 0m)
         {
-            return null;
+            charge =
+                new Charge
+                {
+                    ServiceId = null,
+                    Name = (setup.EstimateChargeName ?? string.Empty).Trim(),
+                    Amount = Ws.Round(setup.EstimateChargeAmount),
+                    IncomeLedger = (setup.EstimateChargeIncomeLedgerCode ?? string.Empty).Trim()
+                };
         }
-
-        var charge =
-            new Charge
+        else
+        {
+            if (setup.EstimateChargeServiceId == null)
             {
-                ServiceId = service.CustomizedServiceId,
-                Name = service.ServiceName,
-                Amount = Ws.Round(service.ServiceCharge),
-                IncomeLedger = (service.IncomeLedgerCode ?? string.Empty).Trim()
-            };
+                return null;
+            }
+
+            CustomizedServices? service =
+                await _context.Set<CustomizedServices>().AsNoTracking()
+                    .FirstOrDefaultAsync(x => x.CustomizedServiceId == setup.EstimateChargeServiceId && !x.IsDeleted && x.IsActive);
+
+            if (service == null || service.ServiceCharge <= 0m)
+            {
+                return null;
+            }
+
+            charge =
+                new Charge
+                {
+                    ServiceId = service.CustomizedServiceId,
+                    Name = service.ServiceName,
+                    Amount = Ws.Round(service.ServiceCharge),
+                    IncomeLedger = (service.IncomeLedgerCode ?? string.Empty).Trim()
+                };
+        }
 
         charge.Total = charge.Amount;
 
+        // switch Sales VAT Applicable : Service Charges (VAT Configuration)
+        bool vatApplies =
+            (await new AppCore.Infrastructure.Platform.Accounting.VatApplicabilityService(_context).GetAsync("SV", date)).SalesVatApplicable;
+
         SalesVat? rule =
+            !vatApplies ? null :
             await _context.Set<SalesVat>().AsNoTracking()
                 .Where(x => !x.IsDeleted && x.Status && x.VatType == Est.VatService && x.EffectiveFrom <= date && x.ValidTo >= date)
                 .OrderByDescending(x => x.EffectiveFrom)
@@ -309,7 +406,10 @@ public class ServiceEstimatesRepository
                     VatRate = charge?.VatRate ?? 0m,
                     VatAmount = charge?.VatAmount ?? 0m,
                     Total = charge?.Total ?? 0m
-                }
+                },
+            JobTypes = Est.JobTypes.ToList(),
+            FuelLevels = Ws.FuelLevels.ToList(),
+            LastServices = await JobCardsRepository.LastServiceOptionsAsync(_context, null)
         };
     }
 
@@ -376,6 +476,11 @@ public class ServiceEstimatesRepository
             EngineNo = e.EngineNo,
             RegistrationNo = e.RegistrationNo,
             KmReading = e.KmReading,
+            PurchaseDate = e.PurchaseDate == null ? string.Empty : HrCalendar.Day(e.PurchaseDate),
+            FuelLevel = e.FuelLevel,
+            JobType = e.JobType,
+            LastServiceDate = e.LastServiceDate == null ? string.Empty : HrCalendar.Day(e.LastServiceDate),
+            LastServiceTakenNo = e.LastServiceTakenNo,
             BasicRequirement = e.Requirement,
             JobCardId = e.JobCardId,
             JobCardPublicId = card?.PublicId,
@@ -387,6 +492,13 @@ public class ServiceEstimatesRepository
             LabourTotal = e.LabourTotal,
             PartsTotal = e.PartsTotal,
             GrandTotal = e.GrandTotal,
+            DiscountTotal = e.DiscountTotal,
+            VatTotal = e.VatTotal,
+            PayableTotal = e.PayableTotal,
+            CampaignNo = e.CampaignNo,
+            CampaignName = e.CampaignName,
+            MembershipNo = e.MembershipNo,
+            MembershipCardName = e.MembershipCardName,
             Remarks = e.Remarks,
             ChargeName = e.ChargeName,
             ChargeAmount = e.ChargeAmount,
@@ -465,7 +577,14 @@ public class ServiceEstimatesRepository
             Rate = x.Rate,
             Amount = x.Amount,
             IsFree = x.IsFree,
-            Note = x.Note
+            Note = x.Note,
+            IsOpening = x.LineType == Est.Service && Est.IsOpening(x.ItemKind, x.ItemCode),
+            Discount = x.Discount,
+            DiscountSource = x.DiscountSource,
+            DiscountPercent = Est.Percent(x.Amount, x.Discount),
+            VatRate = x.VatRate,
+            VatAmount = x.VatAmount,
+            Total = x.Total
         };
 
     private async Task<ServiceEstimateDto> FullAsync(ServiceEstimates estimate)
@@ -478,6 +597,9 @@ public class ServiceEstimatesRepository
         ServiceEstimateDto dto =
             Head(estimate, card, await Ws.BranchNamesAsync(_context), await CustomerCodesAsync(new[] { estimate.CustomerId }));
 
+        // Workshop Configuration, "Show VAT on Prints" (owner 2026-12-18)
+        dto.ShowVatOnPrint = (await Ws.SwitchesAsync(_context)).ShowVatOnInvoicePrint;
+
         List<ServiceEstimateLines> lines =
             await Lines.AsNoTracking()
                 .Where(x => x.ServiceEstimateId == estimate.ServiceEstimateId)
@@ -486,6 +608,12 @@ public class ServiceEstimatesRepository
 
         dto.Services = lines.Where(x => x.LineType == Est.Service).Select(ToDto).ToList();
         dto.Parts = lines.Where(x => x.LineType == Est.Part).Select(ToDto).ToList();
+
+        // the Service Campaign of the bike on the estimate date : shown
+        // on the card of the page (the job card shows the same)
+        dto.Campaign =
+            JobCardsRepository.CampaignDto(
+                await ServiceCampaigns.FindAsync(_context, estimate.BranchId, estimate.EstimateDate, estimate.BrandManagementId, estimate.ModelId));
 
         dto.Observations =
             await Observations.AsNoTracking()
@@ -560,6 +688,12 @@ public class ServiceEstimatesRepository
         foreach (ServiceEstimateLineDto line in services)
         {
             string kind = (line.ItemKind ?? string.Empty).Trim();
+
+            // the line of the Service Type is made by the API
+            if (line.IsOpening || Est.IsOpening(kind, line.ItemCode))
+            {
+                continue;
+            }
 
             ServiceItemOptionDto? item =
                 kind == "Other" || line.ItemId == null
@@ -661,11 +795,400 @@ public class ServiceEstimatesRepository
         return lines;
     }
 
+    //===========================================================
+    // The line of the Service Type (owner 2026-12-18) : an estimate
+    // shows the service the bike will take, as the job card puts it
+    // on by its opening.
+    //   General Service        the General Service of the brand's
+    //                          Service Policy (a Customized Service)
+    //   Schedule Paid / Free   the next scheduled service of that
+    //                          kind after the Last Service Taken
+    //   Membership Service     the member's next free service (Tk 0)
+    //   Special / Quick        none : the lines are picked
+    // First on the services, one, made again on every save and on
+    // every count. The job card made from the estimate puts on its
+    // own line on its own date (it knows these lines by kind and
+    // code), so nothing is doubled.
+    // Returns why no line was put on ("" : there is one, or none is
+    // due for the type).
+    //===========================================================
+
+    private async Task<string> SetOpeningLineAsync(ServiceEstimates estimate, List<ServiceEstimateLines> lines)
+    {
+        lines.RemoveAll(x => x.LineType == Est.Service && Est.IsOpening(x.ItemKind, x.ItemCode));
+
+        ServiceEstimateLines? line = null;
+        string note = string.Empty;
+
+        long? brandId = estimate.BrandManagementId;
+        string type = estimate.JobType ?? string.Empty;
+
+        if (type == "General Service")
+        {
+            if (brandId == null)
+            {
+                note = "Pick the bike : the General Service charge is of its brand.";
+            }
+            else
+            {
+                long? picked =
+                    await _context.Set<ServicePolicy>().AsNoTracking()
+                        .Where(x => !x.IsDeleted && x.IsActive && x.BrandManagementId == brandId)
+                        .Select(x => x.GeneralCustomizedServiceId)
+                        .FirstOrDefaultAsync();
+
+                var service =
+                    picked == null
+                        ? null
+                        : await _context.Set<CustomizedServices>().AsNoTracking()
+                            .Where(x => x.CustomizedServiceId == picked && !x.IsDeleted && x.IsActive)
+                            .Select(x => new { x.CustomizedServiceId, x.ServiceName, x.ServiceCharge })
+                            .FirstOrDefaultAsync();
+
+                if (service == null || service.ServiceCharge <= 0m)
+                {
+                    note = "The Service Policy of this brand has no General Service with a charge : no General Service line.";
+                }
+                else
+                {
+                    string name = (service.ServiceName ?? string.Empty).Trim();
+
+                    line =
+                        new ServiceEstimateLines
+                        {
+                            ItemKind = "Other",
+                            ItemId = service.CustomizedServiceId,
+                            ItemCode = Sb.GeneralServiceCode,
+                            ItemName = name.Length > 0 ? name : "General Service",
+                            Rate = service.ServiceCharge,
+                            Amount = Ws.Round(service.ServiceCharge),
+                            IsFree = false
+                        };
+                }
+            }
+        }
+        else if (type == "Schedule Paid Service" || type == "Schedule Free Service")
+        {
+            string kind = type == "Schedule Free Service" ? "Free" : "Paid";
+
+            if (brandId == null)
+            {
+                note = "Pick the bike : the scheduled service is of its brand.";
+            }
+            else
+            {
+                int taken = estimate.LastServiceDate == null ? 0 : estimate.LastServiceTakenNo ?? 0;
+
+                var next =
+                    await _context.Set<ScheduledServices>().AsNoTracking()
+                        .Where(x => !x.IsDeleted && x.IsActive && x.InPolicy && x.IsConfigured
+                            && x.BrandManagementId == brandId && x.SequenceNo > taken && x.ServiceType == kind)
+                        .OrderBy(x => x.SequenceNo)
+                        .Select(x => new { x.ScheduledServiceId, x.ServiceCode, x.ServiceName, x.CustomerCharge })
+                        .FirstOrDefaultAsync();
+
+                if (next == null)
+                {
+                    note = $"No {kind.ToLowerInvariant()} scheduled service is left for this bike after the Last Service Taken.";
+                }
+                else
+                {
+                    bool free = kind == "Free";
+
+                    line =
+                        new ServiceEstimateLines
+                        {
+                            ItemKind = "Scheduled",
+                            ItemId = next.ScheduledServiceId,
+                            ItemCode = next.ServiceCode ?? string.Empty,
+                            ItemName = next.ServiceName,
+                            Rate = next.CustomerCharge,
+                            Amount = free ? 0m : Ws.Round(next.CustomerCharge),
+                            IsFree = free
+                        };
+                }
+            }
+        }
+        else if (type == "Membership Service")
+        {
+            (line, note) = await MembershipOpeningLineAsync(estimate);
+        }
+
+        if (line != null)
+        {
+            line.LineType = Est.Service;
+            line.Quantity = 1;
+            line.Note ??= string.Empty;
+
+            lines.Insert(0, line);
+        }
+
+        int serviceNo = 0;
+        int partNo = 0;
+
+        foreach (ServiceEstimateLines x in lines)
+        {
+            x.LineNo = x.LineType == Est.Service ? ++serviceNo : ++partNo;
+        }
+
+        return note;
+    }
+
+    // The member's next free service on the date of the estimate :
+    // the rule of the Membership Service box of Job Card Opening
+    private async Task<(ServiceEstimateLines? Line, string Note)> MembershipOpeningLineAsync(ServiceEstimates estimate)
+    {
+        if (!AppCore.Application.Platform.Tenancy.ModuleSwitch.IsOn(AppCore.Application.Platform.Tenancy.ModuleKeys.Membership))
+        {
+            return (null, "Membership Management is off : there is no membership free service.");
+        }
+
+        string key = (estimate.ChassisNo ?? string.Empty).Trim().ToUpperInvariant();
+
+        if (key.Length == 0)
+        {
+            return (null, "Pick the bike : the membership is of its chassis.");
+        }
+
+        var m =
+            await _context.Set<AppCore.Domain.Entities.MembershipManagement.MembershipAssignment.MembershipStatus>().AsNoTracking()
+                .Where(x => !x.IsDeleted && x.Status != "Cancelled" && x.ChassisNo.ToUpper() == key)
+                .OrderByDescending(x => x.StartDate)
+                .ThenByDescending(x => x.MembershipId)
+                .FirstOrDefaultAsync();
+
+        if (m == null)
+        {
+            return (null, "No membership was found for this bike : no membership free service.");
+        }
+
+        var service =
+            await _context.Set<MembershipServices>().AsNoTracking()
+                .Where(x => !x.IsDeleted && x.MembershipCardId == m.MembershipCardId)
+                .OrderBy(x => x.MembershipServiceId)
+                .FirstOrDefaultAsync();
+
+        if (service == null || !service.IsActive || service.ServiceValue <= 0m)
+        {
+            return (null, "The card's membership service is not ready (Service Settings > Membership Services).");
+        }
+
+        var uses =
+            (await AppCore.Infrastructure.Configurations.MembershipManagement.MembershipAssignment.MembershipFreeServices.UsesAsync(_context, new List<long> { m.MembershipId }))
+                .GetValueOrDefault(m.MembershipId) ?? new();
+
+        var rows =
+            AppCore.Infrastructure.Configurations.MembershipManagement.MembershipAssignment.MembershipFreeServices.Build(m, uses, estimate.EstimateDate);
+
+        var (row, reason) =
+            AppCore.Infrastructure.Configurations.MembershipManagement.MembershipAssignment.MembershipFreeServices.Claimable(m, rows, estimate.EstimateDate);
+
+        if (row == null)
+        {
+            return (null, $"{m.MembershipNo} : {reason}");
+        }
+
+        int total =
+            rows.Count(x => x.State != AppCore.Infrastructure.Configurations.MembershipManagement.MembershipAssignment.MembershipFreeServices.OutOfPeriod);
+
+        return (
+            new ServiceEstimateLines
+            {
+                ItemKind = "Membership",
+                ItemId = service.MembershipServiceId,
+                ItemCode = service.ServiceCode ?? string.Empty,
+                ItemName = string.IsNullOrWhiteSpace(service.DisplayName) ? service.ServiceName : service.DisplayName,
+                Rate = 0m,
+                Amount = 0m,
+                IsFree = true,
+                Note = Wp.Limit($"Free service {row.ServiceNo} of {total} - {m.MembershipNo}", 200)
+            },
+            string.Empty);
+    }
+
     private static void SetTotals(ServiceEstimates estimate, List<ServiceEstimateLines> lines)
     {
         estimate.LabourTotal = lines.Where(x => x.LineType == Est.Service).Sum(x => x.Amount);
         estimate.PartsTotal = lines.Where(x => x.LineType == Est.Part).Sum(x => x.Amount);
         estimate.GrandTotal = estimate.LabourTotal + estimate.PartsTotal;
+    }
+
+    //===========================================================
+    // The estimate counted as the job bill will count it (owner
+    // 2026-12-17) : by line the campaign or member discount (the
+    // better one, the rule of Job Card Requirements), then the VAT
+    // on what the customer pays (inside the price or on top, by the
+    // VAT rule of the date). Outside works and parts bought outside
+    // take no discount. Nothing is posted : the bill counts again
+    // on its own date.
+    //===========================================================
+
+    private async Task<SalesVat?> RuleAsync(string vatType, DateOnly date) =>
+        await _context.Set<SalesVat>().AsNoTracking()
+            .Where(x => !x.IsDeleted && x.Status && x.VatType == vatType && x.EffectiveFrom <= date && x.ValidTo >= date)
+            .OrderByDescending(x => x.EffectiveFrom)
+            .FirstOrDefaultAsync();
+
+    private async Task PriceLinesAsync(ServiceEstimates estimate, List<ServiceEstimateLines> lines)
+    {
+        DateOnly date = estimate.EstimateDate;
+
+        List<ServiceEstimateLines> services = lines.Where(x => x.LineType == Est.Service).ToList();
+        List<ServiceEstimateLines> parts = lines.Where(x => x.LineType == Est.Part).ToList();
+
+        JobRequirementProjectionDto projection =
+            await JobCardsRepository.ProjectAsync(
+                _context,
+                new JobCards
+                {
+                    CustomerId = estimate.CustomerId,
+                    JobDate = date,
+                    BranchId = estimate.BranchId,
+                    BrandManagementId = estimate.BrandManagementId,
+                    ModelId = estimate.ModelId
+                },
+                parts.Select(x => new JobCardPartDto { ItemKind = x.ItemKind, ItemId = x.ItemId, ItemCode = x.ItemCode, ItemName = x.ItemName, Quantity = x.Quantity, Rate = x.Rate, Amount = x.Amount }).ToList(),
+                services.Select(x => new JobCardServiceDto { ItemKind = x.ItemKind, ItemId = x.ItemId, ItemCode = x.ItemCode, ItemName = x.ItemName, Quantity = x.Quantity, Rate = x.Rate, Amount = x.Amount, IsFree = x.IsFree }).ToList());
+
+        var vat = new AppCore.Infrastructure.Platform.Accounting.VatApplicabilityService(_context);
+
+        SalesVat? serviceRule =
+            services.Count > 0 && (await vat.GetAsync("SV", date)).SalesVatApplicable ? await RuleAsync(Est.VatService, date) : null;
+
+        SalesVat? spareRule =
+            parts.Any(x => x.ItemKind != Wp.Accessory) && (await vat.GetAsync("SP", date)).SalesVatApplicable ? await RuleAsync("Spare Parts", date) : null;
+
+        SalesVat? accessoryRule =
+            parts.Any(x => x.ItemKind == Wp.Accessory) && (await vat.GetAsync("AC", date)).SalesVatApplicable ? await RuleAsync("Accessories", date) : null;
+
+        void Price(ServiceEstimateLines line, JobRequirementDiscountDto? given, SalesVat? rule)
+        {
+            decimal amount = line.IsFree ? 0m : line.Amount;
+
+            // typed lines (outside work, a part bought outside) : none
+            // (the General Service line is "Other" + its code : it
+            // takes the discount, as on the job card)
+            bool open = (line.ItemKind != "Other" || Sb.IsOpeningService(line.ItemCode)) && given != null && given.Discount > 0m;
+
+            line.Discount = open ? Math.Min(given!.Discount, amount) : 0m;
+            line.DiscountSource = line.Discount > 0m ? Wp.Limit(given!.Source, 20) : string.Empty;
+
+            decimal net = amount - line.Discount;
+
+            line.VatRate = 0m;
+            line.VatAmount = 0m;
+            line.Total = net;
+
+            if (rule == null || rule.VatRate <= 0m || net <= 0m)
+            {
+                return;
+            }
+
+            line.VatRate = rule.VatRate;
+
+            if (rule.PriceIncludesVat)
+            {
+                line.VatAmount = decimal.Round(net * rule.VatRate / (100m + rule.VatRate), 0, MidpointRounding.AwayFromZero);
+            }
+            else
+            {
+                line.VatAmount = decimal.Round(net * rule.VatRate / 100m, 0, MidpointRounding.AwayFromZero);
+                line.Total = net + line.VatAmount;
+            }
+        }
+
+        for (int i = 0; i < services.Count; i++)
+        {
+            Price(services[i], i < projection.Services.Count ? projection.Services[i] : null, serviceRule);
+        }
+
+        for (int i = 0; i < parts.Count; i++)
+        {
+            Price(parts[i], i < projection.Parts.Count ? projection.Parts[i] : null, parts[i].ItemKind == Wp.Accessory ? accessoryRule : spareRule);
+        }
+
+        estimate.DiscountTotal = lines.Sum(x => x.Discount);
+        estimate.VatTotal = lines.Sum(x => x.VatAmount);
+        estimate.PayableTotal = lines.Sum(x => x.Total);
+
+        bool campaign = lines.Any(x => x.DiscountSource == "Campaign");
+        bool member = lines.Any(x => x.DiscountSource == "Member");
+
+        estimate.CampaignNo = campaign ? Wp.Limit(projection.CampaignNo, 60) : string.Empty;
+        estimate.CampaignName = campaign ? Wp.Limit(projection.CampaignName, 200) : string.Empty;
+        estimate.MembershipNo = member ? Wp.Limit(projection.MembershipNo, 60) : string.Empty;
+        estimate.MembershipCardName = member ? Wp.Limit(projection.MembershipCardName, 200) : string.Empty;
+    }
+
+    // Before the save : the page shows what the customer will pay
+    // while the lines are typed. Nothing is stored.
+    public async Task<ServiceEstimatePricingDto> PriceAsync(SaveServiceEstimateDto dto)
+    {
+        DateOnly date = HrCalendar.ParseDay(dto.EstimateDate) ?? HrCalendar.Today();
+
+        var estimate =
+            new ServiceEstimates
+            {
+                BranchId = dto.BranchId,
+                EstimateDate = date,
+                CustomerId = dto.CustomerId
+            };
+
+        if (dto.ServiceVehicleId != null)
+        {
+            ServiceVehicles? vehicle =
+                await _context.Set<ServiceVehicles>().AsNoTracking().FirstOrDefaultAsync(x => x.ServiceVehicleId == dto.ServiceVehicleId && !x.IsDeleted);
+
+            estimate.ModelId = vehicle?.ModelId;
+            estimate.BrandManagementId = vehicle?.BrandManagementId;
+            estimate.CustomerId ??= vehicle?.CustomerId;
+            estimate.ChassisNo = vehicle?.ChassisNo ?? string.Empty;
+        }
+        else if (dto.ModelId != null)
+        {
+            EnquiryModelOptionDto? model =
+                (await _enquiries.GetDefaultsAsync(date)).Models.FirstOrDefault(x => x.Id == dto.ModelId);
+
+            estimate.ModelId = model?.Id;
+            estimate.BrandManagementId = model?.BrandManagementId;
+        }
+
+        if (estimate.ChassisNo.Length == 0)
+        {
+            estimate.ChassisNo = (dto.ChassisNo ?? string.Empty).Trim();
+        }
+
+        estimate.JobType = (dto.JobType ?? string.Empty).Trim();
+        estimate.LastServiceDate = HrCalendar.ParseDay(dto.LastServiceDate);
+        estimate.LastServiceTakenNo = estimate.LastServiceDate == null ? null : dto.LastServiceTakenNo;
+
+        List<ServiceEstimateLines> lines = await BuildLinesAsync(dto, dto.BranchId);
+
+        string openingNote = await SetOpeningLineAsync(estimate, lines);
+
+        SetTotals(estimate, lines);
+
+        await PriceLinesAsync(estimate, lines);
+
+        return new ServiceEstimatePricingDto
+        {
+            OpeningNote = openingNote,
+            Services = lines.Where(x => x.LineType == Est.Service).Select(ToDto).ToList(),
+            Parts = lines.Where(x => x.LineType == Est.Part).Select(ToDto).ToList(),
+            LabourTotal = estimate.LabourTotal,
+            PartsTotal = estimate.PartsTotal,
+            GrandTotal = estimate.GrandTotal,
+            DiscountTotal = estimate.DiscountTotal,
+            VatTotal = estimate.VatTotal,
+            PayableTotal = estimate.PayableTotal,
+            CampaignNo = estimate.CampaignNo,
+            CampaignName = estimate.CampaignName,
+            MembershipNo = estimate.MembershipNo,
+            MembershipCardName = estimate.MembershipCardName,
+            Campaign =
+                JobCardsRepository.CampaignDto(
+                    await ServiceCampaigns.FindAsync(_context, estimate.BranchId, date, estimate.BrandManagementId, estimate.ModelId))
+        };
     }
 
     // The customer and the bike of the estimate, as the job card
@@ -744,6 +1267,44 @@ public class ServiceEstimatesRepository
 
         entity.KmReading = dto.KmReading;
         entity.Requirement = Ws.Clean(dto.BasicRequirement, 1000, "Requirement");
+
+        // The boxes of Job Card Opening (owner 2026-12-17)
+        string jobType = (dto.JobType ?? string.Empty).Trim();
+        string fuel = (dto.FuelLevel ?? string.Empty).Trim();
+
+        if (jobType.Length > 0 && !Ws.JobTypes.Contains(jobType))
+        {
+            throw new InvalidOperationException("The Service Type is not right : pick it from the list.");
+        }
+
+        if (fuel.Length > 0 && !Ws.FuelLevels.Contains(fuel))
+        {
+            throw new InvalidOperationException("The Fuel is not right : pick it from the list.");
+        }
+
+        DateOnly? purchased = HrCalendar.ParseDay(dto.PurchaseDate);
+        DateOnly? lastService = HrCalendar.ParseDay(dto.LastServiceDate);
+
+        if (purchased > date)
+        {
+            throw new InvalidOperationException("The Purchase Date cannot be after the date of the estimate.");
+        }
+
+        if (lastService > date)
+        {
+            throw new InvalidOperationException("The Last Service Date cannot be after the date of the estimate.");
+        }
+
+        if (purchased != null && lastService != null && lastService < purchased)
+        {
+            throw new InvalidOperationException("The Last Service Date cannot be before the Purchase Date.");
+        }
+
+        entity.JobType = jobType;
+        entity.FuelLevel = fuel;
+        entity.PurchaseDate = purchased;
+        entity.LastServiceDate = lastService;
+        entity.LastServiceTakenNo = lastService == null || dto.LastServiceTakenNo is < 0 ? null : dto.LastServiceTakenNo;
     }
 
     public async Task<ServiceEstimateDto> SaveAsync(Guid? publicId, SaveServiceEstimateDto dto, long userId)
@@ -816,6 +1377,9 @@ public class ServiceEstimatesRepository
 
         List<ServiceEstimateLines> lines = await BuildLinesAsync(dto, entity.BranchId);
 
+        // the line of the Service Type, made here (owner 2026-12-18)
+        await SetOpeningLineAsync(entity, lines);
+
         if (lines.Count == 0)
         {
             throw new InvalidOperationException("Put one labour or part line on the estimate at least.");
@@ -824,6 +1388,10 @@ public class ServiceEstimatesRepository
         List<ServiceEstimateObservations> observations = BuildObservations(dto);
 
         SetTotals(entity, lines);
+
+        // the discount, the VAT and what the customer pays, as the
+        // job bill will count them (owner 2026-12-17)
+        await PriceLinesAsync(entity, lines);
 
         SetCharge(entity, await ChargeAsync(date));
 
@@ -958,6 +1526,11 @@ public class ServiceEstimatesRepository
                 BrandName = estimate.BrandName,
                 ColorName = estimate.ColorName,
                 KmReading = estimate.KmReading,
+                PurchaseDate = estimate.PurchaseDate,
+                FuelLevel = estimate.FuelLevel,
+                JobType = estimate.JobType,
+                LastServiceDate = estimate.LastServiceDate,
+                LastServiceTakenNo = estimate.LastServiceTakenNo,
                 Requirement = estimate.Requirement,
                 ChargeServiceId = estimate.ChargeServiceId,
                 ChargeName = estimate.ChargeName,
@@ -976,6 +1549,13 @@ public class ServiceEstimatesRepository
                 LabourTotal = estimate.LabourTotal,
                 PartsTotal = estimate.PartsTotal,
                 GrandTotal = estimate.GrandTotal,
+                DiscountTotal = estimate.DiscountTotal,
+                VatTotal = estimate.VatTotal,
+                PayableTotal = estimate.PayableTotal,
+                CampaignNo = estimate.CampaignNo,
+                CampaignName = estimate.CampaignName,
+                MembershipNo = estimate.MembershipNo,
+                MembershipCardName = estimate.MembershipCardName,
                 Remarks = estimate.Remarks,
                 IsDeleted = false,
                 CreatedBy = userId,
@@ -1007,7 +1587,12 @@ public class ServiceEstimatesRepository
                 Rate = x.Rate,
                 Amount = x.Amount,
                 IsFree = x.IsFree,
-                Note = x.Note
+                Note = x.Note,
+                Discount = x.Discount,
+                DiscountSource = x.DiscountSource,
+                VatRate = x.VatRate,
+                VatAmount = x.VatAmount,
+                Total = x.Total
             }));
 
         Observations.AddRange(
@@ -1084,12 +1669,12 @@ public class ServiceEstimatesRepository
 
         if (total <= 0m)
         {
-            throw new InvalidOperationException("No Estimate Charge is set : select the service in Workshop Configuration (Estimate Charge).");
+            throw new InvalidOperationException("No Estimate Charge is set : set its name, amount and income ledger in Workshop Configuration (tab Switches, Estimate Charge).");
         }
 
         if (estimate.ChargeIncomeLedgerCode.Length == 0)
         {
-            throw new InvalidOperationException($"{estimate.ChargeName} has no income ledger (Service Setup > Customized Services).");
+            throw new InvalidOperationException($"{estimate.ChargeName} has no income ledger : select it in Workshop Configuration (tab Switches, Estimate Charge).");
         }
 
         if (estimate.ChargeVatAmount > 0m && estimate.ChargeVatLedgerCode.Length == 0)

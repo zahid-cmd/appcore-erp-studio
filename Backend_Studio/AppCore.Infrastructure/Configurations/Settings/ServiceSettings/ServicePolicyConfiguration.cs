@@ -121,6 +121,10 @@ public class ServicePolicyConfiguration
                .IsRequired()
                .HasPrecision(18, 2);
 
+        // The General Service : a Customized Service (owner
+        // 2026-12-10, ServicePolicy_GeneralCustomizedService.sql)
+        builder.Property(x => x.GeneralCustomizedServiceId);
+
 
         //===========================================================
         // Schedule Summary (counted from the schedule rows)
@@ -151,6 +155,14 @@ public class ServicePolicyConfiguration
                .HasDatabaseName("IX_ServicePolicies_AssociatedLedgerCode");
 
         builder.Property(x => x.AssociatedLedgerName)
+               .IsRequired()
+               .HasMaxLength(200);
+
+        builder.Property(x => x.ClaimCutLedgerCode)
+               .IsRequired()
+               .HasMaxLength(40);
+
+        builder.Property(x => x.ClaimCutLedgerName)
                .IsRequired()
                .HasMaxLength(200);
 

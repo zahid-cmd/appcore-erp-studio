@@ -485,7 +485,9 @@ function analysisHtml
         };
 
     const cols =
-        ['', '18mm', '18mm', '18mm', '15mm', '20mm', '20mm', '20mm', '15mm', '18mm', '20mm', '15mm'];
+        // shares of the page width : the name column keeps a quarter in
+        // portrait and in landscape (fixed mm left it no room)
+        ['25%', '7%', '7%', '7.5%', '6.5%', '7%', '7%', '7.5%', '6.5%', '6.5%', '6.5%', '6%'];
 
     const headHtml =
         head(
@@ -698,7 +700,7 @@ function recordHtml
   <tfoot>${block(null, reached, 'To date', 'lf-grand')}</tfoot>
 </table>
 ${l.Remarks ? `<div class="lf-fine"><b>Remarks :</b> ${e(l.Remarks)}</div>` : ''}
-<div class="lf-fine">Actual = posted purchases less posted purchase returns${data.units && !centre ? ' from the distributor' : ''}. Months still to come show the target only.</div>`;
+<div class="lf-fine">Actual = posted purchases less posted purchase returns${data.units && !centre ? ' of the brand, from this supplier' : ''}. Months still to come show the target only.</div>`;
 
     return page(headHtml, table, kit);
 }
@@ -939,6 +941,11 @@ export const LIFTING_PRINT:
 
             title:'Target Years',
 
+            // the list's print only (not one lifting's)
+            available:
+                (data: LiftingPrintData) =>
+                    !data.lifting,
+
             icon:'fas fa-list',
 
             render:
@@ -957,6 +964,10 @@ export const LIFTING_PRINT:
 
             title:'Lifting Analysis',
 
+            available:
+                (data: LiftingPrintData) =>
+                    !data.lifting,
+
             icon:'fas fa-chart-column',
 
             render:
@@ -974,6 +985,11 @@ export const LIFTING_PRINT:
             key:'lifting-record',
 
             title:'Lifting',
+
+            // one lifting's print only (the form)
+            available:
+                (data: LiftingPrintData) =>
+                    !!data.lifting,
 
             icon:'fas fa-bullseye',
 

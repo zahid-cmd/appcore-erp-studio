@@ -1,0 +1,24 @@
+/* Tool Purchases & Disposals (Service Operations > Service Tools) :
+   blue, deep grey and white only (owner 2026-12-14) */
+
+@import '../../../../shared/styles/app-list-page.css';
+
+.st-filters
+{
+    display:flex;
+    align-items:center;
+    justify-content:flex-end;
+    gap:12px;
+    min-width:0;
+}
+
+.st-dd
+{
+    display:block;
+    width:210px;
+}
+
+.st-dd-small
+{
+    width:160px;
+}

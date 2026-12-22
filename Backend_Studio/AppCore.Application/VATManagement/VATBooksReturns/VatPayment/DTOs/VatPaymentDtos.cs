@@ -40,6 +40,10 @@ public class VatPaymentPageDto
     // Why paying is not possible yet ('' = ready)
     public string SetupNote { get; set; } = string.Empty;
 
+    // '' : this branch can pay; else why it cannot (VAT is paid from
+    // the Head Office when the company has one, owner 2026-12-15)
+    public string PayNote { get; set; } = string.Empty;
+
     // Pending + paid chassis
     public List<VatChassisRowDto> Chassis { get; set; } = new();
 
@@ -140,6 +144,26 @@ public class VatChallanRowDto
     public string CancelReason { get; set; } = string.Empty;
 
     public string Narration { get; set; } = string.Empty;
+
+    // SP / AC : the branches the challan paid for
+    public string BranchText { get; set; } = string.Empty;
+
+    // SP / AC : what the challan cleared for each branch (View)
+    public List<VatChallanBranchLineDto> BranchLines { get; set; } = new();
+}
+
+
+public class VatChallanBranchLineDto
+{
+    public long BranchId { get; set; }
+
+    public string BranchName { get; set; } = string.Empty;
+
+    public decimal VatPayable { get; set; }
+
+    public decimal Adjustment { get; set; }
+
+    public decimal PaidAmount { get; set; }
 }
 
 
@@ -166,6 +190,17 @@ public class PayVatDto
 
     // Mode Cash / Bank, LedgerCode, Amount, TransactionRef
     public List<PaymentVoucherCreditDto> Credits { get; set; } = new();
+}
+
+
+// The challan of a payment, entered after the money is paid
+// (owner 2026-12-15)
+public class VatChallanEntryDto
+{
+    public string ChallanNo { get; set; } = string.Empty;
+
+    // yyyy-MM-dd
+    public string ChallanDate { get; set; } = string.Empty;
 }
 
 
@@ -208,4 +243,109 @@ public class VatChallanCopyDto
     public string ContentType { get; set; } = string.Empty;
 
     public byte[] Content { get; set; } = Array.Empty<byte>();
+}
+
+
+//===============================================================
+// Spare Parts & Lubricants / Accessories (owner 2026-12-15) : paid
+// by the balance of the VAT Payable ledger of each branch, a part
+// payment is allowed; centrally from the Head Office when the
+// company has one.
+//===============================================================
+
+public class VatPartsPageDto
+{
+    // SP / AC
+    public string ProductType { get; set; } = string.Empty;
+
+    public string ProductName { get; set; } = string.Empty;
+
+    public string Today { get; set; } = string.Empty;
+
+    public long BranchId { get; set; }
+
+    public string BranchName { get; set; } = string.Empty;
+
+    public bool HeadOfficeExists { get; set; }
+
+    public bool IsHeadOffice { get; set; }
+
+    // '' : this branch can pay; else why it cannot
+    public string PayNote { get; set; } = string.Empty;
+
+    public string PayableLedgerCode { get; set; } = string.Empty;
+
+    public string PayableLedgerName { get; set; } = string.Empty;
+
+    public string ReimbursementLedgerCode { get; set; } = string.Empty;
+
+    public string ReimbursementLedgerName { get; set; } = string.Empty;
+
+    public string SetupNote { get; set; } = string.Empty;
+
+    public List<VatPartsBranchDto> Branches { get; set; } = new();
+
+    public List<VatPartsEntryDto> Entries { get; set; } = new();
+
+    public List<VatChallanRowDto> Challans { get; set; } = new();
+}
+
+public class VatPartsBranchDto
+{
+    public long BranchId { get; set; }
+
+    public string BranchName { get; set; } = string.Empty;
+
+    // credit balance of VAT Payable in the branch
+    public decimal Payable { get; set; }
+
+    // debit balance of VAT Reimbursement in the branch
+    public decimal Reimbursement { get; set; }
+
+    public bool CanPay { get; set; }
+}
+
+// A posting on the VAT Payable / VAT Reimbursement ledger
+public class VatPartsEntryDto
+{
+    public string VoucherDate { get; set; } = string.Empty;
+
+    public string VoucherNo { get; set; } = string.Empty;
+
+    public string BranchName { get; set; } = string.Empty;
+
+    // Payable / Reimbursement
+    public string Ledger { get; set; } = string.Empty;
+
+    public string Narration { get; set; } = string.Empty;
+
+    public decimal Debit { get; set; }
+
+    public decimal Credit { get; set; }
+}
+
+public class PayPartsVatDto
+{
+    public string ProductType { get; set; } = string.Empty;
+
+    public string ChallanNo { get; set; } = string.Empty;
+
+    public string ChallanDate { get; set; } = string.Empty;
+
+    public string Narration { get; set; } = string.Empty;
+
+    public List<PayPartsVatRowDto> Rows { get; set; } = new();
+
+    public List<PaymentVoucherCreditDto> Credits { get; set; } = new();
+}
+
+public class PayPartsVatRowDto
+{
+    public long BranchId { get; set; }
+
+    // paid by Cash / Bank
+    public decimal Pay { get; set; }
+
+    // taken from the VAT Reimbursement balance of the branch
+    public decimal Adjust { get; set; }
 }

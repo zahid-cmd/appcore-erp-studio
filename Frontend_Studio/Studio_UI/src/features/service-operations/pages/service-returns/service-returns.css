@@ -1,0 +1,856 @@
+/*=============================================================
+  Service Returns : the form in two tabs, Return / Journal
+  (owner 2026-12-14)
+=============================================================*/
+
+.srn-body
+{
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 12px;
+    height: 100%;
+    overflow: auto;
+}
+
+.srn-top
+{
+    display: grid;
+    grid-template-columns: 230px 170px minmax(0, 1.2fr) minmax(0, 1.4fr);
+    gap: 12px;
+    align-items: end;
+    padding: 12px 14px;
+}
+
+/* the two cards share the rest of the page : same height, half
+   and half (owner 2026-12-14) */
+.srn-cols
+{
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 12px;
+    align-items: stretch;
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+.srn-cols > .pf-card .hp-note
+{
+    margin-top: auto;
+}
+
+.srn-cols > .pf-card .si-warn
+{
+    margin-top: auto;
+}
+
+.srn-lock
+{
+    display: block;
+    margin-top: 3px;
+    color: #b45309;
+    font-weight: 600;
+}
+
+.srn-cols > .pf-card-unused
+{
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.srn-amount
+{
+    display: inline-flex;
+    align-items: baseline;
+    gap: 8px;
+    padding: 6px 14px;
+    border-radius: 10px;
+    background: #eef2ff;
+    border: 1px solid #dbe3f7;
+    color: #1e3a8a;
+}
+
+.srn-amount small
+{
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    color: #64748b;
+}
+
+.srn-amount b
+{
+    font-size: 15px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+.srn-open
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 11px;
+    border: 1px solid #d6def0;
+    border-radius: 8px;
+    background: #f5f8ff;
+    color: #1e3a8a;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.srn-open:hover
+{
+    background: #e8eeff;
+}
+
+.srn-facts
+{
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px 14px;
+    padding: 2px 4px;
+}
+
+.srn-facts > div
+{
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+}
+
+.srn-facts span
+{
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+    text-transform: uppercase;
+    color: #64748b;
+}
+
+.srn-facts b
+{
+    font-size: 13px;
+    font-weight: 600;
+    color: #0f172a;
+    overflow-wrap: anywhere;
+}
+
+/* the journal */
+
+.srn-journal
+{
+    display: flex;
+    flex-direction: column;
+    padding-bottom: 10px;
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+.srn-jhead
+{
+    font-size: 12px;
+    font-weight: 600;
+    color: #475569;
+}
+
+.srn-jrow
+{
+    display: grid;
+    grid-template-columns: 60px minmax(0, 1fr) 210px 130px 130px;
+    gap: 10px;
+    align-items: center;
+    padding: 5px 14px;
+    font-size: 13px;
+    color: #0f172a;
+}
+
+.srn-jrow.srn-first
+{
+    margin-top: 4px;
+    border-top: 1px solid #e6ebf5;
+    padding-top: 8px;
+}
+
+.srn-jth
+{
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    color: #64748b;
+    background: #f6f8fc;
+    border-top: 1px solid #e6ebf5;
+    padding-top: 7px;
+    padding-bottom: 7px;
+}
+
+.srn-entry
+{
+    font-weight: 700;
+    color: #1e3a8a;
+}
+
+.srn-to
+{
+    padding-left: 26px;
+    color: #334155;
+}
+
+.srn-jrow i
+{
+    margin-left: 6px;
+    font-size: 11px;
+    color: #94a3b8;
+}
+
+.srn-jrow em
+{
+    margin-left: 10px;
+    padding: 1px 7px;
+    border-radius: 6px;
+    background: #fef3c7;
+    color: #92400e;
+    font-size: 11px;
+    font-style: normal;
+    font-weight: 600;
+}
+
+.srn-code
+{
+    font-size: 11.5px;
+    color: #64748b;
+    font-variant-numeric: tabular-nums;
+}
+
+.srn-r
+{
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.srn-jtotal
+{
+    margin-top: 6px;
+    border-top: 1.5px solid #0f172a;
+    border-bottom: 1.5px solid #0f172a;
+    font-weight: 800;
+    color: #0b2a5b;
+    background: #f8fafc;
+}
+
+.srn-notes
+{
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 10px 14px 0;
+    font-size: 12px;
+    color: #64748b;
+}
+
+.srn-notes i
+{
+    margin-right: 5px;
+    color: #94a3b8;
+}
+
+@media (max-width: 1100px)
+{
+    .srn-top
+    {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .srn-cols
+    {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* the money of a return : kept as the customer's credit */
+.srn-money
+{
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 10px 14px;
+    border: 1px solid #d9ecdf;
+    border-radius: 10px;
+    background: #f3faf5;
+}
+
+.srn-money > i
+{
+    margin-top: 3px;
+    font-size: 16px;
+    color: #15803d;
+}
+
+.srn-money span
+{
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.srn-money b
+{
+    font-size: 13.5px;
+    font-weight: 600;
+    color: #14532d;
+}
+
+.srn-money small
+{
+    font-size: 11.5px;
+    color: #4b6355;
+    line-height: 1.35;
+}
+
+/*=============================================================
+  The two sections, restyled (owner 2026-12-14)
+=============================================================*/
+
+.srn-card
+{
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 0 0 14px;
+    border: 1px solid #e3e9f4;
+    border-radius: 14px;
+    background: #ffffff;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 6px 18px rgba(30, 58, 138, 0.05);
+    overflow: hidden;
+    min-height: 0;
+}
+
+.srn-head
+{
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    background: linear-gradient(90deg, #f3f6fd 0%, #fbfcff 100%);
+    border-bottom: 1px solid #e6ebf5;
+}
+
+.srn-head-icon,
+.srn-chip
+{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    border-radius: 10px;
+}
+
+.srn-head-icon
+{
+    width: 36px;
+    height: 36px;
+    font-size: 15px;
+}
+
+.srn-chip
+{
+    width: 38px;
+    height: 38px;
+    font-size: 15px;
+}
+
+.srn-blue   { background: #e7eeff; color: #1d4ed8; }
+.srn-navy   { background: #1e3a8a; color: #ffffff; }
+.srn-green  { background: #e3f6ea; color: #15803d; }
+.srn-violet { background: #efe9fe; color: #6d28d9; }
+.srn-amber  { background: #fef1d6; color: #b45309; }
+
+.srn-head-text,
+.srn-step-text,
+.srn-who-text
+{
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.srn-head-text b
+{
+    font-size: 14.5px;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.srn-head-text small
+{
+    font-size: 11.5px;
+    color: #64748b;
+}
+
+/* the steps */
+
+.srn-steps
+{
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 2px 16px 0;
+}
+
+.srn-step
+{
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border: 1px solid #edf1f8;
+    border-radius: 12px;
+    background: #fbfcfe;
+}
+
+.srn-step-text b
+{
+    font-size: 13.5px;
+    font-weight: 600;
+    color: #0f172a;
+}
+
+.srn-step-text small
+{
+    font-size: 11.5px;
+    line-height: 1.35;
+    color: #64748b;
+}
+
+.srn-tag
+{
+    flex: 0 0 auto;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: #eef2f8;
+    color: #64748b;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+}
+
+.srn-pick
+{
+    cursor: pointer;
+    border-style: dashed;
+    border-color: #f1d9a6;
+    background: #fffcf5;
+    transition: background 0.15s, border-color 0.15s;
+}
+
+.srn-pick.srn-on
+{
+    border-style: solid;
+    border-color: #f0c36d;
+    background: #fff6e0;
+}
+
+.srn-switch
+{
+    flex: 0 0 auto;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+}
+
+.srn-foot-note
+{
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    box-sizing: border-box;
+    min-height: 62px;
+    margin: auto 16px 0;
+    padding: 10px 14px;
+    border: 1px solid #e3e9f4;
+    border-radius: 12px;
+    background: #f8fafd;
+}
+
+.srn-foot-icon
+{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: #e7eeff;
+    color: #1d4ed8;
+    font-size: 14px;
+}
+
+.srn-foot-text
+{
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.srn-foot-text small
+{
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    color: #64748b;
+}
+
+.srn-foot-text b
+{
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1.35;
+    color: #334155;
+}
+
+.srn-total
+{
+    box-sizing: border-box;
+    min-height: 62px;
+    justify-content: center;
+}
+
+/* the invoice */
+
+.srn-who
+{
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 2px 16px 0;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: #f6f8fd;
+}
+
+.srn-avatar
+{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: #dfe7fb;
+    color: #1e3a8a;
+    font-size: 15px;
+}
+
+.srn-who-text b
+{
+    font-size: 14.5px;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.srn-who-text small
+{
+    font-size: 12px;
+    color: #64748b;
+    font-variant-numeric: tabular-nums;
+}
+
+.srn-badge
+{
+    flex: 0 0 auto;
+    padding: 4px 11px;
+    border-radius: 999px;
+    background: #e7eeff;
+    color: #1d4ed8;
+    font-size: 11.5px;
+    font-weight: 700;
+}
+
+.srn-badge-amber { background: #fef1d6; color: #b45309; }
+.srn-badge-red   { background: #fde8e8; color: #b91c1c; }
+
+.srn-card .srn-facts
+{
+    padding: 0 20px;
+}
+
+.srn-lines
+{
+    display: flex;
+    flex-direction: column;
+    margin: 0 16px;
+    border: 1px solid #edf1f8;
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+.srn-lines > div
+{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 7px 14px;
+    font-size: 13px;
+    color: #334155;
+}
+
+.srn-lines > div + div
+{
+    border-top: 1px solid #f1f4f9;
+}
+
+.srn-lines > div:nth-child(even)
+{
+    background: #fafbfd;
+}
+
+.srn-lines i
+{
+    width: 18px;
+    margin-right: 6px;
+    font-size: 11.5px;
+    color: #94a3b8;
+}
+
+.srn-lines b
+{
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: #0f172a;
+}
+
+.srn-totals
+{
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 10px;
+    margin: auto 16px 0;
+}
+
+.srn-total
+{
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 10px 14px;
+    border: 1px solid #e3e9f4;
+    border-radius: 12px;
+    background: #f8fafd;
+}
+
+.srn-total span
+{
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    color: #64748b;
+}
+
+.srn-total b
+{
+    font-size: 18px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    color: #0f172a;
+}
+
+.srn-total-ok
+{
+    border-color: #d3ecdb;
+    background: #f1faf4;
+}
+
+.srn-total-ok b { color: #15803d; }
+
+.srn-total-main
+{
+    border-color: #1e3a8a;
+    background: linear-gradient(135deg, #1e3a8a 0%, #27489f 100%);
+}
+
+.srn-total-main span { color: #c7d5f7; }
+.srn-total-main b    { color: #ffffff; }
+
+.srn-empty
+{
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 24px;
+    color: #64748b;
+}
+
+.srn-empty span
+{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 56px;
+    height: 56px;
+    margin-bottom: 6px;
+    border-radius: 50%;
+    background: #eef2fb;
+    color: #5b7bd5;
+    font-size: 22px;
+}
+
+.srn-empty b
+{
+    font-size: 14px;
+    color: #0f172a;
+}
+
+.srn-empty small
+{
+    font-size: 12px;
+}
+
+/*=============================================================
+  Invoice tab : the lines of the bill (owner 2026-12-14)
+=============================================================*/
+
+.srn-bill
+{
+    flex: 1 1 auto;
+    gap: 0;
+}
+
+.srn-brow
+{
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) 70px 110px 110px 130px 100px 120px;
+    gap: 10px;
+    align-items: center;
+    padding: 7px 18px;
+    font-size: 13px;
+    color: #0f172a;
+    border-bottom: 1px solid #f1f4f9;
+}
+
+.srn-bth
+{
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    color: #64748b;
+    background: #f6f8fc;
+    border-bottom: 1px solid #e6ebf5;
+}
+
+.srn-bscroll
+{
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+}
+
+.srn-bgroup
+{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 7px 18px;
+    background: #f3f6fd;
+    border-bottom: 1px solid #e6ebf5;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #1e3a8a;
+}
+
+.srn-bgroup i
+{
+    width: 18px;
+    margin-right: 6px;
+}
+
+.srn-bgroup small
+{
+    margin-left: 8px;
+    font-size: 11px;
+    font-weight: 600;
+    color: #64748b;
+}
+
+.srn-bgroup b
+{
+    font-variant-numeric: tabular-nums;
+}
+
+.srn-bno
+{
+    color: #94a3b8;
+    text-align: center;
+}
+
+.srn-bitem
+{
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.srn-bitem b
+{
+    font-weight: 600;
+}
+
+.srn-bitem small
+{
+    font-size: 11px;
+    color: #64748b;
+}
+
+.srn-bdisc
+{
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    line-height: 1.15;
+    color: #b45309;
+    font-weight: 700;
+}
+
+.srn-bdisc small
+{
+    font-size: 9.5px;
+    font-weight: 600;
+    color: #92400e;
+}
+
+.srn-btot
+{
+    font-weight: 700;
+}
+
+.srn-bsum
+{
+    border-top: 1.5px solid #0f172a;
+    border-bottom: 0;
+    background: #f8fafc;
+    font-weight: 800;
+    color: #0b2a5b;
+}
+
+.srn-btotals
+{
+    margin: 12px 16px 14px auto;
+    width: 60%;
+}

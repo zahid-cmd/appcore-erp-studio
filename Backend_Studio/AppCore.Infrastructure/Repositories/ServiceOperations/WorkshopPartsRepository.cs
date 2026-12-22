@@ -126,6 +126,26 @@ internal static class Wp
                 .ToListAsync())
             .ToDictionary(x => $"{x.ItemKind}:{x.ItemId}", x => x.Quantity);
     }
+
+    // What came back of each part of the job by Parts Returns (the
+    // job card shows it in its own column, owner 2026-12-09)
+    public static async Task<Dictionary<string, decimal>> ReturnedByItemAsync(AppDbContext context, long jobCardId)
+    {
+        List<long> issueIds =
+            await context.Set<PartsIssues>().AsNoTracking().Where(x => x.JobCardId == jobCardId).Select(x => x.PartsIssueId).ToListAsync();
+
+        if (issueIds.Count == 0)
+        {
+            return new Dictionary<string, decimal>();
+        }
+
+        return (await context.Set<PartsIssueLines>().AsNoTracking()
+                .Where(x => issueIds.Contains(x.PartsIssueId) && x.ReturnedQuantity > 0)
+                .GroupBy(x => new { x.ItemKind, x.ItemId })
+                .Select(g => new { g.Key.ItemKind, g.Key.ItemId, Quantity = g.Sum(x => x.ReturnedQuantity) })
+                .ToListAsync())
+            .ToDictionary(x => $"{x.ItemKind}:{x.ItemId}", x => x.Quantity);
+    }
 }
 
 
@@ -361,6 +381,9 @@ public class WorkshopPartsRepository
         public static string Of(Dictionary<long, string> names, long? id) =>
             id != null && names.TryGetValue(id.Value, out string? name) ? name : string.Empty;
     }
+
+    private static List<WsLookupDto> IssuedToPeople(List<WsLookupDto> people) =>
+        people.Any(x => x.CanTechnician) ? people.Where(x => x.CanTechnician).ToList() : people;
 
     private async Task<Names> NamesAsync(IEnumerable<long> cardIds)
     {
@@ -873,8 +896,10 @@ public class WorkshopPartsRepository
                 BranchName = Names.Of(names.Branches, x.BranchId),
                 WarehouseId = x.WarehouseId,
                 WarehouseName = Names.Of(names.Warehouses, x.WarehouseId),
-                PersonId = x.WorkshopTechnicianId,
-                PersonName = Names.Of(names.Technicians, x.WorkshopTechnicianId),
+                PersonId = x.IssuedToEmployeeId ?? x.WorkshopTechnicianId,
+                PersonName = x.IssuedToEmployeeId != null
+                    ? Names.Of(names.Employees, x.IssuedToEmployeeId)
+                    : Names.Of(names.Technicians, x.WorkshopTechnicianId),
                 Status = x.Status,
                 TotalCost = x.TotalCost,
                 Remarks = x.Remarks
@@ -1027,6 +1052,17 @@ public class WorkshopPartsRepository
 
         JobCards card = await OpenCardAsync(dto.JobCardPublicId, "parts cannot be issued to it");
 
+        // Parts do not go out before the job is assigned (owner
+        // 2026-12-11); an earlier card with no assign date : not
+        // before the job card
+        if (date < (card.AssignDate ?? card.JobDate))
+        {
+            throw new InvalidOperationException(
+                card.AssignDate != null
+                    ? $"Parts cannot be issued before the Assign Date of the job : {card.JobCardNo} was assigned on {card.AssignDate:dd-MMM-yyyy}."
+                    : $"Parts cannot be issued before the date of the job card : {card.JobCardNo} is dated {card.JobDate:dd-MMM-yyyy}.");
+        }
+
         WorkshopSwitchesDto switches = await Ws.SwitchesAsync(_context);
 
         // (owner 2026-11-18 : the switch Estimate Driven Job Card
@@ -1045,6 +1081,12 @@ public class WorkshopPartsRepository
             && !await _context.Set<WorkshopTechnicians>().AsNoTracking().AnyAsync(x => x.WorkshopTechnicianId == dto.WorkshopTechnicianId && !x.IsDeleted))
         {
             throw new InvalidOperationException("The technician was not found.");
+        }
+
+        if (dto.IssuedToEmployeeId != null
+            && !await _context.Set<HrEmployees>().AsNoTracking().AnyAsync(x => x.EmployeeId == dto.IssuedToEmployeeId && !x.IsDeleted))
+        {
+            throw new InvalidOperationException("Issued To : the employee was not found.");
         }
 
         List<PartsLineDto> lines = dto.Lines ?? new();
@@ -1155,6 +1197,7 @@ public class WorkshopPartsRepository
                 JobCardId = card.JobCardId,
                 PartsRequisitionId = requisition?.PartsRequisitionId,
                 WorkshopTechnicianId = dto.WorkshopTechnicianId,
+                IssuedToEmployeeId = dto.IssuedToEmployeeId,
                 Status = Wp.Posted,
                 Remarks = Ws.Clean(dto.Remarks, 500, "Remarks"),
                 CreatedBy = userId,
@@ -1729,19 +1772,11 @@ public class WorkshopPartsRepository
             NextNos = nextNos,
             Jobs = jobs,
             Warehouses = warehouses,
-            Technicians =
-                (await _context.Set<WorkshopTechnicians>().AsNoTracking()
-                    .Where(x => !x.IsDeleted && x.IsActive)
-                    .OrderBy(x => x.Code)
-                    .ToListAsync())
-                .Select(x => new WsLookupDto
-                {
-                    Id = x.WorkshopTechnicianId,
-                    Code = x.Code,
-                    Name = employees.TryGetValue(x.EmployeeId, out string? name) ? name : x.Code,
-                    BranchId = x.BranchId
-                })
-                .ToList(),
+            // Issued To : the people the Job Card Assignment offers as
+            // technician (the Technician tick of the designation; all
+            // the Service Center people while no designation has it) -
+            // owner 2026-12-09 : the job's own technician was not here
+            Technicians = IssuedToPeople(await Ws.TechnicianEmployeesAsync(_context)),
             MultipleJobs = switches.IssueToMultipleJobs,
             BulkPerJob = switches.IssueBulkPerJob
         };
@@ -1913,6 +1948,7 @@ public class WorkshopPartsRepository
                         WarehouseId = dto.WarehouseId,
                         IssueDate = dto.IssueDate,
                         WorkshopTechnicianId = dto.WorkshopTechnicianId,
+                        IssuedToEmployeeId = dto.IssuedToEmployeeId,
                         Remarks = dto.Remarks,
                         Lines = job.Lines
                     },
@@ -2467,6 +2503,9 @@ public class WorkshopPartsRepository
 
         string narration = Wp.Limit($"Parts returned from job card {card.JobCardNo} ({card.CustomerName}), issue {issue.IssueNo}", 300);
 
+        // what comes back of each part with this return ("kind:id")
+        var cameBack = new Dictionary<string, decimal>();
+
         PartsRequisitions? requisition =
             issue.PartsRequisitionId == null ? null : await Requisitions.FirstOrDefaultAsync(x => x.PartsRequisitionId == issue.PartsRequisitionId);
 
@@ -2630,6 +2669,84 @@ public class WorkshopPartsRepository
             if (asked != null)
             {
                 asked.IssuedQuantity = Math.Max(0m, asked.IssuedQuantity - quantity);
+
+                // A returned part is not needed (owner 2026-12-09) : the
+                // requirement comes down with it, the job does not wait
+                // for it any more
+                asked.Quantity = Math.Max(asked.IssuedQuantity, asked.Quantity - quantity);
+            }
+
+            if (source.ItemId != null)
+            {
+                string backKey = $"{source.ItemKind}:{source.ItemId}";
+
+                cameBack[backKey] = (cameBack.TryGetValue(backKey, out decimal soFarBack) ? soFarBack : 0m) + quantity;
+            }
+        }
+
+        // The job card follows (owner 2026-12-09) : its part line, its
+        // amount and its Parts total come down by what came back, so
+        // the bill charges what is used. A part that came back in full
+        // leaves the card.
+        if (cameBack.Count > 0)
+        {
+            List<JobCardParts> cardParts =
+                await _context.Set<JobCardParts>().Where(x => x.JobCardId == card.JobCardId).OrderByDescending(x => x.LineNo).ToListAsync();
+
+            Dictionary<string, decimal> stillIssued = await Wp.IssuedByItemAsync(_context, card.JobCardId);
+
+            foreach (KeyValuePair<string, decimal> came in cameBack)
+            {
+                // (the issue lines are not saved yet : what the job still
+                // holds is the saved figure less this return)
+                decimal holds = Math.Max(0m, stillIssued.GetValueOrDefault(came.Key) - came.Value);
+
+                decimal left = came.Value;
+
+                foreach (JobCardParts part in cardParts.Where(x => x.ItemId != null && $"{x.ItemKind}:{x.ItemId}" == came.Key))
+                {
+                    if (left <= 0m)
+                    {
+                        break;
+                    }
+
+                    decimal take = Math.Min(left, part.Quantity);
+
+                    part.Quantity -= take;
+                    part.Amount = Math.Round(part.Quantity * part.Rate, 2);
+
+                    left -= take;
+                }
+
+                // never below what the job still holds
+                decimal onCard = cardParts.Where(x => x.ItemId != null && $"{x.ItemKind}:{x.ItemId}" == came.Key).Sum(x => x.Quantity);
+
+                if (onCard < holds)
+                {
+                    JobCardParts? first = cardParts.LastOrDefault(x => x.ItemId != null && $"{x.ItemKind}:{x.ItemId}" == came.Key);
+
+                    if (first != null)
+                    {
+                        first.Quantity += holds - onCard;
+                        first.Amount = Math.Round(first.Quantity * first.Rate, 2);
+                    }
+                }
+            }
+
+            List<JobCardParts> gone = cardParts.Where(x => x.ItemId != null && x.Quantity <= 0m && cameBack.ContainsKey($"{x.ItemKind}:{x.ItemId}")).ToList();
+
+            if (gone.Count > 0)
+            {
+                _context.Set<JobCardParts>().RemoveRange(gone);
+            }
+
+            JobCards? cardRow = await Cards.FirstOrDefaultAsync(x => x.JobCardId == card.JobCardId);
+
+            if (cardRow != null)
+            {
+                cardRow.PartsTotal = cardParts.Except(gone).Sum(x => x.Amount);
+                cardRow.ModifiedBy = userId;
+                cardRow.ModifiedDate = DateTime.UtcNow;
             }
         }
 

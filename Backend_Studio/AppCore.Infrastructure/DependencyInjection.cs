@@ -990,6 +990,13 @@ public static class DependencyInjection
             AppCore.Infrastructure.Repositories.SalesOperations.BookingManagement.BookingsRepository
         >();
 
+        // Receivable Against Sales / Accounts Payable (hand-written;
+        // MANUAL, owner 2026-12-09) : read-only reports
+        services.AddScoped<
+            AppCore.Application.AccountsFinance.AccountingRegisters.IPartyDuesRepository,
+            AppCore.Infrastructure.Repositories.AccountsFinance.AccountingRegisters.PartyDuesRepository
+        >();
+
         // Daily Cash Remittance (hand-written; MANUAL, owner
         // 2026-12-02) : the cash button of the sales lists
         services.AddScoped<
@@ -2032,6 +2039,45 @@ public static class DependencyInjection
         <
             AppCore.Application.ServiceOperations.IWorkshopOutsideWorksRepository,
             AppCore.Infrastructure.Repositories.ServiceOperations.WorkshopOutsideWorksRepository
+        >();
+
+        // Service Operations > Service Cafe : the cafe items (MANUAL :
+        // hand-written, ServiceCafe_Engine.sql; NO Code Sync)
+
+        services.AddScoped
+        <
+            AppCore.Application.ServiceOperations.ICafeItemsRepository,
+            AppCore.Infrastructure.Repositories.ServiceOperations.CafeItemsRepository
+        >();
+
+        services.AddScoped
+        <
+            AppCore.Application.ServiceOperations.ICafePurchasesRepository,
+            AppCore.Infrastructure.Repositories.ServiceOperations.CafePurchasesRepository
+        >();
+
+        services.AddScoped
+        <
+            AppCore.Application.ServiceOperations.ICafeSalesRepository,
+            AppCore.Infrastructure.Repositories.ServiceOperations.CafeSalesRepository
+        >();
+
+        services.AddScoped
+        <
+            AppCore.Application.ServiceOperations.ICafeTokenServeRepository,
+            AppCore.Infrastructure.Repositories.ServiceOperations.CafeTokenServeRepository
+        >();
+
+        services.AddScoped
+        <
+            AppCore.Application.ServiceOperations.ICafeDayEndRepository,
+            AppCore.Infrastructure.Repositories.ServiceOperations.CafeDayEndRepository
+        >();
+
+        services.AddScoped
+        <
+            AppCore.Application.ServiceOperations.ICafePurchaseReturnRepository,
+            AppCore.Infrastructure.Repositories.ServiceOperations.CafePurchaseReturnRepository
         >();
 
         // Service Operations : parts requisitions, issues, returns
@@ -3079,6 +3125,34 @@ public static class DependencyInjection
         <
             AppCore.Application.Procurement.PurchaseAnalysis.ILiftingRepository,
             AppCore.Infrastructure.Repositories.Procurement.PurchaseAnalysis.LiftingRepository
+        >();
+
+
+        //=======================================================
+        // Service Tools (Service Operations > Service Tools; plain
+        // SQL, no entity). Hand-written, outside Code Sync.
+        //=======================================================
+
+        services.AddScoped
+        <
+            AppCore.Application.ServiceOperations.ServiceTools.IServiceToolsRepository,
+            AppCore.Infrastructure.Repositories.ServiceOperations.ServiceTools.ServiceToolsRepository
+        >();
+
+        // Tool Purchases & Disposals : expensed through its own
+        // voucher, capitalised / disposed through Fixed Assets
+        services.AddScoped
+        <
+            AppCore.Application.ServiceOperations.ServiceTools.IToolProcurementRepository,
+            AppCore.Infrastructure.Repositories.ServiceOperations.ServiceTools.ToolProcurementRepository
+        >();
+
+        // Tools Setup : tool categories (Fixed Assets asset groups when
+        // it is in use) and the catalogue of tool types
+        services.AddScoped
+        <
+            AppCore.Application.ServiceOperations.ServiceTools.IToolSetupRepository,
+            AppCore.Infrastructure.Repositories.ServiceOperations.ServiceTools.ToolSetupRepository
         >();
 
 

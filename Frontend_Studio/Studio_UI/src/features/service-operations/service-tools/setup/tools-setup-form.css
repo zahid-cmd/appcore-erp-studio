@@ -1,0 +1,37 @@
+@import '../../../../shared/styles/app-workspace-form.css';
+@import '../service-tools-form.css';
+
+/* Tools Setup form (Service Operations > Service Tools; owner
+   2026-12-14) : blue, deep grey and white only */
+
+/* Tools Master : the tool and its photo side by side (no scroll) */
+.st-tool-row
+{
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 290px;
+    gap: 14px;
+    align-items: stretch;
+}
+
+.st-photo
+{
+    min-width: 0;
+}
+
+/* the photo only : no tips column, a smaller frame */
+.st-photo ::ng-deep .ls
+{
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.st-photo ::ng-deep .ls-side
+{
+    display: none;
+}
+
+.st-photo ::ng-deep .ls-frame,
+.st-photo ::ng-deep .ls-drop
+{
+    aspect-ratio: auto;
+    height: 210px;
+}

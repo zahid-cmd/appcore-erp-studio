@@ -1,0 +1,401 @@
+@if (mode === 'list')
+{
+    <div class="app-list-page">
+
+        <app-page-header
+            title="Cafe Items"
+            subtitle="What the cafe of the service center sells or gives against a Welcome Drink token"
+            icon="fas fa-mug-saucer">
+
+            <div pageHeaderCenter>
+                <app-search-box
+                    [value]="searchText"
+                    [placeholder]="searchHint"
+                    (valueChange)="onSearch($event)">
+                </app-search-box>
+            </div>
+
+            <div pageHeaderRight>
+                <app-command-center
+                    [command1Text]="priceTab ? 'Save Prices' : addText"
+                    [command1Icon]="priceTab ? 'fas fa-floppy-disk' : 'fas fa-plus'"
+                    [command1Permission]="$any(priceTab ? 'update' : 'add')"
+                    [command1Disabled]="isSaving"
+                    (command1Click)="priceTab ? savePrices() : add()"
+                    command2Text="Refresh"
+                    command2Icon="fas fa-rotate-right"
+                    (command2Click)="load()"
+                    [command3Visible]="false"
+                    rightCommandIcon="fas fa-clock-rotate-left"
+                    rightCommandTitle="Activity history"
+                    (rightCommandClick)="openHistory()">
+                </app-command-center>
+            </div>
+
+        </app-page-header>
+
+        <app-page-toolbar>
+
+            <app-control-tabs
+                pageToolbarLeft
+                [tabs]="tabs"
+                [selectedTab]="tab"
+                (selectedTabChange)="onTab($event)">
+            </app-control-tabs>
+
+        </app-page-toolbar>
+
+        <app-page-canvas
+            [config]="listConfig">
+
+            <div canvasBody>
+                <app-list-table
+                    [columns]="columns"
+                    [rows]="rows"
+                    [serialOffset]="(currentPage - 1) * pageSize"
+                    [loading]="loading"
+                    [error]="loadFailed"
+                    [actions]="rowActions"
+                    [emptyTitle]="emptyTitle"
+                    [emptySubtitle]="emptySubtitle"
+                    (view)="view($event)"
+                    (edit)="edit($event)"
+                    (delete)="delete($event)">
+
+                    <ng-template
+                        #cellTemplate
+                        let-row>
+                        <input
+                            class="cf-price"
+                            type="text"
+                            inputmode="decimal"
+                            maxlength="12"
+                            placeholder="0.00"
+                            [disabled]="!priceOpen[row.PublicId]"
+                            [class.cf-price-changed]="isPriceChanged(row)"
+                            [value]="priceOf(row)"
+                            (input)="onPrice(row, $event)">
+                    </ng-template>
+
+                </app-list-table>
+            </div>
+
+            <app-pagination
+                canvasFooter
+                [totalRecords]="totalRecords"
+                [currentPage]="currentPage"
+                [pageSize]="pageSize"
+                (pageChange)="onPageChange($event)"
+                (pageSizeChange)="onPageSizeChange($event)">
+            </app-pagination>
+
+        </app-page-canvas>
+
+        <app-history-drawer
+            [opened]="historyOpened"
+            title="Cafe Items History"
+            [items]="historyItems"
+            (closed)="closeHistory()">
+        </app-history-drawer>
+
+        <app-toast></app-toast>
+        <app-confirm-dialog></app-confirm-dialog>
+        <app-progress-dialog></app-progress-dialog>
+
+    </div>
+}
+@else
+{
+    <div class="app-form-page">
+
+        <app-page-header
+            [title]="pageTitle"
+            [subtitle]="pageSubtitle"
+            icon="fas fa-mug-saucer">
+
+            <app-command-center
+                pageHeaderRight
+                [command1Text]="mode === 'view' ? 'Edit' : mode === 'edit' ? 'Update' : 'Save'"
+                [command1Icon]="mode === 'view' ? 'fas fa-pen-to-square' : 'fas fa-floppy-disk'"
+                [command1Permission]="$any(mode === 'add' ? 'add' : 'update')"
+                [command1Disabled]="isSaving || loading || loadFailed"
+                (command1Click)="mode === 'view' ? editThis() : onSave()"
+                [command2Visible]="mode !== 'view'"
+                command2Text="Clear"
+                command2Icon="fas fa-eraser"
+                command2Title="Discard the changes that are not saved"
+                (command2Click)="fill()"
+                [command3Visible]="false"
+                rightCommandIcon="fas fa-arrow-left"
+                rightCommandTitle="Back to the list"
+                (rightCommandClick)="back()">
+            </app-command-center>
+
+        </app-page-header>
+
+        <app-page-toolbar>
+
+            <app-step-tabs
+                pageToolbarLeft
+                [steps]="steps"
+                current="form">
+            </app-step-tabs>
+
+        </app-page-toolbar>
+
+        <app-page-canvas
+            [config]="formConfig">
+
+            <div
+                canvasBody
+                class="ws-body appcore-scrollbar">
+
+                @if (loading)
+                {
+                    <div class="cf-state">
+                        <app-orbit-loader></app-orbit-loader>
+                    </div>
+                }
+                @else if (loadFailed)
+                {
+                    <div class="cf-state">The {{ noun.toLowerCase() }} could not be loaded.</div>
+                }
+                @else
+                {
+                <!-- ================= LEFT ================= -->
+
+                <div class="ws-steps">
+                <div class="ws-step">
+                <section class="ws-card">
+
+                    <header class="ws-card-head">
+                        <i class="fas fa-mug-saucer"></i>
+                        <span>{{ noun }}</span>
+                    </header>
+
+                    <div class="ws-grid ws-cols-3">
+
+                        @if (kind !== 'category')
+                        {
+                            <app-search-dropdown
+                                label="Item Category"
+                                placeholder="Select item category"
+                                [items]="categoryItems"
+                                labelField="label"
+                                valueField="value"
+                                [value]="categoryId || null"
+                                [required]="true"
+                                [disabled]="mode === 'view' || placeLocked"
+                                (valueChange)="onCategory($event)">
+                            </app-search-dropdown>
+                        }
+
+                        @if (kind === 'item')
+                        {
+                            <app-search-dropdown
+                                label="Item Sub Category"
+                                [placeholder]="categoryId ? 'Select item sub category' : 'Choose the category first'"
+                                [items]="subCategoryItems"
+                                labelField="label"
+                                valueField="value"
+                                [value]="subCategoryId || null"
+                                [required]="true"
+                                [disabled]="mode === 'view' || placeLocked || !categoryId"
+                                (valueChange)="onSubCategory($event)">
+                            </app-search-dropdown>
+                        }
+
+                        <app-textbox
+                            label="Code"
+                            [placeholder]="codeHint"
+                            [value]="codeText"
+                            [disabled]="true">
+                        </app-textbox>
+
+                        <app-textbox
+                            [class.ws-span-2]="kind !== 'sub-category'"
+                            [label]="kind === 'item' ? 'Item Name' : kind === 'category' ? 'Category Name' : 'Sub Category Name'"
+                            [placeholder]="kind === 'item' ? 'e.g. Mineral Water 500 ml' : kind === 'category' ? 'e.g. Beverage' : 'e.g. Soft Drinks'"
+                            [maxLength]="kind === 'item' ? 150 : 100"
+                            [required]="true"
+                            [value]="name"
+                            [disabled]="mode === 'view'"
+                            (valueChange)="onText('name', $event)">
+                        </app-textbox>
+
+                        @if (kind === 'item')
+                        {
+                            <app-dropdown
+                                label="Unit"
+                                [items]="unitItems"
+                                [value]="unit"
+                                [required]="true"
+                                [disabled]="mode === 'view'"
+                                (valueChange)="onUnit($event)">
+                            </app-dropdown>
+                        }
+
+                        <app-textbox
+                            [class.ws-full]="kind !== 'item'"
+                            [class.ws-span-2]="kind === 'item'"
+                            label="Remarks"
+                            placeholder="Optional"
+                            [maxLength]="500"
+                            [value]="remarks"
+                            [disabled]="mode === 'view'"
+                            (valueChange)="onText('remarks', $event)">
+                        </app-textbox>
+
+                    </div>
+
+                    <div class="cf-ticks">
+
+                        @if (kind === 'item')
+                        {
+                            <label class="pf-switch">
+                                <input
+                                    type="checkbox"
+                                    [checked]="isStockItem"
+                                    [disabled]="mode === 'view'"
+                                    (change)="onTick('isStockItem', $event)">
+                                <span class="pf-switch-track"><span class="pf-switch-knob"></span></span>
+                                <span class="pf-switch-text">
+                                    <b>Stock Item</b>
+                                    <small>Bought and kept in stock. Off : made at the counter (a cup of tea).</small>
+                                </span>
+                            </label>
+
+                            <label class="pf-switch">
+                                <input
+                                    type="checkbox"
+                                    [checked]="isWelcomeDrink"
+                                    [disabled]="mode === 'view'"
+                                    (change)="onTick('isWelcomeDrink', $event)">
+                                <span class="pf-switch-track"><span class="pf-switch-knob"></span></span>
+                                <span class="pf-switch-text">
+                                    <b>Welcome Drink</b>
+                                    <small>Can be given against the token of a job card.</small>
+                                </span>
+                            </label>
+
+                            <label class="pf-switch">
+                                <input
+                                    type="checkbox"
+                                    [checked]="isStockItem && isOneDayValidity"
+                                    [disabled]="mode === 'view' || !isStockItem"
+                                    (change)="onTick('isOneDayValidity', $event)">
+                                <span class="pf-switch-track"><span class="pf-switch-knob"></span></span>
+                                <span class="pf-switch-text">
+                                    <b>One Day Validity</b>
+                                    <small>What is left at the day end is disposed or returned.</small>
+                                </span>
+                            </label>
+                        }
+
+                        <label class="pf-switch">
+                            <input
+                                type="checkbox"
+                                [checked]="isActive"
+                                [disabled]="mode === 'view'"
+                                (change)="onTick('isActive', $event)">
+                            <span class="pf-switch-track"><span class="pf-switch-knob"></span></span>
+                            <span class="pf-switch-text">
+                                <b>Active</b>
+                                <small>{{ kind === 'item' ? 'An Inactive item cannot be bought, sold or given.' : 'An Inactive one cannot be picked for a new record; its accounts go Inactive with it.' }}</small>
+                            </span>
+                        </label>
+
+                    </div>
+
+                </section>
+                </div>
+                </div>
+
+                <!-- ================= RIGHT : the workspace ================= -->
+
+                <aside class="ws-panel">
+
+                    <div class="ws-hero">
+
+                        <app-workspace-art theme="workspace"></app-workspace-art>
+
+                        <div class="ws-identity">
+
+                            <b [class.ws-new]="!name.trim()">{{ name.trim() || 'New ' + noun.toLowerCase() }}</b>
+
+                            <div class="ws-chips">
+
+                                @if (codeText)
+                                {
+                                    <span
+                                        class="ws-chip"
+                                        data-tone="info">{{ codeText }}</span>
+                                }
+
+                                @if (kind === 'item' && unit.trim())
+                                {
+                                    <span class="ws-chip">{{ unit.trim() }}</span>
+                                }
+
+                                <span
+                                    class="ws-chip"
+                                    [attr.data-tone]="isActive ? 'ok' : 'bad'">{{ isActive ? 'Active' : 'Inactive' }}</span>
+
+                            </div>
+
+                        </div>
+
+                        <ul class="ws-uses">
+
+                            @if (kind !== 'category')
+                            {
+                                <li><i class="fas fa-layer-group"></i><span>Category : <b>{{ categoryName || 'not chosen yet' }}</b></span></li>
+                            }
+
+                            @if (kind === 'item')
+                            {
+                                <li><i class="fas fa-sitemap"></i><span>Sub category : <b>{{ subCategoryName || 'not chosen yet' }}</b></span></li>
+                                <li><i class="fas fa-tag"></i><span>Sale price : <b>{{ priceText }}</b></span></li>
+                                <li><i class="fas fa-boxes-stacked"></i><span>{{ isStockItem ? 'Bought and kept in stock' : 'Made at the counter : sold without stock' }}</span></li>
+
+                                @if (isWelcomeDrink)
+                                {
+                                    <li><i class="fas fa-ticket"></i><span>Given against a Welcome Drink token</span></li>
+                                }
+
+                                @if (isStockItem && isOneDayValidity)
+                                {
+                                    <li><i class="fas fa-hourglass-end"></i><span>One day validity : what is left at the day end is disposed or returned</span></li>
+                                }
+                            }
+
+                            @for (account of accounts; track account.label)
+                            {
+                                <li><i class="fas fa-book"></i><span>{{ account.label }} : <b>{{ account.code || 'made on Save' }}</b></span></li>
+                            }
+
+                            @if (kind === 'item')
+                            {
+                                <li><i class="fas fa-circle-info"></i><span>A discount for a job card or showroom customer (Customer Profile) is typed on the Cafe Sale, not here</span></li>
+                            }
+                            @else
+                            {
+                                <li><i class="fas fa-circle-info"></i><span>The accounts are made by the system and follow the name. The code and the category cannot change after Save</span></li>
+                            }
+
+                        </ul>
+
+                    </div>
+
+                </aside>
+                }
+
+            </div>
+
+        </app-page-canvas>
+
+        <app-toast></app-toast>
+        <app-progress-dialog></app-progress-dialog>
+
+    </div>
+}

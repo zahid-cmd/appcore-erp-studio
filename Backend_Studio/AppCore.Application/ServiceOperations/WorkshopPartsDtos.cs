@@ -161,6 +161,10 @@ public class PostPartsIssueDto
 
     public long? WorkshopTechnicianId { get; set; }
 
+    // Issued To : the employee (the technician people of the Job
+    // Card Assignment, owner 2026-12-09)
+    public long? IssuedToEmployeeId { get; set; }
+
     public string Remarks { get; set; } = string.Empty;
 
     // SourceLineId : the requisition line
@@ -262,6 +266,10 @@ public class PostMisDto
     public long WarehouseId { get; set; }
 
     public long? WorkshopTechnicianId { get; set; }
+
+    // Issued To : the employee (the technician people of the Job
+    // Card Assignment, owner 2026-12-09)
+    public long? IssuedToEmployeeId { get; set; }
 
     public string Remarks { get; set; } = string.Empty;
 

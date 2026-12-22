@@ -73,6 +73,69 @@ public class ServicePolicyDefaultsDto
         get;
         set;
     } = new();
+
+
+    //===========================================================
+    // General Service (owner 2026-12-10) : the Customized Services
+    // the policy picks one of
+    //===========================================================
+
+    public List<ServicePolicyGeneralServiceOptionDto> GeneralServices
+    {
+        get;
+        set;
+    } = new();
+}
+
+
+//===============================================================
+// General Service Option (a Customized Service)
+//===============================================================
+
+public class ServicePolicyGeneralServiceOptionDto
+{
+    // The brand of the service; null : a row made before brands
+    public long? BrandManagementId
+    {
+        get;
+        set;
+    }
+
+    public long CustomizedServiceId
+    {
+        get;
+        set;
+    }
+
+    public string ServiceCode
+    {
+        get;
+        set;
+    } = string.Empty;
+
+    public string ServiceName
+    {
+        get;
+        set;
+    } = string.Empty;
+
+    public decimal ServiceCharge
+    {
+        get;
+        set;
+    }
+
+    public int StandardMinutes
+    {
+        get;
+        set;
+    }
+
+    public bool IsActive
+    {
+        get;
+        set;
+    }
 }
 
 

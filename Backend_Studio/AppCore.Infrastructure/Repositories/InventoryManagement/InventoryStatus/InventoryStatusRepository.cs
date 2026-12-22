@@ -2172,7 +2172,7 @@ public class InventoryStatusRepository
         if (!rules.EditOn)
         {
             throw new InvalidOperationException(
-                "Editing bike numbers is switched off (System Configurations : Edit Bike Numbers).");
+                "Editing bike numbers is switched off (System Configurations : Edit Bike Technical Info Before Sale).");
         }
 
         MotorBikeUnitsEntity unit =
@@ -2190,7 +2190,7 @@ public class InventoryStatusRepository
         if (unit.Status == UnitSold && !rules.EditSoldOn)
         {
             throw new InvalidOperationException(
-                "This bike is sold : switch on \"Edit Bike Numbers After Sale\" to edit it.");
+                "This bike is sold : switch on \"Edit Bike Technical Info After Sale\" to edit it.");
         }
 
         BikeNumbers numbers =

@@ -1162,3 +1162,32 @@
     .wd-ramp, .wd-ramp-empty i, .wd-kpi { transition: none; }
     .wd-ramp:hover { transform: none; }
 }
+
+/* The campaign reports (owner 2026-12-12) : many totals. The filters
+   stay on one line; the totals may take two, on the right */
+.sr-filters.sr-one-line
+{
+    flex-wrap: nowrap;
+    flex: 0 0 auto;
+}
+
+.sr-totals.sr-two-lines
+{
+    flex: 1 1 auto;
+    min-width: 0;
+    justify-content: flex-end;
+}
+
+.sr-totals.sr-two-lines b
+{
+    max-width: 760px;
+    text-align: right;
+    line-height: 1.5;
+    font-size: 12px;
+}
+
+.sr-filters.sr-right
+{
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+}

@@ -1247,3 +1247,269 @@
     font-weight: 700;
     line-height: 1.35;
 }
+
+
+/* =====================================================
+   SERVICE CAMPAIGN : four steps (2026-12-11)
+===================================================== */
+
+.po-step.po-step-nav
+{
+    padding: 0 10px;
+}
+
+.po-step:disabled,
+.po-steps .po-add:disabled
+{
+    opacity: .45;
+    cursor: default;
+}
+
+/* step 2 : the facts of the free service */
+.po-facts
+{
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding: 4px 12px 10px;
+}
+
+.po-facts > div
+{
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 10px;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background: #f8fafc;
+}
+
+.po-facts small
+{
+    font-size: 11.5px;
+    color: #64748b;
+}
+
+.po-facts b
+{
+    font-size: 14px;
+    font-weight: 600;
+    color: #0f172a;
+}
+
+/* step 1 : the campaign at a glance */
+.po-over
+{
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px;
+}
+
+.po-over-row
+{
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    background: #ffffff;
+    text-align: left;
+    cursor: pointer;
+}
+
+.po-over-row:hover
+{
+    border-color: #c7d2fe;
+    background: #f5f7ff;
+}
+
+.po-over-row > i
+{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: #eef2ff;
+    color: #4f46e5;
+}
+
+.po-over-text
+{
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.po-over-text small
+{
+    font-size: 12px;
+    color: #64748b;
+}
+
+.po-over-text b
+{
+    font-size: 14.5px;
+    font-weight: 600;
+    color: #0f172a;
+}
+
+.po-over-note
+{
+    font-size: 12px;
+    color: #64748b;
+    white-space: nowrap;
+}
+
+/* step 2 : the works table total */
+.po-works tfoot td
+{
+    position: sticky;
+    bottom: 0;
+    font-weight: 700;
+    background: #f1f5f9;
+    border-top: 1px solid #e2e8f0;
+}
+
+/* =====================================================
+   SERVICE CAMPAIGN (owner 2026-12-12) : the master section
+   (with the terms) stays on top in every step; under it the
+   steps bar, then the step's two sections : entry (left) and
+   its list (right)
+===================================================== */
+
+.po-grid.po-sc
+{
+    display: grid;
+    grid-template-columns: minmax(420px, 9fr) minmax(0, 16fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+    gap: 10px 14px;
+}
+
+/* the two columns dissolve : their cards are placed on the grid */
+.po-sc > .po-col
+{
+    display: contents;
+}
+
+.po-sc .po-master
+{
+    grid-column: 1 / -1;
+    grid-row: 1;
+}
+
+.po-sc .po-sc-steps
+{
+    grid-column: 1 / -1;
+    grid-row: 2;
+}
+
+.po-sc .po-col-left > .po-card:not(.po-master):not(.po-sc-steps)
+{
+    grid-column: 1;
+    grid-row: 3;
+    min-height: 0;
+    overflow: auto;
+}
+
+.po-sc .po-summary-slot
+{
+    grid-column: 2;
+    grid-row: 3;
+    min-height: 220px;
+}
+
+/* master section : Offer Name / Ledger Name / Terms, then the
+   six short fields, then the ledger note as one thin line */
+.po-sc .po-master .po-fields
+{
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-auto-rows: auto;
+}
+
+.po-sc .po-master .po-fields > *
+{
+    min-height: 58px;
+}
+
+.po-sc .po-master .po-span-all
+{
+    grid-column: span 2;
+}
+
+.po-sc .po-master .po-ledger-note
+{
+    grid-column: 1 / -1;
+    order: 9;
+    min-height: 0;
+    padding: 4px 10px;
+}
+
+/* the steps bar */
+.po-sc-steps
+{
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+}
+
+.po-sc-steps .po-step
+{
+    height: 34px;
+}
+
+.po-sc-steps .po-step small
+{
+    max-width: 260px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding-left: 6px;
+    border-left: 1px solid #e2e8f0;
+    font-size: 12px;
+    font-weight: 500;
+    color: #64748b;
+}
+
+.po-sc-steps-gap
+{
+    flex: 1 1 auto;
+}
+
+/* Service Campaign : the ledger note in the master title bar */
+.po-sc .po-master .po-ledger-note
+{
+    display: none;
+}
+
+.po-head-note
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: 14px;
+    padding: 3px 10px;
+    border: 1px solid #fed7aa;
+    border-radius: 999px;
+    background: #fff7ed;
+    color: #9a3412;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+}
+
+.po-card-header > .po-head-note > i
+{
+    color: #c2410c;
+    font-size: 12px;
+}

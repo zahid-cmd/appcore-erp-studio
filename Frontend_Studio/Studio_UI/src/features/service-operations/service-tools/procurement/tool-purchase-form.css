@@ -1,0 +1,162 @@
+@import '../../../../shared/styles/app-workspace-form.css';
+@import '../service-tools-form.css';
+@import '../service-tools-lines.css';
+
+/* Tool purchase form (Service Operations > Service Tools; owner
+   2026-12-14) : blue, deep grey and white only */
+
+.ws-grid.st-cols-3
+{
+    grid-template-columns:repeat(3, minmax(0, 1fr));
+}
+
+.st-c-no { width:46px; }
+.st-c-qty { width:84px; }
+.st-c-cost { width:120px; }
+.st-c-amt { width:120px; }
+.st-c-holder { width:190px; }
+.st-c-group { width:230px; }
+.st-c-x { width:48px; }
+
+.st-in-row
+{
+    display:flex;
+    gap:6px;
+    margin-top:6px;
+}
+
+.st-amt
+{
+    color:#0f172a;
+    font-weight:700;
+}
+
+.st-x
+{
+    width:30px;
+    height:30px;
+    border:1px solid #dbe3ee;
+    border-radius:8px;
+    background:#ffffff;
+    color:#475569;
+    cursor:pointer;
+}
+
+.st-x:hover
+{
+    border-color:#93c5fd;
+    color:#1e3a8a;
+}
+
+.st-booked
+{
+    display:block;
+    color:#1e3a8a;
+    font-size:12.5px;
+    font-weight:600;
+}
+
+/* the page uses its full height : the purchase on top, the tools
+   (the cart) fill the rest and scroll inside (owner 2026-12-17) */
+.ws-body.st-fill
+{
+    align-content: stretch;
+    grid-template-rows: minmax(0, 1fr);
+}
+
+.st-fill .ws-steps,
+.st-fill .ws-step
+{
+    height: 100%;
+    min-height: 0;
+}
+
+.st-cart
+{
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+.st-cart .st-table-wrap
+{
+    flex: 1 1 auto;
+    min-height: 0;
+    background: #ffffff;
+}
+
+.st-cart .st-empty
+{
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+}
+
+/* a roomier cart */
+.st-cart .st-lines thead th
+{
+    height: 44px;
+    padding: 0 14px;
+}
+
+.st-cart .st-lines td
+{
+    height: 52px;
+    padding: 6px 14px;
+}
+
+.st-cart .st-lines td span
+{
+    margin-top: 3px;
+}
+
+.st-cart .st-lines tfoot td
+{
+    height: 50px;
+}
+
+.st-cart .st-in
+{
+    height: 36px;
+}
+
+.st-cart .st-in.st-in-small,
+.st-cart .st-in.st-sel-small
+{
+    height: 30px;
+}
+
+/* the purchase : 4 across ; Remarks takes two (owner 2026-12-18) */
+.ws-grid.st-cols-4
+{
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.ws-grid .st-span-2
+{
+    grid-column: span 2;
+}
+
+/* the total stays at the bottom of the cart while the lines
+   scroll (owner 2026-12-18) */
+.st-cart .st-lines tfoot td
+{
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    background: #eef3fb;
+    box-shadow: 0 -2px 0 #1e3a8a;
+}
+
+/* a simple list : one muted line under the name, the serial box
+   beside it */
+.st-cart .st-lines td span
+{
+    font-size: 12px;
+    color: #64748b;
+}
+
+.st-cart .st-in-row
+{
+    margin-top: 4px;
+}

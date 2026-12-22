@@ -51,6 +51,17 @@ public class CustomizedServices
     }
 
 
+    // The motorbike brand of the service (owner 2026-12-10) : a
+    // must, locked after saving. The Service Name is built from the
+    // sub category and the brand, never typed. null : a row made
+    // before that
+    public long? BrandManagementId
+    {
+        get;
+        set;
+    }
+
+
     // Typed, unique among live rows (no brand : dealer level)
     public string ServiceName
     {

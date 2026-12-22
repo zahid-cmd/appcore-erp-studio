@@ -69,6 +69,8 @@
                     [loading]="loading"
                     [error]="loadFailed"
                     [actions]="actions"
+                    [deleteDisabled]="madeByServiceTools"
+                    deleteDisabledTitle="Made by Service Tools : undo it there"
                     (view)="open($event)"
                     (delete)="delete($event)"
                     (sortChange)="onSort($event)">
@@ -177,6 +179,19 @@
                             (valueChange)="onAsset($event)"
                             [required]="true">
                         </app-search-dropdown>
+
+                        @if (isGroupCard)
+                        {
+                            <app-textbox
+                                class="fadf-full"
+                                [label]="'Quantity (the card has ' + cardQtyWord + ')'"
+                                [placeholder]="cardQtyWord + ' : the whole card'"
+                                inputMode="decimal"
+                                [value]="qtyText"
+                                [maxLength]="12"
+                                (valueChange)="onQty($event)">
+                            </app-textbox>
+                        }
 
                         @if (hasBuyer)
                         {
@@ -292,20 +307,33 @@
                         <div class="fa-who">
                             <b>{{ asset.AssetNo }} &nbsp; {{ asset.Name }}</b>
                             <small>{{ asset.CategoryName }} · {{ asset.BranchName }} · {{ asset.Status }}</small>
+                            @if (isGroupCard)
+                            {
+                                <small>
+                                    @if (isPart)
+                                    {
+                                        {{ qtyWord }} of {{ cardQtyWord }} leave : the card stays with {{ leftQtyWord }}. The figures below are of the part.
+                                    }
+                                    @else
+                                    {
+                                        One card for {{ cardQtyWord }} items : the whole card leaves. Type a smaller quantity to dispose of a part.
+                                    }
+                                </small>
+                            }
                         </div>
 
                         <div class="fadf-tiles">
                             <div class="fadf-tile">
-                                <span>Cost</span>
-                                <b>Tk {{ money(asset.TotalCost) }}</b>
+                                <span>{{ isPart ? 'Cost of the part' : 'Cost' }}</span>
+                                <b>Tk {{ money(outCost) }}</b>
                             </div>
                             <div class="fadf-tile">
                                 <span>Accumulated Depreciation</span>
-                                <b>Tk {{ money(asset.AccumulatedDepreciation) }}</b>
+                                <b>Tk {{ money(outAccumulated) }}</b>
                             </div>
                             <div class="fadf-tile">
                                 <span>Book Value</span>
-                                <b>Tk {{ money(asset.BookValue) }}</b>
+                                <b>Tk {{ money(outBookValue) }}</b>
                             </div>
                             <div class="fadf-tile">
                                 <span>Price</span>
@@ -436,6 +464,10 @@
                             <div><span>Branch</span><b>{{ entity.BranchName || '-' }}</b></div>
                             <div class="fadv-full"><span>Asset</span><b>{{ entity.AssetNo }} &nbsp; {{ entity.AssetName }}</b></div>
                             <div><span>Asset Group</span><b>{{ entity.CategoryName || '-' }}</b></div>
+                            @if (entity.IsPart)
+                            {
+                                <div><span>Quantity</span><b>{{ qtyOf(entity.Quantity) }} of {{ qtyOf(entity.CardQuantity) }} (part of the card)</b></div>
+                            }
                             <div><span>Journal Voucher</span><b>{{ entity.JournalVoucherNo || '-' }}</b></div>
                             @if (entity.BuyerName || entity.SalePrice > 0)
                             {

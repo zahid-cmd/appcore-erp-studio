@@ -165,3 +165,1151 @@
 {
     width:210px;
 }
+
+/* Daily Cash Remittance : the Cash button, as on the sales lists */
+.so-cash-btn
+{
+    flex:0 0 auto;
+    display:inline-flex;
+    align-items:center;
+    gap:7px;
+    height:34px;
+    padding:0 14px;
+    border:0;
+    border-radius:10px;
+    background:linear-gradient(120deg, #064e3b 0%, #047857 55%, #059669 100%);
+    color:#ffffff;
+    font-family:inherit;
+    font-size:12.5px;
+    font-weight:800;
+    letter-spacing:.02em;
+    white-space:nowrap;
+    box-shadow:0 5px 12px rgba(4, 120, 87, .30);
+    cursor:pointer;
+    transition:transform .12s ease, box-shadow .12s ease;
+}
+
+.so-cash-btn:hover
+{
+    transform:translateY(-1px);
+    box-shadow:0 8px 16px rgba(4, 120, 87, .40);
+}
+
+.so-cash-btn.so-cash-btn-bad
+{
+    background:linear-gradient(120deg, #e11d48 0%, #f43f5e 55%, #fb923c 100%);
+    box-shadow:0 5px 12px rgba(244, 63, 94, .32);
+    animation:so-cash-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes so-cash-pulse
+{
+    0%, 100% { box-shadow:0 0 0 0 rgba(239, 68, 68, .55); }
+    50%      { box-shadow:0 0 0 8px rgba(239, 68, 68, 0); }
+}
+
+
+/* The Bike Delivery Token on the list (owner 2026-12-08) */
+.sv-token
+{
+    font-family: 'Consolas', 'Courier New', monospace;
+    font-size: 18px;
+    font-weight: 800;
+    letter-spacing: 0;
+    color: #1e3a8a;
+    white-space: nowrap;
+    overflow: visible;
+}
+
+.sv-token-done
+{
+    color: #94a3b8;
+}
+
+
+/* The form without a scroll (owner 2026-12-08) : the invoice and its
+   job card as a sheet, the delivery as a strip, the totals under
+   the lines */
+
+.si-info
+{
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 1px;
+    border: 1px solid #dbe5f5;
+    border-radius: 10px;
+    background: #dbe5f5;
+    overflow: hidden;
+}
+
+.si-cell
+{
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+    padding: 6px 12px 7px;
+    background: #ffffff;
+}
+
+.si-cell.si-wide
+{
+    grid-column: 1 / -1;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 10px;
+}
+
+.si-cell.si-wide > small
+{
+    flex: 0 0 100%;
+}
+
+.si-cell > small
+{
+    color: #64748b;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+}
+
+.si-cell > b
+{
+    color: #0f2a44;
+    font-size: 13.5px;
+    font-weight: 700;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.si-cell > em
+{
+    padding: 1px 9px;
+    border-radius: 999px;
+    background: #eef2ff;
+    color: #3730a3;
+    font-size: 11.5px;
+    font-style: normal;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+/* the delivery : waiting (amber) or done (green), with the token */
+
+.si-deliver
+{
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    border: 1px solid #fde68a;
+    border-radius: 10px;
+    background: #fffbeb;
+    color: #92400e;
+}
+
+.si-deliver > i
+{
+    font-size: 20px;
+}
+
+.si-deliver.si-deliver-done
+{
+    border-color: #a7f3d0;
+    background: #ecfdf5;
+    color: #065f46;
+}
+
+.si-deliver-text
+{
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.si-deliver-text b
+{
+    font-size: 13.5px;
+    font-weight: 800;
+}
+
+.si-deliver-text small
+{
+    font-size: 11.5px;
+    opacity: .85;
+}
+
+.si-deliver-token
+{
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    margin-left: auto;
+}
+
+.si-deliver-token small
+{
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    opacity: .8;
+}
+
+.si-deliver-token b
+{
+    font-family: 'Consolas', 'Courier New', monospace;
+    font-size: 19px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    color: #0f2a44;
+    white-space: nowrap;
+}
+
+/* under the lines : the note left, the totals right */
+
+.si-foot
+{
+    display: flex;
+    align-items: flex-end;
+    gap: 18px;
+    margin-top: auto;
+    padding-top: 12px;
+    border-top: 1px dashed #d6e4fb;
+}
+
+.si-foot-note
+{
+    flex: 1 1 0;
+    min-width: 0;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.si-foot > .si-sum
+{
+    flex: 0 0 340px;
+}
+
+
+/* Bigger and lighter (owner 2026-12-08 : readable, premium, light
+   colors). Only the Service Invoice form : .si-form */
+
+.si-form.jc-split
+{
+    grid-template-columns: minmax(430px, 520px) minmax(0, 1fr);
+    gap: 16px;
+}
+
+.si-form > .pf-card
+{
+    gap: 14px;
+    padding: 18px 20px 20px;
+    border-color: #e6ecf7;
+    border-radius: 18px;
+}
+
+.si-form > .pf-card > .pf-card-head
+{
+    font-size: 17px;
+}
+
+.si-form .jc-status
+{
+    padding: 5px 16px;
+    font-size: 13.5px;
+}
+
+/* the invoice number : the first thing read */
+
+.si-hero
+{
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 16px 18px;
+    border: 1px solid #dbe7ff;
+    border-radius: 16px;
+    background: linear-gradient(135deg, #eef4ff 0%, #f5f0ff 100%);
+}
+
+.si-hero-icon
+{
+    display: inline-grid;
+    place-items: center;
+    flex: 0 0 46px;
+    height: 46px;
+    border-radius: 14px;
+    background: #ffffff;
+    color: #3b5bdb;
+    font-size: 20px;
+    box-shadow: 0 6px 14px -8px rgba(59, 91, 219, .55);
+}
+
+.si-hero-text
+{
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.si-hero-text small
+{
+    color: #6b7a99;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+}
+
+.si-hero-text b
+{
+    color: #14275c;
+    font-size: 19px;
+    font-weight: 800;
+    letter-spacing: .2px;
+    white-space: nowrap;
+}
+
+.si-hero-date
+{
+    margin-left: auto;
+    align-items: flex-end;
+}
+
+.si-hero-date b
+{
+    font-size: 16px;
+}
+
+/* the sheet */
+
+.si-form .si-info
+{
+    border-color: #e6ecf7;
+    border-radius: 16px;
+    background: #e6ecf7;
+}
+
+.si-form .si-cell
+{
+    gap: 3px;
+    padding: 11px 16px 12px;
+    background: #fbfcff;
+}
+
+.si-form .si-cell > small
+{
+    color: #7a88a6;
+    font-size: 12px;
+}
+
+.si-form .si-cell > b
+{
+    color: #14275c;
+    font-size: 16.5px;
+    font-weight: 700;
+}
+
+.si-form .si-cell > em
+{
+    padding: 3px 12px;
+    background: #ede9fe;
+    color: #5b21b6;
+    font-size: 13px;
+}
+
+/* the delivery */
+
+.si-form .si-deliver
+{
+    gap: 14px;
+    padding: 14px 18px;
+    border-color: #fdecc8;
+    border-radius: 16px;
+    background: #fff9ec;
+    color: #9a5b0b;
+}
+
+.si-form .si-deliver.si-deliver-done
+{
+    border-color: #c9f0dd;
+    background: #effbf5;
+    color: #0b6b4a;
+}
+
+.si-form .si-deliver > i
+{
+    font-size: 26px;
+}
+
+.si-form .si-deliver-text b
+{
+    font-size: 16.5px;
+}
+
+.si-form .si-deliver-text small
+{
+    font-size: 13.5px;
+}
+
+.si-form .si-deliver-token small
+{
+    font-size: 11.5px;
+}
+
+.si-form .si-deliver-token b
+{
+    font-size: 24px;
+}
+
+.si-form .si-buttons .hp-add
+{
+    flex: 1 1 0;
+    height: 46px;
+    border-radius: 13px;
+    font-size: 15px;
+}
+
+.si-form .si-warn
+{
+    padding: 10px 14px;
+    border-radius: 12px;
+    font-size: 14px;
+}
+
+/* the lines */
+
+.si-form .si-title
+{
+    color: #14275c;
+    font-size: 17px;
+}
+
+.si-form .jc-total
+{
+    padding: 9px 20px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, #e8efff 0%, #efe9ff 100%);
+    color: #14275c;
+}
+
+.si-form .jc-total small
+{
+    font-size: 12px;
+    opacity: .75;
+}
+
+.si-form .jc-total b
+{
+    font-size: 20px;
+}
+
+.si-form .si-row
+{
+    grid-template-columns: 36px minmax(200px, 1.4fr) 70px 120px 130px 110px 130px;
+    gap: 10px;
+}
+
+.si-form .jc-cols
+{
+    padding: 10px 15px;
+    border-radius: 12px;
+    background: #f3f6fd;
+    color: #5a6a8a;
+    font-size: 12.5px;
+}
+
+.si-form .si-group
+{
+    margin: 12px 0 2px;
+    color: #3b5bdb;
+    font-size: 13px;
+    letter-spacing: .6px;
+}
+
+.si-form .jc-item
+{
+    padding: 10px 14px;
+    border-color: #e6ecf7;
+    border-radius: 16px;
+}
+
+.si-form .jc-no
+{
+    width: 32px;
+    height: 32px;
+    font-size: 14px;
+}
+
+.si-form .jc-name b
+{
+    color: #14275c;
+    font-size: 16px;
+}
+
+.si-form .jc-name small
+{
+    font-size: 13.5px;
+}
+
+.si-form .jc-amount
+{
+    padding: 8px 12px;
+    border-radius: 11px;
+    background: #f3f6fd;
+    color: #14275c;
+    font-size: 15.5px;
+}
+
+.si-form .pfx-empty.si-none
+{
+    color: #8a96b0;
+    font-size: 14.5px;
+}
+
+/* the totals */
+
+.si-form .si-foot
+{
+    gap: 22px;
+    padding-top: 16px;
+    border-top-color: #e1e8f7;
+}
+
+.si-form .si-foot-note
+{
+    color: #7a88a6;
+    font-size: 13.5px;
+    line-height: 1.6;
+}
+
+.si-form .si-foot > .si-sum
+{
+    flex: 0 0 400px;
+}
+
+.si-form .si-sum
+{
+    gap: 7px 16px;
+    padding: 16px 18px;
+    border-color: #dbe7ff;
+    border-radius: 16px;
+    background: linear-gradient(180deg, #f8faff 0%, #f1f5ff 100%);
+    color: #2a3a5e;
+    font-size: 15px;
+}
+
+.si-form .si-sum b
+{
+    color: #14275c;
+    font-weight: 700;
+}
+
+.si-form .si-sum .si-grand
+{
+    margin-top: 6px;
+    padding-top: 10px;
+    border-top-color: #cfdcfb;
+    color: #14275c;
+    font-size: 20px;
+    font-weight: 800;
+}
+
+.si-form .si-sum .si-due
+{
+    color: #c2410c;
+    font-weight: 800;
+}
+
+
+/* Only the lines scroll; the summary stays (owner 2026-12-08) */
+
+.si-form > .pf-card.jc-work
+{
+    overflow: hidden;
+}
+
+.si-lines
+{
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    flex: 1 1 0;
+    min-height: 0;
+    margin-right: -8px;
+    padding-right: 8px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+}
+
+.si-form .si-lines .si-group:first-child
+{
+    margin-top: 2px;
+}
+
+.si-hint
+{
+    color: #9aa8c7;
+    font-size: 14px;
+    cursor: help;
+}
+
+.si-form .si-foot
+{
+    flex: 0 0 auto;
+    align-items: stretch;
+    margin-top: 0;
+}
+
+.si-break
+{
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    flex: 1 1 0;
+    gap: 1px;
+    min-width: 0;
+    border: 1px solid #e6ecf7;
+    border-radius: 16px;
+    background: #e6ecf7;
+    overflow: hidden;
+}
+
+.si-break > span
+{
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    padding: 9px 16px;
+    background: #fbfcff;
+}
+
+.si-break small
+{
+    color: #7a88a6;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+}
+
+.si-break b
+{
+    color: #14275c;
+    font-size: 17px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.si-form .si-foot > .si-sum
+{
+    flex: 0 0 360px;
+    align-content: center;
+}
+
+.si-form .si-sum .si-grand
+{
+    margin-top: 0;
+    padding-top: 0;
+    padding-bottom: 8px;
+    border-top: 0;
+    border-bottom: 1px solid #cfdcfb;
+}
+
+
+/* Deliver the Bike : the Delivery Date (owner 2026-12-10) */
+.sv-deliver
+{
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-height: 300px;
+}
+
+.sv-deliver-note
+{
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin: 0;
+    color: #475569;
+    font-size: 13.5px;
+    line-height: 1.5;
+}
+
+.sv-deliver-note i
+{
+    margin-top: 3px;
+    color: #4f46e5;
+}
+
+
+/* The lines scroll, the summary stays (owner 2026-12-10 : "the right
+   section dont using scroll, its being clipped"). The shared rule
+   .hp-split > .pf-card > * keeps every child at its own height, so
+   the lines never shrank and pushed the summary out of the card. */
+.si-form.jc-split > .jc-work > .si-lines
+{
+    flex: 1 1 0;
+    min-height: 120px;
+}
+
+.si-form.jc-split > .jc-work > .si-foot
+{
+    flex: 0 0 auto;
+    margin-top: 10px;
+}
+
+
+/* ==============================================================
+   Simple and light (owner 2026-12-10 : "make the right list card
+   simple, both cards still look over burdened"). No box in a box :
+   plain rows with a hairline, plain numbers, a flat summary.
+   ============================================================== */
+
+/* ---- the lines ---- */
+
+.si-form .jc-total
+{
+    padding: 0;
+    background: none;
+    border: 0;
+    box-shadow: none;
+}
+
+.si-form .jc-total b
+{
+    font-size: 18px;
+}
+
+.si-form .jc-cols
+{
+    padding: 0 6px 8px;
+    border-bottom: 1px solid #e6ecf7;
+    border-radius: 0;
+    background: none;
+    color: #8a96b0;
+    font-size: 11.5px;
+    letter-spacing: .06em;
+}
+
+.si-form .si-lines
+{
+    gap: 0;
+}
+
+.si-form .si-group
+{
+    margin: 14px 0 2px;
+    padding: 0 6px;
+    color: #7a88a6;
+    font-size: 11.5px;
+    letter-spacing: .08em;
+}
+
+.si-form .si-lines .si-group:first-child
+{
+    margin-top: 8px;
+}
+
+.si-form .jc-item
+{
+    padding: 9px 6px;
+    border: 0;
+    border-bottom: 1px solid #f0f3fa;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+}
+
+.si-form .jc-no
+{
+    width: auto;
+    height: auto;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    color: #9aa8c7;
+    font-size: 13.5px;
+    font-weight: 600;
+}
+
+.si-form .jc-name b
+{
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.si-form .jc-name small
+{
+    color: #9aa8c7;
+    font-size: 12.5px;
+}
+
+.si-form .jc-amount
+{
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    color: #2a3a5e;
+    font-size: 15px;
+    font-weight: 500;
+}
+
+.si-form .si-row > .jc-amount:last-child
+{
+    color: #14275c;
+    font-weight: 700;
+}
+
+/* ---- the summary : one quiet list and the total ---- */
+
+.si-form .si-foot
+{
+    gap: 28px;
+    padding-top: 12px;
+    border-top: 1px solid #e6ecf7;
+}
+
+.si-form .si-break
+{
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+    gap: 6px 28px;
+    border: 0;
+    border-radius: 0;
+    background: none;
+}
+
+.si-form .si-break > span
+{
+    flex-direction: row;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 0;
+    background: none;
+}
+
+.si-form .si-break small
+{
+    color: #6b7a99;
+    font-size: 13.5px;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+.si-form .si-break b
+{
+    font-size: 14.5px;
+    font-weight: 600;
+}
+
+.si-form .si-foot > .si-sum
+{
+    flex: 0 0 300px;
+    gap: 5px 16px;
+    padding: 0 0 0 28px;
+    border: 0;
+    border-left: 1px solid #e6ecf7;
+    border-radius: 0;
+    background: none;
+    font-size: 14px;
+}
+
+.si-form .si-sum .si-grand
+{
+    padding-bottom: 6px;
+    border-bottom: 1px solid #e6ecf7;
+    font-size: 18px;
+}
+
+/* ---- the invoice card ---- */
+
+.si-form > .pf-card
+{
+    gap: 12px;
+}
+
+.si-form .si-hero
+{
+    padding: 0 2px 12px;
+    border: 0;
+    border-bottom: 1px solid #e6ecf7;
+    border-radius: 0;
+    background: none;
+}
+
+.si-form .si-hero-icon
+{
+    display: none;
+}
+
+.si-form .si-hero-text small
+{
+    font-size: 11.5px;
+}
+
+.si-form .si-hero-text b
+{
+    font-size: 18px;
+}
+
+.si-form .si-info
+{
+    gap: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+}
+
+.si-form .si-cell
+{
+    padding: 7px 2px;
+    background: none;
+}
+
+.si-form .si-cell > small
+{
+    font-size: 11.5px;
+}
+
+.si-form .si-cell > b
+{
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.si-form .si-deliver
+{
+    padding: 10px 14px;
+    border-radius: 12px;
+}
+
+.si-form .si-deliver > i
+{
+    font-size: 20px;
+}
+
+.si-form .si-deliver-text b
+{
+    font-size: 15px;
+}
+
+.si-form .si-deliver-text small
+{
+    font-size: 12.5px;
+}
+
+.si-form .si-deliver-token b
+{
+    font-size: 18px;
+}
+
+.si-form .si-buttons .hp-add
+{
+    height: 40px;
+    border-radius: 10px;
+    font-size: 14px;
+}
+
+.si-form .si-buttons .hp-add.hp-danger
+{
+    border: 1px solid #fecaca;
+    background: #fff5f5;
+    color: #b91c1c;
+    box-shadow: none;
+}
+
+.si-form .si-buttons .hp-add.hp-danger:hover
+{
+    background: #fee2e2;
+}
+
+/*=============================================================
+  View Service Invoice : the look of the view page
+  (owner 2026-12-14). Only under .si-view : the Add page and the
+  pages that share this sheet are not touched.
+=============================================================*/
+
+.si-view > .pf-card
+{
+    border: 1px solid #e3e9f4;
+    border-radius: 14px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 6px 18px rgba(30, 58, 138, 0.05);
+}
+
+.si-view > .pf-card > .pf-card-head
+{
+    padding: 9px 12px;
+    border: 1px solid #e6ebf5;
+    border-radius: 10px;
+    background: linear-gradient(90deg, #f3f6fd 0%, #fbfcff 100%);
+}
+
+.si-view > .pf-card > .pf-card-head > i,
+.si-view .si-title > i:first-child
+{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    background: #1e3a8a;
+    color: #ffffff;
+    font-size: 14px;
+}
+
+.si-view .jc-total
+{
+    padding: 5px 14px;
+    border: 1px solid #d9e2f6;
+    border-radius: 999px;
+    background: #ffffff;
+}
+
+/* the facts : tiles */
+
+.si-view .si-info
+{
+    gap: 8px;
+}
+
+.si-view .si-cell
+{
+    padding: 8px 12px;
+    border: 1px solid #edf1f8;
+    border-radius: 10px;
+    background: #fbfcfe;
+}
+
+.si-view .si-cell > small
+{
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    color: #64748b;
+}
+
+.si-view .si-cell > b
+{
+    color: #0f172a;
+}
+
+.si-view .si-deliver
+{
+    border-radius: 12px;
+}
+
+.si-view .si-warn
+{
+    border-radius: 10px;
+}
+
+/* the lines */
+
+.si-view .si-row.jc-cols
+{
+    border: 0;
+    border-radius: 8px;
+    background: #f6f8fc;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    color: #64748b;
+}
+
+.si-view .si-group
+{
+    margin-top: 6px;
+    padding: 6px 12px;
+    border-left: 3px solid #1e3a8a;
+    border-radius: 6px;
+    background: #f3f6fd;
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    color: #1e3a8a;
+}
+
+.si-view .si-row.jc-item
+{
+    border-bottom: 1px solid #f1f4f9;
+    transition: background 0.12s;
+}
+
+.si-view .si-row.jc-item:hover
+{
+    background: #fafbfe;
+}
+
+.si-view .si-row.jc-item > .jc-amount:last-child
+{
+    font-weight: 700;
+    color: #0f172a;
+}
+
+/* the summary */
+
+.si-view .si-foot
+{
+    align-items: stretch;
+    gap: 12px;
+    border-top: 0;
+}
+
+.si-view .si-break
+{
+    padding: 10px 14px;
+    border: 1px solid #edf1f8;
+    border-radius: 12px;
+    background: #fbfcfe;
+}
+
+.si-view .si-break b
+{
+    font-variant-numeric: tabular-nums;
+    color: #0f172a;
+}
+
+.si-view .si-foot > .si-sum
+{
+    align-content: center;
+    padding: 12px 16px;
+    border: 0;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #1e3a8a 0%, #2a4ea8 100%);
+    box-shadow: 0 6px 14px rgba(30, 58, 138, 0.18);
+}
+
+.si-view .si-foot > .si-sum span
+{
+    color: #c7d5f7;
+}
+
+.si-view .si-foot > .si-sum b
+{
+    color: #ffffff;
+    font-variant-numeric: tabular-nums;
+}
+
+.si-view .si-foot > .si-sum .si-grand
+{
+    border-color: rgba(255, 255, 255, 0.25);
+    color: #ffffff;
+}
+
+.si-view .si-foot > .si-sum .si-due
+{
+    color: #fcd34d;
+}

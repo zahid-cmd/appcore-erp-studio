@@ -63,6 +63,7 @@ import
     ServiceInvoiceLine,
     wsDateTime,
     wsDay,
+    wsDiscountWord,
     wsModelText,
     wsMinutes,
     wsMoney,
@@ -260,14 +261,52 @@ implements OnInit
         { header:'Actions', field:'actions', type:'actions', width:'90px', align:'center' }
     ];
 
-    readonly openRowActions:
-        ListTableRowAction[] =
-    [
-        { key:'close', icon:'fas fa-file-circle-check', title:'Close Job : price this job and make its bill', tone:'success' },
+    // Daily Cash Remittance (owner 2026-12-13) : while cash of an
+    // earlier day is not remitted (switch ON) no job is closed. The
+    // message is shown on the list, Close Job and the icon of the
+    // rows are greyed. '' = not blocked.
+    cashBlock = '';
+
+    private loadCashBlock():
+        void
+    {
+        this.ws
+            .getServiceCash()
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe(
+            {
+                next:cash =>
+                {
+                    this.cashBlock =
+                        cash.Blocked ? (cash.Message || 'Remit the cash of the service center to the Central Cash first.') : '';
+
+                    // a new list : the table reads the icons again
+                    this.openRowActions = this.buildOpenRowActions();
+
+                    this.cdr.detectChanges();
+                },
+                // no answer : not greyed (the server still refuses)
+                error:() => undefined
+            });
+    }
+
+    openRowActions:
+        ListTableRowAction[] = this.buildOpenRowActions();
+
+    private buildOpenRowActions():
+        ListTableRowAction[]
+    {
+        return [
+        {
+            key:'close', icon:'fas fa-file-circle-check', title:'Close Job : price this job and make its bill', tone:'success',
+            disabled:() => !!this.cashBlock,
+            disabledTitle:this.cashBlock || undefined
+        },
         // Reopen Work (owner 2026-12-06) : the job goes back to work
         // before it is closed - for a user with the permission
         { key:'reopen', icon:'fas fa-rotate-left', title:'Reopen Work : the job goes back to work (rework)', tone:'primary', visible:() => this.canReopenWork }
-    ];
+        ];
+    }
 
     // the "Job Card Reopen Work" permission of Job Cards
     canReopenWork =
@@ -365,7 +404,10 @@ implements OnInit
     [
         // the completed job card (owner 2026-12-06) : the bill is
         // printed from the Service Invoices list
-        { key:'print', icon:'fas fa-print', title:'Print the completed job card', tone:'primary' }
+        { key:'print', icon:'fas fa-print', title:'Print the completed job card', tone:'primary' },
+        // View (owner 2026-12-11) : the job with all its details,
+        // locked
+        { key:'view', icon:'fas fa-eye', title:'View the job : its details, locked', tone:'primary' }
     ];
 
     searchText =
@@ -491,6 +533,19 @@ implements OnInit
     itemAmount =
         '';
 
+    // A card holder's bill (owner 2026-12-09) : the membership
+    // discount is given and the switch "Item Discount Allowed to
+    // Card Holders" is off - the two boxes are locked
+    get itemLocked(): boolean
+    {
+        return this.bill?.ItemDiscountLocked === true;
+    }
+
+    get itemLockedText(): string
+    {
+        return `Membership discount given${this.bill?.MembershipCardName ? ' (' + this.bill.MembershipCardName + ')' : ''} : an item discount on top is not allowed (Workshop Configuration > Item Discount Allowed to Card Holders).`;
+    }
+
     jobId:
         string | null = null;
 
@@ -541,6 +596,8 @@ implements OnInit
     loadList():
         void
     {
+        this.loadCashBlock();
+
         this.loading = true;
         this.loadFailed = false;
         this.cdr.detectChanges();
@@ -662,6 +719,14 @@ implements OnInit
     add(job?: string):
         void
     {
+        // greyed while the cash is not remitted
+        if (this.cashBlock)
+        {
+            this.toast.error('Job Closing Blocked', this.cashBlock);
+
+            return;
+        }
+
         void this.router.navigate(['../add'], { relativeTo:this.route, queryParams:job ? { job } : {} });
     }
 
@@ -681,6 +746,20 @@ implements OnInit
         if (event.key === 'print')
         {
             this.printJobCard(event.row?.JobCardPublicId);
+        }
+
+        // the job card in its view (locked) page
+        if (event.key === 'view')
+        {
+            const id = event.row?.JobCardPublicId;
+
+            if (!id)
+            {
+                this.toast.error('View', 'The job card of this bill was not found.');
+                return;
+            }
+
+            void this.router.navigate(['/service-operations/workshop-management/job-cards/view', id], { queryParams:{ from:'closing' } });
         }
     }
 
@@ -742,6 +821,8 @@ implements OnInit
         this.jobId = value ? String(value) : null;
         this.bill = null;
         this.priceFailed = false;
+        this.dateTyped = false;
+        this.closeDate = this.today || this.closeDate;
         this.loadDetail();
         this.price();
     }
@@ -783,6 +864,7 @@ implements OnInit
 
                 this.detailLoading = false;
                 this.detail = detail;
+                this.followJobDate(detail?.Card);
                 this.cdr.detectChanges();
             },
             error:error =>
@@ -834,6 +916,12 @@ implements OnInit
         return this.card?.Checklist ?? [];
     }
 
+    // the items with one result ('' : not marked)
+    checklistCount(result: string): number
+    {
+        return this.checklist.filter(x => (x.Result ?? '') === result).length;
+    }
+
     // the works done by a vendor (entered on the page Job Outsourcing)
     get outsideWorks(): ClosingOutsourced[]
     {
@@ -879,7 +967,37 @@ implements OnInit
         void
     {
         this.closeDate = date ? hrToText(date) : '';
+        this.dateTyped = true;
         this.price();
+    }
+
+    // Bill Date (owner 2026-12-11) : until it is changed by hand it
+    // follows the job - the date its work was done, else its
+    // requirement, its assignment, its job card; never after today
+    private dateTyped =
+        false;
+
+    private followJobDate(card: JobCard | null | undefined):
+        void
+    {
+        if (this.dateTyped || !card)
+        {
+            return;
+        }
+
+        const done = card.WorkDoneOn ? new Date(card.WorkDoneOn) : null;
+
+        const day =
+            done && !isNaN(done.getTime()) ? hrToText(done)
+            : (card.RequirementDate || card.AssignDate || card.JobDate || '').substring(0, 10);
+
+        const next = day && this.today && day < this.today ? day : this.today || day;
+
+        if (next && next !== this.closeDate)
+        {
+            this.closeDate = next;
+            this.price();
+        }
     }
 
     // priced again a moment after the typing stops
@@ -940,6 +1058,7 @@ implements OnInit
         this.discount = '';
         this.remarks = '';
         this.closeDate = this.today;
+        this.dateTyped = false;
 
         this.cdr.detectChanges();
     }
@@ -1089,7 +1208,8 @@ implements OnInit
 
                 // (the membership discount comes first : the percent
                 // is counted on what it leaves)
-                const member = x.Amount > 0 ? Number(x.MemberDiscount) || 0 : 0;
+                // (the campaign's waiver / discount stands the same way)
+                const member = x.Amount > 0 ? (Number(x.MemberDiscount) || 0) + (Number(x.CampaignDiscount) || 0) : 0;
 
                 return { ...x, inside, Discount:x.Amount > 0 ? round2(member + (x.Amount - member) * percent / 100) : 0 };
             });
@@ -1188,15 +1308,75 @@ implements OnInit
         return round2((Number(this.shown?.PartsTotal) || 0) - this.outsourcedBilled - this.lubricantBilled);
     }
 
+
+    // Whose discount a line carries (owner 2026-12-14) : the card or
+    // the campaign (the better of the two, never both), and the Item
+    // Discount given on top of it.
+    discountWord(line: any):
+        string
+    {
+        return wsDiscountWord(line);
+    }
+
+    // Service Charges / Parts tabs (owner 2026-12-15) : the line of
+    // the bill a job card line became, for its discount and its net
+    billLine(type: 'Service' | 'Part', row: any): any
+    {
+        const code = (row?.ItemCode ?? '').trim();
+        const name = (row?.ItemName ?? '').trim();
+
+        const lines = (this.shown?.Lines ?? []).filter(x => x.LineType === type);
+
+        // (a part : the job card shows its product code, the bill its
+        // part number, so the name decides when the code differs)
+        return lines.find(x => (x.ItemCode ?? '').trim() === code && (x.ItemName ?? '').trim() === name)
+            ?? lines.find(x => (x.ItemName ?? '').trim() === name)
+            ?? null;
+    }
+
+    billNet(line: any): number
+    {
+        return round2((Number(line?.Amount) || 0) - (Number(line?.Discount) || 0));
+    }
+
+    discountTitle(line: any):
+        string
+    {
+        const member = Number(line?.MemberDiscount) || 0;
+        const campaign = Number(line?.CampaignDiscount) || 0;
+        const item = round2((Number(line?.Discount) || 0) - member - campaign);
+
+        return [
+            member > 0 ? `Membership ${this.money(member)}` : '',
+            campaign > 0 ? `Campaign ${this.money(campaign)}` : '',
+            item > 0 ? `Item Discount ${this.money(item)}` : ''
+        ]
+        .filter(x => !!x)
+        .join('  +  ');
+    }
+
     // the membership discount of the bill (it is in LineDiscount)
     get memberDiscount(): number
     {
         return round2((this.shown?.Lines ?? []).reduce((sum, x) => sum + (Number(x.MemberDiscount) || 0), 0));
     }
 
+    // the Service Campaign's part of the bill (it is in LineDiscount)
+    get campaignDiscount(): number
+    {
+        return round2((this.shown?.Lines ?? []).reduce((sum, x) => sum + (Number(x.CampaignDiscount) || 0), 0));
+    }
+
+    get campaignTitle(): string
+    {
+        const b = this.shown;
+
+        return !b?.CampaignNo ? '' : `${b.CampaignNo}  -  ${b.CampaignName || ''}${b.CampaignFreeService ? '  -  free ' + b.CampaignFreeService : ''}`;
+    }
+
     get itemDiscountShown(): number
     {
-        return round2((Number(this.shown?.LineDiscount) || 0) - this.memberDiscount);
+        return round2((Number(this.shown?.LineDiscount) || 0) - this.memberDiscount - this.campaignDiscount);
     }
 
     get lineCount(): number

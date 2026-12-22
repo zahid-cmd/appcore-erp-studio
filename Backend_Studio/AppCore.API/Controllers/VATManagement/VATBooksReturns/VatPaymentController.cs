@@ -123,6 +123,17 @@ public class VatPaymentController
     }
 
 
+    // The whole page's history (the History button of the header)
+    [HttpGet("history")]
+    public Task<IActionResult> GetListHistory()
+    {
+        return Run(
+            null,
+            async () => Ok(await _activityHistoryRepository.GetListHistoryAsync("VAT Management", "VAT Payment")),
+            "The history could not be loaded.");
+    }
+
+
     [HttpGet("history/{id:long}")]
     public Task<IActionResult> GetHistory(long id)
     {
@@ -143,6 +154,26 @@ public class VatPaymentController
     }
 
 
+    // Spare Parts & Lubricants (SP) / Accessories (AC) : paid by the
+    // VAT Payable balance of each branch (owner 2026-12-15)
+    [HttpGet("parts")]
+    public Task<IActionResult> GetPartsPage([FromQuery] string? type)
+    {
+        return Run(
+            null,
+            async () => Ok(await _repository.GetPartsPageAsync(type, BranchId)),
+            "The VAT payments could not be loaded.");
+    }
+
+    [HttpPost("parts/pay")]
+    public Task<IActionResult> PayParts([FromBody] PayPartsVatDto? dto)
+    {
+        return Run(
+            "Add",
+            async () => Ok(await _repository.PayPartsAsync(dto ?? new PayPartsVatDto(), BranchId, UserId)),
+            "The VAT could not be paid.");
+    }
+
     [HttpPut("{publicId:guid}/cancel")]
     public Task<IActionResult> Cancel(Guid publicId, [FromBody] VatPaymentReasonDto? dto)
     {
@@ -150,6 +181,28 @@ public class VatPaymentController
             "Delete",
             async () => Ok(await _repository.CancelAsync(publicId, dto ?? new VatPaymentReasonDto(), UserId)),
             "The VAT payment could not be cancelled.");
+    }
+
+
+    // The next VAT Payment No for a payment date (shown on the page)
+    [HttpGet("next-no")]
+    public Task<IActionResult> GetNextNo([FromQuery] string? date)
+    {
+        return Run(
+            null,
+            async () => Ok(new { paymentNo = await _repository.GetNextPaymentNoAsync(BranchId, date) }),
+            "The VAT Payment No could not be read.");
+    }
+
+
+    // The challan no and date, entered after the money is paid
+    [HttpPut("{publicId:guid}/challan")]
+    public Task<IActionResult> SaveChallan(Guid publicId, [FromBody] VatChallanEntryDto? dto)
+    {
+        return Run(
+            "Add",
+            async () => Ok(await _repository.SaveChallanAsync(publicId, dto ?? new VatChallanEntryDto(), UserId)),
+            "The challan could not be saved.");
     }
 
 
@@ -176,6 +229,32 @@ public class VatPaymentController
                 return Ok(new { message = "Challan copy saved." });
             },
             "The challan copy could not be saved.");
+    }
+
+
+    [HttpDelete("{publicId:guid}/copy")]
+    public Task<IActionResult> RemoveCopy(Guid publicId)
+    {
+        return Run(
+            "Add",
+            async () =>
+            {
+                await _repository.RemoveCopyAsync(publicId, UserId);
+
+                return Ok(new { message = "Challan copy removed." });
+            },
+            "The challan copy could not be removed.");
+    }
+
+
+    // the pop-up shows the lock before a file is chosen
+    [HttpGet("{publicId:guid}/copy/lock")]
+    public Task<IActionResult> CopyLock(Guid publicId)
+    {
+        return Run(
+            null,
+            async () => Ok(new { Locked = await _repository.IsCopyLockedAsync(publicId) }),
+            "The challan copy could not be checked.");
     }
 
 

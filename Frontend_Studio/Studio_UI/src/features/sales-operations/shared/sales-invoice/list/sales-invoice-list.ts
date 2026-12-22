@@ -997,10 +997,23 @@ implements OnInit
             InvoiceNo:row.InvoiceNo,
             CustomerText:row.CustomerText,
             BranchName:row.BranchName,
-            Due:Number(row.DueAmount) || 0
+            Due:Number(row.DueAmount) || 0,
+            InvoiceDate:String((row as any).InvoiceDate ?? '').substring(0, 10)
         };
 
+        this.collectDate = '';
+
         this.cdr.detectChanges();
+    }
+
+    // The Receipt Date of the pop-up (owner 2026-12-10)
+    private collectDate =
+        '';
+
+    onCollectDate(value: string):
+        void
+    {
+        this.collectDate = value ?? '';
     }
 
     closeCollect():
@@ -1039,7 +1052,7 @@ implements OnInit
                 'Receiving Payment',
                 `Please wait while the due of "${target.InvoiceNo}" is being received...`,
                 'Payment received.',
-                this.salesInvoiceService.collectDue(target.PublicId, debits)
+                this.salesInvoiceService.collectDue(target.PublicId, debits, this.collectDate)
             )
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe

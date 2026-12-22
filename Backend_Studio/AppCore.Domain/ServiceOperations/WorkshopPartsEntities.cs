@@ -108,8 +108,13 @@ public class PartsIssues
 
     public long? PartsRequisitionId { get; set; }
 
-    // Who takes the parts
+    // Who takes the parts (the old Workshop Technicians register :
+    // the issues made before 2026-12-09 keep it)
     public long? WorkshopTechnicianId { get; set; }
+
+    // Who takes the parts : the employee (owner 2026-12-09 : the
+    // same people the Job Card Assignment offers as technician)
+    public long? IssuedToEmployeeId { get; set; }
 
     public string Status { get; set; } = "Posted";
 

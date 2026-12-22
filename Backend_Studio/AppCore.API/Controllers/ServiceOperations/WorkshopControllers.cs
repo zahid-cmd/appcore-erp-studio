@@ -323,6 +323,12 @@ public class JobCardsController
     public Task<IActionResult> GetMembership([FromQuery] string? chassisNo, [FromQuery] string? jobDate, [FromQuery] Guid? publicId) =>
         Run(async () => Ok((object?)await _repository.GetMembershipAsync(chassisNo, jobDate, publicId) ?? new { }), "The membership could not be read.");
 
+    // The Service Campaign the bike falls under on the job date
+    // (owner 2026-12-11). No campaign : an empty object
+    [HttpGet("campaign")]
+    public Task<IActionResult> GetCampaign([FromQuery] long? branchId, [FromQuery] long? brandId, [FromQuery] long? modelId, [FromQuery] string? jobDate, [FromQuery] Guid? publicId) =>
+        Run(async () => Ok((object?)await _repository.GetCampaignAsync(branchId, brandId, modelId, jobDate, publicId) ?? new { }), "The campaign could not be read.");
+
     // New Job page : a bike we do not sell joins the workshop's list
     [HttpPost("service-bikes")]
     public Task<IActionResult> AddServiceBike([FromBody] SaveServiceBikeDto? dto) =>
@@ -361,14 +367,56 @@ public class JobCardsController
     public Task<IActionResult> SaveRequirement(Guid publicId, [FromBody] SaveJobRequirementDto? dto) =>
         Stage(JobCardStageRules.RequirementActivity, userId => _repository.SaveRequirementAsync(publicId, dto ?? new SaveJobRequirementDto(), userId), "The requirement could not be saved.");
 
+    // The discount the lines are expected to take on the bill (read only)
+    [HttpPost("{publicId:guid}/requirement/projection")]
+    public Task<IActionResult> RequirementProjection(Guid publicId, [FromBody] SaveJobRequirementDto? dto) =>
+        Run(async () => Ok(await _repository.GetRequirementProjectionAsync(publicId, dto ?? new SaveJobRequirementDto())), "The discount could not be read.");
+
     [HttpPut("{publicId:guid}/status")]
     public Task<IActionResult> ChangeStatus(Guid publicId, [FromBody] JobCardStatusChangeDto? dto) =>
         Staged(publicId, status => JobCardStageRules.ToChangeStatus(status, (dto?.Status ?? string.Empty).Trim()), userId => _repository.ChangeStatusAsync(publicId, dto ?? new JobCardStatusChangeDto(), userId), "The status could not be changed.");
 
     // Work Done : the foreman / supervisor takes the bike back
     [HttpPut("{publicId:guid}/work-done")]
-    public Task<IActionResult> WorkDone(Guid publicId) =>
-        Stage(JobCardStageRules.WorkDoneActivity, userId => _repository.WorkDoneAsync(publicId, userId), "The job could not be marked Work Done.");
+    public Task<IActionResult> WorkDone(Guid publicId, [FromBody] WorkDoneDto? dto) =>
+        Stage(JobCardStageRules.WorkDoneActivity, userId => _repository.WorkDoneAsync(publicId, userId, dto?.DoneAt), "The job could not be marked Work Done.");
+
+    // Start (owner 2026-12-08) : a waiting job starts now. For the
+    // one who assigns and for the foreman (Work Done).
+    [HttpPut("{publicId:guid}/start")]
+    public Task<IActionResult> Start(Guid publicId)
+    {
+        long userId = UserId;
+
+        return Run(
+            async () =>
+                await MayAsync(JobCardStageRules.AssignActivity) || await MayAsync(JobCardStageRules.WorkDoneActivity)
+                    ? Ok(await _repository.StartAsync(publicId, userId))
+                    : Fail(StatusCodes.Status403Forbidden, $"You do not have the \"{JobCardStageRules.AssignActivity}\" or \"{JobCardStageRules.WorkDoneActivity}\" permission on {PageName}."),
+            "The job could not be started.",
+            Conflict409);
+    }
+
+    // Change Bay (owner 2026-12-11) : a waiting job moves to another
+    // bay, from the Waiting to Start pop-up. For the one who assigns.
+    [HttpPut("{publicId:guid}/bay")]
+    public Task<IActionResult> ChangeBay(Guid publicId, [FromBody] ChangeJobBayDto dto)
+    {
+        long userId = UserId;
+
+        return Run(
+            async () =>
+                await MayAsync(JobCardStageRules.AssignActivity)
+                    ? Ok(await _repository.ChangeBayAsync(publicId, dto?.WorkshopBayId, userId))
+                    : Fail(StatusCodes.Status403Forbidden, $"You do not have the \"{JobCardStageRules.AssignActivity}\" permission on {PageName}."),
+            "The bay could not be changed.",
+            Conflict409);
+    }
+
+    // The jobs that wait for their start, and the bays
+    [HttpGet("start-queue")]
+    public Task<IActionResult> GetStartQueue([FromQuery] long? branchId) =>
+        Run(async () => Ok(await _repository.GetStartQueueAsync(branchId is > 0 ? branchId : null)), "The start queue could not be loaded.");
 
     // Reopen Work (owner 2026-12-06) : back to work, with a reason
     [HttpPut("{publicId:guid}/reopen-work")]

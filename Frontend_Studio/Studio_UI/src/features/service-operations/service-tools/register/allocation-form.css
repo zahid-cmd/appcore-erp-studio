@@ -1,0 +1,150 @@
+@import '../../../../shared/styles/app-workspace-form.css';
+@import '../service-tools-form.css';
+@import '../service-tools-lines.css';
+
+/* Tool allocation form (Service Operations > Service Tools > Tool
+   Register; owner 2026-12-18) : blue, deep grey and white only */
+
+.ws-grid.st-cols-4
+{
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.st-c-no { width: 46px; }
+.st-c-tool { width: 170px; }
+.st-c-qty { width: 90px; }
+.st-c-has { width: 90px; }
+.st-c-give { width: 120px; }
+.st-c-from { width: 180px; }
+
+/* the page uses its full height : the allocation on top, the
+   tools fill the rest and scroll inside */
+.ws-body.st-fill
+{
+    align-content: stretch;
+    grid-template-rows: minmax(0, 1fr);
+}
+
+.st-fill .ws-steps,
+.st-fill .ws-step
+{
+    height: 100%;
+    min-height: 0;
+}
+
+.st-cart
+{
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+.st-cart .st-table-wrap
+{
+    flex: 1 1 auto;
+    min-height: 0;
+    background: #ffffff;
+}
+
+.st-cart .st-empty
+{
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+}
+
+.st-cart .st-lines thead th
+{
+    height: 44px;
+    padding: 0 14px;
+}
+
+.st-cart .st-lines td
+{
+    height: 58px;
+    padding: 8px 14px;
+}
+
+.st-cart .st-lines td span
+{
+    margin-top: 3px;
+}
+
+.st-cart .st-lines tfoot td
+{
+    height: 48px;
+}
+
+.st-num-in
+{
+    width: 80px;
+    height: 34px;
+    text-align: right;
+}
+
+.st-tick
+{
+    width: 18px;
+    height: 18px;
+    accent-color: #1e3a8a;
+    cursor: pointer;
+}
+
+/* a line being given */
+.st-lines tr.st-picked td
+{
+    background: #eff4ff;
+}
+
+.st-head-tools
+{
+    display: inline-flex;
+    gap: 8px;
+    margin-left: auto;
+}
+
+.st-head-tools .st-link-btn
+{
+    margin-left: 0;
+}
+
+/* cart style (owner 2026-12-18) : remove button, sticky total */
+.st-c-x { width: 56px; }
+
+.st-x
+{
+    width: 30px;
+    height: 30px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #475569;
+    cursor: pointer;
+}
+
+.st-x:hover:not(:disabled)
+{
+    border-color: #1e3a8a;
+    color: #1e3a8a;
+}
+
+.st-cart .st-lines tfoot td
+{
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    background: #eef3fb;
+    box-shadow: 0 -2px 0 #1e3a8a;
+}
+
+.st-cart .st-lines td span
+{
+    font-size: 12px;
+    color: #64748b;
+}
+
+.st-cart .st-lines td
+{
+    height: 52px;
+    padding: 6px 14px;
+}

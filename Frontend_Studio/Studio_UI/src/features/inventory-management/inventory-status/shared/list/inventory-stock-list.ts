@@ -1343,17 +1343,16 @@ implements OnInit
             );
 
     get editFields():
-        { key:InventoryBikeNumberField; label:string; required:boolean }[]
+        { key:InventoryBikeNumberField; label:string; required:boolean; readOnly:boolean }[]
     {
+        // Key No / Battery No are always shown (owner 2026-12-16) :
+        // read only (blank when the bike has none) while Key &
+        // Battery Required is OFF
         return [
-            { key:'ChassisNo', label:'Chassis No', required:true },
-            { key:'EngineNo', label:this.power.label(this.editBike?.ProductId), required:true },
-            ...(this.keyBatteryOn
-                ? [
-                    { key:'KeyNo' as InventoryBikeNumberField, label:'Key No', required:false },
-                    { key:'BatteryNo' as InventoryBikeNumberField, label:'Battery No', required:false }
-                ]
-                : [])
+            { key:'ChassisNo', label:'Chassis No', required:true, readOnly:false },
+            { key:'EngineNo', label:this.power.label(this.editBike?.ProductId), required:true, readOnly:false },
+            { key:'KeyNo', label:'Key No', required:false, readOnly:!this.keyBatteryOn },
+            { key:'BatteryNo', label:'Battery No', required:false, readOnly:!this.keyBatteryOn }
         ];
     }
 

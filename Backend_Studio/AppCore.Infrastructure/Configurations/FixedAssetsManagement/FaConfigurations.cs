@@ -182,6 +182,12 @@ public class FaConfigurations
         builder.Property(x => x.BookValue).IsRequired().HasPrecision(18, 2);
         builder.Property(x => x.GainLoss).IsRequired().HasPrecision(18, 2);
         builder.Property(x => x.PrevStatus).IsRequired().HasMaxLength(20);
+        builder.Property(x => x.Quantity).IsRequired().HasPrecision(18, 2);
+        builder.Property(x => x.CardQuantity).IsRequired().HasPrecision(18, 2);
+        builder.Property(x => x.IsPart).IsRequired();
+        builder.Property(x => x.ImprovementOut).IsRequired().HasPrecision(18, 2);
+        builder.Property(x => x.ResidualOut).IsRequired().HasPrecision(18, 2);
+        builder.Property(x => x.OpeningOut).IsRequired().HasPrecision(18, 2);
         builder.Property(x => x.JournalVoucherNo).IsRequired().HasMaxLength(30);
         builder.Property(x => x.Remarks).IsRequired().HasMaxLength(500);
         builder.Property(x => x.IsDeleted).IsRequired();

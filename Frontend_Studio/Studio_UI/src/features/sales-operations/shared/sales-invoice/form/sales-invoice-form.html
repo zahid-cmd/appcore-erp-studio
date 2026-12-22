@@ -1651,7 +1651,7 @@
 
                                     title="Motor Bike Shelf : pick several chassis at once"
 
-                                    [disabled]="!hasCustomer || bikeUnitsLoading"
+                                    [disabled]="!hasCustomer || addStopped || bikeUnitsLoading"
 
                                     (click)="openBikeShelf()">
 
@@ -1687,7 +1687,7 @@
 
                                     [title]="bikeUpdating ? 'Update line ' + bikeEditLineNo + ' with this chassis' : 'Add this chassis to the invoice'"
 
-                                    [disabled]="!hasCustomer || !pickedBike || (pickedOnInvoice && !bikeUpdating) || bikeViewOnly"
+                                    [disabled]="!hasCustomer || addStopped || !pickedBike || (pickedOnInvoice && !bikeUpdating) || bikeViewOnly"
 
                                     (click)="addBike()">
 
@@ -1699,7 +1699,7 @@
 
                             </div>
 
-                            <div class="si-fields si-grid-2 si-filter-fields" [attr.inert]="hasCustomer ? null : ''">
+                            <div class="si-fields si-grid-2 si-filter-fields" [attr.inert]="hasCustomer && !addStopped ? null : ''">
 
                                 <app-search-dropdown
 
@@ -1739,7 +1739,7 @@
 
                             </div>
 
-                            <div class="si-fields si-product-field" [attr.inert]="hasCustomer ? null : ''">
+                            <div class="si-fields si-product-field" [attr.inert]="hasCustomer && !addStopped ? null : ''">
 
                                 <app-search-dropdown
 
@@ -1945,7 +1945,7 @@
 
                                     <i class="fas fa-circle-info"></i>
 
-                                    {{ !hasCustomer ? 'Pick the customer first : the model, colour and Shelf open after that.' : bikeUnitsLoading ? 'Loading the bikes in stock...' : bikeFreeCount + ' priced bike' + (bikeFreeCount === 1 ? '' : 's') + ' in stock here : pick the model, then the colour (the oldest chassis comes first), or open the Shelf.' + (unpricedBikeCount > 0 ? ' ' + unpricedBikeCount + ' not priced (left out).' : '') }}
+                                    {{ !hasCustomer ? 'Pick the customer first : the model, colour and Shelf open after that.' : addStopped ? addStoppedText : bikeUnitsLoading ? 'Loading the bikes in stock...' : bikeFreeCount + ' priced bike' + (bikeFreeCount === 1 ? '' : 's') + ' in stock here : pick the model, then the colour (the oldest chassis comes first), or open the Shelf.' + (unpricedBikeCount > 0 ? ' ' + unpricedBikeCount + ' not priced (left out).' : '') }}
 
                                 </div>
                             }
@@ -2204,7 +2204,7 @@
 
                                         <i class="fas fa-circle-info"></i>
 
-                                        {{ saleStopped ? 'No sale for this customer until his due is cleared : nothing can be added.' : 'Pick the customer first : search and add open after that.' }}
+                                        {{ addStopped ? addStoppedText : 'Pick the customer first : search and add open after that.' }}
 
                                     </div>
                                 }

@@ -297,7 +297,9 @@ export const serviceOperationsRoutes:
                     { path:'', redirectTo:'list', pathMatch:'full' },
                     { path:'list', data:{ breadcrumb:'Free Service Claims' }, loadComponent:() => import('../pages/free-service-claims/free-service-claims').then(m => m.FreeServiceClaimsPage) },
                     { path:'add', data:{ breadcrumb:'Add Free Service Claim' }, loadComponent:() => import('../pages/free-service-claims/free-service-claims').then(m => m.FreeServiceClaimsPage) },
-                    { path:'view/:id', data:{ breadcrumb:'View Free Service Claim' }, loadComponent:() => import('../pages/free-service-claims/free-service-claims').then(m => m.FreeServiceClaimsPage) }
+                    { path:'view/:id', data:{ breadcrumb:'View Free Service Claim' }, loadComponent:() => import('../pages/free-service-claims/free-service-claims').then(m => m.FreeServiceClaimsPage) },
+                    // the settlement of a claim, on its own page (owner 2026-12-11)
+                    { path:'settle/:id', data:{ breadcrumb:'Settle Free Service Claim' }, loadComponent:() => import('../pages/free-service-claims/free-service-claims').then(m => m.FreeServiceClaimsPage) }
                 ]
             }
         ]
@@ -325,8 +327,63 @@ export const serviceOperationsRoutes:
             { path:'technician-performance', data:{ breadcrumb:'Technician Performance' }, loadComponent:() => import('../pages/service-reports/service-reports').then(m => m.ServiceReportsPage) },
             { path:'parts-consumption', data:{ breadcrumb:'Parts Consumption' }, loadComponent:() => import('../pages/service-reports/service-reports').then(m => m.ServiceReportsPage) },
             { path:'service-due-list', data:{ breadcrumb:'Service Due List' }, loadComponent:() => import('../pages/service-reports/service-reports').then(m => m.ServiceReportsPage) },
-            { path:'work-in-progress', data:{ breadcrumb:'Work In Progress' }, loadComponent:() => import('../pages/service-reports/service-reports').then(m => m.ServiceReportsPage) }
+            { path:'work-in-progress', data:{ breadcrumb:'Work In Progress' }, loadComponent:() => import('../pages/service-reports/service-reports').then(m => m.ServiceReportsPage) },
+            // Service Campaign (owner 2026-12-11; menu made by
+            // ServiceOperations_Reports_Campaign_Navigation.sql)
+            // one page, two tabs (owner 2026-12-12) : Summary / Details
+            { path:'campaign-report', data:{ breadcrumb:'Campaign Report' }, loadComponent:() => import('../pages/service-reports/service-reports').then(m => m.ServiceReportsPage) },
+            { path:'campaign-summary', redirectTo:'campaign-report', pathMatch:'full' },
+            { path:'campaign-details', redirectTo:'campaign-report', pathMatch:'full' }
         ]
+    },
+
+    //===========================================================
+    // Service Tools (hand-written, owner 2026-12-13; menu made by
+    // ServiceTools_Engine.sql) : Tool Register (tools + holders)
+    // and Tool Counts (counts, bay handovers). Never run Menu /
+    // Submenu Sync for it.
+    //===========================================================
+
+    {
+        path:'service-tools',
+
+        data:
+        {
+            breadcrumb:'Service Tools'
+        },
+
+        loadChildren:() =>
+            import(
+                '../service-tools/routes/service-tools.routes'
+            )
+            .then(
+                m =>
+                    m.serviceToolsRoutes
+            )
+    },
+
+    //===========================================================
+    // Service Cafe (hand-written, owner 2026-12-19; menu made by
+    // ServiceCafe_Engine.sql) : Cafe Items. Never run Menu /
+    // Submenu Sync for it.
+    //===========================================================
+
+    {
+        path:'service-cafe',
+
+        data:
+        {
+            breadcrumb:'Service Cafe'
+        },
+
+        loadChildren:() =>
+            import(
+                '../service-cafe/routes/service-cafe.routes'
+            )
+            .then(
+                m =>
+                    m.serviceCafeRoutes
+            )
     },
 
     //===========================================================

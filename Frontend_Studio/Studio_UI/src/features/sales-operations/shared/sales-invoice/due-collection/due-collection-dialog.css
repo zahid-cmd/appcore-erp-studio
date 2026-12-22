@@ -12,6 +12,13 @@
     height: min(540px, 100%);
 }
 
+/* with the Credit Allowed strip the pop-up is taller, so the rows
+   show without a scroll (owner 2026-12-09) */
+.hp-modal.dcl-modal.dcl-tall
+{
+    height: min(700px, 100%);
+}
+
 .dcl-body
 {
     display: flex;
@@ -245,4 +252,52 @@
 {
     padding-top: calc(var(--topbar-height, 64px) + var(--topnav-height, 48px) + 24px);
     padding-left: 24px;
+}
+
+
+/* Credit Allowed (service invoices, owner 2026-12-08) */
+.dcl-date
+{
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    align-items: end;
+    gap: 14px;
+}
+
+.dcl-date-note
+{
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding-bottom: 8px;
+    color: #475569;
+    font-size: 13px;
+}
+
+.dcl-credit
+{
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    align-items: end;
+    gap: 14px;
+    padding: 10px 14px;
+    border: 1px solid #ddd6fe;
+    border-radius: 12px;
+    background: #f5f3ff;
+}
+
+.dcl-credit-note
+{
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding-bottom: 8px;
+    color: #5b21b6;
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+.dcl-credit-note i
+{
+    margin-top: 3px;
 }

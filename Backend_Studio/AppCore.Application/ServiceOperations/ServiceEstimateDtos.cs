@@ -23,6 +23,12 @@ namespace AppCore.Application.ServiceOperations;
 // A labour line (LineType Service) or a part line (LineType Part)
 public class ServiceEstimateLineDto
 {
+    // The line the Service Type puts on by itself (owner 2026-12-18) :
+    // the General Service, the scheduled service or the membership
+    // free service. Locked on the page; the API makes it again on
+    // every save, so it is never taken from what the page sends.
+    public bool IsOpening { get; set; }
+
     // Service : Scheduled / LaborChart / Customized / Membership /
     // Other. Part : SparePart / Accessory / Other
     public string ItemKind { get; set; } = "Other";
@@ -42,6 +48,21 @@ public class ServiceEstimateLineDto
     public bool IsFree { get; set; }
 
     public string Note { get; set; } = string.Empty;
+
+    // As the job bill will count the line (owner 2026-12-17) : the
+    // discount it is expected to take (Campaign / Member), the VAT
+    // and what the customer pays for it
+    public decimal Discount { get; set; }
+
+    public string DiscountSource { get; set; } = string.Empty;
+
+    public decimal DiscountPercent { get; set; }
+
+    public decimal VatRate { get; set; }
+
+    public decimal VatAmount { get; set; }
+
+    public decimal Total { get; set; }
 }
 
 
@@ -49,6 +70,10 @@ public class ServiceEstimateLineDto
 // lines too
 public class ServiceEstimateDto
 {
+    // Workshop Configuration, "Show VAT on Prints" : the print of
+    // the estimate shows VAT (owner 2026-12-18)
+    public bool ShowVatOnPrint { get; set; } = true;
+
     public long ServiceEstimateId { get; set; }
 
     public Guid PublicId { get; set; }
@@ -101,6 +126,18 @@ public class ServiceEstimateDto
 
     public int? KmReading { get; set; }
 
+    // The boxes of Job Card Opening (owner 2026-12-17); days are
+    // yyyy-MM-dd
+    public string PurchaseDate { get; set; } = string.Empty;
+
+    public string FuelLevel { get; set; } = string.Empty;
+
+    public string JobType { get; set; } = string.Empty;
+
+    public string LastServiceDate { get; set; } = string.Empty;
+
+    public int? LastServiceTakenNo { get; set; }
+
     // What the customer asks for
     public string BasicRequirement { get; set; } = string.Empty;
 
@@ -131,6 +168,24 @@ public class ServiceEstimateDto
     public decimal PartsTotal { get; set; }
 
     public decimal GrandTotal { get; set; }
+
+    // The discount of the lines, the VAT and what the customer pays
+    public decimal DiscountTotal { get; set; }
+
+    public decimal VatTotal { get; set; }
+
+    public decimal PayableTotal { get; set; }
+
+    public string CampaignNo { get; set; } = string.Empty;
+
+    public string CampaignName { get; set; } = string.Empty;
+
+    public string MembershipNo { get; set; } = string.Empty;
+
+    public string MembershipCardName { get; set; } = string.Empty;
+
+    // The Service Campaign the bike falls under on the estimate date
+    public JobCardCampaignDto? Campaign { get; set; }
 
     public string Remarks { get; set; } = string.Empty;
 
@@ -231,6 +286,18 @@ public class SaveServiceEstimateDto
 
     public int? KmReading { get; set; }
 
+    // The boxes of Job Card Opening (owner 2026-12-17); days are
+    // yyyy-MM-dd
+    public string PurchaseDate { get; set; } = string.Empty;
+
+    public string FuelLevel { get; set; } = string.Empty;
+
+    public string JobType { get; set; } = string.Empty;
+
+    public string LastServiceDate { get; set; } = string.Empty;
+
+    public int? LastServiceTakenNo { get; set; }
+
     public string BasicRequirement { get; set; } = string.Empty;
 
     public string Remarks { get; set; } = string.Empty;
@@ -302,4 +369,48 @@ public class ServiceEstimateLookupsDto
     public List<ServiceItemOptionDto> ServiceItems { get; set; } = new();
 
     public EstimateChargeDto Charge { get; set; } = new();
+
+    // The lists of Job Card Opening (owner 2026-12-17)
+    public List<string> JobTypes { get; set; } = new();
+
+    public List<string> FuelLevels { get; set; } = new();
+
+    public List<JobCardLastServiceOptionDto> LastServices { get; set; } = new();
+}
+
+
+// The estimate counted as the job bill will count it, before it is
+// saved (owner 2026-12-17) : the lines come back in the order they
+// were sent (a line with no name is left out by both sides)
+public class ServiceEstimatePricingDto
+{
+    public List<ServiceEstimateLineDto> Services { get; set; } = new();
+
+    public List<ServiceEstimateLineDto> Parts { get; set; } = new();
+
+    public decimal LabourTotal { get; set; }
+
+    public decimal PartsTotal { get; set; }
+
+    public decimal GrandTotal { get; set; }
+
+    public decimal DiscountTotal { get; set; }
+
+    public decimal VatTotal { get; set; }
+
+    public decimal PayableTotal { get; set; }
+
+    public string CampaignNo { get; set; } = string.Empty;
+
+    public string CampaignName { get; set; } = string.Empty;
+
+    public string MembershipNo { get; set; } = string.Empty;
+
+    public string MembershipCardName { get; set; } = string.Empty;
+
+    public JobCardCampaignDto? Campaign { get; set; }
+
+    // Why the Service Type put no line on (owner 2026-12-18) :
+    // "No membership was found for this bike", ...
+    public string OpeningNote { get; set; } = string.Empty;
 }

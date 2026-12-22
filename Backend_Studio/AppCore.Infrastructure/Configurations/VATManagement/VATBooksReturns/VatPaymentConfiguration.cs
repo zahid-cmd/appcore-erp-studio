@@ -130,3 +130,26 @@ public class VatChallanFilesConfiguration
         builder.HasIndex(x => x.VatChallanId).IsUnique().HasDatabaseName("UX_VatChallanFiles_Challan");
     }
 }
+
+public class VatChallanBranchesConfiguration
+    : IEntityTypeConfiguration<VatChallanBranches>
+{
+    public void Configure(EntityTypeBuilder<VatChallanBranches> builder)
+    {
+        builder.ToTable("VatChallanBranches");
+
+        builder.HasKey(x => x.VatChallanBranchId);
+
+        builder.Property(x => x.VatChallanBranchId).ValueGeneratedOnAdd();
+
+        builder.Property(x => x.BranchName).IsRequired().HasMaxLength(200);
+
+        builder.Property(x => x.VatPayable).HasPrecision(18, 2);
+
+        builder.Property(x => x.Adjustment).HasPrecision(18, 2);
+
+        builder.Property(x => x.PaidAmount).HasPrecision(18, 2);
+
+        builder.Property(x => x.JournalVoucherNo).IsRequired().HasMaxLength(50);
+    }
+}

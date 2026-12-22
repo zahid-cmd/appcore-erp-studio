@@ -328,6 +328,14 @@ export class DocumentsPortalService
             .pipe(map(toLetter));
     }
 
+    // true = printed in a document set and the re-upload switch is OFF
+    copyLocked(kind: PortalKind, publicId: string): Observable<boolean>
+    {
+        return this.http
+            .get<any>(`${this.url}/${kind}/${publicId}/lock`)
+            .pipe(map(x => !!(x?.Locked ?? x?.locked)));
+    }
+
     download(kind: PortalKind, publicId: string): Observable<Blob>
     {
         return this.http.get(`${this.url}/${kind}/${publicId}`, { responseType:'blob' });

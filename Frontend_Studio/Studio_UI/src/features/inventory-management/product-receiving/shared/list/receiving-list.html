@@ -69,9 +69,12 @@
             [class.is-zero]="waiting === 0"
             title="Posted purchases of your branch with stock still in transit"
             (click)="add()">
-            <i class="fas fa-truck-fast"></i>
-            <b>{{ waiting }}</b>
-            purchase{{ waiting === 1 ? '' : 's' }} waiting to be received
+            <span class="rl-waiting-icon"><i class="fas fa-truck-fast"></i></span>
+            <span class="rl-waiting-text">
+                <small>Waiting to Receive</small>
+                <span>{{ waiting === 0 ? 'No purchase' : (waiting === 1 ? '1 purchase' : waiting + ' purchases') }}</span>
+            </span>
+            <b class="rl-waiting-count">{{ waiting }}</b>
         </button>
 
         <!-- status (was the tabs) -->

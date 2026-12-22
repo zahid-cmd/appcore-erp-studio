@@ -72,6 +72,26 @@ export class ServicePolicyService
     private readonly apiUrl =
         `${environment.apiUrl}/settings/service-settings/service-policy`;
 
+    // The accounts the Claim Cut Account is picked from (owner
+    // 2026-12-11) : the active general ledgers, no cash / bank
+    getCutLedgers():
+        Observable<{ LedgerCode: string; LedgerName: string; SubGroupName: string }[]>
+    {
+        return this.http
+            .get<any[]>(`${environment.apiUrl}/platform/accounting/ledgers`, { params:{ activeOnly:'true' } })
+            .pipe(
+                map(rows =>
+                    (Array.isArray(rows) ? rows : [])
+                        .filter(x => !(x.IsMoneyLedger ?? x.isMoneyLedger))
+                        .map(x => (
+                        {
+                            LedgerCode:String(x.LedgerCode ?? x.ledgerCode ?? ''),
+                            LedgerName:String(x.LedgerName ?? x.ledgerName ?? ''),
+                            SubGroupName:String(x.SubGroupName ?? x.subGroupName ?? '')
+                        }))
+                        .filter(x => x.LedgerCode.length > 0)));
+    }
+
 
     //===========================================================
     // Read a value in PascalCase or camelCase
@@ -154,6 +174,9 @@ export class ServicePolicyService
             GeneralServiceCharge:
                 num('GeneralServiceCharge'),
 
+            GeneralCustomizedServiceId:
+                num('GeneralCustomizedServiceId'),
+
             FreeServiceCount:
                 num('FreeServiceCount'),
 
@@ -207,6 +230,12 @@ export class ServicePolicyService
 
             AssociatedLedgerName:
                 text('AssociatedLedgerName'),
+
+            ClaimCutLedgerCode:
+                text('ClaimCutLedgerCode'),
+
+            ClaimCutLedgerName:
+                text('ClaimCutLedgerName'),
 
             Remarks:
                 text('Remarks'),
@@ -311,6 +340,37 @@ export class ServicePolicyService
                                         this.pick(x, 'ServicePolicyId') == null
                                             ? null
                                             : Number(this.pick(x, 'ServicePolicyId'))
+                                })
+                            ),
+
+                        // The Customized Services the General Service
+                        // is picked from (owner 2026-12-10)
+                        GeneralServices:
+                            (this.pick(response, 'GeneralServices') ?? []).map(
+                                (x: any) =>
+                                ({
+                                    CustomizedServiceId:
+                                        Number(this.pick(x, 'CustomizedServiceId') ?? 0),
+
+                                    BrandManagementId:
+                                        this.pick(x, 'BrandManagementId') == null
+                                            ? null
+                                            : Number(this.pick(x, 'BrandManagementId')),
+
+                                    ServiceCode:
+                                        String(this.pick(x, 'ServiceCode') ?? ''),
+
+                                    ServiceName:
+                                        String(this.pick(x, 'ServiceName') ?? ''),
+
+                                    ServiceCharge:
+                                        Number(this.pick(x, 'ServiceCharge') ?? 0),
+
+                                    StandardMinutes:
+                                        Number(this.pick(x, 'StandardMinutes') ?? 0),
+
+                                    IsActive:
+                                        Boolean(this.pick(x, 'IsActive') ?? true)
                                 })
                             )
                     })

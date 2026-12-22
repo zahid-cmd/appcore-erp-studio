@@ -8,6 +8,7 @@
 
     <div
         class="hp-modal dcl-modal"
+        [class.dcl-tall]="!!target.CreditBox"
         role="dialog"
         aria-modal="true">
 
@@ -43,7 +44,7 @@
 
                 <div class="dcl-fact dcl-fact-due">
                     <i class="fas fa-file-invoice-dollar"></i>
-                    <span>Due</span>
+                    <span>{{ collectingCredit ? 'Credit Due' : 'Due' }}</span>
                     <b>Tk {{ money(due) }}</b>
                 </div>
 
@@ -62,6 +63,50 @@
                 </div>
 
             </div>
+
+            <!-- The Receipt Date (owner 2026-12-10) : today, or the
+                 day the money came for a back-dated entry -->
+            <div class="dcl-date">
+
+                <app-datepicker
+                    label="Receipt Date"
+                    [required]="true"
+                    [value]="dateValue"
+                    [minDate]="minDate"
+                    [maxDate]="today"
+                    (valueChange)="onDate($event)">
+                </app-datepicker>
+
+                <span class="dcl-date-note">
+                    <i class="fas fa-circle-info"></i>
+                    The Receipt Voucher takes this date : not before the invoice, not in the future.
+                </span>
+
+            </div>
+
+            <!-- Credit Allowed (service invoices, owner 2026-12-08) -->
+            @if (target.CreditBox)
+            {
+                <div class="dcl-credit">
+
+                    <app-textbox
+                        label="Credit Allowed (Tk)"
+                        placeholder="0"
+                        [value]="creditText"
+                        inputMode="decimal"
+                        [maxLength]="15"
+                        [taka]="true"
+                        [disabled]="!target.CreditBox.CanApprove"
+                        (valueChange)="onCredit($event)">
+                    </app-textbox>
+
+                    <span class="dcl-credit-note">
+                        <i class="fas fa-circle-info"></i>
+                        <span>Owed on the invoice : <b>Tk {{ money(owed) }}</b>. {{ target.CreditBox.Note }}</span>
+                    </span>
+
+                </div>
+            }
 
             <!-- how the money came -->
             <div class="hp-mode dcl-entry">
@@ -213,7 +258,7 @@
                 [disabled]="!canCollect"
                 (click)="onCollect()">
                 <i class="fas fa-check"></i>
-                Receive Tk {{ money(total) }}
+                {{ creditOnly ? 'Save Credit Tk ' + money(creditNow) : 'Receive Tk ' + money(total) }}
             </button>
 
         </footer>

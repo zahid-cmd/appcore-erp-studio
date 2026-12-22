@@ -60,6 +60,7 @@ public class PromotionalOffersConfiguration
         builder.Property(x => x.DiscountValue).HasPrecision(18, 2);
 
         builder.Property(x => x.Terms).IsRequired().HasMaxLength(1000);
+        builder.Property(x => x.FreeServiceName).IsRequired().HasMaxLength(200);
 
         builder.Property(x => x.Status).IsRequired().HasMaxLength(20);
 

@@ -66,6 +66,18 @@ from '../../../services/vat-payment.service';
 
 import
 {
+    VatPaymentParts
+}
+from '../parts/vat-payment-parts';
+
+import
+{
+    VatChallanDialog
+}
+from '../challan-dialog/vat-challan-dialog';
+
+import
+{
     openPortalDocument
 }
 from '../../../../../registration-management/registration-processing/print/portal-document.print';
@@ -147,6 +159,13 @@ from '../../../../../../shared/components/controls/control-tabs/control-tabs';
 
 import
 {
+    DateRange,
+    DateRangeComponent
+}
+from '../../../../../../shared/components/controls/date-range/date-range';
+
+import
+{
     DropdownComponent
 }
 from '../../../../../../shared/components/controls/dropdown/dropdown';
@@ -223,6 +242,8 @@ type ChassisRow =
         RowKey:string;
         Selected:boolean;
         InvoiceDateText:string;
+        ModelShow:string;
+        ModelSub:string;
         CustomerText:string;
         AmountText:string;
         ChallanText:string;
@@ -240,6 +261,10 @@ type ChallanRow =
         PaidText:string;
         ModeText:string;
         VoucherText:string;
+        PvText:string;
+        JvText:string;
+        CopyNote:string;
+        ChallanShow:string;
         CopyText:string;
         StatusText:string;
     };
@@ -267,6 +292,7 @@ const MAX_COPY_BYTES =
     imports:
     [
         CommonModule,
+        VatPaymentParts,
         PageHeaderComponent,
         PageToolbarComponent,
         PageCanvasComponent,
@@ -276,6 +302,8 @@ const MAX_COPY_BYTES =
         PaginationComponent,
         ControlTabsComponent,
         DropdownComponent,
+        DateRangeComponent,
+        VatChallanDialog,
         SearchDropdownComponent,
         TextboxComponent,
         DatepickerComponent,
@@ -383,29 +411,31 @@ export class VatPaymentList
     private readonly pendingColumns: ListTableColumn[] =
     [
         { header:'', field:'tick', type:'template', width:'52px', align:'center' },
-        { header:'Invoice', field:'InvoiceNo', width:'200px', align:'left', sortable:true, subField:'InvoiceDateText' },
-        { header:'Customer', field:'CustomerName', width:'230px', align:'left', sortable:true, subField:'CustomerCode' },
-        { header:'Model', field:'ModelName', width:'190px', align:'left', sortable:true },
-        { header:'Chassis', field:'ChassisNo', width:'190px', align:'left', sortable:true, subField:'EngineNo' },
-        { header:'Branch', field:'BranchName', width:'160px', align:'left', sortable:true, priority:2 },
-        { header:'VAT Payable (Tk)', field:'AmountText', width:'140px', align:'right', sortable:true },
+        { header:'Invoice', field:'InvoiceNo', width:'230px', align:'left', sortable:true, subField:'InvoiceDateText' },
+        { header:'Customer', field:'CustomerName', width:'260px', align:'left', sortable:true, subField:'CustomerCode' },
+        { header:'Model', field:'ModelShow', width:'200px', align:'left', sortable:true, subField:'ModelSub' },
+        { header:'Chassis', field:'ChassisNo', width:'220px', align:'left', sortable:true, subField:'EngineNo' },
+        { header:'Branch', field:'BranchName', width:'180px', align:'left', sortable:true, priority:2 },
+        { header:'VAT Payable (Tk)', field:'AmountText', width:'150px', align:'right', sortable:true },
         { header:'Actions', field:'actions', type:'actions', width:'100px', align:'center' }
     ];
 
     private readonly challanColumns: ListTableColumn[] =
     [
         { header:'#', field:'serial', type:'serial', width:'56px', align:'center' },
-        { header:'Payment / Challan', field:'PaymentNo', width:'190px', align:'left', sortable:true, subField:'ChallanNo', link:true, linkTitle:'Show the chassis' },
-        { header:'Date', field:'DateText', width:'110px', align:'center', sortable:true },
-        { header:'Chassis', field:'ChassisCount', width:'80px', align:'center', sortable:true },
-        { header:'VAT Payable', field:'PayableText', width:'120px', align:'right', sortable:true },
-        { header:'Adjustment', field:'AdjustmentText', width:'120px', align:'right', sortable:true },
-        { header:'Paid', field:'PaidText', width:'120px', align:'right', sortable:true },
-        { header:'Mode', field:'ModeText', width:'170px', align:'left', sortable:true, subField:'PayLedgerName', priority:2 },
-        { header:'Vouchers', field:'VoucherText', width:'210px', align:'left', sortable:true, priority:2 },
-        { header:'Copy', field:'CopyText', width:'90px', align:'center', sortable:true },
+        // two-line rows (owner 2026-12-15) : number + date, challan + copy,
+        // mode + account, payment voucher + journal voucher
+        { header:'VAT Payment', field:'PaymentNo', width:'250px', align:'left', sortable:true, subField:'DateText', link:true, linkSub:true, linkTitle:'Show the chassis' },
+        { header:'VAT Challan', field:'ChallanShow', width:'170px', align:'left', sortable:true, subField:'CopyNote' },
+        // a link cell shows no second line, so the chassis count is the link
+        { header:'Chassis', field:'ChassisCount', width:'80px', align:'center', sortable:true, link:true, linkTitle:'Show the chassis' },
+        { header:'VAT Payable', field:'PayableText', width:'115px', align:'right', sortable:true },
+        { header:'Adjustment', field:'AdjustmentText', width:'115px', align:'right', sortable:true },
+        { header:'Paid', field:'PaidText', width:'115px', align:'right', sortable:true },
+        { header:'Mode', field:'ModeText', width:'220px', align:'left', sortable:true, subField:'PayLedgerName', priority:2 },
+        { header:'Vouchers', field:'PvText', width:'240px', align:'left', sortable:true, subField:'JvText', priority:2 },
         { header:'Status', field:'StatusText', type:'status', width:'110px', align:'center', sortable:true },
-        { header:'Actions', field:'actions', type:'actions', width:'150px', align:'center' }
+        { header:'Actions', field:'actions', type:'actions', width:'140px', align:'center' }
     ];
 
     private readonly allColumns: ListTableColumn[] =
@@ -413,7 +443,7 @@ export class VatPaymentList
         { header:'#', field:'serial', type:'serial', width:'56px', align:'center' },
         { header:'Invoice', field:'InvoiceNo', width:'200px', align:'left', sortable:true, subField:'InvoiceDateText' },
         { header:'Customer', field:'CustomerName', width:'220px', align:'left', sortable:true, subField:'CustomerCode' },
-        { header:'Model', field:'ModelName', width:'180px', align:'left', sortable:true, priority:2 },
+        { header:'Model', field:'ModelShow', width:'180px', align:'left', sortable:true, subField:'ModelSub', priority:2 },
         { header:'Chassis', field:'ChassisNo', width:'190px', align:'left', sortable:true, subField:'EngineNo' },
         { header:'VAT Payable (Tk)', field:'AmountText', width:'140px', align:'right', sortable:true },
         { header:'Challan', field:'ChallanText', width:'200px', align:'left', sortable:true, subField:'PaymentNo' },
@@ -425,11 +455,9 @@ export class VatPaymentList
     readonly rowActions: ListTableRowAction[] =
     [
         { key:'sale', icon:'fas fa-file-invoice', title:'Tick only this sale\'s chassis', tone:'primary', visible:(r: any) => r.Status === 'Pending' },
-        { key:'chassis', icon:'fas fa-motorcycle', title:'Show the chassis', tone:'default', visible:(r: any) => !!r.PaymentNo && r.ChassisCount !== undefined },
-        { key:'upload', icon:'fas fa-file-arrow-up', title:'Upload the challan copy (PDF, JPG, PNG)', tone:'primary', visible:(r: any) => r.ChassisCount !== undefined && r.Status === 'Paid' },
-        { key:'download', icon:'fas fa-file-arrow-down', title:'Open the challan copy', tone:'success', visible:(r: any) => r.ChassisCount !== undefined && r.HasCopy },
-        { key:'cancel', icon:'fas fa-ban', title:'Cancel the payment (vouchers cancelled, chassis pending again)', tone:'danger', visible:(r: any) => r.ChassisCount !== undefined && r.Status === 'Paid' },
-        { key:'history', icon:'fas fa-clock-rotate-left', title:'History', tone:'default', visible:(r: any) => r.ChassisCount !== undefined }
+        { key:'view', icon:'fas fa-eye', title:'View the payment (read only)', tone:'default', visible:(r: any) => r.ChassisCount !== undefined && !!r.PaymentNo },
+        { key:'challan', icon:'fas fa-receipt', title:'VAT Challan : the challan no, date and copy', tone:'primary', visible:(r: any) => r.ChassisCount !== undefined && (r.Status === 'Paid' || r.HasCopy) },
+        { key:'cancel', icon:'fas fa-ban', title:'Cancel the payment (vouchers cancelled, chassis pending again)', tone:'danger', visible:(r: any) => r.ChassisCount !== undefined && r.Status === 'Paid' }
     ];
 
     readonly tableActions =
@@ -502,7 +530,63 @@ export class VatPaymentList
 
     refresh(): void
     {
+        if (this.productType !== 'MB')
+        {
+            this.partsReload++;
+            return;
+        }
+
         this.load();
+    }
+
+    //===========================================================
+    // Type : Motor Bikes (by chassis, this page) / Spare Parts &
+    // Lubricants / Accessories (by branch balance, the
+    // vat-payment-parts component; owner 2026-12-15)
+    //===========================================================
+
+    productType: 'MB' | 'SP' | 'AC' = 'MB';
+
+    partsReload = 0;
+
+    // the header's Pay VAT button on the SP / AC tabs
+    partsCanPay = false;
+
+    @ViewChild(VatPaymentParts)
+    partsView?: VatPaymentParts;
+
+    onPartsCanPay(value: boolean): void
+    {
+        this.partsCanPay = value;
+
+        this.cdr.detectChanges();
+    }
+
+    readonly typeTabs: ControlTab[] =
+    [
+        { id:'MB', label:'Motor Bikes' },
+        { id:'SP', label:'Spare Parts & Lubricants' },
+        { id:'AC', label:'Accessories' }
+    ];
+
+    onTypeChange(value: string): void
+    {
+        this.productType = value === 'SP' ? 'SP' : value === 'AC' ? 'AC' : 'MB';
+
+        this.partsCanPay = false;
+
+        this.partsPaying = false;
+
+        this.searchText = '';
+
+        this.currentPage = 1;
+
+        if (this.productType === 'MB')
+        {
+            this.applyFilters();
+        }
+
+        this.cdr.detectChanges();
     }
 
     private load(): void
@@ -533,6 +617,7 @@ export class VatPaymentList
                                     RowKey:`c${x.SalesInvoiceLineId}`,
                                     Selected:false,
                                     InvoiceDateText:this.dateText(x.InvoiceDate),
+                                    ...VatPaymentList.modelLines(x.ModelName),
                                     CustomerText:x.CustomerCode ? `${x.CustomerName} (${x.CustomerCode})` : x.CustomerName,
                                     AmountText:formatMoney(x.VatPayable),
                                     ChallanText:x.ChallanNo ? `${x.ChallanNo} · ${this.dateText(x.ChallanDate)}` : '-',
@@ -553,7 +638,11 @@ export class VatPaymentList
                                     PaidText:x.PaidAmount > 0 ? formatMoney(x.PaidAmount) : '-',
                                     ModeText:x.PayMode === 'Adjusted' ? 'Fully adjusted' : x.PayMode,
                                     VoucherText:[x.PaymentVoucherNo, x.JournalVoucherNo].filter(v => !!v).join(' · ') || '-',
+                                    ChallanShow:x.ChallanNo ? x.ChallanNo : x.Status === 'Paid' ? 'Challan Pending' : '-',
                                     CopyText:x.HasCopy ? 'Attached' : 'Missing',
+                                    PvText:x.PaymentVoucherNo || x.JournalVoucherNo || '-',
+                                    JvText:x.PaymentVoucherNo ? (x.JournalVoucherNo || '') : '',
+                                    CopyNote:x.HasCopy ? 'Copy attached' : 'Copy missing',
                                     StatusText:x.Status
                                 })
                             );
@@ -778,6 +867,85 @@ export class VatPaymentList
         this.applyFilters();
     }
 
+    //===========================================================
+    // Month / date range (owner 2026-12-15) : the two filter the
+    // same dates; the one changed last wins (a month sets the
+    // range, a range typed by hand clears the month)
+    //===========================================================
+
+    month = '';
+
+    rangeFrom: Date | null = null;
+
+    rangeTo: Date | null = null;
+
+    readonly monthItems: { label:string; value:string }[] = (() =>
+    {
+        const names = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+        const items = [{ label:'All months', value:'all' }];
+
+        const now = new Date();
+
+        for (let i = 0; i < 24; i++)
+        {
+            const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+
+            items.push({ label:`${names[d.getMonth()]}-${d.getFullYear()}`, value:`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` });
+        }
+
+        return items;
+    })();
+
+    private static rangeIso(date: Date | null): string
+    {
+        return date
+            ? `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+            : '';
+    }
+
+    onMonthChange(value: any): void
+    {
+        const text = String(value ?? '');
+
+        const [y, m] = text.split('-').map(Number);
+
+        if (!y || !m)
+        {
+            this.month = '';
+            this.rangeFrom = null;
+            this.rangeTo = null;
+        }
+        else
+        {
+            this.month = text;
+            this.rangeFrom = new Date(y, m - 1, 1);
+            this.rangeTo = new Date(y, m, 0);
+        }
+
+        this.applyRange();
+    }
+
+    onRangeChange(range: DateRange): void
+    {
+        this.month = '';
+        this.rangeFrom = range?.from ?? null;
+        this.rangeTo = range?.to ?? null;
+
+        this.applyRange();
+    }
+
+    private applyRange(): void
+    {
+        this.fromDate = VatPaymentList.rangeIso(this.rangeFrom);
+        this.toDate = VatPaymentList.rangeIso(this.rangeTo);
+        this.period = this.fromDate || this.toDate ? 'custom' : 'all';
+
+        this.currentPage = 1;
+
+        this.applyFilters();
+    }
+
     onFromDate(value: string): void
     {
         this.fromDate = value || '';
@@ -834,6 +1002,39 @@ export class VatPaymentList
         this.paginate();
     }
 
+    // The tick of the heading : every pending chassis shown
+    get pendingShown(): number
+    {
+        return this.filteredRows.filter((x: ChassisRow) => x.Status === 'Pending').length;
+    }
+
+    get tickedShown(): number
+    {
+        return this.filteredRows.filter((x: ChassisRow) => x.Status === 'Pending' && this.selected.has(x.SalesInvoiceLineId)).length;
+    }
+
+    get allTicked(): boolean
+    {
+        return this.pendingShown > 0 && this.tickedShown === this.pendingShown;
+    }
+
+    get someTicked(): boolean
+    {
+        return this.tickedShown > 0 && this.tickedShown < this.pendingShown;
+    }
+
+    toggleAll(): void
+    {
+        if (this.allTicked)
+        {
+            this.clearTicks();
+        }
+        else
+        {
+            this.tickAllShown();
+        }
+    }
+
     clearTicks(): void
     {
         this.selected.clear();
@@ -882,6 +1083,14 @@ export class VatPaymentList
                 this.openCopy(row as ChallanRow);
                 break;
 
+            case 'view':
+                this.openView(row as ChallanRow);
+                break;
+
+            case 'challan':
+                this.openChallanEntry(row as ChallanRow);
+                break;
+
             case 'cancel':
                 this.openCancel(row as ChallanRow);
                 break;
@@ -894,7 +1103,7 @@ export class VatPaymentList
 
     onCellClick(event: { field:string; row:any }): void
     {
-        if (event.field === 'PaymentNo')
+        if (event.field === 'PaymentNo' || event.field === 'ChassisCount')
         {
             this.toggleChallan(event.row as ChallanRow);
         }
@@ -905,6 +1114,44 @@ export class VatPaymentList
         this.openChallanId = this.openChallanId === row.PublicId ? null : row.PublicId;
 
         this.cdr.detectChanges();
+    }
+
+    // Model in two lines : "Motor Bikes - REVOO - A10 - Black" shows as
+    // "REVOO - A10" with "Black" under it (the product type is the tab)
+    private static modelLines(name: string): { ModelShow:string; ModelSub:string }
+    {
+        const parts = String(name ?? '').split(' - ').map(x => x.trim()).filter(x => !!x);
+
+        return parts.length >= 4
+            ? { ModelShow:parts.slice(1, -1).join(' - '), ModelSub:parts[parts.length - 1] }
+            : { ModelShow:String(name ?? ''), ModelSub:'' };
+    }
+
+    // Copy Chassis (owner 2026-12-15) : the chassis numbers of the
+    // payment by commas, ending with the count ("Total 05 Units")
+    copyChassis(): void
+    {
+        const list = this.openChallanChassis.map(x => x.ChassisNo).filter(x => !!x);
+
+        if (list.length === 0)
+        {
+            return;
+        }
+
+        const text = `${list.join(', ')}. Total ${String(list.length).padStart(2, '0')} ${list.length === 1 ? 'Unit' : 'Units'}`;
+
+        const done = () => this.toast.success('Chassis Copied', `${list.length} chassis copied : paste it anywhere.`);
+
+        const failed = () => this.toast.error('Copy Failed', 'The browser did not allow the copy.');
+
+        if (navigator.clipboard?.writeText)
+        {
+            navigator.clipboard.writeText(text).then(done, failed);
+        }
+        else
+        {
+            failed();
+        }
     }
 
     // The chassis of the open challan (detail row)
@@ -1004,7 +1251,7 @@ export class VatPaymentList
                 next:
                     () =>
                     {
-                        this.toast.success('Challan Copy', `${row.PaymentNo} (A-Challan ${row.ChallanNo}) : ${file.name} saved.`);
+                        this.toast.success('Challan Copy', `${row.PaymentNo} : ${file.name} saved.`);
 
                         this.load();
                     },
@@ -1027,6 +1274,136 @@ export class VatPaymentList
     //===========================================================
     // Cancel (reason)
     //===========================================================
+
+    //===========================================================
+    // VAT Challan : the challan no and date, entered after the
+    // money is paid (owner 2026-12-15)
+    //===========================================================
+
+    challanRow: ChallanRow | null = null;
+
+    entryNo = '';
+
+    entryDate: Date = new Date();
+
+    entryError = '';
+
+    entryToday: Date = new Date();
+
+    private openChallanEntry(row: ChallanRow): void
+    {
+        const [y, m, d] = String(row.ChallanDate ?? '').substring(0, 10).split('-').map(Number);
+
+        this.challanRow = row;
+        this.entryNo = row.ChallanNo ?? '';
+        this.entryDate = y ? new Date(y, (m || 1) - 1, d || 1) : new Date();
+        this.entryToday = new Date();
+        this.entryError = '';
+
+        this.cdr.detectChanges();
+    }
+
+    closeChallanEntry(): void
+    {
+        if (this.progress.busy)
+        {
+            return;
+        }
+
+        this.challanRow = null;
+
+        this.cdr.detectChanges();
+    }
+
+    // the VAT Challan pop-up saved something : close it and reload
+    onChallanChanged(): void
+    {
+        this.challanRow = null;
+
+        this.load();
+    }
+
+    onEntryNo(value: string | number): void
+    {
+        this.entryNo = String(value ?? '');
+        this.entryError = '';
+    }
+
+    onEntryDate(value: Date): void
+    {
+        this.entryDate = value ?? new Date();
+        this.entryError = '';
+    }
+
+    saveChallanEntry(): void
+    {
+        const row = this.challanRow;
+
+        if (!row || this.progress.busy)
+        {
+            return;
+        }
+
+        const no = this.entryNo.trim();
+
+        if (!no)
+        {
+            this.entryError = 'Enter the Challan No.';
+            this.cdr.detectChanges();
+            return;
+        }
+
+        const date = this.entryDate ?? new Date();
+
+        const iso = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+
+        this.progress
+            .run<any>(
+                'Saving VAT Challan',
+                `Please wait while the challan of ${row.PaymentNo} is saved...`,
+                'VAT Challan saved.',
+                this.service.saveChallan(row.PublicId, no, iso))
+            .subscribe
+            ({
+                next:
+                    () =>
+                    {
+                        this.challanRow = null;
+                        this.toast.success('VAT Challan', `${row.PaymentNo} : VAT Challan ${no} saved.`);
+                        this.load();
+                    },
+                error:
+                    error =>
+                    {
+                        this.entryError = this.errorText(error, 'The challan could not be saved.');
+                        this.cdr.detectChanges();
+                    }
+            });
+    }
+
+    // The next VAT Payment No, shown on the Pay VAT page
+    nextPaymentNo = '';
+
+    private loadNextNo(iso: string): void
+    {
+        this.service
+            .getNextNo(iso)
+            .subscribe
+            ({
+                next:
+                    (no: string) =>
+                    {
+                        this.nextPaymentNo = no;
+                        this.cdr.detectChanges();
+                    },
+                error:
+                    () =>
+                    {
+                        this.nextPaymentNo = '';
+                        this.cdr.detectChanges();
+                    }
+            });
+    }
 
     cancelRow: ChallanRow | null = null;
 
@@ -1147,6 +1524,14 @@ export class VatPaymentList
 
     openPay(): void
     {
+        // (owner 2026-12-15) VAT is paid from the Head Office
+        if (this.page?.PayNote)
+        {
+            this.toast.info('Pay VAT', this.page.PayNote);
+
+            return;
+        }
+
         if (this.page?.SetupNote && !this.page.PayableLedgerCode)
         {
             this.toast.error('Posting Setup', this.page.SetupNote);
@@ -1183,6 +1568,10 @@ export class VatPaymentList
         this.deskAmountText = this.toPay > 0 ? this.toPay.toFixed(2) : '';
         this.paySnapshot = this.payState();
         this.payOpen = true;
+
+        this.nextPaymentNo = '';
+
+        this.loadNextNo(this.challanDateIso);
 
         this.loadLedgers();
 
@@ -1225,6 +1614,11 @@ export class VatPaymentList
 
     get payTotal(): number
     {
+        if (this.viewRow)
+        {
+            return this.viewRow.VatPayable;
+        }
+
         return roundMoney(this.payRows.reduce((sum, x) => sum + x.VatPayable, 0));
     }
 
@@ -1243,6 +1637,11 @@ export class VatPaymentList
 
     get adjustmentIssue(): string
     {
+        if (this.viewRow)
+        {
+            return '';
+        }
+
         const raw = parseMoney(this.adjustmentText);
 
         if (this.adjustmentText.trim() && (isNaN(raw) || raw < 0))
@@ -1489,6 +1888,9 @@ export class VatPaymentList
     onChallanDate(value: Date): void
     {
         this.challanDate = value ?? new Date();
+
+        // the number goes by the branch, year and month of the date
+        this.loadNextNo(this.challanDateIso);
         this.payError = '';
     }
 
@@ -1530,14 +1932,11 @@ export class VatPaymentList
 
     get payIssue(): string
     {
-        if (!this.challanNo.trim())
-        {
-            return 'Enter the Challan No.';
-        }
-
+        // the Challan No is optional : it comes after the money is
+        // paid and is entered from the Challans tab (owner 2026-12-15)
         if (this.challanDateIso > this.today)
         {
-            return 'Challan Date cannot be in the future.';
+            return 'Payment Date cannot be in the future.';
         }
 
         if (this.adjustmentIssue)
@@ -1572,9 +1971,11 @@ export class VatPaymentList
     }
 
     // Voucher preview : Dr VAT Payable / Cr Reimbursement / Cr money
-    get previewLines(): { ledger:string; note:string; debit:number; credit:number }[]
+    // desk = the index of the Payment Desk line behind the row
+    // (its remove icon); -1 = not a payment line
+    get previewLines(): { ledger:string; note:string; debit:number; credit:number; desk?:number }[]
     {
-        const lines: { ledger:string; note:string; debit:number; credit:number }[] =
+        const lines: { ledger:string; note:string; debit:number; credit:number; desk?:number }[] =
         [
             { ledger:this.page?.PayableLedgerName || 'VAT Payable - MB', note:`${this.payRows.length} chassis`, debit:this.payTotal, credit:0 }
         ];
@@ -1585,7 +1986,7 @@ export class VatPaymentList
         }
 
         this.deskRows.forEach(
-            row => lines.push({ ledger:row.LedgerName, note:`${row.Mode} (Payment Voucher)${row.TransactionRef ? ` · ${row.TransactionRef}` : ''}`, debit:0, credit:row.Amount }));
+            (row, i) => lines.push({ ledger:row.LedgerName, note:`${row.Mode} (Payment Voucher)${row.TransactionRef ? ` · ${row.TransactionRef}` : ''}`, debit:0, credit:row.Amount, desk:i }));
 
         return lines;
     }
@@ -1593,6 +1994,59 @@ export class VatPaymentList
     get previewCredit(): number
     {
         return roundMoney(this.previewLines.reduce((sum, x) => sum + x.credit, 0));
+    }
+
+    // Spare Parts & Lubricants / Accessories : its Pay VAT page is
+    // open (the list's header and tabs make room for it)
+    partsPaying = false;
+
+    onPartsPaying(value: boolean): void
+    {
+        this.partsPaying = value;
+
+        this.cdr.detectChanges();
+    }
+
+    // A chassis left out of this payment (its tick goes too)
+    removePayRow(row: ChassisRow): void
+    {
+        if (this.progress.busy)
+        {
+            return;
+        }
+
+        this.selected.delete(row.SalesInvoiceLineId);
+
+        this.payRows = this.payRows.filter(x => x.SalesInvoiceLineId !== row.SalesInvoiceLineId);
+
+        this.paginate();
+
+        if (this.payRows.length === 0)
+        {
+            this.closePay();
+
+            return;
+        }
+
+        if (this.deskRows.length === 0)
+        {
+            this.deskAmountText = this.toPay > 0 ? this.toPay.toFixed(2) : '';
+        }
+
+        this.payError = '';
+
+        this.cdr.detectChanges();
+    }
+
+    // Everything entered is emptied; the ticked chassis stay
+    clearPay(): void
+    {
+        if (this.progress.busy)
+        {
+            return;
+        }
+
+        this.openPay();
     }
 
     onPayClose(): void
@@ -1617,8 +2071,52 @@ export class VatPaymentList
         this.payConfirmClose = false;
     }
 
+    //===========================================================
+    // View (owner 2026-12-15) : a saved payment on the Pay VAT
+    // page, read only - nothing can be typed, added or saved
+    //===========================================================
+
+    viewRow: ChallanRow | null = null;
+
+    private openView(row: ChallanRow): void
+    {
+        this.viewRow = row;
+
+        this.payRows =
+            this.chassis
+                .filter(x => x.ChallanPublicId === row.PublicId)
+                .sort((a, b) => a.InvoiceDate.localeCompare(b.InvoiceDate) || a.InvoiceNo.localeCompare(b.InvoiceNo));
+
+        this.challanNo = row.ChallanNo ?? '';
+        this.challanDate = VatPaymentList.dateOf(String(row.ChallanDate ?? '').substring(0, 10));
+        this.adjustmentText = row.Adjustment > 0 ? row.Adjustment.toFixed(2) : '';
+        this.payError = '';
+        this.payConfirmClose = false;
+        this.copyFile = null;
+
+        this.deskRows =
+            row.PaidAmount > 0
+                ? [{ Mode:row.PayMode === 'Cash' ? 'Cash' : 'Bank', LedgerCode:'', LedgerName:row.PayLedgerName, Amount:row.PaidAmount, TransactionRef:row.BankReference ?? '' }]
+                : [];
+
+        this.deskMode = '';
+        this.deskLedgerCode = '';
+        this.deskReference = '';
+        this.deskLedgerItems = [];
+        this.deskAmountText = '';
+
+        this.nextPaymentNo = row.PaymentNo;
+
+        this.paySnapshot = this.payState();
+
+        this.payOpen = true;
+
+        this.cdr.detectChanges();
+    }
+
     closePay(): void
     {
+        this.viewRow = null;
         this.payOpen = false;
         this.payConfirmClose = false;
         this.payError = '';
@@ -1642,7 +2140,7 @@ export class VatPaymentList
         this.progress
             .run<any>(
                 'Paying VAT',
-                `Please wait while A-Challan ${this.challanNo.trim()} (${rows.length} chassis, Tk ${this.money(this.payTotal)}) is posted...`,
+                `Please wait while the VAT payment (${rows.length} chassis, Tk ${this.money(this.payTotal)}) is posted...`,
                 'VAT paid.',
                 this.service.pay(
                 {
@@ -1706,6 +2204,40 @@ export class VatPaymentList
     historyTitle = '';
 
     historyItems: any[] = [];
+
+    // The History button of the header : the whole page
+    openHistory(): void
+    {
+        this.service
+            .getListHistory()
+            .subscribe
+            ({
+                next:
+                    (response: any[]) =>
+                    {
+                        this.historyTitle = 'VAT Payment · History';
+
+                        this.historyItems =
+                            (response ?? []).map
+                            (
+                                h =>
+                                ({
+                                    title:h.activityTitle ?? h.ActivityTitle,
+                                    description:h.activityDescription ?? h.ActivityDescription,
+                                    user:h.performedByName ?? h.PerformedByName ?? 'System',
+                                    dateTime:new Date(h.performedDate ?? h.PerformedDate).toLocaleString(),
+                                    badge:h.activityType ?? h.ActivityType
+                                })
+                            );
+
+                        this.historyOpened = true;
+
+                        this.cdr.detectChanges();
+                    },
+                error:
+                    () => this.toast.error('History', 'The history could not be loaded.')
+            });
+    }
 
     private showHistory(row: ChallanRow): void
     {

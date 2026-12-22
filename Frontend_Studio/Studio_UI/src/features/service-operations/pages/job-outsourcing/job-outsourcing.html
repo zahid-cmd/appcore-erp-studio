@@ -26,6 +26,7 @@
 
                 <app-command-center
                     command1Text="Add Outsourcing"
+                    [command1Disabled]="!!cashBlock"
                     command1Icon="fas fa-plus"
                     command1Permission="add"
                     (command1Click)="add()"
@@ -55,6 +56,12 @@
             </div>
 
         </app-page-toolbar>
+
+        <!-- Daily Cash Remittance : why the work is stopped now -->
+        @if (cashBlock)
+        {
+            <div class="ws-cash-stop"><i class="fas fa-circle-xmark"></i><span>Blocked : {{ cashBlock }}</span></div>
+        }
 
         <app-page-canvas
             [config]="listConfig">
@@ -211,7 +218,9 @@
                     {
                         <div
                             class="jc-row jc-row-out jr-line"
-                            [class.jo-off]="row.Status !== 'Posted'">
+                            [class.jo-off]="row.Status !== 'Posted'"
+                            [title]="row.Status === 'Posted' && canOutsource ? 'Double click to change this entry' : ''"
+                            (dblclick)="onRowDouble(row)">
                             <span class="jr-no">{{ i + 1 }}</span>
                             <span class="jr-name">
                                 <b>{{ row.PurchaseNo }}</b>
@@ -325,7 +334,10 @@
 
                             @for (row of pendingWorks; track row.key; let i = $index)
                             {
-                                <div class="jc-row jc-row-out jr-line jo-new">
+                                <div
+                                    class="jc-row jc-row-out jr-line jo-new"
+                                    title="Double click to change this line"
+                                    (dblclick)="editPending(row)">
                                     <span class="jr-no">{{ outsideWorks.length + i + 1 }}</span>
                                     <span class="jr-name">
                                         <b class="jo-new-tag">{{ row.editOf ? row.editOf.PurchaseNo + ' changed' : 'Not saved' }}</b>
@@ -375,7 +387,10 @@
 
                             @for (row of pendingParts; track row.key; let i = $index)
                             {
-                                <div class="jc-row jc-row-out jr-line jo-new">
+                                <div
+                                    class="jc-row jc-row-out jr-line jo-new"
+                                    title="Double click to change this line"
+                                    (dblclick)="editPending(row)">
                                     <span class="jr-no">{{ outsourcedParts.length + i + 1 }}</span>
                                     <span class="jr-name">
                                         <b class="jo-new-tag">{{ row.editOf ? row.editOf.PurchaseNo + ' changed' : 'Not saved' }}</b>

@@ -13,6 +13,7 @@ using AppCore.Application.VATManagement.VATBooksReturns;
 using AppCore.Domain.Common;
 using AppCore.Domain.Entities.VATManagement.VATBooksReturns;
 using AppCore.Domain.Platform.Accounting;
+using AppCore.Infrastructure.CodeMaster;
 using AppCore.Infrastructure.Persistence;
 
 using PostingLedgerCodes =
@@ -60,7 +61,7 @@ namespace AppCore.Infrastructure.Repositories.VATManagement.VATBooksReturns;
 // reimbursement balance and the chassis cannot be used twice.
 //===============================================================
 
-public class VatPaymentRepository
+public partial class VatPaymentRepository
     : IVatPaymentRepository
 {
     private const string Paid = "Paid";
@@ -99,6 +100,75 @@ public class VatPaymentRepository
 
     private const long MaxCopyBytes = 10L * 1024 * 1024;
 
+    // a PDF cannot be made smaller by the page (owner 2026-12-16);
+    // pictures are shrunk by the page before they come here
+    private const long MaxPdfBytes = 2L * 1024 * 1024;
+
+    // Registration Management > Documents Portal, critical, default OFF
+    // (DocumentCopies_ReuploadAfterPrint.sql) : ON = the challan
+    // copy may be replaced / removed after a document set that
+    // holds it was printed
+    private const string SwitchChallanReupload = "CFG-MOD-013-0006";
+
+    // the name the print log (Document Printing) keeps for it
+    private const string ChallanPrintTitle = "A-Challan copy";
+
+    // Printed already : one challan serves every chassis paid by
+    // it, so once a set with it is printed the copy changes only
+    // while the critical switch is ON
+    private async Task<bool> CopyPrintLockedAsync(long challanId)
+    {
+        List<string> chassis =
+            await ChallanLines.AsNoTracking()
+                .Where(x => x.VatChallanId == challanId && !x.IsCancelled && x.ChassisNo != "")
+                .Select(x => x.ChassisNo)
+                .Distinct()
+                .ToListAsync();
+
+        if (chassis.Count == 0)
+        {
+            return false;
+        }
+
+        bool printed =
+            await _context.Set<AppCore.Domain.Entities.RegistrationManagement.RegistrationProcessing.DocumentPrintLogs>()
+                .AsNoTracking()
+                .AnyAsync(x => chassis.Contains(x.ChassisNo) && x.Documents.Contains(ChallanPrintTitle));
+
+        return printed
+            && !await _context.Set<AppCore.Domain.Entities.Settings.GeneralSettings.SystemConfigurations>()
+                .AsNoTracking()
+                .AnyAsync(x => x.ConfigurationCode == SwitchChallanReupload && !x.IsDeleted && x.IsEnabled);
+    }
+
+    private async Task EnsureCopyNotPrintedAsync(VatChallans challan, string doing)
+    {
+        if (await CopyPrintLockedAsync(challan.VatChallanId))
+        {
+            throw new InvalidOperationException(
+                $"{challan.PaymentNo} : a document set with this challan copy is already printed, so the copy cannot be {doing}. "
+                + "An admin must turn ON the switch \"Allow VAT Challan Re-upload After Print\" (Registration Management > Documents Portal) first.");
+        }
+    }
+
+    // The pop-up shows the lock before a file is chosen : true =
+    // the payment has a copy, it is printed, the switch is OFF
+    public async Task<bool> IsCopyLockedAsync(Guid publicId)
+    {
+        long id =
+            await Challans.AsNoTracking()
+                .Where(x => x.PublicId == publicId)
+                .Select(x => x.VatChallanId)
+                .FirstOrDefaultAsync();
+
+        if (id == 0 || !await ChallanFiles.AsNoTracking().AnyAsync(x => x.VatChallanId == id))
+        {
+            return false;
+        }
+
+        return await CopyPrintLockedAsync(id);
+    }
+
     private static readonly Dictionary<string, string> CopyTypes =
         new(StringComparer.OrdinalIgnoreCase)
         {
@@ -117,13 +187,17 @@ public class VatPaymentRepository
 
     private readonly IVoucherLedgerRepository _ledgers;
 
+    private readonly IVoucherNumberService _numberService;
+
 
     public VatPaymentRepository(
         AppDbContext context,
         IPaymentVoucherRepository paymentVouchers,
         IJournalVoucherRepository journalVouchers,
-        IVoucherLedgerRepository ledgers)
+        IVoucherLedgerRepository ledgers,
+        IVoucherNumberService numberService)
     {
+        _numberService = numberService;
         _context = context;
         _paymentVouchers = paymentVouchers;
         _journalVouchers = journalVouchers;
@@ -239,20 +313,144 @@ public class VatPaymentRepository
             });
     }
 
-    private async Task<string> NextPaymentNoAsync()
+    // (owner 2026-12-15) VAT Payment No : one series for Motor Bikes,
+    // Spare Parts & Lubricants and Accessories, made like a voucher
+    // number : PVAT-010101-2627-12-00001 (branch, year, month, serial)
+    private const string PaymentNoPrefix = "PVAT";
+
+    private async Task<string> NextPaymentNoAsync(long branchId, DateOnly date)
     {
+        VoucherPeriodDto period =
+            await _numberService.ResolvePeriodAsync(branchId, date);
+
+        string prefix =
+            CodeGenerator.GenerateVoucherNoPrefix(
+                PaymentNoPrefix,
+                period.BranchDigits,
+                period.FinancialYearCode,
+                period.PeriodMonth);
+
         List<string> nos =
             await Challans.AsNoTracking()
-                .Where(x => x.PaymentNo.StartsWith(PaymentPrefix))
+                .Where(x => x.PaymentNo.StartsWith(prefix))
                 .Select(x => x.PaymentNo)
                 .ToListAsync();
 
         int max =
-            nos.Select(x => int.TryParse(x.Substring(PaymentPrefix.Length), NumberStyles.Integer, CultureInfo.InvariantCulture, out int n) ? n : 0)
+            nos.Select(x => int.TryParse(x.Substring(prefix.Length), NumberStyles.Integer, CultureInfo.InvariantCulture, out int n) ? n : 0)
                 .DefaultIfEmpty(0)
                 .Max();
 
-        return $"{PaymentPrefix}{max + 1:000000}";
+        if (max >= 99999)
+        {
+            throw new InvalidOperationException($"VAT Payment numbers for {period.FinancialYearCode}-{period.PeriodMonth:D2} are exhausted (99999).");
+        }
+
+        return $"{prefix}{max + 1:D5}";
+    }
+
+    public async Task<string> GetNextPaymentNoAsync(long branchId, string? date)
+    {
+        DateOnly day =
+            DateOnly.TryParseExact((date ?? string.Empty).Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateOnly parsed)
+                ? parsed
+                : Today;
+
+        try
+        {
+            return await NextPaymentNoAsync(branchId, day);
+        }
+        catch (InvalidOperationException)
+        {
+            // no open year for the date : the save says why
+            return string.Empty;
+        }
+    }
+
+    // "VAT Challan 1234" / "challan pending"
+    private static string ChallanText(string challanNo) =>
+        challanNo.Length > 0 ? $"VAT Challan {challanNo}" : "challan pending";
+
+    // The challan no and date of a paid payment : entered (or
+    // corrected) after the money is paid
+    public async Task<VatPaymentResultDto> SaveChallanAsync(Guid publicId, VatChallanEntryDto dto, long userId)
+    {
+        dto ??= new VatChallanEntryDto();
+
+        string challanNo = Limit(dto.ChallanNo, 60);
+
+        if (challanNo.Length == 0)
+        {
+            throw new InvalidOperationException("Challan No is required.");
+        }
+
+        DateOnly challanDate = ParseDate(dto.ChallanDate, "Challan Date");
+
+        if (challanDate > Today)
+        {
+            throw new InvalidOperationException("Challan Date cannot be in the future.");
+        }
+
+        VatChallans challan =
+            await Challans.FirstOrDefaultAsync(x => x.PublicId == publicId)
+            ?? throw new KeyNotFoundException("The VAT payment was not found (refresh the page).");
+
+        if (challan.Status != Paid)
+        {
+            throw new InvalidOperationException($"{challan.PaymentNo} is {challan.Status}.");
+        }
+
+        string challanKey = challanNo.ToLowerInvariant();
+
+        bool taken =
+            await Challans.AsNoTracking()
+                .AnyAsync(x => x.Status == Paid && x.VatChallanId != challan.VatChallanId && x.ChallanNo.ToLower() == challanKey);
+
+        if (taken)
+        {
+            throw new InvalidOperationException($"Challan No {challanNo} is already on another VAT payment.");
+        }
+
+        string before = challan.ChallanNo;
+
+        challan.ChallanNo = challanNo;
+        challan.ChallanDate = challanDate;
+        challan.ModifiedBy = userId;
+        challan.ModifiedDate = DateTime.UtcNow;
+
+        AddHistory(challan.VatChallanId, "Update", before.Length == 0 ? "VAT Challan Entered" : "VAT Challan Corrected",
+            before.Length == 0
+                ? $"{challan.PaymentNo} : VAT Challan {challanNo} dated {challanDate:dd-MMM-yyyy}."
+                : $"{challan.PaymentNo} : VAT Challan {before} changed to {challanNo} dated {challanDate:dd-MMM-yyyy}.",
+            userId);
+
+        await _context.SaveChangesAsync();
+
+        return new VatPaymentResultDto
+        {
+            PublicId = challan.PublicId,
+            PaymentNo = challan.PaymentNo,
+            ChallanNo = challan.ChallanNo
+        };
+    }
+
+    private Task<string> NextPaymentNoAsync() =>
+        NextPaymentNoAsync(PaymentPrefix);
+
+    private async Task<string> NextPaymentNoAsync(string prefix)
+    {
+        List<string> nos =
+            await Challans.AsNoTracking()
+                .Where(x => x.PaymentNo.StartsWith(prefix))
+                .Select(x => x.PaymentNo)
+                .ToListAsync();
+
+        int max =
+            nos.Select(x => int.TryParse(x.Substring(prefix.Length), NumberStyles.Integer, CultureInfo.InvariantCulture, out int n) ? n : 0)
+                .DefaultIfEmpty(0)
+                .Max();
+
+        return $"{prefix}{max + 1:000000}";
     }
 
     // The open VAT Reimbursement - MB balance : debits - credits of
@@ -364,6 +562,7 @@ public class VatPaymentRepository
 
         List<VatChallans> challans =
             await Challans.AsNoTracking()
+                .Where(x => x.ProductType == ProductMb)
                 .OrderByDescending(x => x.ChallanDate)
                 .ThenByDescending(x => x.VatChallanId)
                 .ToListAsync();
@@ -491,6 +690,7 @@ public class VatPaymentRepository
             ReimbursementLedgerName = NameOf(reimbursementCode),
             ReimbursementBalance = await ReimbursementBalanceAsync(reimbursementCode),
             SetupNote = setupNote,
+            PayNote = HeadOfficeNote(await HeadOfficeAsync(branchId)),
             Chassis = chassis,
             Challans = rows
         };
@@ -513,18 +713,25 @@ public class VatPaymentRepository
             throw new InvalidOperationException("Choose your branch (top bar) before paying.");
         }
 
-        string challanNo = Limit(dto.ChallanNo, 60);
+        // (owner 2026-12-15) VAT is paid centrally from the Head
+        // Office when the company has one
+        string headOfficeNote = HeadOfficeNote(await HeadOfficeAsync(branchId));
 
-        if (challanNo.Length == 0)
+        if (headOfficeNote.Length > 0)
         {
-            throw new InvalidOperationException("Challan No is required.");
+            throw new InvalidOperationException(headOfficeNote);
         }
 
-        DateOnly challanDate = ParseDate(dto.ChallanDate, "Challan Date");
+        // (owner 2026-12-15) the challan comes after the money is
+        // paid : '' = entered later from the Challans tab. The date
+        // is the payment date (the date of the vouchers).
+        string challanNo = Limit(dto.ChallanNo, 60);
+
+        DateOnly challanDate = ParseDate(dto.ChallanDate, "Payment Date");
 
         if (challanDate > Today)
         {
-            throw new InvalidOperationException("Challan Date cannot be in the future.");
+            throw new InvalidOperationException("Payment Date cannot be in the future.");
         }
 
         List<long> lineIds = (dto.LineIds ?? new List<long>()).Where(x => x > 0).Distinct().ToList();
@@ -700,6 +907,8 @@ public class VatPaymentRepository
                 string challanKey = challanNo.ToLowerInvariant();
 
                 bool taken =
+                    challanNo.Length > 0
+                    &&
                     await Challans.AsNoTracking()
                         .AnyAsync(x => x.Status == Paid && x.ChallanNo.ToLower() == challanKey);
 
@@ -708,7 +917,7 @@ public class VatPaymentRepository
                     throw new InvalidOperationException($"Challan No {challanNo} is already on another VAT payment.");
                 }
 
-                string paymentNo = await NextPaymentNoAsync();
+                string paymentNo = await NextPaymentNoAsync(branchId, challanDate);
 
                 string chassisText =
                     lines.Count <= 3
@@ -717,7 +926,7 @@ public class VatPaymentRepository
 
                 string narration =
                     string.IsNullOrWhiteSpace(dto.Narration)
-                        ? $"VAT payment {paymentNo} : A-Challan {challanNo} dated {challanDate:dd-MMM-yyyy}, {lines.Count} chassis ({chassisText}), VAT payable {Money(vatPayable)}"
+                        ? $"VAT payment {paymentNo} : {ChallanText(challanNo)}, paid {challanDate:dd-MMM-yyyy}, {lines.Count} chassis ({chassisText}), VAT payable {Money(vatPayable)}"
                           + (adjustment > 0m ? $", adjusted {Money(adjustment)} from VAT Reimbursement - MB" : string.Empty)
                           + (paid > 0m ? $", paid {Money(paid)} by {payMode}" : string.Empty)
                         : dto.Narration.Trim();
@@ -863,7 +1072,7 @@ public class VatPaymentRepository
                     string.Join(" + ", new[] { payment?.VoucherNo, journal?.VoucherNo }.Where(x => !string.IsNullOrEmpty(x)));
 
                 AddHistory(challan.VatChallanId, "Create", "VAT Paid",
-                    $"{paymentNo} : A-Challan {challanNo} ({challanDate:dd-MMM-yyyy}), {lines.Count} chassis, VAT payable {Money(vatPayable)}, adjustment {Money(adjustment)}, paid {Money(paid)}{(paid > 0m ? $" by {payMode}" : string.Empty)}; {vouchers}.",
+                    $"{paymentNo} : {ChallanText(challanNo)} ({challanDate:dd-MMM-yyyy}), {lines.Count} chassis, VAT payable {Money(vatPayable)}, adjustment {Money(adjustment)}, paid {Money(paid)}{(paid > 0m ? $" by {payMode}" : string.Empty)}; {vouchers}.",
                     userId);
 
                 try
@@ -941,6 +1150,21 @@ public class VatPaymentRepository
                         userId);
                 }
 
+                // SP / AC : the adjustment Journal Voucher of each branch
+                List<long> branchJournals =
+                    await ChallanBranches.AsNoTracking()
+                        .Where(x => x.VatChallanId == challan.VatChallanId && x.JournalVoucherId != null)
+                        .Select(x => x.JournalVoucherId!.Value)
+                        .ToListAsync();
+
+                foreach (long journalId in branchJournals)
+                {
+                    await _journalVouchers.CancelAsync(
+                        journalId,
+                        new CancelJournalVoucherDto { CancelDate = string.Empty, Reason = why },
+                        userId);
+                }
+
                 List<VatChallanLines> lines =
                     await ChallanLines.Where(x => x.VatChallanId == challan.VatChallanId && !x.IsCancelled).ToListAsync();
 
@@ -959,7 +1183,10 @@ public class VatPaymentRepository
                 challan.ModifiedDate = now;
 
                 AddHistory(challan.VatChallanId, "Cancel", "VAT Payment Cancelled",
-                    $"{challan.PaymentNo} (A-Challan {challan.ChallanNo}) cancelled; {lines.Count} chassis pending again : {reason}", userId);
+                    challan.ProductType == ProductMb
+                        ? $"{challan.PaymentNo} (A-Challan {challan.ChallanNo}) cancelled; {lines.Count} chassis pending again : {reason}"
+                        : $"{challan.PaymentNo} (Challan {challan.ChallanNo}) cancelled; the VAT payable of its branches is open again : {reason}",
+                    userId);
 
                 await _context.SaveChangesAsync();
 
@@ -1010,6 +1237,11 @@ public class VatPaymentRepository
             throw new InvalidOperationException("The challan copy must be a PDF, JPG or PNG file.");
         }
 
+        if (type == "application/pdf" && content.Length > MaxPdfBytes)
+        {
+            throw new InvalidOperationException("A PDF challan copy can be at most 2 MB. Scan it smaller, or upload a picture (JPG / PNG) instead.");
+        }
+
         if (name.Length > 255)
         {
             name = name.Substring(name.Length - 255);
@@ -1023,6 +1255,11 @@ public class VatPaymentRepository
             await ChallanFiles.FirstOrDefaultAsync(x => x.VatChallanId == challan.VatChallanId);
 
         bool replaced = file != null;
+
+        if (replaced)
+        {
+            await EnsureCopyNotPrintedAsync(challan, "replaced");
+        }
 
         if (file == null)
         {
@@ -1043,6 +1280,40 @@ public class VatPaymentRepository
 
         await _context.SaveChangesAsync();
     }
+
+    public async Task RemoveCopyAsync(
+        Guid publicId,
+        long userId)
+    {
+        VatChallans challan =
+            await Challans.AsNoTracking().FirstOrDefaultAsync(x => x.PublicId == publicId)
+            ?? throw new KeyNotFoundException("The VAT payment was not found (refresh the page).");
+
+        if (!string.Equals(challan.Status, "Paid", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("The copy of a cancelled VAT payment cannot be removed.");
+        }
+
+        VatChallanFiles? file =
+            await ChallanFiles.FirstOrDefaultAsync(x => x.VatChallanId == challan.VatChallanId);
+
+        if (file == null)
+        {
+            return;
+        }
+
+        await EnsureCopyNotPrintedAsync(challan, "removed");
+
+        string name = file.FileName;
+
+        ChallanFiles.Remove(file);
+
+        AddHistory(challan.VatChallanId, "Update", "Challan Copy Removed",
+            $"{challan.PaymentNo} : {name} removed.", userId);
+
+        await _context.SaveChangesAsync();
+    }
+
 
     public async Task<VatChallanCopyDto?> GetCopyAsync(Guid publicId)
     {

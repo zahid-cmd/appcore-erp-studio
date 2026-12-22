@@ -96,6 +96,9 @@ export interface ListTableColumn
   // (cellClick) with { field, row } (e.g. open a detail row)
   link?: boolean;
   linkTitle?: string;
+
+  // a link cell shows its subField as a small second line under the link
+  linkSub?: boolean;
   // Text cells : a small dot before the value, coloured by
   // row[dotField] (a CSS colour; no dot when empty). Thin style
   // for classes such as the Movement Class (no filled chips).
@@ -192,6 +195,10 @@ export interface ListTableRowAction
   title: string;
   tone?: ListTableRowActionTone;
   visible?: (row: any) => boolean;
+  // Shown but not clickable (greyed) for this row; its tooltip is
+  // then disabledTitle (when given)
+  disabled?: (row: any) => boolean;
+  disabledTitle?: string;
 }
 
 export interface ListTableRowActionEvent
@@ -674,6 +681,20 @@ private readonly navigationContextSubscription =
   @Input()
   columns: ListTableColumn[] = [];
 
+  // Delete shown but greyed (not clickable) for the rows this says
+  // (e.g. a record another module made, undone there) ; its tooltip
+  // is then deleteDisabledTitle (owner 2026-12-19)
+  @Input()
+  deleteDisabled: ((row: any) => boolean) | null = null;
+
+  @Input()
+  deleteDisabledTitle = '';
+
+  isDeleteDisabled(row: any): boolean
+  {
+    return !!this.deleteDisabled && this.deleteDisabled(row);
+  }
+
   // 1 : one-line records, 10 rows fill the body ; 2 : records on
   // two lines, 5 rows fill it (pair with a page size of 5)
   @Input()
@@ -891,6 +912,11 @@ private readonly navigationContextSubscription =
   @ContentChild('cellTemplate')
   cellTemplate?: TemplateRef<any>;
 
+  // The heading of a 'template' column (optional; e.g. one tick
+  // for all the rows). Without it the column's header text shows.
+  @ContentChild('headTemplate')
+  headTemplate?: TemplateRef<any>;
+
   // A click on a row (not on a button, a link or a box in it) :
   // e.g. to open / close the detail row. Pages that do not listen
   // are unchanged.
@@ -1020,6 +1046,15 @@ private readonly navigationContextSubscription =
     return !action.visible || action.visible(row);
   }
 
+  isRowActionDisabled(
+    action: ListTableRowAction,
+    row: any
+  ):
+    boolean
+  {
+    return !!action.disabled && action.disabled(row);
+  }
+
   onRowActionClick(
     action: ListTableRowAction,
     row: any,
@@ -1028,6 +1063,12 @@ private readonly navigationContextSubscription =
     void
   {
     event.stopPropagation();
+
+    // a disabled action keeps its tooltip, the click does nothing
+    if (this.isRowActionDisabled(action, row))
+    {
+      return;
+    }
 
     this.rowAction.emit({
       key: action.key,
@@ -1952,6 +1993,7 @@ private readonly navigationContextSubscription =
 
     if (
       !this.canDeleteRow()
+      || this.isDeleteDisabled(row)
     )
     {
       return;

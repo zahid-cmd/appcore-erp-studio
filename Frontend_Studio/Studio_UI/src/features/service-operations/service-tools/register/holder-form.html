@@ -1,0 +1,321 @@
+<div class="app-form-page">
+
+    <!-- =====================================================
+         PAGE HEADER
+    ====================================================== -->
+
+    <app-page-header
+        [icon]="icon"
+        [title]="pageTitle"
+        subtitle="Where tools are kept : a toolbox, a technician's kit, a shared pool">
+
+        <app-command-center
+            pageHeaderRight
+            [command1Text]="mode === 'view' ? 'Edit' : mode === 'edit' ? 'Update' : 'Save'"
+            [command1Icon]="mode === 'view' ? 'fas fa-pen-to-square' : 'fas fa-floppy-disk'"
+            [command1Permission]="$any(mode === 'add' ? 'add' : 'update')"
+            [command1Disabled]="saving"
+            (command1Click)="mode === 'view' ? onEditHolder() : onSave()"
+            [command2Visible]="mode !== 'view'"
+            command2Text="Clear"
+            command2Icon="fas fa-broom"
+            (command2Click)="onClear()"
+            rightCommandIcon="fas fa-arrow-left"
+            rightCommandTitle="Back to the holders"
+            (rightCommandClick)="onBackToList()">
+        </app-command-center>
+
+    </app-page-header>
+
+    <!-- =====================================================
+         PAGE TOOLBAR
+    ====================================================== -->
+
+    <app-page-toolbar>
+
+        <app-step-tabs
+            pageToolbarLeft
+            [steps]="steps"
+            current="holder">
+        </app-step-tabs>
+
+        @if (hasChanges)
+        {
+            <span
+                pageToolbarRight
+                class="st-unsaved"><i class="fas fa-pen"></i> Not saved</span>
+        }
+
+    </app-page-toolbar>
+
+    <!-- =====================================================
+         PAGE CANVAS
+    ====================================================== -->
+
+    <app-page-canvas
+        [config]="formConfig">
+
+        <div
+            canvasBody
+            class="ws-body appcore-scrollbar"
+            [class.st-busy]="loading || !!error">
+
+            @if (loading)
+            {
+                <div class="st-form-state">
+                    <app-orbit-loader></app-orbit-loader>
+                </div>
+            }
+            @else if (error)
+            {
+                <div class="st-form-state">
+                    <div class="st-empty-art">
+                        <app-workspace-art
+                            theme="workspace"
+                            size="empty">
+                        </app-workspace-art>
+                        <b>Unable to Load Data</b>
+                        <span>{{ error }}</span>
+                    </div>
+                </div>
+            }
+            @else
+            {
+
+            <!-- ================= LEFT ================= -->
+
+            <div class="ws-steps">
+
+                <div class="ws-step">
+
+                    <section class="ws-card">
+
+                        <header class="ws-card-head">
+                            <i [class]="icon"></i>
+                            <span>Holder</span>
+                        </header>
+
+                        <div class="ws-grid st-cols-3">
+
+                            @if (mode === 'add')
+                            {
+                                <app-search-dropdown
+                                    label="Type"
+                                    [items]="addTypes"
+                                    labelField="label"
+                                    valueField="value"
+                                    [value]="holderType"
+                                    [disabled]="locked"
+                                    [required]="true"
+                                    (valueChange)="onType($event)">
+                                </app-search-dropdown>
+                            }
+                            @else
+                            {
+                                <app-textbox
+                                    label="Type"
+                                    [value]="typeText"
+                                    [readonly]="true">
+                                </app-textbox>
+                            }
+
+                            <app-search-dropdown
+                                label="Service Centre"
+                                placeholder="Choose the service centre"
+                                [items]="centreItems"
+                                labelField="label"
+                                valueField="value"
+                                [value]="branchId"
+                                [disabled]="locked || mode !== 'add'"
+                                [required]="true"
+                                (valueChange)="onCentre($event)">
+                            </app-search-dropdown>
+
+                            <app-textbox
+                                label="Name"
+                                [placeholder]="holderType === 'TECH' ? 'The technician\'s name + Kit (optional)' : (holderType === 'POOL' ? 'e.g. Bays 1-3 Special Tools' : 'e.g. Trolley 1')"
+                                [value]="name"
+                                [disabled]="locked || holderType === 'BAY'"
+                                [required]="holderType !== 'TECH' && holderType !== 'BAY'"
+                                [maxLength]="120"
+                                (valueChange)="onName($event)">
+                            </app-textbox>
+
+                            @if (holderType === 'TECH' || isBayBox)
+                            {
+                                <app-search-dropdown
+                                    label="Technician"
+                                    [placeholder]="isBayBox ? 'The bay\'s technician' : 'Choose the technician'"
+                                    [items]="technicianItems"
+                                    labelField="label"
+                                    valueField="value"
+                                    codeField="code"
+                                    [value]="technicianId"
+                                    [disabled]="locked || mode !== 'add' && holderType === 'TECH' || bayTaken"
+                                    [required]="holderType === 'TECH'"
+                                    (valueChange)="onTechnician($event)">
+                                </app-search-dropdown>
+                            }
+
+                            @if (showCustodian)
+                            {
+                                <app-search-dropdown
+                                    label="Custodian"
+                                    [placeholder]="holderType === 'POOL' ? 'Who answers for the pool' : 'Who answers for it (optional)'"
+                                    [items]="employeeItems"
+                                    labelField="label"
+                                    valueField="value"
+                                    codeField="code"
+                                    [value]="custodianId"
+                                    [disabled]="locked"
+                                    [required]="holderType === 'POOL'"
+                                    (valueChange)="onCustodian($event)">
+                                </app-search-dropdown>
+                            }
+
+                            @if (mode !== 'add' && !isSystem)
+                            {
+                                <app-search-dropdown
+                                    label="Status"
+                                    [items]="activeItems"
+                                    labelField="label"
+                                    valueField="value"
+                                    [value]="isActive"
+                                    [disabled]="locked"
+                                    (valueChange)="onActive($event)">
+                                </app-search-dropdown>
+                            }
+
+                            <app-textbox
+                                label="Remarks"
+                                placeholder="Optional"
+                                [value]="remarks"
+                                [disabled]="locked"
+                                [maxLength]="500"
+                                (valueChange)="onRemarks($event)">
+                            </app-textbox>
+
+                        </div>
+
+                        @if (isBayBox)
+                        {
+                            <p class="st-note">
+                                <i class="fas fa-circle-info"></i>
+                                @if (bayTaken)
+                                {
+                                    The bay's toolbox : its technician answers for it, and changes only by a handover count (Tool Counts > New Count > Handover) : the giver and the receiver count the toolbox and sign the printed sheet.
+                                }
+                                @else
+                                {
+                                    The bay's toolbox : set the bay's first technician here. After that it changes only by a handover count.
+                                }
+                            </p>
+                        }
+
+                    </section>
+
+                    @if (holderType === 'POOL')
+                    {
+                        <section class="ws-card">
+
+                            <header class="ws-card-head">
+                                <i class="fas fa-car-side"></i>
+                                <span>Bays Sharing It</span>
+                            </header>
+
+                            @if (bays.length === 0)
+                            {
+                                <p class="st-note">
+                                    <i class="fas fa-circle-info"></i>
+                                    Choose the service centre : its bays show here (Workshop Configuration).
+                                </p>
+                            }
+                            @else
+                            {
+                                <div class="st-picks">
+                                    @for (b of bays; track b.value)
+                                    {
+                                        <button
+                                            type="button"
+                                            class="st-pick"
+                                            [class.is-on]="isMember(b.value)"
+                                            [disabled]="locked"
+                                            (click)="toggleMember(b.value)">
+                                            <i [class]="isMember(b.value) ? 'fas fa-check' : 'fas fa-plus'"></i>
+                                            {{ b.label }}
+                                        </button>
+                                    }
+                                </div>
+
+                                <p class="st-note">
+                                    <i class="fas fa-circle-info"></i>
+                                    Two or more bays. The pool's tools are checked in the periodic count ; the custodian answers for them.
+                                </p>
+                            }
+
+                        </section>
+                    }
+
+                </div>
+
+            </div>
+
+            <!-- ================= RIGHT : the workspace ================= -->
+
+            <aside class="ws-panel">
+
+                <div class="ws-hero">
+
+                    <app-workspace-art theme="workspace"></app-workspace-art>
+
+                    <div class="ws-identity">
+
+                        <b [class.ws-new]="!name">{{ name || 'New ' + typeText.toLowerCase() }}</b>
+
+                        <div class="ws-chips">
+
+                            @if (holder?.Code)
+                            {
+                                <span
+                                    class="ws-chip"
+                                    data-tone="info">{{ holder?.Code }}</span>
+                            }
+
+                            <span class="ws-chip">{{ typeText }}</span>
+
+                            @if (holder)
+                            {
+                                <span class="ws-chip">{{ holder.ToolCount }} tool(s)</span>
+                            }
+
+                        </div>
+
+                    </div>
+
+                    <ul class="ws-uses">
+                        @if (holder?.ResponsibleName)
+                        {
+                            <li><i class="fas fa-user-shield"></i><span>Answers for the tools : <b>{{ holder?.ResponsibleName }}</b></span></li>
+                        }
+                        @if (holderType === 'POOL')
+                        {
+                            <li><i class="fas fa-people-arrows"></i><span>{{ members.length }} bay(s) share it</span></li>
+                        }
+                        <li><i class="fas fa-circle-info"></i><span>The Central Tool Store and each bay's toolbox come with the centre and its bays</span></li>
+                    </ul>
+
+                </div>
+
+            </aside>
+
+            }
+
+        </div>
+
+    </app-page-canvas>
+
+</div>
+
+<app-toast></app-toast>
+
+<app-progress-dialog></app-progress-dialog>

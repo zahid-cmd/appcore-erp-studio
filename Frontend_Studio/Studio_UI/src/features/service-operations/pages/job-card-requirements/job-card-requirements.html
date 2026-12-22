@@ -26,6 +26,7 @@
 
                 <app-command-center
                     command1Text="Add"
+                    [command1Disabled]="!!cashBlock"
                     command1Icon="fas fa-plus"
                     command1Permission="add"
                     (command1Click)="add()"
@@ -52,6 +53,12 @@
             </app-control-tabs>
 
         </app-page-toolbar>
+
+        <!-- Daily Cash Remittance : why the work is stopped now -->
+        @if (cashBlock)
+        {
+            <div class="ws-cash-stop"><i class="fas fa-circle-xmark"></i><span>Blocked : {{ cashBlock }}</span></div>
+        }
 
         <app-page-canvas
             [config]="listConfig">
@@ -239,9 +246,38 @@
                         <div class="jr-fact"><span>Bike</span><b>{{ bikeText || '-' }}</b></div>
                         <div class="jr-fact"><span>Service Type</span><b>{{ card?.JobType || '-' }}</b></div>
 
+                        <!-- the date of the requirement (owner 2026-12-11) :
+                             it follows the Assign Date -->
+                        <!-- no label on top (owner 2026-12-12) : "Date" sits in
+                             the row like "Job", so the card is one line high -->
+                        <span class="jr-joblabel jr-datelabel"><i class="fas fa-calendar-day"></i> Date <em>*</em></span>
+
+                        <app-datepicker
+                            [required]="true"
+                            [disabled]="!card"
+                            [value]="$any(asDate(requirementDate))"
+                            (valueChange)="onRequirementDate($event)">
+                        </app-datepicker>
+
                     </div>
 
                 </div>
+
+                <!-- the discount the bill is expected to give (owner 2026-12-15) -->
+                @if (campaignText || memberText)
+                {
+                    <div class="jr-offer">
+                        @if (campaignText)
+                        {
+                            <span class="jr-offer-chip" data-source="Campaign"><i class="fas fa-bullhorn"></i> Campaign : <b>{{ campaignText }}</b></span>
+                        }
+                        @if (memberText)
+                        {
+                            <span class="jr-offer-chip" data-source="Member"><i class="fas fa-id-card"></i> Member : <b>{{ memberText }}</b></span>
+                        }
+                        <small>A line takes the better of the two, never both. Counted again on the bill.</small>
+                    </div>
+                }
 
                 <div class="ws-steps">
 
@@ -267,7 +303,7 @@
                                     </button>
                                 }
 
-                                <small>{{ partLines.length }} {{ partLines.length === 1 ? 'line' : 'lines' }}  -  {{ money(partsTotal) }}</small>
+                                <small>{{ partLines.length }} {{ partLines.length === 1 ? 'line' : 'lines' }}  -  {{ money(partsTotal) }}{{ partsDiscount > 0 ? '  -  discount ' + money(partsDiscount) : '' }}</small>
                             </div>
 
                             @if (!card)
@@ -393,6 +429,8 @@
                                     <span class="jr-right">Qty</span>
                                     <span class="jr-right">Rate</span>
                                     <span class="jr-right">Amount</span>
+                                    <span class="jr-right">Discount</span>
+                                    <span class="jr-right">Net</span>
                                     <span></span>
                                 </div>
 
@@ -443,6 +481,20 @@
                                             <span class="jr-amount">{{ money(line.Rate) }}</span>
 
                                             <span class="jr-amount"><b>{{ money(partAmount(line)) }}</b></span>
+
+                                            <span class="jr-amount jr-disc" [attr.data-source]="discountSource(line)">
+                                                @if (discountOf(line) > 0)
+                                                {
+                                                    <b>{{ money(discountOf(line)) }}</b>
+                                                    <small>{{ discountNote(line) }}</small>
+                                                }
+                                                @else
+                                                {
+                                                    <i>-</i>
+                                                }
+                                            </span>
+
+                                            <span class="jr-amount jr-net"><b>{{ money(partNet(line)) }}</b></span>
 
                                             @if (canEdit && issuedOf(line) > 0)
                                             {
@@ -496,14 +548,14 @@
                                     <button
                                         type="button"
                                         class="jr-shelf"
-                                        title="Product Shelf : pick several at once"
+                                        title="Service Shelf : pick several at once"
                                         (click)="openShelf('services')">
                                         <i class="fas fa-store"></i>
                                         Shelf
                                     </button>
                                 }
 
-                                <small>{{ serviceLines.length }} {{ serviceLines.length === 1 ? 'line' : 'lines' }}  -  {{ money(servicesTotal) }}</small>
+                                <small>{{ serviceLines.length }} {{ serviceLines.length === 1 ? 'line' : 'lines' }}  -  {{ money(servicesTotal) }}{{ servicesDiscount > 0 ? '  -  discount ' + money(servicesDiscount) : '' }}</small>
                             </div>
 
                             @if (!card)
@@ -585,6 +637,8 @@
                                     <span class="jr-right">Qty</span>
                                     <span class="jr-right">Charge</span>
                                     <span class="jr-right">Amount</span>
+                                    <span class="jr-right">Discount</span>
+                                    <span class="jr-right">Net</span>
                                     <span></span>
                                 </div>
 
@@ -630,6 +684,20 @@
                                                 (input)="onServiceLine(line, 'Rate', $event)">
 
                                             <span class="jr-amount"><b>{{ money(serviceAmount(line)) }}</b></span>
+
+                                            <span class="jr-amount jr-disc" [attr.data-source]="discountSource(line)">
+                                                @if (discountOf(line) > 0)
+                                                {
+                                                    <b>{{ money(discountOf(line)) }}</b>
+                                                    <small>{{ discountNote(line) }}</small>
+                                                }
+                                                @else
+                                                {
+                                                    <i>-</i>
+                                                }
+                                            </span>
+
+                                            <span class="jr-amount jr-net"><b>{{ money(serviceNet(line)) }}</b></span>
 
                                             @if (canEdit && isLockedLine(line))
                                             {
@@ -766,6 +834,18 @@
                             <div class="jr-totals">
                                 <div><span>Parts</span><b>{{ money(partsTotal) }}</b></div>
                                 <div><span>Service Charges</span><b>{{ money(servicesTotal) }}</b></div>
+                                @if (campaignDiscount > 0)
+                                {
+                                    <div class="jr-less"><span>Campaign Discount</span><b>- {{ money(campaignDiscount) }}</b></div>
+                                }
+                                @if (memberDiscount > 0)
+                                {
+                                    <div class="jr-less"><span>Member Discount</span><b>- {{ money(memberDiscount) }}</b></div>
+                                }
+                                @if (estimateLess > 0)
+                                {
+                                    <div class="jr-less" [title]="estimateChargeText"><span>Less : Estimate Charge Paid</span><b>- {{ money(estimateLess) }}</b></div>
+                                }
                                 <div class="jr-grand"><span>Total Projection</span><b>{{ money(total) }}</b></div>
                             </div>
 
@@ -832,6 +912,18 @@
                         <div class="jr-panel-facts">
                             <div><span>Parts</span><b>{{ money(partsTotal) }}</b></div>
                             <div><span>Service Charges</span><b>{{ money(servicesTotal) }}</b></div>
+                            @if (campaignDiscount > 0)
+                            {
+                                <div class="jr-less"><span>Campaign Discount</span><b>- {{ money(campaignDiscount) }}</b></div>
+                            }
+                            @if (memberDiscount > 0)
+                            {
+                                <div class="jr-less"><span>Member Discount</span><b>- {{ money(memberDiscount) }}</b></div>
+                            }
+                            @if (estimateLess > 0)
+                            {
+                                <div class="jr-less" [title]="estimateChargeText"><span>Less : Estimate Charge Paid</span><b>- {{ money(estimateLess) }}</b></div>
+                            }
                             <div class="jr-wide"><span>Total Projection</span><b>{{ money(total) }}</b></div>
                         </div>
 

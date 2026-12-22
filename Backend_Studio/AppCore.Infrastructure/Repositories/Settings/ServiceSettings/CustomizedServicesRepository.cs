@@ -19,6 +19,9 @@ using ServiceCategoryEntity =
 using ServiceSubCategoryEntity =
     AppCore.Domain.Entities.Settings.ServiceSettings.ServiceSubCategory;
 
+using BrandManagementEntity =
+    AppCore.Domain.Entities.Settings.ProductSettings.BrandManagement;
+
 using AccountClassEntity =
     AppCore.Domain.Entities.Settings.AccountSettings.AccountClass;
 
@@ -151,6 +154,18 @@ public class CustomizedServicesRepository :
                                 .Set<ServiceSubCategoryEntity>()
                                 .Where(s => s.ServiceSubCategoryId == x.ServiceSubCategoryId)
                                 .Select(s => s.SubCategoryName)
+                                .FirstOrDefault()
+                            ??
+                            string.Empty,
+
+                        BrandManagementId =
+                            x.BrandManagementId,
+
+                        BrandName =
+                            _context
+                                .Set<BrandManagementEntity>()
+                                .Where(b => b.BrandManagementId == x.BrandManagementId)
+                                .Select(b => b.BrandName)
                                 .FirstOrDefault()
                             ??
                             string.Empty,
@@ -363,13 +378,160 @@ public class CustomizedServicesRepository :
             long id
         )
     {
-        return await CustomizedServiceQuery()
-            .FirstOrDefaultAsync
+        CustomizedServicesDto? row =
+            await CustomizedServiceQuery()
+                .FirstOrDefaultAsync
+                (
+                    x =>
+                        x.CustomizedServiceId ==
+                        id
+                );
+
+        if (row != null)
+        {
+            row.Checklist = await ChecklistAsync(id);
+
+            row.ChecklistCount = row.Checklist.Count;
+        }
+
+        return row;
+    }
+
+
+    //===========================================================
+    // Checklist (owner 2026-12-11)
+    //
+    // The Labor Chart works a service covers, in the saved order.
+    //===========================================================
+
+    private IQueryable<CustomizedServiceChecklistItemDto> LaborWorkQuery()
+    {
+        return _context
+            .Set<AppCore.Domain.Entities.Settings.ServiceSettings.LaborChart>()
+            .AsNoTracking()
+            .Where(x => !x.IsDeleted)
+            .Select
             (
                 x =>
-                    x.CustomizedServiceId ==
-                    id
+                    new CustomizedServiceChecklistItemDto
+                    {
+                        LaborChartId = x.LaborChartId,
+                        BrandManagementId = x.BrandManagementId,
+                        LaborCode = x.LaborCode,
+                        Section = x.Section,
+                        OperationName = x.OperationName,
+                        StandardMinutes = x.StandardMinutes,
+                        ServiceCharge = x.ServiceCharge,
+                        IsActive = x.IsActive
+                    }
             );
+    }
+
+    private async Task<List<CustomizedServiceChecklistItemDto>> ChecklistAsync(long serviceId)
+    {
+        List<long> ids =
+            await _context
+                .Set<AppCore.Domain.Entities.Settings.ServiceSettings.CustomizedServiceChecklists>()
+                .AsNoTracking()
+                .Where(x => x.CustomizedServiceId == serviceId)
+                .OrderBy(x => x.SortOrder)
+                .ThenBy(x => x.CustomizedServiceChecklistId)
+                .Select(x => x.LaborChartId)
+                .ToListAsync();
+
+        if (ids.Count == 0)
+        {
+            return new List<CustomizedServiceChecklistItemDto>();
+        }
+
+        Dictionary<long, CustomizedServiceChecklistItemDto> works =
+            await LaborWorkQuery()
+                .Where(x => ids.Contains(x.LaborChartId))
+                .ToDictionaryAsync(x => x.LaborChartId);
+
+        return ids.Where(works.ContainsKey).Select(x => works[x]).ToList();
+    }
+
+    // Replaces the list (null = untouched). Every work is a live
+    // Labor Chart row of the service's own brand. Saved by the
+    // caller's SaveChanges.
+    private async Task<bool> SaveChecklistAsync(CustomizedServiceEntity entity, List<long>? laborChartIds, long userId)
+    {
+        if (laborChartIds == null)
+        {
+            return false;
+        }
+
+        List<long> wanted = laborChartIds.Where(x => x > 0).Distinct().ToList();
+
+        var set = _context.Set<AppCore.Domain.Entities.Settings.ServiceSettings.CustomizedServiceChecklists>();
+
+        List<AppCore.Domain.Entities.Settings.ServiceSettings.CustomizedServiceChecklists> current =
+            await set
+                .Where(x => x.CustomizedServiceId == entity.CustomizedServiceId)
+                .OrderBy(x => x.SortOrder)
+                .ThenBy(x => x.CustomizedServiceChecklistId)
+                .ToListAsync();
+
+        if (current.Select(x => x.LaborChartId).SequenceEqual(wanted))
+        {
+            return false;
+        }
+
+        if (wanted.Count > 0)
+        {
+            var works =
+                await _context
+                    .Set<AppCore.Domain.Entities.Settings.ServiceSettings.LaborChart>()
+                    .AsNoTracking()
+                    .Where(x => wanted.Contains(x.LaborChartId) && !x.IsDeleted)
+                    .Select(x => new { x.LaborChartId, x.BrandManagementId, x.OperationName })
+                    .ToListAsync();
+
+            if (works.Count != wanted.Count)
+            {
+                throw new InvalidOperationException("Checklist : a work is not on the Labor Chart any more. Refresh the page.");
+            }
+
+            var other = works.FirstOrDefault(x => entity.BrandManagementId != null && x.BrandManagementId != entity.BrandManagementId);
+
+            if (other != null)
+            {
+                throw new InvalidOperationException($"Checklist : \"{other.OperationName}\" is a Labor Chart work of another brand.");
+            }
+        }
+
+        set.RemoveRange(current.Where(x => !wanted.Contains(x.LaborChartId)));
+
+        int order = 0;
+
+        foreach (long id in wanted)
+        {
+            order++;
+
+            var row = current.FirstOrDefault(x => x.LaborChartId == id);
+
+            if (row != null)
+            {
+                row.SortOrder = order;
+
+                continue;
+            }
+
+            set.Add
+            (
+                new AppCore.Domain.Entities.Settings.ServiceSettings.CustomizedServiceChecklists
+                {
+                    CustomizedServiceId = entity.CustomizedServiceId,
+                    LaborChartId = id,
+                    SortOrder = order,
+                    CreatedBy = userId,
+                    CreatedDate = DateTime.UtcNow
+                }
+            );
+        }
+
+        return true;
     }
 
 
@@ -425,6 +587,24 @@ public class CustomizedServicesRepository :
 
         CustomizedServicesDefaultsDto result =
             new CustomizedServicesDefaultsDto();
+
+        // The motorbike brands (owner 2026-12-10)
+        result.Brands =
+            await _context
+                .Set<BrandManagementEntity>()
+                .AsNoTracking()
+                .Where(x => !x.IsDeleted && x.Status && x.BrandKind == AppCore.Domain.Entities.Settings.ProductSettings.BrandKinds.MotorBike)
+                .OrderBy(x => x.BrandName)
+                .Select(x => new CustomizedServicesBrandOptionDto { BrandManagementId = x.BrandManagementId, BrandName = x.BrandName })
+                .ToListAsync();
+
+        // The Labor Chart works a checklist picks from (owner 2026-12-11)
+        result.LaborWorks =
+            await LaborWorkQuery()
+                .Where(x => x.IsActive)
+                .OrderBy(x => x.Section)
+                .ThenBy(x => x.OperationName)
+                .ToListAsync();
 
         foreach
         (
@@ -609,6 +789,65 @@ public class CustomizedServicesRepository :
 
 
     //===========================================================
+    // Brand and Service Name (owner 2026-12-10)
+    //
+    // Every service belongs to one motorbike brand, locked after
+    // saving. The name is never typed :
+    //   "<Sub Category Name> - <Brand Name>"
+    // so a sub category holds one service per brand.
+    //===========================================================
+
+    private async Task<BrandManagementEntity> LoadBrandAsync(long? brandId, long? current)
+    {
+        if (current != null && brandId != null && brandId > 0 && brandId != current)
+        {
+            throw new InvalidOperationException(
+                "Brand cannot be changed after saving.");
+        }
+
+        long id =
+            current ?? brandId ?? 0;
+
+        if (id <= 0)
+        {
+            throw new InvalidOperationException(
+                "Brand is required.");
+        }
+
+        BrandManagementEntity? brand =
+            await _context
+                .Set<BrandManagementEntity>()
+                .AsNoTracking()
+                .FirstOrDefaultAsync(x => x.BrandManagementId == id && !x.IsDeleted);
+
+        if (brand == null)
+        {
+            throw new InvalidOperationException(
+                "The selected Brand was not found.");
+        }
+
+        if (brand.BrandKind != AppCore.Domain.Entities.Settings.ProductSettings.BrandKinds.MotorBike)
+        {
+            throw new InvalidOperationException(
+                $"{brand.BrandName} is not a motorbike brand.");
+        }
+
+        if (!brand.Status && current == null)
+        {
+            throw new InvalidOperationException(
+                $"Brand {brand.BrandName} is inactive.");
+        }
+
+        return brand;
+    }
+
+    private static string BuiltName(ServiceSubCategoryEntity subCategory, BrandManagementEntity brand)
+    {
+        return $"{Clean(subCategory.SubCategoryName)} - {Clean(brand.BrandName)}";
+    }
+
+
+    //===========================================================
     // Validate input -> (name, minutes, charge)
     //===========================================================
 
@@ -689,9 +928,14 @@ public class CustomizedServicesRepository :
             await ResolveLedgerParentAsync(
                 subCategory);
 
+        BrandManagementEntity brand =
+            await LoadBrandAsync(
+                dto.BrandManagementId,
+                null);
+
         (string serviceName, int minutes, decimal charge) =
             ValidateInput(
-                dto.ServiceName,
+                BuiltName(subCategory, brand),
                 dto.StandardMinutes,
                 dto.ServiceCharge);
 
@@ -713,6 +957,9 @@ public class CustomizedServicesRepository :
 
                 ServiceSubCategoryId =
                     subCategory.ServiceSubCategoryId,
+
+                BrandManagementId =
+                    brand.BrandManagementId,
 
                 ServiceName =
                     serviceName,
@@ -763,6 +1010,8 @@ public class CustomizedServicesRepository :
             userId);
 
         await _context.SaveChangesAsync();
+
+        await SaveChecklistAsync(entity, dto.ChecklistLaborChartIds, userId);
 
         AddHistory(
             entity,
@@ -854,9 +1103,14 @@ public class CustomizedServicesRepository :
             await ResolveLedgerParentAsync(
                 subCategory);
 
+        BrandManagementEntity brand =
+            await LoadBrandAsync(
+                dto.BrandManagementId,
+                entity.BrandManagementId);
+
         (string serviceName, int minutes, decimal charge) =
             ValidateInput(
-                dto.ServiceName,
+                BuiltName(subCategory, brand),
                 dto.StandardMinutes,
                 dto.ServiceCharge);
 
@@ -867,6 +1121,9 @@ public class CustomizedServicesRepository :
 
         entity.ServiceName =
             serviceName;
+
+        entity.BrandManagementId =
+            brand.BrandManagementId;
 
         entity.StandardMinutes =
             minutes;
@@ -913,10 +1170,13 @@ public class CustomizedServicesRepository :
 
         await _context.SaveChangesAsync();
 
+        bool checklistChanged =
+            await SaveChecklistAsync(entity, dto.ChecklistLaborChartIds, userId);
+
         AddHistory(
             entity,
             "Update",
-            "Updated",
+            checklistChanged ? "Updated (checklist changed)" : "Updated",
             userId);
 
         await _context.SaveChangesAsync();

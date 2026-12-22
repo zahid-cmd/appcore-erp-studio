@@ -52,6 +52,22 @@
                 (rangeChange)="onRangeChange($event)">
             </app-date-range>
 
+            <!-- Daily Cash Remittance : the cash of the service center
+                 (red while cash of an earlier day is not remitted) -->
+            @if (cash)
+            {
+                <button
+                    pageToolbarRight
+                    type="button"
+                    class="so-cash-btn"
+                    [class.so-cash-btn-bad]="cash.Blocked"
+                    [title]="cashTitle"
+                    (click)="openCash()">
+                    <i class="fas fa-vault"></i>
+                    Cash Tk {{ money(cash.Balance) }}
+                </button>
+            }
+
             <!-- status (was the tabs) -->
             <app-search-dropdown
                 pageToolbarRight
@@ -82,6 +98,18 @@
                     (rowAction)="onRowAction($event)"
                     (view)="view($event)"
                     (sortChange)="onSort($event)">
+
+                    <!-- the Bike Delivery Token : big and bold, matched
+                         with the token of the customer (owner 2026-12-08) -->
+                    <ng-template
+                        #cellTemplate
+                        let-row>
+                        <span
+                            class="sv-token"
+                            [class.sv-token-done]="row.IsDelivered"
+                            title="Bike Delivery Token : match it with the token of the customer">{{ row.DeliveryToken }}</span>
+                    </ng-template>
+
                 </app-list-table>
 
             </div>
@@ -110,9 +138,20 @@
         {
             <app-due-collection-dialog
                 [target]="collectTarget"
+                (credit)="onCollectCredit($event)"
+                (date)="onCollectDate($event)"
                 (collect)="onCollectDue($event)"
                 (closed)="closeCollect()">
             </app-due-collection-dialog>
+        }
+
+        @if (cashOpen && cash)
+        {
+            <app-cash-remittance-dialog
+                [status]="cash"
+                (transfer)="onCashTransfer($event)"
+                (closed)="closeCash()">
+            </app-cash-remittance-dialog>
         }
     }
     @else
@@ -149,7 +188,8 @@
 
             <div
                 canvasBody
-                class="hp-split jc-split appcore-scrollbar">
+                class="hp-split jc-split si-form appcore-scrollbar"
+                [class.si-view]="mode === 'view'">
 
                 <!-- ============ LEFT : the invoice, its totals, its collection ============ -->
 
@@ -176,26 +216,25 @@
                         </app-document-terms>
                     </header>
 
-                    <div class="jc-two">
-
-                        <app-textbox
-                            label="Invoice No"
-                            [value]="mode === 'view' ? (doc?.InvoiceNo ?? '') : 'Given when it is posted'"
-                            [disabled]="true">
-                        </app-textbox>
-
-                        <app-datepicker
-                            label="Date"
-                            [required]="true"
-                            [disabled]="mode !== 'add'"
-                            [value]="$any(asDate(invoiceDate))"
-                            (valueChange)="onDate($event)">
-                        </app-datepicker>
-
-                    </div>
-
                     @if (mode === 'add')
                     {
+                        <div class="jc-two">
+
+                            <app-textbox
+                                label="Invoice No"
+                                value="Given when it is posted"
+                                [disabled]="true">
+                            </app-textbox>
+
+                            <app-datepicker
+                                label="Date"
+                                [required]="true"
+                                [value]="$any(asDate(invoiceDate))"
+                                (valueChange)="onDate($event)">
+                            </app-datepicker>
+
+                        </div>
+
                         <app-search-dropdown
                             label="Job Card"
                             placeholder="Select the job card (Work Done or Ready)"
@@ -210,85 +249,95 @@
 
                     @if (doc)
                     {
-                        <div class="jc-two">
+                        <!-- the invoice and its job card : read only, as a
+                             sheet (owner 2026-12-08 : no scroll) -->
 
-                            <app-textbox
-                                label="Job Card"
-                                [value]="doc.JobCardNo + '  (' + doc.JobType + ')'"
-                                [disabled]="true">
-                            </app-textbox>
+                        @if (mode === 'view')
+                        {
+                            <div class="si-hero">
 
-                            <app-textbox
-                                label="Service Center"
-                                [value]="doc.BranchName"
-                                [disabled]="true">
-                            </app-textbox>
+                                <span class="si-hero-icon"><i class="fas fa-file-invoice"></i></span>
 
-                            <app-textbox
-                                label="Customer"
-                                [value]="doc.CustomerName"
-                                [disabled]="true">
-                            </app-textbox>
+                                <span class="si-hero-text">
+                                    <small>Invoice No</small>
+                                    <b>{{ doc.InvoiceNo }}</b>
+                                </span>
 
-                            <app-textbox
-                                label="Mobile"
-                                [value]="doc.Mobile"
-                                [disabled]="true">
-                            </app-textbox>
+                                <span class="si-hero-text si-hero-date">
+                                    <small>Date</small>
+                                    <b>{{ dateText }}</b>
+                                </span>
 
-                            <app-textbox
-                                label="Model"
-                                [value]="doc.ModelName"
-                                [disabled]="true">
-                            </app-textbox>
+                            </div>
+                        }
 
-                            <app-textbox
-                                label="Bike"
-                                [value]="doc.RegistrationNo || doc.ChassisNo"
-                                [disabled]="true">
-                            </app-textbox>
+                        <div class="si-info">
 
-                        </div>
+                            <div class="si-cell si-wide">
+                                <small>Job Card</small>
+                                <b>{{ doc.JobCardNo }}</b>
+                                <em>{{ doc.JobType }}</em>
+                            </div>
 
-                        <div class="jc-two">
+                            <div class="si-cell">
+                                <small>Customer</small>
+                                <b>{{ doc.CustomerName }}</b>
+                            </div>
 
-                            <app-textbox
-                                label="Discount"
-                                placeholder="0.00"
-                                [value]="discount"
-                                [maxLength]="12"
-                                [disabled]="!canEdit"
-                                (valueChange)="onDiscount($event)">
-                            </app-textbox>
+                            <div class="si-cell">
+                                <small>Mobile</small>
+                                <b>{{ doc.Mobile }}</b>
+                            </div>
 
-                            <app-textbox
-                                label="Remarks"
-                                placeholder="Optional"
-                                [value]="remarks"
-                                [maxLength]="500"
-                                [disabled]="!canEdit"
-                                (valueChange)="onRemarks($event)">
-                            </app-textbox>
+                            <div class="si-cell">
+                                <small>Model</small>
+                                <b>{{ doc.ModelName }}</b>
+                            </div>
 
-                        </div>
+                            <div class="si-cell">
+                                <small>Bike</small>
+                                <b>{{ doc.RegistrationNo || doc.ChassisNo }}</b>
+                            </div>
 
-                        <!-- the totals -->
+                            <div class="si-cell si-wide">
+                                <small>Service Center</small>
+                                <b>{{ doc.BranchName }}</b>
+                            </div>
 
-                        <div class="si-sum">
-                            <span>Service Charges</span><b>{{ money(doc.LabourTotal) }}</b>
-                            <span>Spare Parts</span><b>{{ money(doc.PartsTotal - lubricantTotal) }}</b>
-                            <span>Lubricants</span><b>{{ money(lubricantTotal) }}</b>
-                            <span>Outside Works</span><b>{{ money(doc.OutsideTotal) }}</b>
-                            @if (memberDiscount > 0)
+                            @if (mode === 'view' && remarks)
                             {
-                                <span [title]="(doc.MembershipNo || '') + '  -  ' + (doc.MembershipCardName || '')">Membership Discount</span><b>{{ money(memberDiscount) }}</b>
+                                <div class="si-cell si-wide">
+                                    <small>Remarks</small>
+                                    <b>{{ remarks }}</b>
+                                </div>
                             }
-                            <span>VAT{{ pricing ? '  (calculating...)' : '' }}</span><b>{{ money(doc.VatTotal) }}</b>
-                            <span>Discount</span><b>{{ money(doc.Discount) }}</b>
-                            <span class="si-grand">Invoice total</span><b class="si-grand">{{ money(grandTotal) }}</b>
-                            <span>Collected</span><b>{{ money(paid) }}</b>
-                            <span [class.si-due]="due > 0">Due</span><b [class.si-due]="due > 0">{{ money(due) }}</b>
+
                         </div>
+
+                        @if (mode === 'add')
+                        {
+                            <div class="jc-two">
+
+                                <app-textbox
+                                    label="Discount"
+                                    placeholder="0.00"
+                                    [value]="discount"
+                                    [maxLength]="12"
+                                    [disabled]="!canEdit"
+                                    (valueChange)="onDiscount($event)">
+                                </app-textbox>
+
+                                <app-textbox
+                                    label="Remarks"
+                                    placeholder="Optional"
+                                    [value]="remarks"
+                                    [maxLength]="500"
+                                    [disabled]="!canEdit"
+                                    (valueChange)="onRemarks($event)">
+                                </app-textbox>
+
+                            </div>
+                        }
 
                         @for (text of blockers; track $index)
                         {
@@ -406,21 +455,33 @@
                                 </div>
                             }
 
-                            <div class="jc-two">
+                            <div
+                                class="si-deliver"
+                                [class.si-deliver-done]="doc.IsDelivered">
 
-                                <app-textbox
-                                    label="Bike"
-                                    [value]="doc.IsDelivered ? 'Delivered ' + dateTime(doc.DeliveredAt) : 'Not delivered yet'"
-                                    [disabled]="true">
-                                </app-textbox>
+                                <i class="fas fa-motorcycle"></i>
 
-                                <app-textbox
-                                    label="Service Return"
-                                    [value]="doc.ReturnNo || '-'"
-                                    [disabled]="true">
-                                </app-textbox>
+                                <span class="si-deliver-text">
+                                    <b>{{ doc.IsDelivered ? 'Bike delivered' : 'Bike not delivered yet' }}</b>
+                                    <small>{{ doc.IsDelivered ? dateTime(doc.DeliveredAt) : 'It is in the workshop' }}</small>
+                                </span>
+
+                                @if (doc.DeliveryToken)
+                                {
+                                    <span
+                                        class="si-deliver-token"
+                                        title="Bike Delivery Token : match it with the token of the customer">
+                                        <small>Delivery Token</small>
+                                        <b>{{ doc.DeliveryToken }}</b>
+                                    </span>
+                                }
 
                             </div>
+
+                            @if (doc.ReturnNo)
+                            {
+                                <span class="si-warn"><i class="fas fa-rotate-left"></i> Service Return : {{ doc.ReturnNo }}</span>
+                            }
 
                             <div class="jc-buttons si-buttons">
 
@@ -429,7 +490,8 @@
                                     <button
                                         type="button"
                                         class="hp-add"
-                                        [disabled]="isSaving"
+                                        [disabled]="isSaving || due > 0"
+                                        [title]="due > 0 ? 'Receive the due first (Receive Payment on the list) : the bike is delivered when Due is 0.00' : 'Hand the bike over to the customer'"
                                         (click)="deliverBike()">
                                         <i class="fas fa-motorcycle"></i>
                                         Deliver the bike
@@ -451,8 +513,6 @@
                         }
                     }
 
-                    <span class="hp-note">Parts are billed as they were issued to the job card (Parts Issues less Parts Returns), at the price on the job card. A free service posts what the brand pays back to its claim ledger (Free Service Claims).</span>
-
                 </section>
 
                 <!-- ============ RIGHT : the lines ============ -->
@@ -464,6 +524,9 @@
                         <span class="si-title">
                             <i class="fas fa-list"></i>
                             Invoice Lines
+                            <i
+                                class="fas fa-circle-info si-hint"
+                                title="Parts are billed as they were issued to the job card (Parts Issues less Parts Returns), at the price on the job card. A free service posts what the brand pays back to its claim ledger (Free Service Claims)."></i>
                         </span>
 
                         <span class="jc-total">
@@ -488,6 +551,8 @@
                             <span class="jc-right">VAT</span>
                             <span class="jc-right">Total</span>
                         </div>
+
+                        <div class="si-lines appcore-scrollbar">
 
                         <div class="si-group">Service Charges</div>
 
@@ -665,6 +730,42 @@
                                 <div class="pfx-empty si-none">No outside work.</div>
                             }
                         }
+
+                        </div>
+
+                        <!-- the summary : fixed under the lines, only the
+                             lines scroll (owner 2026-12-08) -->
+
+                        <div class="si-foot">
+
+                            <div class="si-break">
+                                <span><small>Service Charges</small><b>{{ money(doc.LabourTotal) }}</b></span>
+                                <span><small>Spare Parts</small><b>{{ money(doc.PartsTotal - lubricantTotal) }}</b></span>
+                                <span><small>Lubricants</small><b>{{ money(lubricantTotal) }}</b></span>
+                                <span><small>Outside Works</small><b>{{ money(doc.OutsideTotal) }}</b></span>
+                                <span><small>VAT{{ pricing ? '  (calculating...)' : '' }}</small><b>{{ money(doc.VatTotal) }}</b></span>
+                                <span><small>Discount</small><b>{{ money(doc.Discount) }}</b></span>
+                                @if (campaignDiscount > 0)
+                                {
+                                    <span [title]="(doc.CampaignNo || '') + '  -  ' + (doc.CampaignName || '')"><small>Campaign Discount</small><b>{{ money(campaignDiscount) }}</b></span>
+                                }
+                                @if (memberDiscount > 0)
+                                {
+                                    <span [title]="(doc.MembershipNo || '') + '  -  ' + (doc.MembershipCardName || '')"><small>Membership Discount</small><b>{{ money(memberDiscount) }}</b></span>
+                                }
+                            </div>
+
+                            <div class="si-sum">
+                                <span class="si-grand">Invoice total</span><b class="si-grand">{{ money(grandTotal) }}</b>
+                                <span>Collected</span><b>{{ money(paid) }}</b>
+                                @if (creditLeft > 0)
+                                {
+                                    <span>Credit Allowed</span><b>{{ money(creditLeft) }}</b>
+                                }
+                                <span [class.si-due]="due > 0">Due</span><b [class.si-due]="due > 0">{{ money(due) }}</b>
+                            </div>
+
+                        </div>
                     }
 
                 </section>
@@ -675,6 +776,49 @@
     }
 
     <app-toast></app-toast>
+
+    <!-- Deliver the Bike : the Delivery Date (owner 2026-12-10) -->
+    <app-form-modal
+        [opened]="!!deliverTarget"
+        title="Deliver the Bike"
+        [subtitle]="deliverTarget ? deliverTarget.JobCardNo + ' : ' + deliverTarget.CustomerName : ''"
+        icon="fas fa-motorcycle"
+        width="520px"
+        saveText="Deliver"
+        saveIcon="fas fa-check"
+        cancelText="Not yet"
+        [busy]="isSaving"
+        (save)="confirmDelivery()"
+        (closed)="closeDelivery()">
+
+        @if (deliverTarget)
+        {
+            <div class="sv-deliver">
+
+                <app-datepicker
+                    label="Delivery Date"
+                    [required]="true"
+                    [value]="deliverValue"
+                    [minDate]="deliverMin"
+                    [maxDate]="today"
+                    (valueChange)="onDeliverDate($event)">
+                </app-datepicker>
+
+                <p class="sv-deliver-note">
+                    <i class="fas fa-circle-info"></i>
+                    <span>
+                        The bike is handed over to the customer and the job card becomes Delivered.
+                        @if (deliverTarget.Token)
+                        {
+                            Match the Bike Delivery Token : <b>{{ deliverTarget.Token }}</b>.
+                        }
+                    </span>
+                </p>
+
+            </div>
+        }
+
+    </app-form-modal>
 
     <app-confirm-dialog></app-confirm-dialog>
 

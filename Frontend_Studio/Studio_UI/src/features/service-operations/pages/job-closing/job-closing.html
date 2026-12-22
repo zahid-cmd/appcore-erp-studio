@@ -27,6 +27,8 @@
                     command1Text="Close Job"
                     command1Icon="fas fa-file-invoice-dollar"
                     command1Permission="add"
+                    [command1Disabled]="!!cashBlock"
+                    [command1Title]="cashBlock"
                     (command1Click)="add()"
                     command2Text="Refresh"
                     command2Icon="fas fa-rotate-right"
@@ -65,6 +67,12 @@
             </div>
 
         </app-page-toolbar>
+
+        <!-- Daily Cash Remittance : why no job is closed now -->
+        @if (cashBlock)
+        {
+            <div class="jc-note jc-note-stop jc-list-stop"><i class="fas fa-circle-xmark"></i><span>Job closing is blocked : {{ cashBlock }}</span></div>
+        }
 
         <app-page-canvas
             [config]="listConfig">
@@ -270,8 +278,10 @@
                                 (valueChange)="onJob($event)">
                             </app-search-dropdown>
 
+                            <!-- Bill Date (owner 2026-12-11) : it follows the
+                                 date of the job (Work Done), changeable -->
                             <app-datepicker
-                                label="Date"
+                                label="Bill Date"
                                 [required]="true"
                                 [value]="$any(asDate(closeDate))"
                                 (valueChange)="onDate($event)">
@@ -281,7 +291,8 @@
                                 label="Item Disc. %"
                                 placeholder="0"
                                 [value]="itemPercent"
-                                [disabled]="itemAmount.trim() !== ''"
+                                [disabled]="itemLocked || itemAmount.trim() !== ''"
+                                [title]="itemLocked ? itemLockedText : ''"
                                 [maxLength]="6"
                                 (valueChange)="onItemPercent($event)">
                             </app-textbox>
@@ -290,7 +301,8 @@
                                 label="Item Disc. Amt"
                                 placeholder="0.00"
                                 [value]="itemAmount"
-                                [disabled]="itemPercent.trim() !== ''"
+                                [disabled]="itemLocked || itemPercent.trim() !== ''"
+                                [title]="itemLocked ? itemLockedText : ''"
                                 [maxLength]="12"
                                 (valueChange)="onItemAmount($event)">
                             </app-textbox>
@@ -361,6 +373,7 @@
                         <div class="jc-row jr-head">
                             <span>#</span>
                             <span>Item</span>
+                            <span>Category</span>
                             <span class="jr-right">Qty</span>
                             <span class="jr-right">Rate</span>
                             <span class="jr-right">Amount</span>
@@ -396,13 +409,20 @@
                                             <small>{{ line.ItemCode }}{{ line.Note ? '   ' + line.Note : '' }}</small>
                                         </span>
 
+                                        <!-- the sub category, its category under it
+                                             (owner 2026-12-14) -->
+                                        <span class="jr-name jc-cat">
+                                            <b>{{ line.SubCategoryName || line.CategoryName || '' }}</b>
+                                            <small>{{ line.SubCategoryName ? line.CategoryName : '' }}</small>
+                                        </span>
+
                                         <span class="jr-amount">{{ quantityOf(line.Quantity) }}</span>
 
                                         <span class="jr-amount">{{ money(line.Rate) }}</span>
 
                                         <span class="jr-amount">{{ money(line.Amount) }}</span>
 
-                                        <span class="jr-amount" [class.jc-left-out]="(line.Discount ?? 0) > 0">{{ line.Discount ? '- ' + money(line.Discount) : '' }}</span>
+                                        <span class="jr-amount jc-disc" [class.jc-left-out]="(line.Discount ?? 0) > 0" [title]="discountTitle(line)">{{ line.Discount ? '- ' + money(line.Discount) : '' }}@if (discountWord(line); as word) {<small>{{ word }}</small>}</span>
 
                                         <span class="jr-amount">{{ money(line.VatAmount) }}</span>
 
@@ -439,6 +459,8 @@
                             <span class="jr-right">Qty</span>
                             <span class="jr-right">Rate</span>
                             <span class="jr-right">Amount</span>
+                            <span class="jr-right">Discount</span>
+                            <span class="jr-right">Net</span>
                         </div>
 
                         <div class="jr-rows appcore-scrollbar">
@@ -454,6 +476,16 @@
                                     <span class="jr-amount">{{ quantityOf(service.Quantity) }}</span>
                                     <span class="jr-amount">{{ money(service.Rate) }}</span>
                                     <span class="jr-amount">{{ money(service.Amount) }}</span>
+                                    @if (billLine('Service', service); as b)
+                                    {
+                                        <span class="jr-amount jc-disc" [class.jc-left-out]="(b.Discount ?? 0) > 0" [title]="discountTitle(b)">{{ b.Discount ? '- ' + money(b.Discount) : '-' }}@if (discountWord(b); as word) {<small>{{ word }}</small>}</span>
+                                        <span class="jr-amount jc-net"><b>{{ money(billNet(b)) }}</b></span>
+                                    }
+                                    @else
+                                    {
+                                        <span class="jr-amount">-</span>
+                                        <span class="jr-amount">-</span>
+                                    }
                                 </div>
                             }
                             @empty
@@ -487,6 +519,9 @@
                             <span class="jr-right">On Job</span>
                             <span class="jr-right">Remaining</span>
                             <span class="jr-right">Rate</span>
+                            <span class="jr-right" title="What is billed : on the job x rate">Amount</span>
+                            <span class="jr-right">Discount</span>
+                            <span class="jr-right">Net</span>
                         </div>
 
                         <div class="jr-rows appcore-scrollbar">
@@ -505,6 +540,17 @@
                                     <span class="jr-amount"><b>{{ quantityOf(part.OnJob) }}</b></span>
                                     <span class="jr-amount" [class.jc-left-out]="part.Remaining > 0">{{ quantityOf(part.Remaining) }}</span>
                                     <span class="jr-amount">{{ money(part.Rate) }}</span>
+                                    <span class="jr-amount">{{ money(billLine('Part', part)?.Amount ?? 0) }}</span>
+                                    @if (billLine('Part', part); as b)
+                                    {
+                                        <span class="jr-amount jc-disc" [class.jc-left-out]="(b.Discount ?? 0) > 0" [title]="discountTitle(b)">{{ b.Discount ? '- ' + money(b.Discount) : '-' }}@if (discountWord(b); as word) {<small>{{ word }}</small>}</span>
+                                        <span class="jr-amount jc-net"><b>{{ money(billNet(b)) }}</b></span>
+                                    }
+                                    @else
+                                    {
+                                        <span class="jr-amount">-</span>
+                                        <span class="jr-amount">-</span>
+                                    }
                                 </div>
                             }
                             @empty
@@ -535,7 +581,6 @@
                                         </span>
                                         <span class="jr-amount">{{ quantityOf(move.Quantity) }}</span>
                                         <span class="jr-amount">{{ move.Returned > 0 ? quantityOf(move.Returned) + ' returned' : '' }}</span>
-                                        <span class="jr-amount">{{ money(move.Cost) }}</span>
                                     </div>
                                 }
                                 @empty
@@ -564,7 +609,6 @@
                                         </span>
                                         <span class="jr-amount">{{ quantityOf(move.Quantity) }}</span>
                                         <span></span>
-                                        <span class="jr-amount">{{ money(move.Cost) }}</span>
                                     </div>
                                 }
                                 @empty
@@ -598,7 +642,6 @@
                                 </span>
                                 <span>{{ row.VendorName || '-' }}</span>
                                 <span class="jr-amount">{{ quantityOf(row.Quantity) }}</span>
-                                <span class="jr-amount">{{ money(row.Cost) }}</span>
                                 <span class="jr-amount"><b>{{ money(row.Amount) }}</b></span>
                                 <span></span>
                             </div>
@@ -624,7 +667,6 @@
                             <span>Work / Part</span>
                             <span>Vendor</span>
                             <span class="jr-right">Qty</span>
-                            <span class="jr-right">Cost</span>
                             <span class="jr-right">Billed</span>
                             <span></span>
                         </div>
@@ -739,28 +781,45 @@
                         <div class="se-card-header">
                             <i class="fas fa-list-check"></i>
                             <span>Checklist</span>
+                            @if (checklistCount('Not OK') > 0)
+                            {
+                                <small class="jc-check-chip is-bad">{{ checklistCount('Not OK') }} Not OK</small>
+                            }
+                            @if (checklistCount('') > 0)
+                            {
+                                <small class="jc-check-chip is-none">{{ checklistCount('') }} not marked</small>
+                            }
+                            <small class="jc-check-chip is-ok">{{ checklistCount('OK') }} OK</small>
                             <small>{{ checklist.length }} {{ checklist.length === 1 ? 'item' : 'items' }}</small>
-                        </div>
-
-                        <div class="jc-row jc-row-three jr-head">
-                            <span>#</span>
-                            <span>Item</span>
-                            <span>Result</span>
-                            <span>Note</span>
                         </div>
 
                         <div class="jr-rows appcore-scrollbar">
 
-                            @for (item of checklist; track $index; let i = $index)
-                            {
-                                <div class="jc-row jc-row-three jr-line">
-                                    <span class="jr-no">{{ i + 1 }}</span>
-                                    <span class="jr-name"><b>{{ item.ItemName }}</b></span>
-                                    <span class="jc-mark" [class.is-ok]="item.Result === 'OK'" [class.is-bad]="item.Result === 'Not OK'">{{ item.Result || 'Not marked' }}</span>
-                                    <span>{{ item.Note }}</span>
-                                </div>
-                            }
-                            @empty
+                            <!-- tiles : the item, its note under it, the result as a pill
+                                 (owner 2026-12-15) -->
+                            <div class="jc-checks">
+
+                                @for (item of checklist; track $index; let i = $index)
+                                {
+                                    <div class="jc-check" [attr.data-result]="item.Result || 'None'">
+                                        <span class="jc-check-no">{{ i + 1 }}</span>
+                                        <span class="jc-check-text">
+                                            <b>{{ item.ItemName }}</b>
+                                            @if (item.Note)
+                                            {
+                                                <small>{{ item.Note }}</small>
+                                            }
+                                        </span>
+                                        <span class="jc-check-pill">
+                                            <i class="fas" [class.fa-check]="item.Result === 'OK'" [class.fa-xmark]="item.Result === 'Not OK'" [class.fa-minus]="item.Result === 'N/A'" [class.fa-question]="!item.Result"></i>
+                                            {{ item.Result || 'Not marked' }}
+                                        </span>
+                                    </div>
+                                }
+
+                            </div>
+
+                            @if (checklist.length === 0)
                             {
                                 <div class="jr-empty">{{ noneText || 'The job card has no checklist.' }}</div>
                             }
@@ -787,7 +846,7 @@
                             @if (card; as c)
                             {
                                 <div class="jr-facts">
-                                    <div><span>Opened</span><b>{{ dateTime(c.CheckInAt) || day(c.JobDate) }}</b></div>
+                                    <div><span>Opened</span><b>{{ day(c.JobDate) || '-' }}</b></div>
                                     <div><span>Promised</span><b>{{ dateTime(c.PromisedAt) || '-' }}</b></div>
                                     <div><span>Service Type</span><b>{{ c.JobType || '-' }}</b></div>
                                     <div><span>Status</span><b>{{ statusShown(c.Status) }}</b></div>
@@ -843,7 +902,7 @@
                                     <div class="jc-row jc-row-three jr-line">
                                         <span class="jr-no">{{ i + 1 }}</span>
                                         <span class="jr-name"><b>{{ statusShown(step.Status) }}</b></span>
-                                        <span>{{ dateTime(step.ChangedAt) }}</span>
+                                        <span>{{ step.DocumentDay || '-' }}</span>
                                         <span>{{ step.Note }}</span>
                                     </div>
                                 }
@@ -864,7 +923,10 @@
 
                 <aside class="ws-panel">
 
-                    <div class="ws-hero">
+                    <!-- many lines in the totals (membership / campaign) : the
+                         drawing goes and the lines get tighter, so the Bill
+                         Total stays on screen (owner 2026-12-12) -->
+                    <div class="ws-hero" [class.jc-many]="!!job && (!!shown?.MembershipNo || !!shown?.CampaignNo)">
 
                         <app-workspace-art theme="bike"></app-workspace-art>
 
@@ -906,7 +968,11 @@
                             {
                                 <div class="jc-less" [title]="(shown?.MembershipNo || '') + '  -  ' + (shown?.MembershipCardName || '')"><span>Membership Discount</span><b>- {{ money(memberDiscount) }}</b></div>
                             }
-                            <div class="jc-less"><span>Item Discount</span><b>- {{ money(itemDiscountShown) }}</b></div>
+                            @if (shown?.CampaignNo)
+                            {
+                                <div class="jc-less" [title]="campaignTitle"><span>Campaign Discount <small>{{ shown?.CampaignNo }}</small></span><b>- {{ money(campaignDiscount) }}</b></div>
+                            }
+                            <div class="jc-less" [title]="itemLocked ? itemLockedText : ''"><span>Item Discount{{ itemLocked ? ' (not allowed)' : '' }}</span><b>- {{ money(itemDiscountShown) }}</b></div>
                             <div><span>VAT</span><b>{{ money(shown?.VatTotal ?? 0) }}</b></div>
                             <div><span>Round Off</span><b>- {{ money(shown?.Discount ?? 0) }}</b></div>
                             <div class="jc-grand"><span>Bill Total</span><b>{{ money(shown?.GrandTotal ?? 0) }}</b></div>

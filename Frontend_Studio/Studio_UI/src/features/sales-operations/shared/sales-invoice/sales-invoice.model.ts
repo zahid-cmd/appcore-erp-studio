@@ -425,6 +425,9 @@ export interface SalesInvoiceSwitches
     // 0031
     AllowWalkInCustomers:
         boolean;
+    // 0123 MB / 0124 SP / 0125 AC : Stop Sale While Customer Owes
+    StopSaleOnDue?:
+        boolean;
     // 0032
     SellAtBatchMrp:
         boolean;
@@ -957,6 +960,9 @@ export interface SalesInvoice
     MembershipDiscountPercent:
         number;
     VatApplicable:
+        boolean;
+    // SP : Workshop Configuration, "Show VAT on Prints"
+    ShowVatOnPrint?:
         boolean;
     InvoiceSpecialType:
         SalesInvoiceSpecialType;

@@ -497,12 +497,27 @@ export const PRINT_SOURCES:
             import('../../features/service-operations/print/location-chart.print')
                 .then(module => module.LOCATION_CHART_ALL_PRINT),
 
+    // Accounts & Finance : Receivable Against Sales / Accounts
+    // Payable; the id is "<report>~<view>~<branch id>~<type>~<text>"
+    'party-dues':
+        () =>
+            import('../../features/accounts-finance/accounting-registers/party-dues/party-dues.print')
+                .then(module => module.PARTY_DUES_PRINT),
+
     // Service Operations : Work In Progress, the parts on the open
     // jobs; the id is "<branch id>~<search text>"
     'workshop-wip':
         () =>
             import('../../features/service-operations/print/work-in-progress.print')
                 .then(module => module.WORK_IN_PROGRESS_PRINT),
+
+    // Service Operations : a report of Service Reports (the Service
+    // Campaign summary / details); the id is
+    // "<report>~<from>~<to>~<branch id>~<search text>"
+    'service-report':
+        () =>
+            import('../../features/service-operations/print/service-report.print')
+                .then(module => module.SERVICE_REPORT_PRINT),
 
     // Service Operations : a service estimate, read by its public id
     'service-estimate':
@@ -624,6 +639,14 @@ export const PRINT_SOURCES:
         () =>
             import('../../features/procurement/purchase-analysis/lifting/lifting.print')
                 .then(module => module.LIFTING_PRINT),
+
+    // Service Operations : Service Tools : the tool register, the
+    // holders, and one count / bay handover sheet (the id is the
+    // page's token)
+    'service-tools':
+        () =>
+            import('../../features/service-operations/service-tools/service-tools.print')
+                .then(module => module.SERVICE_TOOLS_PRINT),
 
     // Membership Management : the Membership Status list as on
     // screen (tab, card, search; the id is the page's token)

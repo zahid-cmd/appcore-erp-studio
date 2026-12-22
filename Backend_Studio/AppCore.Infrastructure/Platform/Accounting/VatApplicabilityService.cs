@@ -48,6 +48,9 @@ public class VatApplicabilityService
 
     public const string SalesAc = "CFG-MOD-013-0004";
 
+    // Service Charges of the workshop (sales only, owner 2026-12-09)
+    public const string SalesSv = "CFG-MOD-013-0005";
+
     private static readonly string[] DateFormats =
         { "yyyy-MM-dd", "dd-MM-yyyy", "dd/MM/yyyy", "d-M-yyyy", "d/M/yyyy" };
 
@@ -100,6 +103,15 @@ public class VatApplicabilityService
                 ProductLine = line,
                 Date = date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
             };
+
+        // Service Charges : a sales switch only
+        if (line == "SV")
+        {
+            (result.SalesVatApplicable, result.SalesSince) =
+                await StateOnAsync(SalesSv, date);
+
+            return result;
+        }
 
         (string? purchaseCode, string? salesCode) =
             line switch
@@ -162,7 +174,9 @@ public class VatApplicabilityService
     // current state from its Effective From. When the date is
     // moved (e.g. ON from 30-Oct corrected to ON from 31-Oct),
     // the run is replaced, so before the new date the earlier
-    // state (OFF) holds again. Earlier periods are never touched.
+    // state (OFF) holds again. Periods before the date given are
+    // never touched; a row dated on or after it is overridden by
+    // the state given now and is removed.
     //===========================================================
 
     private sealed class RunRow
@@ -228,8 +242,25 @@ public class VatApplicabilityService
             ??
             (run.Count > 0 ? run[0].EffectiveFrom : Today());
 
-        // Already exactly one row with this state and date
-        if (run.Count == 1 && run[0].EffectiveFrom == effective)
+        // A row of the earlier runs dated on or after this date
+        // (owner 2026-12-12 : ON given back from 01-Jul-2024 left an
+        // OFF of 29-Oct-2026 standing, so bills of November had no
+        // VAT). The state given now holds from its date onwards :
+        // such a row is overridden and goes with the write below.
+        int overridden =
+            await _context.Database
+                .SqlQuery<int>(
+                    $@"SELECT CAST(COUNT(*) AS integer) AS ""Value""
+                       FROM ""VatApplicabilityHistory""
+                       WHERE ""ConfigurationCode"" = {code}
+                         AND ""VatApplicabilityHistoryId"" <= {lastOpposite}
+                         AND ""EffectiveFrom"" >= {effective}")
+                .FirstAsync();
+
+        // Already exactly one row with this state and date, and
+        // nothing after it
+
+        if (run.Count == 1 && run[0].EffectiveFrom == effective && overridden == 0)
         {
             return;
         }
@@ -249,6 +280,14 @@ public class VatApplicabilityService
                 $@"DELETE FROM ""VatApplicabilityHistory""
                    WHERE ""ConfigurationCode"" = {code}
                      AND ""VatApplicabilityHistoryId"" > {lastOpposite}");
+        }
+
+        if (overridden > 0)
+        {
+            await _context.Database.ExecuteSqlInterpolatedAsync(
+                $@"DELETE FROM ""VatApplicabilityHistory""
+                   WHERE ""ConfigurationCode"" = {code}
+                     AND ""EffectiveFrom"" >= {effective}");
         }
 
         await _context.Database.ExecuteSqlInterpolatedAsync(

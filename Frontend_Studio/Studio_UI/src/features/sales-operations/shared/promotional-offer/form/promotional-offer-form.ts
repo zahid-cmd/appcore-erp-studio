@@ -72,6 +72,8 @@ import
 {
     PromotionalOffer,
     PromotionalOfferDefaults,
+    PromotionalOfferFreeService,
+    PromotionalOfferWork,
     PromotionalOfferOption,
     PromotionalTargetType,
     SavePromotionalOffer
@@ -394,10 +396,120 @@ export class PromotionalOfferForm
     // Service Campaign : free service on / off
     freeServiceOn = true;
 
-    // Service Campaign (owner 2026-11-13 02:15) : two screens in
-    // one canvas, 1 = Bikes (eligible models + free service),
-    // 2 = Parts (parts discount rows); Next / Back on the right
-    scStep: 1 | 2 = 1;
+    // Service Campaign (owner 2026-12-11) : four screens in one
+    // canvas, 1 = Campaign, 2 = Free Service, 3 = Bikes (eligible
+    // models), 4 = Parts & Lubricants (discount rows); steps and
+    // Back / Next on the right
+    scStep: 1 | 2 | 3 | 4 = 3;
+
+    // The master details stay on top (owner 2026-12-11) : the
+    // steps are the three parts under them
+    // Owner 2026-12-12 : Bikes first, then Free Service, then
+    // Parts (no = the screen's own number, kept as built)
+    readonly scSteps =
+    [
+        { no:3, label:'Bikes' },
+        { no:2, label:'Free Service' },
+        { no:4, label:'Parts & Lubricants' }
+    ];
+
+    get scIndex(): number
+    {
+        return this.scSteps.findIndex(x => x.no === this.scStep);
+    }
+
+    // Back (-1) / Next (+1) in the order of the steps bar
+    onScMove(delta: number): void
+    {
+        const next = this.scSteps[this.scIndex + delta];
+
+        if (next)
+        {
+            this.onScStep(next.no);
+        }
+    }
+
+    // What each step holds now, beside its name
+    stepNote(no: number): string
+    {
+        switch (no)
+        {
+            case 1: return (this.offerName || '').trim() || 'Name, brand, dates';
+            case 2: return this.freeService ? this.freeService.Name : 'None';
+            case 3: return this.eligibleText;
+            default: return this.partsText;
+        }
+    }
+
+    // The ONE Customized Service that is free (null = none)
+    freeServiceId: number | null = null;
+
+    get freeServices(): PromotionalOfferFreeService[]
+    {
+        return this.defaults?.FreeServices ?? [];
+    }
+
+    get freeService(): PromotionalOfferFreeService | null
+    {
+        return this.freeServices.find(x => x.Id === this.freeServiceId) ?? null;
+    }
+
+    // The services of the campaign's brand, by code; 0 = none
+    get freeServiceItems(): any[]
+    {
+        const rows =
+            this.freeServices
+                .filter(x => !!this.brandId && (x.BrandId == null || x.BrandId === this.brandId))
+                .map(x => ({ label:`${x.Name} || ${x.Code} || Taka ${money(x.Charge)}`, value:x.Id }));
+
+        return [{ label:'No Free Service (parts discount only)', value:0 }, ...rows];
+    }
+
+    get freeWorks(): PromotionalOfferWork[]
+    {
+        return this.freeService?.Works ?? [];
+    }
+
+    get freeWorksMinutes(): number
+    {
+        return this.freeWorks.reduce((sum, x) => sum + (x.Minutes || 0), 0);
+    }
+
+    get freeWorksCharge(): number
+    {
+        return this.freeWorks.reduce((sum, x) => sum + (x.Charge || 0), 0);
+    }
+
+    get freeServiceChip(): string
+    {
+        return this.freeService ? `${this.freeWorks.length} ${this.freeWorks.length === 1 ? 'work' : 'works'} waived` : 'None';
+    }
+
+    get freeServiceLabel(): string
+    {
+        return this.freeService?.Name || this.saved?.FreeServiceName || 'No free service';
+    }
+
+    get partsText(): string
+    {
+        const parts = this.coverage.filter(r => r.TargetType !== 'Model');
+
+        const covered = parts.filter(r => !r.IsExcluded).length;
+
+        return covered === 0 ? 'No discount' : `${covered} discount ${covered === 1 ? 'row' : 'rows'}`;
+    }
+
+    onFreeService(value: any): void
+    {
+        const id = Number(value ?? 0);
+
+        this.freeServiceId = id > 0 ? id : null;
+    }
+
+    money(value: number): string
+    {
+        return money(value);
+    }
 
     terms = '';
 
@@ -882,7 +994,8 @@ export class PromotionalOfferForm
         this.freeServiceText = '1';
         this.claimDaysText = '0';
         this.freeServiceOn = true;
-        this.scStep = 1;
+        this.freeServiceId = null;
+        this.scStep = 3;
         this.scTypeId = 1;
         this.terms = '';
         this.coverage = [];
@@ -914,7 +1027,8 @@ export class PromotionalOfferForm
         this.claimDaysText = String(offer.ClaimDays || 0);
         // Service Campaign : always one free service per bike
         this.freeServiceOn = true;
-        this.scStep = 1;
+        this.freeServiceId = offer.FreeCustomizedServiceId ?? null;
+        this.scStep = 3;
         this.terms = offer.Terms;
 
         // An older Service Center draft (Free Service / Parts
@@ -1169,6 +1283,17 @@ export class PromotionalOfferForm
     onBrandChange(value: any): void
     {
         this.brandId = value === null || value === undefined || value === '' ? null : Number(value);
+
+        // The free service belongs to one brand
+        if (this.freeService && this.freeService.BrandId != null && this.freeService.BrandId !== this.brandId)
+        {
+            this.freeServiceId = null;
+        }
+
+        if (!this.brandId)
+        {
+            this.freeServiceId = null;
+        }
 
         this.buildChoices();
 
@@ -1920,7 +2045,12 @@ export class PromotionalOfferForm
             return rows;
         }
 
-        return rows.filter(x => (x.row.TargetType === 'Model') === (this.scStep === 1));
+        if (this.scStep < 3)
+        {
+            return [];
+        }
+
+        return rows.filter(x => (x.row.TargetType === 'Model') === (this.scStep === 3));
     }
 
     get tableTitle(): string
@@ -1930,7 +2060,23 @@ export class PromotionalOfferForm
             return 'Coverage';
         }
 
-        return this.scStep === 1 ? 'Bikes : Eligible Models' : 'Parts : Discounts';
+        switch (this.scStep)
+        {
+            case 1: return 'Campaign Summary';
+            case 2: return 'Free Service : Works Waived';
+            case 3: return 'Bikes : Eligible Models';
+            default: return 'Parts & Lubricants : Discounts';
+        }
+    }
+
+    get tableIcon(): string
+    {
+        if (!this.isServiceCampaign)
+        {
+            return 'fas fa-list-check';
+        }
+
+        return ['fas fa-bullhorn', 'fas fa-screwdriver-wrench', 'fas fa-motorcycle', 'fas fa-gears'][this.scStep - 1];
     }
 
     get tableCount(): string
@@ -1941,6 +2087,16 @@ export class PromotionalOfferForm
         }
 
         if (this.scStep === 1)
+        {
+            return this.status || 'Draft';
+        }
+
+        if (this.scStep === 2)
+        {
+            return this.freeServiceChip;
+        }
+
+        if (this.scStep === 3)
         {
             return this.eligibleText;
         }
@@ -1961,21 +2117,21 @@ export class PromotionalOfferForm
             return 'Nothing covered yet. Pick in Add Coverage (left) and press Add. Double-click a row to edit it.';
         }
 
-        return this.scStep === 1
+        return this.scStep === 3
             ? 'No model chosen : the campaign is for every customer. Add models (left) to limit it.'
             : 'No parts discount. Add parts rows (left), or leave it empty for a free service only campaign.';
     }
 
-    onScStep(step: 1 | 2): void
+    onScStep(step: number): void
     {
-        if (this.scStep === step)
+        if (this.scStep === step || step < 2 || step > 4)
         {
             return;
         }
 
         this.resetPick();
 
-        this.scStep = step;
+        this.scStep = step as 1 | 2 | 3 | 4;
     }
 
     onFreeServiceOn(value: boolean): void
@@ -2486,7 +2642,7 @@ export class PromotionalOfferForm
 
     clearCoverage(): void
     {
-        const screen = this.isServiceCampaign ? (this.scStep === 1 ? 'eligible model' : 'parts') : 'coverage';
+        const screen = this.isServiceCampaign ? (this.scStep === 3 ? 'eligible model' : 'parts') : 'coverage';
 
         this.confirm.open(
             'Clear Coverage',
@@ -2495,7 +2651,7 @@ export class PromotionalOfferForm
             {
                 this.coverage =
                     this.isServiceCampaign
-                        ? this.coverage.filter(r => (r.TargetType === 'Model') !== (this.scStep === 1))
+                        ? this.coverage.filter(r => (r.TargetType === 'Model') !== (this.scStep === 3))
                         : [];
 
                 this.expandedModels.clear();
@@ -2572,9 +2728,11 @@ export class PromotionalOfferForm
             DiscountType:'Percent',
             DiscountValue:0,
             // Service Campaign : one free service per bike, never more
+            // Service Campaign : the one free Customized Service (or none)
+            FreeCustomizedServiceId:this.isServiceCampaign ? this.freeServiceId : null,
             FreeServiceCount:
                 this.isServiceCampaign
-                    ? 1
+                    ? (this.freeServiceId ? 1 : 0)
                     : this.isFreeService
                         ? parseNumber(this.freeServiceText)
                         : 0,
@@ -2669,8 +2827,16 @@ export class PromotionalOfferForm
 
         if (this.isServiceCampaign)
         {
-            // The free service is fixed (one per bike) : parts are
-            // optional
+            // A free service, or a parts discount, or both
+            if (!this.freeServiceId && !this.coverage.some(r => !r.IsExcluded && r.TargetType !== 'Model'))
+            {
+                return 'Pick the free service (step 2), or add a parts / lubricant discount (step 3).';
+            }
+
+            if (this.freeServiceId && !this.brandId)
+            {
+                return 'Pick the brand : a free service belongs to one brand.';
+            }
         }
         else if (!this.coverage.some(r => !r.IsExcluded))
         {

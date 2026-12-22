@@ -134,6 +134,32 @@ Routes =
                             m.PosRegistersRoutes
                     )
             },
+            //===========================================================
+            // Receivable Against Sales / Accounts Payable (hand-written,
+            // read-only, no Code Sync; owner 2026-12-09; menu rows by
+            // AccountingRegisters_PartyDues_Navigation.sql)
+            //===========================================================
+
+            {
+                path:'receivable-against-sales',
+                data:
+                {
+                    breadcrumb:'Receivable Against Sales'
+                },
+                loadComponent:() =>
+                    import('../party-dues/party-dues')
+                    .then(m => m.PartyDuesPage)
+            },
+            {
+                path:'accounts-payable',
+                data:
+                {
+                    breadcrumb:'Accounts Payable'
+                },
+                loadComponent:() =>
+                    import('../party-dues/party-dues')
+                    .then(m => m.PartyDuesPage)
+            },
             {
                 path:'emi-registers',
                 data:

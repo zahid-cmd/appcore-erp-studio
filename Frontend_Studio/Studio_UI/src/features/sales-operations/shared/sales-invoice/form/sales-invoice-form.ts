@@ -864,7 +864,39 @@ implements OnInit, OnDestroy
     get canAddLines():
         boolean
     {
-        return (this.hasCustomer && !this.saleStopped) || this.isQuotation;
+        return (this.hasCustomer && !this.addStopped) || this.isQuotation;
+    }
+
+    // (owner 2026-12-09) Credit tab and the customer already owes :
+    // the customer is picked as usual, but nothing is added (the
+    // Shelf, Add and the search are closed). Cash tab : he can buy.
+    get creditStopped():
+        boolean
+    {
+        return !this.isQuotation
+            && !this.isReadonly
+            // In-House EMI is the company's own credit too (owner
+            // 2026-12-09). Credit Card EMI is paid by the bank.
+            && (this.saleTab === 'Credit' || this.saleTab === 'InHouse')
+            && this.creditUsed > 0;
+    }
+
+    // Nothing can be added : Stop Sale Until Due Cleared, or a
+    // credit sale to a customer who owes
+    get addStopped():
+        boolean
+    {
+        return this.saleStopped || this.creditStopped;
+    }
+
+    get addStoppedText():
+        string
+    {
+        return this.saleStopped
+            ? 'No sale for this customer until his due is cleared : nothing can be added.'
+            : this.creditStopped
+                ? `The customer already owes ${formatMoney(this.creditUsed)} : no ${this.saleTab === 'InHouse' ? 'In-House EMI' : 'credit sale'} until it is collected, so nothing can be added. Receive the due first, or pick the Cash tab for a cash sale.`
+                : '';
     }
 
     // (owner 2026-12-01) Customer Profiles : Stop Sale Until Due
@@ -876,7 +908,7 @@ implements OnInit, OnDestroy
     {
         return !this.isQuotation
             && !this.isReadonly
-            && !!this.customer?.StopSaleOnDue
+            && (!!this.customer?.StopSaleOnDue || !!this.switches?.StopSaleOnDue)
             && (this.customer?.Balance ?? 0) > 0;
     }
 
@@ -2611,6 +2643,13 @@ implements OnInit, OnDestroy
 
             this.runQuote();
         }
+        else
+        {
+            // View : the Customer card showed Receivable 0.00 and
+            // "Cash only" for every customer (owner test 2026-12-09).
+            // The figures are read; the card of the sale stays.
+            this.refreshCustomer(true);
+        }
     }
 
     private entryFromLine
@@ -2665,7 +2704,12 @@ implements OnInit, OnDestroy
     }
 
     // Edit : the customer's balance, credit limit and membership
-    private refreshCustomer():
+    // figuresOnly (View) : only the balance and the credit limit;
+    // the membership of the sale is kept
+    private refreshCustomer
+    (
+        figuresOnly = false
+    ):
         void
     {
         const phone =
@@ -2695,7 +2739,14 @@ implements OnInit, OnDestroy
                         )
                         {
                             this.customer =
-                                result;
+                                figuresOnly && this.customer
+                                    ? {
+                                        ...this.customer,
+                                        Balance:result.Balance,
+                                        BalanceSide:result.BalanceSide,
+                                        CreditLimit:result.CreditLimit
+                                    }
+                                    : result;
 
                             this.refresh();
                         }
@@ -7269,7 +7320,7 @@ implements OnInit, OnDestroy
     addBike():
         void
     {
-        if (!this.hasCustomer)
+        if (!this.hasCustomer || this.addStopped)
         {
             return;
         }
@@ -8831,7 +8882,7 @@ implements OnInit, OnDestroy
 
         if (this.saleStopped)
         {
-            return `No sale for this customer : he owes ${formatMoney(this.customer?.Balance ?? 0)} and Stop Sale Until Due Cleared is ON (Customer Profiles). Receive the due first.`;
+            return `No sale for this customer : he owes ${formatMoney(this.customer?.Balance ?? 0)} and ${this.customer?.StopSaleOnDue ? 'Stop Sale Until Due Cleared is ON (Customer Profiles)' : 'the switch Stop Sale While Customer Owes is ON'}. Receive the due first.`;
         }
 
         const due =
@@ -9238,7 +9289,7 @@ implements OnInit, OnDestroy
     openBikeShelf():
         void
     {
-        if (!this.hasCustomer)
+        if (!this.hasCustomer || this.addStopped)
         {
             return;
         }
@@ -17204,13 +17255,22 @@ implements OnInit, OnDestroy
     // MB : Reverse Registration (posted; "Reverse Registration")
     //===========================================================
 
+    // Owner 2026-12-09 : after the post the registration is NOT
+    // reversed from the invoice. It is cancelled and refunded on
+    // Registration Management > Registration Fees. The link is
+    // never shown (the panel and its code stay, unused).
+    private readonly reverseFromInvoice =
+        false;
+
     get canReverseRegistration():
         boolean
     {
         const invoice =
             this.invoice;
 
-        return !this.isEditable
+        return this.reverseFromInvoice
+            &&
+            !this.isEditable
             &&
             !!invoice
             &&

@@ -182,15 +182,22 @@ public class WorkshopReportsRepository
 
         int late = jobs.Count(x => x.IsLate);
 
-        var busy =
-            running.Where(r => r.WorkshopBayId != null)
-                .GroupBy(r => r.WorkshopBayId!.Value)
-                .ToDictionary(g => g.Key, g => string.Join(", ", g.Select(r => open.First(c => c.JobCardId == r.JobCardId).JobCardNo).Distinct()));
-
         // The jobs of the technicians (owner 2026-11-19) : the first
         // job that is not done is in hand; the later ones, not
         // started yet, wait (as the Job Cards list marks them).
         string[] inHand = { Ws.Assigned, Ws.Allocated, Ws.InProgress, Ws.WaitingParts };
+
+        // A bay is busy with the job that runs in it (owner
+        // 2026-12-08 : the started job of the assignment counts, not
+        // only a technician's time entry)
+        var busy =
+            running.Where(r => r.WorkshopBayId != null)
+                .Select(r => new { BayId = r.WorkshopBayId!.Value, No = open.First(c => c.JobCardId == r.JobCardId).JobCardNo })
+                .Concat(
+                    open.Where(x => x.WorkshopBayId != null && x.WorkStartedAt != null && inHand.Contains(x.Status))
+                        .Select(x => new { BayId = x.WorkshopBayId!.Value, No = x.JobCardNo }))
+                .GroupBy(x => x.BayId)
+                .ToDictionary(g => g.Key, g => string.Join(", ", g.Select(x => x.No).Distinct()));
 
         Dictionary<long, string> employeeNames = (await Ws.EmployeesAsync(_context)).ToDictionary(x => x.Id, x => x.Name);
 
@@ -204,8 +211,14 @@ public class WorkshopReportsRepository
                 .Select(g => new WorkshopQueueDto
                 {
                     TechnicianName = employeeNames.TryGetValue(g.Key, out string? who) ? who : string.Empty,
-                    InHand = QueueJob(g.First()),
-                    Waiting = g.Skip(1).Where(x => x.Status == Ws.Assigned || x.Status == Ws.Allocated).Select(QueueJob).ToList()
+                    // in hand : the job whose work runs (owner 2026-12-08)
+                    InHand = QueueJob(g.FirstOrDefault(x => x.WorkStartedAt != null) ?? g.First()),
+                    Waiting =
+                        g.Where(x => x.JobCardId != (g.FirstOrDefault(s => s.WorkStartedAt != null) ?? g.First()).JobCardId
+                                  && x.WorkStartedAt == null
+                                  && x.Status != Ws.WaitingParts)
+                         .Select(QueueJob)
+                         .ToList()
                 })
                 .OrderByDescending(x => x.Waiting.Count).ThenBy(x => x.TechnicianName)
                 .ToList();
@@ -230,13 +243,39 @@ public class WorkshopReportsRepository
                             ModelName = x.ModelName,
                             Status = x.Status,
                             TechnicianName = x.TechnicianEmployeeId != null && employeeNames.TryGetValue(x.TechnicianEmployeeId.Value, out string? name) ? name : string.Empty,
-                            Working = running.Any(r => r.JobCardId == x.JobCardId),
+                            Working = x.WorkStartedAt != null || running.Any(r => r.JobCardId == x.JobCardId),
                             PromisedAt = Ws.Utc(x.PromisedAt),
                             IsLate = x.PromisedAt != null && x.PromisedAt < now
                         })
                         .ToList()
             })
             .ToList();
+
+        // Outside Bay (owner 2026-12-08) : the assigned jobs that are
+        // done outside the bays have their own row, so no running job
+        // is hidden
+        List<WorkshopRampJobDto> outside =
+            open.Where(x => x.WorkshopBayId == null && x.TechnicianEmployeeId != null && inHand.Contains(x.Status))
+                .OrderBy(x => x.JobCardId)
+                .Select(x => new WorkshopRampJobDto
+                {
+                    PublicId = x.PublicId,
+                    JobCardNo = x.JobCardNo,
+                    CustomerName = x.CustomerName,
+                    BikeNo = Bike(x.RegistrationNo, x.ChassisNo),
+                    ModelName = x.ModelName,
+                    Status = x.Status,
+                    TechnicianName = employeeNames.TryGetValue(x.TechnicianEmployeeId!.Value, out string? name) ? name : string.Empty,
+                    Working = x.WorkStartedAt != null || running.Any(r => r.JobCardId == x.JobCardId),
+                    PromisedAt = Ws.Utc(x.PromisedAt),
+                    IsLate = x.PromisedAt != null && x.PromisedAt < now
+                })
+                .ToList();
+
+        if (outside.Count > 0)
+        {
+            ramps.Add(new WorkshopRampDto { Name = "Outside Bay", BranchName = string.Empty, Jobs = outside });
+        }
 
         return new WorkshopDashboardDto
         {
@@ -338,6 +377,16 @@ public class WorkshopReportsRepository
                 await WorkInProgressAsync(result, branchId, find);
                 break;
 
+            // Service Campaign (owner 2026-12-11) : campaign by
+            // campaign, and bill by bill
+            case "campaign-summary":
+                await CampaignReportAsync(result, start, end, branchId, find, false);
+                break;
+
+            case "campaign-details":
+                await CampaignReportAsync(result, start, end, branchId, find, true);
+                break;
+
             default:
                 throw new KeyNotFoundException("The report was not found.");
         }
@@ -349,6 +398,223 @@ public class WorkshopReportsRepository
         }
 
         return result;
+    }
+
+    //===========================================================
+    // Service Campaign report (owner 2026-12-11) : the job bills of
+    // the period (bill date) that a Service Campaign took something
+    // off. A returned bill is left out.
+    //   service charges gone free  : the campaign's part of the
+    //                                discount on the service lines
+    //   spare parts / lubricants   : billed, and the campaign's
+    //                                discount on each
+    // Summary : one row per campaign, with the bikes served (a bike
+    // counted once) and the bills. Details : one row per bill.
+    //===========================================================
+    private async Task CampaignReportAsync(WsReportDto result, DateOnly start, DateOnly end, long? branchId, string find, bool details)
+    {
+        List<ServiceInvoices> invoices =
+            await _context.Set<ServiceInvoices>().AsNoTracking()
+                .Where(x => x.Status == Sb.Posted
+                            && x.PromotionalOfferId != null
+                            && x.InvoiceDate >= start && x.InvoiceDate <= end
+                            && (branchId == null || x.BranchId == branchId))
+                .OrderBy(x => x.PromotionalOfferNo).ThenBy(x => x.InvoiceDate).ThenBy(x => x.ServiceInvoiceId)
+                .ToListAsync();
+
+        List<long> cardIds = invoices.Select(x => x.JobCardId).Distinct().ToList();
+
+        var cards =
+            (await _context.Set<JobCards>().AsNoTracking()
+                .Where(x => cardIds.Contains(x.JobCardId))
+                .Select(x => new { x.JobCardId, x.JobCardNo, x.ModelName, x.RegistrationNo, x.ChassisNo })
+                .ToListAsync())
+            .ToDictionary(x => x.JobCardId);
+
+        if (find.Length > 0)
+        {
+            invoices =
+                invoices
+                    .Where(x => x.PromotionalOfferNo.ToLower().Contains(find)
+                                || x.CampaignName.ToLower().Contains(find)
+                                || x.InvoiceNo.ToLower().Contains(find)
+                                || x.CustomerName.ToLower().Contains(find)
+                                || x.Mobile.ToLower().Contains(find)
+                                || (cards.TryGetValue(x.JobCardId, out var c)
+                                    && (c.JobCardNo.ToLower().Contains(find)
+                                        || c.ModelName.ToLower().Contains(find)
+                                        || c.ChassisNo.ToLower().Contains(find)
+                                        || c.RegistrationNo.ToLower().Contains(find))))
+                    .ToList();
+        }
+
+        List<long> invoiceIds = invoices.Select(x => x.ServiceInvoiceId).ToList();
+
+        var lines =
+            await _context.Set<ServiceInvoiceLines>().AsNoTracking()
+                .Where(x => invoiceIds.Contains(x.ServiceInvoiceId))
+                .Select(x => new { x.ServiceInvoiceId, x.LineType, x.IsLubricant, x.Amount, x.CampaignDiscount })
+                .ToListAsync();
+
+        // bill -> its six figures
+        var figures =
+            lines
+                .GroupBy(x => x.ServiceInvoiceId)
+                .ToDictionary(
+                    g => g.Key,
+                    g => new
+                    {
+                        Service = g.Where(x => x.LineType == Sb.Service && x.Amount > 0m).Sum(x => x.Amount),
+                        ServiceFree = g.Where(x => x.LineType == Sb.Service).Sum(x => x.CampaignDiscount),
+                        Parts = g.Where(x => x.LineType == Sb.Part && !x.IsLubricant).Sum(x => x.Amount),
+                        PartsLess = g.Where(x => x.LineType == Sb.Part && !x.IsLubricant).Sum(x => x.CampaignDiscount),
+                        Lubricants = g.Where(x => x.LineType == Sb.Part && x.IsLubricant).Sum(x => x.Amount),
+                        LubricantsLess = g.Where(x => x.LineType == Sb.Part && x.IsLubricant).Sum(x => x.CampaignDiscount)
+                    });
+
+        decimal service = 0m, serviceFree = 0m, parts = 0m, partsLess = 0m, lubricants = 0m, lubricantsLess = 0m, given = 0m, billed = 0m;
+
+        string Day(DateOnly day) => day.ToString("dd-MMM-yyyy");
+
+        // the small second line : "Free 400.00", "Discount 25.00"
+        // (owner 2026-12-14 : the word Discount, not Less); nothing
+        // when the campaign took nothing off
+        string Less(string word, decimal value) => value == 0m ? string.Empty : $"{word} {Money(value)}";
+
+        string BikeKey(ServiceInvoices x) =>
+            cards.TryGetValue(x.JobCardId, out var c) && (c.ChassisNo.Length > 0 || c.RegistrationNo.Length > 0)
+                ? (c.ChassisNo.Length > 0 ? c.ChassisNo : c.RegistrationNo).ToUpper()
+                : $"JOB-{x.JobCardId}";
+
+        if (details)
+        {
+            result.Columns =
+                new()
+                {
+                    // the page is one screen wide (owner 2026-12-12) :
+                    // what the campaign took off is the small second
+                    // line under what was billed
+                    Col("Bill", "190px"), Sub("Date", 0), Col("Campaign", "170px"), Sub("Name", 2), Col("Job Card", "190px"), Sub("Type", 4),
+                    Col("Customer", "170px"), Sub("Mobile", 6), Col("Model", "150px"), Sub("Bike", 8),
+                    Col("Service", "110px", "right"), Sub("Service Free", 10),
+                    Col("Spare Parts", "110px", "right"), Sub("Parts Discount", 12),
+                    Col("Lubricants", "110px", "right"), Sub("Lubricant Discount", 14),
+                    Col("Discount", "120px", "right"), Col("Bill Amount", "120px", "right")
+                };
+
+            foreach (ServiceInvoices x in invoices)
+            {
+                figures.TryGetValue(x.ServiceInvoiceId, out var f);
+
+                cards.TryGetValue(x.JobCardId, out var c);
+
+                service += f?.Service ?? 0m;
+                serviceFree += f?.ServiceFree ?? 0m;
+                parts += f?.Parts ?? 0m;
+                partsLess += f?.PartsLess ?? 0m;
+                lubricants += f?.Lubricants ?? 0m;
+                lubricantsLess += f?.LubricantsLess ?? 0m;
+                given += x.CampaignDiscount;
+                billed += x.GrandTotal;
+
+                result.Rows.Add(new()
+                {
+                    x.InvoiceNo, Day(x.InvoiceDate), x.PromotionalOfferNo, x.CampaignName, c?.JobCardNo ?? string.Empty, x.JobType,
+                    x.CustomerName, x.Mobile, c?.ModelName ?? string.Empty, c == null ? string.Empty : Bike(c.RegistrationNo, c.ChassisNo),
+                    Money(f?.Service ?? 0m), Less("Free", f?.ServiceFree ?? 0m),
+                    Money(f?.Parts ?? 0m), Less("Discount", f?.PartsLess ?? 0m),
+                    Money(f?.Lubricants ?? 0m), Less("Discount", f?.LubricantsLess ?? 0m),
+                    Money(x.CampaignDiscount), Money(x.GrandTotal)
+                });
+            }
+
+            int bikes = invoices.Select(BikeKey).Distinct().Count();
+
+            result.Totals =
+                new()
+                {
+                    $"{invoices.Count} bill(s), {bikes} bike(s)", "", "", "", "", "", "", "", "", "",
+                    Money(service), Money(serviceFree), Money(parts), Money(partsLess), Money(lubricants), Money(lubricantsLess), Money(given), Money(billed)
+                };
+
+            return;
+        }
+
+        List<long> offerIds = invoices.Select(x => x.PromotionalOfferId!.Value).Distinct().ToList();
+
+        var offers =
+            (await _context.Set<AppCore.Domain.Entities.SalesOperations.Shared.PromotionalOffers>().AsNoTracking()
+                .Where(x => offerIds.Contains(x.PromotionalOfferId))
+                .Select(x => new { x.PromotionalOfferId, x.FundedBy, x.StartDate, x.EndDate, x.FreeServiceName, x.Status })
+                .ToListAsync())
+            .ToDictionary(x => x.PromotionalOfferId);
+
+        result.Columns =
+            new()
+            {
+                Col("Campaign", "240px"), Sub("Name", 0), Col("Period", "210px"), Sub("Free Service", 2), Col("Funded By", "110px"), Sub("Status", 4),
+                Col("Bikes", "80px", "right"), Col("Bills", "70px", "right"),
+                Col("Service", "120px", "right"), Sub("Service Free", 8),
+                Col("Spare Parts", "120px", "right"), Sub("Parts Discount", 10),
+                Col("Lubricants", "120px", "right"), Sub("Lubricant Discount", 12),
+                Col("Discount", "130px", "right"), Col("Bill Amount", "130px", "right")
+            };
+
+        int allBills = 0;
+
+        foreach (var g in invoices.GroupBy(x => x.PromotionalOfferId!.Value).OrderBy(g => g.First().PromotionalOfferNo))
+        {
+            ServiceInvoices first = g.First();
+
+            offers.TryGetValue(g.Key, out var offer);
+
+            decimal gService = 0m, gServiceFree = 0m, gParts = 0m, gPartsLess = 0m, gLubricants = 0m, gLubricantsLess = 0m;
+
+            foreach (ServiceInvoices x in g)
+            {
+                if (figures.TryGetValue(x.ServiceInvoiceId, out var f))
+                {
+                    gService += f.Service;
+                    gServiceFree += f.ServiceFree;
+                    gParts += f.Parts;
+                    gPartsLess += f.PartsLess;
+                    gLubricants += f.Lubricants;
+                    gLubricantsLess += f.LubricantsLess;
+                }
+            }
+
+            decimal gGiven = g.Sum(x => x.CampaignDiscount);
+
+            decimal gBilled = g.Sum(x => x.GrandTotal);
+
+            service += gService;
+            serviceFree += gServiceFree;
+            parts += gParts;
+            partsLess += gPartsLess;
+            lubricants += gLubricants;
+            lubricantsLess += gLubricantsLess;
+            given += gGiven;
+            billed += gBilled;
+            allBills += g.Count();
+
+            result.Rows.Add(new()
+            {
+                first.PromotionalOfferNo, first.CampaignName,
+                offer == null ? string.Empty : $"{Day(offer.StartDate)} to {Day(offer.EndDate)}",
+                offer == null ? string.Empty : (string.IsNullOrWhiteSpace(offer.FreeServiceName) ? "Parts discount only" : $"Free {offer.FreeServiceName}"),
+                offer?.FundedBy ?? string.Empty, offer?.Status ?? string.Empty,
+                g.Select(BikeKey).Distinct().Count().ToString(), g.Count().ToString(),
+                Money(gService), Less("Free", gServiceFree), Money(gParts), Less("Discount", gPartsLess), Money(gLubricants), Less("Discount", gLubricantsLess), Money(gGiven), Money(gBilled)
+            });
+        }
+
+        result.Totals =
+            new()
+            {
+                $"{result.Rows.Count} campaign(s)", "", "", "", "", "",
+                invoices.Select(BikeKey).Distinct().Count().ToString(), allBills.ToString(),
+                Money(service), Money(serviceFree), Money(parts), Money(partsLess), Money(lubricants), Money(lubricantsLess), Money(given), Money(billed)
+            };
     }
 
     private IQueryable<JobCards> CardsOf(DateOnly start, DateOnly end, long? branchId, string find) =>

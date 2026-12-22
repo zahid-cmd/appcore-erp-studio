@@ -142,6 +142,19 @@ public class WorkshopSwitchesDto
     // estimates are free)
     public long? EstimateChargeServiceId { get; set; }
 
+    // The Estimate Charge set on the page (owner 2026-12-18) : its
+    // name, its amount (0 : estimates are free) and its income
+    // ledger. With an amount the service above is not used.
+    // Switch "Estimate Charges Required in Estimate" : off, estimates
+    // are free
+    public bool EstimateChargeRequired { get; set; }
+
+    public string EstimateChargeName { get; set; } = string.Empty;
+
+    public decimal EstimateChargeAmount { get; set; }
+
+    public string EstimateChargeIncomeLedgerCode { get; set; } = string.Empty;
+
     // Parts can be issued to a job card without a requisition
     public bool IssueWithoutRequisition { get; set; } = true;
 
@@ -157,9 +170,24 @@ public class WorkshopSwitchesDto
     // the page action Credit Sale)
     public bool AllowCreditInvoice { get; set; }
 
+    // A bill that carries a membership discount can take an item
+    // discount on top (owner 2026-12-09). Off : it cannot - the card
+    // holder gets what his card gives.
+    public bool ItemDiscountForMembers { get; set; }
+
+    // The printed service invoice shows VAT (owner 2026-12-10) : the
+    // columns Value excl. VAT / VAT % / VAT and "Includes VAT". Off :
+    // they are left out of the print. Print only : the calculation
+    // and the journal are not touched.
+    public bool ShowVatOnInvoicePrint { get; set; } = true;
+
     // Picking a diagnosis on an estimate puts its labour and parts
     // on the estimate
     public bool DiagnosisSuggests { get; set; }
+
+    // Service Cafe : Cafe Sale Max Discount % (0 - 100). Left out
+    // of a save (null) : the value stays as it is.
+    public decimal? CafeMaxDiscountPercent { get; set; }
 }
 
 // The whole page in one call
@@ -176,6 +204,10 @@ public class WorkshopSetupDto
     // Customized services (Service Setup) : one of them is picked
     // as the Estimate Charge. Name carries the rate.
     public List<WsLookupDto> ChargeServices { get; set; } = new();
+
+    // The income ledgers (Account Class with Statement Type Income) :
+    // one is picked for the Estimate Charge. Code : the ledger code.
+    public List<WsLookupDto> ChargeLedgers { get; set; } = new();
 
     public List<WsLookupDto> Branches { get; set; } = new();
 
@@ -258,6 +290,9 @@ public class JobCardPartDto
     // Issued to the job, less what came back (the job card page shows
     // it before Work Done, owner 2026-12-06)
     public decimal Issued { get; set; }
+
+    // What came back by Parts Returns (owner 2026-12-09)
+    public decimal Returned { get; set; }
 }
 
 public class JobCardWorkEntryDto
@@ -303,7 +338,13 @@ public class JobCardStatusDto
 
     public string ChangedByName { get; set; } = string.Empty;
 
+    // the moment the step was entered in the system
     public DateTime ChangedAt { get; set; }
+
+    // The date of the document behind the step (owner 2026-12-11) :
+    // the job card, the parts issue or return, the bill, the
+    // delivery. '' : the step has no document of its own.
+    public string DocumentDay { get; set; } = string.Empty;
 }
 
 // A job card : the list gets the head only, one card gets it all
@@ -356,6 +397,11 @@ public class JobCardDto
 
     public long? ServiceVehicleScheduleId { get; set; }
 
+    // Special Service (owner 2026-12-11) : the Customized Service
+    // (Master Service ...) the job is opened for. Its charge goes on
+    // the job by itself; no scheduled or General Service with it.
+    public long? SpecialCustomizedServiceId { get; set; }
+
     // "2nd Free Service" ('' : none)
     public string ScheduleName { get; set; } = string.Empty;
 
@@ -371,6 +417,16 @@ public class JobCardDto
 
     // "MC-01-002-00001 · free service 2" ('' : none)
     public string MembershipText { get; set; } = string.Empty;
+
+    // The Service Campaign the bike falls under on the job date
+    // (owner 2026-12-11); null : none
+    public JobCardCampaignDto? Campaign { get; set; }
+
+    // The checklist of the job's own Customized Service (General /
+    // Special Service) : printed on the job card for the technician
+    public string ServiceChecklistName { get; set; } = string.Empty;
+
+    public List<JobCardCampaignWorkDto> ServiceWorks { get; set; } = new();
 
     public long? ServiceEnquiryId { get; set; }
 
@@ -429,6 +485,14 @@ public class JobCardDto
 
     public DateTime? AssignedAt { get; set; }
 
+    // the dates of the steps (yyyy-MM-dd; '' : not given yet)
+    public string AssignDate { get; set; } = string.Empty;
+
+    public string RequirementDate { get; set; } = string.Empty;
+
+    // the date and time the work was done, as given on Work Done
+    public DateTime? WorkDoneOn { get; set; }
+
     public List<JobCardTechnicianDto> Technicians { get; set; } = new();
 
     public string TechnicianNames { get; set; } = string.Empty;
@@ -459,6 +523,19 @@ public class JobCardDto
 
     // It can be marked Work Done (started, not done yet)
     public bool CanWorkDone { get; set; }
+
+    // The Start (owner 2026-12-08). WaitingToStart : assigned, its
+    // work not started yet. StartBlock : why it cannot start now
+    // (its technician or its bay is on another job); '' : it can.
+    // StartNote : told once, after an assignment whose start was
+    // refused.
+    public bool WaitingToStart { get; set; }
+
+    public string StartBlock { get; set; } = string.Empty;
+
+    public string StartNote { get; set; } = string.Empty;
+
+    public bool NoPartsRequired { get; set; }
 
     // Reopen Work : the reworks so far, and it can be reopened (it
     // is Work Done, not closed yet)
@@ -561,6 +638,11 @@ public class SaveJobCardDto
 
     public long? ServiceVehicleScheduleId { get; set; }
 
+    // Special Service (owner 2026-12-11) : the Customized Service
+    // (Master Service ...) the job is opened for. Its charge goes on
+    // the job by itself; no scheduled or General Service with it.
+    public long? SpecialCustomizedServiceId { get; set; }
+
     // Take the bike's membership free service (owner 2026-11-30);
     // Convert : it pays the paid scheduled service picked
     public bool MembershipClaim { get; set; }
@@ -632,6 +714,55 @@ public class SaveJobRequirementDto
     public List<JobCardPartDto> Parts { get; set; } = new();
 
     public string Note { get; set; } = string.Empty;
+
+    // The date of the requirement (yyyy-MM-dd; owner 2026-12-11) :
+    // empty, the date the card has, else the assign date
+    public string? RequirementDate { get; set; }
+}
+
+// Job Card Requirements : the discount each line is expected to
+// take on the job bill (owner 2026-12-15); the lines come back in
+// the order they were sent
+public class JobRequirementProjectionDto
+{
+    public string CampaignNo { get; set; } = string.Empty;
+
+    public string CampaignName { get; set; } = string.Empty;
+
+    public string MembershipNo { get; set; } = string.Empty;
+
+    public string MembershipCardName { get; set; } = string.Empty;
+
+    public List<JobRequirementDiscountDto> Parts { get; set; } = new();
+
+    public List<JobRequirementDiscountDto> Services { get; set; } = new();
+
+    // The Estimate Charge the customer paid on the estimate of this
+    // job : it comes off the bill only when the job is on the day of
+    // the estimate (owner 2026-12-18). 0 : none comes off.
+    public decimal EstimateChargeLess { get; set; }
+
+    // "Estimate Charge paid on EST-..."
+    public string EstimateChargeText { get; set; } = string.Empty;
+}
+
+public class JobRequirementDiscountDto
+{
+    public decimal Discount { get; set; }
+
+    // Campaign / Member ('' : no discount)
+    public string Source { get; set; } = string.Empty;
+
+    public decimal Percent { get; set; }
+
+    // the whole line is waived
+    public bool IsFree { get; set; }
+}
+
+// Work Done : the date and time the work was done (null : now)
+public class WorkDoneDto
+{
+    public DateTime? DoneAt { get; set; }
 }
 
 public class JobRequirementEstimateDto
@@ -704,8 +835,78 @@ public class AssignJobCardDto
 
     public DateTime? ExpectedAt { get; set; }
 
+    // Assign Date (yyyy-MM-dd; owner 2026-12-11) : empty, the date
+    // the card has, else the job card date
+    public string? AssignDate { get; set; }
+
     // null : the services of the card stay
     public List<JobCardServiceDto>? Services { get; set; }
+
+    // The Assignment page (owner 2026-12-08). The bay is required
+    // there; Outside Bay : the job is done outside the bays (no bay).
+    public bool OutsideBay { get; set; }
+
+    // Start on Assignment : the work starts with the assignment when
+    // the technician and the bay are free; else the job waits
+    public bool StartNow { get; set; } = true;
+
+    // No Parts Required : the Start takes the job to In Progress
+    public bool NoPartsRequired { get; set; }
+}
+
+// A job that waits for its start (owner 2026-12-08) : the pop-up
+// after Work Done, the Workshop Dashboard
+public class JobCardStartDto
+{
+    public Guid PublicId { get; set; }
+
+    public string JobCardNo { get; set; } = string.Empty;
+
+    public string TokenNo { get; set; } = string.Empty;
+
+    public string CustomerName { get; set; } = string.Empty;
+
+    public string ModelName { get; set; } = string.Empty;
+
+    public string Status { get; set; } = string.Empty;
+
+    public string TechnicianName { get; set; } = string.Empty;
+
+    // "Outside Bay" : no bay
+    public string BayName { get; set; } = string.Empty;
+
+    public DateTime? AssignedAt { get; set; }
+
+    // '' : it can start now
+    public string Block { get; set; } = string.Empty;
+
+    // Change Bay in the pop-up (owner 2026-12-11) : the service
+    // center of the job and the bay it holds (null : Outside Bay)
+    public long BranchId { get; set; }
+
+    public long? WorkshopBayId { get; set; }
+
+    // the Assign Date of the job (yyyy-MM-dd)
+    public string AssignDate { get; set; } = string.Empty;
+}
+
+// Change Bay : the bay a waiting job moves to (null : Outside Bay)
+public class ChangeJobBayDto
+{
+    public long? WorkshopBayId { get; set; }
+}
+
+public class JobCardStartQueueDto
+{
+    // the waiting jobs, the oldest assignment first
+    public List<JobCardStartDto> Jobs { get; set; } = new();
+
+    // the bays : free, or the job that runs in it
+    public List<WsTileDto> Bays { get; set; } = new();
+
+    // Change Bay : the bays a waiting job can move to (Code : the
+    // job that runs in it, '' : free)
+    public List<WsLookupDto> BayOptions { get; set; } = new();
 }
 
 // The standard time of a service of the catalogue (Labor Chart,
@@ -835,6 +1036,45 @@ public class JobCardScheduleOptionDto
     public long? ServiceEnquiryId { get; set; }
 
     public string EnquiryNo { get; set; } = string.Empty;
+}
+
+// The Service Campaign a bike falls under on the job date (owner
+// 2026-12-11) : shown on Job Card Opening and Job Card Closing, and
+// its checklist is printed on the job card
+public class JobCardCampaignDto
+{
+    public string OfferNo { get; set; } = string.Empty;
+
+    public string Name { get; set; } = string.Empty;
+
+    public string Period { get; set; } = string.Empty;
+
+    public string FundedBy { get; set; } = string.Empty;
+
+    // '' : a parts / lubricant discount campaign only
+    public string FreeServiceName { get; set; } = string.Empty;
+
+    public decimal FreeServiceCharge { get; set; }
+
+    public string PartsText { get; set; } = string.Empty;
+
+    // The works the campaign waives (the checklist of its free service)
+    public List<JobCardCampaignWorkDto> Works { get; set; } = new();
+}
+
+public class JobCardCampaignWorkDto
+{
+    public long LaborChartId { get; set; }
+
+    public string LaborCode { get; set; } = string.Empty;
+
+    public string Name { get; set; } = string.Empty;
+
+    public string Section { get; set; } = string.Empty;
+
+    public int Minutes { get; set; }
+
+    public decimal Charge { get; set; }
 }
 
 // The membership of a bike on Job Card Opening (owner 2026-11-30)
@@ -1067,6 +1307,11 @@ public class JobCardLookupsDto
     // who is busy - bay id / employee id : the job card that has it
     // (Assigned, In Progress or Waiting Parts)
     public List<ServiceMinutesDto> ServiceMinutes { get; set; } = new();
+
+    // The Customized Services picked as General Service on the
+    // Service Policies (owner 2026-12-11) : they come from Job Card
+    // Opening only, Job Card Requirements does not offer them
+    public List<long> GeneralServiceIds { get; set; } = new();
 
     public Dictionary<long, string> BusyBays { get; set; } = new();
 

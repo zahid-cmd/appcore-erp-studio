@@ -1,0 +1,144 @@
+@import '../../../../shared/styles/app-workspace-form.css';
+@import '../service-tools-form.css';
+@import '../service-tools-lines.css';
+
+/* Tool count form (Service Operations > Service Tools; owner
+   2026-12-13) : blue, deep grey and white only */
+
+.ws-grid.st-cols-4.st-cols-5
+{
+    grid-template-columns:repeat(5, minmax(0, 1fr));
+}
+
+.st-c-num { width:90px; }
+.st-c-in { width:110px; }
+.st-c-note { width:28%; }
+
+/* two steps (owner 2026-12-19) : Count | Tools ; the page never
+   scrolls, the tools table scrolls inside its card with the header
+   and the total row kept in view */
+.ws-body
+{
+    grid-template-rows:minmax(0, 1fr);
+    align-content:stretch;
+}
+
+.st-steps
+{
+    height:100%;
+    min-height:0;
+}
+
+.st-step-hide
+{
+    display:none;
+}
+
+.st-tools-step
+{
+    height:100%;
+    min-height:0;
+}
+
+.st-tools-step .st-lines-card
+{
+    flex:1 1 auto;
+    min-height:0;
+}
+
+.st-tools-step .st-table-wrap
+{
+    flex:1 1 auto;
+    min-height:0;
+}
+
+.st-tools-step .st-lines tfoot td
+{
+    position:sticky;
+    bottom:0;
+    z-index:1;
+    box-shadow:0 -2px 0 #1e3a8a;
+}
+
+/* the journal (owner 2026-12-19) : blue, deep grey and white */
+.st-j-state
+{
+    margin-left:auto;
+    color:#64748b;
+    font-size:12.5px;
+    font-weight:500;
+}
+
+.st-j-wrap
+{
+    padding:12px;
+    background:#ffffff;
+}
+
+.st-j-entry + .st-j-entry
+{
+    margin-top:16px;
+}
+
+.st-j-head
+{
+    display:flex;
+    flex-direction:column;
+    gap:2px;
+    margin-bottom:8px;
+}
+
+.st-j-head b
+{
+    color:#0f172a;
+    font-size:14px;
+}
+
+.st-j-head span
+{
+    color:#64748b;
+    font-size:12.5px;
+}
+
+.st-j-head .st-j-posted
+{
+    color:#1e3a8a;
+    font-weight:600;
+}
+
+.st-j-table
+{
+    border:1px solid #dbe7f5;
+}
+
+.st-j-cr
+{
+    padding-left:32px !important;
+}
+
+.st-c-side { width:80px; }
+.st-c-amt { width:150px; }
+
+.st-j-none
+{
+    margin-top:16px;
+    padding:12px 14px;
+    border:1px dashed #cbd5e1;
+    border-radius:10px;
+    background:#f8fafc;
+    color:#334155;
+    font-size:13px;
+}
+
+.st-j-none b
+{
+    display:block;
+    margin-bottom:4px;
+    color:#1e3a8a;
+}
+
+.st-j-none ul
+{
+    margin:6px 0 0;
+    padding-left:18px;
+}

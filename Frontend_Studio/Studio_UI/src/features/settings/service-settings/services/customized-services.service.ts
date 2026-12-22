@@ -42,6 +42,7 @@ import
     CreateCustomizedService,
     UpdateCustomizedService,
     CustomizedServicesDefaults,
+    CustomizedServiceWork,
     CustomizedServiceSubCategoryOption
 }
 from '../models/customized-services.model';
@@ -134,6 +135,12 @@ export class CustomizedServicesService
             ServiceSubCategoryId:
                 num('ServiceSubCategoryId'),
 
+            BrandManagementId:
+                num('BrandManagementId'),
+
+            BrandName:
+                String(this.pick(item, 'BrandName') ?? ''),
+
             SubCategoryCode:
                 text('SubCategoryCode'),
 
@@ -158,12 +165,53 @@ export class CustomizedServicesService
             Remarks:
                 text('Remarks'),
 
+            Checklist:
+                (this.pick(item, 'Checklist') ?? []).map(
+                    (work: any) =>
+                        this.normalizeWork(work)
+                ),
+
             IsActive:
                 Boolean(
                     this.pick(item, 'IsActive')
                     ??
                     true
                 )
+        };
+    }
+
+    // Checklist : one Labor Chart work
+    private normalizeWork
+    (
+        item:
+            any
+    ):
+        CustomizedServiceWork
+    {
+        return {
+            LaborChartId:
+                Number(this.pick(item, 'LaborChartId') ?? 0),
+
+            BrandManagementId:
+                Number(this.pick(item, 'BrandManagementId') ?? 0),
+
+            LaborCode:
+                String(this.pick(item, 'LaborCode') ?? ''),
+
+            Section:
+                String(this.pick(item, 'Section') ?? ''),
+
+            OperationName:
+                String(this.pick(item, 'OperationName') ?? ''),
+
+            StandardMinutes:
+                Number(this.pick(item, 'StandardMinutes') ?? 0),
+
+            ServiceCharge:
+                Number(this.pick(item, 'ServiceCharge') ?? 0),
+
+            IsActive:
+                Boolean(this.pick(item, 'IsActive') ?? true)
         };
     }
 
@@ -260,6 +308,24 @@ export class CustomizedServicesService
                                     this.normalizeOption(
                                         item
                                     )
+                            ),
+
+                        Brands:
+                            (this.pick(response, 'Brands') ?? []).map(
+                                (item: any) =>
+                                ({
+                                    BrandManagementId:
+                                        Number(this.pick(item, 'BrandManagementId') ?? 0),
+
+                                    BrandName:
+                                        String(this.pick(item, 'BrandName') ?? '')
+                                })
+                            ),
+
+                        LaborWorks:
+                            (this.pick(response, 'LaborWorks') ?? []).map(
+                                (item: any) =>
+                                    this.normalizeWork(item)
                             )
                     })
                 )

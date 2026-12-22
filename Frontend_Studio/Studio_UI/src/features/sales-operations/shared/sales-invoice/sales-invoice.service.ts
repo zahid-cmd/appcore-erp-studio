@@ -495,6 +495,7 @@ export abstract class SalesInvoiceService
             MembershipCardName:this.text(item, 'MembershipCardName'),
             MembershipDiscountPercent:this.num(item, 'MembershipDiscountPercent'),
             VatApplicable:this.bool(item, 'VatApplicable', true),
+            ShowVatOnPrint:this.bool(item, 'ShowVatOnPrint', true),
             InvoiceSpecialType:this.specialType(this.text(item, 'InvoiceSpecialType')),
             InvoiceSpecialValue:this.num(item, 'InvoiceSpecialValue'),
             TotalQuantity:this.num(item, 'TotalQuantity'),
@@ -642,6 +643,7 @@ export abstract class SalesInvoiceService
             CancelWithinDays:this.optionalNum(item, 'CancelWithinDays'),
             PrintAfterPosting:this.bool(item, 'PrintAfterPosting', true),
             AllowWalkInCustomers:this.bool(item, 'AllowWalkInCustomers', true),
+            StopSaleOnDue:this.bool(item, 'StopSaleOnDue', false),
             SellAtBatchMrp:this.bool(item, 'SellAtBatchMrp', true),
             AllowFractionalDiscount:this.bool(item, 'AllowFractionalDiscount', true),
             MaxFractionalDiscount:this.optionalNum(item, 'MaxFractionalDiscount'),
@@ -1808,7 +1810,9 @@ export abstract class SalesInvoiceService
         publicId:
             string,
         debits:
-            unknown[]
+            unknown[],
+        voucherDate:
+            string = ''
     ):
         Observable<{ InvoiceNo: string; ReceiptVoucherNo: string; Amount: number; DueLeft: number }>
     {
@@ -1816,7 +1820,7 @@ export abstract class SalesInvoiceService
         return this.http
             .put<any>(
                 `${this.apiUrl}/${publicId}/collect-due`,
-                { Debits:debits })
+                { Debits:debits, VoucherDate:voucherDate || null })
             .pipe(
                 map(x => ({
                     InvoiceNo:String(x?.InvoiceNo ?? x?.invoiceNo ?? ''),
@@ -1931,7 +1935,7 @@ export interface CashRemittanceStatus
 }
 
 // (the API may answer in camelCase or PascalCase)
-function readCashRemittance
+export function readCashRemittance
 (
     x:
         any

@@ -23,16 +23,73 @@
                 (command1Click)="load()"
                 command2Text="Print"
                 command2Icon="fas fa-print"
-                command2Title="Print the report, job by job"
+                command2Title="Print the report"
                 [command2Visible]="!!words.print"
                 (command2Click)="print()"
-                [command3Visible]="false">
+                [command3Visible]="false"
+                [rightCommandIcon]="campaignOf ? 'fas fa-arrow-left' : ''"
+                rightCommandTitle="Back to the campaigns"
+                (rightCommandClick)="backToCampaigns()">
             </app-command-center>
 
         </div>
 
     </app-page-header>
 
+    @if (isCampaign)
+    {
+        <!-- the campaign reports (owner 2026-12-12) : Summary /
+             Details tabs on the left; the period and the Service
+             Center on the right; the totals below the list -->
+        <app-page-toolbar>
+
+            <app-control-tabs
+                pageToolbarLeft
+                [tabs]="campaignTabs"
+                [selectedTab]="campaignTab">
+            </app-control-tabs>
+
+            <div
+                pageToolbarRight
+                class="sr-filters sr-right">
+
+                <span class="sr-label">From</span>
+
+                <app-datepicker
+                    class="sr-date"
+                    [value]="$any(asDate(from))"
+                    (valueChange)="onFrom($event)">
+                </app-datepicker>
+
+                <span class="sr-label">To</span>
+
+                <app-datepicker
+                    class="sr-date"
+                    [value]="$any(asDate(to))"
+                    (valueChange)="onTo($event)">
+                </app-datepicker>
+
+                <app-search-dropdown
+                    class="sr-branch"
+                    placeholder="All service centers"
+                    [items]="branchItems"
+                    labelField="label"
+                    valueField="value"
+                    [value]="branchId"
+                    (valueChange)="onBranch($event)">
+                </app-search-dropdown>
+
+                @if (cut)
+                {
+                    <span class="sr-cut">Only the first rows are shown</span>
+                }
+
+            </div>
+
+        </app-page-toolbar>
+    }
+    @else
+    {
     <app-page-toolbar>
 
         <div
@@ -57,7 +114,10 @@
                     (valueChange)="onTo($event)">
                 </app-datepicker>
             }
-
+            <!-- the campaign reports : the Service Center sits on the
+                 right, the totals go below the list (owner 2026-12-12) -->
+            @if (!isCampaign)
+            {
             <app-search-dropdown
                 class="sr-branch"
                 placeholder="All service centers"
@@ -67,6 +127,7 @@
                 [value]="branchId"
                 (valueChange)="onBranch($event)">
             </app-search-dropdown>
+            }
 
         </div>
 
@@ -79,11 +140,27 @@
                 <span class="sr-cut">Only the first rows are shown : narrow the period</span>
             }
 
-            <b>{{ totalsText }}</b>
+            @if (isCampaign)
+            {
+            <app-search-dropdown
+                class="sr-branch"
+                placeholder="All service centers"
+                [items]="branchItems"
+                labelField="label"
+                valueField="value"
+                [value]="branchId"
+                (valueChange)="onBranch($event)">
+            </app-search-dropdown>
+            }
+            @else
+            {
+                <b>{{ totalsText }}</b>
+            }
 
         </div>
 
     </app-page-toolbar>
+    }
 
     <app-page-canvas
         [config]="listConfig">
@@ -97,6 +174,7 @@
                 [loading]="loading"
                 [error]="loadFailed"
                 [actions]="listActions"
+                (view)="onView($event)"
                 emptyTitle="Nothing to show"
                 [emptySubtitle]="words.empty">
             </app-list-table>
@@ -113,6 +191,19 @@
         </app-pagination>
 
     </app-page-canvas>
+
+    <!-- the totals of a campaign report, below the list like the
+         other list pages (owner 2026-12-12) -->
+    @if (isCampaign && summaryItems.length > 0)
+    {
+        <app-summary-line
+            [items]="summaryItems"
+            [noun]="summaryNoun"
+            art="catalog"
+            note="Filters applied"
+            [noteDetail]="summaryDetail">
+        </app-summary-line>
+    }
 
     <app-toast></app-toast>
 

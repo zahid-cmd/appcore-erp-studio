@@ -71,4 +71,12 @@ public interface IDocumentsPortalRepository
     Task<PortalFileContentDto?> GetFileAsync(
         string kind,
         Guid publicId);
+
+    // Purchases - MB that have a supplier Mushak 6.3 copy :
+    // purchase PublicId -> file name (the purchase list shows it)
+    Task<Dictionary<Guid, string>> GetMushakCopyNamesAsync();
+
+    // true = the purchase's 6.3 copy is in a printed document set
+    // and the re-upload switch is OFF (it cannot be replaced)
+    Task<bool> IsMushakCopyLockedAsync(Guid publicId);
 }

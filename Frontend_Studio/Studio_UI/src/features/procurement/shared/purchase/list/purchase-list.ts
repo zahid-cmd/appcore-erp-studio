@@ -154,6 +154,25 @@ from '../../../../../shared/components/utilities/progress-dialog/progress-dialog
 
 import
 {
+    ProgressRunner
+}
+from '../../../../../shared/components/utilities/progress-dialog/progress-runner';
+
+import
+{
+    FileUploadDialogComponent
+}
+from '../../../../../shared/components/utilities/file-upload-dialog/file-upload-dialog';
+
+import
+{
+    ListTableRowAction,
+    ListTableRowActionEvent
+}
+from '../../../../../shared/components/layout/list-table/list-table';
+
+import
+{
     ProgressDialogService
 }
 from '../../../../../shared/components/utilities/progress-dialog/progress-dialog.service';
@@ -275,6 +294,7 @@ from '../../../../../shared/components/controls/date-range/date-range';
         ProgressDialogComponent,
         SearchDropdownComponent,
         ItemSummaryCardComponent,
+        FileUploadDialogComponent,
         ToastComponent
     ],
 
@@ -618,6 +638,8 @@ implements OnInit, OnDestroy
         {
             header:'Supplier',
             field:'SupplierName',
+            // MB : the supplier's Mushak 6.3 copy, attached or missing
+            subField:'MushakCopyText',
             width:'500px',
             align:'left'
         },
@@ -660,10 +682,238 @@ implements OnInit, OnDestroy
             header:'Actions',
             field:'actions',
             type:'actions',
-            width:'130px',
+            width:this.page.pageType === 'MB' ? '165px' : '130px',
             align:'center'
         }
     ];
+
+    //===========================================================
+    // Supplier Mushak 6.3 copy (MB, owner 2026-12-16) : uploaded
+    // from the list row with the same uploader as Documents Portal
+    // (one file per purchase, the same file the portal keeps)
+    //===========================================================
+
+    // purchase PublicId -> file name; null until the API answers
+    private mushakCopies: Map<string, string> | null = null;
+
+    private withCopies<T>(rows: T[]): T[]
+    {
+        if (this.page.pageType !== 'MB' || !this.mushakCopies)
+        {
+            return rows;
+        }
+
+        const copies = this.mushakCopies;
+
+        return rows.map(
+            (row: any) =>
+            {
+                const name = copies.get(String(row.PublicId ?? '').toLowerCase());
+
+                return {
+                    ...row,
+                    MushakCopyText:
+                        row.Status === 'Cancelled' ? ''
+                        : name !== undefined ? `Mushak 6.3 copy : ${name || 'Attached'}`
+                        : 'Mushak 6.3 copy : Missing'
+                };
+            });
+    }
+
+    private loadMushakCopies(): void
+    {
+        if (this.page.pageType !== 'MB')
+        {
+            return;
+        }
+
+        this.purchasesService
+            .mushakCopies()
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe
+            ({
+                next:
+                    copies =>
+                    {
+                        this.mushakCopies = copies;
+
+                        this.pagedPurchases = this.withCopies(this.pagedPurchases);
+
+                        this.cdr.detectChanges();
+                    },
+                error:
+                    () =>
+                    {
+                        // an old API : the list just shows no status
+                    }
+            });
+    }
+
+    readonly rowActions: ListTableRowAction[] =
+        this.page.pageType === 'MB'
+            ? [
+                {
+                    key:'mushak',
+                    icon:'fas fa-file-arrow-up',
+                    title:"Upload the supplier's Mushak 6.3 copy",
+                    visible:(row: any) => row.Status !== 'Cancelled'
+                }
+            ]
+            : [];
+
+    private readonly uploadProgress =
+        new ProgressRunner(
+            inject(ProgressDialogService),
+            () => this.cdr.detectChanges()
+        );
+
+    get uploadBusy(): boolean
+    {
+        return this.uploadProgress.busy;
+    }
+
+    uploadOpen = false;
+
+    uploadSubtitle = '';
+
+    uploadCurrent = '';
+
+    uploadError = '';
+
+    // the copy kept now, shown in the uploader
+    uploadSaved: Blob | null = null;
+
+    uploadSavedName = '';
+
+    // '' = free; a text = the copy is printed and locked
+    uploadLocked = '';
+
+    private uploadId = '';
+
+    onRowAction(event: ListTableRowActionEvent): void
+    {
+        if (event.key !== 'mushak' || !event.row?.PublicId)
+        {
+            return;
+        }
+
+        const row = event.row;
+
+        this.uploadId = String(row.PublicId);
+
+        this.uploadSubtitle =
+            [row.PurchaseNo, row.MushakNo ? `Mushak 6.3 No ${row.MushakNo}` : '', row.SupplierName]
+                .filter(x => !!x)
+                .join(' · ');
+
+        this.uploadCurrent = '';
+
+        this.uploadError = '';
+
+        this.uploadSaved = null;
+
+        this.uploadSavedName = '';
+
+        this.uploadLocked = '';
+
+        this.uploadOpen = true;
+
+        // the copy it has now
+        const id = this.uploadId;
+
+        this.purchasesService
+            .mushakCopyInfo(id)
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe
+            ({
+                next:
+                    info =>
+                    {
+                        if (id === this.uploadId && info.HasFile)
+                        {
+                            this.uploadCurrent =
+                                info.Locked
+                                    ? `${info.FileName} · printed · locked`
+                                    : `Now : ${info.FileName} · a new upload replaces it`;
+
+                            this.uploadLocked =
+                                info.Locked
+                                    ? 'This Mushak 6.3 is printed in a document set : it cannot be replaced. An admin opens it with the switch Allow Mushak 6.3 Re-upload After Print.'
+                                    : '';
+
+                            this.uploadSavedName = info.FileName;
+
+                            this.cdr.detectChanges();
+
+                            this.purchasesService
+                                .mushakCopy(id)
+                                .pipe(takeUntilDestroyed(this.destroyRef))
+                                .subscribe
+                                ({
+                                    next:
+                                        blob =>
+                                        {
+                                            if (id === this.uploadId && this.uploadOpen)
+                                            {
+                                                this.uploadSaved = blob;
+
+                                                this.cdr.detectChanges();
+                                            }
+                                        },
+                                    error:
+                                        () =>
+                                        {
+                                        }
+                                });
+                        }
+                    },
+                error:
+                    () =>
+                    {
+                    }
+            });
+
+        this.cdr.detectChanges();
+    }
+
+    closeUpload(): void
+    {
+        this.uploadOpen = false;
+
+        this.cdr.detectChanges();
+    }
+
+    onUpload(file: File): void
+    {
+        this.uploadProgress
+            .run<any>(
+                'Saving Document',
+                `Please wait while ${file.name} is saved...`,
+                'Document saved.',
+                this.purchasesService.uploadMushakCopy(this.uploadId, file))
+            .subscribe
+            ({
+                next:
+                    () =>
+                    {
+                        this.uploadOpen = false;
+
+                        this.toast.success('Document Saved', `Supplier Mushak 6.3 : ${file.name}.`);
+
+                        this.loadMushakCopies();
+
+                        this.cdr.detectChanges();
+                    },
+                error:
+                    (error: any) =>
+                    {
+                        this.uploadError =
+                            typeof error?.error === 'string' && error.error ? error.error : 'The document could not be saved.';
+
+                        this.cdr.detectChanges();
+                    }
+            });
+    }
 
     //===========================================================
     // Initialize
@@ -673,6 +923,8 @@ implements OnInit, OnDestroy
         void
     {
         this.loadItems();
+
+        this.loadMushakCopies();
 
         void this.loadItemHoverSwitch();
     }
@@ -998,7 +1250,7 @@ implements OnInit, OnDestroy
                         }
 
                         this.purchases =
-                            result.items.map(item => this.toRow(item));
+                            this.withCopies(result.items.map(item => this.toRow(item)));
 
                         this.pagedPurchases =
                             this.purchases;

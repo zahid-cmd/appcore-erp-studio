@@ -1,0 +1,334 @@
+<div class="app-list-page">
+
+    <!-- =====================================================
+         PAGE HEADER
+    ====================================================== -->
+
+    <app-page-header
+        [title]="title"
+        subtitle="The workshop tools of every service centre and where they are"
+        [icon]="icon">
+
+        <div pageHeaderCenter>
+            <app-search-box
+                [(value)]="searchText"
+                [placeholder]="tab === 'tools' ? 'Search tool no, name, serial, holder...' : tab === 'holders' ? 'Search holder, code, technician...' : 'Search allocation no, holder, given / received by...'"
+                (valueChange)="onSearch($event)">
+            </app-search-box>
+        </div>
+
+        <div pageHeaderRight>
+
+            <app-command-center
+                command1Text="Add"
+                command1Icon="fas fa-plus"
+                [command1Title]="tab === 'tools' ? 'Add a tool' : tab === 'holders' ? 'Add an extra toolbox, a technician\'s kit or a shared pool' : 'Give tools to a bay, a technician, a toolbox or a pool'"
+                (command1Click)="add()"
+                command2Text="Refresh"
+                command2Icon="fas fa-rotate-right"
+                (command2Click)="refresh()"
+                command3Text="Print"
+                command3Icon="fas fa-print"
+                command3Activity="Print"
+                command3Title="Print or Excel the tab on screen (Print Engine)"
+                (command3Click)="print()">
+            </app-command-center>
+
+        </div>
+
+    </app-page-header>
+
+    <!-- =====================================================
+         PAGE TOOLBAR : Tools | Holders | Allocations
+    ====================================================== -->
+
+    <app-page-toolbar>
+
+        <app-control-tabs
+            pageToolbarLeft
+            [tabs]="tabs"
+            [selectedTab]="tab"
+            (selectedTabChange)="onTab($event)">
+        </app-control-tabs>
+
+        <div
+            pageToolbarRight
+            class="st-filters">
+
+            <app-search-dropdown
+                class="st-dd"
+                placeholder="All Service Centres"
+                [items]="centreItems"
+                labelField="label"
+                valueField="value"
+                [value]="branchId"
+                (valueChange)="onCentre($event)">
+            </app-search-dropdown>
+
+            @if (tab === 'tools')
+            {
+                <app-search-dropdown
+                    class="st-dd"
+                    placeholder="All Holders"
+                    [items]="holderItems"
+                    labelField="label"
+                    valueField="value"
+                    codeField="code"
+                    [value]="holderId"
+                    (valueChange)="onHolder($event)">
+                </app-search-dropdown>
+
+                <app-search-dropdown
+                    class="st-dd st-dd-small"
+                    placeholder="All Status"
+                    [items]="statusItems"
+                    labelField="label"
+                    valueField="value"
+                    [value]="selectedStatus"
+                    (valueChange)="onStatus($event)">
+                </app-search-dropdown>
+            }
+
+        </div>
+
+    </app-page-toolbar>
+
+    <!-- =====================================================
+         TOOLS
+    ====================================================== -->
+
+    @if (tab === 'tools')
+    {
+        <app-page-canvas
+            [config]="canvasConfig">
+
+            <div canvasBody>
+
+                <app-list-table
+                    [columns]="columns"
+                    [rows]="rows"
+                    [serialOffset]="(currentPage - 1) * pageSize"
+                    [loading]="loading"
+                    [error]="loadFailed"
+                    emptyArt="workspace"
+                    emptyTitle="No tool yet"
+                    emptySubtitle="Add the workshop's tools : where each is kept and who answers for it."
+                    (view)="view($event)"
+                    (edit)="edit($event)"
+                    (delete)="delete($event)"
+                    (sortChange)="onSort($event)">
+                </app-list-table>
+
+            </div>
+
+            <app-pagination
+                canvasFooter
+                [totalRecords]="totalRecords"
+                [currentPage]="currentPage"
+                [pageSize]="pageSize"
+                (pageChange)="onPageChange($event)"
+                (pageSizeChange)="onPageSizeChange($event)">
+            </app-pagination>
+
+        </app-page-canvas>
+
+        @if (summaryItems.length > 0)
+        {
+            <app-summary-line
+                [items]="summaryItems"
+                noun="tools"
+                art="workspace"
+                [note]="branchId ? 'This service centre' : 'All service centres'">
+            </app-summary-line>
+        }
+    }
+
+    <!-- =====================================================
+         HOLDERS
+    ====================================================== -->
+
+    @else if (tab === 'holders')
+    {
+        <app-page-canvas
+            [config]="canvasConfig">
+
+            <div canvasBody>
+
+                <app-list-table
+                    [columns]="holderColumns"
+                    [rows]="holderRows"
+                    [loading]="setupLoading"
+                    [error]="setupFailed"
+                    [actions]="holderActions"
+                    [rowActions]="holderRowActions"
+                    emptyArt="workspace"
+                    emptyTitle="No holder yet"
+                    emptySubtitle="The Central Tool Store and the bays' toolboxes come from Workshop Configuration's service centres and bays."
+                    (view)="viewHolder($event)"
+                    (edit)="editHolder($event)"
+                    (rowAction)="onHolderAction($event)">
+                </app-list-table>
+
+            </div>
+
+            <div
+                canvasFooter
+                class="st-foot">
+                <i class="fas fa-circle-info"></i>
+                The Central Tool Store and every bay's toolbox are made with the centre and the bay (a bay itself is not a holder). A bay toolbox's technician changes only by a handover count (Tool Counts).
+            </div>
+
+        </app-page-canvas>
+    }
+
+    <!-- =====================================================
+         ALLOCATIONS (owner 2026-12-18)
+    ====================================================== -->
+
+    @else
+    {
+        <app-page-canvas
+            [config]="canvasConfig">
+
+            <div canvasBody>
+
+                <app-list-table
+                    [columns]="allocColumns"
+                    [rows]="allocRows"
+                    [serialOffset]="(allocPage - 1) * allocPageSize"
+                    [loading]="allocLoading"
+                    [error]="allocFailed"
+                    [actions]="allocActions"
+                    emptyArt="workspace"
+                    emptyTitle="No allocation yet"
+                    emptySubtitle="Tools bought come into the Central Tool Store : give them to the bays, technicians, toolboxes and pools from here."
+                    (view)="viewAllocation($event)"
+                    (edit)="editAllocation($event)">
+                </app-list-table>
+
+            </div>
+
+            <app-pagination
+                canvasFooter
+                [totalRecords]="allocTotal"
+                [currentPage]="allocPage"
+                [pageSize]="allocPageSize"
+                (pageChange)="onAllocPage($event)"
+                (pageSizeChange)="onAllocPageSize($event)">
+            </app-pagination>
+
+        </app-page-canvas>
+    }
+
+    <!-- =====================================================
+         POP UP : the tools a holder has
+    ====================================================== -->
+
+    @if (toolsPop)
+    {
+        <div
+            class="st-pop-back"
+            (click)="closeHolderTools()">
+
+            <div
+                class="st-pop"
+                role="dialog"
+                (click)="$event.stopPropagation()">
+
+                <header class="st-pop-head">
+
+                    <span class="st-pop-icon"><i class="fas fa-screwdriver-wrench"></i></span>
+
+                    <div class="st-pop-title">
+                        <strong>{{ toolsPop.Name }}</strong>
+                        <span>{{ toolsPop.HolderTypeText }} · {{ toolsPop.BranchName }}</span>
+                    </div>
+
+                    <button
+                        type="button"
+                        class="st-pop-close"
+                        title="Close"
+                        (click)="closeHolderTools()">
+                        <i class="fas fa-xmark"></i>
+                    </button>
+
+                </header>
+
+                <div class="st-pop-body">
+
+                    @if (toolsPopLoading)
+                    {
+                        <div class="st-pop-msg"><app-orbit-loader></app-orbit-loader></div>
+                    }
+                    @else if (toolsPopFailed)
+                    {
+                        <div class="st-pop-msg">The tools could not be loaded.</div>
+                    }
+                    @else if (toolsPopLines.length === 0)
+                    {
+                        <div class="st-pop-msg"><i class="fas fa-toolbox"></i> This holder has no tool yet.</div>
+                    }
+                    @else
+                    {
+                        <table class="st-pop-table">
+                            <thead>
+                                <tr>
+                                    <th class="st-c">#</th>
+                                    <th>Tool No</th>
+                                    <th>Tool</th>
+                                    <th>Condition</th>
+                                    <th class="st-c">Qty</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @for (l of toolsPopLines; track l.ServiceToolId; let i = $index)
+                                {
+                                    <tr>
+                                        <td class="st-c">{{ i + 1 }}</td>
+                                        <td><strong>{{ l.ToolNo }}</strong></td>
+                                        <td>
+                                            <strong>{{ l.Name }}</strong>
+                                            <span class="st-pop-sub">
+                                                {{ l.Category }}@if (l.SerialNo) { · {{ l.SerialNo }} }@if (l.StoragePlace) { · {{ l.StoragePlace }} }
+                                            </span>
+                                        </td>
+                                        <td>{{ l.Condition || '-' }}</td>
+                                        <td class="st-c"><strong>{{ l.Quantity }}</strong></td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    }
+
+                </div>
+
+                <footer class="st-pop-foot">
+
+                    <span>{{ toolsPopLines.length }} line(s) · {{ toolsPopQty }} piece(s)</span>
+
+                    <button
+                        type="button"
+                        class="st-pop-btn"
+                        (click)="openHolderInTools()">
+                        <i class="fas fa-list"></i> Open in Tools
+                    </button>
+
+                    <button
+                        type="button"
+                        class="st-pop-btn st-pop-btn-main"
+                        (click)="closeHolderTools()">
+                        Close
+                    </button>
+
+                </footer>
+
+            </div>
+
+        </div>
+    }
+
+    <app-toast></app-toast>
+
+    <app-confirm-dialog></app-confirm-dialog>
+
+</div>
