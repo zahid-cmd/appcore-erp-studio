@@ -150,6 +150,9 @@ export interface SalesInvoiceLine
         number;
     VatInside:
         number;
+    // VAT added on top of the net (in LineTotal); 0 = inside the price
+    VatOnTop:
+        number;
     BaseVat:
         number;
     CostAmount:

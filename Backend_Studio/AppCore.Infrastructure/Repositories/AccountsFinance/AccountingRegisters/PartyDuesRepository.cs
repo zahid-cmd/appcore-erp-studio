@@ -149,6 +149,11 @@ public class PartyDuesRepository
 
         // The due left now
         public decimal Due { get; set; }
+
+        // Purchases : what was sent back to the supplier against this
+        // purchase (a return debits his ledger like a payment does;
+        // it is shown apart from "Paid" - owner 2026-12-23)
+        public decimal Returned { get; set; }
     }
 
     private static string Money(decimal value) =>
@@ -613,7 +618,7 @@ public class PartyDuesRepository
     // The bills under a party row (by customer / by supplier), the
     // oldest first
     // less : the head of the allowance column (purchases); '' : none
-    private static List<PartyDuesColumnDto> BillColumns(string no, string reference, string total, string paid, string due, string less = "")
+    private static List<PartyDuesColumnDto> BillColumns(string no, string reference, string total, string paid, string due, string less = "", string back = "")
     {
         List<PartyDuesColumnDto> columns =
             new()
@@ -629,6 +634,12 @@ public class PartyDuesRepository
         if (less.Length > 0)
         {
             columns.Add(new() { Header = less, Width = "115px", Align = "right" });
+        }
+
+        // back : the head of the returned column (purchases); '' : none
+        if (back.Length > 0)
+        {
+            columns.Add(new() { Header = back, Width = "110px", Align = "right" });
         }
 
         columns.Add(new() { Header = paid, Width = "120px", Align = "right" });
@@ -658,9 +669,10 @@ public class PartyDuesRepository
                 if (less)
                 {
                     cells.Add(Cell(x.Less));
+                    cells.Add(Cell(x.Returned));
                 }
 
-                cells.Add(Money(x.Total - x.Less - x.Due));
+                cells.Add(Money(x.Total - x.Less - x.Due - x.Returned));
                 cells.Add(Money(x.Due));
                 cells.Add($"{day.DayNumber - x.Date.DayNumber} days");
 
@@ -1004,6 +1016,60 @@ public class PartyDuesRepository
             .ToList();
     }
 
+    // The posted returns against each purchase, by "<type>~<purchase
+    // id>" : Purchase Returns (MB / SP / AC), Purchase Return - Cafe
+    // and the Return box of Day End - Cafe.
+    private async Task<Dictionary<string, decimal>> ReturnedAsync(DateOnly day)
+    {
+        Dictionary<string, decimal> result = new();
+
+        void Add(string type, long id, decimal amount)
+        {
+            string key = type + "~" + id;
+
+            result[key] = result.GetValueOrDefault(key) + amount;
+        }
+
+        foreach (var x in await _context.Set<PurchaseReturns>()
+                     .AsNoTracking()
+                     .Where(x => x.Status == Posted && x.ReturnDate <= day)
+                     .Select(x => new { x.PageType, x.PurchaseId, x.TotalAmount })
+                     .ToListAsync())
+        {
+            Add((x.PageType ?? string.Empty).Trim().ToUpperInvariant(), x.PurchaseId, x.TotalAmount);
+        }
+
+        foreach (var x in await _context.Set<CafePurchaseReturns>()
+                     .AsNoTracking()
+                     .Where(x => x.Status == Posted && x.ReturnDate <= day)
+                     .Select(x => new { x.CafePurchaseId, x.TotalAmount })
+                     .ToListAsync())
+        {
+            Add("CF", x.CafePurchaseId, x.TotalAmount);
+        }
+
+        // Day End - Cafe, the returned part : by the purchase its
+        // batch came from
+        var dayEnd =
+            await (
+                from b in _context.Set<CafeDayEndBatches>().AsNoTracking()
+                join d in _context.Set<CafeDayEnds>().AsNoTracking() on b.CafeDayEndId equals d.CafeDayEndId
+                join s in _context.Set<CafeStockBatches>().AsNoTracking() on b.CafeStockBatchId equals s.CafeStockBatchId
+                where b.Kind == "Return"
+                      && d.Status == Posted
+                      && d.DayEndDate <= day
+                      && s.SourceType == "Purchase"
+                select new { s.SourceId, b.Quantity, UnitCost = b.UnitCost + s.UnitVat }
+            ).ToListAsync();
+
+        foreach (var g in dayEnd.GroupBy(x => x.SourceId))
+        {
+            Add("CF", g.Key, Math.Round(g.Sum(x => x.Quantity * x.UnitCost), 0, MidpointRounding.AwayFromZero));
+        }
+
+        return result;
+    }
+
     // Resale & Exchange : the used bikes bought from customers. The
     // money is owed on the customer's own ledger.
     private async Task<List<Open>> UsedPurchasesAsync(DateOnly day)
@@ -1147,6 +1213,17 @@ public class PartyDuesRepository
         Dictionary<string, decimal> left =
             Allocate(open, owed);
 
+        // what was returned against each purchase, out of what its
+        // supplier's ledger settled of it
+        Dictionary<string, decimal> returned =
+            await ReturnedAsync(today);
+
+        foreach (Open x in open)
+        {
+            x.Returned =
+                Math.Max(0m, Math.Min(returned.GetValueOrDefault(x.Type + "~" + x.Id), x.Total - x.Less - x.Due));
+        }
+
         List<Open> shown =
             open
                 .Where(x => x.Due > 0m)
@@ -1187,7 +1264,7 @@ public class PartyDuesRepository
 
             decimal otherTotal = 0m, grand = 0m;
 
-            result.DetailColumns = BillColumns("Purchase No", "Supplier Invoice", "Purchase Total", "Paid", "Payable", "Allowance");
+            result.DetailColumns = BillColumns("Purchase No", "Supplier Invoice", "Purchase Total", "Paid", "Payable", "Allowance", "Returned");
 
             foreach (var group in shown
                          .GroupBy(x => x.Ledger)
@@ -1247,6 +1324,7 @@ public class PartyDuesRepository
             new() { Header = "Supplier Invoice", Under = 4 },
             new() { Header = "Purchase Total", Width = "135px", Align = "right" },
             new() { Header = "Allowance", Width = "115px", Align = "right" },
+            new() { Header = "Returned", Width = "110px", Align = "right" },
             new() { Header = "Paid", Width = "120px", Align = "right" },
             new() { Header = "Payable", Width = "135px", Align = "right" },
             new() { Header = "Outstanding", Width = "105px", Align = "right" }
@@ -1264,7 +1342,8 @@ public class PartyDuesRepository
                 x.Reference,
                 Money(x.Total),
                 Cell(x.Less),
-                Money(x.Total - x.Less - x.Due),
+                Cell(x.Returned),
+                Money(x.Total - x.Less - x.Due - x.Returned),
                 Money(x.Due),
                 $"{today.DayNumber - x.Date.DayNumber} days"
             });

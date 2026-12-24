@@ -52,6 +52,7 @@ import { ListTableActions, ListTableColumn, ListTableComponent } from '../../../
 import { SummaryLineComponent, SummaryLineItem } from '../../../../shared/components/layout/summary-line/summary-line';
 import { PaginationComponent } from '../../../../shared/components/controls/pagination/pagination';
 import { OrbitLoaderComponent } from '../../../../shared/components/utilities/orbit-loader/orbit-loader';
+import { ToggleSwitchComponent } from '../../../../shared/components/controls/toggle-switch/toggle-switch';
 import { WorkspaceArtComponent } from '../../../../shared/components/layout/workspace-art/workspace-art';
 import { HistoryDrawerComponent } from '../../../../shared/components/utilities/history-drawer/history-drawer';
 import { FormModalComponent } from '../../../../shared/components/utilities/form-modal/form-modal';
@@ -97,6 +98,8 @@ import
     CafeService
 }
 from '../cafe.service';
+
+import { openCafePrint } from '../service-cafe.print';
 
 
 //===============================================================
@@ -156,6 +159,7 @@ const BASE =
         HistoryDrawerComponent,
         OrbitLoaderComponent,
         WorkspaceArtComponent,
+        ToggleSwitchComponent,
         FormModalComponent,
         ProductShelfComponent,
         ToastComponent,
@@ -604,6 +608,7 @@ implements OnInit
         this.supplierCode = saved?.SupplierCode ?? '';
         this.supplierInvoiceNo = saved?.SupplierInvoiceNo ?? '';
         this.remarks = saved?.Remarks ?? '';
+        this.isVatBill = !!saved?.IsVatBill;
 
         this.lines =
             (saved?.Lines ?? []).map(x => ({
@@ -723,6 +728,12 @@ implements OnInit
         return this.mode === 'view' && this.status === 'Posted';
     }
 
+    // The paper of a posted (or cancelled) purchase; a draft is not printed
+    get canPrint(): boolean
+    {
+        return this.mode === 'view' && !!this.purchase && this.status !== 'Draft';
+    }
+
     get command1Text(): string
     {
         return this.mode === 'view' ? 'Edit' : this.mode === 'edit' ? 'Update' : 'Save';
@@ -774,6 +785,9 @@ implements OnInit
         {
             return;
         }
+
+        // paisa in the cost box only when the switch allows it
+        this.shelfOptions.pricePaisa = this.costFraction;
 
         this.shelfProducts =
             (this.setup?.Items ?? []).map(x =>
@@ -846,8 +860,8 @@ implements OnInit
 
             const qty = Math.max(1, Math.round((Number(pick.figures.qty) || 0) * 100) / 100);
 
-            // whole taka per piece
-            const cost = Math.round(Number(pick.figures.dp) || 0);
+            // whole taka per piece, paisa when the switch allows
+            const cost = this.costFraction ? Math.round((Number(pick.figures.dp) || 0) * 100) / 100 : Math.round(Number(pick.figures.dp) || 0);
 
             const line = lines.find(l => l.CafeItemId === item.CafeItemId);
 
@@ -918,6 +932,73 @@ implements OnInit
         return this.lines.reduce((sum, x) => sum + this.amountOf(x), 0);
     }
 
+    // Workshop Configuration : Cafe Purchase Cost In Fraction
+    get costFraction(): boolean
+    {
+        return !!this.setup?.AllowCostFraction;
+    }
+
+    // VAT Bill : the supplier's bill holds VAT, inside the unit costs
+    isVatBill = false;
+
+    // Purchase VAT : Service Cafe (a saved purchase keeps its own)
+    get vatRate(): number
+    {
+        const saved = this.purchase;
+
+        return Number(saved && saved.Status !== 'Draft' ? saved.VatRate : this.setup?.VatRate) || 0;
+    }
+
+    // the VAT inside one line (0 : no VAT Bill)
+    vatOf(line: Line): number
+    {
+        const rate = this.isVatBill ? this.vatRate : 0;
+
+        if (rate <= 0)
+        {
+            return 0;
+        }
+
+        const value = Math.round(this.amount(line.qty) * (Math.round(this.amount(line.cost) * rate / (100 + rate) * 100) / 100) * 100) / 100;
+
+        return Number.isFinite(value) ? value : 0;
+    }
+
+    // the VAT inside the total, as the server works it out
+    get vat(): number
+    {
+        const saved = this.purchase;
+
+        if (saved && saved.Status !== 'Draft')
+        {
+            return Number(saved.VatAmount) || 0;
+        }
+
+        if (!this.isVatBill || this.vatRate <= 0)
+        {
+            return 0;
+        }
+
+        const rate = this.vatRate;
+
+        return this.lines.reduce(
+            (sum, x) => sum + Math.round(this.amount(x.qty) * (Math.round(this.amount(x.cost) * rate / (100 + rate) * 100) / 100) * 100) / 100,
+            0);
+    }
+
+    onVatBill(on: boolean):
+        void
+    {
+        if (on && this.vatRate <= 0)
+        {
+            this.toast.warning('VAT Bill', 'Add the Service Cafe rate on VAT Management > Purchase VAT first.');
+
+            return;
+        }
+
+        this.isVatBill = !!on;
+    }
+
     money(value: number): string
     {
         return wsMoney(value);
@@ -982,9 +1063,9 @@ implements OnInit
                 return;
             }
 
-            if (!(cost > 0) || !Number.isInteger(cost))
+            if (!(cost > 0) || (this.costFraction ? Math.round(cost * 100) !== Math.round(cost * 100000) / 1000 : !Number.isInteger(cost)))
             {
-                this.toast.error('Validation', `${line.ItemName} : give the cost per ${line.UnitName} in whole taka.`);
+                this.toast.error('Validation', this.costFraction ? `${line.ItemName} : give the cost per ${line.UnitName}, with up to 2 decimals.` : `${line.ItemName} : give the cost per ${line.UnitName} in whole taka.`);
                 return;
             }
         }
@@ -997,6 +1078,7 @@ implements OnInit
             SupplierCode:this.supplierCode,
             SupplierInvoiceNo:this.supplierInvoiceNo.trim(),
             Remarks:this.remarks.trim(),
+            IsVatBill:this.isVatBill,
             Lines:this.lines.map(x => ({ CafeItemId:x.CafeItemId, Quantity:this.amount(x.qty), UnitCost:this.amount(x.cost) }))
         };
 
@@ -1011,10 +1093,10 @@ implements OnInit
                     this.progress.finish(() =>
                     {
                         this.isSaving = false;
-                        this.toast.success('Success', `Draft ${saved.PurchaseNo} was ${wasEdit ? 'updated' : 'saved'}. Post it to take the stock in.`);
+                        this.toast.success('Success', `Draft ${saved.PurchaseNo} was ${wasEdit ? 'updated' : 'saved'}. Open it and Post to take the stock in.`);
 
-                        // the saved draft, shown as it is, with Post
-                        void this.router.navigate([BASE, 'view', saved.PublicId]);
+                        // back to the list, like the other pages; Post is on View
+                        void this.router.navigate([BASE, 'list']);
                     }),
                 error:error =>
                 {
@@ -1051,7 +1133,9 @@ implements OnInit
                         {
                             this.isSaving = false;
                             this.toast.success('Posted', `${purchase.PurchaseNo} was posted.`);
-                            this.loadForm();
+
+                            // back to the list, like Save (owner 2026-12-23)
+                            void this.router.navigate([BASE, 'list']);
                         }),
                     error:error =>
                     {
@@ -1065,6 +1149,28 @@ implements OnInit
             'Post',
             'Not yet',
             'primary');
+    }
+
+    //===========================================================
+    // Print (the A4 paper, in the Print Engine viewer)
+    //===========================================================
+
+    print():
+        void
+    {
+        const id = this.purchase?.PublicId ?? '';
+
+        if (!id)
+        {
+            return;
+        }
+
+        const problem = openCafePrint(this.router, 'cafe-purchase', id);
+
+        if (problem)
+        {
+            this.toast.warning('Purchase - Cafe', problem);
+        }
     }
 
     openCancel():
@@ -1112,12 +1218,14 @@ implements OnInit
                 this.isSaving = false;
                 this.cancelOpened = false;
                 this.toast.success('Cancelled', `${purchase.PurchaseNo} was cancelled.`);
-                this.loadForm();
+
+                // back to the list (owner 2026-12-23)
+                void this.router.navigate([BASE, 'list']);
             },
             error:error =>
             {
                 this.isSaving = false;
-                this.toast.error('Error', error?.error?.message ?? 'The purchase could not be cancelled.');
+                this.toast.error(error?.status === 400 || error?.status === 409 ? 'Validation' : 'Error', error?.error?.message ?? 'The purchase could not be cancelled.');
                 this.cdr.detectChanges();
             }
         });

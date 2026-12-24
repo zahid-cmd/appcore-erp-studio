@@ -98,6 +98,7 @@ export interface WorkshopSwitches
     // on the estimate
     DiagnosisSuggests?: boolean;
     CafeMaxDiscountPercent?: number | null;
+    CafeCostFraction?: boolean | null;
 }
 
 // A problem seen on a bike or told by the customer

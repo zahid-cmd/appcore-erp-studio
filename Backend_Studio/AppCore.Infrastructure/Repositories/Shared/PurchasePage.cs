@@ -51,6 +51,10 @@ public sealed class PurchasePage
 
     public string? SwitchWholeTakaLines { get; init; }
 
+    // ON = the Net Cost per piece keeps paisa (2 decimals); OFF or
+    // missing = whole taka (owner 2026-12-24; SP / AC only)
+    public string? SwitchCostFraction { get; init; }
+
     public string? SwitchEditSupplierTerms { get; init; }
 
     // Purchases page switches

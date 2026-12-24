@@ -127,7 +127,7 @@ export interface VatPaymentResult
 // 2026-12-15 : paid by the VAT Payable balance of each branch
 //===============================================================
 
-export type VatPartsType = 'SP' | 'AC';
+export type VatPartsType = 'SP' | 'AC' | 'CF';
 
 export interface VatPartsBranch
 {

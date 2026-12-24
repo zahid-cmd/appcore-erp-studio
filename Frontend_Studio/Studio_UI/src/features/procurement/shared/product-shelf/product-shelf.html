@@ -475,7 +475,8 @@
 
                                     <label class="ps-field ps-field-price" [style.display]="options.qtyOnly ? 'none' : null" [class.ps-field-ro]="options.showMargin || options.salesMode">
                                         <span>{{ options.priceWord === 'Unit Price' ? 'Price' : options.priceWord }}</span>
-                                        <input data-taka
+                                        <input
+                                            [attr.data-taka]="options.pricePaisa ? null : ''"
                                             type="text"
                                             inputmode="decimal"
                                             placeholder="0"

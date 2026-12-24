@@ -878,6 +878,9 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
 
         public decimal VatInside { get; set; }
 
+        // VAT added on top of the net (in LineTotal); 0 = inside
+        public decimal VatOnTop { get; set; }
+
         public decimal BaseVat { get; set; }
 
         // MB : VAT inside the price card DP of the bike and the VAT
@@ -973,6 +976,10 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
         public decimal InvoiceTotal { get; set; }
 
         public decimal VatInside { get; set; }
+
+        // SP / AC : the VAT is added on top of the price (switch
+        // VAT Included in MRP of the type OFF on the invoice date)
+        public bool VatOnTop { get; set; }
 
         public decimal BaseVat { get; set; }
 
@@ -4288,6 +4295,13 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
         result.VatApplicable =
             applicability.SalesVatApplicable;
 
+        // owner 2026-12-24 : VAT Included in MRP of the type (VAT
+        // Configuration). No such switch, or Motor Bikes : inside.
+        result.VatOnTop =
+            Page.PageType != "MB"
+            && result.VatApplicable
+            && !await _vatApplicability.PriceIncludesVatAsync(Page.VatLine, date, true);
+
         //=======================================================
         // Lines : products, quantities
         //=======================================================
@@ -4812,6 +4826,37 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 ? await ProductPlacesAsync(result.Lines.Select(x => x.Product.ProductId).Distinct().ToList())
                 : new();
 
+        // owner 2026-12-24 : VAT on top is charged at the rate of the
+        // Sales VAT page (by product type : Spare Parts, Lubricants,
+        // Accessories), as on the workshop bill and the cafe - also
+        // for stock bought without VAT. The VAT paid at source stays
+        // the batch's. Inside the price : the batch's rate, as before.
+        Dictionary<string, decimal> topRates =
+            new(StringComparer.OrdinalIgnoreCase);
+
+        Dictionary<long, (long CategoryId, long SubCategoryId, long? BrandId, string CategoryType)> topPlaces =
+            places;
+
+        if (result.VatOnTop)
+        {
+            if (topPlaces.Count == 0)
+            {
+                topPlaces =
+                    await ProductPlacesAsync(result.Lines.Select(x => x.Product.ProductId).Distinct().ToList());
+            }
+
+            topRates =
+                (await _context
+                    .Set<AppCore.Domain.Entities.VatManagement.VatSetup.SalesVat>()
+                    .AsNoTracking()
+                    .Where(x => !x.IsDeleted && x.Status && x.EffectiveFrom <= date && x.ValidTo >= date)
+                    .OrderByDescending(x => x.EffectiveFrom)
+                    .Select(x => new { x.VatType, x.VatRate })
+                    .ToListAsync())
+                .GroupBy(x => (x.VatType ?? string.Empty).Trim(), StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(x => x.Key, x => x.First().VatRate, StringComparer.OrdinalIgnoreCase);
+        }
+
         foreach (PricedLine line in result.Lines)
         {
             decimal memberAmount =
@@ -5116,8 +5161,26 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
 
             if (result.VatApplicable)
             {
+                // on top : the price holds no VAT, so the rate is taken
+                // on it, not out of it
+                // (the type of the product : an accessories page sells
+                // accessories, a spare parts page parts or lubricants)
+                string topType =
+                    Page.PageType == "AC"
+                        ? "Accessories"
+                        : topPlaces.TryGetValue(line.Product.ProductId, out var topPlace) && topPlace.CategoryType == TypeLubricants
+                            ? TypeLubricants
+                            : "Spare Parts";
+
+                decimal topRate =
+                    result.VatOnTop
+                        ? topRates.GetValueOrDefault(topType)
+                        : 0m;
+
                 decimal vatOnGross =
-                    line.Slices.Sum(x => x.Gross * x.VatRate / (100m + x.VatRate));
+                    result.VatOnTop
+                        ? line.Gross * topRate / 100m
+                        : line.Slices.Sum(x => x.Gross * x.VatRate / (100m + x.VatRate));
 
                 // VAT on what the customer pays : a discount takes its
                 // share of the VAT with it
@@ -5129,11 +5192,16 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 line.VatInside =
                     decimal.Round(vatOnGross, 0, MidpointRounding.AwayFromZero);
 
+                line.VatOnTop =
+                    result.VatOnTop ? line.VatInside : 0m;
+
                 line.BaseVat =
                     decimal.Round(line.Slices.Sum(x => x.Quantity * x.VatPerUnit), 0, MidpointRounding.AwayFromZero);
 
                 line.VatRate =
-                    decimal.Round(line.Slices.Max(x => x.VatRate), 2, MidpointRounding.AwayFromZero);
+                    result.VatOnTop
+                        ? topRate
+                        : decimal.Round(line.Slices.Max(x => x.VatRate), 2, MidpointRounding.AwayFromZero);
 
                 // MB : VAT payable = VAT inside the price - VAT inside
                 // the card DP (the price card's "VAT Payable")
@@ -5204,7 +5272,9 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
 
             // VAT on the net : the VAT inside is the VAT of the net already
             line.NetExclVat =
-                vatOnNet
+                result.VatOnTop
+                    ? line.Net
+                    : vatOnNet
                     ? line.Net - line.VatInside
                     : line.Gross > 0m
                         ? line.Net - decimal.Round(line.Net * line.VatInside / line.Gross, 0, MidpointRounding.AwayFromZero)
@@ -5291,7 +5361,8 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
 
             line.FractionalShare = fractions[i];
 
-            line.LineTotal = line.Net - line.FractionalShare;
+            // VAT on top : the customer pays it with the line
+            line.LineTotal = line.Net - line.FractionalShare + line.VatOnTop;
         }
 
         //=======================================================
@@ -5995,6 +6066,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             LineTotal = x.LineTotal,
             VatRate = x.VatRate,
             VatInside = x.VatInside,
+            VatOnTop = x.VatOnTop,
             BaseVat = x.BaseVat,
             CostAmount = x.Cost,
             PriceAdjustmentShare = x.PaShare,
@@ -6080,11 +6152,15 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             LineTotal = x.LineTotal,
             VatRate = x.VatRate,
             VatInside = x.VatInside,
+            // on top : what the line total holds above the net
+            VatOnTop = Math.Max(x.LineTotal - x.NetAmount + x.FractionalShare, 0m),
             BaseVat = x.BaseVat,
             CostAmount = x.CostAmount,
             PriceAdjustmentShare = x.PriceAdjustmentShare,
             NetExclVat =
-                x.GrossAmount > 0m
+                x.LineTotal - x.NetAmount + x.FractionalShare > 0m
+                    ? x.NetAmount
+                    : x.GrossAmount > 0m
                     ? x.NetAmount - Money(x.NetAmount * x.VatInside / x.GrossAmount)
                     : x.NetAmount,
             BelowCost = x.BelowCost,
@@ -7672,6 +7748,11 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
 
         result.VatApplicableSince =
             applicability.SalesSince;
+
+        result.VatOnTop =
+            page.PageType != "MB"
+            && result.VatApplicable
+            && !await _vatApplicability.PriceIncludesVatAsync(page.VatLine, invoiceDate, true);
 
         //=======================================================
         // Period and number preview (nothing reserved)
@@ -9760,7 +9841,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
         {
             Credit(
                 sales.Key,
-                sales.Sum(x => x.Gross - x.VatInside),
+                sales.Sum(x => x.Gross - x.VatInside + x.VatOnTop),
                 sales.Count() == 1
                     ? $"{sales.First().Product.ProductName}"
                     : $"{sales.Count()} lines");
@@ -9834,7 +9915,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 reimburse
                     ? $"VAT reimbursement : VAT inside the MRP above the 6.3 VAT and the VAT payable"
                     : valueAddition
-                        ? $"VAT payable on the value addition : VAT inside the price above the VAT paid at source"
+                        ? priced.VatOnTop ? $"VAT payable on the value addition : VAT on the price above the VAT paid at source" : $"VAT payable on the value addition : VAT inside the price above the VAT paid at source"
                         : $"VAT inside the price above the VAT paid at source");
         }
 
@@ -10247,7 +10328,7 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                         ProductCode = Limit(line.Product.ProductCode, 40),
                         ProductName = Limit(line.Product.ProductName, 250),
                         Quantity = line.Quantity,
-                        TaxableValue = line.Gross - line.VatInside,
+                        TaxableValue = line.Gross - line.VatInside + line.VatOnTop,
                         VatRate = line.VatRate,
                         VatAmount = line.BaseVat,
                         VatClaimable = 0m,

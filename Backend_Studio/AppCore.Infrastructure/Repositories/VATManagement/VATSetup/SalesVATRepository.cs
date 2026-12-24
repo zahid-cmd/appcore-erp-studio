@@ -91,7 +91,8 @@ public class SalesVatRepository
         "Spare Parts",
         "Lubricants",
         "Accessories",
-        "Service Charges"
+        "Service Charges",
+        "Service Cafe"
     };
 
 
@@ -497,6 +498,16 @@ public class SalesVatRepository
     public async Task<SalesVatDefaultsDto>
         GetDefaultsAsync()
     {
+        // The ledger of each VAT type comes from Posting Setup. It may
+        // be a VAT Payable ledger (Service Charges, Service Cafe), so
+        // those are listed with the VAT Current Account ledgers.
+        List<string> postingLedgers =
+            VatTypes
+                .Select(x => PostingLedgerCodes.TryGet(_context, PostingPurposes.VatForVatType(x)))
+                .Where(x => !string.IsNullOrWhiteSpace(x))
+                .Distinct()
+                .ToList();
+
         List<SalesVatLedgerOptionDto> ledgers =
             await _context
                 .Set<GeneralLedgersEntity>()
@@ -506,7 +517,7 @@ public class SalesVatRepository
                     x =>
                         !x.IsDeleted
                         &&
-                        x.SubGroupCode == VatLedgerSubGroupCode
+                        (x.SubGroupCode == VatLedgerSubGroupCode || postingLedgers.Contains(x.LedgerCode))
                 )
                 .OrderBy(x => x.LedgerCode)
                 .Select
@@ -603,8 +614,8 @@ public class SalesVatRepository
 
 
     //===========================================================
-    // Ledger check : a live General Ledger under the VAT Current
-    // Account sub group, active unless the rule already uses it
+    // Ledger check : a live General Ledger (the Posting Setup ledger
+    // of the VAT type), active unless the rule already uses it
     //===========================================================
 
     private async Task<GeneralLedgersEntity>
@@ -641,11 +652,9 @@ public class SalesVatRepository
                 $"Ledger {code} was not found. It may have been deleted.");
         }
 
-        if (!string.Equals(ledger.SubGroupCode, VatLedgerSubGroupCode, StringComparison.OrdinalIgnoreCase))
-        {
-            throw new InvalidOperationException(
-                $"'{ledger.LedgerName}' is not a VAT Current Account ledger (sub group {VatLedgerSubGroupCode}).");
-        }
+        // No sub group check : the ledger is the one chosen in Posting
+        // Setup for the VAT type, and that may be a VAT Payable ledger
+        // (Service Charges, Service Cafe).
 
         if
         (

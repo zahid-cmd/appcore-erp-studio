@@ -493,6 +493,19 @@
                     </span>
                 </label>
 
+                <!-- Service Cafe (owner 2026-12-23) -->
+                <label class="pf-switch wc-switch">
+                    <input
+                        type="checkbox"
+                        [checked]="cafeCostFraction"
+                        (change)="onSwitch('cafeCostFraction', $event)">
+                    <span class="pf-switch-track"><span class="pf-switch-knob"></span></span>
+                    <span class="pf-switch-text">
+                        <b>Cafe Purchase Cost In Fraction</b>
+                        <small>The unit cost on Purchase - Cafe may hold paisa (up to 2 decimals). Off : whole taka only</small>
+                    </span>
+                </label>
+
                 <!-- owner 2026-12-18 -->
                 <label class="pf-switch wc-switch">
                     <input

@@ -330,6 +330,8 @@ public abstract partial class PurchaseRepositoryBase<THeader, TLine, TPoHeader, 
 
         public bool WholeTakaLines { get; set; }
 
+        public bool CostFraction { get; set; }
+
         public decimal RoundingAdjustment { get; set; }
 
         public bool PurchaseVatApplicable { get; set; } = true;
@@ -3154,6 +3156,9 @@ public abstract partial class PurchaseRepositoryBase<THeader, TLine, TPoHeader, 
                     .ToList();
         }
 
+        input.CostFraction =
+            await IsSwitchOnAsync(Page.SwitchCostFraction, false);
+
         ApplyDiscountAndVat(input);
 
         await ApplyRoundingAsync(input);
@@ -3201,7 +3206,7 @@ public abstract partial class PurchaseRepositoryBase<THeader, TLine, TPoHeader, 
                 allowance;
 
             line.NetUnitCost =
-                UnitCost(LineCost(line, input.WholeTakaLines) - allowance, line.Quantity + line.FreeQuantity);
+                UnitCost(LineCost(line, input.WholeTakaLines) - allowance, line.Quantity + line.FreeQuantity, input.CostFraction);
         }
     }
 
@@ -3472,7 +3477,7 @@ public abstract partial class PurchaseRepositoryBase<THeader, TLine, TPoHeader, 
             line.RoundingShare = 0m;
 
             line.NetUnitCost =
-                UnitCost(CostBase(line), line.Quantity + line.FreeQuantity);
+                UnitCost(CostBase(line), line.Quantity + line.FreeQuantity, input.CostFraction);
         }
     }
 
@@ -3583,7 +3588,7 @@ public abstract partial class PurchaseRepositoryBase<THeader, TLine, TPoHeader, 
                     share;
 
                 line.NetUnitCost =
-                    UnitCost(CostBase(line) + share, line.Quantity + line.FreeQuantity);
+                    UnitCost(CostBase(line) + share, line.Quantity + line.FreeQuantity, input.CostFraction);
             }
 
             return;
@@ -3626,7 +3631,7 @@ public abstract partial class PurchaseRepositoryBase<THeader, TLine, TPoHeader, 
                 payable - line.Amount;
 
             line.NetUnitCost =
-                UnitCost(CostBase(line), line.Quantity + line.FreeQuantity);
+                UnitCost(CostBase(line), line.Quantity + line.FreeQuantity, input.CostFraction);
         }
     }
 
@@ -4918,6 +4923,10 @@ public abstract partial class PurchaseRepositoryBase<THeader, TLine, TPoHeader, 
             string verb
         )
     {
+        // Net Cost In Fraction : the stock batch follows the lines
+        bool costFraction =
+            await IsSwitchOnAsync(Page.SwitchCostFraction, false);
+
         await RequireBranchLineAsync(entity.BranchId);
 
         //=======================================================
@@ -5210,7 +5219,7 @@ public abstract partial class PurchaseRepositoryBase<THeader, TLine, TPoHeader, 
                     SupplierCode = entity.SupplierCode,
                     BranchId = entity.BranchId,
                     Quantity = units,
-                    UnitCost = UnitCost(cost, units),
+                    UnitCost = UnitCost(cost, units, costFraction),
                     TotalValue = cost,
                     QuantityInTransit = received ? 0m : units,
                     QuantityOnHand = received ? units : 0m,

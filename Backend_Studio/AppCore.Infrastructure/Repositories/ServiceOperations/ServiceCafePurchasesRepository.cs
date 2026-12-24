@@ -8,8 +8,11 @@ using AppCore.Application.Platform.Accounting;
 using AppCore.Application.ServiceOperations;
 using AppCore.Domain.Entities.ServiceOperations;
 using AppCore.Domain.Entities.Settings.ClientSettings;
+using AppCore.Domain.Entities.VatManagement.VatSetup;
+using AppCore.Domain.Platform.Inventory;
 using AppCore.Domain.Platform.Accounting;
 using AppCore.Infrastructure.Persistence;
+using AppCore.Infrastructure.Platform.Accounting;
 
 
 //===============================================================
@@ -39,7 +42,9 @@ namespace AppCore.Infrastructure.Repositories.ServiceOperations;
 //   - stock goes out oldest batch first (FIFO), like Spare Parts
 //   - Cancel (posted) : only while nothing of its batches went out;
 //     the journal is reversed, the batches are no stock any more
-//   - no VAT here (owner : declared elsewhere)
+//   - VAT Bill tick (owner 2026-12-23) : the VAT is inside the unit
+//     costs; it leaves the stock cost and is debited to the VAT
+//     Current Account of the cafe (VAT-CF)
 //===============================================================
 
 public class CafePurchasesRepository
@@ -57,8 +62,14 @@ public class CafePurchasesRepository
 
     private readonly IVoucherPostingService _posting;
 
-    public CafePurchasesRepository(AppDbContext context, IVoucherNumberService numbers, IVoucherPostingService posting)
+    private readonly IVatApplicabilityService _vat;
+
+    // Purchase VAT type of the cafe (VAT Management > Purchase VAT)
+    private const string VatType = "Service Cafe";
+
+    public CafePurchasesRepository(AppDbContext context, IVoucherNumberService numbers, IVoucherPostingService posting, IVatApplicabilityService vat)
     {
+        _vat = vat;
         _context = context;
         _numbers = numbers;
         _posting = posting;
@@ -88,6 +99,55 @@ public class CafePurchasesRepository
 
     private static string Taka(decimal value) =>
         value.ToString("#,0.##", CultureInfo.InvariantCulture);
+
+    // The input VAT rate of a VAT Bill on a date : the switch
+    // "Purchase VAT Applicable : Service Cafe" ON and a Service Cafe
+    // rate with input credit on Purchase VAT. 0 : none.
+    private async Task<decimal> VatRateAsync(DateOnly date)
+    {
+        if (!(await _vat.GetAsync("CF", date)).PurchaseVatApplicable)
+        {
+            return 0m;
+        }
+
+        PurchaseVat? rule =
+            await _context.Set<PurchaseVat>().AsNoTracking()
+                .Where(x => !x.IsDeleted && x.Status && x.VatType == VatType && x.EffectiveFrom <= date && x.ValidTo >= date)
+                .OrderByDescending(x => x.EffectiveFrom)
+                .FirstOrDefaultAsync();
+
+        return rule == null || !rule.InputCreditAllowed || rule.VatRate <= 0m ? 0m : rule.VatRate;
+    }
+
+    // Workshop Configuration : Cafe Purchase Cost In Fraction
+    private async Task<bool> CostFractionAsync() =>
+        await _context.Set<WorkshopConfiguration>().AsNoTracking()
+            .OrderBy(x => x.WorkshopConfigurationId)
+            .Select(x => x.CafeCostFraction)
+            .FirstOrDefaultAsync();
+
+    // the VAT inside one unit cost
+    private static decimal UnitVat(decimal unitCost, decimal rate) =>
+        rate > 0m ? Ws.Round(unitCost * rate / (100m + rate)) : 0m;
+
+    // Works out the VAT inside the lines of a VAT Bill
+    private async Task ApplyVatAsync(CafePurchases purchase, List<CafePurchaseLines> lines)
+    {
+        decimal rate = purchase.IsVatBill ? await VatRateAsync(purchase.PurchaseDate) : 0m;
+
+        if (purchase.IsVatBill && rate <= 0m)
+        {
+            throw new InvalidOperationException("VAT Bill : no input VAT for the Service Cafe on this date. Add the Service Cafe rate on VAT Management > Purchase VAT (switch Purchase VAT Applicable : Service Cafe ON), or take the VAT Bill tick off.");
+        }
+
+        foreach (CafePurchaseLines line in lines)
+        {
+            line.VatAmount = Ws.Round(line.Quantity * UnitVat(line.UnitCost, rate));
+        }
+
+        purchase.VatRate = rate;
+        purchase.VatAmount = lines.Sum(x => x.VatAmount);
+    }
 
     // The service center of the user; Block : why the page cannot
     // be used on this branch
@@ -129,6 +189,9 @@ public class CafePurchasesRepository
             SupplierInvoiceNo = x.SupplierInvoiceNo,
             Remarks = x.Remarks,
             TotalAmount = x.TotalAmount,
+            IsVatBill = x.IsVatBill,
+            VatRate = x.VatRate,
+            VatAmount = x.VatAmount,
             Status = x.Status,
             CancelReason = x.CancelReason,
             LineCount = lineCount,
@@ -249,6 +312,8 @@ public class CafePurchasesRepository
             BranchId = branchId,
             BranchName = name,
             Block = block,
+            VatRate = await VatRateAsync(Today()),
+            AllowCostFraction = await CostFractionAsync(),
             Suppliers = suppliers,
             Items = items
         };
@@ -414,6 +479,8 @@ public class CafePurchasesRepository
     {
         List<CafePurchaseLineDto> given = (dto.Lines ?? new List<CafePurchaseLineDto>()).Where(x => x.CafeItemId > 0).ToList();
 
+        bool costFraction = await CostFractionAsync();
+
         if (given.Count == 0)
         {
             throw new InvalidOperationException("Add at least one item.");
@@ -467,7 +534,7 @@ public class CafePurchasesRepository
             }
 
             // whole taka per piece (owner 2026-12-07)
-            if (line.UnitCost <= 0m || line.UnitCost != Math.Round(line.UnitCost, 0))
+            if (line.UnitCost <= 0m || line.UnitCost != Math.Round(line.UnitCost, costFraction ? 2 : 0))
             {
                 throw new InvalidOperationException($"{label} : give the cost per {item.UnitName} in whole taka.");
             }
@@ -557,6 +624,9 @@ public class CafePurchasesRepository
         purchase.SupplierInvoiceNo = Ws.Clean(dto.SupplierInvoiceNo, 50, "Supplier invoice no");
         purchase.Remarks = Ws.Clean(dto.Remarks, 500, "Remarks");
         purchase.TotalAmount = lines.Sum(x => x.Amount);
+        purchase.IsVatBill = dto.IsVatBill;
+
+        await ApplyVatAsync(purchase, lines);
 
         await _context.SaveChangesAsync();
 
@@ -633,6 +703,11 @@ public class CafePurchasesRepository
 
         DateTime now = DateTime.UtcNow;
 
+        // VAT Bill : the VAT of the purchase date, inside the costs
+        await ApplyVatAsync(purchase, lines);
+
+        string vatLedger = purchase.VatAmount > 0m ? PostingLedgerCodes.Get(_context, PostingPurposes.VatServiceCafe) : string.Empty;
+
         List<VoucherPostingLine> posting = new();
 
         foreach (CafePurchaseLines line in lines)
@@ -653,9 +728,11 @@ public class CafePurchasesRepository
                 {
                     GroupNo = 1,
                     LedgerCode = item.InventoryLedgerCode.Trim(),
-                    Debit = line.Amount,
+                    Debit = line.Amount - line.VatAmount,
                     Narration = $"{line.ItemName} : {Taka(line.Quantity)} {line.UnitName} x Tk {Taka(line.UnitCost)}"
                 });
+
+            decimal unitVat = UnitVat(line.UnitCost, purchase.VatRate);
 
             Batches.Add(
                 new CafeStockBatches
@@ -669,7 +746,8 @@ public class CafePurchasesRepository
                     ReceivedDate = purchase.PurchaseDate,
                     QuantityIn = line.Quantity,
                     QuantityOut = 0m,
-                    UnitCost = line.UnitCost,
+                    UnitCost = line.UnitCost - unitVat,
+                    UnitVat = unitVat,
                     InventoryLedgerCode = item.InventoryLedgerCode.Trim(),
                     IsCancelled = false,
                     CreatedBy = userId,
@@ -678,6 +756,44 @@ public class CafePurchasesRepository
         }
 
         decimal total = lines.Sum(x => x.Amount);
+
+        if (purchase.VatAmount > 0m)
+        {
+            // the input VAT : a debit, before the supplier's credit
+            posting.Add(new VoucherPostingLine { GroupNo = 1, LedgerCode = vatLedger, Debit = purchase.VatAmount, Narration = $"Input VAT {Taka(purchase.VatRate)}% inside {purchase.PurchaseNo}" });
+
+            // VAT register : one Purchase row of the bill
+            _context.Set<VatRegister>().Add(
+                new VatRegister
+                {
+                    Direction = "Purchase",
+                    DocumentType = VoucherTypes.PurchaseCafe,
+                    DocumentId = purchase.CafePurchaseId,
+                    DocumentLineId = null,
+                    DocumentNo = purchase.PurchaseNo,
+                    DocumentDate = purchase.PurchaseDate,
+                    MushakNo = string.Empty,
+                    MushakDate = null,
+                    PartyType = "Supplier",
+                    PartyCode = supplier.SupplierCode,
+                    PartyName = purchase.SupplierName,
+                    PartyBin = string.Empty,
+                    BranchId = purchase.BranchId,
+                    ProductType = "CF",
+                    ProductId = null,
+                    ProductCode = string.Empty,
+                    ProductName = "Service Cafe",
+                    Quantity = lines.Sum(x => x.Quantity),
+                    TaxableValue = total - purchase.VatAmount,
+                    VatRate = purchase.VatRate,
+                    VatAmount = purchase.VatAmount,
+                    VatClaimable = purchase.VatAmount,
+                    VatLedgerCode = vatLedger.Length > 30 ? vatLedger[..30] : vatLedger,
+                    IsReversal = false,
+                    CreatedBy = userId,
+                    CreatedDate = now
+                });
+        }
 
         posting.Add(
             new VoucherPostingLine
@@ -767,6 +883,20 @@ public class CafePurchasesRepository
         if (await _posting.IsPostedAsync(purchase.PurchaseNo))
         {
             await _posting.ReverseAsync(purchase.PurchaseNo, today < purchase.PurchaseDate ? purchase.PurchaseDate : today, why, userId);
+        }
+
+        // the VAT register : the purchase row is reversed
+        foreach (VatRegister row in await _context.Set<VatRegister>().AsNoTracking()
+                     .Where(x => x.DocumentType == VoucherTypes.PurchaseCafe && x.DocumentId == purchase.CafePurchaseId && !x.IsReversal)
+                     .ToListAsync())
+        {
+            row.VatRegisterId = 0;
+            row.DocumentDate = today < purchase.PurchaseDate ? purchase.PurchaseDate : today;
+            row.IsReversal = true;
+            row.CreatedBy = userId;
+            row.CreatedDate = DateTime.UtcNow;
+
+            _context.Set<VatRegister>().Add(row);
         }
 
         foreach (CafeStockBatches batch in batches)

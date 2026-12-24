@@ -62,6 +62,9 @@ public partial class VatPaymentRepository
 
     private const string ProductAc = "AC";
 
+    // Service Cafe (owner 2026-12-23) : paid the same way
+    private const string ProductCf = "CF";
+
     private DbSet<VatChallanBranches> ChallanBranches =>
         _context.Set<VatChallanBranches>();
 
@@ -75,7 +78,8 @@ public partial class VatPaymentRepository
         {
             ProductSp => new PartsKind(ProductSp, "Spare Parts & Lubricants", "VAT-PAYABLE-SP", "VAT-REIMB-SP", "VP-SP-"),
             ProductAc => new PartsKind(ProductAc, "Accessories", "VAT-PAYABLE-AC", "VAT-REIMB-AC", "VP-AC-"),
-            _ => throw new InvalidOperationException("Choose Spare Parts & Lubricants or Accessories.")
+            ProductCf => new PartsKind(ProductCf, "Service Cafe", "VAT-PAYABLE-CF", "VAT-REIMB-CF", "VP-CF-"),
+            _ => throw new InvalidOperationException("Choose Spare Parts & Lubricants, Accessories or Service Cafe.")
         };
     }
 

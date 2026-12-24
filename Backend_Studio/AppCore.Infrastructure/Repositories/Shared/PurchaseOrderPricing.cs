@@ -167,12 +167,20 @@ public static class PurchaseOrderPricing
     public static decimal UnitCost
     (
         decimal amount,
-        decimal units
+        decimal units,
+        bool fraction = false
     )
     {
         if (!(units > 0))
         {
             return 0m;
+        }
+
+        // Net Cost In Fraction (owner 2026-12-24, switch per product
+        // type, default OFF) : the cost per piece keeps its paisa
+        if (fraction)
+        {
+            return decimal.Round(amount / units, 2, MidpointRounding.AwayFromZero);
         }
 
         // Whole taka cost per piece (owner 2026-12-07) : no paisa on

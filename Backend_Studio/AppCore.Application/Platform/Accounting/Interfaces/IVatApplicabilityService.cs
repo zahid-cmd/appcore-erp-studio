@@ -26,6 +26,25 @@ public interface IVatApplicabilityService
     Task<VatApplicabilityDto> GetAsync(
         string productLine,
         DateOnly date);
+
+    // "VAT Included in MRP" of a product line on a date (owner
+    // 2026-12-23) : true = the VAT is inside the sale price (as
+    // before), false = the VAT is added on top of it. A line with
+    // no such switch : true.
+    //   CF  CFG-MOD-013-0008  Service Cafe
+    Task<bool> PriceIncludesVatAsync(
+        string productLine,
+        DateOnly date);
+
+    // The same, for a line whose Sales VAT rule holds its own
+    // "Price Includes VAT" tick (owner 2026-12-24) : the switch
+    // decides once it is there; no such switch : the fallback (the
+    // rule's tick, as before).
+    //   SV  CFG-MOD-013-0010  Service Charges
+    Task<bool> PriceIncludesVatAsync(
+        string productLine,
+        DateOnly date,
+        bool fallback);
 }
 
 

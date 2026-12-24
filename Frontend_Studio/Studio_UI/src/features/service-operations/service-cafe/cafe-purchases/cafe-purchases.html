@@ -116,11 +116,11 @@
                 [command1Permission]="$any(mode === 'add' ? 'add' : 'update')"
                 [command1Disabled]="isSaving || loading || loadFailed"
                 (command1Click)="onCommand1()"
-                [command2Visible]="canPost || mode !== 'view'"
-                [command2Text]="canPost ? 'Post' : 'Clear'"
-                [command2Icon]="canPost ? 'fas fa-check' : 'fas fa-eraser'"
-                [command2Title]="canPost ? 'Take the stock in and make the journal' : 'Discard the changes that are not saved'"
-                (command2Click)="canPost ? onPost() : fill()"
+                [command2Visible]="canPost || canPrint || mode !== 'view'"
+                [command2Text]="canPost ? 'Post' : canPrint ? 'Print' : 'Clear'"
+                [command2Icon]="canPost ? 'fas fa-check' : canPrint ? 'fas fa-print' : 'fas fa-eraser'"
+                [command2Title]="canPost ? 'Take the stock in and make the journal' : canPrint ? 'Print the purchase' : 'Discard the changes that are not saved'"
+                (command2Click)="canPost ? onPost() : canPrint ? print() : fill()"
                 [command3Visible]="canCancel"
                 command3Text="Cancel Purchase"
                 command3Icon="fas fa-ban"
@@ -245,6 +245,15 @@
                             (valueChange)="onText('remarks', $event)">
                         </app-textbox>
 
+                        <app-toggle-switch
+                            label="VAT Bill"
+                            onText="VAT inside the costs"
+                            offText="No VAT"
+                            [value]="isVatBill"
+                            [disabled]="locked"
+                            (valueChange)="onVatBill($event)">
+                        </app-toggle-switch>
+
                     </div>
 
                 </section>
@@ -275,7 +284,7 @@
                     @else
                     {
                         <div class="st-table-wrap">
-                            <table class="st-lines">
+                            <table class="st-lines cp-lines">
 
                                 <colgroup>
                                     <col class="st-c-no">
@@ -284,6 +293,10 @@
                                     <col class="cp-c-unit">
                                     <col class="st-c-cost">
                                     <col class="st-c-cost">
+                                    @if (vat > 0)
+                                    {
+                                        <col class="st-c-cost">
+                                    }
                                     <col class="st-c-amt">
                                     @if (!locked)
                                     {
@@ -299,6 +312,10 @@
                                         <th class="st-num">In Stock</th>
                                         <th class="st-num">Qty</th>
                                         <th class="st-num">Unit Cost</th>
+                                        @if (vat > 0)
+                                        {
+                                            <th class="st-num">VAT {{ vatRate }}%</th>
+                                        }
                                         <th class="st-num">Amount</th>
                                         @if (!locked)
                                         {
@@ -340,6 +357,10 @@
                                                     [value]="line.cost"
                                                     (input)="onLine(line, 'cost', $event)">
                                             </td>
+                                            @if (vat > 0)
+                                            {
+                                                <td class="st-num">{{ money(vatOf(line)) }}</td>
+                                            }
                                             <td class="st-num st-amt">{{ money(amountOf(line)) }}</td>
                                             @if (!locked)
                                             {
@@ -355,6 +376,11 @@
                                             }
                                         </tr>
                                     }
+
+                                    <!-- takes the room left, so the Total sits at the bottom -->
+                                    <tr class="cp-fill">
+                                        <td [attr.colspan]="6 + (vat > 0 ? 1 : 0) + (locked ? 0 : 1)"></td>
+                                    </tr>
                                 </tbody>
 
                                 <tfoot>
@@ -365,6 +391,10 @@
                                         <td></td>
                                         <td class="st-num">{{ totalQty }}</td>
                                         <td></td>
+                                        @if (vat > 0)
+                                        {
+                                            <td class="st-num">{{ money(vat) }}</td>
+                                        }
                                         <td class="st-num">{{ money(total) }}</td>
                                         @if (!locked)
                                         {
@@ -413,6 +443,10 @@
                             <li><i class="fas fa-truck-field"></i><span>Supplier : <b>{{ supplierName || 'not chosen yet' }}</b></span></li>
                             <li><i class="fas fa-boxes-stacked"></i><span>Items : <b>{{ lines.length }}</b></span></li>
                             <li><i class="fas fa-coins"></i><span>Total : <b>Tk {{ money(total) }}</b></span></li>
+                            @if (vat > 0)
+                            {
+                                <li><i class="fas fa-percent"></i><span>Input VAT {{ vatRate }}% inside : <b>Tk {{ money(vat) }}</b> (stock cost Tk {{ money(total - vat) }})</span></li>
+                            }
                             <li><i class="fas fa-book"></i><span>On Post : Dr the Inventory ledger of each item / Cr the supplier</span></li>
                             <li><i class="fas fa-layer-group"></i><span>One stock batch per item; stock goes out oldest batch first</span></li>
                             <li><i class="fas fa-circle-info"></i><span>The supplier is paid later by Payment Voucher</span></li>

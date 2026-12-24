@@ -425,6 +425,13 @@ function salesInvoiceCopyHtml
     const office =
         copy === 'office';
 
+    // VAT added on top of the prices (owner 2026-12-24) : shown as
+    // its own "Add VAT" row, the lines without it. Always shown, also
+    // with Show VAT on Print OFF : the customer pays it above the
+    // prices, so the total must add up (owner 2026-12-24).
+    const vatOnTop =
+        (invoice.Lines ?? []).reduce((total, x) => total + (Number(x.VatOnTop) || 0), 0);
+
     // Discounts hidden : customer copy with the switch OFF
     const shown =
         salesInvoiceShown(
@@ -485,7 +492,7 @@ function salesInvoiceCopyHtml
 <td class="vd-r">${kit.money(line.GrossAmount)}</td>
 ${showDisc ? `<td class="vd-r">${line.CampaignMembershipAmount > 0 ? kit.money(-line.CampaignMembershipAmount) : '-'}</td>` : ''}
 ${showSpecial ? `<td class="vd-r">${line.SpecialAmount > 0 ? kit.money(-line.SpecialAmount) : '-'}</td>` : ''}
-<td class="vd-r si-total-col">${kit.money(shown.line(line))}</td>
+<td class="vd-r si-total-col">${kit.money(shown.line(line) - (vatOnTop > 0 ? Number(line.VatOnTop) || 0 : 0))}</td>
 </tr>`;
                 }
             )
@@ -546,6 +553,7 @@ ${showSpecial ? '<td class="vd-r">-</td>' : ''}
             !shown.hide && invoice.FractionalDiscount > 0 ? sum('Less Fractional Discount', -invoice.FractionalDiscount) : '',
             shown.registration > 0 ? sum(`Add Registration${(invoice.RegistrationPartialAmount ?? 0) > 0 ? ' (partial payment)' : ''}${invoice.RegistrationTypeName ? ` : ${invoice.RegistrationTypeName}` : ''}${(invoice.RegistrationCount ?? 0) > 1 ? ` x ${salesInvoiceQty(invoice.RegistrationCount ?? 0)} chassis` : ''}`, shown.registration) : '',
             (Number(invoice.MembershipFeeTotal) || 0) > 0 ? sum('Add Membership Fees', Number(invoice.MembershipFeeTotal) || 0) : '',
+            vatOnTop > 0 ? sum(`Add VAT${new Set((invoice.Lines ?? []).filter(x => (Number(x.VatOnTop) || 0) > 0).map(x => Number(x.VatRate) || 0)).size === 1 ? ` ${Number((invoice.Lines ?? []).find(x => (Number(x.VatOnTop) || 0) > 0)?.VatRate) || 0}%` : ''}`, vatOnTop) : '',
             sum('Invoice Total', shown.total, 'vd-total')
         ]
         .join('');
@@ -591,7 +599,7 @@ ${showSpecial ? '<td class="vd-r">-</td>' : ''}
             status === 'Approved'
                 ? '<div class="si-fine">Approved, not yet posted : no stock moved, no journal and no receipt yet.</div>'
                 : '',
-            invoice.VatApplicable && (office || options.showVat !== false)
+            invoice.VatApplicable && (office || options.showVat !== false) && !(vatOnTop > 0)
                 ? `<div class="si-fine">Prices include VAT.</div>`
                 : '',
             office && invoice.RegistrationStatus === 'Reversed'

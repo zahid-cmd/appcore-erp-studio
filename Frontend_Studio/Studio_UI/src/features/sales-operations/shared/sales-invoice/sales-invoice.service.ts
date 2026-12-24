@@ -345,6 +345,7 @@ export abstract class SalesInvoiceService
             LineTotal:this.num(item, 'LineTotal'),
             VatRate:this.num(item, 'VatRate'),
             VatInside:this.num(item, 'VatInside'),
+            VatOnTop:this.num(item, 'VatOnTop'),
             BaseVat:this.num(item, 'BaseVat'),
             CostAmount:this.num(item, 'CostAmount'),
             PriceAdjustmentShare:this.num(item, 'PriceAdjustmentShare'),

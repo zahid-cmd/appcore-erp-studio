@@ -86,6 +86,8 @@ import
 }
 from '../cafe.service';
 
+import { openCafePrint } from '../service-cafe.print';
+
 
 //===============================================================
 // Day End - Cafe (Service Operations > Service Cafe; owner
@@ -842,6 +844,28 @@ implements OnInit
                     this.cdr.detectChanges();
                 }
             });
+    }
+
+    //===========================================================
+    // Print (the A4 paper, in the Print Engine viewer)
+    //===========================================================
+
+    print():
+        void
+    {
+        const id = this.dayEnd?.PublicId ?? '';
+
+        if (!id)
+        {
+            return;
+        }
+
+        const problem = openCafePrint(this.router, 'cafe-day-end', id);
+
+        if (problem)
+        {
+            this.toast.warning('Day End - Cafe', problem);
+        }
     }
 
     //===========================================================

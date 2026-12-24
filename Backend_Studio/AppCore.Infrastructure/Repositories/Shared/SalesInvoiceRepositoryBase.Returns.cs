@@ -3514,7 +3514,8 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                         ProductCode = Limit(rline.ProductCode, 40),
                         ProductName = Limit(rline.ProductName, 250),
                         Quantity = rline.Quantity,
-                        TaxableValue = rline.GrossAmount - rline.VatInside,
+                        // (the line total holds the VAT when it was added on top)
+                        TaxableValue = rline.LineTotal + rline.CampaignMembershipAmount + rline.SpecialAmount + rline.FractionalShare - rline.VatInside,
                         VatRate = rline.VatRate,
                         VatAmount = rline.BaseVat,
                         VatClaimable = 0m,

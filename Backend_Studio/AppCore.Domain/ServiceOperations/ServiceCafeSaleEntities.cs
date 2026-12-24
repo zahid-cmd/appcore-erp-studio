@@ -54,6 +54,15 @@ public class CafeSales
 
     public decimal NetAmount { get; set; }
 
+    // VAT inside the net amount (Sales VAT : Service Cafe); 0 : none
+    public decimal VatRate { get; set; }
+
+    public decimal VatAmount { get; set; }
+
+    // true : the VAT is inside the prices; false : added on top (the
+    // net amount then holds it)
+    public bool VatIncluded { get; set; } = true;
+
     // the batch cost of the stock items sold
     public decimal CostAmount { get; set; }
 

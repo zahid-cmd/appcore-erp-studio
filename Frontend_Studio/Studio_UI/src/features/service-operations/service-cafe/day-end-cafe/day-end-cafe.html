@@ -107,12 +107,12 @@
 
             <app-command-center
                 pageHeaderRight
-                [command1Visible]="mode === 'add'"
-                command1Text="Post Day End"
-                command1Icon="fas fa-check"
-                command1Permission="add"
+                [command1Visible]="mode === 'add' || !!dayEnd"
+                [command1Text]="mode === 'add' ? 'Post Day End' : 'Print'"
+                [command1Icon]="mode === 'add' ? 'fas fa-check' : 'fas fa-print'"
+                [command1Permission]="$any(mode === 'add' ? 'add' : 'view')"
                 [command1Disabled]="isSaving || loading || loadFailed"
-                (command1Click)="post()"
+                (command1Click)="mode === 'add' ? post() : print()"
                 [command2Visible]="mode === 'add'"
                 command2Text="Clear"
                 command2Icon="fas fa-eraser"

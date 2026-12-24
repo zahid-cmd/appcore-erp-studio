@@ -10,7 +10,9 @@ using AppCore.Application.Platform.Accounting;
 using AppCore.Application.ServiceOperations;
 using AppCore.Application.Settings.ClientSettings;
 using AppCore.Domain.Entities.ServiceOperations;
+using AppCore.Domain.Entities.VatManagement.VatSetup;
 using AppCore.Domain.Platform.Accounting;
+using AppCore.Domain.Platform.Inventory;
 using AppCore.Infrastructure.Persistence;
 using AppCore.Infrastructure.Platform.Accounting;
 
@@ -85,8 +87,14 @@ public class CafeSalesRepository
     // a walk-in customer is created exactly as Customer Profiles
     private readonly ICustomerProfilesRepository _customers;
 
-    public CafeSalesRepository(AppDbContext context, IVoucherNumberService numbers, IVoucherPostingService posting, IReceiptVoucherRepository receiptVouchers, ICustomerProfilesRepository customers)
+    private readonly IVatApplicabilityService _vat;
+
+    // Sales VAT type of the cafe (VAT Management > Sales VAT)
+    public const string VatType = "Service Cafe";
+
+    public CafeSalesRepository(AppDbContext context, IVoucherNumberService numbers, IVoucherPostingService posting, IReceiptVoucherRepository receiptVouchers, ICustomerProfilesRepository customers, IVatApplicabilityService vat)
     {
+        _vat = vat;
         _customers = customers;
         _context = context;
         _numbers = numbers;
@@ -144,6 +152,26 @@ public class CafeSalesRepository
         return (center.Name, cashBlock);
     }
 
+    // The VAT rate of a cafe sale on a date : the switch "Sales VAT
+    // Applicable : Service Cafe" must be ON and Sales VAT must hold a
+    // Service Cafe rate for the date. 0 : no VAT. The VAT is inside
+    // the sale price (owner 2026-12-23).
+    private async Task<decimal> VatRateAsync(DateOnly date)
+    {
+        if (!(await _vat.GetAsync("CF", date)).SalesVatApplicable)
+        {
+            return 0m;
+        }
+
+        SalesVat? rule =
+            await _context.Set<SalesVat>().AsNoTracking()
+                .Where(x => !x.IsDeleted && x.Status && x.VatType == VatType && x.EffectiveFrom <= date && x.ValidTo >= date)
+                .OrderByDescending(x => x.EffectiveFrom)
+                .FirstOrDefaultAsync();
+
+        return rule == null || rule.VatRate <= 0m ? 0m : rule.VatRate;
+    }
+
     private async Task<decimal> MaxDiscountAsync()
     {
         WorkshopConfiguration? row =
@@ -169,6 +197,9 @@ public class CafeSalesRepository
             DiscountPercent = x.DiscountPercent,
             DiscountAmount = x.DiscountAmount,
             NetAmount = x.NetAmount,
+            VatRate = x.VatRate,
+            VatAmount = x.VatAmount,
+            VatIncluded = x.VatIncluded,
             PaymentText = x.PaymentText,
             ReceiptVoucherNo = x.ReceiptVoucherNo,
             Remarks = x.Remarks,
@@ -306,6 +337,8 @@ public class CafeSalesRepository
             Block = block,
             Today = Day(Today()),
             MaxDiscountPercent = await MaxDiscountAsync(),
+            VatRate = await VatRateAsync(Today()),
+            VatIncluded = await _vat.PriceIncludesVatAsync("CF", Today()),
             Items = items,
             Customers = customers
         };
@@ -550,7 +583,28 @@ public class CafeSalesRepository
             percent = Math.Round(discount * 100m / gross, 4);
         }
 
-        decimal net = gross - discount;
+        // VAT, whole taka, on the price after the discount. VAT
+        // Included in MRP ON : it is inside that price. OFF : it is
+        // added on top, the customer pays price + VAT (owner
+        // 2026-12-23 : MRP 100 at 10% = 110).
+        decimal priced = gross - discount;
+
+        decimal vatRate = await VatRateAsync(date);
+
+        bool vatIncluded = vatRate <= 0m || await _vat.PriceIncludesVatAsync("CF", date);
+
+        decimal vat =
+            vatRate <= 0m
+                ? 0m
+                : vatIncluded
+                    ? decimal.Round(priced * vatRate / (100m + vatRate), 0, MidpointRounding.AwayFromZero)
+                    : decimal.Round(priced * vatRate / 100m, 0, MidpointRounding.AwayFromZero);
+
+        // what the customer pays
+        decimal net = vatIncluded ? priced : priced + vat;
+
+        // what the sales ledgers give up to the VAT (inside only)
+        decimal vatInside = vatIncluded ? vat : 0m;
 
         //-------------------------------------------------------
         // The payment : in full, no EMI
@@ -580,6 +634,10 @@ public class CafeSalesRepository
         // by code, never by name
         string discountLedger = discount > 0m ? PostingLedgerCodes.Get(_context, PurposeDiscount) : string.Empty;
 
+        // the VAT of the sale goes to VAT Payable - Service Cafe; the
+        // input VAT of the stock sold is taken off it further down
+        string vatLedger = vat > 0m ? PostingLedgerCodes.Get(_context, PostingPurposes.VatPayableCafe) : string.Empty;
+
         string customerName = string.IsNullOrWhiteSpace(customer.DisplayName) ? customer.CustomerName : customer.DisplayName;
 
         DateTime now = DateTime.UtcNow;
@@ -603,6 +661,9 @@ public class CafeSalesRepository
                 DiscountPercent = percent,
                 DiscountAmount = discount,
                 NetAmount = net,
+                VatRate = vat > 0m ? vatRate : 0m,
+                VatAmount = vat,
+                VatIncluded = vatIncluded,
                 PaymentText = Limit(string.Join(" + ", debits.Select(x => $"{x.Mode} {Taka(x.Amount)}")), 200),
                 Remarks = Ws.Clean(dto.Remarks, 300, "Remarks"),
                 Status = CafeSaleStatuses.Posted,
@@ -619,7 +680,8 @@ public class CafeSalesRepository
         List<VoucherPostingLine> posting = new();
 
         //-------------------------------------------------------
-        // group 1 : Dr the customer / Cr Sales
+        // group 1 : Dr the customer / Cr Sales (less the VAT inside
+        // the price) / Cr VAT
         //-------------------------------------------------------
 
         posting.Add(
@@ -627,21 +689,77 @@ public class CafeSalesRepository
             {
                 GroupNo = 1,
                 LedgerCode = receivable,
-                Debit = gross,
+                Debit = gross + (vatIncluded ? 0m : vat),
                 Narration = narration,
                 PartyType = PartyCustomer,
                 PartyCode = customer.CustomerCode
             });
 
-        foreach (var sales in lines.GroupBy(x => items[x.CafeItemId].SalesLedgerCode.Trim()))
+        // the VAT comes out of each sales ledger by its share of the
+        // slip; the last one takes what rounding left
+        var salesGroups = lines.GroupBy(x => items[x.CafeItemId].SalesLedgerCode.Trim()).ToList();
+
+        decimal vatLeft = vatInside;
+
+        for (int i = 0; i < salesGroups.Count; i++)
         {
+            var sales = salesGroups[i];
+
+            decimal amount = sales.Sum(x => x.Amount);
+
+            decimal share =
+                vatInside <= 0m
+                    ? 0m
+                    : i == salesGroups.Count - 1
+                        ? vatLeft
+                        : Math.Min(vatLeft, decimal.Round(vatInside * amount / gross, 0, MidpointRounding.AwayFromZero));
+
+            vatLeft -= share;
+
             posting.Add(
                 new VoucherPostingLine
                 {
                     GroupNo = 1,
                     LedgerCode = sales.Key,
-                    Credit = sales.Sum(x => x.Amount),
+                    Credit = amount - share,
                     Narration = Limit(string.Join(", ", sales.Select(x => $"{x.ItemName} {Taka(x.Quantity)} {x.UnitName}")), 250)
+                });
+        }
+
+        if (vat > 0m)
+        {
+            posting.Add(new VoucherPostingLine { GroupNo = 1, LedgerCode = vatLedger, Credit = vat, Narration = $"VAT {Taka(vatRate)}% {(vatIncluded ? "inside" : "on")} {sale.SaleNo}" });
+
+            // VAT register : one Sale row of the slip
+            _context.Set<VatRegister>().Add(
+                new VatRegister
+                {
+                    Direction = "Sale",
+                    DocumentType = VoucherTypes.SalesCafe,
+                    DocumentId = sale.CafeSaleId,
+                    DocumentLineId = null,
+                    DocumentNo = sale.SaleNo,
+                    DocumentDate = sale.SaleDate,
+                    MushakNo = string.Empty,
+                    MushakDate = null,
+                    PartyType = PartyCustomer,
+                    PartyCode = customer.CustomerCode,
+                    PartyName = Limit(customerName, 200),
+                    PartyBin = string.Empty,
+                    BranchId = branchId,
+                    ProductType = "CF",
+                    ProductId = null,
+                    ProductCode = string.Empty,
+                    ProductName = "Service Cafe",
+                    Quantity = lines.Sum(x => x.Quantity),
+                    TaxableValue = net - vat,
+                    VatRate = vatRate,
+                    VatAmount = vat,
+                    VatClaimable = 0m,
+                    VatLedgerCode = Limit(vatLedger, 30),
+                    IsReversal = false,
+                    CreatedBy = userId,
+                    CreatedDate = now
                 });
         }
 
@@ -662,6 +780,9 @@ public class CafeSalesRepository
         //-------------------------------------------------------
 
         int group = 10;
+
+        // the input VAT (VAT Bill purchases) of the stock sold
+        decimal sourceVat = 0m;
 
         foreach (CafeSaleLines line in lines.Where(x => x.IsStockItem))
         {
@@ -700,6 +821,8 @@ public class CafeSalesRepository
 
                 decimal cost = Ws.Round(take * batch.UnitCost);
 
+                sourceVat += Ws.Round(take * batch.UnitVat);
+
                 string ledger = string.IsNullOrWhiteSpace(batch.InventoryLedgerCode) ? item.InventoryLedgerCode.Trim() : batch.InventoryLedgerCode.Trim();
 
                 byLedger[ledger] = byLedger.GetValueOrDefault(ledger) + cost;
@@ -735,6 +858,34 @@ public class CafeSalesRepository
 
                 group++;
             }
+        }
+
+        //-------------------------------------------------------
+        // group 3 : the input VAT of the stock sold leaves the VAT
+        // Current Account, as on spare parts and accessories. VAT is
+        // payable on the value addition only :
+        //   Dr VAT Payable - Service Cafe       up to the VAT of the sale
+        //   Dr VAT Reimbursement - Service Cafe the part above it
+        //   Cr VAT Current Account - Service Cafe
+        //-------------------------------------------------------
+
+        if (sourceVat > 0m)
+        {
+            decimal fromPayable = Math.Min(sourceVat, vat);
+
+            decimal waiting = sourceVat - fromPayable;
+
+            if (fromPayable > 0m)
+            {
+                posting.Add(new VoucherPostingLine { GroupNo = 3, LedgerCode = vatLedger, Debit = fromPayable, Narration = $"Input VAT of the stock sold on {sale.SaleNo}" });
+            }
+
+            if (waiting > 0m)
+            {
+                posting.Add(new VoucherPostingLine { GroupNo = 3, LedgerCode = PostingLedgerCodes.Get(_context, PostingPurposes.VatReimbursementCafe), Debit = waiting, Narration = $"Input VAT above the VAT of {sale.SaleNo}" });
+            }
+
+            posting.Add(new VoucherPostingLine { GroupNo = 3, LedgerCode = PostingLedgerCodes.Get(_context, PostingPurposes.VatServiceCafe), Credit = sourceVat, Narration = $"Input VAT of the stock sold on {sale.SaleNo}" });
         }
 
         sale.CostAmount = lines.Sum(x => x.CostAmount);
@@ -852,6 +1003,20 @@ public class CafeSalesRepository
         if (await _posting.IsPostedAsync(sale.SaleNo))
         {
             await _posting.ReverseAsync(sale.SaleNo, today < sale.SaleDate ? sale.SaleDate : today, why, userId);
+        }
+
+        // the VAT register : the sale row is reversed
+        foreach (VatRegister row in await _context.Set<VatRegister>().AsNoTracking()
+                     .Where(x => x.DocumentType == VoucherTypes.SalesCafe && x.DocumentId == sale.CafeSaleId && !x.IsReversal)
+                     .ToListAsync())
+        {
+            row.VatRegisterId = 0;
+            row.DocumentDate = today < sale.SaleDate ? sale.SaleDate : today;
+            row.IsReversal = true;
+            row.CreatedBy = userId;
+            row.CreatedDate = DateTime.UtcNow;
+
+            _context.Set<VatRegister>().Add(row);
         }
 
         // the stock goes back into the batches it came from

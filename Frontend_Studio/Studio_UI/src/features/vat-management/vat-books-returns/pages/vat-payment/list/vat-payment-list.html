@@ -4,7 +4,7 @@
 
         title="VAT Payment"
 
-        [subtitle]="productType === 'MB' ? 'Pay the VAT payable of sold motor bikes by A-Challan : adjust from VAT Reimbursement, pay the rest by Cash or Bank' : 'Pay the VAT payable of ' + (productType === 'SP' ? 'spare parts and lubricants' : 'accessories') + ' by branch balance : adjust from VAT Reimbursement, pay the rest by Cash or Bank'"
+        [subtitle]="productType === 'MB' ? 'Pay the VAT payable of sold motor bikes by A-Challan : adjust from VAT Reimbursement, pay the rest by Cash or Bank' : 'Pay the VAT payable of ' + (productType === 'SP' ? 'spare parts and lubricants' : productType === 'CF' ? 'the service cafe' : 'accessories') + ' by branch balance : adjust from VAT Reimbursement, pay the rest by Cash or Bank'"
 
         icon="fas fa-building-columns"
 

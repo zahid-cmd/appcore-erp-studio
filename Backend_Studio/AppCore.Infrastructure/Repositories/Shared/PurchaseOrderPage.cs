@@ -69,6 +69,10 @@ public sealed class PurchaseOrderPage
     // Line payables in whole taka (needs Round Payable ON)
     public string? SwitchWholeTakaLines { get; init; }
 
+    // ON = the Net Cost per piece keeps paisa (2 decimals); OFF or
+    // missing = whole taka (owner 2026-12-24; SP / AC only)
+    public string? SwitchCostFraction { get; init; }
+
     // OFF = a supplier's terms (Supplier Profile) are fixed on the
     // order (missing = ON : editable)
     public string? SwitchEditSupplierTerms { get; init; }

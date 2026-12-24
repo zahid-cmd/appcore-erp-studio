@@ -87,6 +87,8 @@ import
 }
 from '../cafe.service';
 
+import { openCafePrint } from '../service-cafe.print';
+
 
 //===============================================================
 // Purchase Return - Cafe (Service Operations > Service Cafe; owner
@@ -843,6 +845,28 @@ implements OnInit
     }
 
     //===========================================================
+    // Print (the A4 paper, in the Print Engine viewer)
+    //===========================================================
+
+    print():
+        void
+    {
+        const id = this.doc?.PublicId ?? '';
+
+        if (!id)
+        {
+            return;
+        }
+
+        const problem = openCafePrint(this.router, 'cafe-purchase-return', id);
+
+        if (problem)
+        {
+            this.toast.warning('Purchase Return - Cafe', problem);
+        }
+    }
+
+    //===========================================================
     // Cancel
     //===========================================================
 
@@ -896,14 +920,15 @@ implements OnInit
                         this.isSaving = false;
                         this.cancelOpened = false;
                         this.toast.success('Purchase Return - Cafe', `${doc.ReturnNo} cancelled : the stock is back.`);
-                        this.startKey = '';
-                        this.start();
+
+                        // back to the list (owner 2026-12-23)
+                        void this.router.navigate([`${BASE}/list`]);
                     }),
                 error:error =>
                 {
                     this.progress.fail();
                     this.isSaving = false;
-                    this.toast.error('Error', error?.error?.message ?? error?.error?.Message ?? 'The purchase return could not be cancelled.');
+                    this.toast.error(error?.status === 400 || error?.status === 409 ? 'Validation' : 'Error', error?.error?.message ?? error?.error?.Message ?? 'The purchase return could not be cancelled.');
                     this.cdr.detectChanges();
                 }
             });

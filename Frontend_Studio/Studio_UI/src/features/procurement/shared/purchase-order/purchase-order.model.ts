@@ -678,6 +678,11 @@ export interface PurchaseOrderPricingTerms
     WholeTakaLines:
         boolean;
 
+    // Net Cost In Fraction (switch per product type, default OFF) :
+    // the cost per piece keeps paisa (2 decimals)
+    CostFraction?:
+        boolean;
+
     // false : no VAT on the order (VAT % 0 on every line)
     VatCharged:
         boolean;
@@ -896,6 +901,11 @@ export function pricePurchaseOrder
             if (!(units > 0))
             {
                 return 0;
+            }
+
+            if (terms.CostFraction)
+            {
+                return poRound(amount / units, 2);
             }
 
             const whole =

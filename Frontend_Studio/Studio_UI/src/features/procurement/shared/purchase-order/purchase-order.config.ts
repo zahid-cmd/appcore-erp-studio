@@ -74,6 +74,10 @@ export interface PurchaseOrderSwitchCodes
     WHOLE_TAKA_LINES:
         string;
 
+    // ON = Net Cost per piece keeps paisa; '' = no such switch (MB)
+    COST_FRACTION:
+        string;
+
     // Missing = ON : the supplier's terms fill the order and stay
     // editable; OFF : they are fixed
     EDIT_SUPPLIER_TERMS:
@@ -192,6 +196,7 @@ export const PO_MB_PAGE:
         FREE_GOODS:'',
         ROUND_PAYABLE:'',
         WHOLE_TAKA_LINES:'',
+        COST_FRACTION:'',
         EDIT_SUPPLIER_TERMS:'CFG-MOD-007-0040',
         ABOVE_MAX_STOCK:'CFG-MOD-007-0080',
         ITEM_SUMMARY:'CFG-MOD-007-0086',
@@ -228,6 +233,7 @@ export const PO_SP_PAGE:
         FREE_GOODS:'CFG-MOD-007-0028',
         ROUND_PAYABLE:'CFG-MOD-007-0030',
         WHOLE_TAKA_LINES:'CFG-MOD-007-0032',
+        COST_FRACTION:'CFG-MOD-007-0099',
         EDIT_SUPPLIER_TERMS:'CFG-MOD-007-0038',
         ABOVE_MAX_STOCK:'CFG-MOD-007-0081',
         ITEM_SUMMARY:'CFG-MOD-007-0087',
@@ -264,6 +270,7 @@ export const PO_AC_PAGE:
         FREE_GOODS:'CFG-MOD-007-0029',
         ROUND_PAYABLE:'CFG-MOD-007-0031',
         WHOLE_TAKA_LINES:'CFG-MOD-007-0033',
+        COST_FRACTION:'CFG-MOD-007-0100',
         EDIT_SUPPLIER_TERMS:'CFG-MOD-007-0039',
         ABOVE_MAX_STOCK:'CFG-MOD-007-0082',
         ITEM_SUMMARY:'CFG-MOD-007-0088',

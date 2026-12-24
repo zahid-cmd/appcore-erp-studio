@@ -320,6 +320,13 @@ public class ServiceEstimatesRepository
                 .OrderByDescending(x => x.EffectiveFrom)
                 .FirstOrDefaultAsync();
 
+        // switch VAT Included in MRP : Service Charges (the rule is not tracked)
+        if (rule != null)
+        {
+            rule.PriceIncludesVat =
+                await new AppCore.Infrastructure.Platform.Accounting.VatApplicabilityService(_context).PriceIncludesVatAsync("SV", date, rule.PriceIncludesVat);
+        }
+
         if (rule != null && rule.VatRate > 0m)
         {
             charge.VatRate = rule.VatRate;
@@ -1023,11 +1030,26 @@ public class ServiceEstimatesRepository
     // on its own date.
     //===========================================================
 
-    private async Task<SalesVat?> RuleAsync(string vatType, DateOnly date) =>
-        await _context.Set<SalesVat>().AsNoTracking()
-            .Where(x => !x.IsDeleted && x.Status && x.VatType == vatType && x.EffectiveFrom <= date && x.ValidTo >= date)
-            .OrderByDescending(x => x.EffectiveFrom)
-            .FirstOrDefaultAsync();
+    private async Task<SalesVat?> RuleAsync(string vatType, DateOnly date)
+    {
+        SalesVat? rule =
+            await _context.Set<SalesVat>().AsNoTracking()
+                .Where(x => !x.IsDeleted && x.Status && x.VatType == vatType && x.EffectiveFrom <= date && x.ValidTo >= date)
+                .OrderByDescending(x => x.EffectiveFrom)
+                .FirstOrDefaultAsync();
+
+        // owner 2026-12-24 : inside the price or on top is decided by
+        // the switch VAT Included in MRP of the type (VAT Configuration),
+        // not by the rate. The rule is not tracked, so this is not saved.
+        if (rule != null)
+        {
+            rule.PriceIncludesVat =
+                await new AppCore.Infrastructure.Platform.Accounting.VatApplicabilityService(_context)
+                    .PriceIncludesVatAsync(AppCore.Infrastructure.Platform.Accounting.VatApplicabilityService.LineOfVatType(vatType), date, rule.PriceIncludesVat);
+        }
+
+        return rule;
+    }
 
     private async Task PriceLinesAsync(ServiceEstimates estimate, List<ServiceEstimateLines> lines)
     {
@@ -1054,6 +1076,12 @@ public class ServiceEstimatesRepository
 
         SalesVat? serviceRule =
             services.Count > 0 && (await vat.GetAsync("SV", date)).SalesVatApplicable ? await RuleAsync(Est.VatService, date) : null;
+
+        // switch VAT Included in MRP : Service Charges (the rule is not tracked)
+        if (serviceRule != null)
+        {
+            serviceRule.PriceIncludesVat = await vat.PriceIncludesVatAsync("SV", date, serviceRule.PriceIncludesVat);
+        }
 
         SalesVat? spareRule =
             parts.Any(x => x.ItemKind != Wp.Accessory) && (await vat.GetAsync("SP", date)).SalesVatApplicable ? await RuleAsync("Spare Parts", date) : null;

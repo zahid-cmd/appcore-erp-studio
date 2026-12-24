@@ -10,6 +10,7 @@ using AppCore.Domain.Entities.ServiceOperations;
 using AppCore.Domain.Entities.Settings.ClientSettings;
 using AppCore.Domain.Platform.Accounting;
 using AppCore.Infrastructure.Persistence;
+using AppCore.Infrastructure.Platform.Accounting;
 
 
 //===============================================================
@@ -273,7 +274,7 @@ public class CafePurchaseReturnRepository
                                         PurchasedQuantity = purchased,
                                         ReturnedQuantity = g.Sum(b => returned.GetValueOrDefault(b.CafeStockBatchId)),
                                         StockQuantity = g.Sum(b => b.QuantityIn - b.QuantityOut),
-                                        UnitCost = purchased > 0m ? Ws.Round(g.Sum(b => b.QuantityIn * b.UnitCost) / purchased) : 0m
+                                        UnitCost = purchased > 0m ? Ws.Round(g.Sum(b => b.QuantityIn * (b.UnitCost + b.UnitVat)) / purchased) : 0m
                                     };
                                 })
                                 .OrderBy(i => i.Name)
@@ -480,7 +481,18 @@ public class CafePurchaseReturnRepository
 
                 byLedger[ledger] = byLedger.GetValueOrDefault(ledger) + cost;
 
-                line.Amount += cost;
+                // a VAT Bill : the input VAT of the returned quantity
+                // goes back with it (Cr the VAT Current Account)
+                decimal vat = Ws.Round(take * batch.UnitVat);
+
+                if (vat > 0m)
+                {
+                    string vatLedger = PostingLedgerCodes.Get(_context, PostingPurposes.VatServiceCafe);
+
+                    byLedger[vatLedger] = byLedger.GetValueOrDefault(vatLedger) + vat;
+                }
+
+                line.Amount += cost + vat;
 
                 Taken.Add(
                     new CafePurchaseReturnBatches

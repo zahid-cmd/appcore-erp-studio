@@ -307,6 +307,12 @@ implements OnInit, OnDestroy
             id:'Service Charges',
 
             label:'Service Charges'
+        },
+
+        {
+            id:'Service Cafe',
+
+            label:'Service Cafe'
         }
     ];
 
@@ -491,7 +497,6 @@ implements OnInit, OnDestroy
         { header:'Code', field:'VatCode', width:'120px', align:'center' },
         { header:'VAT Type', field:'VatType', width:'200px', align:'left' },
         { header:'VAT %', field:'RateText', width:'100px', align:'center' },
-        { header:'Price Includes VAT', field:'FlagText', width:'150px', align:'center' },
         { header:'Effective From', field:'EffectiveFromText', width:'130px', align:'center' },
         { header:'Valid To', field:'ValidToText', width:'130px', align:'center' },
         { header:'VAT Current Account', field:'LedgerText', width:'260px', align:'left' },

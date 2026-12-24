@@ -614,6 +614,10 @@ implements OnInit
     diagnosisSuggests =
         false;
 
+    // Service Cafe : Purchase - Cafe unit cost with paisa
+    cafeCostFraction =
+        false;
+
     // The customized service that is the Estimate Charge (0 : none,
     // estimates are free)
     estimateChargeServiceId =
@@ -742,6 +746,7 @@ implements OnInit
                     this.showVatOnInvoicePrint = setup?.Switches?.ShowVatOnInvoicePrint !== false;
                     this.cafeMaxDiscountPercent = String(Number(setup?.Switches?.CafeMaxDiscountPercent ?? 10) || 0);
                     this.diagnosisSuggests = !!setup?.Switches?.DiagnosisSuggests;
+                    this.cafeCostFraction = !!setup?.Switches?.CafeCostFraction;
                     this.estimateChargeServiceId = Number(setup?.Switches?.EstimateChargeServiceId) || 0;
 
                     this.estimateChargeRequired = !!setup?.Switches?.EstimateChargeRequired;
@@ -1518,7 +1523,7 @@ implements OnInit
     // Switches
     //===========================================================
 
-    onSwitch(field: 'requireKm' | 'requireChecklist' | 'requireEstimate' | 'issueWithoutRequisition' | 'issueToMultipleJobs' | 'issueBulkPerJob' | 'allowCreditInvoice' | 'itemDiscountForMembers' | 'showVatOnInvoicePrint' | 'diagnosisSuggests' | 'estimateChargeRequired', event: Event):
+    onSwitch(field: 'requireKm' | 'requireChecklist' | 'requireEstimate' | 'issueWithoutRequisition' | 'issueToMultipleJobs' | 'issueBulkPerJob' | 'allowCreditInvoice' | 'itemDiscountForMembers' | 'showVatOnInvoicePrint' | 'diagnosisSuggests' | 'estimateChargeRequired' | 'cafeCostFraction', event: Event):
         void
     {
         this[field] = (event.target as HTMLInputElement).checked;
@@ -1583,7 +1588,7 @@ implements OnInit
 
         this.progress.show('Saving', 'Saving the workshop switches...');
 
-        this.ws.saveSwitches({ RequireKm:this.requireKm, RequireChecklist:this.requireChecklist, RequireEstimate:this.requireEstimate, IssueWithoutRequisition:this.issueWithoutRequisition, IssueToMultipleJobs:this.issueToMultipleJobs, IssueBulkPerJob:this.issueBulkPerJob, AllowCreditInvoice:this.allowCreditInvoice, ItemDiscountForMembers:this.itemDiscountForMembers, ShowVatOnInvoicePrint:this.showVatOnInvoicePrint, EstimateChargeServiceId:null, EstimateChargeRequired:this.estimateChargeRequired, EstimateChargeName:this.estimateChargeName.trim(), EstimateChargeAmount:chargeAmount, EstimateChargeIncomeLedgerCode:this.estimateChargeLedger, DiagnosisSuggests:this.diagnosisSuggests, CafeMaxDiscountPercent:Math.min(100, Math.max(0, Number(this.cafeMaxDiscountPercent) || 0)) }).subscribe(
+        this.ws.saveSwitches({ RequireKm:this.requireKm, RequireChecklist:this.requireChecklist, RequireEstimate:this.requireEstimate, IssueWithoutRequisition:this.issueWithoutRequisition, IssueToMultipleJobs:this.issueToMultipleJobs, IssueBulkPerJob:this.issueBulkPerJob, AllowCreditInvoice:this.allowCreditInvoice, ItemDiscountForMembers:this.itemDiscountForMembers, ShowVatOnInvoicePrint:this.showVatOnInvoicePrint, EstimateChargeServiceId:null, EstimateChargeRequired:this.estimateChargeRequired, EstimateChargeName:this.estimateChargeName.trim(), EstimateChargeAmount:chargeAmount, EstimateChargeIncomeLedgerCode:this.estimateChargeLedger, DiagnosisSuggests:this.diagnosisSuggests, CafeMaxDiscountPercent:Math.min(100, Math.max(0, Number(this.cafeMaxDiscountPercent) || 0)), CafeCostFraction:this.cafeCostFraction }).subscribe(
         {
             next:() =>
                 this.progress.finish(() =>

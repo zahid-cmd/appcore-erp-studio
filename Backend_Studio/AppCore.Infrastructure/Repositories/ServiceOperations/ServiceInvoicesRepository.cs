@@ -347,11 +347,26 @@ public class ServiceInvoicesRepository
         public decimal Grand => Gross - Discount;
     }
 
-    private async Task<SalesVat?> RuleAsync(string vatType, DateOnly date) =>
-        await _context.Set<SalesVat>().AsNoTracking()
-            .Where(x => !x.IsDeleted && x.Status && x.VatType == vatType && x.EffectiveFrom <= date && x.ValidTo >= date)
-            .OrderByDescending(x => x.EffectiveFrom)
-            .FirstOrDefaultAsync();
+    private async Task<SalesVat?> RuleAsync(string vatType, DateOnly date)
+    {
+        SalesVat? rule =
+            await _context.Set<SalesVat>().AsNoTracking()
+                .Where(x => !x.IsDeleted && x.Status && x.VatType == vatType && x.EffectiveFrom <= date && x.ValidTo >= date)
+                .OrderByDescending(x => x.EffectiveFrom)
+                .FirstOrDefaultAsync();
+
+        // owner 2026-12-24 : inside the price or on top is decided by
+        // the switch VAT Included in MRP of the type (VAT Configuration),
+        // not by the rate. The rule is not tracked, so this is not saved.
+        if (rule != null)
+        {
+            rule.PriceIncludesVat =
+                await new AppCore.Infrastructure.Platform.Accounting.VatApplicabilityService(_context)
+                    .PriceIncludesVatAsync(AppCore.Infrastructure.Platform.Accounting.VatApplicabilityService.LineOfVatType(vatType), date, rule.PriceIncludesVat);
+        }
+
+        return rule;
+    }
 
     // VAT of a line : inside the price, or on top of it
     private static void ApplyVat(PricedLine line, SalesVat? rule, string vatLedger, Priced priced)
@@ -467,6 +482,12 @@ public class ServiceInvoicesRepository
 
         // switch Sales VAT Applicable : Service Charges (VAT Configuration)
         SalesVat? serviceRule = billed && (await _vatApplicability.GetAsync("SV", date)).SalesVatApplicable ? await RuleAsync(Sb.VatService, date) : null;
+
+        // switch VAT Included in MRP : Service Charges (the rule is not tracked)
+        if (serviceRule != null)
+        {
+            serviceRule.PriceIncludesVat = await _vatApplicability.PriceIncludesVatAsync("SV", date, serviceRule.PriceIncludesVat);
+        }
 
         string serviceVatLedger = PostingLedgerCodes.TryGet(_context, PostingPurposes.VatServiceCharges);
 

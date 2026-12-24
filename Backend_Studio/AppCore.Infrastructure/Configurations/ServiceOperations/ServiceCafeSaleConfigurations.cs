@@ -34,6 +34,8 @@ public class CafeSalesConfigurations
         builder.Property(x => x.DiscountPercent).HasPrecision(9, 4);
         builder.Property(x => x.DiscountAmount).HasPrecision(18, 2);
         builder.Property(x => x.NetAmount).HasPrecision(18, 2);
+        builder.Property(x => x.VatRate).HasPrecision(9, 4);
+        builder.Property(x => x.VatAmount).HasPrecision(18, 2);
         builder.Property(x => x.CostAmount).HasPrecision(18, 2);
         builder.Property(x => x.PaymentText).IsRequired().HasMaxLength(200);
         builder.Property(x => x.ReceiptVoucherNo).IsRequired().HasMaxLength(40);

@@ -195,6 +195,10 @@ public class WorkshopConfiguration
     // customer with a Customer Profile (owner 2026-12-22)
     public decimal CafeMaxDiscountPercent { get; set; } = 10m;
 
+    // Service Cafe : the unit cost of a Purchase - Cafe may hold
+    // paisa (2 decimals). OFF : whole taka (owner 2026-12-23)
+    public bool CafeCostFraction { get; set; }
+
     public long? ModifiedBy { get; set; }
 
     public DateTime? ModifiedDate { get; set; }

@@ -825,9 +825,48 @@ implements OnInit
             : Math.max(0, this.amount(this.discountAmount) || 0);
     }
 
+    // What the customer pays : the price after the discount, plus
+    // the VAT when it is added on top (VAT Included in MRP OFF)
     get net(): number
     {
-        return roundMoney(this.gross - this.discount);
+        if (this.sale)
+        {
+            return Number(this.sale.NetAmount) || 0;
+        }
+
+        return roundMoney(this.gross - this.discount + (this.vatIncluded ? 0 : this.vat));
+    }
+
+    get vatRate(): number
+    {
+        return Number(this.sale ? this.sale.VatRate : this.setup?.VatRate) || 0;
+    }
+
+    // true : the VAT is inside the prices; false : on top
+    get vatIncluded(): boolean
+    {
+        return (this.sale ? this.sale.VatIncluded : this.setup?.VatIncluded) !== false;
+    }
+
+    // whole taka, as the server works it out; a posted sale shows
+    // what was saved
+    get vat(): number
+    {
+        if (this.sale)
+        {
+            return Number(this.sale.VatAmount) || 0;
+        }
+
+        const priced = this.gross - this.discount;
+
+        if (this.vatRate <= 0 || priced <= 0)
+        {
+            return 0;
+        }
+
+        return this.vatIncluded
+            ? Math.round(priced * this.vatRate / (100 + this.vatRate))
+            : Math.round(priced * this.vatRate / 100);
     }
 
     get totalQty(): string
@@ -1648,14 +1687,15 @@ implements OnInit
                         this.isSaving = false;
                         this.cancelOpened = false;
                         this.toast.success('Cafe Sale', `${sale.SaleNo} cancelled : the receipt is cancelled, the stock is back.`);
-                        this.startKey = '';
-                        this.start();
+
+                        // back to the list (owner 2026-12-23)
+                        void this.router.navigate([`${BASE}/list`]);
                     }),
                 error:error =>
                 {
                     this.progress.fail();
                     this.isSaving = false;
-                    this.toast.error('Error', error?.error?.message ?? error?.error?.Message ?? 'The cafe sale could not be cancelled.');
+                    this.toast.error(error?.status === 400 || error?.status === 409 ? 'Validation' : 'Error', error?.error?.message ?? error?.error?.Message ?? 'The cafe sale could not be cancelled.');
                     this.cdr.detectChanges();
                 }
             });

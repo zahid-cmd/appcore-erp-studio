@@ -51,6 +51,16 @@ public class VatApplicabilityService
     // Service Charges of the workshop (sales only, owner 2026-12-09)
     public const string SalesSv = "CFG-MOD-013-0005";
 
+    // Service Cafe : the cafe sale (sales only, owner 2026-12-23)
+    public const string SalesCf = "CFG-MOD-013-0007";
+
+    // Service Cafe : Purchase - Cafe (input VAT, owner 2026-12-23)
+    public const string PurchaseCf = "CFG-MOD-013-0009";
+
+    // VAT Included in MRP : Service Cafe (ON = inside the price,
+    // OFF = on top; owner 2026-12-23)
+    public const string IncludedCf = "CFG-MOD-013-0008";
+
     private static readonly string[] DateFormats =
         { "yyyy-MM-dd", "dd-MM-yyyy", "dd/MM/yyyy", "d-M-yyyy", "d/M/yyyy" };
 
@@ -113,6 +123,18 @@ public class VatApplicabilityService
             return result;
         }
 
+        // Service Cafe : its own two switches
+        if (line == "CF")
+        {
+            (result.PurchaseVatApplicable, result.PurchaseSince) =
+                await StateOnAsync(PurchaseCf, date);
+
+            (result.SalesVatApplicable, result.SalesSince) =
+                await StateOnAsync(SalesCf, date);
+
+            return result;
+        }
+
         (string? purchaseCode, string? salesCode) =
             line switch
             {
@@ -133,6 +155,78 @@ public class VatApplicabilityService
             await StateOnAsync(salesCode, date);
 
         return result;
+    }
+
+
+    //===========================================================
+    // VAT Included in MRP
+    //===========================================================
+
+    public async Task<bool> PriceIncludesVatAsync
+        (
+            string productLine,
+            DateOnly date
+        )
+    {
+        string? code =
+            (productLine ?? string.Empty).Trim().ToUpperInvariant() switch
+            {
+                "CF" => IncludedCf,
+                _ => null
+            };
+
+        return code == null || (await StateOnAsync(code, date)).Applicable;
+    }
+
+
+    // VAT Included in MRP : Service Charges (owner 2026-12-24)
+    public const string IncludedSv = "CFG-MOD-013-0010";
+
+    // VAT Included in MRP : Spare Parts & Lubricants / Accessories
+    public const string IncludedSp = "CFG-MOD-013-0011";
+
+    public const string IncludedAc = "CFG-MOD-013-0012";
+
+    // The product line of a Sales VAT type ("" = none)
+    public static string LineOfVatType(string? vatType) =>
+        (vatType ?? string.Empty).Trim().ToUpperInvariant() switch
+        {
+            "SERVICE CHARGES" => "SV",
+            "SPARE PARTS" => "SP",
+            "LUBRICANTS" => "SP",
+            "ACCESSORIES" => "AC",
+            "SERVICE CAFE" => "CF",
+            _ => string.Empty
+        };
+
+    public async Task<bool> PriceIncludesVatAsync
+        (
+            string productLine,
+            DateOnly date,
+            bool fallback
+        )
+    {
+        string? code =
+            (productLine ?? string.Empty).Trim().ToUpperInvariant() switch
+            {
+                "CF" => IncludedCf,
+                "SV" => IncludedSv,
+                "SP" => IncludedSp,
+                "AC" => IncludedAc,
+                _ => null
+            };
+
+        // no such switch on this database : the rule's own tick
+        if (code == null
+            || !await _context
+                .Set<SystemConfigurationsEntity>()
+                .AsNoTracking()
+                .AnyAsync(x => x.ConfigurationCode == code && !x.IsDeleted))
+        {
+            return fallback;
+        }
+
+        return (await StateOnAsync(code, date)).Applicable;
     }
 
 

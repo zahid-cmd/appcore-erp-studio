@@ -188,6 +188,10 @@ public class WorkshopSwitchesDto
     // Service Cafe : Cafe Sale Max Discount % (0 - 100). Left out
     // of a save (null) : the value stays as it is.
     public decimal? CafeMaxDiscountPercent { get; set; }
+
+    // Service Cafe : Purchase - Cafe unit cost with paisa. Left out
+    // of a save (null) : it stays as it is.
+    public bool? CafeCostFraction { get; set; }
 }
 
 // The whole page in one call

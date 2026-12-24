@@ -501,6 +501,10 @@ interface InvoiceFigures
     VatInside:
         number;
 
+    // VAT added on top of the prices (0 = inside)
+    VatOnTop:
+        number;
+
     Paid:
         number;
 
@@ -851,7 +855,14 @@ implements OnInit, OnDestroy
         SalesInvoiceCustomer | null =
         null;
 
-    // Items are added only after the customer is picked
+    // The server's line while no customer is picked : not shown,
+    // Save and Checkout say it themselves
+    private static readonly CUSTOMER_REQUIRED =
+        'Customer is required.';
+
+    // (owner 2026-12-24) The Shelf and Add are open from the page
+    // load, MB / SP / AC : the items can be put first. Save, Checkout
+    // and the rest still wait for the customer.
     get hasCustomer():
         boolean
     {
@@ -864,7 +875,7 @@ implements OnInit, OnDestroy
     get canAddLines():
         boolean
     {
-        return (this.hasCustomer && !this.addStopped) || this.isQuotation;
+        return !this.addStopped || this.isQuotation;
     }
 
     // (owner 2026-12-09) Credit tab and the customer already owes :
@@ -7320,7 +7331,7 @@ implements OnInit, OnDestroy
     addBike():
         void
     {
-        if (!this.hasCustomer || this.addStopped)
+        if (this.addStopped)
         {
             return;
         }
@@ -9289,7 +9300,7 @@ implements OnInit, OnDestroy
     openBikeShelf():
         void
     {
-        if (!this.hasCustomer || this.addStopped)
+        if (this.addStopped)
         {
             return;
         }
@@ -11686,6 +11697,14 @@ implements OnInit, OnDestroy
             return '';
         }
 
+        if
+        (
+            priced.VatOnTop > 0
+        )
+        {
+            return `VAT ${this.percentText(priced.VatRate)}% added on top : ${formatMoney(priced.VatOnTop)} · VAT paid at source : ${formatMoney(priced.BaseVat)}`;
+        }
+
         return `VAT ${this.percentText(priced.VatRate)}% inside the MRP : ${formatMoney(priced.VatInside)} · VAT paid at source : ${formatMoney(priced.BaseVat)}`;
     }
 
@@ -12013,7 +12032,8 @@ implements OnInit, OnDestroy
         void
     {
         const errors =
-            this.quote?.Errors ?? [];
+            (this.quote?.Errors ?? [])
+                .filter(text => this.hasCustomer || text !== SalesInvoiceForm.CUSTOMER_REQUIRED);
 
         const warnings =
             this.quote?.Warnings ?? [];
@@ -12075,7 +12095,8 @@ implements OnInit, OnDestroy
         string[]
     {
         return this.isEditable && !this.quoteDirty && !this.quoteBusy
-            ? this.quote?.Errors ?? []
+            ? (this.quote?.Errors ?? [])
+                .filter(text => this.hasCustomer || text !== SalesInvoiceForm.CUSTOMER_REQUIRED)
             : [];
     }
 
@@ -12122,6 +12143,7 @@ implements OnInit, OnDestroy
                 Fractional:invoice.FractionalDiscount,
                 InvoiceTotal:invoice.InvoiceTotal,
                 VatInside:invoice.TotalVatInside,
+                VatOnTop:roundMoney((invoice.Lines ?? []).reduce((sum, x) => sum + (Number(x.VatOnTop) || 0), 0)),
                 Paid:invoice.PaidAmount,
                 Due:invoice.DueAmount
             };
@@ -12147,6 +12169,7 @@ implements OnInit, OnDestroy
                 Fractional:0,
                 InvoiceTotal:0,
                 VatInside:0,
+                VatOnTop:0,
                 Paid:paid,
                 Due:0
             };
@@ -12161,6 +12184,7 @@ implements OnInit, OnDestroy
             Fractional:quote.FractionalDiscount,
             InvoiceTotal:quote.InvoiceTotal,
             VatInside:quote.TotalVatInside,
+            VatOnTop:roundMoney((quote.Lines ?? []).reduce((sum, x) => sum + (Number(x.VatOnTop) || 0), 0)),
             Paid:paid,
             Due:roundMoney(Math.max(0, quote.InvoiceTotal - this.paidBefore - paid))
         };
@@ -12655,6 +12679,18 @@ implements OnInit, OnDestroy
         )
         {
             this.openDeskView();
+
+            return;
+        }
+
+        // (owner 2026-12-24) the items can be put first, but nothing
+        // is collected before the customer is picked
+        if (!this.isQuotation && !this.hasCustomer)
+        {
+            this.actionError =
+                'Pick the customer first : Checkout opens after that.';
+
+            this.toast.warning(this.page.fullTitle, this.actionError);
 
             return;
         }

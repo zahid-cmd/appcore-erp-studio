@@ -471,7 +471,15 @@
                     <div class="cf-bill">
                         <div><span>Amount</span><b>{{ money(gross) }}</b></div>
                         <div><span>Discount</span><b>{{ discount > 0 ? '- ' + money(discount) : '–' }}</b></div>
+                        @if (vat > 0 && !vatIncluded)
+                        {
+                            <div><span>VAT {{ vatRate }}%</span><b>+ {{ money(vat) }}</b></div>
+                        }
                         <div class="cf-bill-pay"><span>{{ sale ? 'Paid' : 'To Pay' }}</span><b>Tk {{ money(net) }}</b></div>
+                        @if (vat > 0 && vatIncluded)
+                        {
+                            <div><span>VAT {{ vatRate }}% (inside)</span><b>{{ money(vat) }}</b></div>
+                        }
                     </div>
 
                     <ul class="ws-uses">

@@ -283,6 +283,8 @@ public abstract class PurchaseOrderRepositoryBase<THeader, TLine>
 
         public bool WholeTakaLines { get; set; }
 
+        public bool CostFraction { get; set; }
+
         public decimal RoundingAdjustment { get; set; }
 
         public bool PurchaseVatApplicable { get; set; } = true;
@@ -2027,6 +2029,9 @@ public abstract class PurchaseOrderRepositoryBase<THeader, TLine>
                 });
         }
 
+        input.CostFraction =
+            await IsSwitchOnAsync(Page.SwitchCostFraction, false);
+
         ApplyDiscountAndVat(input);
 
         await ApplyRoundingAsync(input);
@@ -2107,7 +2112,7 @@ public abstract class PurchaseOrderRepositoryBase<THeader, TLine>
 
             // VAT not claimable (or none) : it is part of the cost
             line.NetUnitCost =
-                UnitCost(line.VatClaimable ? amount : total, line.Quantity + line.FreeQuantity);
+                UnitCost(line.VatClaimable ? amount : total, line.Quantity + line.FreeQuantity, input.CostFraction);
         }
     }
 
@@ -2208,7 +2213,7 @@ public abstract class PurchaseOrderRepositoryBase<THeader, TLine>
                 payable - line.Amount;
 
             line.NetUnitCost =
-                UnitCost(line.VatClaimable ? line.Amount : payable, line.Quantity + line.FreeQuantity);
+                UnitCost(line.VatClaimable ? line.Amount : payable, line.Quantity + line.FreeQuantity, input.CostFraction);
         }
     }
 

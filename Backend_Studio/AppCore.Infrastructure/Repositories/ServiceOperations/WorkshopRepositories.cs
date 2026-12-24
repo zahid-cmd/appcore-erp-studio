@@ -471,7 +471,8 @@ internal static class Ws
             ShowVatOnInvoicePrint = row.ShowVatOnInvoicePrint,
             EstimateChargeServiceId = row.EstimateChargeServiceId,
             DiagnosisSuggests = row.DiagnosisSuggests,
-            CafeMaxDiscountPercent = row.CafeMaxDiscountPercent
+            CafeMaxDiscountPercent = row.CafeMaxDiscountPercent,
+            CafeCostFraction = row.CafeCostFraction
         };
     }
 }
@@ -1204,6 +1205,11 @@ public class WorkshopSetupRepository
             }
 
             row.CafeMaxDiscountPercent = Math.Round(dto.CafeMaxDiscountPercent.Value, 2);
+        }
+
+        if (dto.CafeCostFraction.HasValue)
+        {
+            row.CafeCostFraction = dto.CafeCostFraction.Value;
         }
 
         // The Estimate Charge : a name, an amount and an income ledger

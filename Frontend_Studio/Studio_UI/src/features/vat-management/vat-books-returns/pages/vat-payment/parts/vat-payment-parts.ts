@@ -409,7 +409,7 @@ export class VatPaymentParts
 
     get typeName(): string
     {
-        return this.type === 'AC' ? 'Accessories' : 'Spare Parts & Lubricants';
+        return this.type === 'AC' ? 'Accessories' : this.type === 'CF' ? 'Service Cafe' : 'Spare Parts & Lubricants';
     }
 
     money(value: number): string

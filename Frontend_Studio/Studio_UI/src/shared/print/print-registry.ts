@@ -648,6 +648,23 @@ export const PRINT_SOURCES:
             import('../../features/service-operations/service-tools/service-tools.print')
                 .then(module => module.SERVICE_TOOLS_PRINT),
 
+    // Service Operations : Service Cafe : the A4 paper of one
+    // purchase, purchase return or day end (by its public id)
+    'cafe-purchase':
+        () =>
+            import('../../features/service-operations/service-cafe/service-cafe.print')
+                .then(module => module.CAFE_PURCHASE_PRINT),
+
+    'cafe-purchase-return':
+        () =>
+            import('../../features/service-operations/service-cafe/service-cafe.print')
+                .then(module => module.CAFE_PURCHASE_RETURN_PRINT),
+
+    'cafe-day-end':
+        () =>
+            import('../../features/service-operations/service-cafe/service-cafe.print')
+                .then(module => module.CAFE_DAY_END_PRINT),
+
     // Membership Management : the Membership Status list as on
     // screen (tab, card, search; the id is the page's token)
     'membership-list':

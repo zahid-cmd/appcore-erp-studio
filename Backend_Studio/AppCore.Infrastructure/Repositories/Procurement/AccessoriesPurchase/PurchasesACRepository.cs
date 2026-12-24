@@ -41,6 +41,7 @@ public class PurchasesAcRepository
             SwitchFreeGoods = "CFG-MOD-007-0029",
             SwitchRoundPayable = "CFG-MOD-007-0031",
             SwitchWholeTakaLines = "CFG-MOD-007-0033",
+            SwitchCostFraction = "CFG-MOD-007-0100",
             SwitchEditSupplierTerms = "CFG-MOD-007-0039",
             SwitchBackDated = "CFG-MOD-007-0058",
             SwitchPostDated = "CFG-MOD-007-0059",

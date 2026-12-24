@@ -5895,6 +5895,7 @@ implements OnInit, OnDestroy
                     AdditionalDiscountValue:this.discountValue,
                     RoundingMethod:rounding.method,
                     WholeTakaLines:rounding.whole,
+                    CostFraction:switchOn(this.switches, this.page.switches.COST_FRACTION, false),
                     VatCharged:charged
                 },
                 this.lines

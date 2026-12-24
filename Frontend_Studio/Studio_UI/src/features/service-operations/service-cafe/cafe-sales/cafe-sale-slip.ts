@@ -96,7 +96,9 @@ export function cafeSlipHtml(sale: CafeSale): string
     <table class="t">
         <tr><td>Amount</td><td class="r">${money(sale.GrossAmount)}</td></tr>
         ${discount > 0 ? `<tr><td>Discount</td><td class="r">- ${money(discount)}</td></tr>` : ''}
+        ${Number(sale.VatAmount) > 0 && sale.VatIncluded === false ? `<tr><td>VAT ${qty(sale.VatRate)}%</td><td class="r">+ ${money(sale.VatAmount)}</td></tr>` : ''}
         <tr class="pay"><td>Paid (Tk)</td><td class="r">${money(sale.NetAmount)}</td></tr>
+        ${Number(sale.VatAmount) > 0 && sale.VatIncluded !== false ? `<tr><td>VAT ${qty(sale.VatRate)}% included</td><td class="r">${money(sale.VatAmount)}</td></tr>` : ''}
     </table>
     <div class="small">${esc(sale.PaymentText)}${sale.ReceiptVoucherNo ? ' · ' + esc(sale.ReceiptVoucherNo) : ''}</div>
     <div class="hr"></div>

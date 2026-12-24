@@ -90,7 +90,8 @@ public class PurchaseVatRepository
         "Motor Bikes",
         "Spare Parts",
         "Lubricants",
-        "Accessories"
+        "Accessories",
+        "Service Cafe"
     };
 
 

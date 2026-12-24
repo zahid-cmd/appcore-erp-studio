@@ -144,6 +144,10 @@ export interface CafePurchase
     SupplierInvoiceNo: string;
     Remarks: string;
     TotalAmount: number;
+    // VAT Bill : VAT inside the unit costs
+    IsVatBill: boolean;
+    VatRate: number;
+    VatAmount: number;
     // Draft | Posted | Cancelled
     Status: string;
     CancelReason: string;
@@ -180,6 +184,11 @@ export interface CafeSale
     DiscountPercent: number;
     DiscountAmount: number;
     NetAmount: number;
+    // VAT inside the net amount (0 : none)
+    VatRate: number;
+    VatAmount: number;
+    // true : VAT inside the prices; false : added on top
+    VatIncluded: boolean;
     PaymentText: string;
     ReceiptVoucherNo: string;
     Remarks: string;
@@ -205,6 +214,10 @@ export interface CafeSaleSetup
     Block: string;
     Today: string;
     MaxDiscountPercent: number;
+    // Sales VAT : Service Cafe in force today (0 : no VAT)
+    VatRate: number;
+    // VAT Included in MRP : ON = inside the price, OFF = on top
+    VatIncluded: boolean;
     Items:
     {
         CafeItemId: number;
@@ -420,6 +433,10 @@ export interface CafePurchaseSetup
     BranchName: string;
     // why the page cannot be used on this branch ('' : it can)
     Block: string;
+    // Workshop Configuration : Cafe Purchase Cost In Fraction
+    AllowCostFraction: boolean;
+    // Purchase VAT : Service Cafe in force today (0 : no VAT Bill)
+    VatRate: number;
     Suppliers: { Code: string; Name: string }[];
     Items:
     {

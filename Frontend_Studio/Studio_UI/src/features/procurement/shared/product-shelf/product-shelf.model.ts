@@ -179,6 +179,10 @@ export interface ShelfPlaceApi
 
 export interface ShelfOptions
 {
+    // the price box takes paisa (2 decimals); default : whole taka
+    // (Purchase - Cafe with Cafe Purchase Cost In Fraction ON)
+    pricePaisa?: boolean;
+
     // MRP box (SP / AC)
     showMrp:
         boolean;

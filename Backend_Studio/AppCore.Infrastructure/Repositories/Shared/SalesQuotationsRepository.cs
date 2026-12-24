@@ -707,7 +707,8 @@ public class SalesQuotationsRepository
                     UnitPrice = line.UnitPrice,
                     GrossAmount = line.GrossAmount,
                     DiscountLabel = Limit(line.DiscountLabel, 100),
-                    DiscountAmount = Math.Max(0m, line.GrossAmount - line.LineTotal),
+                    // (VAT added on top is in the line total : not a negative discount)
+                    DiscountAmount = Math.Max(0m, line.GrossAmount - line.LineTotal + line.VatOnTop),
                     NetAmount = line.LineTotal,
                     VatInside = line.VatInside,
                     UnitsJson = unitsByLine.GetValueOrDefault(line.LineNo, string.Empty)

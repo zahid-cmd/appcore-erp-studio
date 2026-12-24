@@ -89,6 +89,7 @@ public class WorkshopConfigurations
         builder.Property(x => x.ShowVatOnInvoicePrint).IsRequired();
         builder.Property(x => x.DiagnosisSuggests).IsRequired();
         builder.Property(x => x.CafeMaxDiscountPercent).HasPrecision(5, 2);
+        builder.Property(x => x.CafeCostFraction).IsRequired();
     }
 
     public void Configure(EntityTypeBuilder<JobCards> builder)

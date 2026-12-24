@@ -545,7 +545,7 @@ export class VatPaymentList
     // vat-payment-parts component; owner 2026-12-15)
     //===========================================================
 
-    productType: 'MB' | 'SP' | 'AC' = 'MB';
+    productType: 'MB' | 'SP' | 'AC' | 'CF' = 'MB';
 
     partsReload = 0;
 
@@ -566,12 +566,13 @@ export class VatPaymentList
     [
         { id:'MB', label:'Motor Bikes' },
         { id:'SP', label:'Spare Parts & Lubricants' },
-        { id:'AC', label:'Accessories' }
+        { id:'AC', label:'Accessories' },
+        { id:'CF', label:'Service Cafe' }
     ];
 
     onTypeChange(value: string): void
     {
-        this.productType = value === 'SP' ? 'SP' : value === 'AC' ? 'AC' : 'MB';
+        this.productType = value === 'SP' ? 'SP' : value === 'AC' ? 'AC' : value === 'CF' ? 'CF' : 'MB';
 
         this.partsCanPay = false;
 

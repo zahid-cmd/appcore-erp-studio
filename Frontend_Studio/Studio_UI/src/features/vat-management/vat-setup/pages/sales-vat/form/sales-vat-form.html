@@ -260,14 +260,9 @@
 
                     </div>
 
-                    <app-toggle-switch
-                        label="Price Includes VAT"
-                        onText="Yes"
-                        offText="No"
-                        [value]="entity.PriceIncludesVat"
-                        (valueChange)="onFlagChange($event)"
-                        [disabled]="isViewMode || isSaving">
-                    </app-toggle-switch>
+                    <!-- "Price Includes VAT" is gone (owner 2026-12-24) : the
+                         switch VAT Included in MRP of the type decides
+                         (VAT Configuration) -->
 
                     <app-toggle-switch
                         label="Status"

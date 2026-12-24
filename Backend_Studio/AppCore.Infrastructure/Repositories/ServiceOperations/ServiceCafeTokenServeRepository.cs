@@ -298,6 +298,8 @@ public class CafeTokenServeRepository
 
             Dictionary<string, decimal> byLedger = new();
 
+            decimal vatOut = 0m;
+
             foreach (CafeStockBatches batch in open)
             {
                 if (left <= 0m)
@@ -318,6 +320,21 @@ public class CafeTokenServeRepository
                 byLedger[ledger] = byLedger.GetValueOrDefault(ledger) + cost;
 
                 serve.CostAmount += cost;
+
+                // owner 2026-12-23 : the input VAT of the stock given away
+                // is no credit any more; it goes to the expense with the cost
+                decimal vat = Ws.Round(take * batch.UnitVat);
+
+                if (vat > 0m)
+                {
+                    string vatLedger = PostingLedgerCodes.Get(_context, PostingPurposes.VatServiceCafe);
+
+                    byLedger[vatLedger] = byLedger.GetValueOrDefault(vatLedger) + vat;
+
+                    serve.CostAmount += vat;
+
+                    vatOut += vat;
+                }
 
                 Taken.Add(
                     new CafeTokenServeBatches
@@ -346,6 +363,8 @@ public class CafeTokenServeRepository
                         new VoucherPostingLine { GroupNo = 1, LedgerCode = expense, Debit = serve.CostAmount, Narration = narration }
                     };
 
+                string vatCode = vatOut > 0m ? PostingLedgerCodes.Get(_context, PostingPurposes.VatServiceCafe) : "-";
+
                 foreach (KeyValuePair<string, decimal> part in byLedger.Where(x => x.Value > 0m))
                 {
                     if (part.Key.Length == 0)
@@ -353,7 +372,7 @@ public class CafeTokenServeRepository
                         throw new InvalidOperationException($"{label} has no Inventory ledger. Update the item once.");
                     }
 
-                    lines.Add(new VoucherPostingLine { GroupNo = 1, LedgerCode = part.Key, Credit = part.Value, Narration = $"{item.Name} out of stock" });
+                    lines.Add(new VoucherPostingLine { GroupNo = 1, LedgerCode = part.Key, Credit = part.Value, Narration = part.Key == vatCode ? $"Input VAT of {item.Name} given by token" : $"{item.Name} out of stock" });
                 }
 
                 await _posting.PostAsync(

@@ -301,6 +301,12 @@ implements OnInit, OnDestroy
             id:'Accessories',
 
             label:'Accessories'
+        },
+
+        {
+            id:'Service Cafe',
+
+            label:'Service Cafe'
         }
     ];
 

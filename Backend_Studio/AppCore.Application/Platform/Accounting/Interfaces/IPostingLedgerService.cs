@@ -17,6 +17,16 @@ public static class PostingPurposes
 
     public const string VatServiceCharges = "VAT-SV";
 
+    // Service Cafe : output VAT of the cafe sale (owner 2026-12-23)
+    public const string VatServiceCafe = "VAT-CF";
+
+    // Service Cafe, as spare parts and accessories (owner 2026-12-23) :
+    // the VAT of a cafe sale above the input VAT of the stock sold
+    public const string VatPayableCafe = "VAT-PAYABLE-CF";
+
+    // the input VAT of the stock sold above the VAT of the sale
+    public const string VatReimbursementCafe = "VAT-REIMB-CF";
+
     public const string VatAccessories = "VAT-AC";
 
     public const string InterBranch = "INTER-BRANCH";
@@ -189,6 +199,7 @@ public static class PostingPurposes
             "SPARE PARTS" or "LUBRICANTS" => VatSpareParts,
             "ACCESSORIES" => VatAccessories,
             "SERVICE CHARGES" => VatServiceCharges,
+            "SERVICE CAFE" => VatServiceCafe,
             _ => throw new InvalidOperationException(
                 $"No VAT ledger purpose for VAT type '{vatType}'.")
         };

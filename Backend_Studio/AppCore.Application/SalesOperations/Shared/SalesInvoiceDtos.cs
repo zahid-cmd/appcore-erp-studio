@@ -491,6 +491,11 @@ public class SalesInvoiceLineDto
     // VAT inside the gross : gross x r / (100 + r) per batch
     public decimal VatInside { get; set; }
 
+    // SP / AC with the switch VAT Included in MRP OFF (owner
+    // 2026-12-24) : the VAT added on top of the net; it is inside
+    // LineTotal (and equals VatInside). 0 = the VAT is in the price.
+    public decimal VatOnTop { get; set; }
+
     // VAT paid at source of the units sold (credited to VAT)
     public decimal BaseVat { get; set; }
 
@@ -983,6 +988,10 @@ public class SalesInvoiceDefaultsDto
 
     // yyyy-MM-dd of the change in force ('' = never changed)
     public string VatApplicableSince { get; set; } = string.Empty;
+
+    // true : the VAT of a sale is added on top of the price (switch
+    // VAT Included in MRP of the type OFF on the invoice date)
+    public bool VatOnTop { get; set; }
 
     public decimal? MaxPriceEditPercent { get; set; }
 

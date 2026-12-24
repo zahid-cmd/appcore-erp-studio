@@ -68,6 +68,14 @@ public class CafeSaleDto
 
     public decimal NetAmount { get; set; }
 
+    // VAT inside the net amount; 0 : none
+    public decimal VatRate { get; set; }
+
+    public decimal VatAmount { get; set; }
+
+    // true : VAT inside the prices; false : added on top
+    public bool VatIncluded { get; set; } = true;
+
     public string PaymentText { get; set; } = string.Empty;
 
     public string ReceiptVoucherNo { get; set; } = string.Empty;
@@ -140,6 +148,13 @@ public class CafeSaleSetupDto
 
     // Workshop Configuration : Cafe Sale Max Discount %
     public decimal MaxDiscountPercent { get; set; }
+
+    // Sales VAT : Service Cafe, in force today (0 : no VAT). It is
+    // inside the sale price or on top of it (VatIncluded).
+    public decimal VatRate { get; set; }
+
+    // VAT Included in MRP : Service Cafe, in force today
+    public bool VatIncluded { get; set; } = true;
 
     public List<CafeSaleItemDto> Items { get; set; } = new();
 

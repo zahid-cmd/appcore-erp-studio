@@ -1628,7 +1628,7 @@
                     @if (isEditable && isBikes)
                     {
                         <!-- MB : model -> colour -> chassis (one bike per line) -->
-                        <div class="si-card si-add-card si-bike-card" [class.si-add-locked]="!hasCustomer" [class.si-add-view]="bikeViewOnly">
+                        <div class="si-card si-add-card si-bike-card" [class.si-add-locked]="addStopped" [class.si-add-view]="bikeViewOnly">
 
                             <div class="si-card-header">
 
@@ -1651,7 +1651,7 @@
 
                                     title="Motor Bike Shelf : pick several chassis at once"
 
-                                    [disabled]="!hasCustomer || addStopped || bikeUnitsLoading"
+                                    [disabled]="addStopped || bikeUnitsLoading"
 
                                     (click)="openBikeShelf()">
 
@@ -1687,7 +1687,7 @@
 
                                     [title]="bikeUpdating ? 'Update line ' + bikeEditLineNo + ' with this chassis' : 'Add this chassis to the invoice'"
 
-                                    [disabled]="!hasCustomer || addStopped || !pickedBike || (pickedOnInvoice && !bikeUpdating) || bikeViewOnly"
+                                    [disabled]="addStopped || !pickedBike || (pickedOnInvoice && !bikeUpdating) || bikeViewOnly"
 
                                     (click)="addBike()">
 
@@ -1699,7 +1699,7 @@
 
                             </div>
 
-                            <div class="si-fields si-grid-2 si-filter-fields" [attr.inert]="hasCustomer && !addStopped ? null : ''">
+                            <div class="si-fields si-grid-2 si-filter-fields" [attr.inert]="!addStopped ? null : ''">
 
                                 <app-search-dropdown
 
@@ -1739,7 +1739,7 @@
 
                             </div>
 
-                            <div class="si-fields si-product-field" [attr.inert]="hasCustomer && !addStopped ? null : ''">
+                            <div class="si-fields si-product-field" [attr.inert]="!addStopped ? null : ''">
 
                                 <app-search-dropdown
 
@@ -1945,7 +1945,7 @@
 
                                     <i class="fas fa-circle-info"></i>
 
-                                    {{ !hasCustomer ? 'Pick the customer first : the model, colour and Shelf open after that.' : addStopped ? addStoppedText : bikeUnitsLoading ? 'Loading the bikes in stock...' : bikeFreeCount + ' priced bike' + (bikeFreeCount === 1 ? '' : 's') + ' in stock here : pick the model, then the colour (the oldest chassis comes first), or open the Shelf.' + (unpricedBikeCount > 0 ? ' ' + unpricedBikeCount + ' not priced (left out).' : '') }}
+                                    {{ addStopped ? addStoppedText : bikeUnitsLoading ? 'Loading the bikes in stock...' : bikeFreeCount + ' priced bike' + (bikeFreeCount === 1 ? '' : 's') + ' in stock here : pick the model, then the colour (the oldest chassis comes first), or open the Shelf.' + (unpricedBikeCount > 0 ? ' ' + unpricedBikeCount + ' not priced (left out).' : '') }}
 
                                 </div>
                             }
@@ -2204,7 +2204,7 @@
 
                                         <i class="fas fa-circle-info"></i>
 
-                                        {{ addStopped ? addStoppedText : 'Pick the customer first : search and add open after that.' }}
+                                        {{ addStoppedText }}
 
                                     </div>
                                 }
@@ -2914,7 +2914,7 @@
                                                 {
                                                     {{ money(row.priced.VatInside) }}
 
-                                                    <div class="si-sub">{{ percentText(row.priced.VatRate) }}% incl.</div>
+                                                    <div class="si-sub">{{ percentText(row.priced.VatRate) }}% {{ row.priced.VatOnTop > 0 ? 'on top' : 'incl.' }}</div>
                                                 }
                                                 @else
                                                 {
@@ -3340,6 +3340,19 @@
                                 </div>
                                 }
 
+
+                                <!-- SP / AC : VAT added on top of the prices (switch
+                                     VAT Included in MRP OFF, owner 2026-12-24) -->
+                                @if (figures.VatOnTop > 0)
+                                {
+                                    <div class="si-sum-row" title="VAT Included in MRP is OFF : the VAT is added on top of the price after discount">
+
+                                        <span>VAT</span>
+
+                                        <b>+ {{ money(figures.VatOnTop) }}</b>
+
+                                    </div>
+                                }
 
                                 <!-- MB : registration (Registration button; in
                                      the total, no VAT / discount) -->
@@ -3813,7 +3826,7 @@
                                     <div class="si-sum-vat si-sum-emi"><i class="fas fa-hand-holding-dollar"></i> EMI : {{ emiSchemeNote }}</div>
                                 }
 
-                                @if (figures.VatInside > 0)
+                                @if (figures.VatInside > 0 && !(figures.VatOnTop > 0))
                                 {
                                     <div class="si-sum-vat">VAT inside the prices : {{ money(figures.VatInside) }}</div>
                                 }

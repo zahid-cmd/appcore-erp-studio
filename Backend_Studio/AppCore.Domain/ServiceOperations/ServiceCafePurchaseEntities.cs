@@ -52,6 +52,15 @@ public class CafePurchases
 
     public decimal TotalAmount { get; set; }
 
+    // VAT Bill : the supplier's bill holds VAT, INSIDE the unit costs
+    // (Purchase VAT : Service Cafe). The VAT is taken out of the stock
+    // cost into the VAT Current Account.
+    public bool IsVatBill { get; set; }
+
+    public decimal VatRate { get; set; }
+
+    public decimal VatAmount { get; set; }
+
     public string Status { get; set; } = CafePurchaseStatuses.Draft;
 
     public long? PostedBy { get; set; }
@@ -103,6 +112,9 @@ public class CafePurchaseLines
     public decimal UnitCost { get; set; }
 
     public decimal Amount { get; set; }
+
+    // the VAT inside Amount (0 : no VAT bill)
+    public decimal VatAmount { get; set; }
 }
 
 
@@ -131,7 +143,12 @@ public class CafeStockBatches
 
     public decimal QuantityOut { get; set; }
 
+    // the cost WITHOUT the input VAT
     public decimal UnitCost { get; set; }
+
+    // the input VAT per unit (0 : none); a return to the supplier
+    // gives it back
+    public decimal UnitVat { get; set; }
 
     public string InventoryLedgerCode { get; set; } = string.Empty;
 

@@ -370,6 +370,8 @@ public class CafeDayEndRepository
         // Cr Inventory of the disposed parts, by ledger
         Dictionary<string, decimal> disposedByLedger = new();
 
+        string disposedVatLedger = "-";
+
         // supplier code -> (Inventory ledger -> cost) of the returned parts
         Dictionary<string, Dictionary<string, decimal>> returnedBySupplier = new();
 
@@ -483,7 +485,17 @@ public class CafeDayEndRepository
 
                     byLedger[ledger] = byLedger.GetValueOrDefault(ledger) + cost;
 
-                    line.ReturnAmount += cost;
+                    // a VAT Bill : the input VAT goes back with it
+                    decimal vat = Ws.Round(take * batch.UnitVat);
+
+                    if (vat > 0m)
+                    {
+                        string vatLedger = PostingLedgerCodes.Get(_context, PostingPurposes.VatServiceCafe);
+
+                        byLedger[vatLedger] = byLedger.GetValueOrDefault(vatLedger) + vat;
+                    }
+
+                    line.ReturnAmount += cost + vat;
 
                     Taken.Add(
                         new CafeDayEndBatches
@@ -531,6 +543,19 @@ public class CafeDayEndRepository
 
                 line.DisposeAmount += cost;
 
+                // owner 2026-12-23 : the input VAT of the stock disposed
+                // is no credit any more; it goes to Cafe Wastage with the cost
+                decimal disposedVat = Ws.Round(take * batch.UnitVat);
+
+                if (disposedVat > 0m)
+                {
+                    disposedVatLedger = PostingLedgerCodes.Get(_context, PostingPurposes.VatServiceCafe);
+
+                    disposedByLedger[disposedVatLedger] = disposedByLedger.GetValueOrDefault(disposedVatLedger) + disposedVat;
+
+                    line.DisposeAmount += disposedVat;
+                }
+
                 Taken.Add(
                     new CafeDayEndBatches
                     {
@@ -573,7 +598,7 @@ public class CafeDayEndRepository
 
             foreach (KeyValuePair<string, decimal> part in disposedByLedger.Where(x => x.Value > 0m))
             {
-                posting.Add(new VoucherPostingLine { GroupNo = 1, LedgerCode = part.Key, Credit = part.Value, Narration = "Cafe stock disposed" });
+                posting.Add(new VoucherPostingLine { GroupNo = 1, LedgerCode = part.Key, Credit = part.Value, Narration = part.Key == disposedVatLedger ? "Input VAT of the cafe stock disposed" : "Cafe stock disposed" });
             }
         }
 

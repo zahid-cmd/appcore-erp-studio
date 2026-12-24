@@ -59,3 +59,18 @@
     color: #475569;
     font-size: 13.5px;
 }
+
+/* the Total sits at the bottom of the items box, also with a few
+   lines (owner 2026-12-23) : a filler row takes the room left */
+.st-cart .st-lines.cp-lines
+{
+    height: 100%;
+}
+
+.st-cart .st-lines.cp-lines tr.cp-fill td
+{
+    height: auto;
+    padding: 0;
+    border: 0;
+    background: transparent;
+}

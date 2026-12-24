@@ -33,6 +33,8 @@ public class CafePurchasesConfigurations
         builder.Property(x => x.SupplierInvoiceNo).IsRequired().HasMaxLength(50);
         builder.Property(x => x.Remarks).IsRequired().HasMaxLength(500);
         builder.Property(x => x.TotalAmount).HasPrecision(18, 2);
+        builder.Property(x => x.VatRate).HasPrecision(9, 4);
+        builder.Property(x => x.VatAmount).HasPrecision(18, 2);
         builder.Property(x => x.Status).IsRequired().HasMaxLength(20);
         builder.Property(x => x.CancelReason).IsRequired().HasMaxLength(300);
         builder.Property(x => x.IsDeleted).IsRequired();
@@ -54,6 +56,7 @@ public class CafePurchaseLinesConfigurations
         builder.Property(x => x.Quantity).HasPrecision(18, 2);
         builder.Property(x => x.UnitCost).HasPrecision(18, 2);
         builder.Property(x => x.Amount).HasPrecision(18, 2);
+        builder.Property(x => x.VatAmount).HasPrecision(18, 2);
     }
 }
 
@@ -72,6 +75,7 @@ public class CafeStockBatchesConfigurations
         builder.Property(x => x.QuantityIn).HasPrecision(18, 2);
         builder.Property(x => x.QuantityOut).HasPrecision(18, 2);
         builder.Property(x => x.UnitCost).HasPrecision(18, 2);
+        builder.Property(x => x.UnitVat).HasPrecision(18, 2);
         builder.Property(x => x.InventoryLedgerCode).IsRequired().HasMaxLength(50);
         builder.Property(x => x.IsCancelled).IsRequired();
     }

@@ -125,6 +125,10 @@ export interface PurchaseSwitchCodes
     WHOLE_TAKA_LINES:
         string;
 
+    // ON = Net Cost per piece keeps paisa; '' = no such switch (MB)
+    COST_FRACTION:
+        string;
+
     // Missing = ON : the supplier's terms stay editable
     EDIT_SUPPLIER_TERMS:
         string;
@@ -233,6 +237,7 @@ export const PUR_MB_PAGE:
         FREE_GOODS:'',
         ROUND_PAYABLE:'',
         WHOLE_TAKA_LINES:'',
+        COST_FRACTION:'',
         EDIT_SUPPLIER_TERMS:'CFG-MOD-007-0040'
     }
 };
@@ -279,6 +284,7 @@ export const PUR_SP_PAGE:
         FREE_GOODS:'CFG-MOD-007-0028',
         ROUND_PAYABLE:'CFG-MOD-007-0030',
         WHOLE_TAKA_LINES:'CFG-MOD-007-0032',
+        COST_FRACTION:'CFG-MOD-007-0099',
         EDIT_SUPPLIER_TERMS:'CFG-MOD-007-0038'
     }
 };
@@ -325,6 +331,7 @@ export const PUR_AC_PAGE:
         FREE_GOODS:'CFG-MOD-007-0029',
         ROUND_PAYABLE:'CFG-MOD-007-0031',
         WHOLE_TAKA_LINES:'CFG-MOD-007-0033',
+        COST_FRACTION:'CFG-MOD-007-0100',
         EDIT_SUPPLIER_TERMS:'CFG-MOD-007-0039'
     }
 };

@@ -52,6 +52,13 @@ public class CafePurchaseDto
 
     public decimal TotalAmount { get; set; }
 
+    // VAT Bill : VAT inside the unit costs
+    public bool IsVatBill { get; set; }
+
+    public decimal VatRate { get; set; }
+
+    public decimal VatAmount { get; set; }
+
     public string Status { get; set; } = string.Empty;
 
     public string CancelReason { get; set; } = string.Empty;
@@ -104,6 +111,13 @@ public class CafePurchaseSetupDto
 
     // why the page cannot be used here ('' : it can)
     public string Block { get; set; } = string.Empty;
+
+    // Workshop Configuration : Cafe Purchase Cost In Fraction
+    public bool AllowCostFraction { get; set; }
+
+    // Purchase VAT : Service Cafe, in force today (0 : no VAT Bill
+    // can be made)
+    public decimal VatRate { get; set; }
 
     public List<CafePurchaseSupplierDto> Suppliers { get; set; } = new();
 
