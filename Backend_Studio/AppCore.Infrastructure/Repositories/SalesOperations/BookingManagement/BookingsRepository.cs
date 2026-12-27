@@ -625,6 +625,36 @@ public class BookingsRepository
 
     // SP / AC items : 2+ letters (name / code / part no), or a
     // category / sub category alone (its items); both narrow
+    // Gift accessories (Additional / Promotional) are kept to give
+    // with bikes : not booked unless Allow Sale of Gift Accessories
+    // is ON, the same rule as Sales Invoices - AC (2026-12-27).
+    // Returns product id -> its use; empty when the switch is ON.
+    private const string SwitchAllowGiftAccessorySale = "CFG-MOD-008-0110";
+
+    private async Task<bool> GiftSaleAllowedAsync()
+    {
+        return await _context.Set<SystemConfigurations>()
+            .AsNoTracking()
+            .AnyAsync(x => x.ConfigurationCode == SwitchAllowGiftAccessorySale && !x.IsDeleted && x.IsEnabled);
+    }
+
+    private async Task<Dictionary<long, string>> GiftAccessoriesAsync(TypeInfo type, List<long> productIds)
+    {
+        if (type.Code != "AC" || await GiftSaleAllowedAsync())
+        {
+            return new Dictionary<long, string>();
+        }
+
+        string additional = AppCore.Infrastructure.Repositories.Settings.ProductSettings.AccessoryUses.Additional;
+        string promotional = AppCore.Infrastructure.Repositories.Settings.ProductSettings.AccessoryUses.Promotional;
+
+        return await _context.Set<Accessories>()
+            .AsNoTracking()
+            .Where(x => productIds.Contains(x.AccessoryId) && (x.AccessoryUse == additional || x.AccessoryUse == promotional))
+            .ToDictionaryAsync(x => x.AccessoryId, x => x.AccessoryUse);
+    }
+
+
     public async Task<List<BookingProductDto>> SearchProductsAsync(string productType, string term, long categoryId = 0, long subCategoryId = 0)
     {
         TypeInfo type = TypeOf(productType);
@@ -644,6 +674,17 @@ public class BookingsRepository
         }
 
         IQueryable<BookingProductDto> query = Products(type, true);
+
+        if (type.Code == "AC" && !await GiftSaleAllowedAsync())
+        {
+            string additional = AppCore.Infrastructure.Repositories.Settings.ProductSettings.AccessoryUses.Additional;
+            string promotional = AppCore.Infrastructure.Repositories.Settings.ProductSettings.AccessoryUses.Promotional;
+
+            query =
+                query.Where(
+                    x => !_context.Set<Accessories>()
+                        .Any(a => a.AccessoryId == x.ProductId && (a.AccessoryUse == additional || a.AccessoryUse == promotional)));
+        }
 
         if (narrowed)
         {
@@ -713,6 +754,9 @@ public class BookingsRepository
                 .Select(x => x.ProductId)
                 .ToListAsync();
 
+        Dictionary<long, string> gifts =
+            await GiftAccessoriesAsync(type, productIds);
+
         List<BookingLineDto> result = new();
 
         foreach (var group in asked.GroupBy(x => x.ProductId))
@@ -725,6 +769,11 @@ public class BookingsRepository
             if (!active.Contains(group.Key))
             {
                 throw new InvalidOperationException($"{product.ProductName} is inactive.");
+            }
+
+            if (gifts.TryGetValue(group.Key, out string? giftUse))
+            {
+                throw new InvalidOperationException($"{product.ProductName} is a gift accessory ({giftUse}) : it is given with bikes and cannot be booked. To sell it, turn ON Allow Sale of Gift Accessories (System Configurations).");
             }
 
             result.Add(

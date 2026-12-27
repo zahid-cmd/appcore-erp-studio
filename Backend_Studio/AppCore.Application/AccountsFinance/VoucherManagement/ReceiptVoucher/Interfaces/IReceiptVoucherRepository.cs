@@ -78,6 +78,12 @@ public interface IReceiptVoucherRepository
         CancelReceiptVoucherDto dto,
         long userId);
 
+    // The posted sale that made this receipt (Sales Invoice, Sale -
+    // Used Bikes, Service Invoice, Cafe Sale), or null. The Receipt
+    // Voucher page refuses to cancel such a receipt (2026-12-27).
+    Task<string?> GetOwningSaleAsync(
+        long id);
+
 
     //===========================================================
     // Receipts of other documents (Sales Invoices : the Payment

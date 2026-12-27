@@ -2508,6 +2508,11 @@ public class OpeningStockRepository
                 CostBasis = saved.CostBasis,
                 WarehouseId = saved.WarehouseId,
                 LedgerCode = saved.LedgerCode,
+
+                // Motor bikes : the supplier of the draft. Without it
+                // the post was refused with "Choose the supplier"
+                // (2026-12-27).
+                SupplierCode = saved.SupplierCode,
                 Remarks = saved.Remarks,
                 Lines =
                     saved.Lines

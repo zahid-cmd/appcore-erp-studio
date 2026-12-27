@@ -2946,6 +2946,86 @@ public class ReceiptVoucherRepository : IReceiptVoucherRepository
     //===========================================================
     // Exists
     //===========================================================
+    // The posted sale that made this receipt, or null. A receipt
+    // of a live sale is not cancelled on the Receipt Voucher page :
+    // the sale would stay "paid" with its money reversed
+    // (2026-12-27). A cancelled sale keeps its receipt, so that
+    // one may still be cancelled here.
+    //===========================================================
+    public async Task<string?>
+        GetOwningSaleAsync
+        (
+            long id
+        )
+    {
+        const string posted = "Posted";
+
+        string? no =
+            await _context.Set<AppCore.Domain.Entities.SalesOperations.MotorBikeSales.SalesInvoicesMb>().AsNoTracking()
+                .Where(x => x.ReceiptVoucherId == id && !x.IsDeleted && x.Status == posted)
+                .Select(x => x.InvoiceNo)
+                .FirstOrDefaultAsync();
+
+        if (no != null)
+        {
+            return $"Sales Invoice - MB {no}";
+        }
+
+        no =
+            await _context.Set<AppCore.Domain.Entities.SalesOperations.SparePartsLubricantSales.SalesInvoicesSp>().AsNoTracking()
+                .Where(x => x.ReceiptVoucherId == id && !x.IsDeleted && x.Status == posted)
+                .Select(x => x.InvoiceNo)
+                .FirstOrDefaultAsync();
+
+        if (no != null)
+        {
+            return $"Sales Invoice - SP {no}";
+        }
+
+        no =
+            await _context.Set<AppCore.Domain.Entities.SalesOperations.AccessoriesSales.SalesInvoicesAc>().AsNoTracking()
+                .Where(x => x.ReceiptVoucherId == id && !x.IsDeleted && x.Status == posted)
+                .Select(x => x.InvoiceNo)
+                .FirstOrDefaultAsync();
+
+        if (no != null)
+        {
+            return $"Sales Invoice - AC {no}";
+        }
+
+        no =
+            await _context.Set<AppCore.Domain.Entities.ResaleExchangeShop.UsedBikeSales>().AsNoTracking()
+                .Where(x => x.ReceiptVoucherId == id && !x.IsDeleted && x.Status == posted)
+                .Select(x => x.SaleNo)
+                .FirstOrDefaultAsync();
+
+        if (no != null)
+        {
+            return $"Sale - Used Bikes {no}";
+        }
+
+        no =
+            await _context.Set<AppCore.Domain.Entities.ServiceOperations.ServiceInvoices>().AsNoTracking()
+                .Where(x => x.ReceiptVoucherId == id && x.Status == posted)
+                .Select(x => x.InvoiceNo)
+                .FirstOrDefaultAsync();
+
+        if (no != null)
+        {
+            return $"Service Invoice {no}";
+        }
+
+        no =
+            await _context.Set<AppCore.Domain.Entities.ServiceOperations.CafeSales>().AsNoTracking()
+                .Where(x => x.ReceiptVoucherId == id && x.Status == posted)
+                .Select(x => x.SaleNo)
+                .FirstOrDefaultAsync();
+
+        return no != null ? $"Cafe Sale {no}" : null;
+    }
+
+
+    //===========================================================
 
     public async Task<bool>
         ExistsAsync

@@ -190,7 +190,7 @@ public class PromotionalOffersRepository
     // ended may still be activated (back-dated invoices). Set to
     // false when going live : then only a running / upcoming offer
     // is activated and the form blocks past end dates.
-    private static readonly bool AllowBackDatedOffers = true;
+    private static readonly bool AllowBackDatedOffers = false;
 
     private const string FreeService = "Free Service";
 

@@ -410,6 +410,17 @@ public class ReceiptVoucherController : ControllerBase
         return await Run(
             async () =>
             {
+                // A receipt made by a sale is changed from that sale
+                // (2026-12-27)
+                string? sale =
+                    await _repository.GetOwningSaleAsync(id);
+
+                if (sale != null)
+                {
+                    throw new InvalidOperationException(
+                        $"This receipt belongs to {sale} : it cannot be cancelled here. Change it from that page.");
+                }
+
                 await _repository.CancelAsync(
                     id,
                     dto,
