@@ -80,6 +80,33 @@ export function moduleConfigurationRoutes
                             m =>
                                 m.SystemConfigurationsList
                         )
+                },
+
+                // Operation Guideline (owner 2026-12-24) : the read-only
+                // guideline of the module, English and Bangla. The text
+                // is in ../guidelines; the navigation row comes from
+                // Backend_Studio\Database\OperationGuideline_Navigation.sql.
+                {
+                    path:'operation-guideline',
+
+                    data:
+                    {
+                        breadcrumb:'Operation Guideline',
+
+                        guidelineModule:moduleCode,
+
+                        guidelineTitle:
+                            title.replace(/ Configuration$/, '') + ' Operation Guideline'
+                    },
+
+                    loadComponent:() =>
+                        import(
+                            '../pages/operation-guideline/operation-guideline'
+                        )
+                        .then(
+                            m =>
+                                m.OperationGuideline
+                        )
                 }
             ]
         }

@@ -3572,6 +3572,15 @@ public class AppDbContext
     set;
     } = null!;
 
+    // Operation Guideline Edits : the corrected lines of the guideline
+    // pages (MANUAL : OperationGuidelineEdits_Engine.sql; NO Code Sync)
+    public DbSet<AppCore.Domain.Entities.Settings.GeneralSettings.OperationGuidelineEdits>
+    OperationGuidelineEditRows
+    {
+    get;
+    set;
+    } = null!;
+
 
     //===========================================================
     // Configure Entity Models

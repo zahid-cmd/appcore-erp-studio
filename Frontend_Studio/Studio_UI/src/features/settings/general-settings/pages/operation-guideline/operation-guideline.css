@@ -1,0 +1,1163 @@
+@import '../../../../../shared/styles/app-list-page.css';
+
+@import '../../../../../shared/styles/scrollbar.css';
+
+/* =====================================================
+   OPERATION GUIDELINE (owner 2026-12-24)
+
+   Read only. Light, premium : white floating cards, the
+   app's own line drawings, one brand blue, and a soft tone
+   per section (Steps, Buttons, Rules, Switches, Posts) used
+   only on small marks.
+
+   The header, the language switch and the intro stay put;
+   the operations scroll under them with the AppCore
+   scrollbar (.og-scroll).
+
+   --og-page-offset : height taken by the app around this
+                      page (same as System Configurations).
+===================================================== */
+
+:host
+{
+    display: block;
+
+    --og-page-offset: 220px;
+
+    --og-brand: #26338a;
+
+    --og-brand-2: #4b5fd6;
+
+    --og-ink: #1c2540;
+
+    --og-muted: #66728c;
+
+    --og-line: #edf0f8;
+
+    --og-tint: #eef1fc;
+
+    --og-float: 0 1px 2px rgba(28, 37, 64, .04), 0 10px 28px rgba(28, 37, 64, .07);
+
+    --og-float-low: 0 1px 2px rgba(28, 37, 64, .04), 0 4px 14px rgba(28, 37, 64, .05);
+
+    /* the tone of a section; set by .og-tone-* */
+    --og-tone: var(--og-brand-2);
+}
+
+.og-tone-steps    { --og-tone: #4b5fd6; }
+
+.og-tone-controls { --og-tone: #7a5bd0; }
+
+.og-tone-rules    { --og-tone: #c2871c; }
+
+.og-tone-switches { --og-tone: #1197a6; }
+
+.og-tone-posts    { --og-tone: #1f9a68; }
+
+.og-page
+{
+    display: flex;
+
+    flex-direction: column;
+
+    height: calc(100vh - var(--og-page-offset));
+
+    min-height: 420px;
+}
+
+.og-page > *
+{
+    flex: none;
+}
+
+.og-page > .og-scroll
+{
+    flex: 1 1 auto;
+
+    min-height: 0;
+
+    overflow-y: auto;
+
+    padding: 8px 12px 28px 6px;
+}
+
+.og-bn
+{
+    font-family: 'Hind Siliguri', 'Noto Sans Bengali', 'SolaimanLipi', 'Nirmala UI', 'Vrinda', sans-serif;
+}
+
+.og-dot
+{
+    color: #b9c1d9;
+
+    font-weight: 400;
+}
+
+/* ---------- header : language switch, read only mark ---------- */
+
+.og-header-right
+{
+    display: flex;
+
+    align-items: center;
+
+    gap: 14px;
+}
+
+.og-lang
+{
+    display: inline-flex;
+
+    align-items: center;
+
+    gap: 2px;
+
+    padding: 4px;
+
+    border-radius: 999px;
+
+    background: #eef1f9;
+
+    box-shadow: inset 0 1px 2px rgba(28, 37, 64, .06);
+}
+
+.og-lang-icon
+{
+    margin: 0 8px 0 10px;
+
+    color: #8a96b8;
+
+    font-size: 15px;
+}
+
+.og-lang-item
+{
+    padding: 7px 18px;
+
+    border: 0;
+
+    border-radius: 999px;
+
+    background: transparent;
+
+    color: #5b6786;
+
+    font-family: inherit;
+
+    font-size: 13px;
+
+    font-weight: 600;
+
+    white-space: nowrap;
+
+    cursor: pointer;
+
+    transition: background .18s ease, color .18s ease, box-shadow .18s ease;
+}
+
+.og-lang-item.og-bn
+{
+    font-family: 'Hind Siliguri', 'Noto Sans Bengali', 'SolaimanLipi', 'Nirmala UI', 'Vrinda', sans-serif;
+
+    font-size: 13.5px;
+}
+
+.og-lang-item:hover
+{
+    color: var(--og-brand);
+}
+
+.og-lang-item.og-lang-on
+{
+    background: #fff;
+
+    color: var(--og-brand);
+
+    box-shadow: 0 1px 2px rgba(28, 37, 64, .08), 0 3px 8px rgba(28, 37, 64, .08);
+}
+
+.og-readonly
+{
+    display: inline-flex;
+
+    align-items: center;
+
+    gap: 8px;
+
+    padding: 8px 16px;
+
+    border-radius: 999px;
+
+    background: #fff;
+
+    box-shadow: var(--og-float-low);
+
+    color: var(--og-brand);
+
+    font-size: 13px;
+
+    font-weight: 600;
+
+    white-space: nowrap;
+}
+
+/* ---------- the operations : a stepper, one selected at a time ---------- */
+
+.og-nav
+{
+    display: flex;
+
+    align-items: center;
+
+    gap: 2px;
+
+    /* Many steps (Service Operations has 14) : the strip
+       scrolls sideways, without a bar */
+    min-width: 0;
+
+    max-width: 100%;
+
+    overflow-x: auto;
+
+    scrollbar-width: none;
+}
+
+.og-nav::-webkit-scrollbar
+{
+    display: none;
+}
+
+.og-nav > *
+{
+    flex: 0 0 auto;
+}
+
+.og-nav-step
+{
+    display: inline-flex;
+
+    align-items: center;
+
+    gap: 9px;
+
+    padding: 6px 16px 6px 6px;
+
+    border: 0;
+
+    border-radius: 999px;
+
+    background: transparent;
+
+    color: #55607c;
+
+    font-family: inherit;
+
+    font-size: 13.5px;
+
+    font-weight: 600;
+
+    white-space: nowrap;
+
+    cursor: pointer;
+
+    transition: background .18s ease, color .18s ease, box-shadow .18s ease;
+}
+
+.og-nav-step:hover
+{
+    background: #f1f4fc;
+
+    color: var(--og-brand);
+}
+
+.og-nav-no
+{
+    display: inline-flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    width: 24px;
+
+    height: 24px;
+
+    border: 1.5px solid #d5dbee;
+
+    border-radius: 50%;
+
+    background: #fff;
+
+    color: #6c789a;
+
+    font-size: 12px;
+
+    font-weight: 700;
+
+    transition: background .18s ease, color .18s ease, border-color .18s ease;
+}
+
+/* the selected step : the only filled one */
+
+.og-nav-step.og-nav-open
+{
+    background: linear-gradient(135deg, var(--og-brand-2), var(--og-brand));
+
+    color: #fff;
+
+    box-shadow: 0 4px 12px rgba(38, 51, 138, .26);
+}
+
+.og-nav-open .og-nav-no
+{
+    border-color: transparent;
+
+    background: rgba(255, 255, 255, .2);
+
+    color: #fff;
+}
+
+.og-nav-arrow
+{
+    margin: 0 2px;
+
+    color: #c3cae0;
+
+    font-size: 10px;
+}
+
+/* a report stands apart from the flow */
+
+.og-nav-gap
+{
+    width: 1px;
+
+    height: 18px;
+
+    margin: 0 10px;
+
+    background: #dfe4f2;
+}
+
+/* ---------- intro (fixed above the scroll area) ---------- */
+
+.og-intro
+{
+    display: flex;
+
+    align-items: center;
+
+    gap: 16px;
+
+    margin: 12px 12px 4px 6px;
+
+    padding: 14px 20px;
+
+    border-radius: 18px;
+
+    background: linear-gradient(120deg, #ffffff 0%, #f6f8ff 60%, #eef2ff 100%);
+
+    box-shadow: var(--og-float-low);
+}
+
+.og-intro-mark
+{
+    flex: none;
+
+    display: inline-flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    width: 40px;
+
+    height: 40px;
+
+    border-radius: 12px;
+
+    background: #fff;
+
+    box-shadow: var(--og-float-low);
+
+    color: var(--og-brand-2);
+
+    font-size: 16px;
+}
+
+.og-intro-text
+{
+    flex: 1;
+
+    min-width: 0;
+
+    display: grid;
+
+    grid-template-columns: minmax(0, 1fr);
+
+    gap: 4px 36px;
+
+    color: #4a5672;
+
+    font-size: 14.5px;
+
+    line-height: 1.7;
+}
+
+.og-intro-text.og-two
+{
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.og-intro-text p
+{
+    margin: 0;
+}
+
+.og-intro-text .og-bn
+{
+    font-size: 15.5px;
+}
+
+/* ---------- an operation : the summary card ---------- */
+
+.og-list
+{
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 16px;
+}
+
+.og-row
+{
+    position: relative;
+
+    border-radius: 22px;
+
+    background: #fff;
+
+    box-shadow: var(--og-float-low);
+
+    scroll-margin-top: 8px;
+
+    transition: box-shadow .2s ease;
+}
+
+.og-row:hover,
+.og-row.og-row-open
+{
+    box-shadow: var(--og-float);
+}
+
+.og-head
+{
+    display: grid;
+
+    grid-template-columns: 168px minmax(0, 1fr) auto;
+
+    align-items: center;
+
+    gap: 24px;
+
+    width: 100%;
+
+    padding: 16px 22px 16px 16px;
+
+    border: 0;
+
+    background: transparent;
+
+    color: var(--og-ink);
+
+    /* a button does not take the page font by itself */
+    font: inherit;
+
+    text-align: left;
+
+    cursor: pointer;
+}
+
+/* the drawing : the app's own line art on a soft panel */
+
+.og-art
+{
+    position: relative;
+
+    display: flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    align-self: stretch;
+
+    min-height: 112px;
+
+    padding: 10px 14px;
+
+    border-radius: 16px;
+
+    background:
+        radial-gradient(120% 90% at 0% 0%, #ffffff 0%, rgba(255, 255, 255, 0) 60%),
+        linear-gradient(135deg, #f3f6ff, #e8edfd);
+}
+
+.og-art app-workspace-art
+{
+    width: 100%;
+
+    max-width: 132px;
+}
+
+.og-art-no
+{
+    position: absolute;
+
+    left: 10px;
+
+    top: 10px;
+
+    display: inline-flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    min-width: 26px;
+
+    height: 26px;
+
+    padding: 0 6px;
+
+    border-radius: 999px;
+
+    background: #fff;
+
+    box-shadow: var(--og-float-low);
+
+    color: var(--og-brand);
+
+    font-size: 12.5px;
+
+    font-weight: 700;
+}
+
+.og-row-open .og-art-no
+{
+    background: linear-gradient(135deg, var(--og-brand-2), var(--og-brand));
+
+    color: #fff;
+}
+
+.og-head-text
+{
+    min-width: 0;
+
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 5px;
+}
+
+.og-name
+{
+    display: flex;
+
+    flex-wrap: wrap;
+
+    align-items: baseline;
+
+    gap: 10px;
+
+    font-size: 19px;
+
+    letter-spacing: -.005em;
+}
+
+.og-name b
+{
+    font-weight: 650;
+}
+
+.og-name .og-bn
+{
+    color: #33406a;
+
+    font-size: 19.5px;
+
+    font-weight: 600;
+}
+
+.og-where
+{
+    display: flex;
+
+    align-items: center;
+
+    gap: 7px;
+
+    color: var(--og-muted);
+
+    font-size: 12.5px;
+}
+
+.og-where i
+{
+    color: #b0b9d4;
+
+    font-size: 11px;
+}
+
+/* what it is */
+
+.og-summary
+{
+    display: grid;
+
+    grid-template-columns: minmax(0, 1fr);
+
+    gap: 4px 36px;
+
+    margin-top: 4px;
+
+    color: #4a5672;
+
+    font-size: 14.5px;
+
+    line-height: 1.65;
+}
+
+.og-summary.og-two
+{
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.og-summary .og-bn
+{
+    font-size: 15.5px;
+}
+
+/* the counts : 7 Steps, 10 Buttons ... */
+
+.og-stats
+{
+    display: flex;
+
+    flex-wrap: wrap;
+
+    gap: 8px;
+
+    margin-top: 8px;
+}
+
+.og-stat
+{
+    display: inline-flex;
+
+    align-items: center;
+
+    gap: 7px;
+
+    padding: 5px 13px 5px 10px;
+
+    border-radius: 999px;
+
+    background: color-mix(in srgb, var(--og-tone) 7%, #fff);
+
+    color: #55607c;
+
+    font-size: 12.5px;
+
+    font-weight: 500;
+
+    white-space: nowrap;
+}
+
+.og-stat i
+{
+    color: var(--og-tone);
+
+    font-size: 11.5px;
+}
+
+.og-stat b
+{
+    color: var(--og-tone);
+
+    font-size: 13.5px;
+
+    font-weight: 700;
+}
+
+.og-chevron
+{
+    display: inline-flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    width: 38px;
+
+    height: 38px;
+
+    border-radius: 50%;
+
+    background: #f4f6fc;
+
+    color: #7f8bb0;
+
+    font-size: 12.5px;
+
+    transition: background .15s ease, color .15s ease;
+}
+
+.og-head:hover .og-chevron,
+.og-row-open .og-chevron
+{
+    background: var(--og-tint);
+
+    color: var(--og-brand);
+}
+
+/* ---------- details : one floating card per section ---------- */
+
+.og-body
+{
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 14px;
+
+    padding: 18px 22px 22px;
+
+    border-top: 1px solid var(--og-line);
+
+    border-radius: 0 0 22px 22px;
+
+    background: linear-gradient(180deg, #f7f9fe, #fbfcff);
+}
+
+.og-sec
+{
+    border-radius: 16px;
+
+    background: #fff;
+
+    box-shadow: var(--og-float-low);
+}
+
+.og-sec-head
+{
+    display: flex;
+
+    align-items: center;
+
+    gap: 10px;
+
+    padding: 14px 20px 10px;
+
+    color: var(--og-ink);
+
+    font-size: 15.5px;
+}
+
+.og-sec-head b
+{
+    font-weight: 650;
+}
+
+.og-sec-head .og-bn
+{
+    font-size: 16.5px;
+
+    font-weight: 600;
+}
+
+.og-sec-icon
+{
+    flex: none;
+
+    display: inline-flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    width: 34px;
+
+    height: 34px;
+
+    margin-right: 2px;
+
+    border-radius: 11px;
+
+    background: color-mix(in srgb, var(--og-tone) 11%, #fff);
+
+    color: var(--og-tone);
+
+    font-size: 14px;
+}
+
+.og-count
+{
+    margin-left: auto;
+
+    padding: 2px 11px;
+
+    border-radius: 999px;
+
+    background: color-mix(in srgb, var(--og-tone) 9%, #fff);
+
+    color: var(--og-tone);
+
+    font-size: 12.5px;
+
+    font-weight: 700;
+}
+
+/* English | Bangla, line by line */
+
+.og-lines
+{
+    padding: 0 20px 12px;
+}
+
+.og-line
+{
+    display: grid;
+
+    grid-template-columns: 30px minmax(0, 1fr);
+
+    column-gap: 12px;
+
+    align-items: start;
+
+    padding: 9px 0;
+
+    color: var(--og-ink);
+
+    font-size: 14.5px;
+
+    line-height: 1.7;
+}
+
+.og-line.og-two
+{
+    grid-template-columns: 30px minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.og-line.og-two .og-text + .og-text
+{
+    padding-left: 24px;
+
+    border-left: 1px solid var(--og-line);
+}
+
+.og-line + .og-line
+{
+    border-top: 1px solid #f3f5fa;
+}
+
+.og-text.og-bn
+{
+    font-size: 15.5px;
+}
+
+/* the label before " : " (a switch, a status, Debit / Credit) */
+
+.og-lead
+{
+    margin-right: 6px;
+
+    color: color-mix(in srgb, var(--og-tone) 55%, var(--og-ink));
+
+    font-weight: 650;
+}
+
+.og-lead::after
+{
+    content: ' :';
+
+    color: #b9c1d9;
+
+    font-weight: 400;
+}
+
+.og-mark
+{
+    justify-self: center;
+}
+
+.og-mark-no
+{
+    display: inline-flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    width: 24px;
+
+    height: 24px;
+
+    margin-top: 1px;
+
+    border-radius: 50%;
+
+    background: color-mix(in srgb, var(--og-tone) 11%, #fff);
+
+    color: var(--og-tone);
+
+    font-size: 12px;
+
+    font-weight: 700;
+}
+
+.og-mark-dot
+{
+    width: 7px;
+
+    height: 7px;
+
+    margin-top: 10px;
+
+    border-radius: 50%;
+
+    background: color-mix(in srgb, var(--og-tone) 55%, #fff);
+}
+
+/* ---------- narrow screens : one column ---------- */
+
+@media (max-width: 900px)
+{
+    .og-head
+    {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .og-art
+    {
+        display: none;
+    }
+
+    .og-line.og-two
+    {
+        grid-template-columns: 30px minmax(0, 1fr);
+    }
+
+    .og-line.og-two .og-text + .og-text
+    {
+        grid-column: 2;
+
+        padding-left: 0;
+
+        border-left: 0;
+    }
+
+    .og-summary.og-two,
+    .og-intro-text.og-two
+    {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .og-nav-arrow
+    {
+        display: none;
+    }
+}
+
+/* ---------- corrections (owner 2026-12-25) : AppCore only ---------- */
+
+.og-export
+{
+    display: inline-flex;
+
+    align-items: center;
+
+    gap: 8px;
+
+    padding: 8px 16px;
+
+    border: 1px solid #c7d7f5;
+
+    border-radius: 999px;
+
+    background: #f3f7ff;
+
+    color: #2f55a4;
+
+    font-size: 13.5px;
+
+    font-weight: 600;
+
+    cursor: pointer;
+}
+
+.og-export:hover
+{
+    background: #e8f0ff;
+}
+
+.og-pencil
+{
+    flex: none;
+
+    display: inline-flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    gap: 8px;
+
+    width: 30px;
+
+    height: 30px;
+
+    margin-left: 6px;
+
+    border: 1px solid #dbe3f0;
+
+    border-radius: 9px;
+
+    background: #ffffff;
+
+    color: #5b6b86;
+
+    font-size: 12.5px;
+
+    cursor: pointer;
+}
+
+.og-pencil:hover
+{
+    border-color: #9db8ee;
+
+    background: #f3f7ff;
+
+    color: #2f55a4;
+}
+
+.og-pencil-text
+{
+    width: auto;
+
+    padding: 0 12px;
+
+    margin-left: 0;
+
+    font-weight: 600;
+}
+
+.og-body-edit
+{
+    display: flex;
+
+    justify-content: flex-end;
+
+    padding: 0 4px 2px;
+}
+
+.og-edit
+{
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 10px;
+}
+
+.og-edit-row
+{
+    display: grid;
+
+    grid-template-columns: 64px minmax(0, 1fr) minmax(0, 1fr) 34px;
+
+    align-items: start;
+
+    gap: 10px;
+
+    padding: 8px 10px;
+
+    border: 1px solid #e6ebf3;
+
+    border-radius: 12px;
+
+    background: #fbfcfe;
+}
+
+.og-edit-row.og-edit-changed
+{
+    border-color: #f1d9a6;
+
+    background: #fffaf0;
+}
+
+.og-edit-no
+{
+    padding-top: 9px;
+
+    color: #5b6b86;
+
+    font-size: 13px;
+
+    font-weight: 650;
+
+    text-align: center;
+}
+
+.og-edit-reset
+{
+    width: 32px;
+
+    height: 32px;
+
+    margin-top: 4px;
+
+    border: 1px solid #dbe3f0;
+
+    border-radius: 9px;
+
+    background: #ffffff;
+
+    color: #5b6b86;
+
+    cursor: pointer;
+}
+
+.og-edit-reset:disabled
+{
+    opacity: 0.35;
+
+    cursor: default;
+}
+
+.og-edit-all
+{
+    display: inline-flex;
+
+    align-items: center;
+
+    gap: 8px;
+
+    padding: 8px 14px;
+
+    border: 1px solid #dbe3f0;
+
+    border-radius: 9px;
+
+    background: #ffffff;
+
+    color: #5b6b86;
+
+    font-size: 13.5px;
+
+    font-weight: 600;
+
+    cursor: pointer;
+}

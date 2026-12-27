@@ -66,6 +66,28 @@ export const emiManagementRoutes:
                 loadComponent:() =>
                     import('../pages/emi-configuration/emi-configuration')
                         .then(m => m.EmiConfigurationPage)
+            },
+
+            // Operation Guideline (owner 2026-12-24) : the read-only
+            // guideline of the module. This setup menu is hand-written
+            // (no moduleConfigurationRoutes), so the route is added here.
+            // The module is found by its name, like EMI Configuration.
+            // Menu row : OperationGuideline_Navigation.sql.
+            {
+                path:'operation-guideline',
+
+                data:
+                {
+                    breadcrumb:'Operation Guideline',
+
+                    guidelineModule:'EMI MANAGEMENT',
+
+                    guidelineTitle:'EMI Operation Guideline'
+                },
+
+                loadComponent:() =>
+                    import('../../settings/general-settings/pages/operation-guideline/operation-guideline')
+                        .then(m => m.OperationGuideline)
             }
         ]
     },

@@ -38,6 +38,32 @@ export const registrationManagementRoutes:
                 pathMatch:'full'
             },
 
+            // Operation Guideline (owner 2026-12-24) : the read-only
+            // guideline of the module. This setup menu is hand-written
+            // (no moduleConfigurationRoutes), so the route is added here.
+            // Menu row : OperationGuideline_Navigation.sql.
+            {
+                path:'operation-guideline',
+
+                data:
+                {
+                    breadcrumb:'Operation Guideline',
+
+                    guidelineModule:'MOD-011',
+
+                    guidelineTitle:'Registration Operation Guideline'
+                },
+
+                loadComponent:() =>
+                    import(
+                        '../../settings/general-settings/pages/operation-guideline/operation-guideline'
+                    )
+                    .then(
+                        m =>
+                            m.OperationGuideline
+                    )
+            },
+
             {
                 path:'registration-configuration',
 

@@ -1,0 +1,438 @@
+<div class="app-list-page og-page">
+
+    <!-- =====================================================
+         PAGE HEADER : the module, the language, read only
+    ====================================================== -->
+
+    <app-page-header
+        [title]="pageTitle"
+        [subtitle]="subtitle"
+        icon="fas fa-book-open">
+
+        <!-- English + Bangla / English / Bangla, then the read only
+             mark : the toolbar below is left to the operations -->
+        <div pageHeaderRight class="og-header-right">
+
+            <div class="og-lang" role="group" aria-label="Language">
+
+                <i class="fas fa-language og-lang-icon"></i>
+
+                @for (item of languages; track item.id)
+                {
+                    <button
+                        type="button"
+                        class="og-lang-item"
+                        [class.og-lang-on]="language === item.id"
+                        [class.og-bn]="item.bangla"
+                        (click)="onLanguage(item.id)">
+                        {{ item.label }}
+                    </button>
+                }
+
+            </div>
+
+            <!-- AppCore only : the corrected lines as one file
+                 (it is merged into the shipped text) -->
+            @if (canEdit)
+            {
+                <button
+                    type="button"
+                    class="og-export"
+                    title="Download every corrected line as one file"
+                    (click)="exportEdits()">
+                    <i class="fas fa-file-export"></i>
+                    Export corrections
+                </button>
+            }
+            @else
+            {
+                <span class="og-readonly">
+                    <i class="fas fa-lock"></i>
+                    Read only
+                </span>
+            }
+
+        </div>
+
+    </app-page-header>
+
+
+    <!-- =====================================================
+         TOOLBAR : the operations, in the order of work
+    ====================================================== -->
+
+    <app-page-toolbar>
+
+        <!-- Every operation on one low line, always on screen :
+             the flow of work with arrows, then the others.
+             A step opens its row and brings it up. -->
+        @if (guideline)
+        {
+            <div
+                pageToolbarLeft
+                class="og-nav">
+
+                @for (step of guideline.operations; track step.key; let index = $index)
+                {
+                    <button
+                        type="button"
+                        class="og-nav-step"
+                        [id]="'og-step-' + step.key"
+                        [class.og-nav-open]="isOpen(step)"
+                        [title]="step.title.en + ' · ' + step.title.bn"
+                        (click)="goTo(step)">
+
+                        <span class="og-nav-no">{{ numberOf(step) }}</span>
+
+                        <span [class.og-bn]="!showEnglish">{{ showEnglish ? step.title.en : step.title.bn }}</span>
+
+                    </button>
+
+                    <!-- An arrow only between two steps of the flow;
+                         a report (Purchase Analysis) stands apart -->
+                    @if (flowsOn(index))
+                    {
+                        <i class="fas fa-chevron-right og-nav-arrow"></i>
+                    }
+                    @else if (index < guideline.operations.length - 1)
+                    {
+                        <span class="og-nav-gap"></span>
+                    }
+                }
+
+            </div>
+        }
+
+    </app-page-toolbar>
+
+
+    @if (loading)
+    {
+        <app-orbit-loader></app-orbit-loader>
+    }
+    @else if (!guideline)
+    {
+        <app-empty-state
+            icon="fas fa-book-open"
+            title="Guideline not written yet"
+            subtitle="The operation guideline of this module is not written yet.">
+        </app-empty-state>
+    }
+    @else
+    {
+
+    <!-- =====================================================
+         INTRO : stays on top with the header and the switch,
+         only the operations scroll under it
+    ====================================================== -->
+
+    <div class="og-intro og-top">
+
+        <span class="og-intro-mark">
+            <i class="fas fa-compass"></i>
+        </span>
+
+        <div class="og-intro-text" [class.og-two]="sideBySide">
+
+            @if (showEnglish)
+            {
+                <p>{{ guideline.intro.en }}</p>
+            }
+
+            @if (showBangla)
+            {
+                <p class="og-bn">{{ guideline.intro.bn }}</p>
+            }
+        </div>
+
+        @if (canEdit)
+        {
+            <button
+                type="button"
+                class="og-pencil"
+                title="Correct the intro"
+                (click)="editIntro()">
+                <i class="fas fa-pen"></i>
+            </button>
+        }
+
+    </div>
+
+
+    <!-- =====================================================
+         THE OPERATIONS (only this scrolls)
+    ====================================================== -->
+
+    <div class="og-scroll appcore-scrollbar">
+
+    <div class="og-list">
+
+        @for (operation of operations; track operation.key)
+        {
+            <div
+                class="og-row"
+                [class.og-row-open]="isOpen(operation)"
+                [id]="'og-' + operation.key">
+
+                <!-- ---------- Summary : drawing, name, what it is, counts ---------- -->
+                <button
+                    type="button"
+                    class="og-head"
+                    (click)="toggle(operation)">
+
+                    <!-- The operation's drawing (the app's own line
+                         art), its number on the corner -->
+                    <span class="og-art">
+
+                        <app-workspace-art
+                            [theme]="operation.art || 'workspace'"
+                            size="panel">
+                        </app-workspace-art>
+
+                        <span class="og-art-no">{{ numberOf(operation) }}</span>
+
+                    </span>
+
+                    <span class="og-head-text">
+
+                        <span class="og-name">
+
+                            @if (showEnglish)
+                            {
+                                <b>{{ operation.title.en }}</b>
+                            }
+
+                            @if (sideBySide)
+                            {
+                                <span class="og-dot">·</span>
+                            }
+
+                            @if (showBangla)
+                            {
+                                <b class="og-bn">{{ operation.title.bn }}</b>
+                            }
+
+                        </span>
+
+                        <span class="og-where">
+                            <i class="fas fa-location-dot"></i>
+                            {{ operation.where }}
+                        </span>
+
+                        <!-- What it is -->
+                        <span class="og-summary" [class.og-two]="sideBySide">
+
+                            @if (showEnglish)
+                            {
+                                <span>{{ operation.summary.en }}</span>
+                            }
+
+                            @if (showBangla)
+                            {
+                                <span class="og-bn">{{ operation.summary.bn }}</span>
+                            }
+
+                        </span>
+
+                        <!-- 7 Steps, 10 Buttons ... -->
+                        <span class="og-stats">
+
+                            @for (section of sectionsOf(operation); track section.key)
+                            {
+                                <span [class]="'og-stat og-tone-' + section.key">
+                                    <i [class]="section.icon"></i>
+                                    <b>{{ section.lines.length }}</b>
+                                    <span [class.og-bn]="!showEnglish">{{ showEnglish ? section.short.en : section.short.bn }}</span>
+                                </span>
+                            }
+
+                        </span>
+
+                    </span>
+
+                    <span class="og-chevron">
+                        <i class="fas" [class.fa-chevron-up]="isOpen(operation)" [class.fa-chevron-down]="!isOpen(operation)"></i>
+                    </span>
+
+                </button>
+
+                <!-- ---------- Details : one card per section ---------- -->
+                @if (isOpen(operation))
+                {
+                    <div class="og-body">
+
+                        <!-- AppCore only : the name and the summary -->
+                        @if (canEdit)
+                        {
+                            <div class="og-body-edit">
+                                <button
+                                    type="button"
+                                    class="og-pencil og-pencil-text"
+                                    (click)="editHead(operation)">
+                                    <i class="fas fa-pen"></i>
+                                    Name and summary
+                                </button>
+                            </div>
+                        }
+
+                        @for (section of sectionsOf(operation); track section.key)
+                        {
+                            <section [class]="'og-sec og-tone-' + section.key">
+
+                                <header class="og-sec-head">
+
+                                    <span class="og-sec-icon">
+                                        <i [class]="section.icon"></i>
+                                    </span>
+
+                                    @if (showEnglish)
+                                    {
+                                        <b>{{ section.title.en }}</b>
+                                    }
+
+                                    @if (sideBySide)
+                                    {
+                                        <span class="og-dot">·</span>
+                                    }
+
+                                    @if (showBangla)
+                                    {
+                                        <b class="og-bn">{{ section.title.bn }}</b>
+                                    }
+
+                                    <span class="og-count">{{ section.lines.length }}</span>
+
+                                    @if (canEdit)
+                                    {
+                                        <button
+                                            type="button"
+                                            class="og-pencil"
+                                            [title]="'Correct : ' + section.title.en"
+                                            (click)="editSection(operation, section)">
+                                            <i class="fas fa-pen"></i>
+                                        </button>
+                                    }
+
+                                </header>
+
+                                <!-- English | Bangla, line by line -->
+                                <div class="og-lines">
+
+                                    @for (line of section.lines; track $index; let index = $index)
+                                    {
+                                        <div class="og-line" [class.og-two]="sideBySide">
+
+                                            @if (section.numbered)
+                                            {
+                                                <span class="og-mark og-mark-no">{{ index + 1 }}</span>
+                                            }
+                                            @else
+                                            {
+                                                <span class="og-mark og-mark-dot"></span>
+                                            }
+
+                                            @if (showEnglish)
+                                            {
+                                                @let en = partsOf(line.en, section.numbered);
+
+                                                <div class="og-text">
+                                                    @if (en.lead)
+                                                    {
+                                                        <b class="og-lead">{{ en.lead }}</b>
+                                                    }
+                                                    {{ en.rest }}
+                                                </div>
+                                            }
+
+                                            @if (showBangla)
+                                            {
+                                                @let bn = partsOf(line.bn, section.numbered);
+
+                                                <div class="og-text og-bn">
+                                                    @if (bn.lead)
+                                                    {
+                                                        <b class="og-lead">{{ bn.lead }}</b>
+                                                    }
+                                                    {{ bn.rest }}
+                                                </div>
+                                            }
+
+                                        </div>
+                                    }
+
+                                </div>
+
+                            </section>
+                        }
+
+                    </div>
+                }
+
+            </div>
+        }
+
+    </div>
+
+    </div>
+
+    }
+
+    <!-- =====================================================
+         THE PENCIL : one block, English | Bangla, line by line
+         (AppCore only)
+    ====================================================== -->
+    <app-form-modal
+        [opened]="editorOpen"
+        [title]="editorTitle"
+        subtitle="English on the left, Bangla on the right. Correct the lines, then Save."
+        icon="fas fa-pen"
+        width="1180px"
+        saveText="Save"
+        [busy]="editorBusy"
+        [closeOnBackdrop]="false"
+        (save)="saveEditor()"
+        (closed)="closeEditor()">
+
+        <div class="og-edit">
+            @for (row of editorRows; track $index; let index = $index)
+            {
+                <div class="og-edit-row" [class.og-edit-changed]="isChanged(row)">
+                    <span class="og-edit-no">{{ row.label || (index + 1) }}</span>
+
+                    <app-textarea
+                        textCase="none"
+                        [rows]="2"
+                        [(value)]="row.en">
+                    </app-textarea>
+
+                    <app-textarea
+                        class="og-bn"
+                        textCase="none"
+                        [rows]="2"
+                        [(value)]="row.bn">
+                    </app-textarea>
+
+                    <button
+                        type="button"
+                        class="og-edit-reset"
+                        title="Back to the original text"
+                        [disabled]="!isChanged(row)"
+                        (click)="resetRow(row)">
+                        <i class="fas fa-rotate-left"></i>
+                    </button>
+                </div>
+            }
+        </div>
+
+        <div modalFooterLeft>
+            <button
+                type="button"
+                class="og-edit-all"
+                (click)="resetAll()">
+                <i class="fas fa-rotate-left"></i>
+                Reset all to original
+            </button>
+        </div>
+    </app-form-modal>
+
+</div>
