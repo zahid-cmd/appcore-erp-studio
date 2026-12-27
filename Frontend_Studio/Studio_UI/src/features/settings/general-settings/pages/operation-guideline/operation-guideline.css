@@ -1161,3 +1161,11 @@
 
     cursor: pointer;
 }
+
+/* The two text boxes of a row fill their half of the pop-up */
+.og-edit-row app-textarea
+{
+    --textarea-width: 100%;
+
+    min-width: 0;
+}
