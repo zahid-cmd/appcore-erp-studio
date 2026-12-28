@@ -1,8 +1,10 @@
 # Go-Live Checklist (per client)
 
-Launch : 1 January 2027. Clients : MABS Union Motors Ltd. (new), Moto Zone and
-Moto Corner (running, to be updated). One copy of this list is worked through
-for each client. Tick a line only after it was seen on the client's own screen.
+Launch : 1 January 2027. Clients : Moto Zone, Moto Corner and MABS Union Motors
+Ltd. All three start NEW on the purchased live server (owner 2026-12-28) :
+a new database each, nothing moved from the old ones. skyhost keeps a nightly
+copy (`Deploy_Agent\Standby\README.md`). One copy of this list is worked
+through for each client. Tick a line only after it was seen on the client's own screen.
 
 Rule from 2026-12-27 : code freeze. Only a fix that stops a client goes in.
 
@@ -16,15 +18,14 @@ Rule from 2026-12-27 : code freeze. Only a fix that stops a client goes in.
 
 ## B. Database of the client
 
-- [ ] Take a backup of the client database first (running clients).
-- [ ] Double-click `Backend_Studio\Database\Database_Compare.cmd` (read only),
-      then ask Claude to compare : it lists the scripts this client still
-      needs, in order.
-- [ ] Run those scripts in pgAdmin, in that order, on the client database
-      (the Query Tool title must show the client database name).
+- [ ] The template database is up to date : every script of the development
+      database is also in the template (`Database_Compare.cmd` shows no
+      difference between them).
+- [ ] Console : register the client, set its company / branch / user limits
+      and modules, press Create database.
+- [ ] The new database holds no test rows (no test customers, vouchers, stock).
 - [ ] NEVER run on a client : any `TestClear_*.sql`, `Database_Reset_Clients.cmd`,
       anything in a `one-off` folder.
-- [ ] Run `Database_Compare.cmd` again : the client must show no difference.
 
 ## C. Deploy
 

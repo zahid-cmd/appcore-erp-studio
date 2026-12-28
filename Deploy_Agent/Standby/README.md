@@ -18,17 +18,21 @@ Loss in a failure : at most the entries made since last night's copy.
 Suggested times : ERP nightly backup 01:00, `Control_Backup.ps1` 01:30,
 `Standby_Restore.ps1` 03:00.
 
-## Once : move the clients to the live server
+## Once : the live server, installed new (owner 2026-12-28)
 
-1. Install the live server like skyhost : PostgreSQL (same major version as
-   skyhost), the ERP and Console services, the Deploy Agent, Tailscale
+Nothing is moved from the old databases : every client starts with a new
+database on the live server.
+
+1. Install the live server : PostgreSQL, the ERP and Console services, the
+   Deploy Agent, Tailscale
    (`Deploy_Agent\AppCore.DeployAgent\README.md`, `Console_Studio\README.md`).
-2. At a quiet hour : stop the ERP service on skyhost, take a backup of every
-   client database and of `AppCore_Control`, restore them on the live server.
-3. Deploy the same release on the live server. Check a login of each client.
-4. Point the client web addresses to the live server.
-5. Only now skyhost is the standby. Leave its ERP service stopped, or its
-   address closed to clients.
+2. Make the Console database new there (`Console_Studio\README.md`, "First time").
+3. Deploy the launch release. In the Console register each client and press
+   Create database : its database is made from the template.
+4. Point the client web addresses to the live server. Check a login of each client.
+5. skyhost is the standby from the first day. Install the same PostgreSQL
+   major version and the same release there; leave its ERP service stopped,
+   or its address closed to clients. Its old databases are not used any more.
 
 ## Once : the shared folder on skyhost
 
@@ -82,8 +86,9 @@ first, then skyhost. A copy restored into an older release may not open.
 2. Disable the task "AppCore Standby Restore" (so it cannot overwrite new work).
 3. Start the ERP service on skyhost, point the client web addresses to it.
 4. Tell the clients which entries (since the last copy) must be entered again.
-5. Going back later is a move like "Once : move the clients", in the other
-   direction. Never let clients work on both servers at the same time.
+5. Going back later : stop the ERP on skyhost at a quiet hour, back up every
+   database there, restore them on the live server, point the addresses back.
+   Never let clients work on both servers at the same time.
 
 ## Also keep a third copy
 
