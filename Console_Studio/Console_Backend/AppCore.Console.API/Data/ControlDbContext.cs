@@ -34,6 +34,7 @@ public class ControlDbContext : DbContext
     public DbSet<SiteRequest> SiteRequests => Set<SiteRequest>();
     public DbSet<SiteSetting> SiteSettings => Set<SiteSetting>();
     public DbSet<PlatformKey> PlatformKeys => Set<PlatformKey>();
+    public DbSet<StandbyCopy> StandbyCopies => Set<StandbyCopy>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -152,6 +153,12 @@ public class ControlDbContext : DbContext
             e.ToTable("AuditLog");
             e.HasKey(x => x.AuditLogId);
             e.Property(x => x.CreatedDate).HasDefaultValueSql("now()");
+        });
+
+        b.Entity<StandbyCopy>(e =>
+        {
+            e.ToTable("StandbyCopies");
+            e.HasKey(x => x.StandbyCopyId);
         });
     }
 }

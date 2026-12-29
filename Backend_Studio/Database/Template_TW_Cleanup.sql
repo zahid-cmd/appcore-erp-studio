@@ -23,6 +23,11 @@
 -- (UserProfileId 5) : renamed to "admin", no password, no
 -- Developer role (owner 2026-11-19 : the database has no "admin")
 --
+-- 2026-12-29 (owner) : also kept : Document Terms, Specimen Letters,
+-- Customized Services and their checklists, warranty benefits and
+-- conditions, tool categories and types, membership cards with
+-- policies and services, In-House EMI plans, cafe categories.
+--
 -- SAFE : runs only on the database AppCoreTpl_TW. The whole file
 -- is one unit : if any statement fails, nothing is changed.
 --
@@ -86,6 +91,7 @@ WHERE NOT EXISTS
         UNION SELECT "ImagePath"      FROM public."Accessories"      WHERE COALESCE("ImagePath", '') <> ''
         UNION SELECT "ImagePath"      FROM public."SpareParts"       WHERE COALESCE("ImagePath", '') <> ''
         UNION SELECT "BrandImagePath" FROM public."BrandManagements" WHERE COALESCE("BrandImagePath", '') <> ''
+        UNION SELECT "ImagePath"      FROM public."ToolTypes"        WHERE COALESCE("ImagePath", '') <> ''
         UNION SELECT "lightBackgroundImagePath" FROM public."SubOrdinateComponents" WHERE COALESCE("lightBackgroundImagePath", '') <> ''
         UNION SELECT "deepBackgroundImagePath"  FROM public."SubOrdinateComponents" WHERE COALESCE("deepBackgroundImagePath", '') <> ''
     ) k
@@ -121,6 +127,13 @@ DECLARE
         'faconfiguration','facategories','workshopconfiguration','workshopchecklistitems',
         'workshopobservations','workshopoutsideworks','banksetup','cardsetup',
         'wings','wingbusinesslines',
+        -- KEEP : setup added after 2026-11-19 (owner 2026-12-29)
+        'documentterms','specimenletters','onetimedatafixes',
+        'customizedservices','customizedservicechecklists',
+        'warrantybenefits','warrantyconditions','warrantyconditionparts',
+        'toolcategories','tooltypes',
+        'membershipcards','membershippolicies','membershipservices',
+        'emiplans','cafecategories','cafesubcategories',
         -- CATALOGUE : REVOO
         'brandmanagements','colormanagements','bikemodels','motorbikes',
         'motorbikespecifications','motorbikespecificationitems',

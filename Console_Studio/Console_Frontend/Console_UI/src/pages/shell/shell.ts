@@ -35,6 +35,7 @@ const NAV: NavItem[] =
     { path: '/settings/website', label: 'Website settings', icon: 'fas fa-globe', group: 'Settings' },
     { path: '/settings/packages', label: 'Packages', icon: 'fas fa-boxes-stacked', group: 'Settings' },
     { path: '/deployments', label: 'Deployments', icon: 'fas fa-rocket', group: 'Operations' },
+    { path: '/backups', label: 'Backup Center', icon: 'fas fa-shield-halved', group: 'Operations' },
     { path: '', label: 'Billing', icon: 'fas fa-file-invoice-dollar', group: 'Coming next', soon: true },
     { path: '', label: 'Support', icon: 'fas fa-headset', group: 'Coming next', soon: true },
     { path: '', label: 'Monitoring', icon: 'fas fa-heart-pulse', group: 'Coming next', soon: true }

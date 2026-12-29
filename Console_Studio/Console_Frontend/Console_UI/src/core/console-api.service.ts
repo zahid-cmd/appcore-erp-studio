@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
 import { environment } from '../environments/environment';
-import { Customer, CustomerMatch, CustomerRow, CustomerSave, PackageRow, ProductPackages, ProductRow, ServerRow, SiteRequest, SiteRequestRow, TenantDatabasePlan, TenantLeftoverResult, TenantResetResult, TenantDatabaseResult, TenantDetail, TenantModules, TenantModulesSave, TenantPrefill, TenantRow, TenantSave, WebsiteSettings } from './models';
+import { Customer, CustomerMatch, CustomerRow, CustomerSave, PackageRow, ProductPackages, ProductRow, ServerRow, SiteRequest, SiteRequestRow, StandbySummary, TenantDatabasePlan, TenantLeftoverResult, TenantResetResult, TenantDatabaseResult, TenantDetail, TenantModules, TenantModulesSave, TenantPrefill, TenantRow, TenantSave, WebsiteSettings } from './models';
 
 @Injectable({ providedIn: 'root' })
 export class ConsoleApi
@@ -176,5 +176,12 @@ export class ConsoleApi
     saveWebsiteSettings(settings: WebsiteSettings): Promise<{ ModifiedDate: string }>
     {
         return firstValueFrom(this.http.put<{ ModifiedDate: string }>(`${this.base}/settings/website`, settings));
+    }
+
+    // ---------------- backup center ----------------
+
+    standbyCopies(): Promise<StandbySummary>
+    {
+        return firstValueFrom(this.http.get<StandbySummary>(`${this.base}/standby-copies`));
     }
 }

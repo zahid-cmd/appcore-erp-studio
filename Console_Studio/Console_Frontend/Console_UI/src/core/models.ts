@@ -435,3 +435,46 @@ export interface TenantModulesSave
     BasicModules?: string[];
     MaxBranches?: number | null;
 }
+
+// Backup Center (2026-12-30) : the nightly standby copy, as the
+// standby server reported it (api/standby-copies)
+export interface StandbyHistoryLine
+{
+    FinishedDate: string;
+    Result: 'Copied' | 'Failed';
+    SizeBytes: number | null;
+    Message: string;
+    FileName: string | null;
+    Seconds: number;
+}
+
+export interface StandbyDatabase
+{
+    DatabaseName: string;
+    Kind: 'Client' | 'Console' | 'Template' | 'Other';
+    Label: string;
+    TenantCode: string | null;
+    TenantStatus: string | null;
+    Result: 'Copied' | 'Failed' | 'Never';
+    LastDate: string | null;
+    LastGoodDate: string | null;
+    SizeBytes: number | null;
+    Message: string;
+    StandbyHost: string;
+    History: StandbyHistoryLine[];
+}
+
+export interface StandbySummary
+{
+    TableMissing: boolean;
+    State: 'Ok' | 'Late' | 'Attention' | 'Never';
+    LastRunStarted: string | null;
+    LastRunFinished: string | null;
+    HoursSince: number | null;
+    LateAfterHours: number;
+    Copied: number;
+    Failed: number;
+    Never: number;
+    StandbyHost: string;
+    Databases: StandbyDatabase[];
+}

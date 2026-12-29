@@ -291,3 +291,21 @@ public class PlatformKey
     public string Remarks { get; set; } = string.Empty;
     public DateTime CreatedDate { get; set; }
 }
+
+// One line per database per night : written by the standby server
+// (Deploy_Agent\Standby\Standby_Pull.ps1), read by the Backup Center
+// (18_Standby_Copies.sql, 2026-12-30)
+public class StandbyCopy
+{
+    public long StandbyCopyId { get; set; }
+    public Guid RunId { get; set; }
+    public DateTime RunStartedDate { get; set; }
+    public string DatabaseName { get; set; } = string.Empty;
+    public string Result { get; set; } = string.Empty;
+    public string Message { get; set; } = string.Empty;
+    public long? SizeBytes { get; set; }
+    public string? FileName { get; set; }
+    public DateTime StartedDate { get; set; }
+    public DateTime FinishedDate { get; set; }
+    public string StandbyHost { get; set; } = string.Empty;
+}
