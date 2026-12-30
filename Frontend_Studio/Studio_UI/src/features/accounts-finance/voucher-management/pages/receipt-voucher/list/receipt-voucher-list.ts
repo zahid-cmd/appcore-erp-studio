@@ -535,7 +535,10 @@ implements OnInit, OnDestroy
         {
             header:'Voucher No',
             field:'VoucherNo',
-            width:'190px',
+            // second line : the record that made the receipt
+            // ("Sales Invoice - AC : SIAC-..."); none = entered here
+            subField:'SourceText',
+            width:'270px',
             align:'left'
         },
         {

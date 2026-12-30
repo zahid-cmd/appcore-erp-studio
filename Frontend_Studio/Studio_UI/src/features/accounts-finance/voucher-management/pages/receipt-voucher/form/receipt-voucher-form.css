@@ -299,6 +299,13 @@
     color: #92400e;
 }
 
+.rv-banner-source
+{
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    color: #1e40af;
+}
+
 .rv-banner-cancelled
 {
     background: #fef2f2;

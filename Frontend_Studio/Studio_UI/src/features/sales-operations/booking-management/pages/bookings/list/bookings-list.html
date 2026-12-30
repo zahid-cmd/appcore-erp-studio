@@ -2157,6 +2157,25 @@
 
                 </app-dropdown>
 
+                <!-- Product Shelf : several items at once -->
+                <button
+
+                    type="button"
+
+                    class="bkm-shelf"
+
+                    title="Product Shelf : pick several items at once"
+
+                    [disabled]="shelfLoading"
+
+                    (click)="openShelf()">
+
+                    <i [class]="shelfLoading ? 'fas fa-spinner fa-spin' : 'fas fa-store'"></i>
+
+                    Shelf
+
+                </button>
+
             </div>
 
             @if (itemSearching || itemSearched)
@@ -2425,6 +2444,33 @@
         (closed)="closeHistory()">
 
     </app-history-drawer>
+
+
+    <!-- Product Shelf (SP / AC) -->
+    @if (shelfOpen)
+    {
+        <app-product-shelf
+
+            [open]="shelfOpen"
+
+            [title]="'Product Shelf · ' + pageTitle"
+
+            subtitle="Quantity only : a booking has no price per item"
+
+            [products]="shelfProducts"
+
+            [options]="shelfOptions"
+
+            [maxLines]="0"
+
+            [lineCount]="itemLines.length"
+
+            (add)="onShelfAdd($event)"
+
+            (closed)="closeShelf()">
+
+        </app-product-shelf>
+    }
 
 
     <app-toast></app-toast>

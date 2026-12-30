@@ -109,6 +109,18 @@
                 </div>
             }
 
+            <!-- The working branch does not run this product type -->
+            @if (branchRefusal && mode === 'add')
+            {
+                <div class="pof-banner pof-banner-warn">
+
+                    <i class="fas fa-ban"></i>
+
+                    <span>{{ branchRefusal }}</span>
+
+                </div>
+            }
+
             @if (ledgerMissing)
             {
                 <div class="pof-banner pof-banner-info">
@@ -132,6 +144,11 @@
             }
 
             <div class="pof-grid pur-grid">
+
+              <!-- Two columns, each with its own heights (owner 2026-12-30 :
+                   Remarks one line, the summary takes the rest) -->
+
+              <div class="pur-side">
 
               <!-- ================= Row 1 : left ================= -->
 
@@ -214,7 +231,7 @@
                                 [items]="branchItems"
                                 [value]="branchId || null"
                                 [required]="true"
-                                [disabled]="mode !== 'add'"
+                                [disabled]="mode !== 'add' || !!branchRefusal"
                                 (valueChange)="onBranchChange($event)">
                             </app-search-dropdown>
 
@@ -293,107 +310,6 @@
                             }
                         }
 
-                    </div>
-
-                </div>
-
-              </div>
-
-              <!-- ================= Row 1 : right ================ -->
-
-              <div class="pof-col pof-col-right pur-top">
-
-                @if (isView)
-                {
-                    <div class="pof-card rc-inv-card">
-
-                        <div class="pof-card-header">
-                            <i class="fas fa-book"></i>
-                            <span>Journal</span>
-                            @if (doc?.Status === 'Posted')
-                            {
-                                <span class="rc-pill rc-pill-blue">Posted</span>
-                            }
-                            @else if (doc?.Status === 'Cancelled')
-                            {
-                                <span class="rc-pill rc-pill-amber">Reversed</span>
-                            }
-                        </div>
-
-                        <div class="rc-facts">
-                            @for (fact of facts; track fact.label)
-                            {
-                                <div class="rc-fact" [class.rc-fact-wide]="!!fact.wide">
-                                    <span>{{ fact.label }}</span>
-                                    <strong [title]="fact.value">{{ fact.value || '—' }}</strong>
-                                </div>
-                            }
-                        </div>
-
-                    </div>
-                }
-                @else
-                {
-                    <div class="pof-card rc-inv-card">
-
-                        <div class="pof-card-header">
-                            <i class="fas fa-file-excel"></i>
-                            <span>Excel Import</span>
-                        </div>
-
-                        <div class="os-import">
-
-                            <div class="os-import-text">
-                                <strong>{{ importColumns.join(' · ') }}</strong>
-                                <span>
-                                    @if (isBikes) { One row per bike; the bikes of a model become one line. }
-                                    @else { One row per product; rack by its code in this warehouse, then shelf and bin (bin 1 when empty). }
-                                    Copy the rows from Excel and paste, or choose a CSV file.
-                                </span>
-                            </div>
-
-                            <div class="os-import-actions">
-                                <button
-                                    type="button"
-                                    class="pof-btn pof-btn-light"
-                                    title="Download the columns as a CSV file to fill in Excel"
-                                    [disabled]="!defaults"
-                                    (click)="downloadTemplate()">
-                                    <i class="fas fa-download"></i>
-                                    Template
-                                </button>
-
-                                <button
-                                    type="button"
-                                    class="pof-btn pof-btn-primary"
-                                    [disabled]="!defaults || saving"
-                                    (click)="openImport()">
-                                    <i class="fas fa-file-import"></i>
-                                    Import
-                                </button>
-                            </div>
-
-                        </div>
-
-                    </div>
-                }
-
-                <div class="pof-card pur-narr-card">
-
-                    <div class="pof-card-header">
-                        <i class="fas fa-align-left"></i>
-                        <span>Remarks</span>
-                    </div>
-
-                    <div class="pof-narration pur-narr">
-                        <app-textarea
-                            placeholder="Physical count of …, counted by …"
-                            [rows]="1"
-                            [maxLength]="500"
-                            [value]="isView ? (doc?.Remarks ?? '') : remarks"
-                            [readonly]="isView"
-                            (valueChange)="remarks = $event">
-                        </app-textarea>
                     </div>
 
                 </div>
@@ -732,6 +648,111 @@
 
               </div>
 
+              </div>
+
+              <div class="pur-side">
+
+              <!-- ================= Row 1 : right ================ -->
+
+              <div class="pof-col pof-col-right pur-top">
+
+                @if (isView)
+                {
+                    <div class="pof-card rc-inv-card">
+
+                        <div class="pof-card-header">
+                            <i class="fas fa-book"></i>
+                            <span>Journal</span>
+                            @if (doc?.Status === 'Posted')
+                            {
+                                <span class="rc-pill rc-pill-blue">Posted</span>
+                            }
+                            @else if (doc?.Status === 'Cancelled')
+                            {
+                                <span class="rc-pill rc-pill-amber">Reversed</span>
+                            }
+                        </div>
+
+                        <div class="rc-facts">
+                            @for (fact of facts; track fact.label)
+                            {
+                                <div class="rc-fact" [class.rc-fact-wide]="!!fact.wide">
+                                    <span>{{ fact.label }}</span>
+                                    <strong [title]="fact.value">{{ fact.value || '—' }}</strong>
+                                </div>
+                            }
+                        </div>
+
+                    </div>
+                }
+                @else
+                {
+                    <div class="pof-card rc-inv-card">
+
+                        <div class="pof-card-header">
+                            <i class="fas fa-file-excel"></i>
+                            <span>Excel Import</span>
+                        </div>
+
+                        <div class="os-import">
+
+                            <div class="os-import-text">
+                                <strong>{{ importColumns.join(' · ') }}</strong>
+                                <span>
+                                    @if (isBikes) { One row per bike; the bikes of a model become one line. }
+                                    @else { One row per product; rack by its code in this warehouse, then shelf and bin (bin 1 when empty). }
+                                    Copy the rows from Excel and paste, or choose a CSV file.
+                                </span>
+                            </div>
+
+                            <div class="os-import-actions">
+                                <button
+                                    type="button"
+                                    class="pof-btn pof-btn-light"
+                                    title="Download the columns as a CSV file to fill in Excel"
+                                    [disabled]="!defaults"
+                                    (click)="downloadTemplate()">
+                                    <i class="fas fa-download"></i>
+                                    Template
+                                </button>
+
+                                <button
+                                    type="button"
+                                    class="pof-btn pof-btn-primary"
+                                    [disabled]="!defaults || saving"
+                                    (click)="openImport()">
+                                    <i class="fas fa-file-import"></i>
+                                    Import
+                                </button>
+                            </div>
+
+                        </div>
+
+                    </div>
+                }
+
+                <div class="pof-card pur-narr-card">
+
+                    <div class="pof-card-header">
+                        <i class="fas fa-align-left"></i>
+                        <span>Remarks</span>
+                    </div>
+
+                    <div class="pof-narration pur-narr">
+                        <app-textarea
+                            placeholder="Physical count of …, counted by …"
+                            [rows]="1"
+                            [maxLength]="500"
+                            [value]="isView ? (doc?.Remarks ?? '') : remarks"
+                            [readonly]="isView"
+                            (valueChange)="remarks = $event">
+                        </app-textarea>
+                    </div>
+
+                </div>
+
+              </div>
+
               <!-- ================= Row 2 : right ================ -->
 
               <div class="pof-col pof-col-right">
@@ -762,7 +783,6 @@
                                     {
                                         <col class="os-col-money">
                                     }
-                                    <col class="os-col-money">
                                     <col class="os-col-money">
                                     @if (info.hasShelves)
                                     {
@@ -939,7 +959,6 @@
                                         <col class="os-col-money">
                                     }
                                     <col class="os-col-money">
-                                    <col class="os-col-money">
                                     @if (info.hasShelves)
                                     {
                                         <col class="rc-col-rack">
@@ -969,6 +988,8 @@
                     </div>
 
                 </div>
+
+              </div>
 
               </div>
 

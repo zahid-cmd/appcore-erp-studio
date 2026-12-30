@@ -193,6 +193,21 @@
             }
 
 
+            <!-- Made by another page : not cancelled here -->
+
+            @if (madeElsewhere && status === 'Posted')
+            {
+                <div class="rv-banner rv-banner-source">
+
+                    <i class="fas fa-link"></i>
+
+                    <span>
+                        Made by <strong>{{ sourceText }}</strong>. It cannot be cancelled here : cancel or change it from that page.
+                    </span>
+
+                </div>
+            }
+
             <!-- Cancelled -->
 
             @if (status === 'Cancelled' && voucher)

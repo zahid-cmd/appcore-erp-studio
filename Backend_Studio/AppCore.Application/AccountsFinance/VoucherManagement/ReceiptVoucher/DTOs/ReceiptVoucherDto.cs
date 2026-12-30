@@ -19,6 +19,11 @@ public class ReceiptVoucherDto
 
     public string VoucherNo { get; set; } = string.Empty;
 
+    // List only (2026-12-30) : the record of another page that made
+    // this receipt, "Sales Invoice - AC : SIAC-..." ; '' = entered
+    // on the Receipt Voucher page itself
+    public string SourceText { get; set; } = string.Empty;
+
     // yyyy-MM-dd
     public string VoucherDate { get; set; } = string.Empty;
 

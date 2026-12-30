@@ -560,7 +560,10 @@ public class BookingsRepository
                     ProductCode = x.ProductCode,
                     PartNumber = x.PartNumber,
                     ProductName = x.AccessoryName,
-                    Unit = x.Unit
+                    Unit = x.Unit,
+                    ProductCategoryId = x.ProductCategoryId,
+                    ProductSubCategoryId = x.ProductSubCategoryId,
+                    ImagePath = x.ImagePath ?? string.Empty
                 });
         }
 
@@ -573,7 +576,10 @@ public class BookingsRepository
                 ProductCode = x.ProductCode,
                 PartNumber = x.PartNumber,
                 ProductName = x.PartName,
-                Unit = x.Unit
+                Unit = x.Unit,
+                ProductCategoryId = x.ProductCategoryId,
+                ProductSubCategoryId = x.ProductSubCategoryId,
+                ImagePath = x.ImagePath ?? string.Empty
             });
     }
 
@@ -655,7 +661,7 @@ public class BookingsRepository
     }
 
 
-    public async Task<List<BookingProductDto>> SearchProductsAsync(string productType, string term, long categoryId = 0, long subCategoryId = 0)
+    public async Task<List<BookingProductDto>> SearchProductsAsync(string productType, string term, long categoryId = 0, long subCategoryId = 0, bool all = false)
     {
         TypeInfo type = TypeOf(productType);
 
@@ -668,7 +674,8 @@ public class BookingsRepository
 
         bool narrowed = categoryId > 0 || subCategoryId > 0;
 
-        if (text.Length < 2 && !narrowed)
+        // all : the Product Shelf, every active item (gift rule kept)
+        if (text.Length < 2 && !narrowed && !all)
         {
             return new List<BookingProductDto>();
         }
@@ -717,7 +724,7 @@ public class BookingsRepository
 
         return await query
             .OrderBy(x => x.ProductName)
-            .Take(text.Length >= 2 ? 30 : 200)
+            .Take(all ? 3000 : text.Length >= 2 ? 30 : 200)
             .ToListAsync();
     }
 

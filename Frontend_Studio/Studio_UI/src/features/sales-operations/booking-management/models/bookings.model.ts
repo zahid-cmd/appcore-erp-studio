@@ -58,6 +58,13 @@ export interface BookingProduct
         string;
     Unit:
         string;
+    // Product Shelf only : category chips and the picture
+    ProductCategoryId?:
+        number;
+    ProductSubCategoryId?:
+        number;
+    ImageUrl?:
+        string;
 }
 
 export interface Booking

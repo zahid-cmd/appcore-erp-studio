@@ -48,6 +48,13 @@ public class BookingProductDto
     public string ProductName { get; set; } = string.Empty;
 
     public string Unit { get; set; } = string.Empty;
+
+    // Product Shelf (2026-12-30) : its category chips and the picture
+    public long ProductCategoryId { get; set; }
+
+    public long ProductSubCategoryId { get; set; }
+
+    public string ImagePath { get; set; } = string.Empty;
 }
 
 

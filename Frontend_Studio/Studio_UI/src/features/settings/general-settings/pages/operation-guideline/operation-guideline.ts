@@ -97,9 +97,22 @@ from '../../../../../shared/components/utilities/toast/toast.service';
 
 import
 {
-    forkJoin
+    forkJoin,
+    timer
 }
 from 'rxjs';
+
+import
+{
+    ProgressDialogComponent
+}
+from '../../../../../shared/components/utilities/progress-dialog/progress-dialog';
+
+import
+{
+    ProgressDialogService
+}
+from '../../../../../shared/components/utilities/progress-dialog/progress-dialog.service';
 
 import
 {
@@ -163,7 +176,8 @@ interface EditorRow
         WorkspaceArtComponent,
         OrbitLoaderComponent,
         FormModalComponent,
-        TextareaComponent
+        TextareaComponent,
+        ProgressDialogComponent
     ],
 
     templateUrl:'./operation-guideline.html',
@@ -268,9 +282,98 @@ export class OperationGuideline
         private editsApi:
             OperationGuidelineEditsService,
         private toast:
-            ToastService
+            ToastService,
+        private progressDialog:
+            ProgressDialogService
     )
     {
+    }
+
+    //===========================================================
+    // Save progress (owner 2026-12-30, same as the voucher pages) :
+    // the bar climbs to 90 % while the server works, stays open at
+    // least 3 seconds, shows 100 % briefly, then closes
+    //===========================================================
+
+    private readonly MIN_PROGRESS_MS = 3000;
+
+    private progressValue = 0;
+
+    private progressTimer:
+        ReturnType<typeof setInterval> | null = null;
+
+    private startProgress
+    (
+        title:
+            string,
+        message:
+            string
+    ):
+        void
+    {
+        this.stopProgressTimer();
+
+        this.progressValue = 0;
+
+        this.progressDialog.show(title, message, false);
+
+        this.progressTimer =
+            setInterval
+            (
+                () =>
+                {
+                    this.progressValue =
+                        Math.min(90, this.progressValue + Math.max(0.4, (90 - this.progressValue) * 0.06));
+
+                    this.progressDialog.update(Math.round(this.progressValue));
+                },
+                100
+            );
+    }
+
+    // 100 %, a short hold, close, then done()
+    private completeProgress
+    (
+        done:
+            () => void
+    ):
+        void
+    {
+        this.stopProgressTimer();
+
+        this.progressDialog.update(100, 'Saved.');
+
+        setTimeout
+        (
+            () =>
+            {
+                this.progressDialog.close();
+
+                done();
+
+                this.changes.detectChanges();
+            },
+            600
+        );
+    }
+
+    private failProgress():
+        void
+    {
+        this.stopProgressTimer();
+
+        this.progressDialog.close();
+    }
+
+    private stopProgressTimer():
+        void
+    {
+        if (this.progressTimer)
+        {
+            clearInterval(this.progressTimer);
+
+            this.progressTimer = null;
+        }
     }
 
     ngOnInit():
@@ -686,13 +789,19 @@ export class OperationGuideline
         this.editorBusy =
             true;
 
+        this.startProgress('Saving', 'Please wait…');
+
+        // the timer keeps the dialog open at least MIN_PROGRESS_MS
         forkJoin
         (
-            sections.map
-            (
-                section =>
-                    this.editsApi.save(this.moduleCode, operationKey, section, linesOf(section))
-            )
+            [
+                ...sections.map
+                (
+                    section =>
+                        this.editsApi.save(this.moduleCode, operationKey, section, linesOf(section))
+                ),
+                timer(this.MIN_PROGRESS_MS)
+            ]
         )
         .subscribe
         (
@@ -733,23 +842,29 @@ export class OperationGuideline
                         this.guideline =
                             this.build();
 
-                        this.editorBusy =
-                            false;
+                        this.completeProgress
+                        (
+                            () =>
+                            {
+                                this.editorBusy =
+                                    false;
 
-                        this.editorOpen =
-                            false;
+                                this.editorOpen =
+                                    false;
 
-                        this.editorRows =
-                            [];
+                                this.editorRows =
+                                    [];
 
-                        this.toast.success('Saved', 'The text was saved.');
-
-                        this.changes.detectChanges();
+                                this.toast.success('Saved', 'The text was saved.');
+                            }
+                        );
                     },
 
                 error:
                     error =>
                     {
+                        this.failProgress();
+
                         this.editorBusy =
                             false;
 

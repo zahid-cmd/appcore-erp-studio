@@ -1431,10 +1431,26 @@
 
 .pof-grid.pur-grid
 {
-    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
 }
 
-.pur-top > .pof-card:last-child
+/* Each side is its own column : the top cards keep their own
+   height (Remarks one line), the last block takes the rest */
+.pur-side
+{
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+    min-height: 0;
+}
+
+.pur-side > .pof-col
+{
+    flex: 0 0 auto;
+}
+
+.pur-side > .pof-col:last-child
 {
     flex: 1 1 auto;
 }

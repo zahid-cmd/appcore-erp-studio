@@ -55,6 +55,20 @@ from 'rxjs';
 
 import
 {
+    ProductShelfComponent
+}
+from '../../../../../procurement/shared/product-shelf/product-shelf';
+
+import
+{
+    ShelfOptions,
+    ShelfPick,
+    ShelfProduct
+}
+from '../../../../../procurement/shared/product-shelf/product-shelf.model';
+
+import
+{
     DocumentTermsComponent
 }
 from '../../../../../../shared/components/utilities/document-terms/document-terms';
@@ -390,7 +404,8 @@ const MONTHS =
         SearchDropdownComponent,
         DatepickerComponent,
         PaymentDeskComponent,
-        DateRangeComponent
+        DateRangeComponent,
+        ProductShelfComponent
     ],
 
     templateUrl:'./bookings-list.html',
@@ -3047,6 +3062,166 @@ export class BookingsList
         this.itemSearched = false;
         this.deskError = '';
         this.editError = '';
+        this.cdr.detectChanges();
+    }
+
+    //===========================================================
+    // Product Shelf (SP / AC, owner 2026-12-30) : every active item
+    // as cards, several picked at once. A pick is a quantity only
+    // (a booking has no price per item). Gift accessories are left
+    // out by the server, as in the search.
+    //===========================================================
+
+    shelfOpen = false;
+
+    shelfLoading = false;
+
+    shelfProducts: ShelfProduct[] = [];
+
+    private shelfSource = new Map<string, BookingProduct>();
+
+    get shelfOptions(): ShelfOptions
+    {
+        return this.shelfOptionsValue;
+    }
+
+    private readonly shelfOptionsValue: ShelfOptions =
+    {
+        showMrp:false,
+        showMargin:false,
+        showFree:false,
+        mrpRequired:false,
+        priceWord:'MRP',
+        itemWord:'item',
+        itemsWord:'items',
+        icon:'fa-box',
+        docWord:'booking',
+        qtyOnly:true
+    };
+
+    openShelf(): void
+    {
+        if (this.shelfLoading || this.shelfOpen)
+        {
+            return;
+        }
+
+        this.shelfLoading = true;
+
+        this.cdr.detectChanges();
+
+        this.service
+            .shelfProducts(this.type)
+            .subscribe
+            ({
+                next:
+                    rows =>
+                    {
+                        const categories = new Map<number, string>(this.itemCategories.map(x => [x.Id, x.Name] as [number, string]));
+
+                        const subCategories = new Map<number, string>(this.itemSubCategories.map(x => [x.Id, x.Name] as [number, string]));
+
+                        this.shelfSource = new Map<string, BookingProduct>();
+
+                        this.shelfProducts =
+                            (rows ?? []).map
+                            (
+                                p =>
+                                {
+                                    const code = p.ProductCode || String(p.ProductId);
+
+                                    this.shelfSource.set(code, p);
+
+                                    const at = this.itemLines.findIndex(x => x.ProductId === p.ProductId);
+
+                                    const onLine = at >= 0 ? (parseMoney(this.itemQtyTexts[at] ?? '') || 0) : 0;
+
+                                    return {
+                                        code,
+                                        name:(p.ProductName || '').replace('Motor Bikes - ', ''),
+                                        unit:p.Unit,
+                                        categoryId:p.ProductCategoryId || null,
+                                        categoryName:categories.get(p.ProductCategoryId ?? 0) ?? '',
+                                        subCategoryId:p.ProductSubCategoryId || null,
+                                        subCategoryName:subCategories.get(p.ProductSubCategoryId ?? 0) ?? '',
+                                        imageUrl:p.ImageUrl || '',
+                                        lastText:'',
+                                        boughtBefore:false,
+                                        mrpText:'',
+                                        stockText:'',
+                                        stockTone:'',
+                                        room:null,
+                                        inOrderQty:onLine,
+                                        start:{ qty:onLine > 0 ? onLine : 1, free:0, mrp:0, margin:null, dp:0 }
+                                    } as ShelfProduct;
+                                }
+                            );
+
+                        this.shelfLoading = false;
+                        this.shelfOpen = true;
+                        this.cdr.detectChanges();
+                    },
+                error:
+                    () =>
+                    {
+                        this.shelfLoading = false;
+                        this.toast.error('Product Shelf', 'The shelf could not be loaded. Try again.');
+                        this.cdr.detectChanges();
+                    }
+            });
+    }
+
+    // The picks : a new line, or the quantity of the line already
+    // there is set to the picked quantity
+    onShelfAdd(picks: ShelfPick[]): void
+    {
+        for (const pick of picks ?? [])
+        {
+            const product = this.shelfSource.get(pick.code);
+
+            const quantity = roundMoney(Number(pick.figures?.qty) || 0);
+
+            if (!product || !(quantity > 0))
+            {
+                continue;
+            }
+
+            const at = this.itemLines.findIndex(x => x.ProductId === product.ProductId);
+
+            if (at >= 0)
+            {
+                this.itemQtyTexts = this.itemQtyTexts.map((q, i) => i === at ? String(quantity) : q);
+            }
+            else
+            {
+                this.itemLines =
+                [
+                    ...this.itemLines,
+                    {
+                        ProductId:product.ProductId,
+                        ProductCode:product.ProductCode,
+                        PartNumber:product.PartNumber,
+                        ProductName:product.ProductName,
+                        Unit:product.Unit,
+                        Quantity:quantity,
+                        Remarks:''
+                    }
+                ];
+
+                this.itemQtyTexts = [...this.itemQtyTexts, String(quantity)];
+            }
+        }
+
+        this.deskError = '';
+        this.editError = '';
+
+        this.closeShelf();
+    }
+
+    closeShelf(): void
+    {
+        this.shelfOpen = false;
+        this.shelfProducts = [];
         this.cdr.detectChanges();
     }
 

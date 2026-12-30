@@ -3,6 +3,7 @@
 //===============================================================
 
 using Microsoft.EntityFrameworkCore;
+using AppCore.Application.AccountsFinance.VoucherManagement;
 using AppCore.Application.Platform.Accounting;
 using AppCore.Application.ServiceOperations;
 using AppCore.Domain.Entities.ServiceOperations;
@@ -53,8 +54,13 @@ public class FreeServiceClaimsRepository
 
     private readonly IVoucherLedgerRepository _ledgers;
 
-    public FreeServiceClaimsRepository(AppDbContext context, IVoucherNumberService numberService, IVoucherPostingService postingService, IVoucherLedgerRepository ledgers)
+    // Money of the brand comes in by a Receipt Voucher (owner
+    // 2026-12-30 : every collection shows on the Receipt Voucher page)
+    private readonly IReceiptVoucherRepository _receipts;
+
+    public FreeServiceClaimsRepository(AppDbContext context, IVoucherNumberService numberService, IVoucherPostingService postingService, IVoucherLedgerRepository ledgers, IReceiptVoucherRepository receipts)
     {
+        _receipts = receipts;
         _ledgers = ledgers;
         _context = context;
         _numberService = numberService;
@@ -602,7 +608,15 @@ public class FreeServiceClaimsRepository
 
         await _numberService.ResolvePeriodAsync(branchId, date);
 
-        string voucherNo = (await _numberService.NextAsync(VoucherTypes.FreeServiceClaim, branchId, date)).VoucherNo;
+        // Money : a Receipt Voucher carries it (its number is the
+        // receipt's number). The claim's own voucher is made only for
+        // a journal with the supplier account, and for a cut.
+        bool byReceipt = received > 0m && mode == ModeMoney;
+
+        string voucherNo =
+            !byReceipt || cut > 0m
+                ? (await _numberService.NextAsync(VoucherTypes.FreeServiceClaim, branchId, date)).VoucherNo
+                : string.Empty;
 
         var receipt =
             new FreeServiceClaimReceipts
@@ -669,27 +683,83 @@ public class FreeServiceClaimsRepository
                         : $"Free service claim {claim.ClaimNo} received from {claim.BrandName}",
                     300);
 
-            postingLines.Add(new VoucherPostingLine { GroupNo = 1, LedgerCode = ledger, Debit = received, Narration = narration });
+            if (!byReceipt)
+            {
+                postingLines.Add(new VoucherPostingLine { GroupNo = 1, LedgerCode = ledger, Debit = received, Narration = narration });
 
-            postingLines.AddRange(Share(received).Select(x => new VoucherPostingLine { GroupNo = 1, LedgerCode = x.Code, Credit = x.Amount, Narration = narration }));
+                postingLines.AddRange(Share(received).Select(x => new VoucherPostingLine { GroupNo = 1, LedgerCode = x.Code, Credit = x.Amount, Narration = narration }));
+            }
+        }
+
+        // Money : Dr the cash / bank account, Cr the claim receivable
+        // of each ledger, as a posted Receipt Voucher
+        string receiptNo = string.Empty;
+
+        if (byReceipt)
+        {
+            string moneyMode =
+                (await MoneyAccountsAsync()).First(x => x.LedgerCode == ledger).LedgerType;
+
+            string against = Wp.Limit($"Free service claim {claim.ClaimNo} : {claim.BrandName}", 250);
+
+            ReceiptVoucherSavedDto saved =
+                await _receipts.CreatePostedAsync(
+                    new CreateReceiptVoucherDto
+                    {
+                        VoucherDate = HrCalendar.Day(date),
+                        BranchId = branchId,
+                        Narration = narration,
+                        // the claim ledger is an auto ledger of this module
+                        AllowAutoLedgers = true,
+                        Debits =
+                            new List<ReceiptVoucherDebitDto>
+                            {
+                                new ReceiptVoucherDebitDto
+                                {
+                                    Mode = moneyMode,
+                                    LedgerCode = ledger,
+                                    Amount = received,
+                                    TransactionRef = Wp.Limit(receipt.Reference, 100),
+                                    ShortNotes = against
+                                }
+                            },
+                        Credits =
+                            Share(received)
+                                .Select(x => new ReceiptVoucherCreditDto
+                                {
+                                    LedgerType = "General Ledger",
+                                    LedgerCode = x.Code,
+                                    Amount = x.Amount,
+                                    ShortNotes = against
+                                })
+                                .ToList()
+                    },
+                    claim.ClaimNo,
+                    userId);
+
+            receiptNo = saved.VoucherNo;
+
+            receipt.VoucherNo = Wp.Limit(receiptNo, 30);
         }
 
         if (cut > 0m)
         {
             string cutNarration = Wp.Limit($"Free service claim {claim.ClaimNo} cut by {claim.BrandName} : {cutReason}", 300);
 
-            int group = received > 0m ? 2 : 1;
+            int group = postingLines.Count > 0 ? 2 : 1;
 
             postingLines.Add(new VoucherPostingLine { GroupNo = group, LedgerCode = cutLedger, Debit = cut, Narration = cutNarration });
 
             postingLines.AddRange(Share(cut).Select(x => new VoucherPostingLine { GroupNo = group, LedgerCode = x.Code, Credit = x.Amount, Narration = cutNarration }));
 
-            if (narration.Length == 0)
+            // with a receipt, the claim's own voucher holds only the cut
+            if (narration.Length == 0 || byReceipt)
             {
                 narration = cutNarration;
             }
         }
 
+        if (postingLines.Count > 0)
         await _postingService.PostAsync(
             new VoucherPostingRequest
             {
@@ -719,7 +789,7 @@ public class FreeServiceClaimsRepository
             claim.SettledLedgerName = Wp.Limit(ledgerName, 250);
         }
 
-        claim.SettlementNo = voucherNo;
+        claim.SettlementNo = byReceipt ? receiptNo : voucherNo;
         claim.SettlementRef = receipt.Reference;
         claim.ModifiedBy = userId;
         claim.ModifiedDate = DateTime.UtcNow;
@@ -733,7 +803,10 @@ public class FreeServiceClaimsRepository
             $"{claim.ClaimNo} ({claim.BrandName}) : "
             + (received > 0m ? $"{received:N2} {(mode == ModeJournal ? "adjusted with" : "received in")} {ledgerName} {ledger}" : "nothing received")
             + (cut > 0m ? $", {cut:N2} cut ({cutReason})" : string.Empty)
-            + $", due {due:N2}, voucher {voucherNo}.",
+            + $", due {due:N2}, "
+            + (byReceipt
+                ? $"receipt {receiptNo}" + (voucherNo.Length > 0 ? $", cut voucher {voucherNo}." : ".")
+                : $"voucher {voucherNo}."),
             userId);
 
         await _context.SaveChangesAsync();

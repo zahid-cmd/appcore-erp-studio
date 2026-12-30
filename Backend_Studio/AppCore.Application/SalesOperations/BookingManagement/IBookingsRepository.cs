@@ -72,5 +72,7 @@ public interface IBookingsRepository
         string productType,
         string term,
         long categoryId = 0,
-        long subCategoryId = 0);
+        long subCategoryId = 0,
+        // Product Shelf : every active item, no letters needed
+        bool all = false);
 }

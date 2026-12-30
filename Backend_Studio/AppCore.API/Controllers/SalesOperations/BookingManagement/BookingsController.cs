@@ -158,11 +158,11 @@ public class BookingsController
 
 
     [HttpGet("products")]
-    public Task<IActionResult> SearchProducts(string type, [FromQuery] string? term, [FromQuery] long categoryId = 0, [FromQuery] long subCategoryId = 0)
+    public Task<IActionResult> SearchProducts(string type, [FromQuery] string? term, [FromQuery] long categoryId = 0, [FromQuery] long subCategoryId = 0, [FromQuery] bool all = false)
     {
         return Run(
             type,
-            async code => Ok(await _repository.SearchProductsAsync(code, term ?? string.Empty, categoryId, subCategoryId)),
+            async code => Ok(await _repository.SearchProductsAsync(code, term ?? string.Empty, categoryId, subCategoryId, all)),
             "The items could not be searched.");
     }
 

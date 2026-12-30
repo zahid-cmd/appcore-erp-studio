@@ -373,6 +373,9 @@ export class ReceiptVoucherService
             ReceiptModes:
                 this.text(item, 'ReceiptModes'),
 
+            SourceText:
+                this.text(item, 'SourceText'),
+
             Status:
                 this.text(item, 'Status') || 'Draft',
 

@@ -475,6 +475,10 @@ export class OpeningStockForm
     branchItems:
         Option[] = [];
 
+    // New opening stock : why the working branch cannot open this
+    // product type ('' = it can). Save and Post are refused.
+    branchRefusal = '';
+
     warehouseItems:
         Option[] = [];
 
@@ -735,6 +739,51 @@ export class OpeningStockForm
             });
     }
 
+    // The cost offered when an item is picked (owner 2026-12-30).
+    // The last batch keeps its cost WITHOUT VAT, so when the box
+    // means "incl. VAT" :
+    //   MB with a price card : the card DP (the rule the save checks)
+    //   otherwise            : the last cost with the VAT added back
+    private offeredCost
+    (
+        product:
+            { Id:number; LastCost:number; VatType?:string }
+    ):
+        string
+    {
+        if
+        (
+            !this.vatIncluded
+        )
+        {
+            return product.LastCost > 0 ? String(product.LastCost) : '';
+        }
+
+        const dp =
+            this.isBikes ? this.cardPrices.get(product.Id)?.Dp ?? 0 : 0;
+
+        if
+        (
+            dp > 0
+        )
+        {
+            return String(dp);
+        }
+
+        const rate =
+            this.purchaseVatRate(product.VatType ?? '');
+
+        if
+        (
+            !(product.LastCost > 0) || rate === null
+        )
+        {
+            return '';
+        }
+
+        return String(Math.round(product.LastCost * (1 + rate / 100) * 100) / 100);
+    }
+
     // The picked bike's card DP (MB)
     get pickCardDp():
         number
@@ -935,17 +984,31 @@ export class OpeningStockForm
             fresh
         )
         {
-            // The login branch when it has a warehouse
+            // Owner 2026-12-30 : stock is opened at the working branch
+            // only, and only when that branch runs the business of the
+            // product type (the server lists just those branches).
+            // Another branch is never picked for the user; the page
+            // refuses instead.
+            const own =
+                this.workBranch.branchIdOr(Number((this.authStorage.getUser() as any)?.branchId) || 0);
+
             if
             (
-                !defaults.Branches.some(x => x.Id === this.branchId)
+                defaults.Branches.some(x => x.Id === own)
             )
             {
-                const own =
-                    this.workBranch.branchIdOr(Number((this.authStorage.getUser() as any)?.branchId) || 0);
+                this.branchId = own;
+                this.branchRefusal = '';
+            }
+            else
+            {
+                const title =
+                    this.typeItems.find(x => x.value === this.type)?.label ?? 'this product type';
 
-                this.branchId =
-                    (defaults.Branches.find(x => x.Id === own) ?? defaults.Branches[0])?.Id ?? 0;
+                this.branchId = 0;
+                this.warehouseId = 0;
+                this.branchRefusal =
+                    `Your working branch does not run ${title} (or has no warehouse) : opening stock cannot be entered from here. Switch to a branch that runs ${title}, from the Branch box at the top.`;
             }
 
             this.pickBranchWarehouse();
@@ -2019,7 +2082,7 @@ export class OpeningStockForm
             )
             {
                 this.pickQty = '';
-                this.pickCost = product.LastCost > 0 ? String(product.LastCost) : '';
+                this.pickCost = this.offeredCost(product);
                 // MB : the MRP is the supplier's price card's
                 this.pickMrp =
                     this.isBikes
@@ -3584,6 +3647,14 @@ export class OpeningStockForm
     ):
         string
     {
+        if
+        (
+            this.branchRefusal
+        )
+        {
+            return this.branchRefusal;
+        }
+
         if
         (
             !this.branchId

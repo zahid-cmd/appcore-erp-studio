@@ -783,6 +783,37 @@ public class OpeningStockRepository
     // Defaults : warehouses, racks, products, ledgers, switches
     //===========================================================
 
+    //===========================================================
+    // The business line of a product type, and the branches that
+    // run it today (wing core business + extra grants in force)
+    //===========================================================
+
+    private static string LineOf(string type)
+    {
+        return type switch
+        {
+            "MB" => AppCore.Infrastructure.Repositories.Settings.GeneralSettings.BusinessLineAccess.MotorBikes,
+            "AC" => AppCore.Infrastructure.Repositories.Settings.GeneralSettings.BusinessLineAccess.Accessories,
+            _ => AppCore.Infrastructure.Repositories.Settings.GeneralSettings.BusinessLineAccess.SpareParts
+        };
+    }
+
+    private async Task<HashSet<long>> LineBranchesAsync(string type)
+    {
+        string line = LineOf(type);
+
+        Dictionary<long, HashSet<string>> lines =
+            await AppCore.Infrastructure.Repositories.Settings.GeneralSettings.BusinessLineAccess.ActiveLinesByBranchAsync(
+                _context,
+                AppCore.Infrastructure.Repositories.Settings.GeneralSettings.BusinessLineAccess.Today());
+
+        return lines
+            .Where(x => x.Value.Contains(line))
+            .Select(x => x.Key)
+            .ToHashSet();
+    }
+
+
     public async Task<OpeningStockDefaultsDto>
         GetDefaultsAsync
         (
@@ -845,6 +876,16 @@ public class OpeningStockRepository
             .ThenByDescending(x => x.IsDefault)
             .ThenBy(x => x.Name)
             .ToList();
+
+        // Only the branches that run the product type's business line
+        // (owner 2026-12-30) : motor bikes are opened into a motor bike
+        // branch, spare parts and accessories into theirs - by the
+        // Business Configuration, never by a name. Their warehouses only.
+        HashSet<long> lineBranches =
+            await LineBranchesAsync(type);
+
+        result.Warehouses =
+            result.Warehouses.Where(x => lineBranches.Contains(x.BranchId)).ToList();
 
         // Branches with an active warehouse, with their next number
         HashSet<long> stocked =
@@ -1571,6 +1612,13 @@ public class OpeningStockRepository
         {
             throw new InvalidOperationException(
                 $"Warehouse {warehouse.WarehouseName} is not in {branch.BranchName}.");
+        }
+
+        // The branch must run the business line of the product type
+        if (!(await LineBranchesAsync(type)).Contains(branch.BranchId))
+        {
+            throw new InvalidOperationException(
+                $"{branch.BranchName} does not run {LineOf(type)} (Business Configuration) : choose a branch that does.");
         }
 
         // Open financial year of the branch

@@ -1196,6 +1196,21 @@ implements OnInit, OnDestroy
     // Cancel = cancel a posted voucher (command keys unchanged)
     //===========================================================
 
+    // A receipt made by another page (a sales invoice, a booking,
+    // a fee...) is not cancelled here : no Cancel button, a note
+    // says where it came from (owner 2026-12-30). '' = entered here.
+    get sourceText():
+        string
+    {
+        return (this.voucher?.SourceText ?? '').trim();
+    }
+
+    get madeElsewhere():
+        boolean
+    {
+        return this.sourceText.length > 0;
+    }
+
     private get commandSlots():
         CommandSlot[]
     {
@@ -1314,7 +1329,7 @@ implements OnInit, OnDestroy
                     return [post, returnToDraft, back];
 
                 case 'Posted':
-                    return [cancel, back, print];
+                    return this.madeElsewhere ? [back, print] : [cancel, back, print];
 
                 case 'Cancelled':
                     return [back, print];
@@ -1370,7 +1385,7 @@ implements OnInit, OnDestroy
                 return [post, returnToDraft, ...(this.printOnApproval ? [print] : [])];
 
             case 'Posted':
-                return [cancel, ...reopen, print];
+                return this.madeElsewhere ? [...reopen, print] : [cancel, ...reopen, print];
 
             case 'Cancelled':
                 return [...reopen, print];

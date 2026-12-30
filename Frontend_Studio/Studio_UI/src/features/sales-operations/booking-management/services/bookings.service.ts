@@ -306,6 +306,55 @@ export class BookingsService
             );
     }
 
+    // Product Shelf (2026-12-30) : every active item of the type,
+    // with its category and picture. Gift accessories are left out
+    // by the server (the same rule as the search).
+    shelfProducts
+    (
+        type:
+            BookingType
+    ):
+        Observable<BookingProduct[]>
+    {
+        const root =
+            environment.apiUrl
+                .replace(/\/+$/, '')
+                .replace(/\/api$/i, '');
+
+        const image =
+            (path: string): string =>
+            {
+                const value = (path ?? '').trim();
+
+                return !value || /^(https?:|blob:|data:)/i.test(value)
+                    ? value
+                    : `${root}/${value.replace(/^\/+/, '')}`;
+            };
+
+        return this.http
+            .get<any[]>(`${this.url(type)}/products`, { params:{ term:'', all:'true' } })
+            .pipe(
+                map
+                (
+                    rows =>
+                        (rows ?? []).map
+                        (
+                            r =>
+                            ({
+                                ProductId:num(r, 'ProductId'),
+                                ProductCode:text(r, 'ProductCode'),
+                                PartNumber:text(r, 'PartNumber'),
+                                ProductName:text(r, 'ProductName'),
+                                Unit:text(r, 'Unit'),
+                                ProductCategoryId:num(r, 'ProductCategoryId'),
+                                ProductSubCategoryId:num(r, 'ProductSubCategoryId'),
+                                ImageUrl:image(text(r, 'ImagePath'))
+                            })
+                        )
+                )
+            );
+    }
+
     create
     (
         type:

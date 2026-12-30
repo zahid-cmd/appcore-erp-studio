@@ -2501,11 +2501,57 @@ td.bkm-col-qty app-textbox
 {
     display:grid;
 
-    grid-template-columns:repeat(2, minmax(0, 1fr));
+    grid-template-columns:repeat(2, minmax(0, 1fr)) auto;
+
+    align-items:center;
 
     gap:8px;
 
     margin-top:8px;
+}
+
+/* Product Shelf button (as on the sales invoice) */
+.bkm-shelf
+{
+    display:inline-flex;
+
+    align-items:center;
+
+    justify-content:center;
+
+    gap:7px;
+
+    height:36px;
+
+    padding:0 14px;
+
+    border:1px solid #bfdbfe;
+
+    border-radius:7px;
+
+    background:#eff6ff;
+
+    color:#1d4ed8;
+
+    font-size:13px;
+
+    font-weight:600;
+
+    cursor:pointer;
+}
+
+.bkm-shelf:hover:not(:disabled)
+{
+    border-color:#93c5fd;
+
+    background:#dbeafe;
+}
+
+.bkm-shelf:disabled
+{
+    opacity:0.55;
+
+    cursor:not-allowed;
 }
 
 .bkm-item-filters app-dropdown
@@ -3362,4 +3408,20 @@ td.bkm-col-qty app-textbox
 .bkm-as-page .bkv-right .bkm-entry
 {
     grid-template-columns: 140px minmax(0, 1fr) 130px auto;
+}
+
+/* =====================================================
+   Booking page (owner 2026-12-30) : the two sides are as
+   high as the page, like the other entry pages; the slim
+   bar with the terms stays at the bottom.
+===================================================== */
+.bkm-as-page > .bkm-modal:not(.bkm-modal-sm)
+{
+    align-self: stretch;
+    min-height: calc(100vh - var(--topbar-height, 64px) - 330px);
+}
+
+.bkm-as-page > .bkm-modal:not(.bkm-modal-sm) > .bkm-body
+{
+    flex: 1 1 auto;
 }

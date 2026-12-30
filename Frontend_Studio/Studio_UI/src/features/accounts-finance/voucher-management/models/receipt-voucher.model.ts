@@ -79,6 +79,11 @@ export interface ReceiptVoucher
     ReceiptModes:
         string;
 
+    // List : the record that made the receipt ("Sales Invoice -
+    // AC : SIAC-..."); '' = entered on this page
+    SourceText?:
+        string;
+
     Status:
         ReceiptVoucherStatus | string;
 

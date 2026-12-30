@@ -515,6 +515,9 @@ public class ReceiptVoucherRepository : IReceiptVoucherRepository
                          .Distinct())
                 );
 
+        Dictionary<long, string> sources =
+            await SourceTextsAsync(ids);
+
         List<ReceiptVoucherDto> items =
             rows
                 .Select
@@ -527,6 +530,11 @@ public class ReceiptVoucherRepository : IReceiptVoucherRepository
                         dto.ReceiptModes =
                             modeText.TryGetValue(x.ReceiptVoucherId, out string? text)
                                 ? text
+                                : string.Empty;
+
+                        dto.SourceText =
+                            sources.TryGetValue(x.ReceiptVoucherId, out string? source)
+                                ? source
                                 : string.Empty;
 
                         return dto;
@@ -542,6 +550,213 @@ public class ReceiptVoucherRepository : IReceiptVoucherRepository
             PageSize = request.SafePageSize,
             Counts = summaryCounts
         };
+    }
+
+
+    //===========================================================
+    // List : the record of another page that made each receipt
+    // (owner 2026-12-30), "Sales Invoice - AC : SIAC-...".
+    // Read only; a receipt no page points to has no entry (it was
+    // entered on the Receipt Voucher page itself).
+    //===========================================================
+
+    private async Task<Dictionary<long, string>> SourceTextsAsync
+    (
+        List<long> ids
+    )
+    {
+        Dictionary<long, string> result = new();
+
+        if (ids.Count == 0)
+        {
+            return result;
+        }
+
+        void Take(IEnumerable<(long? Id, string Text)> rows)
+        {
+            foreach ((long? id, string text) in rows)
+            {
+                if (id.HasValue && !result.ContainsKey(id.Value))
+                {
+                    result[id.Value] = text;
+                }
+            }
+        }
+
+        Take((await _context.Set<AppCore.Domain.Entities.SalesOperations.MotorBikeSales.SalesInvoicesMb>().AsNoTracking()
+                .Where(x => x.ReceiptVoucherId != null && ids.Contains(x.ReceiptVoucherId.Value) && !x.IsDeleted)
+                .Select(x => new { x.ReceiptVoucherId, No = x.InvoiceNo })
+                .ToListAsync())
+            .Select(x => (x.ReceiptVoucherId, $"Sales Invoice - MB : {x.No}")));
+
+        Take((await _context.Set<AppCore.Domain.Entities.SalesOperations.SparePartsLubricantSales.SalesInvoicesSp>().AsNoTracking()
+                .Where(x => x.ReceiptVoucherId != null && ids.Contains(x.ReceiptVoucherId.Value) && !x.IsDeleted)
+                .Select(x => new { x.ReceiptVoucherId, No = x.InvoiceNo })
+                .ToListAsync())
+            .Select(x => (x.ReceiptVoucherId, $"Sales Invoice - SP : {x.No}")));
+
+        Take((await _context.Set<AppCore.Domain.Entities.SalesOperations.AccessoriesSales.SalesInvoicesAc>().AsNoTracking()
+                .Where(x => x.ReceiptVoucherId != null && ids.Contains(x.ReceiptVoucherId.Value) && !x.IsDeleted)
+                .Select(x => new { x.ReceiptVoucherId, No = x.InvoiceNo })
+                .ToListAsync())
+            .Select(x => (x.ReceiptVoucherId, $"Sales Invoice - AC : {x.No}")));
+
+        Take((await _context.Set<AppCore.Domain.Entities.ResaleExchangeShop.UsedBikeSales>().AsNoTracking()
+                .Where(x => x.ReceiptVoucherId != null && ids.Contains(x.ReceiptVoucherId.Value) && !x.IsDeleted)
+                .Select(x => new { x.ReceiptVoucherId, No = x.SaleNo })
+                .ToListAsync())
+            .Select(x => (x.ReceiptVoucherId, $"Sale - Used Bikes : {x.No}")));
+
+        Take((await _context.Set<AppCore.Domain.Entities.ServiceOperations.ServiceInvoices>().AsNoTracking()
+                .Where(x => x.ReceiptVoucherId != null && ids.Contains(x.ReceiptVoucherId.Value))
+                .Select(x => new { x.ReceiptVoucherId, No = x.InvoiceNo })
+                .ToListAsync())
+            .Select(x => (x.ReceiptVoucherId, $"Service Invoice : {x.No}")));
+
+        Take((await _context.Set<AppCore.Domain.Entities.ServiceOperations.CafeSales>().AsNoTracking()
+                .Where(x => x.ReceiptVoucherId != null && ids.Contains(x.ReceiptVoucherId.Value))
+                .Select(x => new { x.ReceiptVoucherId, No = x.SaleNo })
+                .ToListAsync())
+            .Select(x => (x.ReceiptVoucherId, $"Cafe Sale : {x.No}")));
+
+        Take((await _context.Set<AppCore.Domain.Entities.ServiceOperations.ServiceEstimates>().AsNoTracking()
+                .Where(x => x.ChargeReceiptVoucherId != null && ids.Contains(x.ChargeReceiptVoucherId.Value))
+                .Select(x => new { ReceiptVoucherId = x.ChargeReceiptVoucherId, No = x.EstimateNo })
+                .ToListAsync())
+            .Select(x => (x.ReceiptVoucherId, $"Service Estimate : {x.No}")));
+
+        Take((await _context.Set<AppCore.Domain.Entities.SalesOperations.BookingManagement.BookingCollections>().AsNoTracking()
+                .Where(x => x.ReceiptVoucherId != null && ids.Contains(x.ReceiptVoucherId.Value))
+                .Join(
+                    _context.Set<AppCore.Domain.Entities.SalesOperations.BookingManagement.Bookings>().AsNoTracking(),
+                    c => c.BookingId,
+                    b => b.BookingId,
+                    (c, b) => new { c.ReceiptVoucherId, b.ProductType, No = b.BookingNo })
+                .ToListAsync())
+            .Select(x => (x.ReceiptVoucherId, $"Bookings - {x.ProductType} : {x.No}")));
+
+        Take((await _context.Set<AppCore.Domain.Entities.MembershipManagement.MembershipAssignment.MembershipFeesCollection>().AsNoTracking()
+                .Where(x => x.ReceiptVoucherId != null && ids.Contains(x.ReceiptVoucherId.Value))
+                .Select(x => new { x.ReceiptVoucherId, No = x.FeeNo })
+                .ToListAsync())
+            .Select(x => (x.ReceiptVoucherId, $"Membership Fee : {x.No}")));
+
+        Take((await _context.Set<AppCore.Domain.Entities.RegistrationManagement.CustomerFile.CustomerFileFees>().AsNoTracking()
+                .Where(x => x.ReceiptVoucherId != null && ids.Contains(x.ReceiptVoucherId.Value))
+                .Select(x => new { x.ReceiptVoucherId, No = x.FeeNo })
+                .ToListAsync())
+            .Select(x => (x.ReceiptVoucherId, $"Registration Fee : {x.No}")));
+
+        Take((await _context.Set<AppCore.Domain.Entities.RegistrationManagement.AfterSalesRegistration.OwnershipTransfers>().AsNoTracking()
+                .Where(x => x.ReceiptVoucherId != null && ids.Contains(x.ReceiptVoucherId.Value))
+                .Select(x => new { x.ReceiptVoucherId, No = x.Code })
+                .ToListAsync())
+            .Select(x => (x.ReceiptVoucherId, $"Ownership Transfer : {x.No}")));
+
+        Take((await _context.Set<AppCore.Domain.Entities.RegistrationManagement.AfterSalesRegistration.TaxTokenRenewals>().AsNoTracking()
+                .Where(x => x.ReceiptVoucherId != null && ids.Contains(x.ReceiptVoucherId.Value))
+                .Select(x => new { x.ReceiptVoucherId, No = x.Code })
+                .ToListAsync())
+            .Select(x => (x.ReceiptVoucherId, $"Tax Token Renewal : {x.No}")));
+
+        //-------------------------------------------------------
+        // The rest : receipts another page posted without keeping
+        // their id. In-House EMI and EMI claim collections carry
+        // the receipt's own number; every other one (a due collected
+        // later by Receive Payment, ...) is known by the reference
+        // number on its ledger entries, which a receipt entered on
+        // this page never has.
+        //-------------------------------------------------------
+        List<long> left = ids.Where(x => !result.ContainsKey(x)).ToList();
+
+        if (left.Count == 0)
+        {
+            return result;
+        }
+
+        var leftRows =
+            await _context.Set<ReceiptVoucher>().AsNoTracking()
+                .Where(x => left.Contains(x.ReceiptVoucherId))
+                .Select(x => new { x.ReceiptVoucherId, x.VoucherNo, x.Narration })
+                .ToListAsync();
+
+        List<string> leftNos = leftRows.Select(x => x.VoucherNo).ToList();
+
+        var emi =
+            await _context.Set<AppCore.Domain.Entities.EmiManagement.InHouseEmi.EmiCollections>().AsNoTracking()
+                .Where(x => leftNos.Contains(x.CollectionNo))
+                .Select(x => new { x.CollectionNo, x.AgreementNo })
+                .ToListAsync();
+
+        List<string> claimNos =
+            await _context.Set<AppCore.Domain.Entities.EmiManagement.EmiClaims.EmiClaimCollections>().AsNoTracking()
+                .Where(x => leftNos.Contains(x.CollectionNo))
+                .Select(x => x.CollectionNo)
+                .ToListAsync();
+
+        var claims =
+            await _context.Set<AppCore.Domain.Entities.ServiceOperations.FreeServiceClaimReceipts>().AsNoTracking()
+                .Where(x => leftNos.Contains(x.VoucherNo))
+                .Join(
+                    _context.Set<AppCore.Domain.Entities.ServiceOperations.FreeServiceClaims>().AsNoTracking(),
+                    r => r.FreeServiceClaimId,
+                    c => c.FreeServiceClaimId,
+                    (r, c) => new { r.VoucherNo, c.ClaimNo })
+                .ToListAsync();
+
+        var references =
+            await _context.Set<AppCore.Domain.Platform.Accounting.VoucherEntries>().AsNoTracking()
+                .Where(x => x.VoucherType == AppCore.Domain.Platform.Accounting.VoucherTypes.Receipt
+                            && left.Contains(x.VoucherId)
+                            && !x.IsReversal
+                            && x.ReferenceNo != "")
+                .Select(x => new { x.VoucherId, x.ReferenceNo })
+                .Distinct()
+                .ToListAsync();
+
+        foreach (var row in leftRows)
+        {
+            string? agreement = emi.FirstOrDefault(x => x.CollectionNo == row.VoucherNo)?.AgreementNo;
+
+            if (agreement != null)
+            {
+                result[row.ReceiptVoucherId] = $"EMI Collection : {agreement}";
+
+                continue;
+            }
+
+            if (claimNos.Contains(row.VoucherNo))
+            {
+                result[row.ReceiptVoucherId] = "EMI Claim Collection";
+
+                continue;
+            }
+
+            string? claim = claims.FirstOrDefault(x => x.VoucherNo == row.VoucherNo)?.ClaimNo;
+
+            if (claim != null)
+            {
+                result[row.ReceiptVoucherId] = $"Free Service Claim : {claim}";
+
+                continue;
+            }
+
+            string? reference =
+                references
+                    .Where(x => x.VoucherId == row.ReceiptVoucherId && x.ReferenceNo != row.VoucherNo)
+                    .Select(x => x.ReferenceNo)
+                    .FirstOrDefault();
+
+            if (!string.IsNullOrWhiteSpace(reference))
+            {
+                result[row.ReceiptVoucherId] =
+                    (row.Narration ?? string.Empty).StartsWith("Due collection", StringComparison.OrdinalIgnoreCase)
+                        ? $"Due Collection : {reference}"
+                        : $"Reference : {reference}";
+            }
+        }
+
+        return result;
     }
 
 
@@ -767,6 +982,12 @@ public class ReceiptVoucherRepository : IReceiptVoucherRepository
             string.Join(
                 ", ",
                 payments.Select(x => x.Mode).Distinct());
+
+        // The record of another page that made it : the form then
+        // offers no Cancel (owner 2026-12-30)
+        dto.SourceText =
+            (await SourceTextsAsync(new List<long> { id }))
+                .GetValueOrDefault(id, string.Empty);
 
         return dto;
     }
