@@ -1,6 +1,10 @@
 /* (the layout of every list page : full height, no page scroll) */
 @import '../../../../../shared/styles/app-list-page.css';
 
+/* the look of the panels, the same on every dashboard (owner
+   2027-01-01) */
+@import '../../../../../shared/components/layout/module-dashboard/module-dashboard-panels.css';
+
 /* =========================================================
    Warranty Dashboard (owner 2027-01-01) : its own look.
      top band   the claim pipeline (three linked stages) and
@@ -295,7 +299,9 @@
     min-height: 0;
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
+    /* the two lists share the height (the status rows are of two
+       lines now and scroll inside; owner 2027-01-01) */
+    grid-template-rows: minmax(0, 1.25fr) minmax(0, 1fr);
     gap: 14px;
 }
 

@@ -78,11 +78,14 @@ public class AccessoriesDashboardRepository
 
     private readonly ICashRemittanceService _cash;
 
-    public AccessoriesDashboardRepository(AppDbContext context, IPartyDuesRepository dues, ICashRemittanceService cash)
+    private readonly AppCore.Application.InventoryManagement.InventoryStatus.IInventoryStatusRepository _stock;
+
+    public AccessoriesDashboardRepository(AppDbContext context, IPartyDuesRepository dues, ICashRemittanceService cash, AppCore.Application.InventoryManagement.InventoryStatus.IInventoryStatusRepository stock)
     {
         _context = context;
         _dues = dues;
         _cash = cash;
+        _stock = stock;
     }
 
     private static bool IsCorporateWing(string? wingCode)
@@ -443,17 +446,13 @@ public class AccessoriesDashboardRepository
         // Stock in hand (+ in transit) per accessory
         //=======================================================
 
-        var stock =
-            await _context.StockBatchRows
-                .AsNoTracking()
-                .Where(b => b.ProductType == Ac
-                            && (branchId == null || b.BranchId == branchId))
-                .GroupBy(b => b.ProductId)
-                .Select(g => new { ProductId = g.Key, Quantity = g.Sum(x => x.QuantityOnHand + x.QuantityInTransit) })
-                .ToListAsync();
-
+        // by the list of Inventory Status - Accessories Stock (stock
+        // by its movements : a batch keeps its first branch after a
+        // transfer, so the batches cannot tell a branch's stock)
         Dictionary<long, decimal> stockOf =
-            stock.ToDictionary(x => x.ProductId, x => x.Quantity);
+            (await _stock.GetStockAsync(Ac, branchId ?? 0, 0, false)).Rows
+                .GroupBy(x => x.ProductId)
+                .ToDictionary(g => g.Key, g => g.Sum(x => x.Total));
 
         //=======================================================
         // Row 3b : Top Accessories

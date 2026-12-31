@@ -214,5 +214,5 @@ public class RegistrationDashboardTypeDto
 public interface IRegistrationDashboardRepository
 {
     // branchId 0 = all; period : month (default) / fy / 30d
-    Task<RegistrationDashboardDto> GetAsync(long branchId, string period, long userId);
+    Task<RegistrationDashboardDto> GetAsync(long branchId, DateOnly from, DateOnly to, long userId);
 }

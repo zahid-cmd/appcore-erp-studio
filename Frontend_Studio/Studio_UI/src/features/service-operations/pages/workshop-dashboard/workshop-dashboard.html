@@ -393,7 +393,7 @@
 
                     </section>
 
-                    <section class="wd-card wd-fig-card">
+                    <section class="wd-card wd-fig-card mdb-panel mdb-p1">
 
                         <header>
                             <i class="fas fa-chart-pie"></i>
@@ -437,15 +437,23 @@
                                 {
                                     <button
                                         type="button"
-                                        class="wd-legend-row"
-                                        [class.wd-legend-zero]="!num(item.Value)"
+                                        class="mdb-row"
+                                        [class.mdb-row-zero]="!num(item.Value)"
                                         title="Show these bikes"
                                         (click)="showStatus(item.Label)">
-                                        <i [style.background]="color(item.Label)"></i>
-                                        <span>{{ item.Label }}</span>
-                                        <u><s [style.width.%]="share(item.Value)" [style.background]="color(item.Label)"></s></u>
-                                        <b>{{ item.Value }}</b>
-                                        <em [style.color]="num(item.Value) ? color(item.Label) : null">{{ share(item.Value) }}%</em>
+                                        <span class="mdb-rank">{{ $index + 1 }}</span>
+                                        <span class="mdb-row-main">
+                                            <span class="mdb-row-name"><i class="mdb-dot" [style.background]="color(item.Label)"></i>{{ item.Label }}</span>
+                                            <span class="mdb-row-track"><span class="mdb-row-fill" [style.width.%]="share(item.Value)"></span></span>
+                                        </span>
+                                        <span class="mdb-fig">
+                                            <b>{{ item.Value }}</b>
+                                            <small>Jobs</small>
+                                        </span>
+                                        <span class="mdb-fig mdb-fig-2">
+                                            <b>{{ share(item.Value) }}%</b>
+                                            <small>Share</small>
+                                        </span>
                                     </button>
                                 }
                             </div>

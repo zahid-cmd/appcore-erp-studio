@@ -41,23 +41,13 @@ Routes =
             // Hand-written, NO Code Sync. Keep outside the AUTO markers.
             //===========================================================
 
-            // Registration Dashboard (owner 2026-11-25) : read only,
-            // submenu 1 of Registration Control. Hand-written, NO
-            // Code Sync.
+            // Registration Dashboard : removed (owner 2027-01-01), the
+            // module dashboard took its place. An old favourite or
+            // link lands there.
             {
                 path:'registration-dashboard',
-                data:
-                {
-                    breadcrumb:'Registration Dashboard'
-                },
-                loadComponent:() =>
-                    import(
-                        '../pages/registration-dashboard/registration-dashboard'
-                    )
-                    .then(
-                        m =>
-                            m.RegistrationDashboardPage
-                    )
+                redirectTo:'/registration-management/dashboard',
+                pathMatch:'full'
             },
 
             // Document Printing (owner 2026-11-24) : the whole

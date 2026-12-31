@@ -1,0 +1,263 @@
+/* =========================================================
+   The panel look of every dashboard (owner 2027-01-01) : one
+   file, read by the shared module dashboard, the Sales
+   Operations dashboard and the Warranty Dashboard.
+   ========================================================= */
+
+/* ---------------------------------------------------------
+   The two panels (owner 2027-01-01 : "make it more unique").
+   Ranked rows of two lines : the name over its bar, the figure
+   over its unit. Each panel has its own soft colour.
+   --------------------------------------------------------- */
+
+/* light and soft : one pale colour per panel, no mixing (owner
+   2027-01-01) */
+.mdb-p1 { --acc: #2563eb; --acc-fill: #5b9cf6; --acc-bg: #e8f1ff; --acc-line: #c9defc; }
+
+.mdb-p2 { --acc: #0d9488; --acc-fill: #2fc4b2; --acc-bg: #e3f8f4; --acc-line: #bdebe3; }
+
+.mdb-panel
+{
+    position: relative;
+    border-color: var(--acc-line);
+    background: #ffffff;
+}
+
+/* the colour line on top */
+.mdb-panel::before
+{
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 18px;
+    right: 18px;
+    height: 3px;
+    border-radius: 0 0 6px 6px;
+    background: var(--acc-fill);
+}
+
+.mdb-panel-head
+{
+    padding-top: 14px;
+}
+
+.mdb-panel .mdb-panel-chip
+{
+    background: var(--acc-fill);
+    color: #ffffff;
+}
+
+.mdb-rows
+{
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 2px 12px 10px;
+    overflow-y: auto;
+}
+
+.mdb-row
+{
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 7px 10px;
+    border: 1px solid transparent;
+    border-radius: 12px;
+    border-color: #e3e9f3;
+    background: #ffffff;
+    transition: border-color .15s ease, background .15s ease;
+}
+
+.mdb-row:hover
+{
+    border-color: var(--acc-line);
+    background: var(--acc-bg);
+}
+
+.mdb-rank
+{
+    flex: 0 0 26px;
+    width: 26px;
+    height: 26px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: var(--acc-bg);
+    color: var(--acc);
+    border: 1px solid var(--acc-line);
+    font-size: 11.5px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+/* the first row leads */
+.mdb-row:first-child .mdb-rank
+{
+    background: var(--acc-fill);
+    color: #ffffff;
+}
+
+.mdb-row-main
+{
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.mdb-row-name
+{
+    overflow: hidden;
+    color: var(--wdb-ink);
+    font-size: 12.5px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.mdb-row-track
+{
+    display: block;
+    height: 7px;
+    border-radius: 999px;
+    background: var(--acc-bg);
+    overflow: hidden;
+}
+
+.mdb-row-fill
+{
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: var(--acc-fill);
+    transition: width .35s ease;
+}
+
+/* a figure over its unit */
+.mdb-fig
+{
+    flex: 0 0 auto;
+    min-width: 46px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    line-height: 1.15;
+}
+
+.mdb-fig b
+{
+    color: var(--acc);
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.mdb-fig small
+{
+    color: #5b6b86;
+    font-weight: 600;
+    font-size: 9.5px;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+}
+
+.mdb-fig-2
+{
+    min-width: 62px;
+    padding-left: 10px;
+    border-left: 1px dashed var(--acc-line);
+}
+
+.mdb-fig-2 b
+{
+    color: var(--wdb-ink);
+    font-weight: 600;
+}
+
+/* a row with nothing : still readable, only its figure is quiet */
+.mdb-row-zero .mdb-row-name
+{
+    color: #475569;
+}
+
+.mdb-row-zero .mdb-fig b
+{
+    color: #64748b;
+}
+
+.mdb-panel-foot
+{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 0 12px 12px;
+    padding: 8px 12px;
+    border-radius: 12px;
+    background: var(--acc-bg);
+    color: #334155;
+    font-size: 12.5px;
+    font-weight: 600;
+}
+
+.mdb-panel-foot b
+{
+    color: var(--acc);
+    font-size: 16px;
+    font-variant-numeric: tabular-nums;
+}
+
+/* a row that opens a page */
+button.mdb-row
+{
+    width: 100%;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+/* a second line under the name, in place of the bar */
+.mdb-row-sub
+{
+    overflow: hidden;
+    color: #5b6b86;
+    font-size: 11.5px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* a bar of two parts (the track lays them side by side) */
+.mdb-row-track.mdb-row-split
+{
+    display: flex;
+}
+
+.mdb-row-split .mdb-row-fill
+{
+    border-radius: 0;
+}
+
+.mdb-row-fill.mdb-fill-b
+{
+    background: #2fc4b2;
+}
+
+/* the legend of a bar of two parts */
+.mdb-sq-a { background: #5b9cf6; }
+
+.mdb-sq-b { background: #2fc4b2; }
+
+/* a colour dot in front of a name (a status, an interest) */
+.mdb-dot
+{
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 7px;
+    border-radius: 50%;
+}

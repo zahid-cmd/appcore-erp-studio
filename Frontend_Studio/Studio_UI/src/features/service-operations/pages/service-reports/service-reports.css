@@ -5,6 +5,10 @@
    at its full height (was missing : the list ended with its rows) */
 @import '../../../../shared/styles/app-list-page.css';
 
+/* the look of the lists, the same on every dashboard (owner
+   2027-01-01) */
+@import '../../../../shared/components/layout/module-dashboard/module-dashboard-panels.css';
+
 .sr-filters
 {
     display: flex;

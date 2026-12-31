@@ -115,7 +115,7 @@
 
                 </section>
 
-                <section class="rdb-card rdb-side">
+                <section class="rdb-card rdb-side mdb-panel mdb-p1">
 
                     <div class="rdb-head rdb-head-col">
                         <h2>File fees</h2>
@@ -132,14 +132,16 @@
                     {
                         <button
                             type="button"
-                            class="rdb-bar"
+                            class="mdb-row"
                             (click)="open(m.Link)">
-                            <span class="rdb-bar-line">
-                                <span>{{ m.Label }}</span>
-                                <b>Tk {{ money(m.Value) }}</b>
+                            <span class="mdb-rank">{{ $index + 1 }}</span>
+                            <span class="mdb-row-main">
+                                <span class="mdb-row-name" [title]="m.Label">{{ m.Label }}</span>
+                                <span class="mdb-row-track"><span class="mdb-row-fill" [style.width.%]="m.Percent"></span></span>
                             </span>
-                            <span class="rdb-bar-track">
-                                <span class="rdb-bar-fill" [style.width.%]="m.Percent" [style.background]="m.Color"></span>
+                            <span class="mdb-fig">
+                                <b>{{ money(m.Value) }}</b>
+                                <small>Tk</small>
                             </span>
                         </button>
                     }
@@ -206,7 +208,7 @@
 
                 </section>
 
-                <section class="rdb-card rdb-side">
+                <section class="rdb-card rdb-side mdb-panel mdb-p2">
 
                     <div class="rdb-head rdb-head-col">
                         <h2>New files per month</h2>
@@ -240,7 +242,7 @@
                         <b>Delivered per month</b>
                         @for (mo of months; track mo.Label)
                         {
-                            <div class="rdb-type"><span>{{ mo.Label }}</span><b>{{ mo.Delivered }}</b></div>
+                            <div class="mdb-row"><span class="mdb-rank">{{ $index + 1 }}</span><span class="mdb-row-main"><span class="mdb-row-name">{{ mo.Label }}</span></span><span class="mdb-fig"><b>{{ mo.Delivered }}</b><small>Delivered</small></span></div>
                         }
                     </div>
 

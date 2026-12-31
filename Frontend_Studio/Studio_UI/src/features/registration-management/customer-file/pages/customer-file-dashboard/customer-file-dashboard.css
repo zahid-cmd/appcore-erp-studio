@@ -2,7 +2,11 @@
    Registration Dashboard (light soft colours), plus the file
    rows */
 
-@import '../../../registration-control/pages/registration-dashboard/registration-dashboard.css';
+@import './customer-file-dashboard-look.css';
+
+/* the look of the lists, the same on every dashboard (owner
+   2027-01-01) */
+@import '../../../../../shared/components/layout/module-dashboard/module-dashboard-panels.css';
 
 
 .cfd-collected

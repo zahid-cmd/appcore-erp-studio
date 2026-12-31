@@ -25,7 +25,11 @@ export const MODULE_DASHBOARDS:
 
     'accessories-operations':'/accessories-operations/dashboard',
 
-    'resale-exchange-shop':'/resale-exchange-shop/dashboard'
+    'resale-exchange-shop':'/resale-exchange-shop/dashboard',
+
+    'registration-management':'/registration-management/dashboard',
+
+    'inventory-management':'/inventory-management/dashboard'
 };
 
 const pathOf =

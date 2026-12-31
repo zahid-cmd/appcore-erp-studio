@@ -2,6 +2,10 @@
 
 @import '../../../../shared/styles/app-list-page.css';
 
+/* the look of the lists, the same on every dashboard (owner
+   2027-01-01) */
+@import '../../../../shared/components/layout/module-dashboard/module-dashboard-panels.css';
+
 /* =====================================================
    EMI Dashboard : tiles, two lists, tiles. Read only.
 ===================================================== */
@@ -287,4 +291,17 @@
     {
         grid-template-columns: minmax(0, 1fr);
     }
+}
+
+/* the two lists : the head icon and the first number in the
+   list's colour */
+.mdb-panel .emd-card-head i
+{
+    color: var(--acc);
+}
+
+.emd-table tbody tr:first-child .mdb-rank
+{
+    background: var(--acc-fill);
+    color: #ffffff;
 }

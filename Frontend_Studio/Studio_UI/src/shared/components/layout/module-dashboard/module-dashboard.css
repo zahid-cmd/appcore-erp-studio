@@ -5,6 +5,9 @@
    drawn for the Warranty Dashboard (owner 2027-01-01) */
 @import '../../../../features/warranty-management/warranty-control/pages/warranty-dashboard/warranty-dashboard.css';
 
+/* the look of the panels (ranked rows, one colour each) */
+@import './module-dashboard-panels.css';
+
 /* =========================================================
    Module Dashboard (owner 2027-01-01) : the shared screen
      figures    the cards of row 1
@@ -61,53 +64,6 @@
 .mdb-lists > .wdb-card
 {
     min-height: 0;
-}
-
-.mdb-bars
-{
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow-y: auto;
-}
-
-.mdb-bar-row
-{
-    display: grid;
-    grid-template-columns: 150px minmax(0, 1fr) 44px 96px;
-    align-items: center;
-    gap: 10px;
-    font-size: 12.5px;
-    color: var(--wdb-ink);
-}
-
-.mdb-bar-row .wdb-bar-name
-{
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.mdb-bar-head
-{
-    padding: 0 16px;
-    font-size: 11px;
-    color: var(--wdb-soft);
-    text-transform: uppercase;
-    letter-spacing: .04em;
-}
-
-.mdb-bar-units
-{
-    text-align: right;
-    font-variant-numeric: tabular-nums;
-}
-
-.mdb-bar-value
-{
-    text-align: right;
-    color: var(--wdb-soft);
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
 }
 
 @media (max-width: 1300px)

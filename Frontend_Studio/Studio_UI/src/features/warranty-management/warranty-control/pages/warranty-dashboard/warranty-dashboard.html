@@ -117,41 +117,49 @@
 
             <div class="wdb-lists">
 
-                <!-- ================= Claims by status ================= -->
-                <section class="wdb-card">
+                <!-- ================= Claims by status =================
+                     (the panel look of every dashboard; owner
+                     2027-01-01) -->
+                <section class="wdb-card mdb-panel mdb-p1">
 
-                    <header class="wdb-card-head">
-                        <span class="wdb-chip"><i class="fas fa-chart-simple"></i></span>
+                    <header class="wdb-card-head mdb-panel-head">
+                        <span class="wdb-chip mdb-panel-chip"><i class="fas fa-chart-simple"></i></span>
                         <b>Claims By Status</b>
                         <span class="wdb-legend">
-                            <i class="wdb-sq wdb-sales"></i> Sales {{ totalSales }}
-                            <i class="wdb-sq wdb-service"></i> Service {{ totalService }}
+                            <i class="wdb-sq mdb-sq-a"></i> Sales {{ totalSales }}
+                            <i class="wdb-sq mdb-sq-b"></i> Service {{ totalService }}
                         </span>
                     </header>
 
-                    <div class="wdb-bars">
+                    <div class="mdb-rows appcore-scrollbar">
 
-                        @for (row of d.statuses; track row.status)
+                        @for (row of d.statuses; track row.status; let r = $index)
                         {
-                            <div class="wdb-bar-row" [class.wdb-zero]="row.sales + row.service === 0">
+                            <div class="mdb-row" [class.mdb-row-zero]="row.sales + row.service === 0">
 
-                                <span class="wdb-bar-name">
-                                    <span class="wdb-dot" [style.background]="color(row.status)"></span>{{ row.status }}
+                                <span class="mdb-rank">{{ r + 1 }}</span>
+
+                                <span class="mdb-row-main">
+                                    <span class="mdb-row-name">
+                                        <span class="wdb-dot" [style.background]="color(row.status)"></span>{{ row.status }}
+                                    </span>
+                                    <span class="mdb-row-track mdb-row-split">
+                                        <span class="mdb-row-fill" [style.width.%]="width(row.sales)" [title]="row.sales + ' sales'"></span>
+                                        <span class="mdb-row-fill mdb-fill-b" [style.width.%]="width(row.service)" [title]="row.service + ' service'"></span>
+                                    </span>
                                 </span>
 
-                                <span class="wdb-track">
-                                    <span class="wdb-seg wdb-sales" [style.width.%]="width(row.sales)" [title]="row.sales + ' sales'"></span>
-                                    <span class="wdb-seg wdb-service" [style.width.%]="width(row.service)" [title]="row.service + ' service'"></span>
+                                <span class="mdb-fig">
+                                    <b>{{ row.sales + row.service }}</b>
+                                    <small>Claims</small>
                                 </span>
-
-                                <b class="wdb-bar-count">{{ row.sales + row.service }}</b>
 
                             </div>
                         }
 
                     </div>
 
-                    <footer class="wdb-card-foot">
+                    <footer class="mdb-panel-foot">
                         <span>Claims of the period</span>
                         <b>{{ totalSales + totalService }}</b>
                     </footer>
@@ -212,44 +220,44 @@
                 </section>
 
                 <!-- ================= The brands ================= -->
-                <section class="wdb-card">
+                <section class="wdb-card mdb-panel mdb-p2">
 
-                    <header class="wdb-card-head">
-                        <span class="wdb-chip"><i class="fa-solid fa-industry"></i></span>
+                    <header class="wdb-card-head mdb-panel-head">
+                        <span class="wdb-chip mdb-panel-chip"><i class="fa-solid fa-industry"></i></span>
                         <b>Manufacturers</b>
                         <small>claims of the period, dues as of now</small>
                     </header>
 
-                    <div class="wdb-scroll appcore-scrollbar">
+                    <div class="mdb-rows appcore-scrollbar">
 
-                        @for (row of d.brands; track row.brandManagementId)
+                        @for (row of d.brands; track row.brandManagementId; let r = $index)
                         {
                             <button
                                 type="button"
-                                class="wdb-item wdb-brand"
+                                class="mdb-row"
                                 title="Open the statement of this brand"
                                 (click)="openBrand(row)">
 
-                                <span class="wdb-avatar">{{ initial(row.brandName) }}</span>
+                                <span class="mdb-rank">{{ r + 1 }}</span>
 
-                                <span class="wdb-item-main">
-                                    <b>{{ row.brandName }}</b>
-                                    <small>{{ row.claims }} claim(s) in the period</small>
+                                <span class="mdb-row-main">
+                                    <span class="mdb-row-name" [title]="row.brandName">{{ row.brandName }}</span>
+                                    <span class="mdb-row-sub">{{ row.claims }} claim(s) in the period</span>
                                 </span>
 
-                                <span class="wdb-fig">
-                                    <small>Parts Due</small>
+                                <span class="mdb-fig">
                                     <b>{{ row.partsDue || '-' }}</b>
+                                    <small>Parts Due</small>
                                 </span>
 
-                                <span class="wdb-fig">
-                                    <small>Value</small>
+                                <span class="mdb-fig mdb-fig-2">
                                     <b>{{ row.partsDueValue > 0 ? money(row.partsDueValue) : '-' }}</b>
+                                    <small>Value</small>
                                 </span>
 
-                                <span class="wdb-fig wdb-fig-wide">
-                                    <small>Ledger Balance{{ row.ledgerShared ? ' (shared)' : '' }}</small>
+                                <span class="mdb-fig mdb-fig-2">
                                     <b>{{ row.ledgerCode ? money(row.ledgerBalance) : '-' }}</b>
+                                    <small>Ledger Balance{{ row.ledgerShared ? ' (shared)' : '' }}</small>
                                 </span>
 
                             </button>

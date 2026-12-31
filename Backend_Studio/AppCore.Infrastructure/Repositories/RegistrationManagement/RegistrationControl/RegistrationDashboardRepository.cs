@@ -76,33 +76,15 @@ public class RegistrationDashboardRepository
     private static string Day(DateOnly date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
 
-    // The period : this month (default), this financial year (from
-    // 1 July) or the last 30 days
-    private static (string Key, DateOnly From, DateOnly To, string Text) PeriodOf(string? period, DateOnly today)
-    {
-        string key = (period ?? string.Empty).Trim().ToLowerInvariant();
-
-        if (key == "fy")
-        {
-            int startYear = today.Month >= 7 ? today.Year : today.Year - 1;
-
-            return ("fy", new DateOnly(startYear, 7, 1), today, $"FY {startYear}-{startYear + 1}");
-        }
-
-        if (key == "30d")
-        {
-            return ("30d", today.AddDays(-29), today, "Last 30 days");
-        }
-
-        return ("month", new DateOnly(today.Year, today.Month, 1), today, today.ToString("MMMM yyyy", CultureInfo.InvariantCulture));
-    }
-
-
-    public async Task<RegistrationDashboardDto> GetAsync(long branchId, string period, long userId)
+    // The dates come from the caller (the module dashboard, owner
+    // 2027-01-01) : the old page and its three fixed periods are gone
+    public async Task<RegistrationDashboardDto> GetAsync(long branchId, DateOnly from, DateOnly to, long userId)
     {
         DateOnly today = Today();
 
-        var (key, from, to, text) = PeriodOf(period, today);
+        string key = "range";
+
+        string text = "in the period";
 
         bool InBranch(long id) => branchId <= 0 || id == branchId;
 

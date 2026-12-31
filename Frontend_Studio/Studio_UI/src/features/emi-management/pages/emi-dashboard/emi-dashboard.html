@@ -61,7 +61,7 @@
 
             <div class="emd-lists">
 
-                <section class="emd-card">
+                <section class="emd-card mdb-panel mdb-p1">
 
                     <header class="emd-card-head">
                         <i class="fas fa-triangle-exclamation"></i>
@@ -92,7 +92,7 @@
                                         class="emd-row"
                                         title="Open the agreement"
                                         (click)="openAgreement(row.PublicId)">
-                                        <td class="emd-no">{{ i + 1 }}</td>
+                                        <td class="emd-no"><span class="mdb-rank">{{ i + 1 }}</span></td>
                                         <td>
                                             <b>{{ row.AgreementNo }}</b>
                                             <small>{{ row.InvoiceNo }}</small>
@@ -125,7 +125,7 @@
 
                 </section>
 
-                <section class="emd-card">
+                <section class="emd-card mdb-panel mdb-p2">
 
                     <header class="emd-card-head">
                         <i class="fas fa-calendar-days"></i>
@@ -155,7 +155,7 @@
                                         class="emd-row"
                                         title="Open the agreement"
                                         (click)="openAgreement(row.PublicId)">
-                                        <td class="emd-no">{{ i + 1 }}</td>
+                                        <td class="emd-no"><span class="mdb-rank">{{ i + 1 }}</span></td>
                                         <td><b>{{ day(row.DueDate) }}</b></td>
                                         <td>
                                             {{ row.AgreementNo }}

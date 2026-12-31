@@ -124,35 +124,48 @@
 
             <div class="mdb-lists">
 
-                <!-- ================= The panels ================= -->
-                @for (panel of d.panels; track panel.title)
-                {
-                    <section class="wdb-card">
+                <!-- ================= The panels =================
+                     (owner 2027-01-01 : ranked rows, each panel
+                     in its own soft colour) -->
 
-                        <header class="wdb-card-head">
-                            <span class="wdb-chip"><i [class]="panel.icon"></i></span>
+                @for (panel of d.panels; track panel.title; let p = $index)
+                {
+                    <section [class]="'wdb-card mdb-panel mdb-p' + (p + 1)">
+
+                        <header class="wdb-card-head mdb-panel-head">
+                            <span class="wdb-chip mdb-panel-chip"><i [class]="panel.icon"></i></span>
                             <b>{{ panel.title }}</b>
                             <small>{{ panel.note }}</small>
                         </header>
 
-                        <div class="mdb-bar-row mdb-bar-head">
-                            <span></span>
-                            <span></span>
-                            <span class="mdb-bar-units">{{ panel.header }}</span>
-                            <span class="mdb-bar-value">{{ panel.header2 }}</span>
-                        </div>
+                        <div class="mdb-rows appcore-scrollbar">
 
-                        <div class="wdb-bars mdb-bars appcore-scrollbar">
-
-                            @for (row of panel.lines; track row.label)
+                            @for (row of panel.lines; track row.label; let r = $index)
                             {
-                                <div class="mdb-bar-row" [class.wdb-zero]="row.zero">
-                                    <span class="wdb-bar-name" [title]="row.label">{{ row.label }}</span>
-                                    <span class="wdb-track">
-                                        <span class="wdb-seg wdb-sales" [style.width.%]="row.share"></span>
+                                <div class="mdb-row" [class.mdb-row-zero]="row.zero">
+
+                                    <span class="mdb-rank">{{ r + 1 }}</span>
+
+                                    <span class="mdb-row-main">
+                                        <span class="mdb-row-name" [title]="row.label">{{ row.label }}</span>
+                                        <span class="mdb-row-track">
+                                            <span class="mdb-row-fill" [style.width.%]="row.share"></span>
+                                        </span>
                                     </span>
-                                    <b class="mdb-bar-units">{{ row.value }}</b>
-                                    <span class="mdb-bar-value">{{ row.value2 }}</span>
+
+                                    <span class="mdb-fig">
+                                        <b>{{ row.value }}</b>
+                                        <small>{{ panel.header }}</small>
+                                    </span>
+
+                                    @if (panel.header2)
+                                    {
+                                        <span class="mdb-fig mdb-fig-2">
+                                            <b>{{ row.value2 }}</b>
+                                            <small>{{ panel.header2 }}</small>
+                                        </span>
+                                    }
+
                                 </div>
                             }
 
@@ -163,7 +176,7 @@
 
                         </div>
 
-                        <footer class="wdb-card-foot">
+                        <footer class="mdb-panel-foot">
                             <span>{{ panel.footLabel }}</span>
                             <b>{{ panel.footValue }}</b>
                         </footer>

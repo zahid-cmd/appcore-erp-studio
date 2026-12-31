@@ -5,6 +5,10 @@
    drawn for the Warranty Dashboard (owner 2027-01-01) */
 @import '../../warranty-management/warranty-control/pages/warranty-dashboard/warranty-dashboard.css';
 
+/* the two panels : the look of the shared module dashboard (owner
+   2027-01-01 : the Sales dashboard looks the same) */
+@import '../../../shared/components/layout/module-dashboard/module-dashboard.css';
+
 /* =========================================================
    Sales Operations Dashboard (owner 2027-01-01)
      figures    four cards : sold, value, collected, cash

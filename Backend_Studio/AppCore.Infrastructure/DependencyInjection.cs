@@ -2192,6 +2192,22 @@ public static class DependencyInjection
             AppCore.Infrastructure.Repositories.ResaleExchangeShop.ResaleDashboardRepository
         >();
 
+        // Registration Management Dashboard (MANUAL : read only; owner
+        // 2027-01-01)
+        services.AddScoped
+        <
+            AppCore.Application.Common.ModuleDashboard.IRegistrationModuleDashboardRepository,
+            AppCore.Infrastructure.Repositories.RegistrationManagement.RegistrationControl.RegistrationModuleDashboardRepository
+        >();
+
+        // Inventory Management Dashboard (MANUAL : read only; owner
+        // 2027-01-01)
+        services.AddScoped
+        <
+            AppCore.Application.Common.ModuleDashboard.IInventoryDashboardRepository,
+            AppCore.Infrastructure.Repositories.InventoryManagement.Dashboard.InventoryDashboardRepository
+        >();
+
         // Human Resource : leave encashment policies (MANUAL :
         // hand-written page,
         // HumanResource_EncashmentPolicies_Engine.sql; NO Code Sync)

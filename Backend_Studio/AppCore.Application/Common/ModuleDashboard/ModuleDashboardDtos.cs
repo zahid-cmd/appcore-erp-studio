@@ -141,3 +141,17 @@ public interface IResaleDashboardRepository
 {
     Task<ModuleDashboardDto> GetAsync(string? from, string? to, long workBranchId);
 }
+
+// The Registration Management dashboard (the user : the Documents
+// Portal rows he may see)
+public interface IRegistrationModuleDashboardRepository
+{
+    Task<ModuleDashboardDto> GetAsync(string? from, string? to, long workBranchId, long userId);
+}
+
+// The Inventory Management dashboard (cost* : the user has View
+// Cost on that type's Inventory Status page)
+public interface IInventoryDashboardRepository
+{
+    Task<ModuleDashboardDto> GetAsync(string? from, string? to, long workBranchId, bool costMb, bool costSp, bool costAc);
+}

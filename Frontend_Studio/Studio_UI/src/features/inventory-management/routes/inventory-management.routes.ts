@@ -72,9 +72,40 @@ export const inventoryManagementRoutes:
     {
         path:'',
 
-        redirectTo:'',
+        redirectTo:'dashboard',
 
         pathMatch:'full'
+    },
+
+    //===========================================================
+    // Dashboard (hand-written, owner 2027-01-01) : the module's
+    // own dashboard, opened by a click on the module; drawn by
+    // the shared module dashboard screen. Not a menu page :
+    // never run Menu / Submenu Sync for it.
+    //===========================================================
+
+    {
+        path:'dashboard',
+
+        data:
+        {
+            breadcrumb:'Dashboard',
+
+            dashboardApi:'inventory-management/dashboard',
+
+            dashboardTitle:'Inventory Management Dashboard',
+
+            dashboardSubtitle:'Stock in hand, alerts, movement, and what waits'
+        },
+
+        loadComponent:() =>
+            import(
+                '../../../shared/components/layout/module-dashboard/module-dashboard'
+            )
+            .then(
+                m =>
+                    m.ModuleDashboardPage
+            )
     },
     // AUTO-BEGIN : MNU-012-001
 

@@ -194,15 +194,21 @@
                     </p>
                 </section>
 
-                <section class="ed-panel">
+                <section class="ed-panel mdb-panel mdb-p1">
                     <h3 class="ed-panel-title"><i class="fas fa-bullhorn"></i> Source of Sales Enquiries</h3>
 
                     @for (row of sources; track row.Name)
                     {
-                        <div class="ed-bar">
-                            <span class="ed-bar-name" [title]="row.Name">{{ row.Name }}</span>
-                            <div class="ed-bar-track"><div class="ed-bar-fill" [style.width.%]="row.Percent" [style.background]="row.Color || null"></div></div>
-                            <b class="ed-bar-count">{{ row.Count }}</b>
+                        <div class="mdb-row">
+                            <span class="mdb-rank">{{ $index + 1 }}</span>
+                            <span class="mdb-row-main">
+                                <span class="mdb-row-name" [title]="row.Name">{{ row.Name }}</span>
+                                <span class="mdb-row-track"><span class="mdb-row-fill" [style.width.%]="row.Percent"></span></span>
+                            </span>
+                            <span class="mdb-fig">
+                                <b>{{ row.Count }}</b>
+                                <small>Enquiries</small>
+                            </span>
                         </div>
                     }
                     @empty
@@ -211,18 +217,21 @@
                     }
                 </section>
 
-                <section class="ed-panel">
+                <section class="ed-panel mdb-panel mdb-p2">
                     <h3 class="ed-panel-title"><i class="fas fa-temperature-half"></i> Open Enquiries by Interest</h3>
 
                     @for (row of interest; track row.Name)
                     {
-                        <div class="ed-bar">
-                            <span class="ed-bar-name" [title]="row.Name">
-                                <i class="ed-dot" [style.background]="row.Color || '#94a3b8'"></i>
-                                {{ row.Name }}
+                        <div class="mdb-row">
+                            <span class="mdb-rank">{{ $index + 1 }}</span>
+                            <span class="mdb-row-main">
+                                <span class="mdb-row-name" [title]="row.Name"><i class="mdb-dot" [style.background]="row.Color || '#94a3b8'"></i>{{ row.Name }}</span>
+                                <span class="mdb-row-track"><span class="mdb-row-fill" [style.width.%]="row.Percent"></span></span>
                             </span>
-                            <div class="ed-bar-track"><div class="ed-bar-fill" [style.width.%]="row.Percent" [style.background]="row.Color || null"></div></div>
-                            <b class="ed-bar-count">{{ row.Count }}</b>
+                            <span class="mdb-fig">
+                                <b>{{ row.Count }}</b>
+                                <small>Open</small>
+                            </span>
                         </div>
                     }
                     @empty
@@ -288,15 +297,21 @@
                     }
                 </section>
 
-                <section class="ed-panel">
+                <section class="ed-panel mdb-panel mdb-p1">
                     <h3 class="ed-panel-title"><i class="fas fa-star"></i> Top Models Asked</h3>
 
                     @for (row of models; track row.Name)
                     {
-                        <div class="ed-bar">
-                            <span class="ed-bar-name" [title]="row.Name">{{ row.Name }}</span>
-                            <div class="ed-bar-track"><div class="ed-bar-fill ed-bar-fill-model" [style.width.%]="row.Percent"></div></div>
-                            <b class="ed-bar-count">{{ row.Count }}</b>
+                        <div class="mdb-row">
+                            <span class="mdb-rank">{{ $index + 1 }}</span>
+                            <span class="mdb-row-main">
+                                <span class="mdb-row-name" [title]="row.Name">{{ row.Name }}</span>
+                                <span class="mdb-row-track"><span class="mdb-row-fill" [style.width.%]="row.Percent"></span></span>
+                            </span>
+                            <span class="mdb-fig">
+                                <b>{{ row.Count }}</b>
+                                <small>Asked</small>
+                            </span>
                         </div>
                     }
                     @empty
@@ -347,15 +362,21 @@
                     }
                 </section>
 
-                <section class="ed-panel">
+                <section class="ed-panel mdb-panel mdb-p2">
                     <h3 class="ed-panel-title"><i class="fas fa-circle-xmark"></i> Lost Reasons</h3>
 
                     @for (row of lostReasons; track row.Name)
                     {
-                        <div class="ed-bar">
-                            <span class="ed-bar-name" [title]="row.Name">{{ row.Name }}</span>
-                            <div class="ed-bar-track"><div class="ed-bar-fill ed-bar-fill-lost" [style.width.%]="row.Percent"></div></div>
-                            <b class="ed-bar-count">{{ row.Count }}</b>
+                        <div class="mdb-row">
+                            <span class="mdb-rank">{{ $index + 1 }}</span>
+                            <span class="mdb-row-main">
+                                <span class="mdb-row-name" [title]="row.Name">{{ row.Name }}</span>
+                                <span class="mdb-row-track"><span class="mdb-row-fill" [style.width.%]="row.Percent"></span></span>
+                            </span>
+                            <span class="mdb-fig">
+                                <b>{{ row.Count }}</b>
+                                <small>Lost</small>
+                            </span>
                         </div>
                     }
                     @empty

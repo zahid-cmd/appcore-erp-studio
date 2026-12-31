@@ -1,5 +1,9 @@
 @import '../../../../../shared/styles/app-list-page.css';
 
+/* the look of the lists, the same on every dashboard (owner
+   2027-01-01) */
+@import '../../../../../shared/components/layout/module-dashboard/module-dashboard-panels.css';
+
 /* =====================================================
    ENQUIRY DASHBOARD (read only)
    Compact deep greys; panels in rows, figures clickable
@@ -719,4 +723,10 @@ button.ed-kpi:hover
     {
         grid-template-columns:repeat(2, minmax(0, 1fr));
     }
+}
+
+/* the four ranked lists : the title icon in the list's colour */
+.mdb-panel .ed-panel-title i
+{
+    color: var(--acc);
 }

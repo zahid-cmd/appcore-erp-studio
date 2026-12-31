@@ -112,32 +112,48 @@
 
             <div class="sdb-lists">
 
-                <!-- ================= Sales by type ================= -->
-                <section class="wdb-card">
+                <!-- ================= Sales by type =================
+                     (the panel look of the shared module dashboard :
+                     ranked rows, light soft colours; owner 2027-01-01) -->
+                <section class="wdb-card mdb-panel mdb-p1">
 
-                    <header class="wdb-card-head">
-                        <span class="wdb-chip"><i class="fas fa-chart-simple"></i></span>
+                    <header class="wdb-card-head mdb-panel-head">
+                        <span class="wdb-chip mdb-panel-chip"><i class="fas fa-chart-simple"></i></span>
                         <b>Sales By Type</b>
                         <small>units and bike value of the period</small>
                     </header>
 
-                    <div class="wdb-bars">
+                    <div class="mdb-rows appcore-scrollbar">
 
-                        @for (row of d.types; track row.label)
+                        @for (row of d.types; track row.label; let r = $index)
                         {
-                            <div class="sdb-bar-row" [class.wdb-zero]="row.units === 0">
-                                <span class="wdb-bar-name">{{ row.label }}</span>
-                                <span class="wdb-track">
-                                    <span class="wdb-seg wdb-sales" [style.width.%]="width(row.units)"></span>
+                            <div class="mdb-row" [class.mdb-row-zero]="row.units === 0">
+
+                                <span class="mdb-rank">{{ r + 1 }}</span>
+
+                                <span class="mdb-row-main">
+                                    <span class="mdb-row-name" [title]="row.label">{{ row.label }}</span>
+                                    <span class="mdb-row-track">
+                                        <span class="mdb-row-fill" [style.width.%]="width(row.units)"></span>
+                                    </span>
                                 </span>
-                                <b class="sdb-bar-units">{{ count(row.units) }}</b>
-                                <span class="sdb-bar-value">{{ row.units > 0 ? money(row.value) : '-' }}</span>
+
+                                <span class="mdb-fig">
+                                    <b>{{ count(row.units) }}</b>
+                                    <small>Units</small>
+                                </span>
+
+                                <span class="mdb-fig mdb-fig-2">
+                                    <b>{{ row.units > 0 ? money(row.value) : '-' }}</b>
+                                    <small>Value</small>
+                                </span>
+
                             </div>
                         }
 
                     </div>
 
-                    <footer class="wdb-card-foot">
+                    <footer class="mdb-panel-foot">
                         <span>Bikes sold in the period</span>
                         <b>{{ count(totalUnits) }}</b>
                     </footer>
@@ -145,32 +161,39 @@
                 </section>
 
                 <!-- ================= Top models ================= -->
-                <section class="wdb-card">
+                <section class="wdb-card mdb-panel mdb-p2">
 
-                    <header class="wdb-card-head">
-                        <span class="wdb-chip"><i class="fas fa-ranking-star"></i></span>
+                    <header class="wdb-card-head mdb-panel-head">
+                        <span class="wdb-chip mdb-panel-chip"><i class="fas fa-ranking-star"></i></span>
                         <b>Top Models</b>
                         <small>sold in the period, stock in hand now</small>
                     </header>
 
-                    <div class="wdb-scroll appcore-scrollbar">
+                    <div class="mdb-rows appcore-scrollbar">
 
-                        @for (row of d.models; track row.name)
+                        @for (row of d.models; track row.name; let r = $index)
                         {
-                            <div class="wdb-item sdb-plain">
-                                <span class="wdb-avatar">{{ initial(row.name) }}</span>
-                                <span class="wdb-item-main">
-                                    <b>{{ row.name }}</b>
-                                    <small>every colour together</small>
+                            <div class="mdb-row">
+
+                                <span class="mdb-rank">{{ r + 1 }}</span>
+
+                                <span class="mdb-row-main">
+                                    <span class="mdb-row-name" [title]="row.name">{{ row.name }}</span>
+                                    <span class="mdb-row-track">
+                                        <span class="mdb-row-fill" [style.width.%]="row.units * 100 / (d.models[0].units || 1)"></span>
+                                    </span>
                                 </span>
-                                <span class="wdb-fig">
-                                    <small>Sold</small>
+
+                                <span class="mdb-fig">
                                     <b>{{ count(row.units) }}</b>
+                                    <small>Sold</small>
                                 </span>
-                                <span class="wdb-fig">
-                                    <small>In Stock</small>
+
+                                <span class="mdb-fig mdb-fig-2">
                                     <b>{{ row.stock }}</b>
+                                    <small>In Stock</small>
                                 </span>
+
                             </div>
                         }
 
@@ -180,6 +203,11 @@
                         }
 
                     </div>
+
+                    <footer class="mdb-panel-foot">
+                        <span>Models sold in the period (every colour together)</span>
+                        <b>{{ d.models.length }}</b>
+                    </footer>
 
                 </section>
 
