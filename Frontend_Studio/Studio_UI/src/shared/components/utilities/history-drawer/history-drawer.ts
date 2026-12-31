@@ -3,7 +3,9 @@ import
     Component,
     EventEmitter,
     Input,
-    Output
+    OnChanges,
+    Output,
+    SimpleChanges
 }
 from '@angular/core';
 
@@ -37,7 +39,55 @@ from './history-drawer.model';
         './history-drawer.css'
 })
 export class HistoryDrawerComponent
+    implements OnChanges
 {
+    /* =====================================================
+       PAGE SIZE (owner 2027-01-01) : the drawer shows the
+       latest 200 ; Load more shows 200 more each time
+    ====================================================== */
+
+    static readonly PAGE_SIZE =
+        200;
+
+    shownCount =
+        HistoryDrawerComponent.PAGE_SIZE;
+
+    ngOnChanges(changes: SimpleChanges): void
+    {
+        // a new list, or the drawer opened again : back to the first 200
+        if (changes['items'] || (changes['opened'] && this.opened))
+        {
+            this.shownCount =
+                HistoryDrawerComponent.PAGE_SIZE;
+        }
+    }
+
+    get shownItems(): HistoryItem[]
+    {
+        const all =
+            this.currentItems;
+
+        return all.length > this.shownCount
+            ? all.slice(0, this.shownCount)
+            : all;
+    }
+
+    get moreCount(): number
+    {
+        return Math.max(0, this.currentItems.length - this.shownCount);
+    }
+
+    loadMore(): void
+    {
+        this.shownCount +=
+            HistoryDrawerComponent.PAGE_SIZE;
+    }
+
+    get pageSize(): number
+    {
+        return HistoryDrawerComponent.PAGE_SIZE;
+    }
+
     /* =====================================================
        INPUTS
     ====================================================== */

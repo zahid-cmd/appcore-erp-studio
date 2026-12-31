@@ -210,7 +210,7 @@
                 <div class="history-timeline">
 
                     @for (
-                        item of currentItems;
+                        item of shownItems;
                         track trackByIndex($index)
                     )
                     {
@@ -313,6 +313,27 @@
                                 </div>
 
                             </div>
+
+                        </div>
+                    }
+
+                    <!-- the latest 200 first ; Load more shows 200
+                         more (owner 2027-01-01) -->
+                    @if (moreCount > 0)
+                    {
+                        <div class="history-more">
+
+                            <span>
+                                Showing {{ shownItems.length }} of {{ currentItems.length }}
+                            </span>
+
+                            <button
+                                type="button"
+                                class="history-more-btn"
+                                (click)="loadMore()">
+                                <i class="fas fa-angles-down"></i>
+                                Load {{ moreCount > pageSize ? pageSize : moreCount }} more
+                            </button>
 
                         </div>
                     }
