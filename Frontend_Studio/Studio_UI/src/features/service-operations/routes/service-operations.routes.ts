@@ -64,10 +64,41 @@ export const serviceOperationsRoutes:
             )
     },
 
+    //===========================================================
+    // Dashboard (hand-written, owner 2027-01-01) : the module's
+    // own dashboard, opened by a click on the module in the
+    // sidebar; drawn by the shared module dashboard screen. Not
+    // a menu page : never run Menu / Submenu Sync for it.
+    //===========================================================
+
+    {
+        path:'dashboard',
+
+        data:
+        {
+            breadcrumb:'Dashboard',
+
+            dashboardApi:'service-operations/dashboard',
+
+            dashboardTitle:'Service Operations Dashboard',
+
+            dashboardSubtitle:'The service center : jobs, bills, counter sales, cafe, and what waits'
+        },
+
+        loadComponent:() =>
+            import(
+                '../../../shared/components/layout/module-dashboard/module-dashboard'
+            )
+            .then(
+                m =>
+                    m.ModuleDashboardPage
+            )
+    },
+
     {
         path:'',
 
-        redirectTo:'service-setup',
+        redirectTo:'dashboard',
 
         pathMatch:'full'
     },

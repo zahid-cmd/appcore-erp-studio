@@ -107,7 +107,7 @@ export function workLineOf(path: string): WorkLine | null
     // ... and its stock pages (owner 2026-11-30 : Inventory - Used
     // Bikes, Pricing & Costing - Used Bikes work in the resale shop
     // by themselves, like the Purchase and the Sales pages)
-    if (/^\/resale-exchange-shop\/(resale|used-bike-stock)\//.test(p))
+    if (/^\/resale-exchange-shop\/(resale|used-bike-stock)\//.test(p) || /^\/resale-exchange-shop\/dashboard$/.test(p))
     {
         return 'Resale & Exchange';
     }

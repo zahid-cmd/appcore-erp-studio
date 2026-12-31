@@ -63,6 +63,14 @@ import
 }
 from '../../../../core/shell/shell.models';
 
+// Module Dashboards (owner 2027-01-01) : a click on a module
+// that has a dashboard of its own opens it
+import
+{
+    MODULE_DASHBOARDS
+}
+from '../../../../core/shell/module-dashboard.service';
+
 
 //===============================================================
 // View Models
@@ -299,7 +307,19 @@ export class TopbarNavComponent
                     pageId === null
                 )
                 {
-                    return null;
+                    // on a module dashboard no page is current :
+                    // its module is the active one
+                    const url =
+                        this.currentUrl();
+
+                    return this.modules()
+                        .find(
+                            module =>
+                                this.dashboardOf(module) === url
+                        )
+                        ?.id
+                        ??
+                        null;
                 }
 
                 return this.modules()
@@ -560,6 +580,21 @@ export class TopbarNavComponent
     }
 
 
+    // The dashboard address of a module ('' : it has none yet).
+    // A module is known by the first part of its page addresses.
+    private dashboardOf
+    (
+        module:
+            NavModule
+    ):
+        string
+    {
+        const route =
+            module.menus.flatMap(menu => menu.pages)[0]?.route ?? '';
+
+        return MODULE_DASHBOARDS[route.split('/')[1] ?? ''] ?? '';
+    }
+
     onModuleClick
     (
         module:
@@ -568,6 +603,27 @@ export class TopbarNavComponent
         void
     {
         this.clearOpenTimer();
+
+        //=======================================================
+        // Module Dashboard (owner 2027-01-01) : a module that
+        // has its own dashboard opens it on the click. The page
+        // change closes the menus; they open again on hover.
+        //=======================================================
+
+        const dashboard =
+            this.dashboardOf(module);
+
+        if
+        (
+            dashboard
+            &&
+            this.currentUrl() !== dashboard
+        )
+        {
+            void this.router.navigateByUrl(dashboard);
+
+            return;
+        }
 
         if
         (

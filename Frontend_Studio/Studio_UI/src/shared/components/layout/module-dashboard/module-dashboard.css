@@ -1,0 +1,124 @@
+/* (the layout of every list page : full height, no page scroll) */
+@import '../../../styles/app-list-page.css';
+
+/* the dashboard look : one frame for every module dashboard, first
+   drawn for the Warranty Dashboard (owner 2027-01-01) */
+@import '../../../../features/warranty-management/warranty-control/pages/warranty-dashboard/warranty-dashboard.css';
+
+/* =========================================================
+   Module Dashboard (owner 2027-01-01) : the shared screen
+     figures    the cards of row 1
+     pipeline   linked stages
+     lists      two panels and Needs Attention
+   Read only. No page scroll : only the lists scroll, inside.
+   ========================================================= */
+
+.mdb-figs
+{
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+}
+
+/* the fourth card, the fourth and the fifth stage */
+.wdb-k4 { --tint: rgba(14, 165, 233, .18); --tone: #0369a1; --tone-bg: #e0f2fe; }
+
+.wdb-s4 { --ring: #7dd3fc; --glow: #f0f9ff; --num: #0369a1; }
+
+.wdb-s5 { --ring: #fda4af; --glow: #fff1f2; --num: #be123c; }
+
+.mdb-pipe-link
+{
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border: 1px solid var(--wdb-line);
+    border-radius: 8px;
+    background: #ffffff;
+    color: #4338ca;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.mdb-pipe-link:hover
+{
+    background: #eef2ff;
+}
+
+.mdb-lists
+{
+    flex: 1 1 auto;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.15fr);
+    gap: 14px;
+}
+
+.mdb-lists > .wdb-card
+{
+    min-height: 0;
+}
+
+.mdb-bars
+{
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.mdb-bar-row
+{
+    display: grid;
+    grid-template-columns: 150px minmax(0, 1fr) 44px 96px;
+    align-items: center;
+    gap: 10px;
+    font-size: 12.5px;
+    color: var(--wdb-ink);
+}
+
+.mdb-bar-row .wdb-bar-name
+{
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.mdb-bar-head
+{
+    padding: 0 16px;
+    font-size: 11px;
+    color: var(--wdb-soft);
+    text-transform: uppercase;
+    letter-spacing: .04em;
+}
+
+.mdb-bar-units
+{
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.mdb-bar-value
+{
+    text-align: right;
+    color: var(--wdb-soft);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+@media (max-width: 1300px)
+{
+    .mdb-figs
+    {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .mdb-lists
+    {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+}

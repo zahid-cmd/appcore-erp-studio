@@ -1,0 +1,249 @@
+<div class="app-list-page">
+
+    <!-- =====================================================
+         MODULE DASHBOARD (read only; one screen for every
+         module dashboard)
+    ====================================================== -->
+
+    <app-page-header
+        [title]="title"
+        [subtitle]="subtitle"
+        icon="fa-solid fa-chart-column">
+
+        <div pageHeaderRight>
+
+            <app-command-center
+                command1Text="Refresh"
+                command1Icon="fas fa-rotate-right"
+                (command1Click)="load()"
+                [command2Visible]="false"
+                [command3Visible]="false">
+            </app-command-center>
+
+        </div>
+
+    </app-page-header>
+
+    <app-page-toolbar>
+
+        <div pageToolbarLeft class="wdb-tool">
+
+            <app-date-range
+                [from]="dateFrom"
+                [to]="dateTo"
+                (rangeChange)="onRangeChange($event)">
+            </app-date-range>
+
+        </div>
+
+        <div pageToolbarRight class="wdb-tool">
+
+            @if (data; as d)
+            {
+                <span class="wdb-info">
+                    <i class="fas fa-store"></i>
+                    {{ d.info }}
+                </span>
+            }
+
+        </div>
+
+    </app-page-toolbar>
+
+    <div class="wdb-body appcore-scrollbar">
+
+        @if (data; as d)
+        {
+            <!-- ================= The figures ================= -->
+            <div class="mdb-figs">
+
+                @for (tile of d.figures; track tile.label; let i = $index)
+                {
+                    <button
+                        type="button"
+                        [class]="'wdb-stock wdb-k' + (i + 1)"
+                        [title]="tile.tip"
+                        (click)="open(tile.page)">
+                        <span class="wdb-stock-icon"><i [class]="tile.icon"></i></span>
+                        <b class="wdb-stock-value">{{ tile.value }}</b>
+                        <span class="wdb-stock-label">{{ tile.label }}</span>
+                        <small class="wdb-stock-note">{{ tile.note }}</small>
+                        <i class="fas fa-arrow-up-right-from-square wdb-go"></i>
+                    </button>
+                }
+
+            </div>
+
+            <!-- ================= The pipeline ================= -->
+            <section class="wdb-pipe">
+
+                <header class="wdb-pipe-head">
+                    <span class="wdb-chip"><i class="fas fa-diagram-next"></i></span>
+                    <b>{{ d.pipelineTitle }}</b>
+                    <small>{{ d.pipelineNote }}</small>
+
+                    @if (d.pipelineLink)
+                    {
+                        <button
+                            type="button"
+                            class="mdb-pipe-link"
+                            (click)="open(d.pipelineLinkPage)">
+                            {{ d.pipelineLink }}
+                            <i class="fas fa-arrow-right"></i>
+                        </button>
+                    }
+                </header>
+
+                <div class="wdb-stages">
+
+                    @for (tile of d.stages; track tile.label; let i = $index; let last = $last)
+                    {
+                        <button
+                            type="button"
+                            [class]="'wdb-stage wdb-s' + (i + 1)"
+                            [title]="tile.tip"
+                            (click)="open(tile.page)">
+                            <span class="wdb-ring">
+                                <b>{{ tile.value }}</b>
+                            </span>
+                            <span class="wdb-stage-text">
+                                <span class="wdb-stage-label">{{ tile.label }}</span>
+                                <small>{{ tile.note }}</small>
+                            </span>
+                        </button>
+
+                        @if (!last)
+                        {
+                            <span class="wdb-link-line"><i class="fas fa-chevron-right"></i></span>
+                        }
+                    }
+
+                </div>
+
+            </section>
+
+            <div class="mdb-lists">
+
+                <!-- ================= The panels ================= -->
+                @for (panel of d.panels; track panel.title)
+                {
+                    <section class="wdb-card">
+
+                        <header class="wdb-card-head">
+                            <span class="wdb-chip"><i [class]="panel.icon"></i></span>
+                            <b>{{ panel.title }}</b>
+                            <small>{{ panel.note }}</small>
+                        </header>
+
+                        <div class="mdb-bar-row mdb-bar-head">
+                            <span></span>
+                            <span></span>
+                            <span class="mdb-bar-units">{{ panel.header }}</span>
+                            <span class="mdb-bar-value">{{ panel.header2 }}</span>
+                        </div>
+
+                        <div class="wdb-bars mdb-bars appcore-scrollbar">
+
+                            @for (row of panel.lines; track row.label)
+                            {
+                                <div class="mdb-bar-row" [class.wdb-zero]="row.zero">
+                                    <span class="wdb-bar-name" [title]="row.label">{{ row.label }}</span>
+                                    <span class="wdb-track">
+                                        <span class="wdb-seg wdb-sales" [style.width.%]="row.share"></span>
+                                    </span>
+                                    <b class="mdb-bar-units">{{ row.value }}</b>
+                                    <span class="mdb-bar-value">{{ row.value2 }}</span>
+                                </div>
+                            }
+
+                            @if (panel.lines.length === 0)
+                            {
+                                <div class="wdb-empty">Nothing in this period.</div>
+                            }
+
+                        </div>
+
+                        <footer class="wdb-card-foot">
+                            <span>{{ panel.footLabel }}</span>
+                            <b>{{ panel.footValue }}</b>
+                        </footer>
+
+                    </section>
+                }
+
+                <!-- ================= Needs attention ================= -->
+                <section class="wdb-card">
+
+                    <header class="wdb-card-head">
+                        <span class="wdb-chip wdb-chip-warn"><i class="fas fa-bell"></i></span>
+                        <b>Needs Attention</b>
+                        <small>{{ d.attentionNote }}</small>
+                    </header>
+
+                    <div class="wdb-scroll appcore-scrollbar">
+
+                        @for (row of d.attention; track $index)
+                        {
+                            <button
+                                type="button"
+                                class="wdb-item"
+                                title="Open its page"
+                                (click)="open(row.page)">
+                                @if (row.days >= 0)
+                                {
+                                    <span [class]="'wdb-days wdb-' + age(row.days)">
+                                        <b>{{ row.days }}</b>
+                                        <small>{{ row.days === 1 ? 'day' : 'days' }}</small>
+                                    </span>
+                                }
+                                @else
+                                {
+                                    <!-- no days to tell (a stock alert) -->
+                                    <span class="wdb-days wdb-late">
+                                        <b><i class="fas fa-triangle-exclamation"></i></b>
+                                        <small>now</small>
+                                    </span>
+                                }
+                                <span class="wdb-item-main">
+                                    <b>{{ row.title }}</b>
+                                    <small>{{ row.note }}</small>
+                                </span>
+                                <span class="wdb-pill" [style.color]="row.color" [style.borderColor]="row.color">
+                                    {{ row.kind }}
+                                </span>
+                            </button>
+                        }
+
+                        @if (d.attention.length === 0)
+                        {
+                            <div class="wdb-empty">
+                                <i class="fas fa-circle-check"></i>
+                                Nothing waits.
+                            </div>
+                        }
+
+                    </div>
+
+                </section>
+
+            </div>
+        }
+        @else if (loading)
+        {
+            <app-orbit-loader
+                title="Loading Dashboard"
+                message="Please wait while the dashboard is being loaded."
+                size="medium"
+                place="page">
+            </app-orbit-loader>
+        }
+        @else
+        {
+            <div class="wdb-empty">The dashboard could not be loaded. Press Refresh.</div>
+        }
+
+    </div>
+
+    <app-toast></app-toast>
+
+</div>

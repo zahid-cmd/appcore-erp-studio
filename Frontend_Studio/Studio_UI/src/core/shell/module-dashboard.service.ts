@@ -19,7 +19,13 @@ from '@angular/core';
 export const MODULE_DASHBOARDS:
     Record<string, string> =
 {
-    'sales-operations':'/sales-operations/dashboard'
+    'sales-operations':'/sales-operations/dashboard',
+
+    'service-operations':'/service-operations/dashboard',
+
+    'accessories-operations':'/accessories-operations/dashboard',
+
+    'resale-exchange-shop':'/resale-exchange-shop/dashboard'
 };
 
 const pathOf =
