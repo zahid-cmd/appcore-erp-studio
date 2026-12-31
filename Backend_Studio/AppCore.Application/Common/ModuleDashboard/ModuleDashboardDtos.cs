@@ -155,3 +155,10 @@ public interface IInventoryDashboardRepository
 {
     Task<ModuleDashboardDto> GetAsync(string? from, string? to, long workBranchId, bool costMb, bool costSp, bool costAc);
 }
+
+// The Human Resource Management dashboard (canSeePay : the user
+// can View Salary Sheets, so the amounts may show)
+public interface IHrDashboardRepository
+{
+    Task<ModuleDashboardDto> GetAsync(string? from, string? to, long workBranchId, bool canSeePay);
+}

@@ -151,6 +151,12 @@ public class VatChallanBranches
 
     public decimal PaidAmount { get; set; }
 
+    // (owner 2027-01-01) the part of PaidAmount that paid the VAT
+    // on service charges (VAT-SV), on a Spare Parts challan : the
+    // workshop pays both by one challan. Column made by
+    // VatPayment_ServiceCharges.sql.
+    public decimal ServiceAmount { get; set; }
+
     public long? JournalVoucherId { get; set; }
 
     public string JournalVoucherNo { get; set; } = string.Empty;

@@ -36,6 +36,12 @@ public class VatRegister
     public decimal TaxableValue { get; set; }
     public decimal VatRate { get; set; }
     public decimal VatAmount { get; set; }
+    // (owner 2027-01-01) Sale rows of Sales Invoices / Sales
+    // Returns MB, SP, AC : the VAT paid at source of the units sold
+    // (VatAmount = the whole VAT in the customer's price; the
+    // difference is the VAT on the value addition). 0 elsewhere.
+    // Column made by VatRegister_SourceVat.sql.
+    public decimal VatAtSource { get; set; }
     public decimal VatClaimable { get; set; }
     public string VatLedgerCode { get; set; } = string.Empty;
     public bool IsReversal { get; set; }

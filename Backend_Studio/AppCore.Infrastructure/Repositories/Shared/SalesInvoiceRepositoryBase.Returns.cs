@@ -3488,11 +3488,32 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
 
             //===================================================
             // VAT register : reversal rows of the return (Credit
-            // Note, Mushak 6.7)
+            // Note, Mushak 6.7).
+            // (owner 2027-01-01) the whole VAT and the VAT paid at
+            // source, as on the sale; the taxable value is the share
+            // of the one on the sale row (the old way when the sale
+            // has no row).
             //===================================================
 
             if (invoice.VatApplicable && (rline.BaseVat != 0m || rline.VatInside != 0m))
             {
+                decimal soldValue =
+                    await _context
+                        .Set<VatRegisterEntity>()
+                        .AsNoTracking()
+                        .Where(x => x.DocumentType == Page.Prefix
+                                    && x.DocumentId == invoice.SalesInvoiceId
+                                    && x.DocumentLineId == source.SalesInvoiceLineId
+                                    && !x.IsReversal)
+                        .Select(x => (decimal?)x.TaxableValue)
+                        .FirstOrDefaultAsync()
+                    ?? -1m;
+
+                decimal returnValue =
+                    soldValue >= 0m && source.Quantity > 0m
+                        ? decimal.Round(soldValue * rline.Quantity / source.Quantity, 2, MidpointRounding.AwayFromZero)
+                        : rline.LineTotal + rline.CampaignMembershipAmount + rline.SpecialAmount + rline.FractionalShare - rline.VatInside;
+
                 _context.Set<VatRegisterEntity>().Add(
                     new VatRegisterEntity
                     {
@@ -3514,10 +3535,10 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                         ProductCode = Limit(rline.ProductCode, 40),
                         ProductName = Limit(rline.ProductName, 250),
                         Quantity = rline.Quantity,
-                        // (the line total holds the VAT when it was added on top)
-                        TaxableValue = rline.LineTotal + rline.CampaignMembershipAmount + rline.SpecialAmount + rline.FractionalShare - rline.VatInside,
+                        TaxableValue = returnValue,
                         VatRate = rline.VatRate,
-                        VatAmount = rline.BaseVat,
+                        VatAmount = rline.VatInside,
+                        VatAtSource = rline.BaseVat,
                         VatClaimable = 0m,
                         VatLedgerCode = Limit(vatLedger, 30),
                         IsReversal = true,

@@ -2208,6 +2208,22 @@ public static class DependencyInjection
             AppCore.Infrastructure.Repositories.InventoryManagement.Dashboard.InventoryDashboardRepository
         >();
 
+        // Human Resource Management Dashboard (MANUAL : read only;
+        // owner 2027-01-01)
+        services.AddScoped
+        <
+            AppCore.Application.Common.ModuleDashboard.IHrDashboardRepository,
+            AppCore.Infrastructure.Repositories.HumanResourceManangement.Dashboard.HrDashboardRepository
+        >();
+
+        // VAT books : Purchase Book (MANUAL : read only; owner
+        // 2027-01-01)
+        services.AddScoped
+        <
+            AppCore.Application.VATManagement.VATBooksReturns.VatBooks.IVatBooksRepository,
+            AppCore.Infrastructure.Repositories.VATManagement.VATBooksReturns.VatBooksRepository
+        >();
+
         // Human Resource : leave encashment policies (MANUAL :
         // hand-written page,
         // HumanResource_EncashmentPolicies_Engine.sql; NO Code Sync)

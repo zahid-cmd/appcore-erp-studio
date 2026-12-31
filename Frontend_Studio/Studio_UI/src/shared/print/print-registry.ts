@@ -504,6 +504,13 @@ export const PRINT_SOURCES:
             import('../../features/accounts-finance/accounting-registers/party-dues/party-dues.print')
                 .then(module => module.PARTY_DUES_PRINT),
 
+    // VAT Management : Purchase Book; the id is
+    // "<book>~<type>~<branch id>~<from>~<to>~<opening>~<text>"
+    'vat-book':
+        () =>
+            import('../../features/vat-management/vat-books-returns/pages/vat-book/vat-book.print')
+                .then(module => module.VAT_BOOK_PRINT),
+
     // Warranty Management : a list of Warranty Stock; the id is
     // "<tab>~<filter>~<from>~<to>~<search text>"
     'warranty-stock':

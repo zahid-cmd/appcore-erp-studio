@@ -881,6 +881,11 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
         // VAT added on top of the net (in LineTotal); 0 = inside
         public decimal VatOnTop { get; set; }
 
+        // (owner 2027-01-01) the VAT was worked out on the net (what
+        // the customer pays), not on the gross : the VAT register
+        // takes its taxable value from the same amount
+        public bool VatOnNet { get; set; }
+
         public decimal BaseVat { get; set; }
 
         // MB : VAT inside the price card DP of the bike and the VAT
@@ -5197,6 +5202,8 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                 if (vatOnNet && line.Gross > 0m && line.Net >= 0m)
                 {
                     vatOnGross = vatOnGross * line.Net / line.Gross;
+
+                    line.VatOnNet = true;
                 }
 
                 line.VatInside =
@@ -10311,8 +10318,12 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
             }
 
             //===================================================
-            // VAT register : one Sale row per line (VAT = the base
-            // VAT credited to the VAT Current Account)
+            // VAT register : one Sale row per line.
+            // (owner 2027-01-01) VatAmount = the whole VAT in the
+            // customer's price, VatAtSource = the VAT paid at source
+            // of the units (it was the VatAmount before); the taxable
+            // value is the amount the VAT was worked out on, less
+            // the VAT inside it.
             //===================================================
 
             if (entity.VatApplicable && (line.BaseVat != 0m || line.VatInside != 0m))
@@ -10338,9 +10349,10 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                         ProductCode = Limit(line.Product.ProductCode, 40),
                         ProductName = Limit(line.Product.ProductName, 250),
                         Quantity = line.Quantity,
-                        TaxableValue = line.Gross - line.VatInside + line.VatOnTop,
+                        TaxableValue = (line.VatOnNet ? line.Net : line.Gross) - line.VatInside + line.VatOnTop,
                         VatRate = line.VatRate,
-                        VatAmount = line.BaseVat,
+                        VatAmount = line.VatInside,
+                        VatAtSource = line.BaseVat,
                         VatClaimable = 0m,
                         VatLedgerCode = Limit(vatLedger, 30),
                         IsReversal = false,

@@ -565,7 +565,9 @@ export class VatPaymentList
     readonly typeTabs: ControlTab[] =
     [
         { id:'MB', label:'Motor Bikes' },
-        { id:'SP', label:'Spare Parts & Lubricants' },
+        // (owner 2027-01-01) the workshop pays the VAT on service
+        // charges by the same challan
+        { id:'SP', label:'Spare Parts, Lubricants & Service Charges' },
         { id:'AC', label:'Accessories' },
         { id:'CF', label:'Service Cafe' }
     ];

@@ -180,6 +180,7 @@ type BranchRow =
     {
         PayableText:string;
         ReimbursementText:string;
+        ServiceText:string;
         NetText:string;
         PayText:string;
     };
@@ -217,6 +218,9 @@ type PayLine =
     Reimbursement:number;
     PayText:string;
     AdjustText:string;
+    // service charges (SP only) : payable, and the amount typed
+    Service:number;
+    ServiceText:string;
 };
 
 type TabId = 'Branches' | 'Postings' | 'Challans';
@@ -363,6 +367,30 @@ export class VatPaymentParts
         { header:'Paid From', field:'PayText', width:'260px', align:'left' }
     ];
 
+    // Spare Parts (owner 2027-01-01) : the VAT on service charges
+    // of the branch beside the one of the parts
+    private readonly branchColumnsService: ListTableColumn[] =
+    [
+        { header:'#', field:'serial', type:'serial', width:'56px', align:'center' },
+        { header:'Branch', field:'BranchName', width:'250px', align:'left', link:true, linkTitle:'Show the postings' },
+        { header:'Parts & Lubricants VAT (Tk)', field:'PayableText', width:'200px', align:'right' },
+        { header:'VAT Reimbursement (Tk)', field:'ReimbursementText', width:'180px', align:'right' },
+        { header:'Service Charges VAT (Tk)', field:'ServiceText', width:'190px', align:'right' },
+        { header:'Net to Pay (Tk)', field:'NetText', width:'150px', align:'right' },
+        { header:'Paid From', field:'PayText', width:'220px', align:'left' }
+    ];
+
+    // service charges are paid on this tab too
+    get withService(): boolean
+    {
+        return this.type === 'SP';
+    }
+
+    private static netOf(payable: number, reimbursement: number, service: number): number
+    {
+        return roundMoney(Math.max(0, roundMoney(payable - Math.max(0, reimbursement))) + Math.max(0, service || 0));
+    }
+
     private readonly entryColumns: ListTableColumn[] =
     [
         { header:'#', field:'serial', type:'serial', width:'56px', align:'center' },
@@ -505,9 +533,10 @@ export class VatPaymentParts
                                     ...x,
                                     PayableText:formatMoney(x.Payable),
                                     ReimbursementText:formatMoney(x.Reimbursement),
-                                    NetText:formatMoney(Math.max(0, roundMoney(x.Payable - Math.max(0, x.Reimbursement)))),
+                                    ServiceText:formatMoney(x.ServicePayable || 0),
+                                    NetText:formatMoney(VatPaymentParts.netOf(x.Payable, x.Reimbursement, x.ServicePayable)),
                                     PayText:
-                                        x.Payable <= 0
+                                        x.Payable <= 0 && !((x.ServicePayable || 0) > 0)
                                             ? 'Nothing payable'
                                             : x.CanPay
                                                 ? (page.BranchName || 'This branch')
@@ -636,7 +665,7 @@ export class VatPaymentParts
     get columns(): ListTableColumn[]
     {
         return this.selectedTab === 'Branches'
-            ? this.branchColumns
+            ? (this.withService ? this.branchColumnsService : this.branchColumns)
             : this.selectedTab === 'Postings'
                 ? this.entryColumns
                 : this.challanColumns;
@@ -832,19 +861,29 @@ export class VatPaymentParts
 
                 const payable = Math.max(0, Math.min(roundMoney(net), Math.max(0, x.Payable)));
 
+                // the service charges of the period, the same way
+                const serviceNet =
+                    this.entries
+                        .filter(e => e.Ledger === 'Service' && e.BranchName === x.BranchName && this.inRange(e.VoucherDate))
+                        .reduce((sum, e) => sum + (e.Credit || 0) - (e.Debit || 0), 0);
+
+                const service = Math.max(0, Math.min(roundMoney(serviceNet), Math.max(0, x.ServicePayable || 0)));
+
                 return {
                     ...x,
                     Payable:payable,
                     PayableText:formatMoney(payable),
-                    NetText:formatMoney(Math.max(0, roundMoney(payable - Math.max(0, x.Reimbursement)))),
-                    PayText:payable <= 0 ? 'Nothing payable' : x.PayText
+                    ServicePayable:service,
+                    ServiceText:formatMoney(service),
+                    NetText:formatMoney(VatPaymentParts.netOf(payable, x.Reimbursement, service)),
+                    PayText:payable <= 0 && service <= 0 ? 'Nothing payable' : x.PayText
                 };
             });
     }
 
     get totalPayable(): number
     {
-        return roundMoney(this.shownBranches.reduce((sum, x) => sum + Math.max(0, x.Payable), 0));
+        return roundMoney(this.shownBranches.reduce((sum, x) => sum + Math.max(0, x.Payable) + Math.max(0, x.ServicePayable || 0), 0));
     }
 
     get totalReimbursement(): number
@@ -858,7 +897,7 @@ export class VatPaymentParts
 
     get summaryItems(): SummaryLineItem[]
     {
-        const owing = this.branches.filter(x => x.Payable > 0);
+        const owing = this.branches.filter(x => x.Payable > 0 || (x.ServicePayable || 0) > 0);
 
         const live = this.challans.filter(x => x.Status === 'Paid');
 
@@ -894,7 +933,7 @@ export class VatPaymentParts
 
     get payableBranches(): BranchRow[]
     {
-        return this.shownBranches.filter(x => x.CanPay && x.Payable > 0);
+        return this.shownBranches.filter(x => x.CanPay && (x.Payable > 0 || (x.ServicePayable || 0) > 0));
     }
 
     get payTitle(): string
@@ -1300,10 +1339,14 @@ export class VatPaymentParts
                 ({
                     BranchId:x.BranchId,
                     BranchName:x.BranchName,
-                    Payable:x.VatPayable,
+                    // (a saved payment : the parts part and the
+                    // service charges part of what it settled)
+                    Payable:roundMoney(x.VatPayable - (x.ServiceAmount || 0)),
                     Reimbursement:x.Adjustment,
-                    PayText:x.PaidAmount > 0 ? String(x.PaidAmount) : '',
-                    AdjustText:x.Adjustment > 0 ? String(x.Adjustment) : ''
+                    PayText:x.PaidAmount - (x.ServiceAmount || 0) > 0 ? String(roundMoney(x.PaidAmount - (x.ServiceAmount || 0))) : '',
+                    AdjustText:x.Adjustment > 0 ? String(x.Adjustment) : '',
+                    Service:x.ServiceAmount || 0,
+                    ServiceText:(x.ServiceAmount || 0) > 0 ? String(x.ServiceAmount) : ''
                 })
             );
 
@@ -1346,10 +1389,12 @@ export class VatPaymentParts
                 ({
                     BranchId:x.BranchId,
                     BranchName:x.BranchName,
-                    Payable:x.Payable,
+                    Payable:Math.max(0, x.Payable),
                     Reimbursement:Math.max(0, x.Reimbursement),
                     PayText:'',
-                    AdjustText:''
+                    AdjustText:'',
+                    Service:Math.max(0, x.ServicePayable || 0),
+                    ServiceText:''
                 })
             );
 
@@ -1700,6 +1745,19 @@ export class VatPaymentParts
         this.payError = '';
     }
 
+    onServiceText(line: PayLine, value: string | number): void
+    {
+        line.ServiceText = String(value ?? '');
+
+        this.payError = '';
+    }
+
+    // the VAT on service charges paid for the branch
+    serviceOf(line: PayLine): number
+    {
+        return this.amountOf(line.ServiceText);
+    }
+
     private amountOf(text: string): number
     {
         const value = roundMoney(parseMoney(text));
@@ -1720,7 +1778,7 @@ export class VatPaymentParts
     // What stays payable in the branch after this challan
     leftOf(line: PayLine): number
     {
-        return roundMoney(line.Payable - this.payOf(line) - this.adjustOf(line));
+        return roundMoney(line.Payable - this.payOf(line) - this.adjustOf(line) + line.Service - this.serviceOf(line));
     }
 
     // Whole taka only : the paisa of a balance stays for the last challan
@@ -1733,6 +1791,10 @@ export class VatPaymentParts
         line.AdjustText = adjust > 0 ? String(adjust) : '';
 
         line.PayText = pay > 0 ? String(pay) : '';
+
+        const service = Math.floor(line.Service);
+
+        line.ServiceText = service > 0 ? String(service) : '';
 
         this.payError = '';
 
@@ -1755,14 +1817,23 @@ export class VatPaymentParts
 
         const adjust = parseMoney(line.AdjustText);
 
-        if ((line.PayText.trim() && (isNaN(pay) || pay < 0)) || (line.AdjustText.trim() && (isNaN(adjust) || adjust < 0)))
+        const service = parseMoney(line.ServiceText);
+
+        if ((line.PayText.trim() && (isNaN(pay) || pay < 0))
+            || (line.AdjustText.trim() && (isNaN(adjust) || adjust < 0))
+            || (line.ServiceText.trim() && (isNaN(service) || service < 0)))
         {
             return '0 or more';
         }
 
-        if (!Number.isInteger(this.payOf(line)) || !Number.isInteger(this.adjustOf(line)))
+        if (!Number.isInteger(this.payOf(line)) || !Number.isInteger(this.adjustOf(line)) || !Number.isInteger(this.serviceOf(line)))
         {
             return 'Whole taka only';
+        }
+
+        if (this.serviceOf(line) > line.Service)
+        {
+            return `Service charges at most ${this.money(line.Service)}`;
         }
 
         if (this.adjustOf(line) > line.Reimbursement)
@@ -1778,9 +1849,20 @@ export class VatPaymentParts
         return '';
     }
 
+    // the money of the payment : parts + service charges
     get payTotal(): number
     {
+        return roundMoney(this.payLines.reduce((sum, x) => sum + this.payOf(x) + this.serviceOf(x), 0));
+    }
+
+    get partsPayTotal(): number
+    {
         return roundMoney(this.payLines.reduce((sum, x) => sum + this.payOf(x), 0));
+    }
+
+    get serviceTotal(): number
+    {
+        return roundMoney(this.payLines.reduce((sum, x) => sum + this.serviceOf(x), 0));
     }
 
     get adjustTotal(): number
@@ -1801,6 +1883,13 @@ export class VatPaymentParts
                 if (settled > 0)
                 {
                     lines.push({ ledger:`VAT Payable - ${this.typeName}`, note:x.BranchName, debit:settled, credit:0 });
+                }
+
+                const service = this.serviceOf(x);
+
+                if (service > 0)
+                {
+                    lines.push({ ledger:this.page?.ServiceLedgerName || 'VAT Payable - Service Charges', note:x.BranchName, debit:service, credit:0 });
                 }
             });
 
@@ -1852,6 +1941,11 @@ export class VatPaymentParts
             return 'Posting Setup : the VAT Reimbursement ledger is not chosen.';
         }
 
+        if (this.partsPayTotal + this.adjustTotal > 0 && !this.page?.PayableLedgerCode)
+        {
+            return 'Posting Setup : the VAT Payable ledger is not chosen.';
+        }
+
         if (this.deskRemaining > 0)
         {
             return `${this.money(this.deskRemaining)} left to pay on the Payment Desk (Cash or Bank) : press Add.`;
@@ -1876,7 +1970,7 @@ export class VatPaymentParts
             return;
         }
 
-        const lines = this.payLines.filter(x => this.payOf(x) + this.adjustOf(x) > 0);
+        const lines = this.payLines.filter(x => this.payOf(x) + this.adjustOf(x) + this.serviceOf(x) > 0);
 
         const model: PayPartsVat =
         {
@@ -1884,7 +1978,7 @@ export class VatPaymentParts
             ChallanNo:this.challanNo.trim(),
             ChallanDate:VatPaymentParts.isoOf(this.challanDate),
             Narration:'',
-            Rows:lines.map(x => ({ BranchId:x.BranchId, Pay:this.payOf(x), Adjust:this.adjustOf(x) })),
+            Rows:lines.map(x => ({ BranchId:x.BranchId, Pay:this.payOf(x), Adjust:this.adjustOf(x), ServicePay:this.serviceOf(x) })),
             Credits:this.payTotal > 0 ? this.deskRows.map(x => ({ ...x })) : []
         };
 

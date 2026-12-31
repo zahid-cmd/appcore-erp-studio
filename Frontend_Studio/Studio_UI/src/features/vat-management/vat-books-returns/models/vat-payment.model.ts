@@ -69,6 +69,9 @@ export interface VatChallanBranchLine
     Adjustment: number;
 
     PaidAmount: number;
+
+    // the service charges part of PaidAmount (SP challans)
+    ServiceAmount?: number;
 }
 
 export interface VatPaymentPage
@@ -139,6 +142,9 @@ export interface VatPartsBranch
 
     Reimbursement: number;
 
+    // VAT Payable - Service Charges of the branch (SP only)
+    ServicePayable: number;
+
     CanPay: boolean;
 }
 
@@ -185,6 +191,14 @@ export interface VatPartsPage
 
     ReimbursementLedgerName: string;
 
+    // SP only (owner 2027-01-01) : service charges are paid on
+    // the same challan
+    WithService: boolean;
+
+    ServiceLedgerCode: string;
+
+    ServiceLedgerName: string;
+
     SetupNote: string;
 
     Branches: VatPartsBranch[];
@@ -204,7 +218,7 @@ export interface PayPartsVat
 
     Narration: string;
 
-    Rows: { BranchId: number; Pay: number; Adjust: number }[];
+    Rows: { BranchId: number; Pay: number; Adjust: number; ServicePay: number }[];
 
     Credits: VatPaymentCredit[];
 }

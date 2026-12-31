@@ -101,7 +101,7 @@
                                     <tr>
                                         <td>{{ e.DateText }}</td>
                                         <td>{{ e.VoucherNo }}</td>
-                                        <td>{{ e.Ledger === 'Payable' ? 'VAT Payable' : 'VAT Reimbursement' }}</td>
+                                        <td>{{ e.Ledger === 'Payable' ? 'VAT Payable' : e.Ledger === 'Service' ? 'VAT Payable - Service Charges' : 'VAT Reimbursement' }}</td>
                                         <td>{{ e.Narration }}</td>
                                         <td class="vpp-r">{{ e.DebitText }}</td>
                                         <td class="vpp-r">{{ e.CreditText }}</td>
@@ -144,7 +144,7 @@
     [items]="summaryItems"
     noun="branches"
     art="cash"
-    [note]="'VAT Payable - ' + type + ' is cleared by branch; adjustments come from VAT Reimbursement - ' + type">
+    [note]="'VAT Payable - ' + type + ' is cleared by branch; adjustments come from VAT Reimbursement - ' + type + (withService ? '; service charges are paid on the same challan' : '')">
 </app-summary-line>
 
 <input
@@ -252,10 +252,15 @@
                         <tr>
                             <th class="vpp-c">#</th>
                             <th>Branch</th>
-                            <th class="vpp-r">VAT Payable</th>
+                            <th class="vpp-r">{{ withService ? 'Parts VAT' : 'VAT Payable' }}</th>
                             <th class="vpp-r">Reimbursement</th>
                             <th class="vpp-r vpp-in">Adjust</th>
                             <th class="vpp-r vpp-in">Pay</th>
+                            @if (withService)
+                            {
+                                <th class="vpp-r">Service VAT</th>
+                                <th class="vpp-r vpp-in">Pay Service</th>
+                            }
                             <th class="vpp-r">Left</th>
                             <th class="vpp-c">
                                 <button
@@ -312,6 +317,23 @@
                                         (input)="onPayText(line, $any($event.target).value)">
                                 </td>
 
+                                @if (withService)
+                                {
+                                    <td class="vpp-r">{{ money(line.Service) }}</td>
+
+                                    <td class="vpp-r vpp-in">
+                                        <input
+                                            type="text"
+                                            inputmode="numeric"
+                                            class="vpp-amount"
+                                            placeholder="0"
+                                            [attr.aria-label]="'Pay service charges VAT for ' + line.BranchName"
+                                            [disabled]="line.Service <= 0"
+                                            [value]="line.ServiceText"
+                                            (input)="onServiceText(line, $any($event.target).value)">
+                                    </td>
+                                }
+
                                 <td class="vpp-r">{{ money(leftOf(line)) }}</td>
 
                                 <td class="vpp-c">
@@ -336,7 +358,12 @@
                             <td></td>
                             <td></td>
                             <td class="vpp-r">{{ money(adjustTotal) }}</td>
-                            <td class="vpp-r">{{ money(payTotal) }}</td>
+                            <td class="vpp-r">{{ money(partsPayTotal) }}</td>
+                            @if (withService)
+                            {
+                                <td></td>
+                                <td class="vpp-r">{{ money(serviceTotal) }}</td>
+                            }
                             <td></td>
                             <td></td>
                         </tr>

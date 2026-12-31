@@ -150,6 +150,8 @@ public class VatChallanBranchesConfiguration
 
         builder.Property(x => x.PaidAmount).HasPrecision(18, 2);
 
+        builder.Property(x => x.ServiceAmount).HasPrecision(18, 2);
+
         builder.Property(x => x.JournalVoucherNo).IsRequired().HasMaxLength(50);
     }
 }

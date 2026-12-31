@@ -60,6 +60,99 @@ Routes =
                             )
                     }
                 ]
+            },
+
+            //===========================================================
+            // Purchase Book (Mushak 6.1; hand-written, read only,
+            // owner 2027-01-01). Menu made by
+            // VatManagement_Navigation.sql.
+            //===========================================================
+
+            {
+                path:'purchase-book',
+
+                data:
+                {
+                    breadcrumb:'Purchase Book'
+                },
+
+                loadComponent:() =>
+                    import(
+                        '../pages/vat-book/vat-book'
+                    )
+                    .then(
+                        m =>
+                            m.VatBookPage
+                    )
+            },
+
+            //===========================================================
+            // Sales Book (Mushak 6.2; the same hand-written page,
+            // owner 2027-01-01)
+            //===========================================================
+
+            {
+                path:'sales-book',
+
+                data:
+                {
+                    breadcrumb:'Sales Book'
+                },
+
+                loadComponent:() =>
+                    import(
+                        '../pages/vat-book/vat-book'
+                    )
+                    .then(
+                        m =>
+                            m.VatBookPage
+                    )
+            },
+
+            //===========================================================
+            // Purchase Sales Book (Mushak 6.2.1; the same hand-written
+            // page, owner 2027-01-01)
+            //===========================================================
+
+            {
+                path:'purchase-sales-book',
+
+                data:
+                {
+                    breadcrumb:'Purchase & Sale Book'
+                },
+
+                loadComponent:() =>
+                    import(
+                        '../pages/vat-book/vat-book'
+                    )
+                    .then(
+                        m =>
+                            m.VatBookPage
+                    )
+            },
+
+            //===========================================================
+            // VAT Returns (Mushak 9.1 worksheet; the same hand-written
+            // page, owner 2027-01-01)
+            //===========================================================
+
+            {
+                path:'vat-returns',
+
+                data:
+                {
+                    breadcrumb:'VAT Returns'
+                },
+
+                loadComponent:() =>
+                    import(
+                        '../pages/vat-book/vat-book'
+                    )
+                    .then(
+                        m =>
+                            m.VatBookPage
+                    )
             }
 
         ]

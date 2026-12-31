@@ -115,7 +115,8 @@ function toChallan(x: any): VatChallanRow
                     BranchName:text(b, 'BranchName'),
                     VatPayable:num(b, 'VatPayable'),
                     Adjustment:num(b, 'Adjustment'),
-                    PaidAmount:num(b, 'PaidAmount')
+                    PaidAmount:num(b, 'PaidAmount'),
+                    ServiceAmount:num(b, 'ServiceAmount')
                 }))
     };
 }
@@ -273,6 +274,9 @@ export class VatPaymentService
                         PayableLedgerName:text(x, 'PayableLedgerName'),
                         ReimbursementLedgerCode:text(x, 'ReimbursementLedgerCode'),
                         ReimbursementLedgerName:text(x, 'ReimbursementLedgerName'),
+                        WithService:!!pick(x, 'WithService'),
+                        ServiceLedgerCode:text(x, 'ServiceLedgerCode'),
+                        ServiceLedgerName:text(x, 'ServiceLedgerName'),
                         SetupNote:text(x, 'SetupNote'),
                         Branches:
                             ((pick(x, 'Branches') ?? []) as any[]).map
@@ -283,6 +287,7 @@ export class VatPaymentService
                                     BranchName:text(b, 'BranchName'),
                                     Payable:num(b, 'Payable'),
                                     Reimbursement:num(b, 'Reimbursement'),
+                                    ServicePayable:num(b, 'ServicePayable'),
                                     CanPay:!!pick(b, 'CanPay')
                                 })
                             ),

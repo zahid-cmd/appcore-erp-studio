@@ -271,6 +271,8 @@ public class VatRegisterConfiguration
                .HasPrecision(7, 2);
         builder.Property(x => x.VatAmount)
                .HasPrecision(18, 2);
+        builder.Property(x => x.VatAtSource)
+               .HasPrecision(18, 2);
         builder.Property(x => x.VatClaimable)
                .HasPrecision(18, 2);
         builder.Property(x => x.VatLedgerCode)

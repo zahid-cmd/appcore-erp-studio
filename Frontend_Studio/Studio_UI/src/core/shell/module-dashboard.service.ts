@@ -29,7 +29,9 @@ export const MODULE_DASHBOARDS:
 
     'registration-management':'/registration-management/dashboard',
 
-    'inventory-management':'/inventory-management/dashboard'
+    'inventory-management':'/inventory-management/dashboard',
+
+    'human-resource-manangement':'/human-resource-manangement/dashboard'
 };
 
 const pathOf =

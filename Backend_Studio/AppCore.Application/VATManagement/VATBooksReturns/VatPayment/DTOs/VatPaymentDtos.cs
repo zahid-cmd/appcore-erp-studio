@@ -164,6 +164,9 @@ public class VatChallanBranchLineDto
     public decimal Adjustment { get; set; }
 
     public decimal PaidAmount { get; set; }
+
+    // the service charges part of PaidAmount (SP challans)
+    public decimal ServiceAmount { get; set; }
 }
 
 
@@ -281,6 +284,15 @@ public class VatPartsPageDto
 
     public string ReimbursementLedgerName { get; set; } = string.Empty;
 
+    // (owner 2027-01-01) SP only : the ledger of "VAT - Service
+    // Charges" (VAT-SV), paid on the same challan ('' = not set,
+    // or another type)
+    public bool WithService { get; set; }
+
+    public string ServiceLedgerCode { get; set; } = string.Empty;
+
+    public string ServiceLedgerName { get; set; } = string.Empty;
+
     public string SetupNote { get; set; } = string.Empty;
 
     public List<VatPartsBranchDto> Branches { get; set; } = new();
@@ -301,6 +313,10 @@ public class VatPartsBranchDto
 
     // debit balance of VAT Reimbursement in the branch
     public decimal Reimbursement { get; set; }
+
+    // credit balance of VAT Payable - Service Charges in the
+    // branch (SP only)
+    public decimal ServicePayable { get; set; }
 
     public bool CanPay { get; set; }
 }
@@ -348,4 +364,8 @@ public class PayPartsVatRowDto
 
     // taken from the VAT Reimbursement balance of the branch
     public decimal Adjust { get; set; }
+
+    // paid by Cash / Bank against VAT Payable - Service Charges
+    // (SP only; nothing can be adjusted against it)
+    public decimal ServicePay { get; set; }
 }

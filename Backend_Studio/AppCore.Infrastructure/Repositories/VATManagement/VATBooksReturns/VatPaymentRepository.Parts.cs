@@ -54,6 +54,16 @@ namespace AppCore.Infrastructure.Repositories.VATManagement.VATBooksReturns;
 //   (all three types, MB too). Without one a branch pays its own.
 // Cancel : the shared Cancel (the Payment Voucher and every Journal
 //   Voucher of the challan are cancelled).
+//
+// Service charges (owner 2027-01-01) : the workshop bill carries
+//   parts and service charges, and both are deposited by the same
+//   challan. So the Spare Parts & Lubricants payment also pays the
+//   balance of VAT Payable - Service Charges (VAT-SV) of each
+//   branch : a second amount on the branch, in the same Payment
+//   Voucher (Dr VAT Payable - Service Charges). Services carry no
+//   input VAT : nothing is adjusted against it. The two ledgers
+//   stay separate. VatChallanBranches.ServiceAmount keeps the
+//   service part of the money paid.
 //===============================================================
 
 public partial class VatPaymentRepository
@@ -69,6 +79,23 @@ public partial class VatPaymentRepository
         _context.Set<VatChallanBranches>();
 
     private sealed record PartsKind(string Type, string Name, string PurposePayable, string PurposeReimbursement, string Prefix);
+
+    // the VAT on service charges : paid with the spare parts
+    private const string PurposeService = "VAT-SV";
+
+    // '' : the type has no service charges, the purpose has no
+    // ledger, or it is the parts ledger itself (never counted twice)
+    private string ServiceCodeOf(PartsKind kind, string payableCode)
+    {
+        if (kind.Type != ProductSp)
+        {
+            return string.Empty;
+        }
+
+        string code = PostingLedgerCodes.TryGet(_context, PurposeService);
+
+        return string.Equals(code, payableCode, StringComparison.OrdinalIgnoreCase) ? string.Empty : code;
+    }
 
     private static PartsKind KindOf(string? productType)
     {
@@ -169,8 +196,10 @@ public partial class VatPaymentRepository
 
         string reimbursementCode = PostingLedgerCodes.TryGet(_context, kind.PurposeReimbursement);
 
+        string serviceCode = ServiceCodeOf(kind, payableCode);
+
         Dictionary<string, VoucherLedgerDto> ledgers =
-            await _ledgers.GetByCodesAsync(new[] { payableCode, reimbursementCode }.Where(x => x.Length > 0));
+            await _ledgers.GetByCodesAsync(new[] { payableCode, reimbursementCode, serviceCode }.Where(x => x.Length > 0));
 
         string NameOf(string code) =>
             code.Length > 0 && ledgers.TryGetValue(code, out VoucherLedgerDto? ledger) ? ledger.LedgerName : string.Empty;
@@ -186,16 +215,19 @@ public partial class VatPaymentRepository
 
         Dictionary<long, decimal> reimbursement = await BalanceByBranchAsync(reimbursementCode, false);
 
+        Dictionary<long, decimal> service = await BalanceByBranchAsync(serviceCode, true);
+
         List<VatPartsBranchDto> rows =
             branches.Keys
-                .Where(id => payable.GetValueOrDefault(id) != 0m || reimbursement.GetValueOrDefault(id) != 0m)
+                .Where(id => payable.GetValueOrDefault(id) != 0m || reimbursement.GetValueOrDefault(id) != 0m || service.GetValueOrDefault(id) != 0m)
                 .Select(id => new VatPartsBranchDto
                 {
                     BranchId = id,
                     BranchName = branches[id],
                     Payable = payable.GetValueOrDefault(id),
                     Reimbursement = reimbursement.GetValueOrDefault(id),
-                    CanPay = payable.GetValueOrDefault(id) > 0m && (head.Exists ? head.IsHeadOffice : id == branchId)
+                    ServicePayable = service.GetValueOrDefault(id),
+                    CanPay = (payable.GetValueOrDefault(id) > 0m || service.GetValueOrDefault(id) > 0m) && (head.Exists ? head.IsHeadOffice : id == branchId)
                 })
                 .OrderBy(x => x.BranchName)
                 .ToList();
@@ -205,7 +237,7 @@ public partial class VatPaymentRepository
         //-------------------------------------------------------
 
         List<string> codes =
-            new[] { payableCode, reimbursementCode, payableCode.ToUpperInvariant(), reimbursementCode.ToUpperInvariant() }
+            new[] { payableCode, reimbursementCode, serviceCode, payableCode.ToUpperInvariant(), reimbursementCode.ToUpperInvariant(), serviceCode.ToUpperInvariant() }
                 .Where(x => x.Length > 0)
                 .Distinct()
                 .ToList();
@@ -254,6 +286,11 @@ public partial class VatPaymentRepository
                     ? $"Posting Setup : \"VAT Reimbursement - {kind.Name}\" ({kind.PurposeReimbursement}) has no ledger : no adjustment is possible until it is chosen."
                     : string.Empty;
 
+        if (setupNote.Length == 0 && kind.Type == ProductSp && serviceCode.Length == 0)
+        {
+            setupNote = $"Posting Setup : \"VAT - Service Charges\" ({PurposeService}) has no ledger of its own : the VAT on service charges cannot be paid here until it is chosen.";
+        }
+
         return new VatPartsPageDto
         {
             ProductType = kind.Type,
@@ -268,6 +305,9 @@ public partial class VatPaymentRepository
             PayableLedgerName = NameOf(payableCode),
             ReimbursementLedgerCode = reimbursementCode,
             ReimbursementLedgerName = NameOf(reimbursementCode),
+            WithService = kind.Type == ProductSp,
+            ServiceLedgerCode = serviceCode,
+            ServiceLedgerName = NameOf(serviceCode),
             SetupNote = setupNote,
             Branches = rows,
             Entries =
@@ -276,7 +316,10 @@ public partial class VatPaymentRepository
                     VoucherDate = DateText(x.VoucherDate),
                     VoucherNo = x.VoucherNo,
                     BranchName = branches.GetValueOrDefault(x.BranchId, string.Empty),
-                    Ledger = string.Equals(x.LedgerCode, payableCode, StringComparison.OrdinalIgnoreCase) ? "Payable" : "Reimbursement",
+                    Ledger =
+                        string.Equals(x.LedgerCode, payableCode, StringComparison.OrdinalIgnoreCase) ? "Payable"
+                        : serviceCode.Length > 0 && string.Equals(x.LedgerCode, serviceCode, StringComparison.OrdinalIgnoreCase) ? "Service"
+                        : "Reimbursement",
                     Narration = x.Narration,
                     Debit = x.Debit,
                     Credit = x.Credit
@@ -313,7 +356,8 @@ public partial class VatPaymentRepository
                                 BranchName = b.BranchName,
                                 VatPayable = b.VatPayable,
                                 Adjustment = b.Adjustment,
-                                PaidAmount = b.PaidAmount
+                                PaidAmount = b.PaidAmount,
+                                ServiceAmount = b.ServiceAmount
                             })
                             .ToList()
                 }).ToList()
@@ -359,7 +403,7 @@ public partial class VatPaymentRepository
 
         List<PayPartsVatRowDto> typed =
             (dto.Rows ?? new List<PayPartsVatRowDto>())
-                .Where(x => x.BranchId > 0 && (x.Pay != 0m || x.Adjust != 0m))
+                .Where(x => x.BranchId > 0 && (x.Pay != 0m || x.Adjust != 0m || x.ServicePay != 0m))
                 .ToList();
 
         if (typed.Count == 0)
@@ -374,19 +418,37 @@ public partial class VatPaymentRepository
 
         foreach (PayPartsVatRowDto row in typed)
         {
-            if (row.Pay < 0m || row.Adjust < 0m || !Taka.IsWhole(row.Pay) || !Taka.IsWhole(row.Adjust))
+            if (row.Pay < 0m || row.Adjust < 0m || row.ServicePay < 0m
+                || !Taka.IsWhole(row.Pay) || !Taka.IsWhole(row.Adjust) || !Taka.IsWhole(row.ServicePay))
             {
                 throw new InvalidOperationException("Pay and Adjust must be 0 or more, in whole taka (no paisa).");
             }
+
+            if (row.ServicePay > 0m && kind.Type != ProductSp)
+            {
+                throw new InvalidOperationException("The VAT on service charges is paid on the Spare Parts & Lubricants payment only.");
+            }
         }
 
-        decimal paid = typed.Sum(x => x.Pay);
+        // the service charges part of the money (SP only)
+        decimal servicePaid = typed.Sum(x => x.ServicePay);
+
+        // the whole money : parts + service charges
+        decimal paid = typed.Sum(x => x.Pay) + servicePaid;
 
         decimal adjustment = typed.Sum(x => x.Adjust);
 
         decimal settled = paid + adjustment;
 
         string payableCode = PostingLedgerCodes.Get(_context, kind.PurposePayable);
+
+        string serviceCode = ServiceCodeOf(kind, payableCode);
+
+        if (servicePaid > 0m && serviceCode.Length == 0)
+        {
+            throw new InvalidOperationException(
+                $"Posting Setup : choose the ledger of \"VAT - Service Charges\" ({PurposeService}) before paying the VAT on service charges.");
+        }
 
         string reimbursementCode =
             adjustment > 0m
@@ -424,6 +486,8 @@ public partial class VatPaymentRepository
 
                 Dictionary<long, decimal> reimbursement = await BalanceByBranchAsync(reimbursementCode, false);
 
+                Dictionary<long, decimal> service = await BalanceByBranchAsync(serviceCode, true);
+
                 foreach (PayPartsVatRowDto row in typed)
                 {
                     if (!allowed.TryGetValue(row.BranchId, out string? name))
@@ -448,6 +512,14 @@ public partial class VatPaymentRepository
                     {
                         throw new InvalidOperationException(
                             $"{name} : the adjustment ({Money(row.Adjust)}) is more than its open VAT Reimbursement balance ({Money(open)}).");
+                    }
+
+                    decimal serviceOwed = Math.Max(0m, service.GetValueOrDefault(row.BranchId));
+
+                    if (row.ServicePay > serviceOwed)
+                    {
+                        throw new InvalidOperationException(
+                            $"{name} : service charges {Money(row.ServicePay)} is more than its VAT payable on service charges ({Money(serviceOwed)}).");
                     }
                 }
 
@@ -554,6 +626,7 @@ public partial class VatPaymentRepository
                 string narration =
                     string.IsNullOrWhiteSpace(dto.Narration)
                         ? $"VAT payment {paymentNo} ({kind.Name}) : {ChallanText(challanNo)}, paid {challanDate:dd-MMM-yyyy}, {branchText}, VAT payable {Money(settled)}"
+                          + (servicePaid > 0m ? $" (service charges {Money(servicePaid)})" : string.Empty)
                           + (adjustment > 0m ? $", adjusted {Money(adjustment)} from VAT Reimbursement" : string.Empty)
                           + (paid > 0m ? $", paid {Money(paid)} by {payMode}" : string.Empty)
                         : dto.Narration.Trim();
@@ -588,6 +661,18 @@ public partial class VatPaymentRepository
                                             ForBranchId = x.BranchId != branchId ? x.BranchId : null,
                                             ForBranchName = x.BranchId != branchId ? allowed[x.BranchId] : string.Empty
                                         })
+                                        // the service charges of the branch : its own ledger
+                                        .Concat(
+                                            typed.Where(x => x.ServicePay > 0m)
+                                                .Select(x => new PaymentVoucherDebitDto
+                                                {
+                                                    LedgerType = LedgerTypeGeneral,
+                                                    LedgerCode = serviceCode,
+                                                    Amount = x.ServicePay,
+                                                    ShortNotes = Limit($"{paymentNo} Challan {challanNo} : service charges, {allowed[x.BranchId]}", 250),
+                                                    ForBranchId = x.BranchId != branchId ? x.BranchId : null,
+                                                    ForBranchName = x.BranchId != branchId ? allowed[x.BranchId] : string.Empty
+                                                }))
                                         .ToList(),
                                 Credits = credits
                             },
@@ -694,9 +779,10 @@ public partial class VatPaymentRepository
                             LineNo = ++lineNo,
                             BranchId = row.BranchId,
                             BranchName = Limit(allowed[row.BranchId], 200),
-                            VatPayable = row.Pay + row.Adjust,
+                            VatPayable = row.Pay + row.ServicePay + row.Adjust,
                             Adjustment = row.Adjust,
-                            PaidAmount = row.Pay,
+                            PaidAmount = row.Pay + row.ServicePay,
+                            ServiceAmount = row.ServicePay,
                             JournalVoucherId = journal?.JournalVoucherId,
                             JournalVoucherNo = Limit(journal?.VoucherNo, 50)
                         });
@@ -706,7 +792,7 @@ public partial class VatPaymentRepository
                     string.Join(" + ", new[] { payment?.VoucherNo }.Concat(journals.Values.Select(x => x.VoucherNo)).Where(x => !string.IsNullOrEmpty(x)));
 
                 AddHistory(challan.VatChallanId, "Create", "VAT Paid",
-                    $"{paymentNo} ({kind.Name}) : {ChallanText(challanNo)} ({challanDate:dd-MMM-yyyy}), {branchText}, VAT payable {Money(settled)}, adjustment {Money(adjustment)}, paid {Money(paid)}. Vouchers : {vouchers}.",
+                    $"{paymentNo} ({kind.Name}) : {ChallanText(challanNo)} ({challanDate:dd-MMM-yyyy}), {branchText}, VAT payable {Money(settled)}, adjustment {Money(adjustment)}, paid {Money(paid)}{(servicePaid > 0m ? $" (service charges {Money(servicePaid)})" : string.Empty)}. Vouchers : {vouchers}.",
                     userId);
 
                 try
