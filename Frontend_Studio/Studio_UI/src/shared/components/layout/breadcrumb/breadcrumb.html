@@ -13,6 +13,7 @@
     <ng-container
         *ngFor="
             let item of breadcrumbs;
+            let first = first;
             let last = last
         ">
 
@@ -25,12 +26,30 @@
 
         <span
             class="breadcrumb-item"
-            [class.active]="last">
+            [class.active]="last"
+            [class.breadcrumb-link]="first && !!moduleDashboard"
+            [attr.title]="first && moduleDashboard ? 'Open the dashboard of this module' : null"
+            (click)="openModule(first)">
 
             {{ item.label }}
 
         </span>
 
     </ng-container>
+
+    <!-- Back to Dashboard : only on a page opened from a module
+         dashboard (owner 2027-01-01) -->
+    <button
+        *ngIf="backUrl"
+        type="button"
+        class="breadcrumb-back"
+        title="Back to the dashboard this page was opened from"
+        (click)="goBack()">
+
+        <i class="fas fa-arrow-left"></i>
+
+        Dashboard
+
+    </button>
 
 </div>

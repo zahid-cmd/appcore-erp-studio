@@ -70,13 +70,39 @@ export const salesOperationsRoutes:
             )
     },
 
+    //===========================================================
+    // Dashboard (hand-written, owner 2027-01-01) : the module's
+    // own dashboard, opened by a click on the module in the
+    // sidebar. Not a menu page : never run Menu / Submenu Sync
+    // for it.
+    //===========================================================
+
+    {
+        path:'dashboard',
+
+        data:
+        {
+            breadcrumb:'Dashboard'
+        },
+
+        loadComponent:() =>
+            import(
+                '../dashboard/sales-dashboard'
+            )
+            .then(
+                m =>
+                    m.SalesDashboardPage
+            )
+    },
+
     {
         path:'',
 
-        redirectTo:'motor-bike-sales',
+        redirectTo:'dashboard',
 
         pathMatch:'full'
     },
+
     //===========================================================
     // Sales Setup (hand-written, 2026-11-15) : Bike Accessory
     // Schemes, PDI Templates

@@ -2160,6 +2160,14 @@ public static class DependencyInjection
             AppCore.Infrastructure.Repositories.WarrantyManagement.SalesWarranty.WarrantyDashboardRepository
         >();
 
+        // Sales Operations Dashboard (the module's own dashboard,
+        // MANUAL : read only; owner 2027-01-01)
+        services.AddScoped
+        <
+            AppCore.Application.SalesOperations.MotorBikeSales.ISalesDashboardRepository,
+            AppCore.Infrastructure.Repositories.SalesOperations.MotorBikeSales.SalesDashboardRepository
+        >();
+
         // Human Resource : leave encashment policies (MANUAL :
         // hand-written page,
         // HumanResource_EncashmentPolicies_Engine.sql; NO Code Sync)

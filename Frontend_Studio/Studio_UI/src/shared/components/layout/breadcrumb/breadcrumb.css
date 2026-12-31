@@ -219,3 +219,53 @@
         font-size:10px;
     }
 }
+/* =====================================================
+   MODULE DASHBOARD (owner 2027-01-01)
+   the module name opens its dashboard; Back to Dashboard
+   sits at the right of the bar
+===================================================== */
+
+.breadcrumb-item.breadcrumb-link
+{
+    cursor:pointer;
+}
+
+.breadcrumb-back
+{
+    display:inline-flex;
+
+    align-items:center;
+
+    gap:8px;
+
+    margin-left:auto;
+
+    min-height:30px;
+
+    padding:0 14px;
+
+    border-radius:8px;
+
+    border:1px solid #b8d4ff;
+
+    background:#ffffff;
+
+    color:#2563eb;
+
+    font-family:inherit;
+
+    font-size:13px;
+
+    font-weight:600;
+
+    cursor:pointer;
+
+    transition:all .20s ease;
+}
+
+.breadcrumb-back:hover
+{
+    background:#eef4ff;
+
+    border-color:#93c5fd;
+}

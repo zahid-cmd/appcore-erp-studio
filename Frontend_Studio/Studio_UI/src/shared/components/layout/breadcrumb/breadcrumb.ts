@@ -33,6 +33,12 @@ import
 }
 from 'rxjs';
 
+import
+{
+    ModuleDashboardService
+}
+from '../../../../core/shell/module-dashboard.service';
+
 
 //===============================================================
 // Breadcrumb Item
@@ -84,6 +90,16 @@ implements OnInit, OnDestroy
     // Fields
     //===========================================================
 
+    // Back to Dashboard (owner 2027-01-01) : the dashboard this
+    // page was opened from ('' : no button)
+    backUrl =
+        '';
+
+    // The dashboard of the module of this page ('' : none, or
+    // the page is the dashboard) : the module name opens it
+    moduleDashboard =
+        '';
+
     private readonly destroy$ =
         new Subject<void>();
 
@@ -100,7 +116,9 @@ implements OnInit, OnDestroy
     (
         private readonly router: Router,
 
-        private readonly cdr: ChangeDetectorRef
+        private readonly cdr: ChangeDetectorRef,
+
+        private readonly dashboards: ModuleDashboardService
     )
     {
     }
@@ -196,6 +214,14 @@ implements OnInit, OnDestroy
                 this.router.routerState.snapshot.root
             );
 
+
+        this.backUrl =
+            this.dashboards.returnFor(this.router.url);
+
+        this.moduleDashboard =
+            this.dashboards.isDashboard(this.router.url)
+                ? ''
+                : this.dashboards.dashboardOf(this.router.url);
 
         this.cdr.detectChanges();
 
@@ -344,5 +370,27 @@ implements OnInit, OnDestroy
 
             items
         );
+    }
+
+    //===========================================================
+    // Module Dashboard
+    //===========================================================
+
+    goBack():
+        void
+    {
+        if (this.backUrl)
+        {
+            void this.router.navigateByUrl(this.backUrl);
+        }
+    }
+
+    openModule(first: boolean):
+        void
+    {
+        if (first && this.moduleDashboard)
+        {
+            void this.router.navigateByUrl(this.moduleDashboard);
+        }
     }
 }

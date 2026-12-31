@@ -1,0 +1,83 @@
+/* (the layout of every list page : full height, no page scroll) */
+@import '../../../shared/styles/app-list-page.css';
+
+/* the dashboard look : one frame for every module dashboard, first
+   drawn for the Warranty Dashboard (owner 2027-01-01) */
+@import '../../warranty-management/warranty-control/pages/warranty-dashboard/warranty-dashboard.css';
+
+/* =========================================================
+   Sales Operations Dashboard (owner 2027-01-01)
+     figures    four cards : sold, value, collected, cash
+     pipeline   quotation -> booking -> not delivered -> delivered
+     lists      Sales By Type, Top Models, Needs Attention
+   Read only. No page scroll : only the lists scroll, inside.
+   ========================================================= */
+
+.sdb-figs
+{
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+}
+
+/* the fourth card and the fourth stage */
+.wdb-k4 { --tint: rgba(14, 165, 233, .18); --tone: #0369a1; --tone-bg: #e0f2fe; }
+
+.wdb-s4 { --ring: #7dd3fc; --glow: #f0f9ff; --num: #0369a1; }
+
+.sdb-lists
+{
+    flex: 1 1 auto;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.15fr);
+    gap: 14px;
+}
+
+.sdb-lists > .wdb-card
+{
+    min-height: 0;
+}
+
+.sdb-bar-row
+{
+    display: grid;
+    grid-template-columns: 118px minmax(0, 1fr) 34px 96px;
+    align-items: center;
+    gap: 10px;
+    font-size: 12.5px;
+    color: var(--wdb-ink);
+}
+
+.sdb-bar-units
+{
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.sdb-bar-value
+{
+    text-align: right;
+    color: var(--wdb-soft);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+/* a row that opens nothing */
+.sdb-plain
+{
+    cursor: default;
+}
+
+@media (max-width: 1300px)
+{
+    .sdb-figs
+    {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .sdb-lists
+    {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+}

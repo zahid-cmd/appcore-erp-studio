@@ -110,6 +110,15 @@ const FIT_SAFETY =
 // Component
 //===============================================================
 
+// Module Dashboards (owner 2027-01-01) : a click on a module
+// that has a dashboard of its own opens it
+import
+{
+    MODULE_DASHBOARDS
+}
+from '../shell/module-dashboard.service';
+
+
 @Component(
 {
     selector:
@@ -602,6 +611,30 @@ implements
             return;
         }
 
+        //=======================================================
+        // Module Dashboard (owner 2027-01-01) : a module that
+        // has its own dashboard opens it on the FIRST click, also
+        // when the module is already open (the user is on one of
+        // its pages). It closes only by a click on the dashboard.
+        //=======================================================
+
+        const ownDashboard =
+            this.dashboardOf(module);
+
+        if
+        (
+            module.expanded
+            &&
+            ownDashboard
+            &&
+            this.router.url.split('?')[0] !== ownDashboard
+        )
+        {
+            void this.router.navigateByUrl(ownDashboard);
+
+            return;
+        }
+
         if
         (
             module.expanded
@@ -629,6 +662,40 @@ implements
 
         module.expanded =
             true;
+
+        //=======================================================
+        // Module Dashboard (owner 2027-01-01) : a module that
+        // has its own dashboard opens it on the right; its menus
+        // open below as before
+        //=======================================================
+
+        const dashboard =
+            this.dashboardOf(module);
+
+        if
+        (
+            dashboard
+            &&
+            this.router.url.split('?')[0] !== dashboard
+        )
+        {
+            void this.router.navigateByUrl(dashboard);
+        }
+    }
+
+    // The dashboard address of a module ('' : it has none yet).
+    // A module is known by the first part of its page addresses.
+    private dashboardOf
+    (
+        module:
+            SidebarModule
+    ):
+        string
+    {
+        const route =
+            module.menus.flatMap(menu => menu.submenus)[0]?.route ?? '';
+
+        return MODULE_DASHBOARDS[route.split('/')[1] ?? ''] ?? '';
     }
 
 
@@ -875,6 +942,32 @@ implements
                 );
             }
         );
+
+        //=======================================================
+        // On a module dashboard no page is active : its module
+        // stays open, so the menus can be opened from there
+        //=======================================================
+
+        if
+        (
+            currentModuleId === null
+        )
+        {
+            const onDashboard =
+                this.modules.find(
+                    module =>
+                        this.dashboardOf(module) === url
+                );
+
+            if
+            (
+                onDashboard
+            )
+            {
+                onDashboard.expanded =
+                    true;
+            }
+        }
 
         //=======================================================
         // Update Central Navigation Context
