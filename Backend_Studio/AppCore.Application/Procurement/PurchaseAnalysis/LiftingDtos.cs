@@ -415,3 +415,34 @@ public class LiftingAnalysisDto
 
     public List<LiftingAnalysisLineDto> Lines { get; set; } = new();
 }
+
+
+//===============================================================
+// History of the page (the list's History icon) : one row per
+// save / delete / restore of a lifting, newest first
+//===============================================================
+
+public class LiftingHistoryItemDto
+{
+    // Created / Changed / Deleted / Restored
+    public string ActivityType { get; set; } = string.Empty;
+
+    public string ActivityTitle { get; set; } = string.Empty;
+
+    public string ActivityDescription { get; set; } = string.Empty;
+
+    public string PerformedByName { get; set; } = string.Empty;
+
+    public DateTime PerformedDate { get; set; }
+}
+
+
+//===============================================================
+// The answer of Restore
+//===============================================================
+
+public class LiftingRestoredDto
+{
+    // the lifting no
+    public string Code { get; set; } = string.Empty;
+}

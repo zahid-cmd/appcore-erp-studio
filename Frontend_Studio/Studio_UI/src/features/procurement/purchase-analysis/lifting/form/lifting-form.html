@@ -398,9 +398,13 @@
                                 <span class="lf-head-unit">{{ analysisUnit === 'Tk' ? 'Value (Tk)' : 'Units' }}</span>
                             </header>
 
-                            @if (!analysis)
+                            @if (analysisFailed)
                             {
-                                <div class="lf-empty"><i class="fas fa-spinner fa-spin"></i> Reading the purchases...</div>
+                                <div class="lf-empty"><i class="fas fa-circle-info"></i> The purchases could not be read. Open the lifting again.</div>
+                            }
+                            @else if (!analysis)
+                            {
+                                <div class="lf-empty"><app-orbit-loader></app-orbit-loader></div>
                             }
                             @else
                             {

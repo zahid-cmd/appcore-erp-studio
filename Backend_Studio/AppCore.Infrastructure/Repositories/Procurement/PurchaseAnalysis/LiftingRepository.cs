@@ -189,6 +189,27 @@ public class LiftingRepository
         public long Value { get; set; }
     }
 
+    // the most recently deleted lifting of a page
+    private sealed class DeletedRow
+    {
+        public long LiftingId { get; set; }
+        public string LiftingNo { get; set; } = string.Empty;
+        public string TargetKind { get; set; } = string.Empty;
+        public long BrandId { get; set; }
+        public string SupplierCode { get; set; } = string.Empty;
+        public long BranchId { get; set; }
+        public DateOnly StartMonth { get; set; }
+    }
+
+    private sealed class HistoryRow
+    {
+        public string LiftingNo { get; set; } = string.Empty;
+        public string Action { get; set; } = string.Empty;
+        public string UserName { get; set; } = string.Empty;
+        public DateTime ChangedDate { get; set; }
+        public int Lines { get; set; }
+    }
+
     // a line of a lifting
     private readonly record struct LineKey
     (
@@ -321,6 +342,22 @@ public class LiftingRepository
     )
     {
         return Enumerable.Range(0, 12).Select(i => startMonth.AddMonths(i)).ToList();
+    }
+
+    // a Closed target year (its 12 months are over) is locked :
+    // no change, no delete (owner 2027-01-01 ; the targets back
+    // the HR incentive)
+    private static void RequireOpen
+    (
+        HeadRow head,
+        string doing
+    )
+    {
+        if (StatusOf(head.StartMonth) == "Closed")
+        {
+            throw new InvalidOperationException(
+                $"{head.LiftingNo} ({YearText(head.StartMonth)}) is Closed : a closed target year cannot be {doing}.");
+        }
     }
 
     private static string StatusOf
@@ -841,17 +878,25 @@ public class LiftingRepository
 
         if (await ReturnsTableExistsAsync())
         {
+            // value WITH VAT on both sides (owner 2027-01-01) : a
+            // return takes back its share of the purchase line's
+            // own total (the supplier payable), not the stock
+            // cost, so a purchase returned in full nets to zero
             moves +=
-                @"
+                $@"
                UNION ALL
                SELECT COALESCE(r.""SupplierCode"", '')                       AS ""SupplierCode"",
                       r.""BranchId""                                         AS ""BranchId"",
                       date_trunc('month', r.""ReturnDate"")::date             AS ""MonthStart"",
                       rl.""ProductId""                                        AS ""ProductId"",
                       -rl.""Quantity""                                        AS ""Qty"",
-                      -rl.""LineTotal""                                       AS ""Amount""
+                      -COALESCE(
+                          ROUND(pl.""LineTotal"" * rl.""Quantity""
+                                / NULLIF(pl.""Quantity"" + pl.""FreeQuantity"", 0), 2),
+                          rl.""LineTotal"")                                   AS ""Amount""
                FROM   public.""PurchaseReturns"" r
                JOIN   public.""PurchaseReturnLines"" rl ON rl.""PurchaseReturnId"" = r.""PurchaseReturnId""
+               LEFT   JOIN public.""{lines}"" pl ON pl.""PurchaseLineId"" = rl.""PurchaseLineId""
                WHERE  r.""PageType"" = @page
                AND    r.""Status"" = @posted
                AND    r.""IsDeleted"" = false
@@ -1596,9 +1641,11 @@ public class LiftingRepository
                 .Where(char.IsLetterOrDigit)
                 .ToArray());
 
-        if (token.Length > 16)
+        // LFT- + 12 + -yyyy-yyyy = 26 : "-2" ... "-999" still fits
+        // the column (character varying(30))
+        if (token.Length > 12)
         {
-            token = token[..16];
+            token = token[..12];
         }
 
         return token.Length == 0 ? "NA" : token;
@@ -1714,6 +1761,8 @@ public class LiftingRepository
 
         HeadRow head =
             await ReadHeadAsync(page, publicId);
+
+        RequireOpen(head, "changed");
 
         CleanSave save =
             await CleanAsync(page, input, head.LiftingId);
@@ -1859,6 +1908,8 @@ public class LiftingRepository
         HeadRow head =
             await ReadHeadAsync(page, publicId);
 
+        RequireOpen(head, "deleted");
+
         long id =
             head.LiftingId;
 
@@ -1890,6 +1941,149 @@ public class LiftingRepository
 
 
     //===========================================================
+    // Restore : the page's most recently deleted lifting
+    //===========================================================
+
+    public async Task<LiftingRestoredDto> RestoreLastAsync
+    (
+        string pageType,
+        long userId
+    )
+    {
+        string page =
+            CleanPage(pageType);
+
+        DeletedRow? last =
+            (await _context.Database
+                .SqlQuery<DeletedRow>($@"
+                    SELECT l.""LiftingId""            AS ""LiftingId"",
+                           l.""LiftingNo""            AS ""LiftingNo"",
+                           l.""TargetKind""           AS ""TargetKind"",
+                           l.""BrandManagementId""    AS ""BrandId"",
+                           l.""SupplierCode""         AS ""SupplierCode"",
+                           l.""BranchId""             AS ""BranchId"",
+                           l.""StartMonth""           AS ""StartMonth""
+                    FROM   public.""Liftings"" l
+                    WHERE  l.""PageType"" = {page}
+                    AND    l.""IsDeleted"" = true
+                    ORDER  BY l.""DeletedDate"" DESC NULLS LAST, l.""LiftingId"" DESC
+                    LIMIT  1")
+                .ToListAsync())
+            .FirstOrDefault();
+
+        if (last is null)
+        {
+            throw new KeyNotFoundException("There is no deleted lifting to restore.");
+        }
+
+        // the same rule as a save : a month of the same brand +
+        // supplier / centre cannot be in two liftings
+        DateOnly end =
+            EndOf(last.StartMonth);
+
+        HeadRow? overlap =
+            (await ReadHeadsAsync(page))
+                .FirstOrDefault(h =>
+                    h.TargetKind == last.TargetKind
+                    && h.BrandId == last.BrandId
+                    && h.BranchId == last.BranchId
+                    && string.Equals(h.SupplierCode.Trim(), last.SupplierCode.Trim(), StringComparison.OrdinalIgnoreCase)
+                    && h.StartMonth <= end
+                    && EndOf(h.StartMonth) >= last.StartMonth);
+
+        if (overlap is not null)
+        {
+            throw new InvalidOperationException(
+                $"{last.LiftingNo} ({YearText(last.StartMonth)}) cannot be restored : {overlap.LiftingNo} ({YearText(overlap.StartMonth)}) already covers some of its months.");
+        }
+
+        long id =
+            last.LiftingId;
+
+        DateOnly month =
+            last.StartMonth;
+
+        string empty =
+            string.Empty;
+
+        await using var transaction =
+            await _context.Database.BeginTransactionAsync();
+
+        await _context.Database.ExecuteSqlAsync($@"
+            UPDATE public.""Liftings""
+            SET    ""IsDeleted""    = false,
+                   ""DeletedBy""    = NULL,
+                   ""DeletedDate""  = NULL,
+                   ""ModifiedBy""   = {userId},
+                   ""ModifiedDate"" = now()
+            WHERE  ""LiftingId"" = {id}");
+
+        await _context.Database.ExecuteSqlAsync($@"
+            INSERT INTO public.""LiftingHistory""
+                (""LiftingId"", ""Action"", ""BikeModelId"", ""Segment"", ""MonthStart"",
+                 ""OldQty"", ""NewQty"", ""OldAmount"", ""NewAmount"", ""ChangedBy"", ""ChangedDate"")
+            VALUES
+                ({id}, 'Restored', 0, {empty}, {month}, 0, 0, 0, 0, {userId}, now())");
+
+        await transaction.CommitAsync();
+
+        return new LiftingRestoredDto
+        {
+            Code = last.LiftingNo
+        };
+    }
+
+
+    //===========================================================
+    // History of the page : LiftingHistory keeps one row per
+    // month figure ; the rows of one save are told as one line
+    //===========================================================
+
+    public async Task<List<LiftingHistoryItemDto>> GetHistoryAsync
+    (
+        string pageType
+    )
+    {
+        string page =
+            CleanPage(pageType);
+
+        List<HistoryRow> rows =
+            await _context.Database
+                .SqlQuery<HistoryRow>($@"
+                    SELECT l.""LiftingNo""                          AS ""LiftingNo"",
+                           h.""Action""                             AS ""Action"",
+                           COALESCE(MAX(u.""FullName""), 'System')  AS ""UserName"",
+                           MAX(h.""ChangedDate"")                   AS ""ChangedDate"",
+                           COUNT(*)::int                            AS ""Lines""
+                    FROM   public.""LiftingHistory"" h
+                    JOIN   public.""Liftings"" l ON l.""LiftingId"" = h.""LiftingId""
+                    LEFT   JOIN public.""UserProfiles"" u ON u.""UserProfileId"" = h.""ChangedBy""
+                    WHERE  l.""PageType"" = {page}
+                    GROUP  BY l.""LiftingNo"", h.""LiftingId"", h.""Action"", h.""ChangedBy"",
+                              date_trunc('second', h.""ChangedDate"")
+                    ORDER  BY MAX(h.""ChangedDate"") DESC, h.""LiftingId"" DESC
+                    LIMIT  300")
+                .ToListAsync();
+
+        return rows
+            .Select(r => new LiftingHistoryItemDto
+            {
+                ActivityType = r.Action,
+                ActivityTitle = $"{r.LiftingNo} {r.Action.ToLowerInvariant()}",
+                ActivityDescription =
+                    r.Action == "Created" ? $"Target year added with {r.Lines} month figure(s)."
+                    : r.Action == "Changed" ? $"{r.Lines} month figure(s) changed."
+                    : r.Action == "Deleted" ? "Target year deleted."
+                    : r.Action == "Restored" ? "Target year restored."
+                    : $"{r.Lines} month figure(s).",
+                PerformedByName = string.IsNullOrWhiteSpace(r.UserName) ? "System" : r.UserName,
+                PerformedDate = r.ChangedDate
+            })
+            .ToList();
+    }
+
+
+    //===========================================================
     // The page's Analysis : every lifting running in the month
     //===========================================================
 
@@ -1902,11 +2096,28 @@ public class LiftingRepository
         string page =
             CleanPage(pageType);
 
+        List<HeadRow> heads =
+            await ReadHeadsAsync(page);
+
+        // no month asked : this month when a lifting runs in it,
+        // else the nearest month one runs in - the latest before
+        // today, else the first to come (owner 2027-01-01 : the
+        // tab must not open empty)
         DateOnly month =
             FirstOf(monthStart ?? ThisMonth());
 
-        List<HeadRow> heads =
-            await ReadHeadsAsync(page);
+        if (monthStart is null
+            && heads.Count > 0
+            && !heads.Any(h => h.StartMonth <= month && EndOf(h.StartMonth) >= month))
+        {
+            List<DateOnly> before =
+                heads.Select(h => EndOf(h.StartMonth)).Where(m => m < month).ToList();
+
+            month =
+                before.Count > 0
+                    ? before.Max()
+                    : heads.Min(h => h.StartMonth);
+        }
 
         // the picker : every month any lifting covers
         SortedSet<DateOnly> covered =

@@ -38,6 +38,10 @@ namespace AppCore.Api.Controllers.Procurement.PurchaseAnalysis;
 //   POST                             add                    (Add)
 //   PUT    {publicId}                change                 (Update)
 //   DELETE {publicId}                delete (soft)          (Delete)
+//   PUT    restore                   the most recently deleted
+//                                    lifting comes back     (Restore)
+//   GET    history                   every save / delete / restore
+//                                    of the page            (View)
 //
 // 400 : input or rule broken ; 403 : no permission ; 404 : not found
 //===============================================================
@@ -193,6 +197,28 @@ public abstract class LiftingControllerBase
             "Failed to load the lifting analysis.");
     }
 
+
+    //===========================================================
+    // Restore and History (the list's command bar)
+    //===========================================================
+
+    [HttpPut("restore")]
+    public Task<IActionResult> Restore()
+    {
+        return Guarded(
+            "Restore",
+            async () => Ok(await _repository.RestoreLastAsync(PageType, UserId)),
+            "Failed to restore the lifting.");
+    }
+
+    [HttpGet("history")]
+    public Task<IActionResult> GetHistory()
+    {
+        return Guarded(
+            "View",
+            async () => Ok(await _repository.GetHistoryAsync(PageType)),
+            "Failed to load the lifting history.");
+    }
 
     //===========================================================
     // One lifting

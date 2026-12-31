@@ -347,18 +347,27 @@ export const PROCUREMENT_GUIDELINE:
                 [
                     t('Open the Lifting page of the product type and press Add.', 'পণ্যের ধরনের Lifting পাতা খুলে Add চাপুন।'),
                     t('Pick the brand and the supplier, and type the target of each month.', 'ব্র্যান্ড ও সরবরাহকারী বাছুন এবং প্রতি মাসের লক্ষ্য লিখুন।'),
-                    t('Save. Open the Analysis tab to see target against actual, month by month and year to date.', 'Save করুন। Analysis ট্যাবে মাস অনুযায়ী ও বছরের শুরু থেকে লক্ষ্য বনাম প্রকৃত দেখুন।')
+                    t('Motor Bikes : the target is in units; the Model Split step can divide it by bike model (optional).', 'Motor Bikes : লক্ষ্য ইউনিটে; Model Split ধাপে বাইকের মডেল অনুযায়ী ভাগ করা যায় (ঐচ্ছিক)।'),
+                    t('Spare Parts : in Target For pick Brand - Supplier, or Service Centre to set the target of one service centre, with spare parts and lubricant apart.', 'Spare Parts : Target For-এ Brand - Supplier বাছুন, অথবা একটি সার্ভিস সেন্টারের লক্ষ্য দিতে Service Centre বাছুন; স্পেয়ার পার্টস ও লুব্রিকেন্ট আলাদা।'),
+                    t('Save. Open the Analysis tab to see target against actual, month by month and year to date.', 'Save করুন। Analysis ট্যাবে মাস অনুযায়ী ও বছরের শুরু থেকে লক্ষ্য বনাম প্রকৃত দেখুন।'),
+                    t('A lifting deleted by mistake : press Restore, the most recently deleted one comes back.', 'ভুলে মুছে ফেলা lifting : Restore চাপুন, সর্বশেষ মুছে ফেলাটি ফিরে আসবে।')
                 ],
 
                 controls:
                 [
-                    t('Tabs : Liftings, Analysis. Buttons : Add, Refresh, Print, Save, Clear, View, Edit, Delete.', 'ট্যাব : Liftings, Analysis। বাটন : Add, Refresh, Print, Save, Clear, View, Edit, Delete।')
+                    t('Tabs : Liftings, Analysis. Buttons : Add, Refresh, Restore, Print, History, Save, Update, Clear, View, Edit, Delete.', 'ট্যাব : Liftings, Analysis। বাটন : Add, Refresh, Restore, Print, History, Save, Update, Clear, View, Edit, Delete।'),
+                    t('History shows who added, changed, deleted or restored each lifting, and when.', 'History দেখায় কে কখন প্রতিটি lifting যোগ, পরিবর্তন, মুছে ফেলা বা ফিরিয়ে আনা করেছে।'),
+                    t('The Analysis tab opens on the current month; when no lifting runs in it, on the nearest month that has one.', 'Analysis ট্যাব চলতি মাসে খোলে; সেই মাসে কোনো lifting না থাকলে নিকটতম যে মাসে আছে সেখানে খোলে।')
                 ],
 
                 rules:
                 [
                     t('Actual = posted purchases less posted returns.', 'প্রকৃত = পোস্ট হওয়া ক্রয় থেকে পোস্ট হওয়া ফেরত বাদ।'),
-                    t('Two liftings of the same brand and supplier cannot share a month.', 'একই ব্র্যান্ড ও সরবরাহকারীর দুটি lifting একই মাসে হতে পারে না।')
+                    t('Two liftings of the same brand and supplier cannot share a month.', 'একই ব্র্যান্ড ও সরবরাহকারীর দুটি lifting একই মাসে হতে পারে না।'),
+                    t('Only purchases from the chosen supplier count. The value is with VAT; a return takes back its share of the purchase.', 'শুধু বাছাই করা সরবরাহকারীর ক্রয় গণনা হয়। মূল্য VAT সহ; ফেরত হলে ক্রয়ের সেই অংশ বাদ যায়।'),
+                    t('A service centre target counts only the purchases entered under that service centre.', 'সার্ভিস সেন্টারের লক্ষ্যে শুধু সেই সার্ভিস সেন্টারের নামে করা ক্রয় গণনা হয়।'),
+                    t('A Closed target year (its twelve months are over) is locked : it cannot be edited or deleted.', 'Closed লক্ষ্য বছর (বারো মাস শেষ) লক করা : এটি সম্পাদনা বা মুছে ফেলা যায় না।'),
+                    t('Restore is refused when another lifting already covers the same months.', 'অন্য কোনো lifting একই মাসগুলো নিয়ে থাকলে Restore করা যায় না।')
                 ],
 
                 switches:

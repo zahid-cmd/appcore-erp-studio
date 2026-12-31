@@ -280,4 +280,31 @@ export class LiftingService
         return this.http
             .delete(`${this.base(pageType)}/${encodeURIComponent(publicId)}`);
     }
+
+
+    // the page's most recently deleted lifting comes back ;
+    // 404 : nothing deleted
+    restore
+    (
+        pageType:
+            LiftingPageType
+    ):
+        Observable<any>
+    {
+        return this.http
+            .put<any>(`${this.base(pageType)}/restore`, {});
+    }
+
+
+    // every save / delete / restore of the page, newest first
+    history
+    (
+        pageType:
+            LiftingPageType
+    ):
+        Observable<any[]>
+    {
+        return this.http
+            .get<any[]>(`${this.base(pageType)}/history`);
+    }
 }

@@ -72,4 +72,19 @@ public interface ILiftingRepository
         string pageType,
         DateOnly? monthStart
     );
+
+    // the page's most recently deleted lifting comes back ;
+    // none : KeyNotFoundException ; its months now belong to
+    // another lifting : InvalidOperationException
+    Task<LiftingRestoredDto> RestoreLastAsync
+    (
+        string pageType,
+        long userId
+    );
+
+    // newest first
+    Task<List<LiftingHistoryItemDto>> GetHistoryAsync
+    (
+        string pageType
+    );
 }

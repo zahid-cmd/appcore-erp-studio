@@ -32,11 +32,19 @@
                 command2Text="Refresh"
                 command2Icon="fas fa-rotate-right"
                 (command2Click)="refresh()"
-                command3Text="Print"
-                command3Icon="fas fa-print"
-                command3Activity="Print"
-                command3Title="Print or Excel the tab on screen (Print Engine)"
-                (command3Click)="print()">
+                command3Text="Restore"
+                command3Icon="fas fa-trash-arrow-up"
+                command3Permission="restore"
+                command3Title="Restore the most recently deleted lifting"
+                (command3Click)="restore()"
+                command4Text="Print"
+                command4Icon="fas fa-print"
+                command4Activity="Print"
+                command4Title="Print or Excel the tab on screen (Print Engine)"
+                (command4Click)="print()"
+                rightCommandIcon="fas fa-clock-rotate-left"
+                rightCommandTitle="History"
+                (rightCommandClick)="openHistory()">
             </app-command-center>
 
         </div>
@@ -265,6 +273,13 @@
     <app-toast></app-toast>
 
     <app-confirm-dialog></app-confirm-dialog>
+
+    <app-history-drawer
+        [opened]="historyOpened"
+        [title]="historyTitle"
+        [items]="historyItems"
+        (closed)="closeHistory()">
+    </app-history-drawer>
 
 </div>
 

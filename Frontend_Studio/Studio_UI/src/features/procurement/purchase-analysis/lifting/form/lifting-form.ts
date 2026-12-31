@@ -403,6 +403,10 @@ export class LiftingForm
         LiftingRecordAnalysis | null =
         null;
 
+    // the purchases could not be read (the step says so)
+    analysisFailed =
+        false;
+
     // the form's fields
     kind:
         LiftingKind =
@@ -908,6 +912,9 @@ export class LiftingForm
             return;
         }
 
+        this.analysisFailed =
+            false;
+
         this.service
             .getRecordAnalysis(this.pageType, this.lifting.PublicId)
             .pipe(takeUntilDestroyed(this.destroyRef))
@@ -925,6 +932,10 @@ export class LiftingForm
                     () =>
                     {
                         // the Analysis step tells it has no figures
+                        this.analysisFailed =
+                            true;
+
+                        this.cdr.detectChanges();
                     }
             });
     }
@@ -1991,6 +2002,14 @@ export class LiftingForm
     {
         if (this.lifting)
         {
+            // a Closed target year is locked (the API refuses too)
+            if (this.statusText === 'Closed')
+            {
+                this.toast.info('Closed Target Year', `${this.lifting.LiftingNo} is Closed : a closed target year cannot be changed.`);
+
+                return;
+            }
+
             void this.router.navigate(['edit', this.lifting.PublicId], { relativeTo:this.route.parent });
         }
     }

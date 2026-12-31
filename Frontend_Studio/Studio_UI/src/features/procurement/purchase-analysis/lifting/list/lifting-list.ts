@@ -145,6 +145,12 @@ from '../../../../../shared/components/utilities/toast/toast';
 
 import
 {
+    HistoryDrawerComponent
+}
+from '../../../../../shared/components/utilities/history-drawer/history-drawer';
+
+import
+{
     LIFTING_PAGE_ICONS,
     LIFTING_PAGE_TITLES,
     LiftingAnalysis,
@@ -280,7 +286,8 @@ export function liftingPageType
         WorkspaceArtComponent,
         OrbitLoaderComponent,
         ConfirmDialogComponent,
-        ToastComponent
+        ToastComponent,
+        HistoryDrawerComponent
     ],
 
     templateUrl:'./lifting-list.html',
@@ -484,6 +491,12 @@ export class LiftingList
 
     monthStart =
         thisMonth();
+
+    // false until the API has answered once : it picks the month
+    // to open on (this month, else the nearest one a lifting runs
+    // in)
+    private monthKnown =
+        false;
 
     monthItems:
         Option[] =
@@ -877,6 +890,14 @@ export class LiftingList
     ):
         void
     {
+        // a Closed target year is locked (the API refuses too)
+        if (row.Status === 'Closed')
+        {
+            this.toast.info('Closed Target Year', `${row.LiftingNo} is Closed : a closed target year cannot be changed.`);
+
+            return;
+        }
+
         void this.router.navigate(['edit', row.PublicId], { relativeTo:this.route.parent });
     }
 
@@ -888,6 +909,13 @@ export class LiftingList
     ):
         void
     {
+        if (row.Status === 'Closed')
+        {
+            this.toast.info('Closed Target Year', `${row.LiftingNo} is Closed : a closed target year cannot be deleted.`);
+
+            return;
+        }
+
         this.confirmDialog.open
         (
             'Delete Lifting',
@@ -915,6 +943,116 @@ export class LiftingList
                     });
             }
         );
+    }
+
+
+    //===========================================================
+    // Restore and History (the command bar, as on every list)
+    //===========================================================
+
+    restore():
+        void
+    {
+        this.confirmDialog.open
+        (
+            'Restore Lifting',
+            'Restore the most recently deleted lifting ?',
+            ():
+                void =>
+            {
+                this.service
+                    .restore(this.pageType)
+                    .pipe(takeUntilDestroyed(this.destroyRef))
+                    .subscribe
+                    ({
+                        next:
+                            answer =>
+                            {
+                                this.toast.success('Restore Successful', `${answer?.code ?? answer?.Code ?? 'The lifting'} has been restored.`);
+
+                                if (this.tab === 'analysis')
+                                {
+                                    this.loadAnalysis();
+
+                                    return;
+                                }
+
+                                this.loadItems();
+                            },
+                        error:
+                            error =>
+                            {
+                                if (error?.status === 404)
+                                {
+                                    this.toast.info('No Data to Restore', 'There is no deleted lifting to restore.');
+
+                                    return;
+                                }
+
+                                this.toast.error('Restore Failed', this.messageOf(error, 'The lifting could not be restored.'));
+                            }
+                    });
+            },
+            'Restore',
+            'Cancel',
+            'primary'
+        );
+    }
+
+
+    historyOpened =
+        false;
+
+    historyItems:
+        any[] = [];
+
+    get historyTitle():
+        string
+    {
+        return `${this.title} \u00B7 History`;
+    }
+
+
+    openHistory():
+        void
+    {
+        this.service
+            .history(this.pageType)
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe
+            ({
+                next:
+                    list =>
+                    {
+                        this.historyItems =
+                            (list ?? []).map(h =>
+                            ({
+                                title:h.activityTitle ?? h.ActivityTitle,
+                                description:h.activityDescription ?? h.ActivityDescription,
+                                user:h.performedByName ?? h.PerformedByName ?? 'System',
+                                dateTime:new Date(h.performedDate ?? h.PerformedDate).toLocaleString(),
+                                badge:h.activityType ?? h.ActivityType
+                            }));
+
+                        this.historyOpened = true;
+
+                        this.cdr.detectChanges();
+                    },
+                error:
+                    error =>
+                    {
+                        this.toast.error('History Failed', this.messageOf(error, 'The history could not be loaded.'));
+                    }
+            });
+    }
+
+
+    closeHistory():
+        void
+    {
+        this.historyOpened = false;
+
+        this.cdr.detectChanges();
     }
 
 
@@ -957,7 +1095,7 @@ export class LiftingList
         this.cdr.detectChanges();
 
         this.service
-            .getAnalysis(this.pageType, this.monthStart)
+            .getAnalysis(this.pageType, this.monthKnown ? this.monthStart : '')
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe
             ({
@@ -969,6 +1107,9 @@ export class LiftingList
 
                         this.monthStart =
                             toMonthKey(analysis?.MonthStart) || this.monthStart;
+
+                        this.monthKnown =
+                            true;
 
                         this.monthItems =
                             (analysis?.Months ?? []).map
