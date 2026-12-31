@@ -1,0 +1,1055 @@
+<div class="app-list-page">
+
+    @if (mode === 'list')
+    {
+        <app-page-header
+            [title]="pageName"
+            [subtitle]="sales ? 'A claim for a bike of the showroom stock : a part found defective at PDI or at delivery' : 'A claim for a customer\'s bike : the part or parts under warranty'"
+            icon="fa-solid fa-user-shield">
+
+            <div pageHeaderCenter>
+
+                <app-search-box
+                    [value]="searchText"
+                    [placeholder]="sales ? 'Search claim, chassis, bike, invoice, part...' : 'Search claim, customer, mobile, chassis, part...'"
+                    (valueChange)="onSearch($event)">
+                </app-search-box>
+
+            </div>
+
+            <div pageHeaderRight>
+
+                <app-command-center
+                    command1Text="New Claim"
+                    command1Icon="fas fa-plus"
+                    command1Permission="add"
+                    (command1Click)="add()"
+                    command2Text="Refresh"
+                    command2Icon="fas fa-rotate-right"
+                    (command2Click)="loadList()"
+                    command3Text="Restore"
+                    command3Icon="fas fa-trash-arrow-up"
+                    command3Permission="restore"
+                    command3Title="Restore the most recently deleted claim"
+                    (command3Click)="restore()"
+                    rightCommandIcon="fas fa-clock-rotate-left"
+                    rightCommandTitle="History"
+                    (rightCommandClick)="openHistory()">
+                </app-command-center>
+
+            </div>
+
+        </app-page-header>
+
+        <app-page-toolbar>
+
+            <app-control-tabs
+                pageToolbarLeft
+                [tabs]="tabs"
+                [selectedTab]="selectedTab"
+                (selectedTabChange)="onTab($event)">
+            </app-control-tabs>
+
+            @if (sales)
+            {
+                <div
+                    pageToolbarRight
+                    class="swc-views">
+
+                    <button type="button" class="swc-view swc-view-on">
+                        <i class="fas fa-file-shield"></i>
+                        Warranty Claims
+                    </button>
+
+                    <button
+                        type="button"
+                        class="swc-view"
+                        title="The warranty given with each delivered bike"
+                        (click)="openRecords()">
+                        <i class="fa-solid fa-certificate"></i>
+                        Warranty Records
+                    </button>
+
+                </div>
+            }
+
+        </app-page-toolbar>
+
+        <app-page-canvas
+            [config]="listConfig">
+
+            <div canvasBody>
+
+                <app-list-table
+                    [columns]="columns"
+                    [rows]="rows"
+                    [serialOffset]="(currentPage - 1) * pageSize"
+                    [loading]="loading"
+                    [error]="loadFailed"
+                    [actions]="listActions"
+                    emptyTitle="No warranty claims"
+                    [emptySubtitle]="sales ? 'Press New Claim : find the stock bike and add the defective part or parts.' : 'Press New Claim : pick the customer\'s bike and the part or parts under warranty.'"
+                    (view)="view($event)"
+                    (edit)="edit($event)"
+                    (delete)="deleteClaim($event)">
+                </app-list-table>
+
+            </div>
+
+            <app-pagination
+                canvasFooter
+                [totalRecords]="totalRecords"
+                [currentPage]="currentPage"
+                [pageSize]="pageSize"
+                (pageChange)="onPageChange($event)"
+                (pageSizeChange)="onPageSizeChange($event)">
+            </app-pagination>
+
+        </app-page-canvas>
+    }
+    @else
+    {
+        <app-page-header
+            [title]="(mode === 'add' ? 'New ' : mode === 'edit' ? 'Edit ' : 'View ') + pageName + ' Claim'"
+            [subtitle]="sales ? 'A bike in stock, or invoiced and not delivered yet : a bike not delivered is always covered' : 'The warranty is counted from the sale date : our sale and a bike bought from another showroom alike'"
+            icon="fa-solid fa-user-shield">
+
+            <div pageHeaderRight>
+
+                @if (isView)
+                {
+                    <app-command-center
+                        [command1Text]="isPending ? 'Email' : isEmailed ? 'Approve' : 'Settle'"
+                        [command1Icon]="isPending ? 'fas fa-envelope' : isEmailed ? 'fas fa-circle-check' : 'fas fa-screwdriver-wrench'"
+                        [command1Visible]="isPending || isEmailed || isApproved"
+                        [command1Disabled]="saving"
+                        (command1Click)="mainAction()"
+                        [command2Text]="isPending ? 'Edit' : 'Reject'"
+                        [command2Icon]="isPending ? 'fas fa-pen' : 'fas fa-circle-xmark'"
+                        [command2Visible]="isPending || isEmailed"
+                        (command2Click)="secondAction()"
+                        command3Text="Cancel Claim"
+                        command3Icon="fas fa-ban"
+                        [command3Visible]="isPending || isEmailed"
+                        (command3Click)="cancelClaim()"
+                        rightCommandIcon="fas fa-arrow-left"
+                        rightCommandTitle="Back to the list"
+                        (rightCommandClick)="goBack()">
+                    </app-command-center>
+                }
+                @else
+                {
+                    <app-command-center
+                        [command1Text]="mode === 'edit' ? 'Update' : 'Save'"
+                        command1Icon="fas fa-floppy-disk"
+                        [command1Disabled]="saving || (mode === 'add' && !!branchIssue)"
+                        (command1Click)="save()"
+                        [command2Visible]="false"
+                        [command3Visible]="false"
+                        rightCommandIcon="fas fa-arrow-left"
+                        rightCommandTitle="Back to the list"
+                        (rightCommandClick)="goBack()">
+                    </app-command-center>
+                }
+
+            </div>
+
+        </app-page-header>
+
+        <app-page-toolbar
+            leftFlex="0 0 auto"
+            rightFlex="1 1 auto">
+
+            <app-step-tabs
+                pageToolbarLeft
+                [steps]="steps"
+                [current]="step"
+                (currentChange)="step = $event">
+            </app-step-tabs>
+
+            <div
+                pageToolbarRight
+                class="swc-tool">
+
+                @if (claimNo) { <b>{{ claimNo }}</b> }
+
+                @if (customerName) { <span>{{ customerName }}</span> }
+
+                @if (chassisNo) { <span>{{ chassisNo }}</span> }
+
+                @if (doc)
+                {
+                    <span
+                        class="jc-status"
+                        [style.background]="color(doc.status)">{{ doc.status }}</span>
+                }
+
+            </div>
+
+        </app-page-toolbar>
+
+        @if (mode === 'add' && branchIssue)
+        {
+            <div class="swc-branch-issue">
+
+                <i class="fas fa-store-slash"></i>
+
+                {{ branchIssue }}
+
+            </div>
+        }
+
+        <app-page-canvas
+            [config]="formConfig">
+
+            <div
+                canvasBody
+                class="hp-split jc-split"
+                [class.swc-right]="step === 'parts'"
+                [class.swc-one]="step === 'images'">
+
+                @if (loading)
+                {
+                    <app-orbit-loader
+                        title="Loading Warranty Claim"
+                        message="Please wait while the claim is being loaded."
+                        size="medium"
+                        place="page"
+                        [showMessage]="true"
+                        [overlay]="false">
+                    </app-orbit-loader>
+                }
+                @else if (step === 'bike')
+                {
+                    <!-- ================= STEP 1 : the claim and the bike ================= -->
+
+                    <section class="pf-card">
+
+                        <header class="pf-card-head">
+
+                            <i class="fa-solid fa-user-shield"></i>
+
+                            <span>Warranty Claim</span>
+
+                        </header>
+
+                        <app-textbox
+                            label="Claim No"
+                            placeholder="Auto on save"
+                            textCase="none"
+                            [value]="claimNo"
+                            [disabled]="true">
+                        </app-textbox>
+
+                        @if (isView)
+                        {
+                            <app-textbox label="Claim Date" [value]="day(claimDate)" [disabled]="true"></app-textbox>
+                        }
+                        @else
+                        {
+                            <app-datepicker
+                                label="Claim Date"
+                                [required]="true"
+                                [value]="$any(asDate(claimDate))"
+                                [maxDate]="asDate(today)"
+                                (valueChange)="onClaimDate($event)">
+                            </app-datepicker>
+                        }
+
+                        @if (!isView)
+                        {
+                            <app-textbox
+                                [label]="sales ? 'Find The Stock Bike' : 'Find The Customer Or The Bike'"
+                                [placeholder]="sales ? 'Chassis, engine no or model' : 'Chassis, engine, registration no, mobile or name'"
+                                textCase="none"
+                                [value]="findText"
+                                (valueChange)="onFindText($event)"
+                                (enterPressed)="findBikes()">
+                            </app-textbox>
+
+                            <div class="swc-find">
+
+                                <button
+                                    type="button"
+                                    class="swc-act swc-act-find"
+                                    [disabled]="finding"
+                                    (click)="findBikes()">
+                                    <i class="fas fa-magnifying-glass"></i>
+                                    {{ finding ? 'Finding...' : 'Find' }}
+                                </button>
+
+                                @if (sales)
+                                {
+                                    <button
+                                        type="button"
+                                        class="swc-act swc-act-type"
+                                        title="The bikes of this showroom on a shelf : pick the chassis"
+                                        [disabled]="shelfLoading"
+                                        (click)="openShelf()">
+                                        <i class="fas fa-table-cells-large"></i>
+                                        {{ shelfLoading ? 'Opening...' : 'Bike Shelf' }}
+                                    </button>
+                                }
+                                @else
+                                {
+                                    <button
+                                        type="button"
+                                        class="swc-act swc-act-type"
+                                        title="A bike that is not in our lists : type it"
+                                        (click)="clearBike()">
+                                        <i class="fas fa-keyboard"></i>
+                                        Outside Bike
+                                    </button>
+                                }
+
+                            </div>
+
+                            @if (found)
+                            {
+                                <div class="swc-found">
+
+                                    @for (bike of found; track $index)
+                                    {
+                                        <button
+                                            type="button"
+                                            class="swc-found-row"
+                                            (click)="pickBike(bike)">
+
+                                            <i [class]="bike.customerOnly ? 'fas fa-user' : 'fas fa-motorcycle'"></i>
+
+                                            @if (sales)
+                                            {
+                                                <span class="swc-found-main">
+                                                    <b>{{ bike.chassisNo }}</b>
+                                                    <small>{{ bike.modelName }}{{ bike.customerName ? ' · ' + bike.customerName : '' }}</small>
+                                                </span>
+
+                                                <span class="swc-found-tag">{{ bike.stockNote }}</span>
+                                            }
+                                            @else
+                                            {
+                                                <span class="swc-found-main">
+                                                    <b>{{ bike.customerName }}{{ bike.mobile && !bike.customerName.includes(bike.mobile) ? ' · ' + bike.mobile : '' }}</b>
+                                                    <small>{{ bike.customerOnly ? 'No bike here yet' : bike.chassisNo + ' · ' + bike.modelName }}</small>
+                                                </span>
+
+                                                <span class="swc-found-tag">
+                                                    {{ bike.customerOnly ? 'Customer' : bike.ourSale ? 'Our sale' : 'Other showroom' }}
+                                                </span>
+                                            }
+
+                                        </button>
+                                    }
+                                    @empty
+                                    {
+                                        <div class="pfx-empty">{{ sales ? 'No bike of this branch found : in stock, or invoiced and not delivered yet.' : 'Nothing found. Press Outside Bike and enter the customer and the bike.' }}</div>
+                                    }
+
+                                </div>
+                            }
+                        }
+
+                        <!-- The customer picked : a card, as on the sales invoice -->
+                        @if (!found && (customerName || (sales && chassisNo)))
+                        {
+                            <div class="swc-cust">
+
+                                <div class="swc-cust-head">
+
+                                    <span class="swc-cust-mark">{{ (sales ? modelName : customerName).trim().charAt(0) }}</span>
+
+                                    <div class="swc-cust-title">
+
+                                        <strong [title]="sales ? chassisNo : customerName">{{ sales ? chassisNo : customerName }}</strong>
+
+                                        <span class="swc-cust-ids">
+
+                                            @if (customerPhone)
+                                            {
+                                                <em><i class="fas fa-phone"></i>{{ customerPhone }}</em>
+                                            }
+
+                                            @if (chassisNo)
+                                            {
+                                                <em [class.swc-cust-ours]="ourSale">{{ sales ? stockNote : ourSale ? 'Our sale' : 'Other showroom' }}</em>
+                                            }
+
+                                        </span>
+
+                                    </div>
+
+                                    @if (!isView)
+                                    {
+                                        <button
+                                            type="button"
+                                            class="swc-cust-change"
+                                            title="Take another customer or bike"
+                                            (click)="changeCustomer()">
+                                            <i class="fas fa-rotate"></i>
+                                            Change
+                                        </button>
+                                    }
+
+                                </div>
+
+                                @if (chassisNo)
+                                {
+                                    <div class="swc-cust-rows">
+
+                                        <span>Bike</span>
+                                        <b>{{ modelName || '-' }}</b>
+
+                                        <span>Chassis</span>
+                                        <b>{{ chassisNo }}</b>
+
+                                        <span>Engine</span>
+                                        <b>{{ engineNo || '-' }}</b>
+
+                                        <span>{{ sales ? 'Invoiced To' : 'Sold On' }}</span>
+                                        <b>{{ sales ? (customerName || 'Not sold yet') : saleDate ? day(saleDate) : '-' }}</b>
+
+                                        <span>Warranty</span>
+                                        @if (sales)
+                                        {
+                                            <b class="swc-cust-good">Before delivery</b>
+                                        }
+                                        @else if (coverage?.covered)
+                                        {
+                                            <b class="swc-cust-good">until {{ day(coverage!.warrantyUntil) }}</b>
+                                        }
+                                        @else if (coverage)
+                                        {
+                                            <b class="swc-cust-bad">Not covered</b>
+                                        }
+                                        @else
+                                        {
+                                            <b>-</b>
+                                        }
+
+                                    </div>
+                                }
+                                @else
+                                {
+                                    <div class="swc-cust-none">No bike here yet : press Outside Bike and enter it on the right.</div>
+                                }
+
+                            </div>
+                        }
+
+                    </section>
+
+                    <section class="pf-card">
+
+                        <header class="pf-card-head">
+
+                            <i class="fas fa-motorcycle"></i>
+
+                            <span>{{ sales ? 'Stock Bike' : 'Customer And Bike' }}</span>
+
+                        </header>
+
+                        <div class="swc-three">
+
+                            <app-textbox
+                                [label]="sales ? 'Invoiced To' : 'Customer'"
+                                [required]="!sales"
+                                [placeholder]="sales ? 'Not sold yet' : ''"
+                                [value]="customerName"
+                                [disabled]="sales || isView || customerId !== null"
+                                (valueChange)="customerName = '' + $event">
+                            </app-textbox>
+
+                            <app-textbox
+                                label="Mobile"
+                                [required]="!sales"
+                                textCase="none"
+                                [value]="customerPhone"
+                                [disabled]="sales || isView"
+                                (valueChange)="customerPhone = '' + $event">
+                            </app-textbox>
+
+                            <app-textbox
+                                label="Chassis No"
+                                [required]="true"
+                                textCase="none"
+                                [value]="chassisNo"
+                                [disabled]="bikeLocked"
+                                (valueChange)="chassisNo = ('' + $event).toUpperCase()">
+                            </app-textbox>
+
+                            <app-textbox
+                                label="Engine No"
+                                textCase="none"
+                                [value]="engineNo"
+                                [disabled]="bikeLocked"
+                                (valueChange)="engineNo = ('' + $event).toUpperCase()">
+                            </app-textbox>
+
+                            <app-search-dropdown
+                                label="Brand"
+                                placeholder="Brand of the bike"
+                                [required]="true"
+                                [items]="brandItems"
+                                [value]="brandId || null"
+                                [disabled]="bikeLocked"
+                                (valueChange)="onBrand($event)">
+                            </app-search-dropdown>
+
+                            <app-textbox
+                                label="Model"
+                                [required]="true"
+                                [value]="modelName"
+                                [disabled]="bikeLocked"
+                                (valueChange)="modelName = '' + $event">
+                            </app-textbox>
+
+                            @if (sales)
+                            {
+                                <app-textbox label="Stock" [value]="stockNote" [disabled]="true"></app-textbox>
+                            }
+                            @else
+                            {
+                            <app-textbox
+                                label="Registration No"
+                                textCase="none"
+                                [value]="registrationNo"
+                                [disabled]="bikeLocked"
+                                (valueChange)="registrationNo = '' + $event">
+                            </app-textbox>
+
+                            <app-textbox
+                                label="Sold By"
+                                [value]="!chassisNo ? '' : ourSale ? 'Our sale' : 'Another showroom'"
+                                [disabled]="true">
+                            </app-textbox>
+
+                            @if (isView || saleDateFixed)
+                            {
+                                <app-textbox label="Sale Date" [value]="day(saleDate)" [disabled]="true"></app-textbox>
+                            }
+                            @else
+                            {
+                                <app-datepicker
+                                    label="Sale Date"
+                                    [required]="true"
+                                    [allowEmpty]="true"
+                                    [value]="$any(asDate(saleDate))"
+                                    [maxDate]="asDate(today)"
+                                    (valueChange)="onSaleDate($event)">
+                                </app-datepicker>
+                            }
+                            }
+
+                        </div>
+
+                        <!-- In warranty until ... / why no warranty can be given -->
+                        @if (sales)
+                        {
+                            <span class="hp-note">A bike not delivered yet is always covered : no warranty period is checked. After the delivery the claim is made on Service Warranty.</span>
+                        }
+                        @else if (coverage)
+                        {
+                            <div
+                                class="swc-cover"
+                                [class.swc-cover-bad]="!coverage.covered">
+
+                                <i [class]="coverage.covered ? 'fas fa-shield-halved' : 'fas fa-ban'"></i>
+
+                                @if (coverage.covered)
+                                {
+                                    <span>
+                                        In warranty until <b>{{ day(coverage.warrantyUntil) }}</b>
+                                        @if (coverage.policyName) { · {{ coverage.policyName }} }
+                                        @if (coverage.kmLimit) { · km limit {{ coverage.kmLimit }} (for information) }
+                                    </span>
+                                }
+                                @else
+                                {
+                                    <span>{{ coverage.message }}</span>
+                                }
+
+                            </div>
+                        }
+                        @else if (!isView)
+                        {
+                            <span class="hp-note">No warranty without a sale date. A sale date outside the warranty coverage cannot be saved.</span>
+                        }
+
+                    </section>
+                }
+                @else if (step === 'parts')
+                {
+                    <!-- ================= STEP 2 : the parts under warranty (left), the problem (right) ================= -->
+
+                    <section class="pf-card jc-work">
+
+                        <header class="pf-card-head jc-head">
+
+                            <span class="swc-title">
+                                <i class="fas fa-gears"></i>
+                                Parts Under Warranty
+                            </span>
+
+                            <span class="swc-count">{{ parts.length }} part(s)</span>
+
+                        </header>
+
+                        @if (!isView)
+                        {
+                            <div class="swc-entry">
+
+                                <app-search-dropdown
+                                    label="Part"
+                                    [placeholder]="brandId ? 'Search the part' : 'Pick the bike first'"
+                                    [items]="partItems"
+                                    [value]="pickPartId"
+                                    [disabled]="!brandId"
+                                    (valueChange)="pickPartId = $event">
+                                </app-search-dropdown>
+
+                                <app-textbox
+                                    label="Qty"
+                                    inputMode="decimal"
+                                    textCase="none"
+                                    [value]="pickQty"
+                                    (valueChange)="pickQty = '' + $event">
+                                </app-textbox>
+
+                                <app-textbox
+                                    label="Fault"
+                                    placeholder="What is wrong with the part"
+                                    textCase="none"
+                                    [maxLength]="300"
+                                    [value]="pickFault"
+                                    (valueChange)="pickFault = '' + $event"
+                                    (enterPressed)="addPart()">
+                                </app-textbox>
+
+                                <app-search-dropdown
+                                    label="Action"
+                                    [items]="actionItems"
+                                    [panelMinWidth]="0"
+                                    [value]="pickAction"
+                                    (valueChange)="pickAction = $event || 'Replace'">
+                                </app-search-dropdown>
+
+                                <button
+                                    type="button"
+                                    class="swc-btn"
+                                    [disabled]="!brandId"
+                                    (click)="addPart()">
+                                    <i class="fas fa-plus"></i>
+                                    Add
+                                </button>
+
+                            </div>
+                        }
+
+                        @if (parts.length > 0)
+                        {
+                            <div class="swc-row jc-cols">
+                                <span></span>
+                                <span>Part</span>
+                                <span>Part No</span>
+                                <span class="jc-right">Qty</span>
+                                <span>Action</span>
+                                <span>Fault</span>
+                                <span></span>
+                            </div>
+                        }
+
+                        @for (part of parts; track part.sparePartId; let i = $index)
+                        {
+                            <div class="swc-row jc-item">
+
+                                <span class="jc-no">{{ i + 1 }}</span>
+
+                                <b>{{ part.partName }}</b>
+
+                                <span>{{ part.partNumber || part.partCode }}</span>
+
+                                <span class="jc-amount">{{ part.quantity }} {{ part.unit }}</span>
+
+                                <span><em class="swc-chip" [attr.data-a]="part.action">{{ part.action || 'Replace' }}</em></span>
+
+                                <span>{{ part.faultNote }}</span>
+
+                                <span>
+                                    @if (!isView)
+                                    {
+                                        <button
+                                            type="button"
+                                            class="swc-x"
+                                            title="Remove the part"
+                                            (click)="removePart(i)">
+                                            <i class="fas fa-xmark"></i>
+                                        </button>
+                                    }
+                                </span>
+
+                            </div>
+                        }
+                        @empty
+                        {
+                            <div class="pfx-empty">No part yet. Pick the part under warranty, give the quantity and press Add.</div>
+                        }
+
+                        <span class="hp-note">Nothing is issued from here. Replace : a part is given in Warranty Settlement. Repair and Repaint : the work is recorded there, no part given. The manufacturer's answer confirms the action of every part.</span>
+
+                    </section>
+
+                    <section class="pf-card">
+
+                        <header class="pf-card-head">
+
+                            <i class="fas fa-clipboard-list"></i>
+
+                            <span>Problem And Remarks</span>
+
+                        </header>
+
+                            <app-textbox
+                                label="Odometer (km)"
+                                inputMode="numeric"
+                                textCase="none"
+                                [value]="odometer"
+                                [disabled]="isView"
+                                (valueChange)="odometer = '' + $event">
+                            </app-textbox>
+
+                        <app-textarea
+                            label="Problem Reported"
+                            placeholder="What the customer reports"
+                            [rows]="4"
+                            [maxLength]="500"
+                            textCase="sentence"
+                            [value]="problem"
+                            [readonly]="isView"
+                            (valueChange)="problem = $event">
+                        </app-textarea>
+
+                        <app-textarea
+                            label="Remarks"
+                            [rows]="3"
+                            [maxLength]="500"
+                            textCase="sentence"
+                            [value]="remarks"
+                            [readonly]="isView"
+                            (valueChange)="remarks = $event">
+                        </app-textarea>
+
+                        @for (line of track; track line.label)
+                        {
+                            <div class="swc-track">
+
+                                <i [class]="line.icon"></i>
+
+                                <b>{{ line.label }}</b>
+
+                                <span class="swc-track-date">{{ day(line.date) }}</span>
+
+                                @if (line.text)
+                                {
+                                    <span class="swc-track-text" [title]="line.text">{{ line.text }}</span>
+                                }
+
+                            </div>
+                        }
+
+                    </section>
+                }
+                @else
+                {
+                    <!-- ================= STEP 3 : the pictures of the defective parts ================= -->
+
+                    <section class="pf-card swc-pics-card">
+
+                        <header class="pf-card-head jc-head">
+
+                            <span class="swc-title">
+                                <i class="fas fa-camera"></i>
+                                Defective Part Images
+                            </span>
+
+                            <span class="swc-pics-tools">
+
+                                <span class="swc-count">{{ picCount }} of {{ images.length }} picture(s)</span>
+
+                                <button
+                                    type="button"
+                                    class="swc-dl swc-dl-main"
+                                    title="Every picture as its own file"
+                                    [disabled]="picCount === 0"
+                                    (click)="downloadAll()">
+                                    <span class="swc-dl-icon"><i class="fas fa-arrow-down"></i></span>
+                                    Download All
+                                </button>
+
+                                <!-- all the pictures in one zip file -->
+                                <button
+                                    type="button"
+                                    class="swc-dl"
+                                    title="Every picture in one zip file"
+                                    [disabled]="picCount === 0"
+                                    (click)="downloadZip()">
+                                    <span class="swc-dl-icon"><i class="fas fa-file-zipper"></i></span>
+                                    Download Zip
+                                </button>
+
+                            </span>
+
+                        </header>
+
+                        @if (!imagesReady)
+                        {
+                            <div class="pfx-empty">Reading the pictures...</div>
+                        }
+                        @else
+                        {
+                            <div class="swc-pics">
+
+                                @for (pic of images; track pic.slotNo)
+                                {
+                                    <div class="swc-pic" [class.has]="!!pic.dataUrl">
+
+                                        @if (pic.dataUrl)
+                                        {
+                                            <img
+                                                [src]="pic.dataUrl"
+                                                [alt]="'Picture ' + pic.slotNo"
+                                                title="Click to see the picture"
+                                                (click)="previewUrl = pic.dataUrl">
+
+                                            @if (!isView)
+                                            {
+                                                <button
+                                                    type="button"
+                                                    class="swc-x swc-pic-x"
+                                                    title="Remove the picture"
+                                                    (click)="removePic(pic)">
+                                                    <i class="fas fa-xmark"></i>
+                                                </button>
+                                            }
+                                        }
+                                        @else if (!isView)
+                                        {
+                                            <label class="swc-pic-add">
+
+                                                <input
+                                                    type="file"
+                                                    accept="image/*"
+                                                    hidden
+                                                    (change)="onPick(pic, $event)">
+
+                                                <i class="fas fa-camera"></i>
+
+                                                <span>Picture {{ pic.slotNo }}</span>
+
+                                            </label>
+                                        }
+                                        @else
+                                        {
+                                            <span class="swc-pic-none">No picture</span>
+                                        }
+
+                                        <input
+                                            type="text"
+                                            class="swc-pic-cap"
+                                            maxlength="150"
+                                            [placeholder]="isView ? '' : 'Caption'"
+                                            [value]="pic.caption"
+                                            [readOnly]="isView"
+                                            (input)="pic.caption = $any($event.target).value">
+
+                                    </div>
+                                }
+
+                            </div>
+                        }
+
+                    </section>
+                }
+
+            </div>
+
+        </app-page-canvas>
+    }
+
+    <!-- ================= A picture, large ================= -->
+
+    @if (previewUrl)
+    {
+        <div class="swc-preview" (click)="previewUrl = ''">
+            <img [src]="previewUrl" alt="Picture">
+        </div>
+    }
+
+    <!-- ================= The manufacturer's answer ================= -->
+
+    <app-form-modal
+        [opened]="decideOpen"
+        [title]="decideApprove ? 'Approve The Claim' : 'Reject The Claim'"
+        [subtitle]="decideApprove ? 'On the confirmation of the manufacturer' : 'The manufacturer refused the claim'"
+        [icon]="decideApprove ? 'fas fa-circle-check' : 'fas fa-circle-xmark'"
+        [width]="decideApprove ? '900px' : '640px'"
+        [saveText]="decideApprove ? 'Approve' : 'Reject'"
+        [busy]="saving"
+        [closeOnBackdrop]="false"
+        (save)="decide()"
+        (closed)="closeDecide()">
+
+        <!-- Approve : double width, the claim answer on the left, the
+             parts on the right (owner 2026-12-31) -->
+        <div class="swc-decide" [class.swc-decide-two]="decideApprove">
+
+            <div class="swc-decide-left">
+
+
+            <app-textbox
+                label="Manufacturer Reference"
+                placeholder="Confirmation no, mail or letter reference"
+                textCase="none"
+                [required]="decideApprove"
+                [maxLength]="60"
+                [value]="decideRef"
+                (valueChange)="decideRef = '' + $event">
+            </app-textbox>
+
+            <app-datepicker
+                [label]="decideApprove ? 'Manufacturer Approval Date' : 'Rejection Date'"
+                [required]="true"
+                [value]="$any(asDate(decideDate))"
+                [maxDate]="asDate(today)"
+                (valueChange)="onDecideDate($event)">
+            </app-datepicker>
+
+            <app-textarea
+                [label]="decideApprove ? 'Note' : 'Reason Of The Rejection'"
+                [rows]="decideApprove ? 6 : 3"
+                [maxLength]="500"
+                textCase="sentence"
+                [required]="!decideApprove"
+                [value]="decideNote"
+                (valueChange)="decideNote = $event">
+            </app-textarea>
+
+            </div>
+
+            @if (decideApprove && decideParts.length > 0)
+            {
+                <div class="swc-confirm">
+
+                    <span class="swc-confirm-head">Action Confirmed By The Manufacturer</span>
+
+                    <div class="swc-confirm-list">
+
+                    @for (part of decideParts; track part.sparePartId)
+                    {
+                        <div class="swc-confirm-row">
+
+                            <div class="swc-confirm-name">
+
+                                <b [title]="part.partName">{{ part.partName }}</b>
+
+                                <span>{{ part.partNumber || part.partCode }}</span>
+
+                            </div>
+
+                            <div class="swc-seg">
+                                @for (action of partActions; track action)
+                                {
+                                    <button
+                                        type="button"
+                                        [class.on]="part.action === action"
+                                        (click)="setDecideAction(part, action)">
+                                        {{ action }}
+                                    </button>
+                                }
+                            </div>
+
+                        </div>
+                    }
+
+                    </div>
+
+                </div>
+            }
+
+        </div>
+
+    </app-form-modal>
+
+    <!-- ================= Email / Settle ================= -->
+
+    <app-form-modal
+        [opened]="stepOpen"
+        [title]="stepKind === 'email' ? 'Email To The Manufacturer' : 'Settle The Claim'"
+        [subtitle]="stepKind === 'email' ? 'The claim was mailed to the manufacturer' : 'The claim goes to Warranty Settlement (Processing) : the part, the work and the delivery are done there'"
+        [icon]="stepKind === 'email' ? 'fas fa-envelope' : 'fas fa-screwdriver-wrench'"
+        width="640px"
+        [saveText]="stepKind === 'email' ? 'Mark As Emailed' : 'Settle'"
+        [busy]="saving"
+        [closeOnBackdrop]="false"
+        (save)="saveStep()"
+        (closed)="closeStep()">
+
+        <div class="swc-decide">
+
+            <app-datepicker
+                [label]="stepKind === 'email' ? 'Email Date' : 'Settle Date'"
+                [required]="true"
+                [value]="$any(asDate(stepDate))"
+                [maxDate]="asDate(today)"
+                (valueChange)="onStepDate($event)">
+            </app-datepicker>
+
+            <app-textarea
+                label="Note"
+                [rows]="3"
+                [maxLength]="500"
+                textCase="sentence"
+                [value]="stepNote"
+                (valueChange)="stepNote = $event">
+            </app-textarea>
+
+            @if (stepKind === 'settle')
+            {
+                <span class="hp-note">After this the claim shows in Warranty Settlement. It becomes Settled when the work is done and the bike is delivered there.</span>
+            }
+
+        </div>
+
+    </app-form-modal>
+
+    <app-history-drawer
+        [opened]="historyOpened"
+        [title]="historyTitle"
+        [items]="historyItems"
+        (closed)="closeHistory()">
+    </app-history-drawer>
+
+    <app-confirm-dialog></app-confirm-dialog>
+
+    <app-progress-dialog></app-progress-dialog>
+
+    <app-toast></app-toast>
+
+</div>
+
+<!-- Sales Warranty : the Stock Bike Shelf (the Motor Bike Shelf in its pick-one form) -->
+@if (sales)
+{
+    <app-bike-shelf
+        [open]="shelfOpen"
+        title="Stock Bike Shelf"
+        subtitle="The bikes of this showroom : in stock, or invoiced and not delivered yet"
+        [units]="shelfUnits"
+        [models]="[]"
+        [takenIds]="[]"
+        [maxPick]="1"
+        [pickOnly]="true"
+        pickText="Pick The Chassis"
+        (add)="onShelfPick($event)"
+        (closed)="closeShelf()">
+    </app-bike-shelf>
+}

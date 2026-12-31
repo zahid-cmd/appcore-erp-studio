@@ -504,6 +504,20 @@ export const PRINT_SOURCES:
             import('../../features/accounts-finance/accounting-registers/party-dues/party-dues.print')
                 .then(module => module.PARTY_DUES_PRINT),
 
+    // Warranty Management : a list of Warranty Stock; the id is
+    // "<tab>~<filter>~<from>~<to>~<search text>"
+    'warranty-stock':
+        () =>
+            import('../../features/warranty-management/warranty-control/pages/warranty-stock/warranty-stock.print')
+                .then(module => module.WARRANTY_STOCK_PRINT),
+
+    // Warranty Management : Manufacturer Claims, the brands or the
+    // statement of one; the id is "<brand id>~<from>~<to>~<search text>"
+    'manufacturer-claims':
+        () =>
+            import('../../features/warranty-management/warranty-control/pages/manufacturer-claims/manufacturer-claims.print')
+                .then(module => module.MANUFACTURER_CLAIMS_PRINT),
+
     // Service Operations : Work In Progress, the parts on the open
     // jobs; the id is "<branch id>~<search text>"
     'workshop-wip':

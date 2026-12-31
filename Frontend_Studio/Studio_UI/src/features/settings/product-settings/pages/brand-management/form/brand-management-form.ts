@@ -1033,7 +1033,13 @@ implements OnInit, OnDestroy
                             response?.EmiClaimLedgerCode ?? response?.emiClaimLedgerCode ?? '',
 
                         EmiClaimLedgerName:
-                            response?.EmiClaimLedgerName ?? response?.emiClaimLedgerName ?? ''
+                            response?.EmiClaimLedgerName ?? response?.emiClaimLedgerName ?? '',
+
+                        WarrantyClaimLedgerCode:
+                            response?.WarrantyClaimLedgerCode ?? response?.warrantyClaimLedgerCode ?? '',
+
+                        WarrantyClaimLedgerName:
+                            response?.WarrantyClaimLedgerName ?? response?.warrantyClaimLedgerName ?? ''
                     };
 
                     // View / Edit : the kind is the saved one (a parts &
@@ -1756,7 +1762,10 @@ implements OnInit, OnDestroy
                 this.entity.Status,
 
             MotorBikesSupplierCode:
-                this.entity.MotorBikesSupplierCode ?? ''
+                this.entity.MotorBikesSupplierCode ?? '',
+
+            WarrantyClaimLedgerCode:
+                this.entity.WarrantyClaimLedgerCode ?? ''
         };
 
 
@@ -1886,7 +1895,10 @@ implements OnInit, OnDestroy
                 this.entity.Status,
 
             MotorBikesSupplierCode:
-                this.entity.MotorBikesSupplierCode ?? ''
+                this.entity.MotorBikesSupplierCode ?? '',
+
+            WarrantyClaimLedgerCode:
+                this.entity.WarrantyClaimLedgerCode ?? ''
         };
 
 
@@ -2331,6 +2343,63 @@ model
 
         this.supplierItems =
             items;
+    }
+
+    // Warranty Claim Receivable Ledger (owner 2026-12-31) : picked
+    // on the brand; empty = the general ledger of Posting Setup.
+    // Active ledgers + the brand's saved one (even if inactive).
+    get warrantyLedgerItems():
+        any[]
+    {
+        const saved =
+            this.entity.WarrantyClaimLedgerCode ?? '';
+
+        const items =
+            (this.defaults?.WarrantyClaimLedgers ?? [])
+                .filter(item => item.IsActive || item.LedgerCode === saved)
+                .map(
+                    item =>
+                    ({
+                        label:`${item.LedgerName} (${item.LedgerCode})` + (item.IsActive ? '' : ' (inactive)'),
+
+                        value:item.LedgerCode
+                    }));
+
+        if (saved && !items.some(item => item.value === saved))
+        {
+            items.unshift(
+            {
+                label:`${this.entity.WarrantyClaimLedgerName || saved} (${saved})`,
+
+                value:saved
+            });
+        }
+
+        // the box cannot be emptied : the first line takes the
+        // ledger off the brand
+        items.unshift({ label:'None : use the ledger of Posting Setup', value:'' });
+
+        return items;
+    }
+
+    onWarrantyLedgerChange
+    (
+        value?:
+            any
+    ):
+        void
+    {
+        const raw =
+            value && typeof value === 'object' && 'value' in value
+                ? value.value
+                : value;
+
+        this.entity.WarrantyClaimLedgerCode =
+            raw == null
+                ? ''
+                : String(raw);
+
+        this.onValueChange();
     }
 
     onSupplierChange

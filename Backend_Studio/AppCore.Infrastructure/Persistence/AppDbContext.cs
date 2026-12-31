@@ -2943,6 +2943,30 @@ public class AppDbContext
     set;
     } = null!;
 
+    // Sales Warranty Claims (MANUAL, owner 2026-12-30 :
+    // SalesWarrantyClaims_Engine.sql)
+
+    public DbSet<AppCore.Domain.Entities.WarrantyManagement.SalesWarranty.SalesWarrantyClaims>
+    SalesWarrantyClaimRows
+    {
+    get;
+    set;
+    } = null!;
+
+    public DbSet<AppCore.Domain.Entities.WarrantyManagement.SalesWarranty.SalesWarrantyClaimParts>
+    SalesWarrantyClaimPartRows
+    {
+    get;
+    set;
+    } = null!;
+
+    public DbSet<AppCore.Domain.Entities.WarrantyManagement.SalesWarranty.SalesWarrantyClaimImages>
+    SalesWarrantyClaimImageRows
+    {
+    get;
+    set;
+    } = null!;
+
     // Warranty Configuration rework (owner 2026-12-01) : coverage
     // models, benefits, conditions, record benefits
 

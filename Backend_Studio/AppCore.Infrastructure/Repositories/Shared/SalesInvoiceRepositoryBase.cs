@@ -2618,6 +2618,16 @@ public abstract partial class SalesInvoiceRepositoryBase<THeader, TLine, TPaymen
                     $"Chassis {unit.ChassisNo} is {unit.Status}, not in stock : it cannot be sold.");
             }
 
+            // Delivery on Sale : a bike that gave a part to another
+            // bike is not handed over while the part is missing
+            // (Sales Warranty, owner 2026-12-31). Sold without the
+            // delivery it is not stopped here.
+            if (deliver)
+            {
+                await AppCore.Infrastructure.Repositories.WarrantyManagement.SalesWarranty.WarrantyPartMissing
+                    .RequireCompleteAsync(_context, unit.MotorBikeUnitId, unit.ChassisNo);
+            }
+
             unit.Status = UnitSold;
             unit.ModifiedBy = userId;
             unit.ModifiedDate = now;

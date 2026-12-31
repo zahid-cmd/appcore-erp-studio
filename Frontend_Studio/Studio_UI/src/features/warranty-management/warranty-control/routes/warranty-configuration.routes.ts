@@ -33,7 +33,7 @@ Routes =
 
         data:
         {
-            breadcrumb:'Warranty Configuration'
+            breadcrumb:'Warranty Policies'
         },
 
         loadComponent:() =>

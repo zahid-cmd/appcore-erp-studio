@@ -423,6 +423,15 @@ implements OnInit
                     this.accessories = sheet.Accessories;
                     this.defaults = sheet.Defaults;
 
+                    // a bike that cannot be delivered says so at once
+                    // (owner 2027-01-01), not after the saving dialog
+                    this.deliveryBlock = sheet.DeliveryBlock ?? '';
+
+                    if (this.deliveryBlock)
+                    {
+                        this.toast.error('Cannot Be Delivered', this.deliveryBlock);
+                    }
+
                     const today =
                         this.defaults.Today || toDay(new Date());
 
@@ -803,11 +812,21 @@ implements OnInit
         return '';
     }
 
+    // why the bike cannot be delivered ('' = it can)
+    deliveryBlock =
+        '';
+
     onSave():
         void
     {
         if (this.isView || this.isSaving || !this.bike)
         {
+            return;
+        }
+
+        if (this.deliveryBlock)
+        {
+            this.toast.error('Cannot Be Delivered', this.deliveryBlock);
             return;
         }
 

@@ -49,6 +49,12 @@ export interface BrandManagement
     EmiClaimLedgerCode?: string;
 
     EmiClaimLedgerName?: string;
+
+    // Warranty Claim Receivable : a ledger picked on the brand
+    // ('' = the general ledger of Posting Setup)
+    WarrantyClaimLedgerCode?: string;
+
+    WarrantyClaimLedgerName?: string;
 }
 
 
@@ -74,6 +80,8 @@ export interface CreateBrandManagement
     Status: boolean;
 
     MotorBikesSupplierCode: string;
+
+    WarrantyClaimLedgerCode: string;
 }
 
 
@@ -102,6 +110,8 @@ export interface UpdateBrandManagement
     Status: boolean;
 
     MotorBikesSupplierCode: string;
+
+    WarrantyClaimLedgerCode: string;
 }
 
 
@@ -139,6 +149,19 @@ export interface BrandManagementDefaults
 
     // Why a ledger sub group cannot be used ('' = fine)
     LedgerMessage: string;
+
+    // The ledgers a brand can take as Warranty Claim Receivable
+    WarrantyClaimLedgers: BrandLedgerOption[];
+}
+
+
+export interface BrandLedgerOption
+{
+    LedgerCode: string;
+
+    LedgerName: string;
+
+    IsActive: boolean;
 }
 
 

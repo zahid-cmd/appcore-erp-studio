@@ -1,0 +1,272 @@
+@import '../../../../../shared/styles/app-list-page.css';
+
+/* =========================================================
+   Warranty Stock (owner 2026-12-31)
+   Two lists : the manufacturer's parts in hand and the
+   defective parts. The list page look comes from the shared
+   file above.
+   ========================================================= */
+
+/* ---------- the toolbar ---------- */
+
+.wsk-tool
+{
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+    min-width: 0;
+}
+
+.wsk-info
+{
+    font-size: 12.5px;
+    color: #64748b;
+    white-space: nowrap;
+}
+
+.wsk-info i
+{
+    margin-right: 6px;
+    color: #2563eb;
+}
+
+.wsk-link
+{
+    border: 0;
+    background: transparent;
+    padding: 6px 8px;
+    border-radius: 8px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #2563eb;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.wsk-link:hover
+{
+    background: #eff6ff;
+}
+
+.wsk-link i
+{
+    margin-right: 5px;
+}
+
+.wsk-seg
+{
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(84px, auto);
+    height: 34px;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    overflow: hidden;
+    background: #fff;
+}
+
+.wsk-seg button
+{
+    border: 0;
+    border-right: 1px solid #e2e8f0;
+    padding: 0 14px;
+    background: transparent;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #475569;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.wsk-seg button:last-child
+{
+    border-right: 0;
+}
+
+.wsk-seg button.on
+{
+    background: #2563eb;
+    color: #fff;
+}
+
+.wsk-seg-wide
+{
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, 1fr);
+    height: 38px;
+}
+
+/* ---------- the tick of a row ---------- */
+
+.wsk-tick
+{
+    appearance: none;
+    -webkit-appearance: none;
+    position: relative;
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    border: 2px solid #94a3b8;
+    border-radius: 6px;
+    background: #fff;
+    cursor: pointer;
+    display: block;
+    flex: 0 0 auto;
+    margin: 0 auto;
+    transition: background .15s ease, border-color .15s ease;
+}
+
+.wsk-tick:checked
+{
+    border-color: #2563eb;
+    background: #2563eb;
+}
+
+.wsk-tick:checked::after
+{
+    content: '';
+    position: absolute;
+    left: 5px;
+    top: 1px;
+    width: 5px;
+    height: 10px;
+    border: solid #fff;
+    border-width: 0 2.5px 2.5px 0;
+    transform: rotate(45deg);
+}
+
+.wsk-tick:disabled
+{
+    border-color: #e2e8f0;
+    background: #f1f5f9;
+    cursor: not-allowed;
+}
+
+.wsk-tick:focus-visible
+{
+    outline: 2px solid #93c5fd;
+    outline-offset: 2px;
+}
+
+/* ---------- the pop-up : two boxes a row, no scroll but the
+   list of the ticked parts ---------- */
+
+.wsk-form
+{
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-content: start;
+    gap: 12px;
+    padding: 4px 2px;
+    box-sizing: border-box;
+}
+
+.wsk-form > .wsk-full
+{
+    grid-column: 1 / -1;
+}
+
+.wsk-form > app-textarea,
+.wsk-form > app-textbox,
+.wsk-form > app-datepicker
+{
+    display: block;
+    min-width: 0;
+}
+
+/* a note box takes the full width of the pop-up */
+.wsk-form app-textarea
+{
+    --textarea-width: 100%;
+    display: block;
+    width: 100%;
+}
+
+.wsk-picked
+{
+    border-radius: 10px;
+    background: #f1f5f9;
+    padding: 9px 12px;
+}
+
+.wsk-picked-head
+{
+    display: block;
+    margin-bottom: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: #64748b;
+}
+
+.wsk-picked-list
+{
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-height: 96px;
+    overflow-y: auto;
+}
+
+.wsk-picked-list > div
+{
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 90px 190px;
+    gap: 10px;
+    align-items: baseline;
+    font-size: 13px;
+    color: #475569;
+}
+
+.wsk-picked-list b
+{
+    color: #0f2a44;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wsk-picked-list em
+{
+    font-style: normal;
+    text-align: right;
+    color: #64748b;
+    white-space: nowrap;
+}
+
+.wsk-seg-box
+{
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.wsk-seg-box label
+{
+    font-size: 13px;
+    font-weight: 600;
+    color: #334155;
+}
+
+/* Parts Register : the status box beside the date range */
+.wsk-status
+{
+    display: block;
+    width: 190px;
+}
+
+/* the search and, on Warranty Parts Record, the status beside it */
+.wsk-head
+{
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.wsk-head .wsk-status
+{
+    flex: none;
+    width: 180px;
+}

@@ -46,7 +46,7 @@ public class WarrantyConfigurationController
     : ControllerBase
 {
     private const string PageRoute =
-        "/warranty-management/%/warranty-configuration";
+        "/warranty-management/%/warranty-policies";
 
 
     private readonly IWarrantyConfigurationRepository _repository;

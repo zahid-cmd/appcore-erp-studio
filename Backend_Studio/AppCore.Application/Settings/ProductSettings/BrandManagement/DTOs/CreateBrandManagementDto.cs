@@ -33,4 +33,8 @@ public class CreateBrandManagementDto
 
     // Optional : SupplierCode of a Motor Bikes supplier ('' = none)
     public string MotorBikesSupplierCode { get; set; } = string.Empty;
+
+    // Optional : LedgerCode of the Warranty Claim Receivable ledger
+    // of this brand ('' = the general one of Posting Setup)
+    public string WarrantyClaimLedgerCode { get; set; } = string.Empty;
 }

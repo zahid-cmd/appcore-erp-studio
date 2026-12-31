@@ -1169,3 +1169,22 @@
 
     min-width: 0;
 }
+
+/* ---------- no guideline : the note sits in the middle ---------- */
+
+.og-none
+{
+    /* the height the header and the step strip leave on the screen
+       (the page itself may be taller than the screen) */
+    flex: 0 0 auto;
+
+    height: calc(100vh - 270px);
+
+    min-height: 220px;
+
+    display: flex;
+
+    align-items: center;
+
+    justify-content: center;
+}

@@ -1,0 +1,117 @@
+<div class="app-list-page">
+
+    <app-page-header
+        [title]="title"
+        [subtitle]="subtitle"
+        icon="fa-solid fa-industry">
+
+        <div pageHeaderCenter>
+
+            <app-search-box
+                [value]="searchText"
+                [placeholder]="brandId ? 'Search claim, chassis, customer, reference...' : 'Search brand, claim, chassis, reference...'"
+                (valueChange)="onSearch($event)">
+            </app-search-box>
+
+        </div>
+
+        <div pageHeaderRight>
+
+            <!-- The rows are made on the claim and settlement pages : no
+                 Add, no Delete, no Restore here. Inside a brand the Back
+                 arrow sits behind the divider, as on the other pages
+                 (History moves in front of it) -->
+            <app-command-center
+                command1Text="Refresh"
+                command1Icon="fas fa-rotate-right"
+                (command1Click)="load()"
+
+                command2Text="Print"
+                command2Icon="fas fa-print"
+                [command2Title]="brandId ? 'Print the statement of this brand' : 'Print the list of the brands'"
+                command2Activity="Print"
+                (command2Click)="print()"
+
+                command3Text="Clear"
+                command3Icon="fas fa-filter-circle-xmark"
+                command3Title="Clear the search and the dates"
+                (command3Click)="clearFilters()"
+
+                command4Text="History"
+                command4Icon="fas fa-clock-rotate-left"
+                [command4Visible]="brandId > 0"
+                (command4Click)="openHistory()"
+
+                [rightCommandIcon]="brandId ? 'fas fa-arrow-left' : 'fas fa-clock-rotate-left'"
+                [rightCommandTitle]="brandId ? 'Back to the list' : 'History'"
+                (rightCommandClick)="brandId ? goToList() : openHistory()">
+            </app-command-center>
+
+        </div>
+
+    </app-page-header>
+
+    <app-page-toolbar>
+
+        <div pageToolbarLeft class="mfc-tool">
+
+            <app-date-range
+                [from]="dateFrom"
+                [to]="dateTo"
+                [searching]="!!searchText.trim()"
+                (rangeChange)="onRangeChange($event)">
+            </app-date-range>
+
+        </div>
+
+        <div pageToolbarRight class="mfc-tool mfc-right">
+
+            <span class="mfc-info" [title]="info">
+                <i class="fas fa-circle-info"></i>
+                {{ info }}
+            </span>
+
+        </div>
+
+    </app-page-toolbar>
+
+    <app-page-canvas
+        [config]="listConfig">
+
+        <div canvasBody>
+
+            <app-list-table
+                [columns]="brandId ? claimColumns : brandColumns"
+                [rows]="rows"
+                [serialOffset]="(currentPage - 1) * pageSize"
+                [loading]="loading"
+                [error]="loadFailed"
+                [actions]="rowActions"
+                [emptyTitle]="brandId ? 'No claims in this period' : 'No manufacturer claims'"
+                [emptySubtitle]="brandId ? 'The claims of the period show here, and every older claim the manufacturer still owes something for.' : 'A brand shows here when it has a warranty claim in the period, or still owes us something.'"
+                (view)="view($event)">
+            </app-list-table>
+
+        </div>
+
+        <app-pagination
+            canvasFooter
+            [totalRecords]="totalRecords"
+            [currentPage]="currentPage"
+            [pageSize]="pageSize"
+            (pageChange)="onPageChange($event)"
+            (pageSizeChange)="onPageSizeChange($event)">
+        </app-pagination>
+
+    </app-page-canvas>
+
+    <app-history-drawer
+        [opened]="historyOpened"
+        title="Manufacturer Claims - History"
+        [items]="historyItems"
+        (closed)="closeHistory()">
+    </app-history-drawer>
+
+    <app-toast></app-toast>
+
+</div>

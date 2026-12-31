@@ -51,6 +51,11 @@ const LOADERS:
             import('./membership-management.guideline')
                 .then(m => m.MEMBERSHIP_MANAGEMENT_GUIDELINE),
 
+        // Warranty Management
+        'MOD-015':() =>
+            import('./warranty-management.guideline')
+                .then(m => m.WARRANTY_MANAGEMENT_GUIDELINE),
+
         // EMI Management
         'EMI MANAGEMENT':() =>
             import('./emi-management.guideline')

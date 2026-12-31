@@ -619,7 +619,10 @@ public class BikeDeliveriesRepository
             Bike = await BikeAsync(row.Header, row.Line),
             Template = await TemplateOfAsync(info.BikeModelId),
             Accessories = await AccessoriesAsync(row.Line.SalesInvoiceLineId, info.BikeModelId, row.Header.InvoiceDate),
-            Defaults = await GetDefaultsAsync()
+            Defaults = await GetDefaultsAsync(),
+            DeliveryBlock =
+                await AppCore.Infrastructure.Repositories.WarrantyManagement.SalesWarranty.WarrantyPartMissing
+                    .ReasonAsync(_context, row.Line.MotorBikeUnitId ?? 0, row.Line.ChassisNo)
         };
     }
 
@@ -914,6 +917,11 @@ public class BikeDeliveriesRepository
         LineRow row = await LineAsync(dto.SalesInvoiceLineId, true);
 
         CheckDeliverable(row, branchId);
+
+        // Sales Warranty : a bike that gave a part to another bike is
+        // not handed over while the part is missing (owner 2026-12-31)
+        await AppCore.Infrastructure.Repositories.WarrantyManagement.SalesWarranty.WarrantyPartMissing
+            .RequireCompleteAsync(_context, row.Line.MotorBikeUnitId ?? 0, row.Line.ChassisNo);
 
         DateOnly date =
             ParseDate(dto.DeliveryDate)

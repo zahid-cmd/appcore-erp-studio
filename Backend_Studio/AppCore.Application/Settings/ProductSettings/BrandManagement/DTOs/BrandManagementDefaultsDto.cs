@@ -37,6 +37,20 @@ public class BrandManagementDefaultsDto
 
     // Why a sub group cannot be used ('' = fine)
     public string LedgerMessage { get; set; } = string.Empty;
+
+    // The ledgers a brand can take as its Warranty Claim Receivable
+    // (the account class of the EMI Claim Receivable sub group)
+    public List<BrandLedgerOptionDto> WarrantyClaimLedgers { get; set; } = new();
+}
+
+
+public class BrandLedgerOptionDto
+{
+    public string LedgerCode { get; set; } = string.Empty;
+
+    public string LedgerName { get; set; } = string.Empty;
+
+    public bool IsActive { get; set; }
 }
 
 

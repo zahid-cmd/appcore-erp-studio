@@ -211,6 +211,26 @@ public class BrandManagementRepository : IBrandManagementRepository
                         EmiClaimLedgerName =
                             x.EmiClaimLedgerName,
 
+                        WarrantyClaimLedgerCode =
+                            x.WarrantyClaimLedgerCode,
+
+                        WarrantyClaimLedgerName =
+                            x.WarrantyClaimLedgerCode == ""
+                                ? ""
+                                : _context
+                                    .Set<GeneralLedgerEntity>()
+                                    .Where
+                                    (
+                                        l =>
+                                            l.LedgerCode == x.WarrantyClaimLedgerCode
+                                            &&
+                                            !l.IsDeleted
+                                    )
+                                    .Select(l => l.LedgerName)
+                                    .FirstOrDefault()
+                                  ??
+                                  x.WarrantyClaimLedgerCode,
+
                         IsDeleted =
                             x.IsDeleted,
 
@@ -556,6 +576,9 @@ public class BrandManagementRepository : IBrandManagementRepository
                 EmiClaimSubGroupCode =
                     EmiClaimSubGroupCode,
 
+                WarrantyClaimLedgers =
+                    await WarrantyClaimLedgerOptionsAsync(),
+
                 // Motor Bikes suppliers (inactive ones are offered
                 // only to a brand that already uses them : the form
                 // filters by IsActive)
@@ -837,6 +860,13 @@ public class BrandManagementRepository : IBrandManagementRepository
                     null)
                 : string.Empty;
 
+        string warrantyLedger =
+            forBikes
+                ? await CheckWarrantyClaimLedgerAsync(
+                    dto.WarrantyClaimLedgerCode,
+                    null)
+                : string.Empty;
+
         string makerName =
             forBikes
                 ? CleanMakerName(
@@ -885,6 +915,9 @@ public class BrandManagementRepository : IBrandManagementRepository
 
                 MotorBikesSupplierCode =
                     supplierCode,
+
+                WarrantyClaimLedgerCode =
+                    warrantyLedger,
 
                 IsDeleted =
                     false,
@@ -970,6 +1003,13 @@ public class BrandManagementRepository : IBrandManagementRepository
                     entity.MotorBikesSupplierCode)
                 : string.Empty;
 
+        string warrantyLedger =
+            forBikes
+                ? await CheckWarrantyClaimLedgerAsync(
+                    dto.WarrantyClaimLedgerCode,
+                    entity.WarrantyClaimLedgerCode)
+                : string.Empty;
+
         string makerName =
             forBikes
                 ? CleanMakerName(
@@ -989,6 +1029,9 @@ public class BrandManagementRepository : IBrandManagementRepository
 
         entity.MotorBikesSupplierCode =
             supplierCode;
+
+        entity.WarrantyClaimLedgerCode =
+            warrantyLedger;
 
         entity.Remarks =
             dto.Remarks?.Trim()
@@ -1726,6 +1769,105 @@ public class BrandManagementRepository : IBrandManagementRepository
 
         entity.EmiClaimLedgerName =
             claimName;
+    }
+
+
+    //===========================================================
+    // Warranty Claim Receivable (owner 2026-12-31) : a ledger
+    // PICKED on the brand. Offered : the ledgers of the account
+    // class of the EMI Claim Receivable sub group (by CODE :
+    // SUB-<class>-...), never by name.
+    //===========================================================
+
+    private static string WarrantyLedgerClassPrefix()
+    {
+        string[] parts =
+            EmiClaimSubGroupCode.Split('-');
+
+        return parts.Length >= 2
+            ? $"{parts[0]}-{parts[1]}-"
+            : string.Empty;
+    }
+
+
+    private async Task<List<BrandLedgerOptionDto>>
+        WarrantyClaimLedgerOptionsAsync()
+    {
+        string prefix =
+            WarrantyLedgerClassPrefix();
+
+        return await _context
+            .Set<GeneralLedgerEntity>()
+            .AsNoTracking()
+            .Where
+            (
+                x =>
+                    !x.IsDeleted
+                    &&
+                    (prefix == "" || x.SubGroupCode.StartsWith(prefix))
+            )
+            .OrderBy(x => x.LedgerName)
+            .Select
+            (
+                x =>
+                    new BrandLedgerOptionDto
+                    {
+                        LedgerCode = x.LedgerCode,
+                        LedgerName = x.LedgerName,
+                        IsActive = x.IsActive
+                    }
+            )
+            .ToListAsync();
+    }
+
+
+    // "" = none; the saved one is kept even when it is inactive now
+    private async Task<string>
+        CheckWarrantyClaimLedgerAsync
+        (
+            string? code,
+            string? savedCode
+        )
+    {
+        string value =
+            (code ?? string.Empty).Trim();
+
+        if (value.Length == 0)
+        {
+            return string.Empty;
+        }
+
+        if (value == (savedCode ?? string.Empty).Trim())
+        {
+            return value;
+        }
+
+        string prefix =
+            WarrantyLedgerClassPrefix();
+
+        bool found =
+            await _context
+                .Set<GeneralLedgerEntity>()
+                .AsNoTracking()
+                .AnyAsync
+                (
+                    x =>
+                        x.LedgerCode == value
+                        &&
+                        !x.IsDeleted
+                        &&
+                        x.IsActive
+                        &&
+                        (prefix == "" || x.SubGroupCode.StartsWith(prefix))
+                );
+
+        if (!found)
+        {
+            throw new InvalidOperationException(
+                "Warranty Claim Receivable Ledger : pick an active ledger from the list.");
+        }
+
+        return value;
     }
 
 

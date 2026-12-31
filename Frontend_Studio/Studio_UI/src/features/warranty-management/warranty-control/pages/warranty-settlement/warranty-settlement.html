@@ -1,0 +1,656 @@
+<div class="app-list-page">
+
+    @if (mode === 'list')
+    {
+        <app-page-header
+            title="Warranty Settlement"
+            subtitle="The claims sent for settlement"
+            icon="fa-solid fa-handshake">
+
+            <div pageHeaderCenter>
+
+                <app-search-box
+                    [value]="searchText"
+                    placeholder="Search claim, customer, mobile, chassis, part..."
+                    (valueChange)="onSearch($event)">
+                </app-search-box>
+
+            </div>
+
+            <div pageHeaderRight>
+
+                <app-command-center
+                    command1Text="Refresh"
+                    command1Icon="fas fa-rotate-right"
+                    (command1Click)="loadList()"
+                    [command2Visible]="false"
+                    [command3Visible]="false"
+                    rightCommandIcon="fas fa-clock-rotate-left"
+                    rightCommandTitle="History"
+                    (rightCommandClick)="openHistory()">
+                </app-command-center>
+
+            </div>
+
+        </app-page-header>
+
+        <app-page-toolbar>
+
+            <app-control-tabs
+                pageToolbarLeft
+                [tabs]="tabs"
+                [selectedTab]="selectedTab"
+                (selectedTabChange)="onTab($event)">
+            </app-control-tabs>
+
+        </app-page-toolbar>
+
+        <app-page-canvas
+            [config]="listConfig">
+
+            <div canvasBody>
+
+                <app-list-table
+                    [columns]="claimColumns"
+                    [rows]="rows"
+                    [serialOffset]="(currentPage - 1) * pageSize"
+                    [loading]="loading"
+                    [error]="loadFailed"
+                    [actions]="claimActions"
+                    emptyTitle="No claims for settlement"
+                    emptySubtitle="Press Settle on an Approved claim on Service Warranty : it comes here."
+                    (view)="view($event)">
+                </app-list-table>
+
+            </div>
+
+            <app-pagination
+                canvasFooter
+                [totalRecords]="totalRecords"
+                [currentPage]="currentPage"
+                [pageSize]="pageSize"
+                (pageChange)="onPageChange($event)"
+                (pageSizeChange)="onPageSizeChange($event)">
+            </app-pagination>
+
+        </app-page-canvas>
+    }
+    @else
+    {
+        <app-page-header
+            title="Warranty Settlement"
+            subtitle="Every part is finished, then the bike is delivered. The defective part goes to Warranty Stock."
+            icon="fa-solid fa-handshake">
+
+            <div pageHeaderRight>
+
+                <app-command-center
+                    [command1Text]="sales ? 'Work Done / Ready For Sale' : 'Work Done / Delivered'"
+                    command1Icon="fas fa-flag-checkered"
+                    [command1Visible]="isOpen"
+                    (command1Click)="deliver()"
+                    command2Text="History"
+                    command2Icon="fas fa-clock-rotate-left"
+                    (command2Click)="openHistory()"
+                    [command3Visible]="false"
+                    rightCommandIcon="fas fa-arrow-left"
+                    rightCommandTitle="Back to the list"
+                    (rightCommandClick)="goToList()">
+                </app-command-center>
+
+            </div>
+
+        </app-page-header>
+
+        <app-page-toolbar
+            leftFlex="0 0 auto"
+            rightFlex="1 1 auto">
+
+            <div
+                pageToolbarLeft
+                class="wst-tool-left">
+                <i class="fas fa-handshake"></i>
+                Settle The Claim
+            </div>
+
+            <div
+                pageToolbarRight
+                class="wst-tool">
+                @if (doc)
+                {
+                    <b>{{ doc.claimNo }}</b>
+                    <span>{{ sales ? 'Sales Warranty' : doc.customerName }}</span>
+                    <span>{{ doc.chassisNo }}</span>
+                    <span
+                        class="wst-status"
+                        [style.background]="color(doc.status)">{{ doc.status === 'Settled' ? doneWord : 'In Process' }}</span>
+                }
+            </div>
+
+        </app-page-toolbar>
+
+        <app-page-canvas
+            [config]="viewConfig">
+
+            <div
+                canvasBody
+                class="wst-split">
+
+                @if (loading)
+                {
+                    <app-orbit-loader
+                        title="Loading Warranty Settlement"
+                        message="Please wait while the settlement is being loaded."
+                        size="medium"
+                        place="page"
+                        [showMessage]="true"
+                        [overlay]="false">
+                    </app-orbit-loader>
+                }
+                @else if (!doc)
+                {
+                    <div class="wst-empty">The settlement could not be read.</div>
+                }
+                @else
+                {
+                    <!-- ================= LEFT : the claim ================= -->
+
+                    <section class="wst-card wst-claim">
+
+                        <!-- the customer -->
+                        <div class="wst-cust">
+
+                            <span class="wst-mark">{{ (whoName || '?').trim().charAt(0) }}</span>
+
+                            <div class="wst-cust-text">
+
+                                <b [title]="whoName">{{ whoName }}</b>
+
+                                <span>
+                                    <i [class]="sales ? 'fas fa-warehouse' : 'fas fa-phone'"></i>
+                                    {{ whoLine }}
+                                </span>
+
+                            </div>
+
+                            <span
+                                class="wst-status"
+                                [style.background]="color(doc.status)">{{ doc.status === 'Settled' ? doneWord : 'In Process' }}</span>
+
+                        </div>
+
+                        <!-- the claim number and its progress -->
+                        <div class="wst-no">
+
+                            <div class="wst-no-line">
+
+                                <span>
+                                    <i class="fas fa-user-shield"></i>
+                                    {{ doc.claimNo }}
+                                </span>
+
+                                <b>{{ doc.doneCount }} / {{ doc.partCount }} parts</b>
+
+                            </div>
+
+                            <div class="wst-bar">
+                                <i [style.width.%]="doc.partCount ? doc.doneCount * 100 / doc.partCount : 0"></i>
+                            </div>
+
+                        </div>
+
+                        <!-- the bike -->
+                        <div class="wst-block">
+
+                            <span class="wst-cap">
+                                <i class="fas fa-motorcycle"></i>
+                                Bike
+                            </span>
+
+                            <div class="wst-rows">
+
+                                <div><span>Model</span><b [title]="doc.brandName + ' ' + doc.modelName">{{ doc.brandName }} {{ doc.modelName }}</b></div>
+                                <div><span>Chassis No</span><b>{{ doc.chassisNo || '-' }}</b></div>
+                                <div><span>Registration No</span><b>{{ doc.registrationNo || '-' }}</b></div>
+                                <div><span>Branch</span><b>{{ doc.branchName || '-' }}</b></div>
+
+                            </div>
+
+                        </div>
+
+                        <!-- the steps of the claim so far -->
+                        <div class="wst-block">
+
+                            <span class="wst-cap">
+                                <i class="fas fa-route"></i>
+                                Claim Progress
+                            </span>
+
+                            <div class="wst-track">
+
+                                <div class="on">
+                                    <i class="fas fa-file-circle-plus"></i>
+                                    <span>Claimed</span>
+                                    <b>{{ day(doc.claimDate) }}</b>
+                                </div>
+
+                                <div class="on">
+                                    <i class="fas fa-circle-check"></i>
+                                    <span [title]="doc.manufacturerRef ? 'Ref ' + doc.manufacturerRef : ''">Approved@if (doc.manufacturerRef) { <em>Ref {{ doc.manufacturerRef }}</em> }</span>
+                                    <b>{{ day(doc.decisionDate) || '-' }}</b>
+                                </div>
+
+                                <div class="on">
+                                    <i class="fas fa-handshake"></i>
+                                    <span>Sent For Settlement</span>
+                                    <b>{{ day(doc.processDate) || '-' }}</b>
+                                </div>
+
+                                <div [class.on]="!!doc.settledDate">
+                                    <i class="fas fa-flag-checkered"></i>
+                                    <span>{{ doneWord }}</span>
+                                    <b>{{ day(doc.settledDate) || 'Not yet' }}</b>
+                                </div>
+
+                            </div>
+
+                        </div>
+
+                        @if (doc.problem)
+                        {
+                            <p class="wst-note" [title]="doc.problem"><span>Problem</span>{{ doc.problem }}</p>
+                        }
+
+                        @if (doc.settleNote || doc.decisionNote)
+                        {
+                            <p class="wst-note" [title]="doc.settleNote || doc.decisionNote"><span>{{ !doc.settleNote ? 'Manufacturer Note' : sales ? 'Ready Note' : 'Delivery Note' }}</span>{{ doc.settleNote || doc.decisionNote }}</p>
+                        }
+
+                    </section>
+
+                    <!-- ================= RIGHT : the parts ================= -->
+
+                    <section class="wst-card wst-parts">
+
+                        <header class="wst-head">
+
+                            <span class="wst-title">
+                                <i class="fas fa-gears"></i>
+                                Parts To Settle
+                            </span>
+
+                            <span class="wst-count">
+
+                                <span class="wst-count-bar">
+                                    <i [style.width.%]="doc.partCount ? doc.doneCount * 100 / doc.partCount : 0"></i>
+                                </span>
+
+                                {{ doc.doneCount }} of {{ doc.partCount }} done
+
+                            </span>
+
+                        </header>
+
+                        <div class="wst-list">
+
+                            @for (part of doc.parts; track part.partId)
+                            {
+                                <article
+                                    class="wst-part"
+                                    [class.done]="part.done">
+
+                                    <span class="wst-part-icon" [attr.data-a]="part.action">
+                                        <i [class]="iconOf(part)"></i>
+                                    </span>
+
+                                    <div class="wst-part-main">
+
+                                        <div class="wst-part-name">
+
+                                            <b [title]="part.partName">{{ part.partName }}</b>
+
+                                            <em class="wst-chip" [attr.data-a]="part.action">{{ part.action }}</em>
+
+                                            <span class="wst-qty">{{ part.quantity }} {{ part.unit }}</span>
+
+                                        </div>
+
+                                        <span class="wst-line" [title]="part.faultNote">
+                                            {{ part.partNumber || part.partCode }}@if (part.faultNote) { : {{ part.faultNote }} }
+                                        </span>
+
+                                        <div class="wst-steps">
+
+                                            @for (step of stepsOf(part); track step.label)
+                                            {
+                                                <span [attr.data-s]="step.state">
+                                                    <i [class]="step.state === 'on' ? 'fas fa-circle-check' : step.state === 'half' ? 'fas fa-circle-half-stroke' : 'far fa-circle'"></i>
+                                                    {{ step.label }}
+                                                </span>
+                                            }
+
+                                        </div>
+
+                                        <span class="wst-line wst-state" [title]="stateOf(part)">
+                                            {{ stateOf(part) }}
+                                        </span>
+
+                                        @if (part.defectiveStatus)
+                                        {
+                                            <span class="wst-line wst-def" [attr.data-d]="part.defectiveStatus" [title]="defectiveOf(part)">
+                                                {{ defectiveOf(part) }}
+                                            </span>
+                                        }
+
+                                    </div>
+
+                                    <div class="wst-part-acts">
+
+                                        @if (part.action === 'Replace')
+                                        {
+                                            <!-- The two steps of a replace are always on the row
+                                                 (owner 2026-12-31) : greyed while not needed. The
+                                                 defective part is returned / destroyed on Warranty
+                                                 Stock. -->
+                                            <!-- One button (owner 2026-12-31) : before an issue the
+                                                 part is for the bike; after an issue from our stock
+                                                 the part of the manufacturer fills our stock back -->
+                                            <button
+                                                type="button"
+                                                class="wst-btn"
+                                                [disabled]="part.stockDue ? false : (!isOpen || !!part.source)"
+                                                [title]="part.stockDue ? (part.source === 'Another Chassis' ? 'The part of the manufacturer came : it goes on chassis ' + part.donorChassisNo : 'The part of the manufacturer came : it fills our stock back') : part.source ? 'The part of the manufacturer is already received' : 'The part of the manufacturer came'"
+                                                (click)="openStep(part.stockDue ? 'refill' : 'receive', part)">
+                                                <i class="fas fa-truck-ramp-box"></i> Parts Receiving
+                                            </button>
+
+                                            <!-- one pop-up : the part is issued and the defective part taken -->
+                                            <button
+                                                type="button"
+                                                class="wst-btn"
+                                                [class.wst-btn-light]="!part.source"
+                                                [disabled]="!isOpen || !!part.fittedDate"
+                                                [title]="part.fittedDate ? 'The part is already issued' : part.source ? 'The received part goes on the bike' : 'In our stock : ' + stockTotal(part)"
+                                                (click)="openStep('replace', part)">
+                                                <i class="fas fa-arrows-rotate"></i> Parts Replacement
+                                            </button>
+                                        }
+
+                                        @if (part.stockDue && isOpen)
+                                        {
+                                            <button type="button" class="wst-btn wst-btn-light" (click)="openStep('undo-issue', part)">
+                                                    <i class="fas fa-rotate-left"></i> Take Back Issue
+                                                </button>
+                                        }
+
+                                        @if (isOpen && part.action !== 'Replace' && !part.workDate)
+                                        {
+                                            <button type="button" class="wst-btn" (click)="openStep('work', part)">
+                                                <i class="fas fa-paint-roller"></i> Record {{ part.action }}
+                                            </button>
+                                        }
+
+                                        @if (part.action === 'Replace' && !!part.fittedDate && !part.defectiveStatus)
+                                        {
+                                            <button type="button" class="wst-btn wst-btn-light" (click)="openStep('take', part)">
+                                                <i class="fas fa-box-archive"></i> Take Defective Part
+                                            </button>
+                                        }
+
+                                        @if (canClear(part))
+                                        {
+                                            <button type="button" class="wst-btn wst-btn-plain" title="A wrong entry : the part starts again" (click)="clearPart(part)">
+                                                <i class="fas fa-eraser"></i> Clear
+                                            </button>
+                                        }
+
+                                    </div>
+
+                                </article>
+                            }
+
+                        </div>
+
+                    </section>
+                }
+
+            </div>
+
+        </app-page-canvas>
+    }
+
+    <!-- ================= One step ================= -->
+
+    <app-form-modal
+        [opened]="stepOpen"
+        [title]="stepText.title"
+        [subtitle]="stepText.subtitle"
+        [icon]="stepText.icon"
+        width="640px"
+        [saveText]="stepText.save"
+        [closeOnBackdrop]="false"
+        (save)="saveStep()"
+        (closed)="closeStep()">
+
+        <!-- every pop-up : one width, one height; the note is full width -->
+        <div class="wst-form">
+
+            @if (stepPart)
+            {
+                <div class="wst-form-part wst-full">
+                    <b>{{ stepPart.partName }}</b>
+                    <span>{{ stepPart.quantity }} {{ stepPart.unit }} : {{ stepPart.action }}</span>
+                </div>
+            }
+            @else if (doc)
+            {
+                <div class="wst-form-part wst-full">
+                    <b>{{ doc.claimNo }}</b>
+                    <span>{{ sales ? doc.chassisNo : doc.customerName }} : {{ doc.partCount }} part(s)</span>
+                </div>
+            }
+
+            @if (stepKind === 'replace' && stepFinishing && stepPart)
+            {
+                <div class="wst-seg-box">
+
+                    <label>New Part</label>
+
+                    <span class="wst-fixed">Manufacturer's part, received {{ day(stepPart.receivedDate) }}</span>
+
+                </div>
+            }
+
+            <!-- Sales Warranty : the part of our stock, or of another stock bike (owner 2026-12-31) -->
+            @if (stepKind === 'replace' && !stepFinishing && sales)
+            {
+                <div class="wst-seg-box wst-full">
+                    <!-- the hint sits in the label line : the pop-up keeps its height, no scroll -->
+                    <label>New Part From <small class="wst-seg-note">{{ stepSource === 'Another Chassis' ? 'No stock, no journal : the giving chassis is Part Missing until the manufacturer\'s part comes' : 'Stock goes out at cost : Dr Warranty Claim Receivable, Cr Inventory' }}</small></label>
+                    <div class="wst-seg">
+                        <button type="button" [class.on]="stepSource === 'Own Stock'" (click)="setStepSource('Own Stock')">Our Stock</button>
+                        <button type="button" [class.on]="stepSource === 'Another Chassis'" (click)="setStepSource('Another Chassis')">Another Chassis</button>
+                    </div>
+                </div>
+            }
+
+            @if (stepKind === 'replace' && !stepFinishing && stepSource === 'Another Chassis')
+            {
+                <app-search-dropdown
+                    label="Taken From Chassis"
+                    placeholder="A bike in the stock of this showroom"
+                    [required]="true"
+                    [items]="donorItems"
+                    [value]="stepDonorId"
+                    [panelMinWidth]="0"
+                    (valueChange)="stepDonorId = $event">
+                </app-search-dropdown>
+            }
+
+            @if (stepKind === 'issue' || (stepKind === 'replace' && !stepFinishing && stepSource === 'Own Stock'))
+            {
+                <app-search-dropdown
+                    label="Warehouse"
+                    placeholder="The warehouse the part goes out of"
+                    [required]="true"
+                    [items]="warehouseItems"
+                    [value]="stepWarehouseId"
+                    [panelMinWidth]="0"
+                    (valueChange)="stepWarehouseId = $event">
+                </app-search-dropdown>
+            }
+
+            @if (stepKind === 'work')
+            {
+                <div class="wst-seg-box">
+
+                    <label>Done By</label>
+
+                    <div class="wst-seg">
+
+                        <button type="button" [class.on]="stepWorkBy === 'Own Workshop'" (click)="stepWorkBy = 'Own Workshop'">Own Workshop</button>
+
+                        <button type="button" [class.on]="stepWorkBy === 'Outside'" (click)="stepWorkBy = 'Outside'">Outside</button>
+
+                    </div>
+
+                </div>
+            }
+
+            @if (stepFits)
+            {
+                <app-datepicker
+                    [class.wst-full]="stepKind !== 'issue' && stepKind !== 'work' && stepKind !== 'replace' && stepKind !== 'receive' && stepKind !== 'refill'"
+                    [label]="stepText.dateLabel"
+                    [required]="true"
+                    [value]="$any(asDate(stepDate))"
+                    [maxDate]="asDate(doc?.today ?? '')"
+                    (valueChange)="onStepDate($event)">
+                </app-datepicker>
+            }
+
+            <!-- Parts Receiving : the reference no beside the date (owner 2026-12-31) -->
+            @if (stepKind === 'receive' || stepKind === 'refill')
+            {
+                <app-textbox
+                    label="Reference No"
+                    placeholder="Challan / reference of the manufacturer"
+                    textCase="none"
+                    [required]="true"
+                    [maxLength]="100"
+                    [value]="stepRef"
+                    (valueChange)="stepRef = '' + $event">
+                </app-textbox>
+            }
+
+            @if (stepKind === 'replace')
+            {
+                <div class="wst-ticks wst-full">
+
+                    @if (stepFits)
+                    {
+                        <label>
+                            <input type="checkbox" [checked]="stepTakeOld" (change)="stepTakeOld = !stepTakeOld">
+                            Defective part taken into our custody
+                        </label>
+                    }
+
+                </div>
+            }
+
+            @if (stepKind === 'work')
+            {
+                <app-textbox
+                    label="Outside Workshop"
+                    [placeholder]="stepWorkBy === 'Outside' ? 'Name of the workshop' : 'Only for outside work'"
+                    [required]="stepWorkBy === 'Outside'"
+                    [disabled]="stepWorkBy !== 'Outside'"
+                    [maxLength]="150"
+                    [value]="stepVendor"
+                    (valueChange)="stepVendor = '' + $event">
+                </app-textbox>
+
+                <app-textbox
+                    label="Cost"
+                    placeholder="0"
+                    inputMode="decimal"
+                    textCase="none"
+                    [taka]="true"
+                    [value]="stepCost"
+                    (valueChange)="stepCost = '' + $event">
+                </app-textbox>
+
+                <!-- who bears the cost : decided here (owner 2026-12-31) -->
+                <div class="wst-seg-box">
+
+                    <label>Cost Borne By</label>
+
+                    <div class="wst-seg" [class.wst-seg-off]="stepCostValue <= 0">
+
+                        <button type="button" [disabled]="stepCostValue <= 0" [class.on]="stepCostValue > 0 && stepBorneBy === 'Manufacturer'" (click)="stepBorneBy = 'Manufacturer'">Manufacturer</button>
+
+                        <button type="button" [disabled]="stepCostValue <= 0" [class.on]="stepCostValue > 0 && stepBorneBy === 'Company'" (click)="stepBorneBy = 'Company'">Company</button>
+
+                    </div>
+
+                </div>
+
+                <!-- beside it : the journal this save makes -->
+                <p class="wst-hint wst-hint-side">
+                    <i class="fas fa-circle-info"></i>
+                    @if (stepCostValue <= 0)
+                    {
+                        No cost : no journal.
+                    }
+                    @else if (stepWorkBy === 'Outside')
+                    {
+                        Journal : Dr {{ stepBorneBy === 'Manufacturer' ? 'Warranty Claim Receivable' : 'Warranty Work Expense' }}, Cr Warranty Outside Work Payable.
+                    }
+                    @else if (stepBorneBy === 'Manufacturer')
+                    {
+                        Journal : Dr Warranty Claim Receivable, Cr Warranty Work Income.
+                    }
+                    @else
+                    {
+                        Our own workshop at our own cost : no journal.
+                    }
+                </p>
+            }
+
+            <app-textarea
+                class="wst-full"
+                label="Note"
+                [rows]="stepKind === 'replace' && !stepFinishing && sales ? 1 : stepKind === 'replace' || stepKind === 'work' ? 2 : 3"
+                [maxLength]="300"
+                textCase="sentence"
+                [value]="stepNote"
+                (valueChange)="stepNote = $event">
+            </app-textarea>
+
+            @if (stepKind === 'issue' || (stepKind === 'replace' && !stepFinishing && stepSource === 'Own Stock' && !sales))
+            {
+                <p class="wst-hint wst-full">
+                    <i class="fas fa-circle-info"></i>
+                    Stock goes out at cost : Dr Warranty Claim Receivable, Cr Inventory.
+                </p>
+            }
+
+
+        </div>
+
+    </app-form-modal>
+
+    <app-history-drawer
+        [opened]="historyOpened"
+        [title]="historyTitle"
+        [items]="historyItems"
+        (closed)="closeHistory()">
+    </app-history-drawer>
+
+    <app-confirm-dialog></app-confirm-dialog>
+
+    <app-progress-dialog></app-progress-dialog>
+
+    <app-toast></app-toast>
+
+</div>

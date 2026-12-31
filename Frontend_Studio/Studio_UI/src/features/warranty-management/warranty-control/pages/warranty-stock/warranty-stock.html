@@ -1,0 +1,349 @@
+<div class="app-list-page">
+
+    <app-page-header
+        title="Warranty Stock"
+        subtitle="Manufacturer's parts in hand and the defective parts"
+        icon="fa-solid fa-boxes-stacked">
+
+        <div pageHeaderCenter class="wsk-head">
+
+            <app-search-box
+                [value]="searchText"
+                placeholder="Search part, claim, customer, chassis, reference..."
+                (valueChange)="onSearch($event)">
+            </app-search-box>
+
+            <!-- Warranty Parts Record : the status sits beside the search, so
+                 the five tabs stay in a row beside the dates (owner 2027-01-01) -->
+            @if (registerTab)
+            {
+                <app-search-dropdown
+                    class="wsk-status"
+                    placeholder="All status"
+                    [items]="registerStatuses"
+                    labelField="label"
+                    valueField="value"
+                    [panelMinWidth]="0"
+                    [value]="registerStatus"
+                    (valueChange)="onRegisterStatus($event)">
+                </app-search-dropdown>
+            }
+
+        </div>
+
+        <div pageHeaderRight>
+
+            <!-- The rows are made on Warranty Settlement : no Add, no
+                 Delete, no Restore here -->
+            <app-command-center
+                command1Text="Refresh"
+                command1Icon="fas fa-rotate-right"
+                (command1Click)="load()"
+                [command2Text]="pickedCount > 0 ? 'Return / Destroy (' + pickedCount + ')' : 'Return / Destroy'"
+                command2Icon="fas fa-truck-fast"
+                command2Title="Return the ticked defective parts to the manufacturer, or destroy them"
+                command2Activity="Approve"
+                [command2Visible]="defectiveTab"
+                (command2Click)="openDispose()"
+                command3Text="Print"
+                command3Icon="fas fa-print"
+                command3Title="Print the list of this tab"
+                command3Activity="Print"
+                (command3Click)="print()"
+                command4Text="Clear"
+                command4Icon="fas fa-filter-circle-xmark"
+                command4Title="Clear the search, the status and the dates"
+                (command4Click)="clearFilters()"
+                rightCommandIcon="fas fa-clock-rotate-left"
+                rightCommandTitle="History"
+                (rightCommandClick)="openHistory()">
+            </app-command-center>
+
+        </div>
+
+    </app-page-header>
+
+    <app-page-toolbar>
+
+        <app-control-tabs
+            pageToolbarLeft
+            [tabs]="tabs"
+            [selectedTab]="selectedTab"
+            (selectedTabChange)="onTab($event)">
+        </app-control-tabs>
+
+        <div
+            pageToolbarRight
+            class="wsk-tool">
+
+            @if (defectiveTab)
+            {
+                @if (pickedCount > 0)
+                {
+                    <button type="button" class="wsk-link" (click)="clearPicks()">
+                        <i class="fas fa-xmark"></i> Untick {{ pickedCount }}
+                    </button>
+                }
+                @else if (custodyCount > 0)
+                {
+                    <button type="button" class="wsk-link" title="Tick every part in our custody" (click)="pickAll()">
+                        <i class="fas fa-check-double"></i> Tick All In Custody
+                    </button>
+                }
+
+                <div class="wsk-seg">
+
+                    @for (item of filters; track item.id)
+                    {
+                        <button
+                            type="button"
+                            [class.on]="filter === item.id"
+                            (click)="setFilter(item.id)">{{ item.label }}</button>
+                    }
+
+                </div>
+            }
+            @else if (registerTab)
+            {
+                <app-date-range
+                    [from]="dateFrom"
+                    [to]="dateTo"
+                    [searching]="!!searchText.trim()"
+                    (rangeChange)="onRangeChange($event)">
+                </app-date-range>
+            }
+            @else
+            {
+                <span class="wsk-info">
+                    <i class="fas fa-circle-info"></i>
+                    {{ transitTab ? transitInfo : missingTab ? missingInfo : 'Received on Warranty Settlement, waiting to go on the bike' }}
+                </span>
+            }
+
+        </div>
+
+    </app-page-toolbar>
+
+    <app-page-canvas
+        [config]="listConfig">
+
+        <div canvasBody>
+
+            @if (defectiveTab)
+            {
+                <app-list-table
+                    [columns]="defectiveColumns"
+                    [rows]="rows"
+                    [serialOffset]="(currentPage - 1) * pageSize"
+                    [loading]="loading"
+                    [error]="loadFailed"
+                    [actions]="rowActions"
+                    emptyTitle="No defective parts"
+                    emptySubtitle="A replaced part comes here when the new part is issued on Warranty Settlement."
+                    (view)="view($event)">
+
+                    <!-- the tick : only a part in our custody -->
+                    <ng-template #cellTemplate let-row>
+                        <input
+                            type="checkbox"
+                            class="wsk-tick"
+                            [checked]="row.picked"
+                            [disabled]="row.status !== 'In Custody'"
+                            [title]="row.status === 'In Custody' ? 'Tick to return or destroy' : 'Already ' + row.statusText"
+                            (click)="$event.stopPropagation()"
+                            (change)="togglePick(row)">
+                    </ng-template>
+
+                </app-list-table>
+            }
+            @else if (missingTab)
+            {
+                <app-list-table
+                    [columns]="missingColumns"
+                    [rows]="rows"
+                    [serialOffset]="(currentPage - 1) * pageSize"
+                    [loading]="loading"
+                    [error]="loadFailed"
+                    [actions]="rowActions"
+                    [rowActions]="missingRowActions"
+                    emptyTitle="No bike with a part missing"
+                    emptySubtitle="A stock bike shows here when its part is given to another bike on Warranty Settlement (Another Chassis)."
+                    (rowAction)="onRowAction($event)"
+                    (view)="view($event)">
+                </app-list-table>
+            }
+            @else
+            {
+                <app-list-table
+                    [columns]="registerTab ? registerColumns : transitTab ? transitColumns : receivedColumns"
+                    [rows]="rows"
+                    [serialOffset]="(currentPage - 1) * pageSize"
+                    [loading]="registerTab ? registerLoading : loading"
+                    [error]="loadFailed"
+                    [actions]="rowActions"
+                    [emptyTitle]="registerTab ? 'No parts in this period' : transitTab ? 'No parts in transit' : 'No received parts in hand'"
+                    [emptySubtitle]="registerTab ? 'Every part of the claims approved between the two dates shows here with its status.' : transitTab ? 'A part to be replaced shows here from the approval of the manufacturer until Parts Receiving.' : 'A part of the manufacturer shows here from Parts Receiving until Parts Replacement puts it on the bike.'"
+                    (view)="view($event)">
+                </app-list-table>
+            }
+
+        </div>
+
+        <app-pagination
+            canvasFooter
+            [totalRecords]="totalRecords"
+            [currentPage]="currentPage"
+            [pageSize]="pageSize"
+            (pageChange)="onPageChange($event)"
+            (pageSizeChange)="onPageSizeChange($event)">
+        </app-pagination>
+
+    </app-page-canvas>
+
+    <!-- ================= Return / Destroy ================= -->
+
+    <app-form-modal
+        [opened]="disposeOpen"
+        [title]="disposeKind === 'dispatch' ? 'Return To Manufacturer' : 'Destroy The Defective Part'"
+        [subtitle]="disposeKind === 'dispatch' ? 'The ticked defective parts are sent back to the manufacturer' : 'The ticked defective parts are not sent back : they are destroyed'"
+        [icon]="disposeKind === 'dispatch' ? 'fas fa-truck-fast' : 'fas fa-fire'"
+        width="640px"
+        [saveText]="disposeKind === 'dispatch' ? 'Return' : 'Destroy'"
+        [closeOnBackdrop]="false"
+        (save)="saveDispose()"
+        (closed)="closeDispose()">
+
+        <div class="wsk-form">
+
+            <!-- the ticked parts : the only area that scrolls -->
+            <div class="wsk-picked wsk-full">
+
+                <span class="wsk-picked-head">{{ pickedCount }} defective part(s)</span>
+
+                <div class="wsk-picked-list">
+
+                    @for (row of pickedRows; track row.partId)
+                    {
+                        <div>
+                            <b [title]="row.partName">{{ row.partName }}</b>
+                            <span>{{ row.qtyText }}</span>
+                            <em>{{ row.claimNo }}</em>
+                        </div>
+                    }
+
+                </div>
+
+            </div>
+
+            <div class="wsk-seg-box wsk-full">
+
+                <label>Defective Part</label>
+
+                <div class="wsk-seg wsk-seg-wide">
+
+                    <button type="button" [class.on]="disposeKind === 'dispatch'" (click)="disposeKind = 'dispatch'">Return To Manufacturer</button>
+
+                    <button type="button" [class.on]="disposeKind === 'destroy'" (click)="disposeKind = 'destroy'">Destroy</button>
+
+                </div>
+
+            </div>
+
+            <app-datepicker
+                [label]="disposeKind === 'dispatch' ? 'Dispatch Date' : 'Destroy Date'"
+                [required]="true"
+                [value]="$any(asDate(disposeDate))"
+                [maxDate]="asDate(today)"
+                (valueChange)="onDisposeDate($event)">
+            </app-datepicker>
+
+            <app-textbox
+                label="Courier / Challan No"
+                [placeholder]="disposeKind === 'dispatch' ? 'Courier name, tracking or challan no' : 'Only for a return'"
+                textCase="none"
+                [disabled]="disposeKind !== 'dispatch'"
+                [maxLength]="100"
+                [value]="disposeRef"
+                (valueChange)="disposeRef = '' + $event">
+            </app-textbox>
+
+            <app-textarea
+                class="wsk-full"
+                [label]="disposeKind === 'destroy' ? 'Reason' : 'Note'"
+                [required]="disposeKind === 'destroy'"
+                [rows]="3"
+                [maxLength]="300"
+                textCase="sentence"
+                [value]="disposeNote"
+                (valueChange)="disposeNote = $event">
+            </app-textarea>
+
+        </div>
+
+    </app-form-modal>
+
+    <!-- ================= Take From Another Bike ================= -->
+    <app-form-modal
+        [opened]="moveOpen"
+        title="Take From Another Bike"
+        subtitle="The missing part is taken from another bike in stock : this bike is complete again"
+        icon="fas fa-right-left"
+        width="640px"
+        saveText="Save"
+        [closeOnBackdrop]="false"
+        (save)="saveMove()"
+        (closed)="closeMove()">
+
+        <div class="wsk-form">
+
+            @if (moveRow)
+            {
+                <div class="wsk-picked wsk-full">
+                    <span class="wsk-picked-head">Chassis {{ moveRow.donorChassisNo }} : part missing</span>
+                    <div class="wsk-picked-list">
+                        <div>
+                            <b [title]="moveRow.partName">{{ moveRow.partName }}</b>
+                            <span>{{ moveRow.qtyText }}</span>
+                            <em>{{ moveRow.claimNo }}</em>
+                        </div>
+                    </div>
+                </div>
+            }
+
+            <app-search-dropdown
+                class="wsk-full"
+                label="Taken From Chassis"
+                placeholder="Another bike in the stock of the showroom"
+                [required]="true"
+                [items]="moveItems"
+                [panelMinWidth]="0"
+                [value]="moveDonorId"
+                (valueChange)="moveDonorId = $event">
+            </app-search-dropdown>
+
+            <app-textarea
+                class="wsk-full"
+                label="Note"
+                [rows]="3"
+                [maxLength]="300"
+                textCase="sentence"
+                [value]="moveNote"
+                (valueChange)="moveNote = $event">
+            </app-textarea>
+
+        </div>
+
+    </app-form-modal>
+
+    <app-history-drawer
+        [opened]="historyOpened"
+        title="Warranty Stock - History"
+        [items]="historyItems"
+        (closed)="closeHistory()">
+    </app-history-drawer>
+
+    <app-progress-dialog></app-progress-dialog>
+
+    <app-toast></app-toast>
+
+</div>

@@ -22,9 +22,12 @@
 
                 <div class="ps-head-right">
 
-                    <span class="ps-term">Priced bikes only</span>
+                    @if (!pickOnly)
+                    {
+                        <span class="ps-term">Priced bikes only</span>
+                    }
 
-                    @if (maxPick !== null)
+                    @if (maxPick !== null && !pickOnly)
                     {
                         <span class="ps-term" title="Regular sale : one chassis per invoice">Regular · 1 chassis</span>
                     }
@@ -74,6 +77,22 @@
 
                 <!-- Models with no bike in the warehouse : shown only
                      when asked (owner 2026-12-02) -->
+                @if (pickOnly)
+                {
+                    <div class="bs-views">
+                        <button type="button" class="bs-view" [class.bs-view-on]="pickView === 'all'" (click)="setPickView('all')">
+                            All Bikes
+                            <span>{{ (units ?? []).length }}</span>
+                        </button>
+                        <button type="button" class="bs-view" [class.bs-view-on]="pickView === 'invoiced'" (click)="setPickView('invoiced')">
+                            Invoiced, Not Delivered
+                            <span>{{ invoicedCount }}</span>
+                        </button>
+                    </div>
+                }
+
+                @if (!pickOnly)
+                {
                 <app-toggle-switch
                     class="bs-out-switch"
                     label="Out of stock"
@@ -82,6 +101,7 @@
                     [value]="showOut"
                     (valueChange)="onShowOut($event)">
                 </app-toggle-switch>
+                }
 
             </div>
 
@@ -134,8 +154,11 @@
                                 </div>
 
                                 <div class="bs-panel-facts">
-                                    <span><small>MRP</small><b>{{ mrpText(c) }}</b></span>
-                                    <span><small>Free</small><b>{{ c.free }}</b></span>
+                                    @if (!pickOnly)
+                                    {
+                                        <span><small>MRP</small><b>{{ mrpText(c) }}</b></span>
+                                    }
+                                    <span><small>{{ pickOnly ? 'Bikes' : 'Free' }}</small><b>{{ c.free }}</b></span>
                                 </div>
 
                             </div>
@@ -149,7 +172,7 @@
                                     <span>Year</span>
                                     <span>Stock In</span>
                                     <span>CKD</span>
-                                    <span class="bs-right">MRP</span>
+                                    <span class="bs-right">{{ pickOnly ? 'Stock' : 'MRP' }}</span>
                                 </div>
 
                                 @for (u of chassis; track u.MotorBikeUnitId; let i = $index)
@@ -189,6 +212,10 @@
                                             {
                                                 <em class="bs-on bs-on-here">on this invoice</em>
                                             }
+                                            @if (pickOnly && u.Note && u.Note !== 'In Stock')
+                                            {
+                                                <em class="bs-on">{{ u.Note }}</em>
+                                            }
                                             <small class="bs-sub"><b>Key</b> {{ u.KeyNo }}</small>
                                         </span>
 
@@ -201,6 +228,12 @@
 
                                         <span>{{ dateText(u.StockInDate) }}</span>
 
+                                        @if (pickOnly)
+                                        {
+                                            <span>{{ u.CkdStatus === 'Yes' ? 'Yes' : 'No' }}</span>
+                                        }
+                                        @else
+                                        {
                                         <span (click)="$event.stopPropagation()">
                                             <button
                                                 type="button"
@@ -220,8 +253,9 @@
                                                 {{ u.CkdStatus === 'Yes' ? 'Yes' : 'No' }}
                                             </button>
                                         </span>
+                                        }
 
-                                        <span class="bs-right"><b>{{ money(u.Mrp) }}</b></span>
+                                        <span class="bs-right"><b>{{ pickOnly ? (u.Note ? (u.Note === 'In Stock' ? 'In Stock' : 'Invoiced') : '') : money(u.Mrp) }}</b></span>
 
                                     </div>
 
@@ -269,7 +303,7 @@
                         {
                             <div class="ps-empty">
                                 <i class="fas fa-box-open"></i>
-                                {{ showOut ? 'No bike matches. Clear the search or pick another model.' : 'No bike in stock matches. Turn on Out of stock to see every model.' }}
+                                {{ pickOnly && pickView === 'invoiced' && invoicedCount === 0 ? 'No bike is invoiced and waiting for delivery.' : showOut || pickOnly ? 'No bike matches. Clear the search or pick another model.' : 'No bike in stock matches. Turn on Out of stock to see every model.' }}
                             </div>
                         }
 
@@ -348,15 +382,18 @@
                                             }
                                             @else
                                             {
-                                                {{ c.free }} free{{ c.onInvoice > 0 ? ' · ' + c.onInvoice + ' on this invoice' : '' }}
+                                                {{ c.free }} {{ pickOnly ? (c.free === 1 ? 'bike' : 'bikes') : 'free' }}{{ c.onInvoice > 0 ? ' · ' + c.onInvoice + ' on this invoice' : '' }}
                                             }
                                         </div>
 
                                         <div class="ps-card-foot">
 
                                             <span class="ps-card-mrp">
-                                                <small>MRP</small>
-                                                <b>{{ mrpText(c) }}</b>
+                                                @if (!pickOnly)
+                                                {
+                                                    <small>MRP</small>
+                                                    <b>{{ mrpText(c) }}</b>
+                                                }
                                             </span>
 
                                             <button
@@ -391,7 +428,7 @@
                     <div class="ps-tray-head">
                         <span class="ps-tray-title">Picked</span>
                         <span class="ps-count">{{ tray.length }}</span>
-                        <span class="ps-tray-hint">one line per chassis</span>
+                        <span class="ps-tray-hint">{{ pickOnly ? 'one chassis' : 'one line per chassis' }}</span>
                     </div>
 
                     <div class="ps-tray-rows appcore-scrollbar">
@@ -419,7 +456,10 @@
 
                                     <span class="bs-ckd-tag" [class.bs-ckd-no]="u.CkdStatus !== 'Yes'">CKD {{ u.CkdStatus === 'Yes' ? 'Yes' : 'No' }}</span>
 
-                                    <b class="ps-row-total">{{ money(u.Mrp) }}</b>
+                                    @if (!pickOnly)
+                                    {
+                                        <b class="ps-row-total">{{ money(u.Mrp) }}</b>
+                                    }
 
                                     <button
                                         type="button"
@@ -460,13 +500,16 @@
                 {
                     <span class="ps-foot-sum">
                         <b>{{ tray.length }} {{ tray.length === 1 ? 'bike' : 'bikes' }}</b>
-                        · one line each
+                        @if (!pickOnly) { · one line each }
                     </span>
 
-                    <span class="ps-foot-total">
-                        <span class="ps-foot-total-label">Total (MRP)</span>
-                        <b>Tk {{ money(total) }}</b>
-                    </span>
+                    @if (!pickOnly)
+                    {
+                        <span class="ps-foot-total">
+                            <span class="ps-foot-total-label">Total (MRP)</span>
+                            <b>Tk {{ money(total) }}</b>
+                        </span>
+                    }
 
                     @if (limitNote)
                     {

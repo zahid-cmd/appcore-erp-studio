@@ -224,6 +224,18 @@
                             </app-textbox>
 
 
+                            <!-- picked, not made with the brand : empty = the
+                                 general ledger of Posting Setup -->
+                            <app-search-dropdown
+                                class="ws-full"
+                                label="Warranty Claim Receivable Ledger"
+                                placeholder="Optional : empty uses the ledger of Posting Setup"
+                                [items]="warrantyLedgerItems"
+                                [value]="entity.WarrantyClaimLedgerCode ?? ''"
+                                (valueChange)="onWarrantyLedgerChange($event)"
+                                [disabled]="isViewMode || isSaving">
+                            </app-search-dropdown>
+
                             @if (ledgerMessage)
                             {
                                 <div class="brand-ledger-note ws-full">

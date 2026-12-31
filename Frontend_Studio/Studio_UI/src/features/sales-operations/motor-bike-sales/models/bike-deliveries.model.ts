@@ -206,6 +206,9 @@ export interface BikeDeliverySheet
     Template: PdiTemplate | null;
     Accessories: BikeDeliveryAccessory[];
     Defaults: BikeDeliveryDefaults;
+
+    // '' = can be delivered; else why not (a part is missing)
+    DeliveryBlock?: string;
 }
 
 export interface BikeDeliveryAnswer

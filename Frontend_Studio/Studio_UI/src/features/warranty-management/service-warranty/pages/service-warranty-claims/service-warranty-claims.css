@@ -1,0 +1,1033 @@
+@import '../../../../service-operations/pages/job-cards/job-cards.css';
+
+/* Sales Warranty Claims : the form is the job card form (left the
+   claim and the bike, right the parts); only what differs is here */
+
+.swc-title
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: #0f2a44;
+    font-size: 13px;
+    font-weight: 800;
+}
+
+.swc-count
+{
+    margin-left: auto;
+    color: #64748b;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+/* Find | Type The Bike : two buttons of one width, under the box */
+.swc-find
+{
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px;
+}
+
+.swc-btn
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 38px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 9px;
+    background: #2563eb;
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.swc-btn:hover
+{
+    background: #1d4ed8;
+}
+
+.swc-btn:disabled
+{
+    background: #cbd5e1;
+    cursor: not-allowed;
+}
+
+.swc-btn-light
+{
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #0f2a44;
+}
+
+.swc-btn-light:hover
+{
+    background: #f1f5f9;
+}
+
+.swc-found
+{
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background: #ffffff;
+}
+
+.swc-found-row
+{
+    display: grid;
+    grid-template-columns: 22px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border: 0;
+    border-bottom: 1px solid #f1f5f9;
+    background: transparent;
+    color: #0f2a44;
+    font-size: 13px;
+    text-align: left;
+    cursor: pointer;
+}
+
+.swc-found-row:hover
+{
+    background: #eff6ff;
+}
+
+.swc-found-main
+{
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 600;
+}
+
+.swc-found-tag
+{
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #e2e8f0;
+    color: #334155;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+/* In warranty until ... / no warranty */
+.swc-cover
+{
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 12px;
+    border: 1px solid #bbf7d0;
+    border-radius: 10px;
+    background: #f0fdf4;
+    color: #166534;
+    font-size: 13px;
+}
+
+.swc-cover.swc-cover-bad
+{
+    border-color: #fecaca;
+    background: #fef2f2;
+    color: #b91c1c;
+}
+
+/* part | qty | fault | action | Add */
+.swc-entry
+{
+    display: grid;
+    grid-template-columns: minmax(200px, 1.4fr) 80px minmax(160px, 1fr) 150px auto;
+    align-items: end;
+    gap: 8px;
+    padding: 4px 0 10px;
+}
+
+/* # | part | part no | qty | action | fault | x */
+.swc-row
+{
+    display: grid;
+    grid-template-columns: 30px minmax(160px, 1.3fr) 150px 90px 92px minmax(140px, 1fr) 34px;
+    align-items: center;
+    gap: 8px;
+}
+
+.swc-x
+{
+    width: 26px;
+    height: 26px;
+    border: 0;
+    border-radius: 50%;
+    background: #fee2e2;
+    color: #b91c1c;
+    cursor: pointer;
+}
+
+.swc-x:hover
+{
+    background: #fecaca;
+}
+
+/* every pop-up : one width (640px on the modal) and one height
+   (owner 2026-12-30); the note is full width */
+.swc-decide
+{
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    /* one height for every pop-up (owner 2026-12-31) : five parts
+       fit, more scroll inside the parts list only */
+    height: 400px;
+    padding: 4px 2px;
+    box-sizing: border-box;
+    overflow: hidden;
+}
+
+.swc-decide > *
+{
+    flex: 0 0 auto;
+}
+
+/* step 2 : the parts take the room, the problem is the right section */
+.hp-split.jc-split.swc-right
+{
+    grid-template-columns: minmax(0, 1fr) minmax(360px, 420px);
+}
+
+/* three fields side by side */
+.swc-three
+{
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px 12px;
+}
+
+/* the claim in a line beside the steps */
+.swc-tool
+{
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+    min-width: 0;
+    color: #475569;
+    font-size: 13px;
+    white-space: nowrap;
+}
+
+.swc-tool b
+{
+    color: #0f2a44;
+}
+
+.swc-act
+{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 40px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: .2px;
+    cursor: pointer;
+    transition: transform .12s ease, box-shadow .12s ease;
+}
+
+.swc-act:hover:not(:disabled)
+{
+    transform: translateY(-1px);
+}
+
+.swc-act:disabled
+{
+    opacity: .6;
+    cursor: not-allowed;
+}
+
+/* Find : the main action, solid */
+.swc-act-find
+{
+    border: 0;
+    background: linear-gradient(135deg, #1e3a8a, #2563eb);
+    color: #ffffff;
+    box-shadow: 0 6px 14px rgba(37, 99, 235, .28);
+}
+
+/* Type The Bike : the other way in, outlined */
+.swc-act-type
+{
+    border: 1.5px dashed #0d9488;
+    background: #f0fdfa;
+    color: #0f766e;
+}
+
+.swc-act-type:hover
+{
+    background: #ccfbf1;
+}
+
+/* The customer picked : a card, as on the sales invoice */
+.swc-cust
+{
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px;
+    border: 1px solid #dbe4f0;
+    border-radius: 12px;
+    background: linear-gradient(180deg, #f8fbff, #ffffff);
+}
+
+.swc-cust-head
+{
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.swc-cust-mark
+{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #1e3a8a, #2563eb);
+    color: #ffffff;
+    font-size: 17px;
+    font-weight: 800;
+    text-transform: uppercase;
+}
+
+.swc-cust-title
+{
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+}
+
+.swc-cust-title strong
+{
+    overflow: hidden;
+    color: #0f2a44;
+    font-size: 14px;
+    font-weight: 800;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.swc-cust-ids
+{
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.swc-cust-ids em
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #e2e8f0;
+    color: #334155;
+    font-size: 11px;
+    font-style: normal;
+    font-weight: 700;
+}
+
+.swc-cust-ids em.swc-cust-ours
+{
+    background: #dcfce7;
+    color: #166534;
+}
+
+/* label | value */
+.swc-cust-rows
+{
+    display: grid;
+    grid-template-columns: 80px minmax(0, 1fr);
+    gap: 6px 10px;
+    padding-top: 10px;
+    border-top: 1px dashed #dbe4f0;
+    font-size: 12.5px;
+}
+
+.swc-cust-rows span
+{
+    color: #64748b;
+}
+
+.swc-cust-rows b
+{
+    overflow: hidden;
+    color: #0f2a44;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.swc-cust-rows b.swc-cust-good
+{
+    color: #15803d;
+}
+
+.swc-cust-rows b.swc-cust-bad
+{
+    color: #b91c1c;
+}
+
+.swc-cust-none
+{
+    padding-top: 10px;
+    border-top: 1px dashed #dbe4f0;
+    color: #64748b;
+    font-size: 12.5px;
+}
+
+.swc-cust-title
+{
+    flex: 1 1 auto;
+}
+
+.swc-cust-change
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: 0 0 auto;
+    height: 30px;
+    padding: 0 12px;
+    border: 1px solid #fdba74;
+    border-radius: 999px;
+    background: #fff7ed;
+    color: #c2410c;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.swc-cust-change:hover
+{
+    background: #ffedd5;
+}
+
+/* a found row : the customer over the bike */
+.swc-found-main
+{
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+
+.swc-found-main b,
+.swc-found-main small
+{
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.swc-found-main small
+{
+    color: #64748b;
+    font-size: 11.5px;
+    font-weight: 500;
+}
+
+/* Replace | Repair | Repaint */
+.swc-seg-box
+{
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.swc-seg-box label
+{
+    font-size: 13px;
+    font-weight: 600;
+    color: #334155;
+}
+
+.swc-seg
+{
+    display: inline-grid;
+    grid-template-columns: repeat(3, 1fr);
+    height: 38px;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    overflow: hidden;
+    background: #fff;
+}
+
+.swc-seg button
+{
+    border: 0;
+    border-right: 1px solid #e2e8f0;
+    background: transparent;
+    padding: 0 10px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #475569;
+    cursor: pointer;
+}
+
+.swc-seg button:last-child
+{
+    border-right: 0;
+}
+
+.swc-seg button.on
+{
+    background: #2563eb;
+    color: #fff;
+}
+
+.swc-chip
+{
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-style: normal;
+    font-size: 12px;
+    font-weight: 700;
+    background: #dbeafe;
+    color: #1d4ed8;
+}
+
+.swc-chip[data-a='Repair']
+{
+    background: #fef3c7;
+    color: #b45309;
+}
+
+.swc-chip[data-a='Repaint']
+{
+    background: #f3e8ff;
+    color: #7e22ce;
+}
+
+/* the follow up of a saved claim : one line per step done */
+.swc-track
+{
+    display: grid;
+    grid-template-columns: 20px auto auto minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+    padding: 7px 10px;
+    margin-top: 6px;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background: #f8fafc;
+    font-size: 12.5px;
+}
+
+.swc-track i
+{
+    color: #2563eb;
+}
+
+.swc-track-date
+{
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.swc-track-text
+{
+    color: #475569;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Approve : the action of every part */
+.swc-decide > .swc-confirm
+{
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+.swc-confirm
+{
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+/* the parts : the only place that scrolls */
+.swc-confirm-list
+{
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background: #fff;
+}
+
+.swc-confirm-list .swc-confirm-row
+{
+    flex: 0 0 auto;
+    padding: 3px 4px 3px 12px;
+    border-bottom: 1px solid #f1f5f9;
+    font-size: 13px;
+}
+
+.swc-confirm-list .swc-confirm-row:last-child
+{
+    border-bottom: 0;
+}
+
+.swc-confirm-list .swc-confirm-row b
+{
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.swc-confirm-list .swc-seg
+{
+    height: 30px;
+    border-radius: 8px;
+}
+
+.swc-confirm-head
+{
+    font-size: 13px;
+    font-weight: 700;
+    color: #334155;
+}
+
+.swc-confirm-row
+{
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 222px;
+    align-items: center;
+    gap: 10px;
+}
+
+/* step 3 : the pictures take the whole canvas */
+.hp-split.jc-split.swc-one
+{
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.swc-pics-tools
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.swc-btn-light
+{
+    height: 32px;
+    padding: 0 12px;
+    background: #eff6ff;
+    color: #1d4ed8;
+    border: 1px solid #bfdbfe;
+    box-shadow: none;
+}
+
+.swc-btn-light:disabled
+{
+    opacity: .5;
+    cursor: default;
+}
+
+/* 12 boxes : 6 a row, 2 rows, no scrolling */
+.swc-pics
+{
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 10px;
+    padding-top: 6px;
+}
+
+.swc-pic
+{
+    position: relative;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) 30px;
+    height: clamp(120px, calc((100vh - 470px) / 2), 230px);
+    border: 1px dashed #cbd5e1;
+    border-radius: 12px;
+    overflow: hidden;
+    background: #f8fafc;
+}
+
+.swc-pic.has
+{
+    border-style: solid;
+    border-color: #bfdbfe;
+    background: #fff;
+}
+
+.swc-pic img
+{
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    object-fit: cover;
+    cursor: zoom-in;
+}
+
+.swc-pic-add
+{
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    color: #64748b;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.swc-pic-add i
+{
+    font-size: 22px;
+    color: #93c5fd;
+}
+
+.swc-pic-add:hover
+{
+    background: #eff6ff;
+    color: #1d4ed8;
+}
+
+.swc-pic-none
+{
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #94a3b8;
+    font-size: 12px;
+}
+
+.swc-pic-x
+{
+    position: absolute;
+    top: 6px;
+    right: 6px;
+}
+
+.swc-pic-cap
+{
+    width: 100%;
+    border: 0;
+    border-top: 1px solid #e2e8f0;
+    padding: 0 8px;
+    font-size: 12px;
+    color: #0f172a;
+    background: #fff;
+    outline: none;
+}
+
+.swc-pic-cap:focus
+{
+    background: #eff6ff;
+}
+
+/* a picture, large : a click closes it */
+.swc-preview
+{
+    position: fixed;
+    inset: 0;
+    z-index: 3000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(15, 23, 42, .82);
+    cursor: zoom-out;
+}
+
+.swc-preview img
+{
+    max-width: 92vw;
+    max-height: 92vh;
+    border-radius: 10px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, .5);
+}
+
+/* a note or remarks box takes the full width of the pop-up
+   (owner 2026-12-30); the shared text area is 360px by default */
+.swc-decide app-textarea
+{
+    --textarea-width: 100%;
+    display: block;
+    width: 100%;
+}
+
+/* Add from a branch that is not a Service Center */
+.swc-branch-issue
+{
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 10px;
+    padding: 10px 14px;
+    border: 1px solid #fecaca;
+    border-radius: 10px;
+    background: #fef2f2;
+    color: #991b1b;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.5;
+}
+
+/* ---------- Approve : two sides ---------- */
+
+.swc-decide-left
+{
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+}
+
+.swc-decide.swc-decide-two
+{
+    display: grid;
+    grid-template-columns: 320px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 18px;
+}
+
+.swc-decide.swc-decide-two > .swc-confirm
+{
+    min-height: 0;
+    height: 100%;
+}
+
+.swc-decide.swc-decide-two .swc-confirm-list .swc-confirm-row
+{
+    padding: 6px 6px 6px 12px;
+}
+
+.swc-decide.swc-decide-two .swc-confirm-list .swc-seg
+{
+    height: 34px;
+}
+
+/* the part : its name, the part number under it */
+.swc-confirm-name
+{
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+}
+
+.swc-confirm-name span
+{
+    font-size: 11.5px;
+    color: #64748b;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Approve (owner 2026-12-31) : the pop-up is as tall as its left
+   side, the parts fill that height and scroll inside; bigger text,
+   the part number well readable */
+.swc-decide.swc-decide-two
+{
+    height: auto;
+    min-height: 0;
+}
+
+.swc-decide.swc-decide-two > .swc-confirm
+{
+    height: 0;
+    min-height: 100%;
+}
+
+.swc-decide.swc-decide-two .swc-confirm-head
+{
+    font-size: 14px;
+}
+
+.swc-decide.swc-decide-two .swc-confirm-name b
+{
+    font-size: 14.5px;
+    color: #0f172a;
+}
+
+.swc-decide.swc-decide-two .swc-confirm-name span
+{
+    font-size: 13.5px;
+    font-weight: 600;
+    color: #334155;
+    letter-spacing: .02em;
+}
+
+.swc-decide.swc-decide-two .swc-seg button
+{
+    font-size: 13.5px;
+}
+
+.swc-decide.swc-decide-two .swc-confirm-list .swc-confirm-row
+{
+    grid-template-columns: minmax(0, 1fr) 246px;
+    padding: 8px 8px 8px 14px;
+}
+
+.swc-decide.swc-decide-two .swc-confirm-list .swc-seg
+{
+    height: 36px;
+}
+
+/* Email / Settle / Reject (owner 2026-12-31) : the pop-up is as
+   tall as its boxes, no empty space under them */
+.swc-decide:not(.swc-decide-two)
+{
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+}
+
+/* ---------- the two download buttons of the pictures (owner
+   2026-12-31) : a pill with a round icon ---------- */
+
+.swc-dl
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 34px;
+    padding: 0 16px 0 4px;
+    border: 1px solid #dbe3ef;
+    border-radius: 999px;
+    background: #ffffff;
+    color: #0f2a44;
+    font-size: 12.5px;
+    font-weight: 700;
+    letter-spacing: .01em;
+    white-space: nowrap;
+    cursor: pointer;
+    box-shadow: 0 1px 2px rgba(15, 42, 68, .06);
+    transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease, background .15s ease;
+}
+
+.swc-dl-icon
+{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: #eef2ff;
+    color: #4f46e5;
+    font-size: 12px;
+}
+
+.swc-dl:hover:not(:disabled)
+{
+    border-color: #a5b4fc;
+    box-shadow: 0 6px 14px rgba(79, 70, 229, .16);
+    transform: translateY(-1px);
+}
+
+.swc-dl:active:not(:disabled)
+{
+    transform: translateY(0);
+    box-shadow: 0 1px 2px rgba(15, 42, 68, .08);
+}
+
+.swc-dl:focus-visible
+{
+    outline: 2px solid #93c5fd;
+    outline-offset: 2px;
+}
+
+/* the main one : filled */
+.swc-dl-main
+{
+    border-color: transparent;
+    background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%);
+    color: #ffffff;
+    box-shadow: 0 4px 10px rgba(37, 99, 235, .25);
+}
+
+.swc-dl-main .swc-dl-icon
+{
+    background: rgba(255, 255, 255, .18);
+    color: #ffffff;
+}
+
+.swc-dl-main:hover:not(:disabled)
+{
+    border-color: transparent;
+    box-shadow: 0 8px 18px rgba(37, 99, 235, .32);
+}
+
+.swc-dl:disabled
+{
+    opacity: .5;
+    box-shadow: none;
+    cursor: not-allowed;
+}
+
+
+/* Sales Warranty : Warranty Claims | Warranty Records (two views of the page) */
+.swc-views
+{
+    display: flex;
+    justify-content: flex-end;
+    gap: 6px;
+}
+
+.swc-view
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 32px;
+    padding: 0 14px;
+    border: 1px solid #d7deea;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #334155;
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.swc-view:hover
+{
+    border-color: #2563eb;
+    color: #1d4ed8;
+}
+
+.swc-view-on,
+.swc-view-on:hover
+{
+    border-color: #1e3a8a;
+    background: #1e3a8a;
+    color: #ffffff;
+    cursor: default;
+}

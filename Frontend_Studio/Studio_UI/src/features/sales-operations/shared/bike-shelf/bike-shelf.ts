@@ -196,6 +196,9 @@ export class BikeShelfComponent
             this.productId =
                 null;
 
+            this.pickView =
+                'all';
+
             this.picked =
                 [];
 
@@ -318,6 +321,57 @@ export class BikeShelfComponent
         number | null =
         null;
 
+    // Pick-one form (Sales Warranty, owner 2026-12-31) : a chassis is
+    // only picked, nothing is sold. Every bike shows (priced or not,
+    // invoiced or not; its Note says which), no price, no CKD change.
+    // Default false : the shelf of the sales invoice, as it was.
+    @Input()
+    pickOnly:
+        boolean =
+        false;
+
+    // Pick-one form : the text of the main button
+    @Input()
+    pickText:
+        string =
+        'Pick The Chassis';
+
+    // Pick-one form : the two tabs (owner 2026-12-31) : every bike,
+    // or only the bikes invoiced and not delivered yet
+    pickView:
+        'all' | 'invoiced' =
+        'all';
+
+    isInvoiced
+    (
+        unit:
+            SalesInvoiceBikeUnit
+    ):
+        boolean
+    {
+        return !!unit.Note && unit.Note !== 'In Stock';
+    }
+
+    get invoicedCount():
+        number
+    {
+        return (this.units ?? []).filter(x => this.isInvoiced(x)).length;
+    }
+
+    setPickView
+    (
+        view:
+            'all' | 'invoiced'
+    ):
+        void
+    {
+        this.pickView = view;
+
+        // back to the model cards : the open card may have no bike now
+        this.productId = null;
+        this.modelId = null;
+    }
+
     // The limit was hit (footer note)
     limitNote =
         '';
@@ -332,7 +386,9 @@ export class BikeShelfComponent
         void
     {
         this.limitNote =
-            this.maxPick === 0
+            this.pickOnly
+                ? 'One chassis only : remove the picked one to take another.'
+                : this.maxPick === 0
                 ? 'Regular sale : the invoice has its bike already (choose Corporate for several).'
                 : `Regular sale : one chassis per invoice (choose Corporate for several).`;
     }
@@ -391,13 +447,20 @@ export class BikeShelfComponent
     private get priced():
         SalesInvoiceBikeUnit[]
     {
+        if (this.pickOnly)
+        {
+            return this.pickView === 'invoiced'
+                ? (this.units ?? []).filter(x => this.isInvoiced(x))
+                : (this.units ?? []);
+        }
+
         return (this.units ?? []).filter(x => x.Mrp > 0);
     }
 
     get unpricedCount():
         number
     {
-        return (this.units ?? []).filter(x => !(x.Mrp > 0)).length;
+        return this.pickOnly ? 0 : (this.units ?? []).filter(x => !(x.Mrp > 0)).length;
     }
 
     isTaken
@@ -708,7 +771,7 @@ export class BikeShelfComponent
         SalesInvoiceBikeUnit[]
     {
         return this.picked
-            .map(id => this.priced.find(x => x.MotorBikeUnitId === id))
+            .map(id => (this.pickOnly ? (this.units ?? []) : this.priced).find(x => x.MotorBikeUnitId === id))
             .filter((x): x is SalesInvoiceBikeUnit => !!x);
     }
 
@@ -723,6 +786,11 @@ export class BikeShelfComponent
     {
         const n =
             this.tray.length;
+
+        if (this.pickOnly)
+        {
+            return this.pickText;
+        }
 
         return n === 0
             ? 'Add to Invoice'

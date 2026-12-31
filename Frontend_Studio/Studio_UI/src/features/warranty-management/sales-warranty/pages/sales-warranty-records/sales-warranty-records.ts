@@ -440,4 +440,11 @@ implements OnInit
     {
         void this.router.navigate(['../../list'], { relativeTo:this.route });
     }
+
+    // Sales Warranty : back to the claims of the stock bikes
+    openClaims():
+        void
+    {
+        void this.router.navigate(['../../list'], { relativeTo:this.route });
+    }
 }

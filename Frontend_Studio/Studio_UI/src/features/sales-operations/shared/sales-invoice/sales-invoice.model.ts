@@ -1531,6 +1531,10 @@ export interface SalesInvoiceBikeUnit
     // Picture of the model (full URL; '' = none) : the shelf
     ImageUrl:
         string;
+    // The shelf in its pick-one form (Sales Warranty) : "In Stock" /
+    // "Invoiced <no>"
+    Note?:
+        string;
 }
 
 

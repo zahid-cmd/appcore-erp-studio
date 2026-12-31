@@ -2124,6 +2124,42 @@ public static class DependencyInjection
             AppCore.Infrastructure.Repositories.WarrantyManagement.SalesWarranty.SalesWarrantyRecordsRepository
         >();
 
+        // Warranty Management : Sales Warranty Claims (MANUAL :
+        // hand-written page, owner 2026-12-30; NO Code Sync)
+
+        services.AddScoped
+        <
+            AppCore.Application.WarrantyManagement.SalesWarranty.ISalesWarrantyClaimsRepository,
+            AppCore.Infrastructure.Repositories.WarrantyManagement.SalesWarranty.SalesWarrantyClaimsRepository
+        >();
+
+        // Warranty Management : Warranty Settlement (MANUAL :
+        // hand-written page, owner 2026-12-30; NO Code Sync)
+
+        services.AddScoped
+        <
+            AppCore.Application.WarrantyManagement.SalesWarranty.IWarrantySettlementsRepository,
+            AppCore.Infrastructure.Repositories.WarrantyManagement.SalesWarranty.WarrantySettlementsRepository
+        >();
+
+        // Warranty Management : Manufacturer Claims (MANUAL :
+        // hand-written page, owner 2027-01-01; NO Code Sync)
+
+        services.AddScoped
+        <
+            AppCore.Application.WarrantyManagement.SalesWarranty.IManufacturerClaimsRepository,
+            AppCore.Infrastructure.Repositories.WarrantyManagement.SalesWarranty.ManufacturerClaimsRepository
+        >();
+
+        // Warranty Management : Warranty Dashboard (MANUAL :
+        // hand-written page, owner 2027-01-01; NO Code Sync)
+
+        services.AddScoped
+        <
+            AppCore.Application.WarrantyManagement.SalesWarranty.IWarrantyDashboardRepository,
+            AppCore.Infrastructure.Repositories.WarrantyManagement.SalesWarranty.WarrantyDashboardRepository
+        >();
+
         // Human Resource : leave encashment policies (MANUAL :
         // hand-written page,
         // HumanResource_EncashmentPolicies_Engine.sql; NO Code Sync)

@@ -1,0 +1,287 @@
+<div class="app-list-page">
+
+    <!-- =====================================================
+         WARRANTY DASHBOARD (read only)
+    ====================================================== -->
+
+    <app-page-header
+        title="Warranty Dashboard"
+        subtitle="Sales and Service warranty claims, and what waits on them, as of now"
+        icon="fa-solid fa-chart-column">
+
+        <div pageHeaderRight>
+
+            <app-command-center
+                command1Text="Refresh"
+                command1Icon="fas fa-rotate-right"
+                (command1Click)="load()"
+                [command2Visible]="false"
+                [command3Visible]="false">
+            </app-command-center>
+
+        </div>
+
+    </app-page-header>
+
+    <app-page-toolbar>
+
+        <div pageToolbarLeft class="wdb-tool">
+
+            <app-date-range
+                [from]="dateFrom"
+                [to]="dateTo"
+                (rangeChange)="onRangeChange($event)">
+            </app-date-range>
+
+        </div>
+
+        <div pageToolbarRight class="wdb-tool">
+
+            <span class="wdb-info">
+                <i class="fas fa-circle-info"></i>
+                The cards are as of now; the dates are for Claims By Status and the brands
+            </span>
+
+        </div>
+
+    </app-page-toolbar>
+
+    <div class="wdb-body appcore-scrollbar">
+
+        @if (data; as d)
+        {
+            <!-- ================= The top band ================= -->
+            <div class="wdb-top">
+
+                <!-- the three stages of an open claim, linked -->
+                <section class="wdb-pipe">
+
+                    <header class="wdb-pipe-head">
+                        <span class="wdb-chip"><i class="fas fa-diagram-next"></i></span>
+                        <b>Claim Pipeline</b>
+                        <small>open claims, stage by stage</small>
+                    </header>
+
+                    <div class="wdb-stages">
+
+                        @for (tile of stages; track tile.label; let i = $index; let last = $last)
+                        {
+                            <button
+                                type="button"
+                                class="wdb-stage"
+                                [class]="'wdb-stage wdb-s' + (i + 1)"
+                                [title]="tile.title"
+                                (click)="open(tile)">
+
+                                <span class="wdb-ring">
+                                    <b>{{ tile.value }}</b>
+                                </span>
+
+                                <span class="wdb-stage-text">
+                                    <span class="wdb-stage-label">{{ tile.label }}</span>
+                                    <small>{{ tile.note }}</small>
+                                </span>
+
+                            </button>
+
+                            @if (!last)
+                            {
+                                <span class="wdb-link-line"><i class="fas fa-chevron-right"></i></span>
+                            }
+                        }
+
+                    </div>
+
+                </section>
+
+                <!-- the three stock cards -->
+                @for (tile of stock; track tile.label; let i = $index)
+                {
+                    <button
+                        type="button"
+                        [class]="'wdb-stock wdb-k' + (i + 1)"
+                        [class.wdb-alert]="tile.tone === 'bad'"
+                        [title]="tile.title"
+                        (click)="open(tile)">
+
+                        <span class="wdb-stock-icon"><i [class]="tile.icon"></i></span>
+                        <b class="wdb-stock-value">{{ tile.value }}</b>
+                        <span class="wdb-stock-label">{{ tile.label }}</span>
+                        <small class="wdb-stock-note">{{ tile.note }}</small>
+                        <i class="fas fa-arrow-up-right-from-square wdb-go"></i>
+
+                    </button>
+                }
+
+            </div>
+
+            <div class="wdb-lists">
+
+                <!-- ================= Claims by status ================= -->
+                <section class="wdb-card">
+
+                    <header class="wdb-card-head">
+                        <span class="wdb-chip"><i class="fas fa-chart-simple"></i></span>
+                        <b>Claims By Status</b>
+                        <span class="wdb-legend">
+                            <i class="wdb-sq wdb-sales"></i> Sales {{ totalSales }}
+                            <i class="wdb-sq wdb-service"></i> Service {{ totalService }}
+                        </span>
+                    </header>
+
+                    <div class="wdb-bars">
+
+                        @for (row of d.statuses; track row.status)
+                        {
+                            <div class="wdb-bar-row" [class.wdb-zero]="row.sales + row.service === 0">
+
+                                <span class="wdb-bar-name">
+                                    <span class="wdb-dot" [style.background]="color(row.status)"></span>{{ row.status }}
+                                </span>
+
+                                <span class="wdb-track">
+                                    <span class="wdb-seg wdb-sales" [style.width.%]="width(row.sales)" [title]="row.sales + ' sales'"></span>
+                                    <span class="wdb-seg wdb-service" [style.width.%]="width(row.service)" [title]="row.service + ' service'"></span>
+                                </span>
+
+                                <b class="wdb-bar-count">{{ row.sales + row.service }}</b>
+
+                            </div>
+                        }
+
+                    </div>
+
+                    <footer class="wdb-card-foot">
+                        <span>Claims of the period</span>
+                        <b>{{ totalSales + totalService }}</b>
+                    </footer>
+
+                </section>
+
+                <!-- ================= Needs attention ================= -->
+                <section class="wdb-card wdb-tall">
+
+                    <header class="wdb-card-head">
+                        <span class="wdb-chip wdb-chip-warn"><i class="fas fa-bell"></i></span>
+                        <b>Needs Attention</b>
+                        <small>open claims, the longest waiting first</small>
+                    </header>
+
+                    <div class="wdb-scroll appcore-scrollbar">
+
+                        @for (row of d.attention; track row.publicId)
+                        {
+                            <button
+                                type="button"
+                                class="wdb-item"
+                                title="Open the claim"
+                                (click)="openClaim(row)">
+
+                                <span [class]="'wdb-days wdb-' + age(row.days)">
+                                    <b>{{ row.days }}</b>
+                                    <small>{{ row.days === 1 ? 'day' : 'days' }}</small>
+                                </span>
+
+                                <span class="wdb-item-main">
+                                    <b>{{ row.claimNo }}</b>
+                                    <small>{{ row.kind }} : {{ row.brandName }} : since {{ day(row.since) }}</small>
+                                </span>
+
+                                <span class="wdb-item-who">
+                                    {{ row.customerName || (row.kind === 'Sales' ? 'Stock Bike' : '-') }}
+                                    <small>{{ row.chassisNo }}</small>
+                                </span>
+
+                                <span class="wdb-pill" [style.color]="color(row.status)" [style.borderColor]="color(row.status)">
+                                    {{ waits(row.status) }}
+                                </span>
+
+                            </button>
+                        }
+
+                        @if (d.attention.length === 0)
+                        {
+                            <div class="wdb-empty">
+                                <i class="fas fa-circle-check"></i>
+                                No claim is open.
+                            </div>
+                        }
+
+                    </div>
+
+                </section>
+
+                <!-- ================= The brands ================= -->
+                <section class="wdb-card">
+
+                    <header class="wdb-card-head">
+                        <span class="wdb-chip"><i class="fa-solid fa-industry"></i></span>
+                        <b>Manufacturers</b>
+                        <small>claims of the period, dues as of now</small>
+                    </header>
+
+                    <div class="wdb-scroll appcore-scrollbar">
+
+                        @for (row of d.brands; track row.brandManagementId)
+                        {
+                            <button
+                                type="button"
+                                class="wdb-item wdb-brand"
+                                title="Open the statement of this brand"
+                                (click)="openBrand(row)">
+
+                                <span class="wdb-avatar">{{ initial(row.brandName) }}</span>
+
+                                <span class="wdb-item-main">
+                                    <b>{{ row.brandName }}</b>
+                                    <small>{{ row.claims }} claim(s) in the period</small>
+                                </span>
+
+                                <span class="wdb-fig">
+                                    <small>Parts Due</small>
+                                    <b>{{ row.partsDue || '-' }}</b>
+                                </span>
+
+                                <span class="wdb-fig">
+                                    <small>Value</small>
+                                    <b>{{ row.partsDueValue > 0 ? money(row.partsDueValue) : '-' }}</b>
+                                </span>
+
+                                <span class="wdb-fig wdb-fig-wide">
+                                    <small>Ledger Balance{{ row.ledgerShared ? ' (shared)' : '' }}</small>
+                                    <b>{{ row.ledgerCode ? money(row.ledgerBalance) : '-' }}</b>
+                                </span>
+
+                            </button>
+                        }
+
+                        @if (d.brands.length === 0)
+                        {
+                            <div class="wdb-empty">No claim in this period and nothing is due.</div>
+                        }
+
+                    </div>
+
+                </section>
+
+            </div>
+        }
+        @else if (loading)
+        {
+            <app-orbit-loader
+                title="Loading Warranty Dashboard"
+                message="Please wait while the dashboard is being loaded."
+                size="medium"
+                place="page">
+            </app-orbit-loader>
+        }
+        @else
+        {
+            <div class="wdb-empty">The dashboard could not be loaded. Press Refresh.</div>
+        }
+
+    </div>
+
+    <app-toast></app-toast>
+
+</div>

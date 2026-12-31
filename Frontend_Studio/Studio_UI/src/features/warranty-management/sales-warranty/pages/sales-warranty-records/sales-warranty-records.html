@@ -3,7 +3,7 @@
     @if (mode === 'list')
     {
         <app-page-header
-            title="Sales Warranty Records"
+            title="Sales Warranty"
             subtitle="One record per delivered bike : its policy, its end date and km limit, and whether it is still under warranty"
             icon="fa-solid fa-certificate">
 
@@ -39,6 +39,26 @@
                 [selectedTab]="selectedTab"
                 (selectedTabChange)="onTab($event)">
             </app-control-tabs>
+
+            <div
+                pageToolbarRight
+                class="swc-views">
+
+                <button
+                    type="button"
+                    class="swc-view"
+                    title="The claims for the bikes of the showroom stock"
+                    (click)="openClaims()">
+                    <i class="fas fa-file-shield"></i>
+                    Warranty Claims
+                </button>
+
+                <button type="button" class="swc-view swc-view-on">
+                    <i class="fa-solid fa-certificate"></i>
+                    Warranty Records
+                </button>
+
+            </div>
 
         </app-page-toolbar>
 

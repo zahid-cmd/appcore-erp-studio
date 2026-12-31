@@ -487,7 +487,7 @@ implements OnInit
 
     readonly historyTitle:
         string =
-        'Warranty Configuration History';
+        'Warranty Policies History';
 
     historyItems:
         any[] =

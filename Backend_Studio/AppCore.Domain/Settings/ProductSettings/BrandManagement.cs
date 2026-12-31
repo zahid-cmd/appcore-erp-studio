@@ -122,6 +122,11 @@ public class BrandManagement
 
     public string EmiClaimLedgerName { get; set; } = string.Empty;
 
+    // Warranty Claim Receivable (owner 2026-12-31) : a ledger PICKED
+    // on the brand, not made with it; '' = the general ledger of
+    // Posting Setup (WARRANTY-CLAIM-RECEIVABLE)
+    public string WarrantyClaimLedgerCode { get; set; } = string.Empty;
+
 
     //===========================================================
     // Status

@@ -221,6 +221,11 @@ public class BikeDeliverySheetDto
     public List<BikeDeliveryAccessoryDto> Accessories { get; set; } = new();
 
     public BikeDeliveryDefaultsDto Defaults { get; set; } = new();
+
+    // '' = the bike can be delivered. Else why not (Sales Warranty :
+    // a part of it was given to another bike) : the page says it at
+    // once and does not start saving (owner 2027-01-01)
+    public string DeliveryBlock { get; set; } = string.Empty;
 }
 
 

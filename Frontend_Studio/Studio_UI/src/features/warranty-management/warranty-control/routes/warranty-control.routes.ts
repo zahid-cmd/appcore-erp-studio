@@ -62,47 +62,350 @@ Routes =
 
                         data:
                         {
-                            breadcrumb:'Warranty Dashboard',
-                            title:'Warranty Dashboard',
-                            icon:'fa-solid fa-chart-column',
-                            text:'Warranties sold, open claims, claims waiting for the manufacturer and parts covered, at a glance.',
-                            waitsFor:'Sales Warranty Records and Claims'
+                            breadcrumb:'Warranty Dashboard'
                         },
 
                         loadComponent:() =>
                             import(
-                                '../../shared/coming-next/coming-next'
+                                '../pages/warranty-dashboard/warranty-dashboard'
                             )
                             .then(
                                 m =>
-                                    m.WarrantyComingNext
+                                    m.WarrantyDashboardPage
                             )
                     }
                 ]
             },
 
             //===========================================================
-            // Warranty Configuration
-            // Hand-written : one page with three tabs, NO Code Sync.
-            // Keep this block outside the AUTO markers.
+            // Owner 2026-12-30 : Sales Warranty, Service Warranty and
+            // Manufacturer Claims sit here. Hand-written : NO Code Sync.
+            // Keep these blocks outside the AUTO markers.
             //===========================================================
 
+            // Sales Warranty (owner 2026-12-31) : the claims for the bikes of
+            // the showroom stock (PDI / delivery), on the Service Warranty
+            // claim page in its Sales form (data kind). records : the
+            // warranties given with our sales (read only).
             {
-                path:'warranty-configuration',
-
+                path:'sales-warranty',
                 data:
                 {
-                    breadcrumb:'Warranty Configuration'
+                    breadcrumb:'Sales Warranty'
                 },
+                children:
+                [
+                    {
+                        path:'',
+                        redirectTo:'list',
+                        pathMatch:'full'
+                    },
+                    {
+                        path:'list',
+                        data:
+                        {
+                            breadcrumb:'Sales Warranty',
+                            kind:'Sales'
+                        },
+                        loadComponent:() =>
+                            import(
+                                '../../service-warranty/pages/service-warranty-claims/service-warranty-claims'
+                            )
+                            .then(
+                                m =>
+                                    m.ServiceWarrantyClaimsPage
+                            )
+                    },
+                    {
+                        path:'add',
+                        data:
+                        {
+                            breadcrumb:'New Sales Warranty Claim',
+                            kind:'Sales'
+                        },
+                        loadComponent:() =>
+                            import(
+                                '../../service-warranty/pages/service-warranty-claims/service-warranty-claims'
+                            )
+                            .then(
+                                m =>
+                                    m.ServiceWarrantyClaimsPage
+                            )
+                    },
+                    {
+                        path:'edit/:id',
+                        data:
+                        {
+                            breadcrumb:'Edit Sales Warranty Claim',
+                            kind:'Sales'
+                        },
+                        loadComponent:() =>
+                            import(
+                                '../../service-warranty/pages/service-warranty-claims/service-warranty-claims'
+                            )
+                            .then(
+                                m =>
+                                    m.ServiceWarrantyClaimsPage
+                            )
+                    },
+                    {
+                        path:'view/:id',
+                        data:
+                        {
+                            breadcrumb:'View Sales Warranty Claim',
+                            kind:'Sales'
+                        },
+                        loadComponent:() =>
+                            import(
+                                '../../service-warranty/pages/service-warranty-claims/service-warranty-claims'
+                            )
+                            .then(
+                                m =>
+                                    m.ServiceWarrantyClaimsPage
+                            )
+                    },
+                    {
+                        path:'records',
+                        redirectTo:'records/list',
+                        pathMatch:'full'
+                    },
+                    {
+                        path:'records/list',
+                        data:
+                        {
+                            breadcrumb:'Warranty Records'
+                        },
+                        loadComponent:() =>
+                            import(
+                                '../../sales-warranty/pages/sales-warranty-records/sales-warranty-records'
+                            )
+                            .then(
+                                m =>
+                                    m.SalesWarrantyRecordsPage
+                            )
+                    },
+                    {
+                        path:'records/view/:id',
+                        data:
+                        {
+                            breadcrumb:'View Warranty Record'
+                        },
+                        loadComponent:() =>
+                            import(
+                                '../../sales-warranty/pages/sales-warranty-records/sales-warranty-records'
+                            )
+                            .then(
+                                m =>
+                                    m.SalesWarrantyRecordsPage
+                            )
+                    }
+                ]
+            },
 
-                loadChildren:() =>
-                    import(
-                        './warranty-configuration.routes'
-                    )
-                    .then(
-                        m =>
-                            m.WarrantyConfigurationRoutes
-                    )
+            // Service Warranty : the warranty claim of a sold bike, ours or
+            // another showroom's (the owner's simple flow)
+            {
+                path:'service-warranty',
+                data:
+                {
+                    breadcrumb:'Service Warranty'
+                },
+                children:
+                [
+                    {
+                        path:'',
+                        redirectTo:'list',
+                        pathMatch:'full'
+                    },
+                    {
+                        path:'list',
+                        data:
+                        {
+                            breadcrumb:'Service Warranty'
+                        },
+                        loadComponent:() =>
+                            import(
+                                '../../service-warranty/pages/service-warranty-claims/service-warranty-claims'
+                            )
+                            .then(
+                                m =>
+                                    m.ServiceWarrantyClaimsPage
+                            )
+                    },
+                    {
+                        path:'add',
+                        data:
+                        {
+                            breadcrumb:'New Service Warranty Claim'
+                        },
+                        loadComponent:() =>
+                            import(
+                                '../../service-warranty/pages/service-warranty-claims/service-warranty-claims'
+                            )
+                            .then(
+                                m =>
+                                    m.ServiceWarrantyClaimsPage
+                            )
+                    },
+                    {
+                        path:'edit/:id',
+                        data:
+                        {
+                            breadcrumb:'Edit Service Warranty Claim'
+                        },
+                        loadComponent:() =>
+                            import(
+                                '../../service-warranty/pages/service-warranty-claims/service-warranty-claims'
+                            )
+                            .then(
+                                m =>
+                                    m.ServiceWarrantyClaimsPage
+                            )
+                    },
+                    {
+                        path:'view/:id',
+                        data:
+                        {
+                            breadcrumb:'View Service Warranty Claim'
+                        },
+                        loadComponent:() =>
+                            import(
+                                '../../service-warranty/pages/service-warranty-claims/service-warranty-claims'
+                            )
+                            .then(
+                                m =>
+                                    m.ServiceWarrantyClaimsPage
+                            )
+                    }
+                ]
+            },
+
+            // Warranty Settlement : a claim sent by Settle is finished here
+            // up to the delivery; the defective parts in our custody
+            {
+                path:'warranty-settlement',
+                data:
+                {
+                    breadcrumb:'Warranty Settlement'
+                },
+                children:
+                [
+                    {
+                        path:'',
+                        redirectTo:'list',
+                        pathMatch:'full'
+                    },
+                    {
+                        path:'list',
+                        data:
+                        {
+                            breadcrumb:'Warranty Settlement'
+                        },
+                        loadComponent:() =>
+                            import(
+                                '../pages/warranty-settlement/warranty-settlement'
+                            )
+                            .then(
+                                m =>
+                                    m.WarrantySettlementPage
+                            )
+                    },
+                    {
+                        path:'view/:id',
+                        data:
+                        {
+                            breadcrumb:'Settle The Claim'
+                        },
+                        loadComponent:() =>
+                            import(
+                                '../pages/warranty-settlement/warranty-settlement'
+                            )
+                            .then(
+                                m =>
+                                    m.WarrantySettlementPage
+                            )
+                    }
+                ]
+            },
+
+            // Warranty Stock (owner 2026-12-31) : the manufacturer's parts in
+            // hand and the defective parts (return / destroy)
+            {
+                path:'warranty-stock',
+                data:
+                {
+                    breadcrumb:'Warranty Stock'
+                },
+                children:
+                [
+                    {
+                        path:'',
+                        redirectTo:'list',
+                        pathMatch:'full'
+                    },
+                    {
+                        path:'list',
+                        data:
+                        {
+                            breadcrumb:'Warranty Stock'
+                        },
+                        loadComponent:() =>
+                            import(
+                                '../pages/warranty-stock/warranty-stock'
+                            )
+                            .then(
+                                m =>
+                                    m.WarrantyStockPage
+                            )
+                    }
+                ]
+            },
+
+            // Manufacturer Claims (owner 2027-01-01) : a statement per brand
+            {
+                path:'manufacturer-claims',
+                data:
+                {
+                    breadcrumb:'Manufacturer Claims'
+                },
+                children:
+                [
+                    {
+                        path:'',
+                        redirectTo:'list',
+                        pathMatch:'full'
+                    },
+                    {
+                        path:'list',
+                        data:
+                        {
+                            breadcrumb:'Manufacturer Claims'
+                        },
+                        loadComponent:() =>
+                            import(
+                                '../pages/manufacturer-claims/manufacturer-claims'
+                            )
+                            .then(
+                                m =>
+                                    m.ManufacturerClaimsPage
+                            )
+                    },
+                    {
+                        path:'view/:id',
+                        data:
+                        {
+                            breadcrumb:'Statement'
+                        },
+                        loadComponent:() =>
+                            import(
+                                '../pages/manufacturer-claims/manufacturer-claims'
+                            )
+                            .then(
+                                m =>
+                                    m.ManufacturerClaimsPage
+                            )
+                    }
+                ]
             },
 
         ]

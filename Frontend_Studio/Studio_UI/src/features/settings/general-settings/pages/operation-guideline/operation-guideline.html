@@ -112,11 +112,16 @@
     }
     @else if (!guideline)
     {
+        <!-- centred on what the header leaves (owner 2027-01-01) -->
+        <div class="og-none">
+
         <app-empty-state
             icon="fas fa-book-open"
             title="Guideline not written yet"
             subtitle="The operation guideline of this module is not written yet.">
         </app-empty-state>
+
+        </div>
     }
     @else
     {

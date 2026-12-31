@@ -1,0 +1,635 @@
+/* (the layout of every list page : full height, no page scroll) */
+@import '../../../../../shared/styles/app-list-page.css';
+
+/* =========================================================
+   Warranty Dashboard (owner 2027-01-01) : its own look.
+     top band   the claim pipeline (three linked stages) and
+                three stock cards
+     lists      Claims By Status (bars), Manufacturers,
+                Needs Attention (the right column, full height)
+   Read only. No page scroll : only the lists scroll, inside.
+   ========================================================= */
+
+:host
+{
+    --wdb-ink: #0f1b3d;
+    --wdb-soft: #64748b;
+    --wdb-line: #e6eaf4;
+    --wdb-sales: #4f5fe0;
+    --wdb-service: #14b8a6;
+}
+
+.wdb-body
+{
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 14px;
+    overflow: hidden;
+}
+
+.wdb-tool
+{
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+.wdb-info
+{
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 12.5px;
+    color: var(--wdb-soft);
+    white-space: nowrap;
+}
+
+.wdb-info i
+{
+    margin-right: 6px;
+    color: #2563eb;
+}
+
+/* ---------------- the top band ---------------- */
+
+.wdb-top
+{
+    display: grid;
+    grid-template-columns: minmax(0, 2.2fr) repeat(3, minmax(0, 1fr));
+    gap: 14px;
+}
+
+/* the pipeline : a soft light card (owner 2027-01-01 : soft colour),
+   three rings linked by a chevron */
+.wdb-pipe
+{
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px 18px 16px;
+    border-radius: 18px;
+    border: 1px solid #dfe5fb;
+    background:
+        radial-gradient(circle at 96% -30%, rgba(129, 140, 248, .28), transparent 55%),
+        radial-gradient(circle at 0% 130%, rgba(45, 212, 191, .22), transparent 50%),
+        linear-gradient(135deg, #f5f7ff, #eef2ff);
+    color: var(--wdb-ink);
+    box-shadow: 0 4px 14px rgba(15, 27, 61, .04);
+    overflow: hidden;
+}
+
+.wdb-pipe-head
+{
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 13.5px;
+}
+
+.wdb-pipe-head small
+{
+    margin-left: auto;
+    color: var(--wdb-soft);
+    font-size: 12px;
+}
+
+.wdb-pipe .wdb-chip
+{
+    background: #ffffff;
+    color: #3b49c9;
+}
+
+.wdb-stages
+{
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.wdb-stage
+{
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 10px;
+    border: 1px solid #e3e8fa;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, .78);
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: background .15s ease, transform .15s ease;
+}
+
+.wdb-stage:hover
+{
+    border-color: #c7d0ff;
+    background: #ffffff;
+    box-shadow: 0 8px 18px rgba(15, 27, 61, .08);
+    transform: translateY(-2px);
+}
+
+.wdb-ring
+{
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    border: 3px solid var(--ring);
+    background: var(--glow);
+    color: var(--num);
+}
+
+.wdb-ring b
+{
+    font-size: 20px;
+    font-weight: 800;
+    line-height: 1;
+}
+
+.wdb-s1 { --ring: #fcd34d; --glow: #fffbeb; --num: #b45309; }
+.wdb-s2 { --ring: #6ee7b7; --glow: #ecfdf5; --num: #047857; }
+.wdb-s3 { --ring: #c4b5fd; --glow: #f5f3ff; --num: #6d28d9; }
+
+.wdb-stage-text
+{
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.wdb-stage-label
+{
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.wdb-stage-text small
+{
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--wdb-soft);
+    font-size: 11.5px;
+}
+
+.wdb-link-line
+{
+    flex: 0 0 auto;
+    color: #a5b0d6;
+    font-size: 12px;
+}
+
+/* the stock cards : a tinted corner, the number large */
+.wdb-stock
+{
+    position: relative;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    column-gap: 12px;
+    align-items: center;
+    padding: 14px 16px;
+    border: 1px solid var(--wdb-line);
+    border-radius: 18px;
+    background:
+        radial-gradient(circle at 100% 0%, var(--tint), transparent 60%),
+        #ffffff;
+    color: var(--wdb-ink);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    overflow: hidden;
+    transition: box-shadow .15s ease, transform .15s ease;
+}
+
+.wdb-stock:hover
+{
+    transform: translateY(-2px);
+    box-shadow: 0 10px 22px rgba(15, 27, 61, .10);
+}
+
+.wdb-k1 { --tint: rgba(245, 158, 11, .20); --tone: #b45309; --tone-bg: #fef3c7; }
+.wdb-k2 { --tint: rgba(16, 185, 129, .18); --tone: #047857; --tone-bg: #d1fae5; }
+.wdb-k3 { --tint: rgba(99, 102, 241, .18); --tone: #4338ca; --tone-bg: #e0e7ff; }
+
+.wdb-stock.wdb-alert { --tint: rgba(239, 68, 68, .20); --tone: #b91c1c; --tone-bg: #fee2e2; }
+
+.wdb-stock-icon
+{
+    grid-row: 1 / span 2;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 14px;
+    background: var(--tone-bg);
+    color: var(--tone);
+    font-size: 18px;
+}
+
+.wdb-stock-value
+{
+    font-size: 26px;
+    font-weight: 800;
+    line-height: 1.05;
+    color: var(--tone);
+}
+
+.wdb-stock-label
+{
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12.5px;
+    font-weight: 700;
+}
+
+.wdb-stock-note
+{
+    grid-column: 1 / span 2;
+    align-self: end;
+    margin-top: 6px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--wdb-soft);
+    font-size: 11.5px;
+}
+
+.wdb-go
+{
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    color: var(--tone);
+    font-size: 11px;
+    opacity: .45;
+}
+
+.wdb-stock:hover .wdb-go
+{
+    opacity: 1;
+}
+
+/* ---------------- the lists ---------------- */
+
+.wdb-lists
+{
+    flex: 1 1 auto;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 14px;
+}
+
+.wdb-tall
+{
+    grid-column: 2;
+    grid-row: 1 / span 2;
+}
+
+.wdb-card
+{
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    border: 1px solid var(--wdb-line);
+    border-radius: 18px;
+    background: #ffffff;
+    box-shadow: 0 4px 14px rgba(15, 27, 61, .04);
+    overflow: hidden;
+}
+
+.wdb-card-head
+{
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 11px 16px;
+    color: var(--wdb-ink);
+    font-size: 13.5px;
+}
+
+.wdb-card-head small
+{
+    margin-left: auto;
+    color: var(--wdb-soft);
+    font-size: 12px;
+}
+
+.wdb-chip
+{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 9px;
+    background: #eef1ff;
+    color: #3b49c9;
+    font-size: 12.5px;
+}
+
+.wdb-chip-warn
+{
+    background: #fff1e0;
+    color: #c2410c;
+}
+
+.wdb-scroll
+{
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 0 10px 10px;
+    overflow: auto;
+}
+
+/* Claims By Status : one bar a status, sales then service */
+.wdb-legend
+{
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--wdb-soft);
+    font-size: 12px;
+}
+
+.wdb-sq
+{
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    margin-left: 8px;
+    border-radius: 3px;
+}
+
+.wdb-sales { background: var(--wdb-sales); }
+.wdb-service { background: var(--wdb-service); }
+
+.wdb-bars
+{
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding: 2px 16px 10px;
+}
+
+.wdb-bar-row
+{
+    display: grid;
+    grid-template-columns: 110px minmax(0, 1fr) 28px;
+    align-items: center;
+    gap: 10px;
+    font-size: 12.5px;
+    color: var(--wdb-ink);
+}
+
+.wdb-zero
+{
+    color: #94a3b8;
+}
+
+.wdb-dot
+{
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 7px;
+    border-radius: 50%;
+}
+
+.wdb-track
+{
+    display: flex;
+    height: 10px;
+    border-radius: 999px;
+    background: #f1f4fb;
+    overflow: hidden;
+}
+
+.wdb-seg
+{
+    height: 100%;
+    transition: width .35s ease;
+}
+
+.wdb-bar-count
+{
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.wdb-card-foot
+{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 16px;
+    border-top: 1px dashed var(--wdb-line);
+    color: var(--wdb-soft);
+    font-size: 12.5px;
+}
+
+.wdb-card-foot b
+{
+    color: var(--wdb-ink);
+    font-size: 15px;
+}
+
+/* a row of Needs Attention and of Manufacturers */
+.wdb-item
+{
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 6px;
+    padding: 8px 10px;
+    border: 1px solid transparent;
+    border-radius: 13px;
+    background: #f8faff;
+    color: var(--wdb-ink);
+    font: inherit;
+    font-size: 13px;
+    text-align: left;
+    cursor: pointer;
+    transition: background .15s ease, border-color .15s ease;
+}
+
+.wdb-item:hover
+{
+    border-color: #c7d0ff;
+    background: #eef1ff;
+}
+
+.wdb-item small
+{
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--wdb-soft);
+    font-size: 11.5px;
+    font-weight: 500;
+}
+
+.wdb-item-main
+{
+    flex: 1.3 1 0;
+    min-width: 0;
+}
+
+.wdb-item-main b
+{
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wdb-item-who
+{
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wdb-days
+{
+    flex: 0 0 auto;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    line-height: 1;
+}
+
+.wdb-days b
+{
+    font-size: 17px;
+    font-weight: 800;
+}
+
+.wdb-days small
+{
+    margin-top: 2px;
+    color: inherit;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+}
+
+.wdb-fresh { background: #dcfce7; color: #15803d; }
+.wdb-old { background: #fef3c7; color: #b45309; }
+.wdb-late { background: #fee2e2; color: #b91c1c; }
+
+.wdb-pill
+{
+    flex: 0 0 auto;
+    padding: 4px 10px;
+    border: 1px solid;
+    border-radius: 999px;
+    background: #ffffff;
+    font-size: 11.5px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.wdb-avatar
+{
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #26338a, #6375f0);
+    color: #ffffff;
+    font-size: 16px;
+    font-weight: 800;
+}
+
+.wdb-fig
+{
+    flex: 0 0 74px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.wdb-fig-wide
+{
+    flex-basis: 150px;
+}
+
+.wdb-empty
+{
+    padding: 26px 14px;
+    color: var(--wdb-soft);
+    font-size: 13px;
+    text-align: center;
+}
+
+.wdb-empty i
+{
+    display: block;
+    margin-bottom: 8px;
+    color: #22c55e;
+    font-size: 22px;
+}
+
+@media (max-width: 1300px)
+{
+    .wdb-top
+    {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .wdb-pipe
+    {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (max-width: 1100px)
+{
+    .wdb-body
+    {
+        overflow: auto;
+    }
+
+    .wdb-lists
+    {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .wdb-tall
+    {
+        grid-column: auto;
+        grid-row: auto;
+    }
+}

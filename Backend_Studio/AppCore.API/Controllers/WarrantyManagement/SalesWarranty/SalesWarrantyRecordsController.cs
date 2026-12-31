@@ -39,9 +39,9 @@ public class SalesWarrantyRecordsController
         _repository = repository;
     }
 
-    protected override string PageRoute => "/warranty-management/%/sales-warranty-records";
+    protected override string PageRoute => "/warranty-management/%/sales-warranty";
 
-    protected override string PageName => "Sales Warranty Records";
+    protected override string PageName => "Sales Warranty";
 
     [HttpGet]
     public Task<IActionResult> GetAll() =>

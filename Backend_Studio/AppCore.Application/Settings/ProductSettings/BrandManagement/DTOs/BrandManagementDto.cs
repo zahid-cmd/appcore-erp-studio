@@ -58,6 +58,12 @@ public class BrandManagementDto
 
     public string EmiClaimLedgerName { get; set; } = string.Empty;
 
+    // Warranty Claim Receivable : picked on the brand ('' = the
+    // general ledger of Posting Setup)
+    public string WarrantyClaimLedgerCode { get; set; } = string.Empty;
+
+    public string WarrantyClaimLedgerName { get; set; } = string.Empty;
+
 
     //===========================================================
     // Soft Delete

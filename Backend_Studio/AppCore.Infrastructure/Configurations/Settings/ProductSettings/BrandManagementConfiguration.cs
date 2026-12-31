@@ -137,6 +137,11 @@ public class BrandManagementConfiguration
                .IsRequired()
                .HasMaxLength(20);
 
+        // Warranty Claim Receivable ledger, picked ('' = none)
+        builder.Property(x => x.WarrantyClaimLedgerCode)
+               .IsRequired()
+               .HasMaxLength(40);
+
 
         //===========================================================
         // Brand Ledgers (codes + names; '' until created)

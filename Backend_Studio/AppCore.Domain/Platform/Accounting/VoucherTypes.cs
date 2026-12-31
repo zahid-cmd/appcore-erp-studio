@@ -146,6 +146,34 @@ public static class VoucherTypes
 
     public const string FreeServiceClaim = "FSC";
 
+    // Warranty Management : a sales warranty claim (a number only,
+    // never posted; owner 2026-12-30)
+    public const string SalesWarrantyClaim = "SVC";
+
+    // Warranty Management : a Sales Warranty claim, for a bike of
+    // the showroom stock (a number only, never posted; owner
+    // 2026-12-31)
+    public const string StockWarrantyClaim = "SWC";
+
+    // Warranty Settlement : a part given from our own stock in
+    // advance on a claim (stock out; Dr Warranty Claim Receivable /
+    // Cr inventory; reversed only by Take Back Issue; owner
+    // 2026-12-30)
+    public const string WarrantyPartsIssue = "WSI";
+
+    // Warranty Settlement : the manufacturer's part received for an
+    // issue from our own stock (owner 2026-12-31). A new batch at the
+    // cost of the issue; Dr inventory / Cr Warranty Claim Receivable.
+    // The issue (WSI) stays live.
+    public const string WarrantyPartsReceipt = "WPR";
+
+    // Warranty Settlement : the cost of a repair / repaint on a
+    // claim (owner 2026-12-31). Borne by the manufacturer (Dr
+    // Warranty Claim Receivable) or by the company (Dr Warranty Work
+    // Expense); Cr the outside workshop's payable, or the warranty
+    // work income of our own workshop. Reversed by Clear.
+    public const string WarrantyWorkCost = "WWC";
+
     // Workshop : service estimates (numbers only, never posted;
     // the versions of one estimate keep its number)
     public const string ServiceEstimate = "EST";
@@ -300,6 +328,11 @@ public static class VoucherTypes
         PartsRequisition,
         ServiceReturn,
         FreeServiceClaimNo,
+        SalesWarrantyClaim,
+        StockWarrantyClaim,
+        WarrantyPartsIssue,
+        WarrantyPartsReceipt,
+        WarrantyWorkCost,
         WorkshopOutsourcedPart,
         EmiClaimSheet,
         EmiClaimAdjustment,

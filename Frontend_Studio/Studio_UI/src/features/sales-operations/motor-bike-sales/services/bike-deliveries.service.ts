@@ -376,7 +376,8 @@ export class BikeDeliveriesService
                         Bike:bike(pick(x, 'Bike') ?? {}),
                         Template:template ? normalizePdiTemplate(template) : null,
                         Accessories:accessories(x, 'Accessories'),
-                        Defaults:defaults(pick(x, 'Defaults') ?? {})
+                        Defaults:defaults(pick(x, 'Defaults') ?? {}),
+                        DeliveryBlock:String(pick(x, 'DeliveryBlock') ?? '')
                     };
                 }));
     }

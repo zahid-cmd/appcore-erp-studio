@@ -154,7 +154,13 @@ export class BrandManagementService
                                     brandManagement.EmiClaimLedgerCode ?? brandManagement.emiClaimLedgerCode ?? '',
 
                                 EmiClaimLedgerName:
-                                    brandManagement.EmiClaimLedgerName ?? brandManagement.emiClaimLedgerName ?? ''
+                                    brandManagement.EmiClaimLedgerName ?? brandManagement.emiClaimLedgerName ?? '',
+
+                                WarrantyClaimLedgerCode:
+                                    brandManagement.WarrantyClaimLedgerCode ?? brandManagement.warrantyClaimLedgerCode ?? '',
+
+                                WarrantyClaimLedgerName:
+                                    brandManagement.WarrantyClaimLedgerName ?? brandManagement.warrantyClaimLedgerName ?? ''
                             })
                         )
                 )
@@ -293,7 +299,21 @@ export class BrandManagementService
                                 text('NextEmiClaimLedgerCode'),
 
                             LedgerMessage:
-                                text('LedgerMessage')
+                                text('LedgerMessage'),
+
+                            WarrantyClaimLedgers:
+                                ((response?.WarrantyClaimLedgers ?? response?.warrantyClaimLedgers ?? []) as any[]).map(
+                                    item =>
+                                    ({
+                                        LedgerCode:
+                                            String(item?.LedgerCode ?? item?.ledgerCode ?? ''),
+
+                                        LedgerName:
+                                            String(item?.LedgerName ?? item?.ledgerName ?? ''),
+
+                                        IsActive:
+                                            Boolean(item?.IsActive ?? item?.isActive ?? true)
+                                    }))
                         };
                     }
                 )

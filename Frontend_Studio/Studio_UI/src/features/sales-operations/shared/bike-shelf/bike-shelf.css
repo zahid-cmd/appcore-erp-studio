@@ -379,3 +379,55 @@
 {
     flex: none;
 }
+
+/* Pick-one form : All Bikes / Invoiced, Not Delivered */
+.bs-views
+{
+    display: inline-flex;
+    flex: none;
+    padding: 3px;
+    border: 1px solid #dbe3f0;
+    border-radius: 10px;
+    background: #f4f7fc;
+}
+
+.bs-view
+{
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 32px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: #475569;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.bs-view span
+{
+    min-width: 20px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: #e2e8f0;
+    color: #334155;
+    font-size: 11px;
+    font-weight: 700;
+    text-align: center;
+}
+
+.bs-view-on
+{
+    background: #1e3a8a;
+    color: #ffffff;
+}
+
+.bs-view-on span
+{
+    background: #ffffff;
+    color: #1e3a8a;
+}

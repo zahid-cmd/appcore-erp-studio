@@ -93,11 +93,11 @@ from '../../../../shared/components/layout/page-header/page-header';
 
                     class="cn-link"
 
-                    routerLink="/warranty-management/warranty-control/warranty-configuration">
+                    routerLink="/warranty-management/warranty-setup/warranty-policies">
 
                     <i class="fas fa-gear"></i>
 
-                    Open Warranty Configuration
+                    Open Warranty Policies
 
                 </a>
 

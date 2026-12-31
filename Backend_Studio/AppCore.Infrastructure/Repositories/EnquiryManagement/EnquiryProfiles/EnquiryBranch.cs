@@ -43,11 +43,14 @@ public static class EnquiryBranch
         (
             AppDbContext context,
             long branchId,
-            int wingNo
+            int wingNo,
+            string? pageName = null
         )
     {
+        // pageName : another page under the same rule (Service
+        // Warranty claims, owner 2026-12-31)
         string page =
-            wingNo == ServiceCenter ? "Service enquiries" : "Sales enquiries";
+            pageName ?? (wingNo == ServiceCenter ? "Service enquiries" : "Sales enquiries");
 
         string center =
             wingNo == ServiceCenter ? "Service Center" : "Sales Center";
@@ -81,11 +84,12 @@ public static class EnquiryBranch
         (
             AppDbContext context,
             long branchId,
-            int wingNo
+            int wingNo,
+            string? pageName = null
         )
     {
         string issue =
-            await IssueAsync(context, branchId, wingNo);
+            await IssueAsync(context, branchId, wingNo, pageName);
 
         if (issue.Length > 0)
         {
